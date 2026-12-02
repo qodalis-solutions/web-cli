@@ -1,0 +1,265 @@
+{
+  "description": "Shared test vectors for plugin dependencies (see 2026-12-02-plugin-dependencies-design.md). Every server copies this file into its tests and must pass all of it.",
+  "normalize": [
+    { "input": "1.0.0b35", "output": "1.0.0-beta.35" },
+    { "input": "1.0.0a2", "output": "1.0.0-alpha.2" },
+    { "input": "2.1.0rc1", "output": "2.1.0-rc.1" },
+    { "input": "v1.2.3", "output": "1.2.3" },
+    { "input": "1.2.3+build.5", "output": "1.2.3" },
+    { "input": "1.0.0-beta.35", "output": "1.0.0-beta.35" }
+  ],
+  "ranges": [
+    { "range": "*", "version": "1.0.0", "satisfies": true },
+    { "range": "", "version": "0.0.1-alpha.1", "satisfies": true },
+    { "range": "*", "version": "not-a-version", "satisfies": true },
+    { "range": ">=1.0", "version": "not-a-version", "satisfies": false },
+    { "range": ">=1.2", "version": "1.2.0", "satisfies": true },
+    { "range": ">=1.2", "version": "1.1.9", "satisfies": false },
+    { "range": ">=1.0", "version": "1.0.0-beta.35", "satisfies": true },
+    { "range": ">=1.0", "version": "1.0.0b35", "satisfies": true },
+    { "range": ">1.0", "version": "1.0.0-beta.35", "satisfies": false },
+    { "range": ">1.0", "version": "1.0.1", "satisfies": true },
+    { "range": ">=1.0.0-beta.36", "version": "1.0.0-beta.35", "satisfies": false },
+    { "range": ">=1.0.0-beta.36", "version": "1.0.0-beta.36", "satisfies": true },
+    { "range": ">=1.0.0-beta.36", "version": "1.0.0-beta.100", "satisfies": true },
+    { "range": ">=1.0.0-beta.36", "version": "1.0.0", "satisfies": true },
+    { "range": ">=1.0.0-beta.36", "version": "1.0.1-beta.1", "satisfies": true },
+    { "range": ">=1.0.0-beta.36", "version": "1.0.0-alpha.99", "satisfies": false },
+    { "range": ">=1.0.0-beta.36", "version": "1.0.0b36", "satisfies": true },
+    { "range": "<2", "version": "1.9.9", "satisfies": true },
+    { "range": "<2", "version": "2.0.0-beta.1", "satisfies": false },
+    { "range": "<=1.2.3", "version": "1.2.3", "satisfies": true },
+    { "range": "<=1.2.3", "version": "1.2.4", "satisfies": false },
+    { "range": ">=1.0 <2.0", "version": "1.5.0", "satisfies": true },
+    { "range": ">=1.0 <2.0", "version": "2.0.0", "satisfies": false },
+    { "range": ">=1.0  <2.0", "version": "0.9.0", "satisfies": false },
+    { "range": "^1.2", "version": "1.2.0", "satisfies": true },
+    { "range": "^1.2", "version": "1.9.0", "satisfies": true },
+    { "range": "^1.2", "version": "2.0.0", "satisfies": false },
+    { "range": "^1.2", "version": "1.1.0", "satisfies": false },
+    { "range": "^0.3", "version": "0.3.5", "satisfies": true },
+    { "range": "^0.3", "version": "0.4.0", "satisfies": false },
+    { "range": "^0.0.3", "version": "0.0.3", "satisfies": true },
+    { "range": "^0.0.3", "version": "0.0.4", "satisfies": false },
+    { "range": "~1.2", "version": "1.2.9", "satisfies": true },
+    { "range": "~1.2", "version": "1.3.0", "satisfies": false },
+    { "range": "~1", "version": "1.9.0", "satisfies": true },
+    { "range": "~1", "version": "2.0.0", "satisfies": false },
+    { "range": "1.2.3", "version": "1.2.3", "satisfies": true },
+    { "range": "1.2.3", "version": "1.2.4", "satisfies": false },
+    { "range": "=1.2.3", "version": "1.2.3", "satisfies": true },
+    { "range": "1.2", "version": "1.2.7", "satisfies": true },
+    { "range": "1.2", "version": "1.3.0", "satisfies": false },
+    { "range": "1", "version": "1.9.9", "satisfies": true },
+    { "range": "1", "version": "2.0.0", "satisfies": false },
+    { "range": "1.0.0-beta.35", "version": "1.0.0-beta.35", "satisfies": true },
+    { "range": "1.0.0-beta.35", "version": "1.0.0-beta.36", "satisfies": false },
+    { "range": "^1.0.0-beta.30", "version": "1.0.0-beta.35", "satisfies": true },
+    { "range": "^1.0.0-beta.30", "version": "1.0.0-beta.29", "satisfies": false }
+  ],
+  "invalidRanges": [">=", "abc", ">=1.x", "1.2.3.4", ">=1.0 ||", "=>1.0", "^", "1..2"],
+  "resolution": {
+    "notes": [
+      "plugins: the candidates in insertion order (code plugins first). order defaults to 50, source to 'code', version to '1.0.0'.",
+      "host: packages the host installed without an entry: they count as loaded plugins (id, version).",
+      "expected.order: ids in load order (only plugins that are attempted, i.e. not needs-dependencies statically).",
+      "expected.blocked: id -> list of { id, status } for the non-ok hard dependencies found statically (steps 2 and 3).",
+      "expected.effectiveOrder: only checked when present.",
+      "failAtLoad: ids whose createPlugin fails; expected.notLoaded: ids that become needs-dependencies at load time with status not-loaded."
+    ],
+    "scenarios": [
+      {
+        "name": "no declarations keeps today's order",
+        "plugins": [
+          { "id": "c", "order": 50 },
+          { "id": "a", "order": 30 },
+          { "id": "b", "order": 50 },
+          { "id": "m", "order": 30, "source": "marketplace" }
+        ],
+        "expected": { "order": ["a", "m", "c", "b"], "blocked": {} }
+      },
+      {
+        "name": "a dependency loads first",
+        "plugins": [
+          { "id": "store", "requires": { "contacts": ">=1.2", "media": "*" } },
+          { "id": "media" },
+          { "id": "contacts", "version": "1.3.0" }
+        ],
+        "expected": { "order": ["media", "contacts", "store"], "blocked": {} }
+      },
+      {
+        "name": "a missing dependency blocks only the dependent",
+        "plugins": [
+          { "id": "store", "requires": { "contacts": "*" } },
+          { "id": "notes" }
+        ],
+        "expected": { "order": ["notes"], "blocked": { "store": [{ "id": "contacts", "status": "missing" }] } }
+      },
+      {
+        "name": "an incompatible version blocks the dependent",
+        "plugins": [
+          { "id": "store", "requires": { "contacts": ">=1.2" } },
+          { "id": "contacts", "version": "1.1.0" }
+        ],
+        "expected": { "order": ["contacts"], "blocked": { "store": [{ "id": "contacts", "status": "incompatible" }] } }
+      },
+      {
+        "name": "a static block cascades at load time, not statically",
+        "plugins": [
+          { "id": "site", "requires": { "store": "*" } },
+          { "id": "store", "requires": { "contacts": "*" } }
+        ],
+        "expected": {
+          "order": ["site"],
+          "blocked": { "store": [{ "id": "contacts", "status": "missing" }] },
+          "notLoaded": ["site"]
+        }
+      },
+      {
+        "name": "a cycle blocks every member",
+        "plugins": [
+          { "id": "a", "requires": { "b": "*" } },
+          { "id": "b", "requires": { "c": "*" } },
+          { "id": "c", "requires": { "a": "*" } },
+          { "id": "d" }
+        ],
+        "expected": {
+          "order": ["d"],
+          "blocked": {
+            "a": [{ "id": "b", "status": "cycle" }],
+            "b": [{ "id": "c", "status": "cycle" }],
+            "c": [{ "id": "a", "status": "cycle" }]
+          }
+        }
+      },
+      {
+        "name": "a plugin that requires itself is invalid",
+        "plugins": [{ "id": "a", "requires": { "a": "*" } }],
+        "expected": { "order": [], "blocked": { "a": [{ "id": "a", "status": "invalid" }] } }
+      },
+      {
+        "name": "an invalid range is invalid",
+        "plugins": [
+          { "id": "a", "requires": { "b": ">=1.x" } },
+          { "id": "b" }
+        ],
+        "expected": { "order": ["b"], "blocked": { "a": [{ "id": "b", "status": "invalid" }] } }
+      },
+      {
+        "name": "optional orders when present and never blocks",
+        "plugins": [
+          { "id": "store", "optional": { "search": "*", "analytics": "*" } },
+          { "id": "search" }
+        ],
+        "expected": { "order": ["search", "store"], "blocked": {} }
+      },
+      {
+        "name": "optional with an incompatible version neither blocks nor orders",
+        "plugins": [
+          { "id": "store", "optional": { "search": ">=2" } },
+          { "id": "search", "version": "1.0.0" }
+        ],
+        "expected": { "order": ["store", "search"], "blocked": {} }
+      },
+      {
+        "name": "an optional edge that would close a cycle is ignored",
+        "plugins": [
+          { "id": "a", "requires": { "b": "*" } },
+          { "id": "b", "optional": { "a": "*" } }
+        ],
+        "expected": { "order": ["b", "a"], "blocked": {} }
+      },
+      {
+        "name": "a capability is satisfied by any provider, which loads first",
+        "plugins": [
+          { "id": "store", "requiresCapability": ["messaging.email"] },
+          { "id": "smtp", "provides": ["messaging.email"] }
+        ],
+        "expected": { "order": ["smtp", "store"], "blocked": {} }
+      },
+      {
+        "name": "a capability nobody provides blocks",
+        "plugins": [{ "id": "store", "requiresCapability": ["messaging.email"] }],
+        "expected": { "order": [], "blocked": { "store": [{ "id": "messaging.email", "status": "missing" }] } }
+      },
+      {
+        "name": "before: the extension loads before the plugin it extends",
+        "plugins": [
+          { "id": "users", "order": 10 },
+          { "id": "users-postgres", "order": 50, "requires": { "users": "before:*" } }
+        ],
+        "expected": { "order": ["users-postgres", "users"], "blocked": {}, "effectiveOrder": { "users-postgres": 10, "users": 10 } }
+      },
+      {
+        "name": "before: the object form is the same",
+        "plugins": [
+          { "id": "users", "order": 10 },
+          { "id": "users-postgres", "order": 5, "requires": { "users": { "range": ">=1.0", "order": "before" } } }
+        ],
+        "expected": { "order": ["users-postgres", "users"], "blocked": {}, "effectiveOrder": { "users-postgres": 5, "users": 10 } }
+      },
+      {
+        "name": "before: the extended plugin missing blocks the extension",
+        "plugins": [{ "id": "users-postgres", "requires": { "users": "before:*" } }],
+        "expected": { "order": [], "blocked": { "users-postgres": [{ "id": "users", "status": "missing" }] } }
+      },
+      {
+        "name": "effective order: a dependency takes the lowest order of its dependents",
+        "plugins": [
+          { "id": "auth", "order": 10, "requires": { "crypto": "*" } },
+          { "id": "config", "order": 20 },
+          { "id": "crypto", "order": 50 },
+          { "id": "other", "order": 30 }
+        ],
+        "expected": {
+          "order": ["crypto", "auth", "config", "other"],
+          "blocked": {},
+          "effectiveOrder": { "crypto": 10, "auth": 10, "config": 20, "other": 30 }
+        }
+      },
+      {
+        "name": "effective order is transitive",
+        "plugins": [
+          { "id": "a", "order": 10, "requires": { "b": "*" } },
+          { "id": "b", "order": 50, "requires": { "c": "*" } },
+          { "id": "c", "order": 70 },
+          { "id": "z", "order": 20 }
+        ],
+        "expected": { "order": ["c", "b", "a", "z"], "blocked": {}, "effectiveOrder": { "a": 10, "b": 10, "c": 10, "z": 20 } }
+      },
+      {
+        "name": "a host package satisfies a requirement",
+        "host": [{ "id": "users", "version": "1.0.0-beta.35" }],
+        "plugins": [{ "id": "portal", "requires": { "users": ">=1.0" } }],
+        "expected": { "order": ["portal"], "blocked": {} }
+      },
+      {
+        "name": "a host package with the wrong version is incompatible",
+        "host": [{ "id": "users", "version": "1.0.0-beta.35" }],
+        "plugins": [{ "id": "portal", "requires": { "users": ">=1.0.0-beta.40" } }],
+        "expected": { "order": [], "blocked": { "portal": [{ "id": "users", "status": "incompatible" }] } }
+      },
+      {
+        "name": "a dependency that fails at load time cascades as not-loaded",
+        "plugins": [
+          { "id": "site", "requires": { "store": "*" } },
+          { "id": "store", "requires": { "contacts": "*" } },
+          { "id": "contacts" },
+          { "id": "notes", "optional": { "contacts": "*" } }
+        ],
+        "failAtLoad": ["contacts"],
+        "expected": { "order": ["contacts", "store", "site", "notes"], "blocked": {}, "notLoaded": ["store", "site"] }
+      },
+      {
+        "name": "the first ready plugin in the existing order is picked each time",
+        "plugins": [
+          { "id": "x", "requires": { "y": "*" } },
+          { "id": "w" },
+          { "id": "y", "source": "marketplace" },
+          { "id": "v", "source": "marketplace" }
+        ],
+        "expected": { "order": ["w", "y", "x", "v"], "blocked": {} }
+      }
+    ]
+  }
+}
