@@ -894,6 +894,118 @@ The dashboard's Logs page reads `GET /api/v1/qcli/logs?level=&search=&service=&f
 
 `GET /api/v1/qcli/plugins/installed` (admin plugin) lists the server plugins the host installed (users, admin, jobs, storage providers, ...) with their package id, version and description; the dashboard's Plugins page shows them above the command modules. The built-in plugins list themselves; a plugin of your own registers with `cli.AddInstalledPlugin(assembly)` (.NET), `builder.addInstalledPlugin(...)` (Node) or `builder.add_installed_plugin(...)` (Python).
 
+### Plugin dependencies
+
+A server plugin declares the plugins (or capabilities) it needs. The server loads them first, and a plugin whose dependencies are missing is not loaded (it does not fail at runtime). The marketplace installer installs a plugin's dependencies with it and protects the plugins that need them. The contract is the same on the Node, Python and .NET servers.
+
+**Declaring.** Four fields:
+
+| Field | Meaning |
+|---|---|
+| `requires` | `{ pluginId: range }`. Hard: the plugin is not loaded without them |
+| `optional` | `{ pluginId: range }`. Loaded first when present and in range; never blocks |
+| `requiresCapability` | Capability names. Hard: any loaded plugin that provides one satisfies it |
+| `provides` | Capabilities the plugin provides (its own id is always provided) |
+
+Keys are marketplace ids (`users`, `data-explorer-postgres`). A capability matches `^[a-z0-9][a-z0-9._-]{0,63}$` (`messaging.email`) and is, by convention, the name of the service the provider shares. The range `before:<range>` (`before:*`) means the plugin extends the other one and loads **before** it (`users-postgres` gives `users` its stores); presence and version are checked the same way. An invalid declaration (bad id or capability, an unreadable range, a plugin requiring itself) never throws: the dependency is `invalid`.
+
+Node: in the `qodalis` block of `package.json` (what the marketplace indexes) and/or the entry's `plugin`; a field on the entry wins.
+
+```ts
+export const plugin: CliPluginEntryInfo = {
+    id: 'store',
+    package: '@acme/cli-server-plugin-store',
+    requires: { contacts: '>=1.2', users: 'before:*' },
+    optional: { search: '*' },
+    requiresCapability: ['messaging.email'],
+    provides: ['store'],
+};
+```
+
+```json
+"qodalis": { "kind": "server", "plugin": "store", "entry": "./dist/plugin.js", "requires": { "contacts": ">=1.2" } }
+```
+
+Python: the same fields in snake_case on the entry module's `plugin`.
+
+```python
+plugin = CliPluginEntryInfo(
+    id="store",
+    package="acme-cli-server-plugin-store",
+    requires={"contacts": ">=1.2", "users": "before:*"},
+    optional={"search": "*"},
+    requires_capability=["messaging.email"],
+    provides=["store"],
+)
+```
+
+.NET: default-implemented properties of `ICliPluginEntry` (`Requires` and `Optional` are `IReadOnlyDictionary<string, string>`, `RequiresCapability` and `Provides` are `IReadOnlyList<string>`).
+
+```csharp
+public class StorePluginEntry : ICliPluginEntry
+{
+    public IReadOnlyDictionary<string, string> Requires => new Dictionary<string, string>
+    {
+        ["contacts"] = ">=1.2", ["users"] = "before:*",
+    };
+    public IReadOnlyDictionary<string, string> Optional => new Dictionary<string, string> { ["search"] = "*" };
+    public IReadOnlyList<string> RequiresCapability => new[] { "messaging.email" };
+    public IReadOnlyList<string> Provides => new[] { "store" };
+    // Id, Package, Configure(...) as before
+}
+```
+
+A package the host installed without an entry (Node `mountPlugin`/`addModule`) counts as a loaded plugin whose id is its package name without the scope and the `cli-server-plugin-` prefix (`@qodalis/cli-server-plugin-users` is `users`).
+
+**Version ranges.** One small grammar. Comparators are separated by spaces and all must hold. There is no `||` and no `x`.
+
+| Range | Means |
+|---|---|
+| `*` or empty | any version |
+| `>=1.2`, `>1.0`, `<2`, `<=1.2.3`, `=1.2.3` | comparison |
+| `1.2.3` | exactly that version |
+| `1.2` | a prefix: `>=1.2.0 <1.3.0` |
+| `^1.2` | `>=1.2.0 <2.0.0` (`^0.3` is `>=0.3.0 <0.4.0`) |
+| `~1.2` | `>=1.2.0 <1.3.0` |
+| `>=1.2 <2` | both comparators |
+
+A comparator without a prerelease tag compares the release only, so `1.0.0-beta.35` satisfies `>=1.0`; one with a tag uses semver precedence (`>=1.0.0-beta.36` refuses `1.0.0-beta.35`). Versions are normalized first (Python's `1.0.0b35` is `1.0.0-beta.35`; a leading `v` and `+build` are dropped); a version that cannot be read satisfies only `*`.
+
+**Statuses.** A plugin with a hard dependency that is `missing`, `incompatible` (outside the range), `invalid` or in a `cycle` gets the status `needs-dependencies`: it registers nothing and startup goes on. So does a plugin whose dependency did not load at its turn (failed, needs configuration, needs dependencies itself): that dependency is `not-loaded`. The log says `store needs dependencies: contacts (missing), messaging >=1.2 (found 1.1.0)`, and a notification (`plugin-dependencies:<id>`, "Plugin store needs other plugins") stays until the plugin loads. `GET /api/v1/qcli/plugins/installed` and the plugin states carry `requires`, `optional`, `requiresCapability`, `provides`, `dependencies` (each with `kind`, `id`, `range`, `status`, `version`, `providedBy`, `message`) and `dependents`; the installed-plugins record keeps `unmetDependencies`. Load order: dependencies first, then the usual plugin order; a plugin takes the lowest order of the plugins that require it.
+
+**Services between plugins.** The plugin context's services stay. `provide(name, value)` shares a service and remembers its provider (a warning when another plugin replaces it); `plugin(id)` describes a plugin or host package of this start, `{ id, version, status }` (nothing when it is absent or loads later), which is how a plugin checks an optional dependency. Put the interface of a shared service in a small `*-abstractions` package versioned with its provider, and name the capability like the service (a convention, not enforced).
+
+```ts
+// provider (Node): context.provide('contacts', new ContactStore());
+// consumer:
+const contacts = context.services.get('contacts') as ContactStore;
+if (context.plugin?.('search')?.status === 'loaded') { /* use the optional plugin */ }
+```
+
+Python: `context.provide("contacts", store)` and `context.plugin("search")`. .NET: `context.Provide("contacts", store)` and `context.Plugin("search")`.
+
+**Installing.** The admin plugin's server marketplace (`/api/v1/qcli/server/marketplace`) reads the four fields from the marketplace's version records (an older marketplace without them: no dependencies).
+
+- `install` installs what the plugin requires first (dependencies before dependents, each with its integrity checked, marked `auto: true`), then the plugin. `--no-deps` (REST: `dependencies: false`) installs it alone; it then shows `needs-dependencies`. A capability nobody present provides is never installed automatically: the conflict names the marketplace's providers.
+- `update` installs what the new version requires and refuses when an installed plugin requires a range the new version leaves (`breaks-dependents`).
+- `remove` refuses while installed or loaded plugins require the plugin, or a capability only it provides (`has-dependents`).
+- `--force` (REST: `force=true`) overrides the update and remove protection.
+
+Optional dependencies are listed in the plan but never installed.
+
+**Command.** `admin plugins deps [id] [--json]` (permission `admin:access`): what a plugin requires (a status per line) and what requires it; without an id, every plugin with dependencies and the problems. `admin plugins install <name> [--no-deps]`, `admin plugins remove|update <name> [--force]`.
+
+**REST** (admin plugin):
+
+| Request | Answer |
+|---|---|
+| `GET /api/v1/qcli/server/marketplace/plan?action=install\|update\|remove&name=<id>&version=<v>` | What the change does: `install` and `update` (plugins installed or updated with it, the newest version in range this server can install), `satisfied`, `optional`, `capabilities`, `conflicts` (`missing`, `incompatible`, `invalid`, `needs-setup`, `blocked`, `capability`, `breaks-dependent`), `dependents`, `ok` |
+| `GET /api/v1/qcli/plugins/dependencies` | The graph: `nodes` (`id`, `package`, `version`, `status`, `source`, `provides`) and `edges` (`from`, `to`, `kind`, `range`, `order`, `capability`, `status`, `version`, `message`); a dependency nobody has is a node with status `missing` |
+
+The install, update and remove endpoints answer `409` with `code` `dependency-conflict` and the `plan`, `breaks-dependents` and the `plan`, or `has-dependents` and the `dependents`; a failure part-way answers `dependency-failed` with `failed` and `installed`.
+
+**Official plugins.** `users-postgres` requires `users` (`before:*`). The data explorer sources declare `data-explorer` as optional (a source works without it; with it, its rules apply), `public-api` declares `users` optional and `portal` declares `docs` and `public-api` optional. The filesystem storage plugins declare nothing: each refuses to load when another storage is set.
+
 ### Dashboard statistics endpoints (all servers)
 
 Since 1.0.0-beta.19 every server answers read-only endpoints the admin dashboard (1.0.0-beta.15) charts; the JSON is the same on .NET, Node and Python. Times are ISO 8601 (no offset = UTC), durations milliseconds; a range is `[since, until)` cut into `buckets` equal columns (1-200, default 24; the default range is the last 24 hours) and a start not before its end answers 400.
