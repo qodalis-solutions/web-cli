@@ -607,10 +607,10 @@ cli.AddMcp(o =&gt; &#123; o.Exclude = ["fs_delete"]; &#125;);</code></pre>
 
 <h3 id="jobs-elsewhere">Jobs that run elsewhere (.NET)</h3>
 <p>
-    The jobs API, the <code>jobs_*</code> MCP tools, the <code>server jobs</code> commands and the dashboard's jobs
+    The jobs API, the <code>jobs_*</code> MCP tools, the <code>server jobs</code> commands and the Console's jobs
     page work on an <code>ICliJobManager</code>. The default one runs the jobs registered with <code>AddJob</code> in
     the server's process. When your jobs run somewhere else (a worker service, a queue, your own scheduler), implement
-    <code>ICliJobManager</code> over them and register it; the CLI and the dashboard then list and control those jobs.
+    <code>ICliJobManager</code> over them and register it; the CLI and the Console then list and control those jobs.
 </p>
 <pre><code class="language-csharp">cli.SetJobManager&lt;MyJobManager&gt;();   // scoped: it may use the request's services
 
@@ -625,8 +625,7 @@ public class MyJobManager : ICliJobManager
 &#125;</code></pre>
 <p>
     Stopping, cancelling and changing a job's options default to <code>NotSupportedException</code>, answered with
-    <code>501</code> (<code>NOT_SUPPORTED</code>). Each job lists the actions it offers in <code>actions</code>, and the
-    dashboard shows only those buttons. Throw <code>KeyNotFoundException</code> for an unknown job (<code>404</code>)
+    <code>501</code> (<code>NOT_SUPPORTED</code>). Each job lists the actions it offers in <code>actions</code>, and the Console shows only those buttons. Throw <code>KeyNotFoundException</code> for an unknown job (<code>404</code>)
     and <code>InvalidOperationException</code> when the job's state refuses the action (<code>409</code>).
 </p>
 
@@ -673,16 +672,16 @@ data: &#123; "exitCode": 0 &#125;</code></pre>
 </table>
 <p>{{ 'docs.server-integration.sse-streaming-fallback' | translate }}</p>
 
-<h2 id="admin-dashboard">{{ 'docs.server-integration.admin-dashboard' | translate }}</h2>
-<p>{{ 'docs.server-integration.admin-dashboard-desc' | translate }}</p>
+<h2 id="console">{{ 'docs.server-integration.console' | translate }}</h2>
+<p>{{ 'docs.server-integration.console-desc' | translate }}</p>
 <p>
-    <a routerLink="/docs/admin-dashboard">{{ 'sidebar.admin-dashboard' | translate }}</a>: its pages, sign-in, the pages
+    <a routerLink="/docs/console">{{ 'sidebar.console' | translate }}</a>: its pages, sign-in, the pages
     plugins add, and how to add your own.
 </p>
 
 <h3 id="admin-color-scheme">Color scheme</h3>
 <p>
-    Every color in the dashboard is a token, so you can match it to your own design. Set the scheme in the admin
+    Every color in the Console is a token, so you can match it to your own design. Set the scheme in the admin
     plugin's options; the shape is the same on all three servers: a <code>mode</code> (<code>dark</code>, the default,
     <code>light</code>, or <code>system</code> to follow the browser) and color overrides for the <code>dark</code> and
     <code>light</code> schemes. Tokens you leave out keep their defaults.
@@ -719,9 +718,9 @@ CliAdminBuilder().set_theme(&#123;
     <code>;</code>&hellip;), so a theme cannot inject CSS.
 </p>
 <p>
-    The server publishes the validated scheme at <code>GET /qcli/admin/theme.json</code> (public, like the dashboard
+    The server publishes the validated scheme at <code>GET /qcli/admin/theme.json</code> (public, like the Console
     files, because the sign-in page uses it too), for example
-    <code>&#123;"mode":"light","dark":&#123;&#125;,"light":&#123;"primary":"#2a6bba"&#125;&#125;</code>. The dashboard
+    <code>&#123;"mode":"light","dark":&#123;&#125;,"light":&#123;"primary":"#2a6bba"&#125;&#125;</code>. The Console
     loads it before its first render and sets each token as a CSS custom property (<code>--qcli-primary</code>,
     <code>--qcli-primary-hover</code>, &hellip;). The embedded terminal keeps the CLI's own terminal theme.
 </p>
@@ -757,7 +756,7 @@ CliAdminBuilder().set_theme(&#123;
 
 <h3 id="admin-name-and-icon">Name and icon</h3>
 <p>
-    By default the dashboard is "Qodalis Cli Admin" with the Qodalis Solutions logo. An application that ships it
+    By default the Console is "Qodalis Console" with the Qodalis Solutions logo. An application that ships it
     under its own name sets the admin plugin's branding: the name and icon of the browser tab, the sidebar and the
     sign-in page, and the name its terminal shows in the welcome banner. Anything left out keeps the default.
 </p>
@@ -777,16 +776,16 @@ CliAdminBuilder().set_branding(&#123;"name": "RateBell", "icon_url": "/favicon.s
 
 <h3 id="admin-terminal-user">The terminal's user</h3>
 <p>
-    On a server with the users plugin, the dashboard's terminal is signed in as the dashboard's user: its prompt,
+    On a server with the users plugin, the Console's terminal is signed in as the Console's user: its prompt,
     <code>whoami</code>, <code>id</code> and <code>perms</code> show that user, and <code>logout</code> signs out of
-    the dashboard. Without the users plugin (static admin password) the terminal only sends the dashboard's token
+    the Console. Without the users plugin (static admin password) the terminal only sends the Console's token
     with its requests.
 </p>
 
 <h2 id="config-providers">Configuration providers</h2>
 <p>
     The server's settings are read and changed through <strong>config providers</strong> that the server, its plugins
-    and your application register. The admin dashboard's Config page, the <code>config</code> command and the
+    and your application register. the Console's Config page, the <code>config</code> command and the
     <code>config_*</code> MCP tools all show what they return, and the Node, .NET and Python servers share the contract
     and the JSON. A provider has sections and a section has entries (settings). A provider is read-only unless it also
     implements the writer; each entry says whether it can change and whether a change needs a restart. Writable
@@ -947,7 +946,7 @@ createCliServer(&#123;
 
 <h3 id="config-api">API</h3>
 <p>
-    Served by the admin plugin, behind the dashboard's sign-in; on a protected server GET also needs
+    Served by the admin plugin, behind the Console's sign-in; on a protected server GET also needs
     <code>config:read</code> and PATCH <code>config:write</code>.
 </p>
 <table>
@@ -1012,7 +1011,7 @@ createCliServer(&#123;
 <ul>
     <li><strong>Permissions</strong> (catalog group Config): <code>config:read</code> to see the providers (secrets stay hidden), <code>config:write</code> to change them, plus a provider's own <code>requiredPermission</code> for both. An open server allows everything.</li>
     <li><strong>Audit</strong>: every change writes <code>config.update</code> to the users plugin's audit log (or the store set with <code>setConfigAuditStore</code>): the caller, target <code>config:&lt;provider&gt;.&lt;section&gt;</code>, the changed keys with old and new values, secrets as <code>***</code>.</li>
-    <li><strong>Event</strong>: <code>config:changed</code> <code>&#123; provider, section, keys, version, requiresRestart, user &#125;</code>, audience <code>config:read</code>, never values: open dashboards reload the provider.</li>
+    <li><strong>Event</strong>: <code>config:changed</code> <code>&#123; provider, section, keys, version, requiresRestart, user &#125;</code>, audience <code>config:read</code>, never values: open Consoles reload the provider.</li>
     <li><strong>MCP</strong> (when on): <code>config_list</code> and <code>config_get</code> (<code>provider</code>, <code>section?</code>, <code>key?</code>) need <code>config:read</code>; <code>config_set</code> (<code>provider</code>, <code>section</code>, <code>changes</code>, <code>version?</code>) needs <code>config:write</code> and is hidden by a read-only MCP client or endpoint.</li>
     <li><strong>Terminal</strong>: <code>config list</code>, <code>config get &lt;provider&gt;[.&lt;section&gt;[.&lt;key&gt;]]</code>, <code>config set &lt;provider&gt;.&lt;section&gt;.&lt;key&gt; &lt;value&gt; [--expected-version v]</code>, <code>config reset &lt;provider&gt;.&lt;section&gt;.&lt;key&gt;</code>; see <a routerLink="/docs/server-plugin-commands" fragment="config">Server plugin commands</a> for every plugin's commands.</li>
 </ul>

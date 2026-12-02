@@ -102,12 +102,14 @@ const routes: Routes = [
                     ).then((m) => m.ServerIntegrationModule),
             },
             {
-                path: 'admin-dashboard',
+                path: 'console',
                 loadChildren: () =>
-                    import('./pages/admin-dashboard/admin-dashboard.module').then(
-                        (m) => m.AdminDashboardModule,
+                    import('./pages/console/console.module').then(
+                        (m) => m.ConsoleModule,
                     ),
             },
+            // Renamed from the admin dashboard: keep old links working
+            { path: 'admin-dashboard', redirectTo: 'console', pathMatch: 'full' },
             {
                 path: 'server-plugin-commands',
                 loadChildren: () =>

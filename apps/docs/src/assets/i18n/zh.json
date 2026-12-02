@@ -77,7 +77,7 @@
   "home.plugins.language-packs": "语言包",
   "home.plugins.language-packs-desc": "将 CLI 界面翻译为 10 种语言。",
   "home.marketplace.title": "插件市场",
-  "home.marketplace.desc": "在 plugins.qodalis.com 上为 CLI、管理面板以及 Node、Python 和 .NET 服务器寻找更多插件，或发布你自己的插件。在终端中使用 pkg add 安装。",
+  "home.marketplace.desc": "在 plugins.qodalis.com 上为 CLI、Qodalis Console以及 Node、Python 和 .NET 服务器寻找更多插件，或发布你自己的插件。在终端中使用 pkg add 安装。",
   "home.marketplace.browse": "浏览插件",
   "home.marketplace.publish": "发布插件",
 
@@ -125,7 +125,7 @@
   "sidebar.dotnet-server": ".NET 服务器",
   "sidebar.node-server": "Node.js 服务器",
   "sidebar.python-server": "Python 服务器",
-  "sidebar.admin-dashboard": "管理仪表板",
+  "sidebar.console": "Qodalis Console",
   "sidebar.server-plugin-commands": "服务器插件命令",
 
   "docs.getting-started.title": "快速入门",

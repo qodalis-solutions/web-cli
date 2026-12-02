@@ -23,7 +23,7 @@ docker run -p 8048:8048 ghcr.io/qodalis-solutions/cli-server-python</code></pre>
 </div>
 <p>
     The images start with a <code>root</code> user whose password is <code>admin</code> (Node, Python) or <code>root</code>
-    (.NET). Change it before the server is reachable from other devices: sign in to the dashboard at
+    (.NET). Change it before the server is reachable from other devices: sign in to the Console at
     <code>/qcli/admin</code> and run <code>passwd</code> in its <em>Terminal</em>.
 </p>
 <p>
@@ -89,7 +89,7 @@ docker run -p 8048:8048 ghcr.io/qodalis-solutions/cli-server-python</code></pre>
         <tr><td>This docs site</td><td><code>https://cli.qodalis.com</code></td></tr>
     </tbody>
 </table>
-<p>The server's own dashboard (<code>/qcli/admin</code>) is same-origin and needs no entry.</p>
+<p>The server's own Console (<code>/qcli/admin</code>) is same-origin and needs no entry.</p>
 <table>
     <thead>
         <tr><th>Server</th><th>In code</th><th>Docker image</th></tr>
@@ -152,7 +152,7 @@ docker run -p 8048:8048 ghcr.io/qodalis-solutions/cli-server-python</code></pre>
 <h3 id="other-sign-in">Paste an API token, or user and password</h3>
 <ul>
     <li>
-        <strong>Paste an API token</strong>: create one on the server, on the dashboard's <em>Tokens</em> page or with
+        <strong>Paste an API token</strong>: create one on the server, on the Console's <em>Tokens</em> page or with
         <code>token create phone</code> in a terminal signed in to the server, copy the <code>qcli_pat_…</code> value and paste it
         at the hidden prompt. Use this when the phone cannot open the approval page.
     </li>
@@ -181,7 +181,7 @@ docker run -p 8048:8048 ghcr.io/qodalis-solutions/cli-server-python</code></pre>
     <li><code>server list</code> shows the server as <code>linked</code>, with its status and number of commands.</li>
     <li><code>ssh myserver</code> opens a shell on the server, when the server enables the shell and your user has the
         <code>shell:execute</code> permission.</li>
-    <li>The server's files, data explorer, jobs and logs are on its dashboard (<code>/qcli/admin</code>), which also works in the
+    <li>The server's files, data explorer, jobs and logs are on its Console (<code>/qcli/admin</code>), which also works in the
         phone's browser.</li>
 </ul>
 <p>

@@ -77,7 +77,7 @@
   "home.plugins.language-packs": "Pachete de Limbă",
   "home.plugins.language-packs-desc": "Traduce interfața CLI în 10 limbi.",
   "home.marketplace.title": "Marketplace de pluginuri",
-  "home.marketplace.desc": "Găsește mai multe pluginuri pentru CLI, panoul de administrare și serverele Node, Python și .NET pe plugins.qodalis.com sau publică-l pe al tău. Instalează-le din terminal cu pkg add.",
+  "home.marketplace.desc": "Găsește mai multe pluginuri pentru CLI, Qodalis Console și serverele Node, Python și .NET pe plugins.qodalis.com sau publică-l pe al tău. Instalează-le din terminal cu pkg add.",
   "home.marketplace.browse": "Explorează pluginurile",
   "home.marketplace.publish": "Publică un plugin",
 
@@ -125,7 +125,7 @@
   "sidebar.dotnet-server": "Server .NET",
   "sidebar.node-server": "Server Node.js",
   "sidebar.python-server": "Server Python",
-  "sidebar.admin-dashboard": "Panou de Administrare",
+  "sidebar.console": "Qodalis Console",
   "sidebar.server-plugin-commands": "Comenzile pluginurilor de server",
 
   "docs.getting-started.title": "Primii Pași",
