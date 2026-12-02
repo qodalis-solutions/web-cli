@@ -91,7 +91,7 @@ describe('pkg package-search', () => {
     });
 
     describe('isWebPlugin', () => {
-        it('excludes the core library, servers and the dashboard', () => {
+        it('excludes the core library, servers and the Console', () => {
             const is = (name: string, keywords?: string[]) =>
                 isWebPlugin({ name, keywords }, PREFIX);
             expect(is('@qodalis/cli-guid')).toBeTrue();
@@ -99,6 +99,9 @@ describe('pkg package-search', () => {
             expect(is('@qodalis/cli-server-jobs')).toBeTrue();
             expect(is('@qodalis/cli-core')).toBeFalse();
             expect(is('@qodalis/cli-server-dashboard')).toBeFalse();
+            expect(is('@qodalis/console')).toBeFalse();
+            expect(is('@qodalis/console-kit')).toBeFalse();
+            expect(is('@qodalis/console-module-jobs')).toBeFalse();
             expect(is('@qodalis/cli-server-node', ['cli-server'])).toBeFalse();
             expect(
                 is('@qodalis/cli-server-plugin-weather', [

@@ -48,7 +48,8 @@ export interface MarketplaceVersion {
 }
 
 /** What a plugin extends: the web CLI (`pkg add`), a server's dashboard, or a server. */
-export type MarketplacePluginKind = 'web' | 'dashboard' | 'server';
+/** The marketplace's wire value for a Console plugin is `dashboard`; `console` is accepted as its synonym. */
+export type MarketplacePluginKind = 'web' | 'dashboard' | 'console' | 'server';
 
 export interface MarketplacePluginSummary {
     name: string;
@@ -495,15 +496,15 @@ export async function sha384Integrity(text: string): Promise<string> {
 }
 
 /**
- * Where a plugin `pkg add` cannot install goes instead: a dashboard plugin installs from a server's dashboard, a
+ * Where a plugin `pkg add` cannot install goes instead: a Console plugin installs from a server's Console, a
  * server plugin on the server. `undefined` for a web plugin.
  */
 export function otherKindInstallHint(plugin: MarketplacePluginSummary): string | undefined {
-    if (plugin.kind === 'dashboard') {
-        return `${plugin.name} is a dashboard plugin, not a CLI plugin: install it from your server's dashboard (Plugins → Marketplace) or on the server with: admin dashboard install ${plugin.name}`;
+    if (plugin.kind === 'dashboard' || plugin.kind === 'console') {
+        return `${plugin.name} is a Console plugin, not a CLI plugin: install it from your server's Console (Plugins → Marketplace) or on the server with: admin console install ${plugin.name}`;
     }
     if (plugin.kind === 'server') {
-        return `${plugin.name} is a server plugin, not a CLI plugin: install it on the server from its dashboard (Plugins → Marketplace → Server plugins) or with: admin plugins install ${plugin.name}`;
+        return `${plugin.name} is a server plugin, not a CLI plugin: install it on the server from its Console (Plugins → Marketplace → Server plugins) or with: admin plugins install ${plugin.name}`;
     }
     return undefined;
 }
