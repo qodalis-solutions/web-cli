@@ -221,8 +221,11 @@ npm publish --access public</code></pre>
   <li>
     In code, <code>context.provide(name, value)</code> shares a service and
     <code>context.plugin(id)</code> tells whether another plugin loaded (Python:
-    <code>requires_capability</code>, <code>context.provide</code>; .NET:
-    <code>ICliPluginEntry.Requires</code>, <code>context.Provide</code>).
+    <code>CliPluginEntryInfo(requires=..., requires_capability=...)</code>,
+    <code>context.provide</code>, <code>context.plugin</code>; .NET: the
+    nullable <code>ICliPluginEntry.Requires</code>, <code>Optional</code>,
+    <code>RequiresCapability</code> and <code>Provides</code> properties,
+    <code>context.Provide</code>, <code>context.Plugin</code>).
   </li>
   <li>
     Install and remove: <code>admin plugins install &lt;name&gt;</code> installs
