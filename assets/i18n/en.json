@@ -81,7 +81,7 @@
   "home.plugins.language-packs": "Language Packs",
   "home.plugins.language-packs-desc": "Translate the CLI interface into 10 languages.",
   "home.marketplace.title": "Plugin marketplace",
-  "home.marketplace.desc": "Find more plugins for the CLI, the admin dashboard and the Node, Python and .NET servers on plugins.qodalis.com, or publish your own. Install them from the terminal with pkg add.",
+  "home.marketplace.desc": "Find more plugins for the CLI, the Qodalis Console and the Node, Python and .NET servers on plugins.qodalis.com, or publish your own. Install them from the terminal with pkg add.",
   "home.marketplace.browse": "Browse plugins",
   "home.marketplace.publish": "Publish a plugin",
 
@@ -130,7 +130,7 @@
   "sidebar.dotnet-server": ".NET Server",
   "sidebar.node-server": "Node.js Server",
   "sidebar.python-server": "Python Server",
-  "sidebar.admin-dashboard": "Admin Dashboard",
+  "sidebar.console": "Qodalis Console",
   "sidebar.server-plugin-commands": "Server Plugin Commands",
 
   "docs.getting-started.title": "Getting Started",
@@ -578,8 +578,8 @@
   "docs.server-integration.sse-event-done": "Command execution completed with an exit code",
   "docs.server-integration.sse-streaming-fallback": "Processors that implement the streaming interface (ICliStreamCommandProcessor) emit output progressively. Non-streaming processors are wrapped automatically \u2014 their full output is sent as a single chunk followed by the done event.",
 
-  "docs.server-integration.admin-dashboard": "Admin Dashboard",
-  "docs.server-integration.admin-dashboard-desc": "The admin plugin serves a web dashboard at /qcli/admin on the Node, .NET and Python servers: an overview of the server, its commands, plugins, logs, events and configuration, and a terminal. Server plugins add their own pages (jobs, audit, files, data explorer, databases, users, API tokens).",
+  "docs.server-integration.console": "Qodalis Console",
+  "docs.server-integration.console-desc": "The admin plugin serves the Qodalis Console, a web UI, at /qcli/admin on the Node, .NET and Python servers: an overview of the server, its commands, plugins, logs, events and configuration, and a terminal. Server plugins add their own pages (jobs, audit, files, data explorer, databases, users, API tokens).",
   "docs.server-integration.th-feature": "Feature",
 
   "docs.server-integration.aws-plugin": "AWS Cloud Plugin",
@@ -610,8 +610,8 @@
   "docs.server-detail.node.connecting": "Connecting the Frontend",
   "docs.server-detail.node.sse-streaming": "SSE Streaming",
   "docs.server-detail.node.sse-streaming-desc": "The Node.js server supports SSE streaming execution at POST /api/v1/qcli/execute/stream. Processors implementing ICliStreamCommandProcessor can emit output chunks progressively. The frontend automatically uses this endpoint when available.",
-  "docs.server-detail.node.admin-dashboard": "Admin Dashboard",
-  "docs.server-detail.node.admin-dashboard-desc": "The admin plugin serves the dashboard at /qcli/admin: overview, commands, plugins, terminal, events, logs and configuration, plus the pages of the plugins you add (jobs, audit, users, API tokens, files, data explorer, databases).",
+  "docs.server-detail.node.console": "Qodalis Console",
+  "docs.server-detail.node.console-desc": "The admin plugin serves the Qodalis Console at /qcli/admin: overview, commands, plugins, terminal, events, logs and configuration, plus the pages of the plugins you add (jobs, audit, users, API tokens, files, data explorer, databases).",
 
   "docs.server-detail.python.title": "Python Server",
   "docs.server-detail.python.intro": "The Python backend is built with FastAPI and uvicorn. It uses the native pty module for interactive shell sessions and FastAPI's built-in WebSocket support.",
@@ -640,8 +640,8 @@
   "docs.server-detail.dotnet.connecting": "Connecting the Frontend",
   "docs.server-detail.dotnet.sse-streaming": "SSE Streaming",
   "docs.server-detail.dotnet.sse-streaming-desc": "The .NET server supports SSE streaming execution at POST /api/v1/qcli/execute/stream. Processors implementing ICliStreamCommandProcessor can emit output chunks progressively. The frontend automatically uses this endpoint when available.",
-  "docs.server-detail.dotnet.admin-dashboard": "Admin Dashboard",
-  "docs.server-detail.dotnet.admin-dashboard-desc": "The admin plugin serves the dashboard at /qcli/admin: overview, commands, plugins, terminal, events, logs and configuration, plus the pages of the plugins you add (jobs, audit, users, API tokens, files, data explorer, databases).",
+  "docs.server-detail.dotnet.console": "Qodalis Console",
+  "docs.server-detail.dotnet.console-desc": "The admin plugin serves the Qodalis Console at /qcli/admin: overview, commands, plugins, terminal, events, logs and configuration, plus the pages of the plugins you add (jobs, audit, users, API tokens, files, data explorer, databases).",
   "docs.server-detail.dotnet.aws-plugin": "AWS Cloud Plugin",
   "docs.server-detail.dotnet.aws-plugin-desc": "The AWS plugin adds server-side commands for interacting with AWS services. It supports S3, EC2, Lambda, DynamoDB, IAM, ECS, SQS, SNS, and CloudWatch with multi-profile credential management.",
   "docs.server-detail.dotnet.aws-services": "Supported services: S3 (ls, cp, rm, mb, rb, presign), EC2 (list, describe, start, stop, reboot, security groups), Lambda (list, invoke, logs), DynamoDB (tables, describe, scan, query), IAM (users, roles, policies), ECS (clusters, services, tasks), SQS (list, send, receive, purge), SNS (topics, publish, subscriptions), and CloudWatch (alarms, logs, metrics). Use aws configure set to store credentials and aws --profile to switch between environments.",
@@ -853,8 +853,8 @@
   "home.hero.android-app": "Also on Android: Qodalis CLI on Google Play",
   "docs.getting-started.android-app-hint": "Just want to use the terminal on a phone? That is what the app is for:",
   "docs.getting-started.next-android": "Android app — the terminal on your phone, with your own server",
-  "docs.admin-dashboard.title": "Admin dashboard",
-  "docs.admin-dashboard.intro": "The web dashboard every server can serve: its pages, sign-in, the pages plugins add, and how to add your own.",
+  "docs.console.title": "Qodalis Console",
+  "docs.console.intro": "The web UI every server can serve (formerly the admin dashboard): its pages, sign-in, the pages plugins add, and how to add your own.",
   "docs.server-plugin-commands.title": "Server plugin commands",
   "docs.server-plugin-commands.intro": "The terminal commands of every server plugin: syntax, what each does, the permission it needs and whether it runs on the server or comes from a web-cli package."
 }

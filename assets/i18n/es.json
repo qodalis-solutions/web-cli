@@ -77,7 +77,7 @@
   "home.plugins.language-packs": "Paquetes de Idiomas",
   "home.plugins.language-packs-desc": "Traduce la interfaz CLI a 10 idiomas.",
   "home.marketplace.title": "Mercado de plugins",
-  "home.marketplace.desc": "Encuentra más plugins para la CLI, el panel de administración y los servidores Node, Python y .NET en plugins.qodalis.com, o publica el tuyo. Instálalos desde la terminal con pkg add.",
+  "home.marketplace.desc": "Encuentra más plugins para la CLI, la Qodalis Console y los servidores Node, Python y .NET en plugins.qodalis.com, o publica el tuyo. Instálalos desde la terminal con pkg add.",
   "home.marketplace.browse": "Explorar plugins",
   "home.marketplace.publish": "Publicar un plugin",
 
@@ -125,7 +125,7 @@
   "sidebar.dotnet-server": "Servidor .NET",
   "sidebar.node-server": "Servidor Node.js",
   "sidebar.python-server": "Servidor Python",
-  "sidebar.admin-dashboard": "Panel de Administración",
+  "sidebar.console": "Qodalis Console",
   "sidebar.server-plugin-commands": "Comandos de los plugins de servidor",
 
   "docs.getting-started.title": "Primeros Pasos",

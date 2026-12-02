@@ -77,7 +77,7 @@
   "home.plugins.language-packs": "언어 팩",
   "home.plugins.language-packs-desc": "CLI 인터페이스를 10개 언어로 번역합니다.",
   "home.marketplace.title": "플러그인 마켓플레이스",
-  "home.marketplace.desc": "plugins.qodalis.com에서 CLI, 관리 대시보드, Node·Python·.NET 서버용 플러그인을 더 찾아보거나 직접 만든 플러그인을 게시하세요. 터미널에서 pkg add로 설치할 수 있습니다.",
+  "home.marketplace.desc": "plugins.qodalis.com에서 CLI, Qodalis Console, Node·Python·.NET 서버용 플러그인을 더 찾아보거나 직접 만든 플러그인을 게시하세요. 터미널에서 pkg add로 설치할 수 있습니다.",
   "home.marketplace.browse": "플러그인 둘러보기",
   "home.marketplace.publish": "플러그인 게시",
 
@@ -125,7 +125,7 @@
   "sidebar.dotnet-server": ".NET 서버",
   "sidebar.node-server": "Node.js 서버",
   "sidebar.python-server": "Python 서버",
-  "sidebar.admin-dashboard": "관리 대시보드",
+  "sidebar.console": "Qodalis Console",
   "sidebar.server-plugin-commands": "서버 플러그인 명령",
 
   "docs.getting-started.title": "시작하기",
