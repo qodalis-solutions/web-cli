@@ -22,12 +22,14 @@ export interface PackageRegistryDocument {
     'dist-tags'?: Record<string, string>;
 }
 
-/** Packages under the prefix that are not browser plugins (core library, servers, dashboard). */
+/** Packages under the prefix that are not browser plugins (core library, servers, the Console). */
 export function isWebPlugin(
     pkg: { name?: string; keywords?: string[] } | undefined,
     prefix: string,
 ): boolean {
     if (!pkg?.name?.startsWith(prefix)) return false;
+    // Qodalis Console packages (@qodalis/console, -kit, -module-*) are never web plugins, whatever the prefix
+    if (/^@qodalis\/console(-|$)/.test(pkg.name)) return false;
     const shortName = pkg.name.slice(prefix.length);
     if (shortName === 'core' || pkg.keywords?.includes('cli-server')) {
         return false;

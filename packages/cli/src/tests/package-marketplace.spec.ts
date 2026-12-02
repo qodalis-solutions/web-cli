@@ -505,7 +505,7 @@ describe('pkg marketplace', () => {
             );
         });
 
-        it('says where a dashboard or a server plugin installs instead of installing it from npm', async () => {
+        it('says where a Console or a server plugin installs instead of installing it from npm', async () => {
             fakeMarketplace({
                 'GET /resolve?name=jobs': { status: 200, body: { matches: [] } },
                 'GET /resolve?name=jobs&kind=all': {
@@ -525,13 +525,31 @@ describe('pkg marketplace', () => {
             await installer.install('weather', context);
 
             expect(errors[0]).toBe(
-                "@qodalis/cli-dashboard-module-jobs is a dashboard plugin, not a CLI plugin: install it from your server's dashboard (Plugins → Marketplace) or on the server with: admin dashboard install @qodalis/cli-dashboard-module-jobs",
+                "@qodalis/cli-dashboard-module-jobs is a Console plugin, not a CLI plugin: install it from your server's Console (Plugins → Marketplace) or on the server with: admin console install @qodalis/cli-dashboard-module-jobs",
             );
             expect(errors[1]).toBe(
-                'weather is a server plugin, not a CLI plugin: install it on the server from its dashboard (Plugins → Marketplace → Server plugins) or with: admin plugins install weather',
+                'weather is a server plugin, not a CLI plugin: install it on the server from its Console (Plugins → Marketplace → Server plugins) or with: admin plugins install weather',
             );
             expect(warnings).toEqual([]);
             expect(fetchInfo).not.toHaveBeenCalled();
+            expect(manager.addPackage).not.toHaveBeenCalled();
+        });
+
+        it('gives the same Console hint for kind console', async () => {
+            fakeMarketplace({
+                'GET /resolve?name=jobs': { status: 200, body: { matches: [] } },
+                'GET /resolve?name=jobs&kind=all': {
+                    status: 200,
+                    body: { matches: [{ name: '@qodalis/console-module-jobs', kind: 'console' }] },
+                },
+            });
+            const { context, errors } = fakeContext();
+
+            await installer.install('jobs', context);
+
+            expect(errors[0]).toBe(
+                "@qodalis/console-module-jobs is a Console plugin, not a CLI plugin: install it from your server's Console (Plugins → Marketplace) or on the server with: admin console install @qodalis/console-module-jobs",
+            );
             expect(manager.addPackage).not.toHaveBeenCalled();
         });
 
