@@ -926,7 +926,7 @@ export const plugin: CliPluginEntryInfo = {
 "qodalis": { "kind": "server", "plugin": "store", "entry": "./dist/plugin.js", "requires": { "contacts": ">=1.2" } }
 ```
 
-Python: the same fields in snake_case on the entry module's `plugin`.
+Python: the same fields in snake_case on the entry module's `plugin` (`CliPluginEntryInfo`); in JSON and on the wire they stay camelCase (`requiresCapability`). The marketplace reads them from the plugin's Node package and the installer copies them into `installed.json`; a field on the entry wins over the record's.
 
 ```python
 plugin = CliPluginEntryInfo(
@@ -939,23 +939,26 @@ plugin = CliPluginEntryInfo(
 )
 ```
 
-.NET: default-implemented properties of `ICliPluginEntry` (`Requires` and `Optional` are `IReadOnlyDictionary<string, string>`, `RequiresCapability` and `Provides` are `IReadOnlyList<string>`).
+.NET: four default-implemented, nullable properties of `ICliPluginEntry` (null: none), so an entry declares only what it needs: `Requires` and `Optional` are `IReadOnlyDictionary<string, string>?`, `RequiresCapability` and `Provides` are `IReadOnlyList<string>?`. In JSON, `before:*` can also be written `{ "range": "*", "order": "before" }`. A plugin installed from the marketplace also has the declarations of its version record (copied to `installed.json`); a property of its entry wins.
 
 ```csharp
-public class StorePluginEntry : ICliPluginEntry
+[assembly: CliPlugin(typeof(StorePluginEntry), Id = "store")]
+
+public sealed class StorePluginEntry : ICliPluginEntry
 {
-    public IReadOnlyDictionary<string, string> Requires => new Dictionary<string, string>
+    public IReadOnlyDictionary<string, string>? Requires => new Dictionary<string, string>
     {
         ["contacts"] = ">=1.2", ["users"] = "before:*",
     };
-    public IReadOnlyDictionary<string, string> Optional => new Dictionary<string, string> { ["search"] = "*" };
-    public IReadOnlyList<string> RequiresCapability => new[] { "messaging.email" };
-    public IReadOnlyList<string> Provides => new[] { "store" };
-    // Id, Package, Configure(...) as before
+    public IReadOnlyDictionary<string, string>? Optional => new Dictionary<string, string> { ["search"] = "*" };
+    public IReadOnlyList<string>? RequiresCapability => ["messaging.email"];
+    public IReadOnlyList<string>? Provides => ["store"];
+
+    public void Register(CliPluginContext context) { /* ... */ }
 }
 ```
 
-A package the host installed without an entry (Node `mountPlugin`/`addModule`) counts as a loaded plugin whose id is its package name without the scope and the `cli-server-plugin-` prefix (`@qodalis/cli-server-plugin-users` is `users`).
+A package the host installed without an entry counts as a loaded plugin with an id derived from its package name: Node (`mountPlugin`/`addModule`) drops the scope and the `cli-server-plugin-` prefix (`@qodalis/cli-server-plugin-users` is `users`); Python (`mount_plugin`/`add_module`) drops `qodalis-cli-server-plugin-`; .NET (`AddModule`) drops `Qodalis.Cli.Plugin.`, lower-cases and turns dots into dashes (`Qodalis.Cli.Plugin.Users.EfCore` is `users-efcore`).
 
 **Version ranges.** One small grammar. Comparators are separated by spaces and all must hold. There is no `||` and no `x`.
 
@@ -969,11 +972,11 @@ A package the host installed without an entry (Node `mountPlugin`/`addModule`) c
 | `~1.2` | `>=1.2.0 <1.3.0` |
 | `>=1.2 <2` | both comparators |
 
-A comparator without a prerelease tag compares the release only, so `1.0.0-beta.35` satisfies `>=1.0`; one with a tag uses semver precedence (`>=1.0.0-beta.36` refuses `1.0.0-beta.35`). Versions are normalized first (Python's `1.0.0b35` is `1.0.0-beta.35`; a leading `v` and `+build` are dropped); a version that cannot be read satisfies only `*`.
+A comparator without a prerelease tag compares the release only, so `1.0.0-beta.35` satisfies `>=1.0`; one with a tag uses semver precedence (`>=1.0.0-beta.36` refuses `1.0.0-beta.35`). Versions are normalized first (Python's `1.0.0b35` is `1.0.0-beta.35`; a leading `v` and `+build` are dropped); a version that cannot be read satisfies only `*`. The helper is `satisfiesPluginVersionRange(version, range)` (Node abstractions), `satisfies_plugin_version_range` (Python abstractions; not PEP 440 specifiers) and `CliPluginDependencyResolver.Satisfies` (.NET, `Qodalis.Cli.Abstractions.Plugins`).
 
-**Statuses.** A plugin with a hard dependency that is `missing`, `incompatible` (outside the range), `invalid` or in a `cycle` gets the status `needs-dependencies`: it registers nothing and startup goes on. So does a plugin whose dependency did not load at its turn (failed, needs configuration, needs dependencies itself): that dependency is `not-loaded`. The log says `store needs dependencies: contacts (missing), messaging >=1.2 (found 1.1.0)`, and a notification (`plugin.needs-dependencies:<id>`, "Plugin store needs other plugins") stays until the plugin loads. `GET /api/v1/qcli/plugins/installed` and the plugin states carry `requires`, `optional`, `requiresCapability`, `provides`, `dependencies` (each with `kind`, `id`, `range`, `status`, `version`, `providedBy`, `message`) and `dependents`; the installed-plugins record keeps `unmetDependencies`. Load order: dependencies first, then the usual plugin order; a plugin takes the lowest order of the plugins that require it.
+**Statuses.** A plugin with a hard dependency that is `missing`, `incompatible` (outside the range), `invalid` or in a `cycle` gets the status `needs-dependencies`: it registers nothing and startup goes on. So does a plugin whose dependency did not load at its turn (failed, needs configuration, needs dependencies itself): that dependency is `not-loaded`. The log says `store needs dependencies: contacts (missing), messaging >=1.2 (found 1.1.0)`, and a notification (`plugin.needs-dependencies:<id>`, "Plugin store needs other plugins") stays until the plugin loads. `GET /api/v1/qcli/plugins/installed` and the plugin states (`serverPlugins.states()` on Node, `result.server_plugins.states()` on Python, `CliServerPlugins.States()` on .NET) carry `requires`, `optional`, `requiresCapability`, `provides`, `dependencies` (each with `kind`, `id`, `range`, `status`, `version`, `providedBy`, `message`) and `dependents`; the installed-plugins record keeps `unmetDependencies`. Load order: dependencies first, then the usual plugin order; a plugin takes the lowest order of the plugins that require it.
 
-**Services between plugins.** The plugin context's services stay. `provide(name, value)` shares a service and remembers its provider (a warning when another plugin replaces it); `plugin(id)` describes a plugin or host package of this start, `{ id, version, status }` (nothing when it is absent or loads later), which is how a plugin checks an optional dependency. Put the interface of a shared service in a small `*-abstractions` package versioned with its provider, and name the capability like the service (a convention, not enforced).
+**Services between plugins.** The plugin context's services stay. `provide(name, value)` shares a service and remembers its provider (a warning when another plugin replaces it); `plugin(id)` describes a plugin or host package of this start, `{ id, version, status }` (Python `CliPluginInfo(id, status, version)`; .NET `{ Id, Version, Status }`; nothing when it is absent or loads later), which is how a plugin checks an optional dependency. Put the interface of a shared service in a small `*-abstractions` package versioned with its provider, and name the capability like the service (a convention, not enforced).
 
 ```ts
 // provider (Node): context.provide('contacts', new ContactStore());
@@ -982,7 +985,7 @@ const contacts = context.services.get('contacts') as ContactStore;
 if (context.plugin?.('search')?.status === 'loaded') { /* use the optional plugin */ }
 ```
 
-Python: `context.provide("contacts", store)` and `context.plugin("search")`. .NET: `context.Provide("contacts", store)` and `context.Plugin("search")`.
+Python: `context.provide("contacts", store)` and `info = context.plugin("search")` (`if info and info.status == "loaded"`). .NET: `context.Provide("contacts", store)` and `context.Plugin("search")?.Status == "loaded"` (the shared services are also `builder.PluginServices` and `CliPluginServices`).
 
 **Installing.** The admin plugin's server marketplace (`/api/v1/qcli/server/marketplace`) reads the four fields from the marketplace's version records (an older marketplace without them: no dependencies).
 
@@ -1004,7 +1007,7 @@ Optional dependencies are listed in the plan but never installed.
 
 The install, update and remove endpoints answer `409` with `code` `dependency-conflict` and the `plan`, `breaks-dependents` and the `plan`, or `has-dependents` and the `dependents`; a failure part-way answers `dependency-failed` with `failed` and `installed`.
 
-**Official plugins.** `users-postgres` requires `users` (`before:*`). The data explorer sources declare `data-explorer` as optional (a source works without it; with it, its rules apply), `public-api` declares `users` optional and `portal` declares `docs` and `public-api` optional. The filesystem storage plugins declare nothing: each refuses to load when another storage is set.
+**Official plugins.** The store that gives `users` its persistence requires `users` (`before:*`) where it exists: `users-postgres` on Node, `users-efcore` on .NET; Python has neither. The data explorer sources declare `data-explorer` as optional (a source works without it; with it, its rules apply), `public-api` declares `users` optional and `portal` declares `docs` and `public-api` optional. The filesystem storage plugins (on .NET also the other stores and the database drivers) declare nothing; each storage refuses to load when another storage is set.
 
 ### Dashboard statistics endpoints (all servers)
 
