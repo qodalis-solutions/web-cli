@@ -1,17 +1,17 @@
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { AdminDashboardComponent } from './admin-dashboard.component';
+import { ConsoleComponent } from './console.component';
 import { SharedModule } from '../../../../shared/shared.module';
 
 @NgModule({
-    declarations: [AdminDashboardComponent],
+    declarations: [ConsoleComponent],
     imports: [
         CommonModule,
         SharedModule,
         RouterModule.forChild([
-            { path: '', component: AdminDashboardComponent },
+            { path: '', component: ConsoleComponent },
         ]),
     ],
 })
-export class AdminDashboardModule {}
+export class ConsoleModule {}

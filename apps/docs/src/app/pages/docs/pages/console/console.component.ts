@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 
 @Component({
     standalone: false,
-    selector: 'docs-admin-dashboard',
-    templateUrl: './admin-dashboard.component.html',
+    selector: 'docs-console',
+    templateUrl: './console.component.html',
 })
-export class AdminDashboardComponent {}
+export class ConsoleComponent {}

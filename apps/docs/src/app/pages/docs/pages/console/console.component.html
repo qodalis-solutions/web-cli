@@ -1,7 +1,7 @@
-<h1>{{ 'docs.admin-dashboard.title' | translate }}</h1>
-<p>{{ 'docs.admin-dashboard.intro' | translate }}</p>
+<h1>{{ 'docs.console.title' | translate }}</h1>
+<p>{{ 'docs.console.intro' | translate }}</p>
 <p>
-    The admin plugin serves the dashboard at <code>/qcli/admin</code> on the Node, .NET and Python servers: the same
+    The admin plugin serves the Console at <code>/qcli/admin</code> on the Node, .NET and Python servers: the same
     single-page app, in eleven languages, light or dark. It has a few pages of its own; every other page comes from the
     server plugin that owns its API, so a server shows a page only when it has the plugin. Below: how to set it up step
     by step, what each page does, and how to add pages of your own.
@@ -10,8 +10,20 @@
     <strong>Versions:</strong> this guide is for the servers' <code>1.0.0-beta.30</code> or newer (the Users and Account
     pages, plugin pages as modules); older servers show fewer pages.
 </p>
+<p>
+    <strong>Renamed from "the dashboard":</strong> the admin UI is <strong>Qodalis Console</strong> ("the Console"); the URL
+    <code>/qcli/admin</code> did not change. The old names still work as deprecated aliases: the packages
+    <code>&#64;qodalis/cli-server-dashboard</code>, <code>&#64;qodalis/cli-server-dashboard-kit</code> and
+    <code>&#64;qodalis/cli-dashboard-module-&lt;name&gt;</code> (now <code>&#64;qodalis/console</code>,
+    <code>&#64;qodalis/console-kit</code>, <code>&#64;qodalis/console-module-&lt;name&gt;</code>), the <code>*Dashboard*</code>
+    identifiers (<code>addDashboardExtension</code> / <code>add_dashboard_extension</code> / <code>AddDashboardExtension</code>,
+    <code>setDashboardModuleDir</code>, <code>setUsersDashboardDir</code>, ...), the permission
+    <code>dashboard:install</code> (equivalent to <code>console:install</code>), <code>admin dashboard ...</code> (now
+    <code>admin console ...</code>), the routes <code>/api/v1/qcli/dashboard/*</code>, the manifest <code>kind: "dashboard"</code>
+    and the keyword <code>qodalis-dashboard-plugin</code> (now <code>"console"</code> and <code>qodalis-console-plugin</code>).
+</p>
 <figure class="guide-shot guide-shot--wide">
-    <img src="assets/admin-dashboard/overview.webp" alt="The dashboard's Overview: uptime, commands, connections, active jobs and databases cards, server information and resource charts" loading="lazy" />
+    <img src="assets/console/overview.webp" alt="The Console's Overview: uptime, commands, connections, active jobs and databases cards, server information and resource charts" loading="lazy" />
     <figcaption>The Overview of a Node server with the users, jobs and databases plugins</figcaption>
 </figure>
 
@@ -19,7 +31,7 @@
 
 <h3 id="step-1">1. Add the admin and users plugins</h3>
 <p>
-    The <strong>admin</strong> plugin serves the dashboard; the <strong>users</strong> plugin gives it accounts, groups and
+    The <strong>admin</strong> plugin serves the Console; the <strong>users</strong> plugin gives it accounts, groups and
     permissions (without it, the admin plugin has one account of its own, set in its options). Mount the users plugin
     before the admin plugin signs anyone in, and point the admin plugin at it:
 </p>
@@ -84,14 +96,14 @@ result.mount_plugin(admin_plugin)
     plugin's default (set it with <code>setDefaultAdminPassword</code> / <code>DefaultAdminPassword</code> /
     <code>set_default_admin_password</code>); change it before the server is reachable from other devices, on the
     <a href="#step-5">Account page</a>. A user whose password an administrator set is asked for a new one right after
-    signing in, before the dashboard opens:
+    signing in, before the Console opens:
 </p>
 <figure class="guide-shot">
-    <img src="assets/admin-dashboard/new-password.webp" alt="Set a new password: the password of carol was set by an administrator, choose your own to continue" loading="lazy" />
+    <img src="assets/console/new-password.webp" alt="Set a new password: the password of carol was set by an administrator, choose your own to continue" loading="lazy" />
     <figcaption>The first sign-in with a password an administrator set</figcaption>
 </figure>
 <p>
-    When your own application signs users in (the users plugin with an auth adapter), the dashboard has no password form:
+    When your own application signs users in (the users plugin with an auth adapter), the Console has no password form:
     it sends people to your sign-in page and takes the token you hand back (<code>#token=</code>). Set the address with the
     admin plugin's <code>signInUrl</code>.
 </p>
@@ -131,7 +143,7 @@ result.mount_plugin(jobs_plugin)
 # Start it with the app: await jobs_plugin.scheduler.start() in its lifespan</code></pre>
 </div>
 <figure class="guide-shot guide-shot--wide">
-    <img src="assets/admin-dashboard/jobs.webp" alt="The Jobs page: runs, success rate, failed runs and duration, and each job with its schedule, last runs and actions" loading="lazy" />
+    <img src="assets/console/jobs.webp" alt="The Jobs page: runs, success rate, failed runs and duration, and each job with its schedule, last runs and actions" loading="lazy" />
     <figcaption>Jobs: runs, schedules, history, logs; trigger, pause, resume and stop</figcaption>
 </figure>
 
@@ -169,11 +181,11 @@ result.mount_plugin(databases)</code></pre>
 </div>
 <div class="guide-shots">
     <figure class="guide-shot guide-shot--half">
-        <img src="assets/admin-dashboard/database.webp" alt="A database's overview: its size and largest tables with their rows and size" loading="lazy" />
+        <img src="assets/console/database.webp" alt="A database's overview: its size and largest tables with their rows and size" loading="lazy" />
         <figcaption>A database: size, connections, load and largest tables</figcaption>
     </figure>
     <figure class="guide-shot guide-shot--half">
-        <img src="assets/admin-dashboard/database-migrations.webp" alt="A database's migrations: two applied, one pending, with Roll back to here and Migrate to here" loading="lazy" />
+        <img src="assets/console/database-migrations.webp" alt="A database's migrations: two applied, one pending, with Roll back to here and Migrate to here" loading="lazy" />
         <figcaption>Its migrations: apply, migrate to one, roll back</figcaption>
     </figure>
 </div>
@@ -206,28 +218,28 @@ result = create_cli_server(CliServerOptions(configure=configure))</code></pre>
     hours and failing jobs, Databases pending or failed migrations.
 </p>
 <figure class="guide-shot guide-shot--wide">
-    <img src="assets/admin-dashboard/overview-modules.webp" alt="The Overview's Needs attention list with a pending migration, and the jobs' runs over the last 24 hours" loading="lazy" />
+    <img src="assets/console/overview-modules.webp" alt="The Overview's Needs attention list with a pending migration, and the jobs' runs over the last 24 hours" loading="lazy" />
     <figcaption>What the plugins add to the Overview</figcaption>
 </figure>
 
 <h3 id="step-4">4. Give people access</h3>
 <p>
     On the <strong>Users</strong> page, create the accounts and put them in groups. A group holds permissions, and a user
-    holds those of all their groups. To open the dashboard a user needs <code>admin:access</code>; each page needs its
+    holds those of all their groups. To open the Console a user needs <code>admin:access</code>; each page needs its
     own (<a href="#pages">see the table below</a>). Wildcards work: <code>jobs:*</code> is every jobs permission,
     <code>*</code> everything. A first password is temporary by default: the user picks their own at the first sign-in.
 </p>
 <figure class="guide-shot guide-shot--wide">
-    <img src="assets/admin-dashboard/users.webp" alt="The Users page: alice, bob (disabled), carol (must change password) and root, with their groups and last sign-in" loading="lazy" />
+    <img src="assets/console/users.webp" alt="The Users page: alice, bob (disabled), carol (must change password) and root, with their groups and last sign-in" loading="lazy" />
     <figcaption>Users: create, edit, set a password, disable, delete</figcaption>
 </figure>
 <div class="guide-shots">
     <figure class="guide-shot guide-shot--half">
-        <img src="assets/admin-dashboard/group-edit.webp" alt="Editing the operators group: its description and the server's permissions as checkboxes, with jobs:* typed" loading="lazy" />
+        <img src="assets/console/group-edit.webp" alt="Editing the operators group: its description and the server's permissions as checkboxes, with jobs:* typed" loading="lazy" />
         <figcaption>A group: the server's permissions, and wildcards</figcaption>
     </figure>
     <figure class="guide-shot guide-shot--half">
-        <img src="assets/admin-dashboard/sessions.webp" alt="The Sessions tab: who is signed in, from which client, since when, with Sign out" loading="lazy" />
+        <img src="assets/console/sessions.webp" alt="The Sessions tab: who is signed in, from which client, since when, with Sign out" loading="lazy" />
         <figcaption>Sessions: who is signed in, and sign one out</figcaption>
     </figure>
 </div>
@@ -243,17 +255,17 @@ result = create_cli_server(CliServerOptions(configure=configure))</code></pre>
 </p>
 <div class="guide-shots">
     <figure class="guide-shot">
-        <img src="assets/admin-dashboard/account-menu.webp" alt="The account menu at the bottom of the sidebar: Account and Sign out" loading="lazy" />
+        <img src="assets/console/account-menu.webp" alt="The account menu at the bottom of the sidebar: Account and Sign out" loading="lazy" />
         <figcaption>The account menu</figcaption>
     </figure>
 </div>
 <figure class="guide-shot guide-shot--wide">
-    <img src="assets/admin-dashboard/account.webp" alt="The Account page: profile with email, change password, and the permissions the user holds" loading="lazy" />
+    <img src="assets/console/account.webp" alt="The Account page: profile with email, change password, and the permissions the user holds" loading="lazy" />
     <figcaption>Account: profile, password, permissions</figcaption>
 </figure>
 
 <h2 id="pages">Pages</h2>
-<p>The dashboard's own pages, on every server:</p>
+<p>The Console's own pages, on every server:</p>
 <table>
     <thead>
         <tr>
@@ -265,7 +277,7 @@ result = create_cli_server(CliServerOptions(configure=configure))</code></pre>
         <tr><td>Overview</td><td>Server health: uptime, commands, connections, memory and CPU over time, and what needs attention. Plugins add their own cards.</td></tr>
         <tr><td>Commands</td><td>Every registered command with its parameters, searchable.</td></tr>
         <tr><td>Plugins</td><td>The server plugins installed and the command modules. A <em>Dependencies</em> tab draws what each plugin requires and what requires it, coloured by status; installing, updating or removing a plugin shows first what it brings along or breaks (see <a routerLink="/docs/publishing-plugins" fragment="dependencies">plugin dependencies</a>).</td></tr>
-        <tr><td>Terminal</td><td>The web CLI over the server's commands, in the dashboard's language.</td></tr>
+        <tr><td>Terminal</td><td>The web CLI over the server's commands, in the Console's language.</td></tr>
         <tr><td>Events</td><td>The live server events.</td></tr>
         <tr><td>Logs</td><td>The server's logs, filtered by level and text, live.</td></tr>
         <tr><td>Config</td><td>The server's configuration.</td></tr>
@@ -293,24 +305,24 @@ result = create_cli_server(CliServerOptions(configure=configure))</code></pre>
     </tbody>
 </table>
 <p>
-    A plugin's page is a module built in the dashboard's repository (<code>&#64;qodalis/cli-dashboard-module-&lt;name&gt;</code>)
+    A plugin's page is a module built in the Console's repository (<code>qodalis-console</code>) (<code>&#64;qodalis/console-module-&lt;name&gt;</code>)
     and embedded in the plugin's package; the server serves its files at <code>/qcli/modules/&lt;id&gt;</code>. To serve
     another build of a page, or leave it out:
 </p>
 <div class="code-block">
     <span class="code-label">Node</span>
-    <pre><code>new CliUsersBuilder().setUsersDashboardDir(false)   // no Users and Account pages
-cli.builder.setDashboardModuleDir('filesystem', './my-filesystem-build')</code></pre>
+    <pre><code>new CliUsersBuilder().setUsersConsoleDir(false)   // no Users and Account pages
+cli.builder.setConsoleModuleDir('filesystem', './my-filesystem-build')</code></pre>
 </div>
 <div class="code-block">
     <span class="code-label">.NET</span>
-    <pre><code>cli.ConfigureDashboardModule("users", null);          // no Users and Account pages
-cli.ConfigureDashboardModule("filesystem", new PhysicalFileProvider("/srv/my-filesystem-build"));</code></pre>
+    <pre><code>cli.ConfigureConsoleModule("users", null);          // no Users and Account pages
+cli.ConfigureConsoleModule("filesystem", new PhysicalFileProvider("/srv/my-filesystem-build"));</code></pre>
 </div>
 <div class="code-block">
     <span class="code-label">Python</span>
-    <pre><code>CliUsersBuilder().set_users_dashboard_dir(False)      # no Users and Account pages
-CliServerOptions(dashboard_pages=&#123;"filesystem": "./my-filesystem-build"&#125;)</code></pre>
+    <pre><code>CliUsersBuilder().set_users_console_dir(False)      # no Users and Account pages
+CliServerOptions(console_pages=&#123;"filesystem": "./my-filesystem-build"&#125;)</code></pre>
 </div>
 <p>
     Colors, name and icon are set in the admin plugin's options (see
@@ -319,17 +331,17 @@ CliServerOptions(dashboard_pages=&#123;"filesystem": "./my-filesystem-build"&#12
 
 <h2 id="your-own-pages">Your own pages</h2>
 <p>
-    A plugin of yours (or the host application) adds pages the same way: it registers a <em>dashboard extension</em> and
-    serves an ES module. The dashboard lists the extension in its navigation, for users holding its permission, and at
+    A plugin of yours (or the host application) adds pages the same way: it registers a <em>Console extension</em> and
+    serves an ES module. The Console lists the extension in its navigation, for users holding its permission, and at
     <code>/x/&lt;id&gt;</code> loads the module and mounts it with its context: the signed-in user and permissions, the
     theme, the language, routing below <code>/x/&lt;id&gt;</code>, notices, a confirm dialog, server events and
-    <code>fetch</code> with the dashboard's session.
+    <code>fetch</code> with the Console's session.
 </p>
 
 <h3 id="own-step-1">1. Register the page</h3>
 <div class="code-block">
     <span class="code-label">Node</span>
-    <pre><code>cli.builder.addDashboardExtension(&#123;
+    <pre><code>cli.builder.addConsoleExtension(&#123;
     id: 'billing', title: 'Billing', titles: &#123; de: 'Abrechnung' &#125;, icon: '💳',
     group: 'data', order: 30, permission: 'billing:read',
     entry: '/billing/admin/extension.js', styles: ['/billing/admin/extension.css'],
@@ -337,7 +349,7 @@ CliServerOptions(dashboard_pages=&#123;"filesystem": "./my-filesystem-build"&#12
 </div>
 <div class="code-block">
     <span class="code-label">.NET</span>
-    <pre><code>cli.AddDashboardExtension(new CliDashboardExtension
+    <pre><code>cli.AddConsoleExtension(new CliConsoleExtension
 &#123;
     Id = "billing", Title = "Billing", Icon = "💳", Group = "data", Permission = "billing:read",
     Entry = "/billing/admin/extension.js", Styles = ["/billing/admin/extension.css"],
@@ -345,7 +357,7 @@ CliServerOptions(dashboard_pages=&#123;"filesystem": "./my-filesystem-build"&#12
 </div>
 <div class="code-block">
     <span class="code-label">Python</span>
-    <pre><code>builder.add_dashboard_extension(&#123;
+    <pre><code>builder.add_console_extension(&#123;
     "id": "billing", "title": "Billing", "icon": "💳", "group": "data", "permission": "billing:read",
     "entry": "/billing/admin/extension.js", "styles": ["/billing/admin/extension.css"],
 &#125;)</code></pre>
@@ -370,20 +382,20 @@ CliServerOptions(dashboard_pages=&#123;"filesystem": "./my-filesystem-build"&#12
     </tbody>
 </table>
 
-<h3 id="dashboard-kit">2. Build the page with the kit</h3>
+<h3 id="console-kit">2. Build the page with the kit</h3>
 <p>
-    <code>&#64;qodalis/cli-server-dashboard-kit</code> holds the dashboard's components, theme (a Tailwind preset), the
-    texts of its components in eleven languages and the extension API, so a page looks and behaves like the dashboard's
+    <code>&#64;qodalis/console-kit</code> holds the Console's components, theme (a Tailwind preset), the
+    texts of its components in eleven languages and the extension API, so a page looks and behaves like the Console's
     own.
 </p>
 <div class="code-block">
     <span class="code-label">Install</span>
-    <pre><code>npm install &#64;qodalis/cli-server-dashboard-kit react react-dom
+    <pre><code>npm install &#64;qodalis/console-kit react react-dom
 npm install -D vite &#64;vitejs/plugin-react tailwindcss&#64;3 postcss autoprefixer</code></pre>
 </div>
 <div class="code-block">
     <span class="code-label">src/index.tsx</span>
-    <pre><code>import &#123; PageHeader, StatCard, defineExtension, defineMessages, useApi, useAsync, useTranslations &#125; from '&#64;qodalis/cli-server-dashboard-kit';
+    <pre><code>import &#123; PageHeader, StatCard, defineExtension, defineMessages, useApi, useAsync, useTranslations &#125; from '&#64;qodalis/console-kit';
 
 const messages = &#123;
     billing: defineMessages(&#123;
@@ -393,8 +405,8 @@ const messages = &#123;
 &#125;;
 
 function Billing() &#123;
-    const api = useApi();                       // JSON with the dashboard's session
-    const &#123; t &#125; = useTranslations(messages);    // the dashboard's language
+    const api = useApi();                       // JSON with the Console's session
+    const &#123; t &#125; = useTranslations(messages);    // the Console's language
     const &#123; data &#125; = useAsync(() =&gt; api.get&lt;&#123; open: number &#125;&gt;('/api/billing/stats'), [api]);
     return &lt;PageHeader title=&#123;t('billing.title')&#125; subtitle=&#123;`$&#123;data?.open ?? '…'&#125;`&#125; /&gt;;
 &#125;
@@ -427,15 +439,15 @@ export default defineExtension(Billing, &#123;
     <code>vite build</code> writes <code>dist/extension.js</code> and <code>dist/extension.css</code>; serve both at the
     <code>entry</code> and <code>styles</code> you registered (React and the kit are bundled in). Pages of a server plugin
     can use the servers' helpers, which serve a build with versioned URLs and register it: Node
-    <code>dashboardModulePage(dir, info)</code> in the plugin's <code>dashboardPages</code>, .NET
-    <code>cli.AddDashboardModule(module, fileProvider)</code>, Python <code>dashboard_module_page(dir, prefix, extension)</code>.
+    <code>consoleModulePage(dir, info)</code> in the plugin's <code>consolePages</code>, .NET
+    <code>cli.AddConsoleModule(module, fileProvider)</code>, Python <code>console_module_page(dir, prefix, extension)</code>.
 </p>
 <p>
-    The kit also has the dashboard's hooks (<code>useQueryParams</code>, <code>usePaging</code>,
+    The kit also has the Console's hooks (<code>useQueryParams</code>, <code>usePaging</code>,
     <code>useStoredState</code>, <code>useLiveReload</code> on server events), charts, and test helpers at
-    <code>&#64;qodalis/cli-server-dashboard-kit/testing</code> to mount a page with a fake context and server. The full
-    contract between server, dashboard and page is in
-    <a href="https://github.com/qodalis-solutions/cli-server-dashboard/blob/main/docs/extensions.md" target="_blank" rel="noopener">docs/extensions.md</a>,
+    <code>&#64;qodalis/console-kit/testing</code> to mount a page with a fake context and server. The full
+    contract between server, Console and page is in
+    <a href="https://github.com/qodalis-solutions/qodalis-console/blob/main/docs/extensions.md" target="_blank" rel="noopener">docs/extensions.md</a>,
     and the kit's guide in its
-    <a href="https://github.com/qodalis-solutions/cli-server-dashboard/blob/main/kit/README.md" target="_blank" rel="noopener">README</a>.
+    <a href="https://github.com/qodalis-solutions/qodalis-console/blob/main/kit/README.md" target="_blank" rel="noopener">README</a>.
 </p>
