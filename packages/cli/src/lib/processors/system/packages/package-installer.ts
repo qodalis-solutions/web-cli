@@ -350,7 +350,7 @@ export class CliPackageInstaller {
             );
             if (signal?.aborted) return undefined;
         } else if (matches) {
-            // Not a CLI plugin: a dashboard or server plugin of that name installs elsewhere, say where
+            // Not a CLI plugin: a Console or server plugin of that name installs elsewhere, say where
             // (a marketplace refusing `kind=all` changes nothing: today's warning follows)
             const others = await session
                 .run((client) => client.resolve(name, signal, 'all'), 'using npm', signal)

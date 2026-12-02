@@ -47,13 +47,15 @@ export interface MarketplaceVersion {
     deprecated?: string;
 }
 
-/** What a plugin extends: the web CLI (`pkg add`), a server's dashboard, or a server. */
-/** The marketplace's wire value for a Console plugin is `dashboard`; `console` is accepted as its synonym. */
+/**
+ * What a plugin extends: the web CLI (`pkg add`), a server's Console, or a server. The marketplace's wire value for a
+ * Console plugin is `dashboard`; `console` is accepted as its synonym.
+ */
 export type MarketplacePluginKind = 'web' | 'dashboard' | 'console' | 'server';
 
 export interface MarketplacePluginSummary {
     name: string;
-    /** Left out by marketplaces written before dashboard and server plugins: web. */
+    /** Left out by marketplaces written before Console and server plugins: web. */
     kind?: MarketplacePluginKind;
     shortName: string;
     description: string;
@@ -224,7 +226,7 @@ export class MarketplaceClient {
 
     /**
      * Listed plugins whose name or short name is `name` (an official one first): web plugins, or every kind with
-     * `kind: 'all'` (a marketplace written before dashboard and server plugins ignores it and answers web ones).
+     * `kind: 'all'` (a marketplace written before Console and server plugins ignores it and answers web ones).
      */
     async resolve(
         name: string,
