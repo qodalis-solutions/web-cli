@@ -3,6 +3,17 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v2.10.0
+
+### Qodalis Console
+
+- The servers' admin UI is named **Qodalis Console** (it was "the dashboard"). `pkg add <name>` of a Console plugin now says "is a Console plugin, not a CLI plugin: install it from your server's Console (Plugins → Marketplace) or on the server with: admin console install <name>"; the hint for a server plugin says "from its Console". The marketplace kind `console` is accepted next to `dashboard`, and `@qodalis/console`, `@qodalis/console-kit` and `@qodalis/console-module-*` are never offered as CLI plugins.
+- Docs: the page is `/docs/console` (`/docs/admin-dashboard` redirects), and the AI guide uses the new package and API names (`@qodalis/console`, `@qodalis/console-kit`, `@qodalis/console-module-<id>`, `addConsoleExtension`, `console:install`, `admin console ...`) with a note listing the old names, which keep working as deprecated aliases.
+
+### Plugin dependencies (servers)
+
+- Docs for the servers' plugin dependencies (server packages 1.0.0-beta.36): the manifest fields `requires`, `optional`, `requiresCapability` and `provides`, the version ranges, the `needs-dependencies` status, `context.provide` / `context.plugin`, installing a plugin with its dependencies, `admin plugins deps`, and the Console's Dependencies tab. In the AI guide ("Plugin dependencies" in the server plugins topic) and on the publishing, server commands and Console pages.
+
 ## v2.9.0
 
 ### `pkg add` under a Content-Security-Policy
