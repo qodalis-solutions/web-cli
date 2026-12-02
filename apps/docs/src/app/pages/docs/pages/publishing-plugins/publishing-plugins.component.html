@@ -168,6 +168,76 @@ npm publish --access public</code></pre>
   </li>
 </ul>
 
+<h2 id="dependencies">Dependencies on other plugins (server plugins)</h2>
+<p>
+  A server plugin can declare the plugins it needs. The server loads them first
+  and does not load the plugin when they are missing; the Console and
+  <code>admin plugins install</code> install them with it. Four fields, in the
+  <code>qodalis</code> block of <code>package.json</code> (the marketplace
+  records them per version) and/or in the entry's <code>plugin</code>, where a
+  field wins over the package's:
+</p>
+<table>
+  <thead>
+    <tr>
+      <th>Field</th>
+      <th>Meaning</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>requires</code></td><td><code>&#123; "contacts": "&gt;=1.2" &#125;</code>. Hard: not loaded without them.</td></tr>
+    <tr><td><code>optional</code></td><td>Loaded first when present and in range; never blocks, never installed automatically.</td></tr>
+    <tr><td><code>requiresCapability</code></td><td>Hard: any loaded plugin that <code>provides</code> the capability (<code>messaging.email</code>).</td></tr>
+    <tr><td><code>provides</code></td><td>Capabilities the plugin provides; its own id is always provided.</td></tr>
+  </tbody>
+</table>
+<div class="code-block">
+  <span class="code-label">package.json</span>
+  <pre><code>"qodalis": &#123;
+  "kind": "server",
+  "plugin": "store",
+  "entry": "./dist/plugin.js",
+  "requires": &#123; "contacts": "&gt;=1.2", "users": "before:*" &#125;,
+  "optional": &#123; "search": "*" &#125;
+&#125;</code></pre>
+</div>
+<ul>
+  <li>
+    Keys are marketplace ids. <code>before:&lt;range&gt;</code> means the plugin
+    extends the other one and loads before it.
+  </li>
+  <li>
+    Ranges: <code>*</code>, <code>&gt;=1.2</code>, <code>&lt;2</code>,
+    <code>^1.2</code>, <code>~1.2</code>, <code>1.2.3</code>,
+    <code>1.2</code> (a prefix), several separated by spaces. No
+    <code>||</code>. <code>1.0.0-beta.35</code> satisfies
+    <code>&gt;=1.0</code>.
+  </li>
+  <li>
+    A plugin with a missing, incompatible or cyclic hard dependency gets the
+    status <code>needs-dependencies</code> and registers nothing; the server
+    keeps starting.
+  </li>
+  <li>
+    In code, <code>context.provide(name, value)</code> shares a service and
+    <code>context.plugin(id)</code> tells whether another plugin loaded (Python:
+    <code>requires_capability</code>, <code>context.provide</code>; .NET:
+    <code>ICliPluginEntry.Requires</code>, <code>context.Provide</code>).
+  </li>
+  <li>
+    Install and remove: <code>admin plugins install &lt;name&gt;</code> installs
+    the required plugins first (<code>--no-deps</code> installs it alone);
+    <code>remove</code> and <code>update</code> refuse while another plugin
+    needs it (<code>--force</code> overrides). See
+    <a routerLink="/docs/server-plugin-commands" fragment="admin">Server plugin commands</a>.
+  </li>
+</ul>
+<p>
+  The full reference is the
+  <em>Plugin dependencies</em> topic of the
+  <a href="https://cli.qodalis.com/llms-full.txt" target="_blank" rel="noopener">AI guide</a>.
+</p>
+
 <h2>Without the marketplace</h2>
 <p>
   A package the marketplace does not list still installs by its full name (<code

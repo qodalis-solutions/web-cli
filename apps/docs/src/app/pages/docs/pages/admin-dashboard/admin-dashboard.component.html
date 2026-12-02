@@ -264,7 +264,7 @@ result = create_cli_server(CliServerOptions(configure=configure))</code></pre>
     <tbody>
         <tr><td>Overview</td><td>Server health: uptime, commands, connections, memory and CPU over time, and what needs attention. Plugins add their own cards.</td></tr>
         <tr><td>Commands</td><td>Every registered command with its parameters, searchable.</td></tr>
-        <tr><td>Plugins</td><td>The server plugins installed and the command modules.</td></tr>
+        <tr><td>Plugins</td><td>The server plugins installed and the command modules. A <em>Dependencies</em> tab draws what each plugin requires and what requires it, coloured by status; installing, updating or removing a plugin shows first what it brings along or breaks (see <a routerLink="/docs/publishing-plugins" fragment="dependencies">plugin dependencies</a>).</td></tr>
         <tr><td>Terminal</td><td>The web CLI over the server's commands, in the dashboard's language.</td></tr>
         <tr><td>Events</td><td>The live server events.</td></tr>
         <tr><td>Logs</td><td>The server's logs, filtered by level and text, live.</td></tr>
