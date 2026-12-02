@@ -270,3 +270,29 @@ Branch `feature/plugin-dependencies` in every repo, commits only (no push, no PR
    of install-with-dependencies against the local marketplace branch; process cleanup.
 4. Release later, when asked: marketplace first (records the fields), dashboard npm release and pin bump, then
    the servers under one shared version.
+
+## 11. Decisions taken during the Node implementation (they override the sections above)
+
+- **Official declarations (section 8)**: `filesystem-json|s3|sqlite` declare nothing (their entries cannot run next
+  to the `filesystem` plugin's own storage; they only use its npm package). Data explorer sources declare
+  `optional: { "data-explorer": "*" }` (the data explorer is part of the core; the plugin only adds a policy).
+  `public-api`: `optional: { users }`; `portal`: `optional: { docs, public-api }`. `users-postgres`:
+  `requires: { users: "before:*" }` as planned.
+- **installed.json**: the unmet plugin dependencies are saved as `unmetDependencies` (`dependencies` already holds
+  the npm/PyPI/NuGet packages of a record).
+- **Notification key**: `plugin.needs-dependencies:<id>`, like `plugin.failed:` and `plugin.needs-configuration:`.
+- **Plan conflicts**: `reason` is `missing | incompatible | invalid | needs-setup | blocked | capability |
+  breaks-dependent` (`blocked`: the install policy refuses the dependency); `kind` is `requires | capability |
+  dependent`, with optional `range`, `found`, `requiredBy`.
+- **Writes**: the response's `installed` lists every package installed or updated, in order, ending with the
+  plugin itself. A failure partway answers `{ error, code: "dependency-failed", failed, installed }` with the
+  failing dependency's own status code.
+- **Graph**: edges also carry `version` and `message`; a missing node is `{ id, status: "missing", provides: [] }`.
+  The graph shows this start only.
+- **State**: `order` stays the plugin's own order; the effective order drives loading and the thresholds only.
+  `context.plugin(id)` is undefined for a plugin that loads later in this start; a `before` dependency is not
+  checked at load time. `provide` and `plugin` are optional members of the context type.
+- **Marketplace**: plugin details also return `dependencyPlugins: { id: { name, title } }`; a plugin requiring
+  itself is kept and reported as a warning.
+- **Console**: its own `dependencies` message namespace, a custom confirm dialog for install/update/remove, no
+  "install without dependencies" option in the UI.
