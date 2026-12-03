@@ -1219,4 +1219,23 @@ export const frTranslations: Record<string, string> = {
 
     // ── Htop ─────────────────────────────────────────────────────────
     'cli.htop.description': 'Moniteur interactif de processus et de services',
+
+    // ── Server output (v2) ───────────────────────────────────────────
+    'cli.server.page.truncated': 'Affichage des {shown} premières lignes sur {total} : cette commande ne pagine pas. Affinez-la pour voir le reste.',
+    'cli.server.page.none_of': 'Aucune ligne après {skip} sur {total}',
+    'cli.server.page.none': 'Aucune ligne après {skip}',
+    'cli.server.page.rows_of': 'Lignes {from}–{to} sur {total}',
+    'cli.server.page.rows': 'Lignes {from}–{to}',
+    'cli.server.page.next': 'suivant :',
+    'cli.server.output.last': 'dernier',
+    'cli.server.output.offer': 'Tapez son numéro puis Entrée pour l’exécuter',
+    'cli.server.pager.no_command': 'Cette ligne n’a pas de commande',
+    'cli.server.pager.no_pages': 'Cette table n’a pas d’autres pages',
+    'cli.server.pager.last_page': 'C’est la dernière page',
+    'cli.server.pager.first_page': 'C’est la première page',
+    'cli.server.pager.loading': 'Chargement…',
+    'cli.server.pager.load_failed': 'Impossible de charger les lignes',
+    'cli.server.pager.rows': '{count} lignes',
+    'cli.server.pager.empty': 'Aucune ligne ne correspond',
+    'cli.server.pager.help': '↑↓ déplacer · n/p page · / filtrer · s trier · Entrée ouvrir · q quitter',
 };

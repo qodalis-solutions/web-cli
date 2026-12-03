@@ -1107,4 +1107,23 @@ export const itTranslations: Record<string, string> = {
 
     // ── Htop ─────────────────────────────────────────────────────────
     'cli.htop.description': 'Monitor interattivo di processi e servizi',
+
+    // ── Server output (v2) ───────────────────────────────────────────
+    'cli.server.page.truncated': 'Prime {shown} di {total} righe: questo comando non pagina. Restringilo per vedere il resto.',
+    'cli.server.page.none_of': 'Nessuna riga dopo {skip} di {total}',
+    'cli.server.page.none': 'Nessuna riga dopo {skip}',
+    'cli.server.page.rows_of': 'Righe {from}–{to} di {total}',
+    'cli.server.page.rows': 'Righe {from}–{to}',
+    'cli.server.page.next': 'successivo:',
+    'cli.server.output.last': 'ultimo',
+    'cli.server.output.offer': 'Digita il suo numero e premi Invio per eseguirlo',
+    'cli.server.pager.no_command': 'Questa riga non ha un comando',
+    'cli.server.pager.no_pages': 'Questa tabella non ha altre pagine',
+    'cli.server.pager.last_page': 'Questa è l’ultima pagina',
+    'cli.server.pager.first_page': 'Questa è la prima pagina',
+    'cli.server.pager.loading': 'Caricamento…',
+    'cli.server.pager.load_failed': 'Impossibile caricare le righe',
+    'cli.server.pager.rows': '{count} righe',
+    'cli.server.pager.empty': 'Nessuna riga corrisponde',
+    'cli.server.pager.help': '↑↓ sposta · n/p pagina · / filtra · s ordina · Invio apri · q esci',
 };

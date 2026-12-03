@@ -1219,4 +1219,23 @@ export const deTranslations: Record<string, string> = {
 
     // ── Htop ─────────────────────────────────────────────────────────
     'cli.htop.description': 'Interaktiver Prozess- und Dienstmonitor',
+
+    // ── Server output (v2) ───────────────────────────────────────────
+    'cli.server.page.truncated': 'Die ersten {shown} von {total} Zeilen: Dieser Befehl blättert nicht. Schränken Sie ihn ein, um den Rest zu sehen.',
+    'cli.server.page.none_of': 'Keine Zeilen nach {skip} von {total}',
+    'cli.server.page.none': 'Keine Zeilen nach {skip}',
+    'cli.server.page.rows_of': 'Zeilen {from}–{to} von {total}',
+    'cli.server.page.rows': 'Zeilen {from}–{to}',
+    'cli.server.page.next': 'weiter:',
+    'cli.server.output.last': 'zuletzt',
+    'cli.server.output.offer': 'Nummer eingeben und Enter drücken, um es auszuführen',
+    'cli.server.pager.no_command': 'Diese Zeile hat keinen Befehl',
+    'cli.server.pager.no_pages': 'Diese Tabelle hat keine weiteren Seiten',
+    'cli.server.pager.last_page': 'Dies ist die letzte Seite',
+    'cli.server.pager.first_page': 'Dies ist die erste Seite',
+    'cli.server.pager.loading': 'Wird geladen…',
+    'cli.server.pager.load_failed': 'Die Zeilen konnten nicht geladen werden',
+    'cli.server.pager.rows': '{count} Zeilen',
+    'cli.server.pager.empty': 'Keine passenden Zeilen',
+    'cli.server.pager.help': '↑↓ bewegen · n/p Seite · / filtern · s sortieren · Enter öffnen · q beenden',
 };

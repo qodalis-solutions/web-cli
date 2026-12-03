@@ -1062,4 +1062,23 @@ export const jaTranslations: Record<string, string> = {
 
     // ── Htop ─────────────────────────────────────────────────────────
     'cli.htop.description': '対話型のプロセスとサービスのモニター',
+
+    // ── Server output (v2) ───────────────────────────────────────────
+    'cli.server.page.truncated': '{total} 行のうち最初の {shown} 行を表示しています。このコマンドはページングしません。残りを見るには条件を絞ってください。',
+    'cli.server.page.none_of': '{total} 行中 {skip} 行以降に行はありません',
+    'cli.server.page.none': '{skip} 行以降に行はありません',
+    'cli.server.page.rows_of': '{from}–{to} 行目 / {total} 行',
+    'cli.server.page.rows': '{from}–{to} 行目',
+    'cli.server.page.next': '次:',
+    'cli.server.output.last': '最新',
+    'cli.server.output.offer': '番号を入力して Enter で実行します',
+    'cli.server.pager.no_command': 'この行にはコマンドがありません',
+    'cli.server.pager.no_pages': 'この表に他のページはありません',
+    'cli.server.pager.last_page': '最後のページです',
+    'cli.server.pager.first_page': '最初のページです',
+    'cli.server.pager.loading': '読み込み中…',
+    'cli.server.pager.load_failed': '行を読み込めませんでした',
+    'cli.server.pager.rows': '{count} 行',
+    'cli.server.pager.empty': '一致する行はありません',
+    'cli.server.pager.help': '↑↓ 移動 · n/p ページ · / 絞り込み · s 並べ替え · Enter 開く · q 終了',
 };
