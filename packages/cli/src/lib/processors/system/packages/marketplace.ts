@@ -345,10 +345,10 @@ export class MarketplaceSession {
         if (this.down) return;
         this.down = true;
         this.context.logger?.warn?.(
-            `Marketplace ${this.client?.baseUrl} unreachable: ${(error as any)?.message ?? error}`,
+            `Plugin store ${this.client?.baseUrl} unreachable: ${(error as any)?.message ?? error}`,
         );
         this.context.writer.writeWarning(
-            `Marketplace unreachable, ${fallback}`,
+            `Plugin store unreachable, ${fallback}`,
         );
     }
 }
@@ -439,7 +439,7 @@ export function chooseMarketplaceVersion(
     if (!version || version.status === 'unlisted') {
         return {
             ok: false,
-            reason: `version ${requested} is not listed in the marketplace`,
+            reason: `version ${requested} is not listed in the plugin store`,
             suggestion,
         };
     }
@@ -503,10 +503,10 @@ export async function sha384Integrity(text: string): Promise<string> {
  */
 export function otherKindInstallHint(plugin: MarketplacePluginSummary): string | undefined {
     if (plugin.kind === 'dashboard' || plugin.kind === 'console') {
-        return `${plugin.name} is a Console plugin, not a CLI plugin: install it from your server's Console (Plugins → Marketplace) or on the server with: admin console install ${plugin.name}`;
+        return `${plugin.name} is a Console plugin, not a CLI plugin: install it from your server's Console (Plugins → Store) or on the server with: admin console install ${plugin.name}`;
     }
     if (plugin.kind === 'server') {
-        return `${plugin.name} is a server plugin, not a CLI plugin: install it on the server from its Console (Plugins → Marketplace → Server plugins) or with: admin plugins install ${plugin.name}`;
+        return `${plugin.name} is a server plugin, not a CLI plugin: install it on the server from its Console (Plugins → Store → Server plugins) or with: admin plugins install ${plugin.name}`;
     }
     return undefined;
 }

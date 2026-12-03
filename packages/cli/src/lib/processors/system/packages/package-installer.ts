@@ -248,7 +248,7 @@ export class CliPackageInstaller {
                 if (!info) return;
                 if (target.warn) {
                     writer.writeWarning(
-                        `${info.name} is not listed in the marketplace and has not been reviewed`,
+                        `${info.name} is not listed in the plugin store and has not been reviewed`,
                     );
                 }
                 pkg = await this.downloadAndInject(
@@ -327,7 +327,7 @@ export class CliPackageInstaller {
         const { writer, progressBar } = context;
         if (!session.client) return { listed: false, warn: false };
 
-        progressBar.setText(`Looking up ${name} in the marketplace`);
+        progressBar.setText(`Looking up ${name} in the plugin store`);
         const matches = await session.run(
             (client) => client.resolve(name, signal),
             'using npm',
@@ -370,8 +370,8 @@ export class CliPackageInstaller {
                 progressBar.complete();
                 writer.writeError(
                     plugin === null
-                        ? `Package ${name} is not listed in the marketplace, and this CLI installs listed packages only`
-                        : `Cannot install ${name}: the marketplace is unreachable, and this CLI installs listed packages only`,
+                        ? `Package ${name} is not listed in the plugin store, and this CLI installs listed packages only`
+                        : `Cannot install ${name}: the plugin store is unreachable, and this CLI installs listed packages only`,
                 );
                 return undefined;
             }
@@ -474,8 +474,8 @@ export class CliPackageInstaller {
                 progressBar.complete();
                 writer.writeError(
                     plugin === null
-                        ? `Package ${current.name} is not listed in the marketplace, and this CLI installs listed packages only`
-                        : `Cannot update ${current.name}: the marketplace is unreachable, and this CLI installs listed packages only`,
+                        ? `Package ${current.name} is not listed in the plugin store, and this CLI installs listed packages only`
+                        : `Cannot update ${current.name}: the plugin store is unreachable, and this CLI installs listed packages only`,
                 );
                 return 'failed';
             }
@@ -704,7 +704,7 @@ export class CliPackageInstaller {
             const actual = await sha384Integrity(response.content ?? '');
             if (actual !== expected.integrity) {
                 throw new Error(
-                    `Integrity check failed for ${info.name}@${info.version}: the downloaded bundle differs from the one the marketplace recorded. Nothing was installed`,
+                    `Integrity check failed for ${info.name}@${info.version}: the downloaded bundle differs from the one the plugin store recorded. Nothing was installed`,
                 );
             }
         }
@@ -802,12 +802,12 @@ export function installedVersionWarning(
 ): string | undefined {
     const entry = plugin.versions.find((v) => v.version === pkg.version);
     if (entry?.status === 'flagged') {
-        return `has been flagged in the marketplace${entry.note ? `: ${entry.note}` : ''}`;
+        return `has been flagged in the plugin store${entry.note ? `: ${entry.note}` : ''}`;
     }
     // Only packages installed from the marketplace carry a hash; others may
     // predate it and are not judged
     if (!entry && pkg.integrity) {
-        return 'is no longer listed in the marketplace';
+        return 'is no longer listed in the plugin store';
     }
     return undefined;
 }
