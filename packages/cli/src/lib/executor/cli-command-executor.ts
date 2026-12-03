@@ -98,6 +98,7 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
     public async executeCommand(
         command: string,
         context: ICliExecutionContext,
+        options?: { interactive?: boolean },
     ): Promise<void> {
         // A loop or condition typed at the prompt (`for f in *.md; do ...;
         // done`) runs like a one-line script, without stopping on errors
@@ -223,6 +224,8 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
                     pipelineData,
                     rootContext,
                     muted,
+                    // A person can answer questions only when the output is shown
+                    !!options?.interactive && !muted,
                 );
 
                 lastExitSuccess =
@@ -303,6 +306,7 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
         data: any | undefined,
         context: ICliExecutionHost,
         muted = false,
+        interactive = false,
     ): Promise<CapturingTerminalWriter | undefined> {
         const process = context.process as CliExecutionProcess;
 
@@ -532,6 +536,8 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
             context,
             processor,
         );
+
+        commandContext.interactive = interactive;
 
         const commandAbortController = new AbortController();
         commandContext.signal = commandAbortController.signal;

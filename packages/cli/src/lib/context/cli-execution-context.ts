@@ -58,6 +58,7 @@ import {
     CliTerminalLineRenderer,
     PromptOptions,
 } from '../input';
+import { takeOfferedCommand } from '../server/output/command-offer';
 
 export interface CliExecutionContextDeps {
     services: ICliServiceProvider;
@@ -468,10 +469,16 @@ export class CliExecutionContext
     async submitCommand(command: string): Promise<void> {
         // The cursor leaves the prompt; the next prompt sets its row again
         this.lineRenderer.endLine();
+        // `2` right after a server command that offered numbered actions runs action 2
+        const offered = takeOfferedCommand(this, command);
+        if (offered) {
+            this.terminal.writeln(`\x1b[2m→ ${offered}\x1b[22m`);
+            command = offered;
+        }
         if (command.trim()) {
             await this.commandHistory.addCommand(command);
             const startedAt = Date.now();
-            await this.executor.executeCommand(command, this);
+            await this.executor.executeCommand(command, this, { interactive: true });
             this.events?.emit('command:executed', {
                 // As in the history: `--token`/`--password` values never leave
                 command: redactSecrets(command),

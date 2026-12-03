@@ -97,6 +97,9 @@ export class CliCommandExecutionContext implements ICliExecutionContext {
 
     events?: ICliEventBus;
 
+    /** Set by the executor: typed at the prompt, output shown (see ICliExecutionContext.interactive) */
+    interactive = false;
+
     get isBooted(): boolean | undefined {
         return this.context.isBooted;
     }

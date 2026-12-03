@@ -8,9 +8,14 @@ import {
     ICliCommandParameterDescriptor,
     ICliCommandProcessor,
     ICliExecutionContext,
-    CliForegroundColor,
 } from '@qodalis/cli-core';
 import { CliServerConnection } from './cli-server-connection';
+import { ServerOutputRenderer } from './output/live';
+import { nextRowsCommand, pageFooter } from './output/table';
+import { askServerPrompt } from './output/prompts';
+import { openTablePager } from './output/pager';
+import { offerNumberedCommands } from './output/command-offer';
+import { codeHighlighter } from './output/highlight';
 import {
     plainText,
     serverCommandAliases,
@@ -27,6 +32,13 @@ export function renderSingleOutput(
     context: ICliExecutionContext,
     rawCommand?: string,
 ): void {
+    if (!isLegacyBlock(output)) {
+        // Output v2 (or a block with an id): the v2 renderer, without live updates
+        const renderer = createRenderer(context, { rawCommand, live: false, interactive: false });
+        renderer.write(output);
+        renderer.finish();
+        return;
+    }
     switch (output.type) {
         case 'text': {
             const style = output.style;
@@ -64,14 +76,7 @@ export function renderSingleOutput(
     }
 }
 
-/**
- * The command line for the next rows: `rawCommand` with its `--skip` replaced
- * (`accounts list --take 20 --skip 20` -> `... --take 20 --skip 40`).
- */
-export function nextRowsCommand(rawCommand: string, skip: number): string {
-    const withoutSkip = rawCommand.replace(/\s--skip(?:=|\s+)\S+/g, '').trim();
-    return `${withoutSkip} --skip ${skip}`;
-}
+export { nextRowsCommand } from './output/table';
 
 /**
  * The line under a paged server table: `Rows 51–100 of 1987 · next: <cmd> --skip 100`,
@@ -83,54 +88,61 @@ function writePageFooter(
     context: ICliExecutionContext,
     rawCommand?: string,
 ): void {
-    const { writer } = context;
-    const t = context.translator;
-    if (page.truncated) {
-        writer.writeWarning(
-            t.t(
-                'cli.server.page.truncated',
-                'Showing the first {shown} of {total} rows: this command does not page. Narrow it down to see the rest.',
-                { shown: String(rowCount), total: String(page.total ?? '?') },
-            ),
-        );
-        return;
-    }
-    const total = page.total !== undefined ? String(page.total) : undefined;
-    const parts = [
-        rowCount === 0
-            ? total !== undefined
-                ? t.t('cli.server.page.none_of', 'No rows after {skip} of {total}', { skip: String(page.skip), total })
-                : t.t('cli.server.page.none', 'No rows after {skip}', { skip: String(page.skip) })
-            : total !== undefined
-              ? t.t('cli.server.page.rows_of', 'Rows {from}–{to} of {total}', {
-                    from: String(page.skip + 1),
-                    to: String(page.skip + rowCount),
-                    total,
-                })
-              : t.t('cli.server.page.rows', 'Rows {from}–{to}', {
-                    from: String(page.skip + 1),
-                    to: String(page.skip + rowCount),
-                }),
-    ];
-    if (page.hasMore && rawCommand) {
-        parts.push(
-            `${t.t('cli.server.page.next', 'next:')} ${writer.wrapInColor(nextRowsCommand(rawCommand, page.skip + rowCount), CliForegroundColor.Cyan)}`,
-        );
-    }
-    writer.writeln(`\x1b[2m${parts.join(' · ')}\x1b[0m`);
+    const footer = pageFooter(page, rowCount, context.translator, rawCommand);
+    if (footer.warning) context.writer.writeWarning(footer.text);
+    else context.writer.writeln(`\x1b[2m${footer.text}\x1b[0m`);
 }
 
 /**
- * Render a CliServerResponse to the terminal.
+ * Whether a block is plain output v1 (no v2 fields, no id): it is written with
+ * the writer's own methods, exactly as before output v2.
+ */
+export function isLegacyBlock(output: CliServerOutput): boolean {
+    if (!output || output.id) return false;
+    switch (output.type) {
+        case 'text':
+            return !output.spans?.length;
+        case 'table':
+            return !output.columns?.length && !output.rowCommands && !output.interactive;
+        case 'list':
+        case 'json':
+            return true;
+        case 'key-value':
+            return Array.isArray(output.entries) && output.entries.every((e) => !e?.type);
+        default:
+            return false;
+    }
+}
+
+function createRenderer(
+    context: ICliExecutionContext,
+    options: { rawCommand?: string; live: boolean; interactive: boolean; absolute?: boolean },
+): ServerOutputRenderer {
+    return new ServerOutputRenderer(context, {
+        ...options,
+        renderLegacy: (block) => {
+            if (!isLegacyBlock(block)) return false;
+            renderSingleOutput(block, context, options.rawCommand);
+            return true;
+        },
+        highlight: codeHighlighter(context),
+    });
+}
+
+/**
+ * Render a CliServerResponse to the terminal (all blocks at once: no live
+ * updates, prompts or pager).
  */
 export function renderServerResponse(
     response: CliServerResponse,
     context: ICliExecutionContext,
     rawCommand?: string,
 ): void {
+    const renderer = createRenderer(context, { rawCommand, live: false, interactive: false });
     for (const output of response.outputs ?? []) {
-        renderSingleOutput(output, context, rawCommand);
+        renderer.write(output);
     }
+    renderer.finish();
 
     if (response.exitCode !== 0) {
         context.process.exit(response.exitCode);
@@ -138,8 +150,50 @@ export function renderServerResponse(
 }
 
 /**
+ * After the output: interactive tables open in the pager, then numbered
+ * actions and rows are offered. Resolves with a row command picked in the
+ * pager, if any.
+ */
+async function afterOutput(
+    renderer: ServerOutputRenderer,
+    connection: CliServerConnection,
+    serverCommand: CliProcessCommand,
+    context: ICliExecutionContext,
+    rawCommand: string | undefined,
+    absolute: boolean,
+): Promise<string | undefined> {
+    for (const table of renderer.pagerTables) {
+        const { run } = await openTablePager(context, table, {
+            rawCommand,
+            absolute,
+            fetchPage: async (skip) => {
+                const response = await connection.execute({
+                    ...serverCommand,
+                    args: { ...(serverCommand.args ?? {}), skip },
+                    rawCommand: rawCommand ? nextRowsCommand(rawCommand, skip) : serverCommand.rawCommand,
+                }, { signal: context.signal });
+                const tables = (response.outputs ?? []).filter(
+                    (o): o is Extract<CliServerOutput, { type: 'table' }> => o?.type === 'table',
+                );
+                return tables.find((t) => t.interactive) ?? tables[0] ?? null;
+            },
+        });
+        if (run) return run;
+    }
+
+    const hint = renderer.offerHint();
+    offerNumberedCommands(context, renderer.numbered);
+    if (hint) context.writer.writeln(hint);
+    return undefined;
+}
+
+/**
  * Execute a command on a specific server connection and render the response.
  * Shared by both single-proxy and multi-proxy processors.
+ *
+ * Asks for output v2. Streaming servers send blocks as they are written
+ * (live updates) and, when the command runs in an interactive terminal, may
+ * ask questions (`event: prompt`); other servers answer with all blocks at once.
  */
 export async function executeOnServer(
     connection: CliServerConnection,
@@ -168,25 +222,55 @@ export async function executeOnServer(
     const cmdLabel = commandPath && commandPath.length > 0 ? commandPath.join(' ') : descriptor.command;
     context.notifier.info(`executing command: ${cmdLabel} on server ${serverName}`);
 
+    const interactive = context.interactive === true;
+    const absolute = !!command.args?.['absolute'];
+    const streaming = !!connection.capabilities?.streaming;
+    const renderer = createRenderer(context, {
+        rawCommand: command.rawCommand,
+        live: streaming && interactive,
+        interactive,
+        absolute,
+    });
+
+    let exitCode: number;
     try {
-        if (connection.capabilities?.streaming) {
+        if (streaming) {
             // Streaming mode — render outputs as they arrive
             const result = await connection.executeStream(
                 serverCommand,
-                (output) => renderSingleOutput(output, context, command.rawCommand),
+                (output) => renderer.write(output),
+                {
+                    interactive,
+                    signal: context.signal,
+                    onPrompt: async (prompt) => {
+                        renderer.pause();
+                        try {
+                            return await askServerPrompt(prompt, context);
+                        } finally {
+                            renderer.resume();
+                        }
+                    },
+                },
             );
-            if (result.exitCode !== 0) {
-                context.process.exit(result.exitCode);
-            }
+            exitCode = result.exitCode;
         } else {
             // Legacy mode — wait for full response
             context.spinner?.show('Executing on server...');
-            const response = await connection.execute(serverCommand);
+            const response = await connection.execute(serverCommand, { signal: context.signal });
             context.spinner?.hide();
-            renderServerResponse(response, context, command.rawCommand);
+            for (const output of response.outputs ?? []) {
+                renderer.write(output);
+            }
+            exitCode = response.exitCode;
         }
+        renderer.finish();
     } catch (e: any) {
+        renderer.finish();
         context.spinner?.hide();
+        if (context.signal?.aborted) {
+            // Ctrl+C: the request was ended on purpose
+            return;
+        }
         if (e.name === 'AbortError') {
             context.writer.writeError(
                 `Request to server '${serverName}' timed out after ${connection.config.timeout ?? 30000}ms.`,
@@ -197,6 +281,21 @@ export async function executeOnServer(
             );
         }
         context.process.exit(1);
+        return;
+    }
+
+    if (context.signal?.aborted) return;
+
+    const run = interactive
+        ? await afterOutput(renderer, connection, serverCommand, context, command.rawCommand, absolute)
+        : undefined;
+
+    if (exitCode !== 0) {
+        context.process.exit(exitCode);
+        return;
+    }
+    if (run) {
+        await context.executor.executeCommand(run, context, { interactive: true });
     }
 }
 

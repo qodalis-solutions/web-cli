@@ -10,3 +10,8 @@ export * from './linked/cli-linked-servers';
 export * from './linked/cli-web-crypto-secret-store';
 export * from './linked/cli-server-link-client';
 export { restoreLinkedServers, linkedServersOf, secretStoreOf } from './linked/cli-linked-servers-runtime';
+export { formatBytes, formatDuration, formatCellPlain } from './output/format';
+export { ServerOutputRenderer, type ServerOutputRendererOptions } from './output/live';
+export { renderBlock, type BlockRenderEnv } from './output/blocks';
+export { askServerPrompt } from './output/prompts';
+export { openTablePager, pagerView, type TablePagerOptions } from './output/pager';
