@@ -73,7 +73,7 @@
           string | false, marketplaceOnly?: boolean &#125;</code
         >
       </td>
-      <td>Built-in (unpkg, jsdelivr, npm, the qodalis marketplace)</td>
+      <td>Built-in (unpkg, jsdelivr, npm, the qodalis plugin store)</td>
       <td>
         Package sources for the <code>pkg</code> command. Set
         <code>primary</code> to change the default download source. Add entries
@@ -81,7 +81,7 @@
         <code>kind</code> (<code>'registry'</code>, <code>'file'</code> or
         <code>'marketplace'</code>). <code>marketplace</code> and
         <code>marketplaceOnly</code>: see
-        <a href="#plugin-marketplace">Plugin marketplace</a>.
+        <a href="#plugin-marketplace">Plugin store</a>.
       </td>
     </tr>
     <tr>
@@ -147,11 +147,11 @@
   </tbody>
 </table>
 
-<h2 id="plugin-marketplace">Plugin marketplace</h2>
+<h2 id="plugin-marketplace">Plugin store</h2>
 <p>
   <code>pkg browse</code>, <code>pkg search</code>, <code>pkg info</code>,
   <code>pkg add</code>, <code>pkg check</code> and <code>pkg update</code> read a
-  plugin marketplace: a catalog that lists reviewed plugins, records which CLI
+  plugin store: a catalog that lists reviewed plugins, records which CLI
   API each version needs and the SHA-384 hash of its bundle. The built-in
   source <code>qodalis</code> (kind <code>marketplace</code>) is
   <a href="https://plugins.qodalis.com" target="_blank" rel="noopener"
@@ -173,27 +173,27 @@
     browser at startup; the package is reported and skipped.
   </li>
   <li>
-    <strong>Packages the marketplace does not list</strong> still install by
+    <strong>Packages the plugin store does not list</strong> still install by
     their full name, with a warning that they were not reviewed.
   </li>
   <li>
-    <strong>When the marketplace does not answer</strong> within 4 seconds,
-    <code>pkg</code> prints <code>Marketplace unreachable, searching npm</code>
+    <strong>When the plugin store does not answer</strong> within 4 seconds,
+    <code>pkg</code> prints <code>Plugin store unreachable, searching npm</code>
     once and works as before (npm search, CDN probes).
   </li>
 </ul>
 
-<h3>A private marketplace</h3>
+<h3>A private plugin store</h3>
 <p>
   Point <code>packageSources.marketplace</code> at any server that implements
-  the marketplace HTTP API (its public endpoints are listed in
+  the plugin store HTTP API (its public endpoints are listed in
   <a routerLink="/docs/publishing-plugins" fragment="marketplace-api"
-    >Publishing a plugin → The marketplace API</a
-  >). The URL is the marketplace's base URL and replaces the built-in one; a
+    >Publishing a plugin → The plugin store API</a
+  >). The URL is the plugin store's base URL and replaces the built-in one; a
   source of kind <code>marketplace</code> in <code>sources</code> does the same.
   <code>pkg</code> only reads the public endpoints (and posts to
   <code>/submissions</code> for <code>pkg publish</code>), so a private
-  marketplace can be as small as a static catalog behind those routes.
+  plugin store can be as small as a static catalog behind those routes.
 </p>
 <div class="code-block">
   <span class="code-label">TypeScript</span>
@@ -207,8 +207,8 @@
 
 <h3>Only listed packages</h3>
 <p>
-  <code>marketplaceOnly: true</code> refuses packages the marketplace does not
-  list, and refuses installs and updates while the marketplace is unreachable.
+  <code>marketplaceOnly: true</code> refuses packages the plugin store does not
+  list, and refuses installs and updates while the plugin store is unreachable.
 </p>
 <div class="code-block">
   <span class="code-label">TypeScript</span>
@@ -217,10 +217,10 @@
 
 <h3>Turning it off</h3>
 <p>
-  <code>marketplace: false</code> removes the built-in marketplace: the CLI
+  <code>marketplace: false</code> removes the built-in plugin store: the CLI
   makes no request to <code>plugins.qodalis.com</code>, and <code>pkg</code>
   searches npm and probes the CDNs as before.
-  <code>pkg source</code> shows which marketplace is in use, or
+  <code>pkg source</code> shows which plugin store is in use, or
   <code>off</code>.
 </p>
 <div class="code-block">

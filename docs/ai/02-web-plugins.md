@@ -715,9 +715,9 @@ bootCliModule(module);
 - `bootCliModule(module)` registers the module with the running terminal's module registry; it does nothing outside a browser terminal.
 - UMD bundles must not use Angular decorators; use plain classes.
 
-### Publishing to the plugin marketplace
+### Publishing to the plugin store
 
-The marketplace (`https://plugins.qodalis.com/`, the built-in `pkg` source `qodalis` of kind `marketplace`) indexes plugins from npm, records each version's module API and the SHA-384 of its bundle, and lists a plugin after review. Plugins stay on npm; the marketplace hosts no code.
+The plugin store (`https://plugins.qodalis.com/`, the built-in `pkg` source `qodalis` of kind `marketplace`) indexes plugins from npm, records each version's module API and the SHA-384 of its bundle, and lists a plugin after review. Plugins stay on npm; the plugin store hosts no code.
 
 ```json
 {
@@ -738,13 +738,13 @@ npm publish --access public
 pkg publish @acme/cli-weather    # in a Qodalis terminal: queue it for indexing and review (does not publish to npm)
 pkg search weather               # once listed
 pkg info weather                 # publisher, versions and which fit this CLI, server packages
-pkg add weather                  # short names resolve through the marketplace
+pkg add weather                  # short names resolve through the plugin store
 ```
 
 - The keyword `qodalis-cli-plugin` is how the indexer finds the package; `@qodalis/create-cli-plugin` writes it and the `qodalis` block.
 - `qodalis.apiVersion` is the module API the bundle needs (falls back to the major of the `@qodalis/cli-core` peer range, then 2). The `@qodalis/cli-core` peer range decides which CLIs a version runs on: set it to the oldest core you built against (`^2.8.0`), never `*`. `category`: `tools`, `data`, `games`, `language`, `server` or `other`. `icon` / `screenshots` are package paths or URLs.
 - `pkg add` installs the newest listed version whose API matches the CLI and whose core peer range accepts the running `@qodalis/cli-core`, refuses one that does not (`needs CLI 2.9.0 or newer`) or was flagged/unlisted (naming the newest that works), and refuses a bundle whose SHA-384 differs from the recorded one. The hash is saved (`Package.integrity`) and the bundle is loaded with the `integrity` attribute at every start.
-- A package the marketplace does not list installs by full name with a warning, unless the host set `packageSources.marketplaceOnly: true`. `packageSources.marketplace` takes the base URL of any server implementing the marketplace HTTP API (public endpoints under `<base>api/v1/qcli/marketplace`: `GET /plugins`, `/plugins/{name}`, `/plugins/{name}/versions/{version}`, `/resolve?name=`, `/categories`, `/stats`, `POST /submissions`; documented on the Publishing a plugin page) or `false` (off). When the marketplace does not answer within 4 s, `pkg` prints `Marketplace unreachable, searching npm` and uses npm and the CDNs.
+- A package the plugin store does not list installs by full name with a warning, unless the host set `packageSources.marketplaceOnly: true`. `packageSources.marketplace` takes the base URL of any server implementing the plugin store HTTP API (public endpoints under `<base>api/v1/qcli/marketplace`: `GET /plugins`, `/plugins/{name}`, `/plugins/{name}/versions/{version}`, `/resolve?name=`, `/categories`, `/stats`, `POST /submissions`; documented on the Publishing a plugin page) or `false` (off). When the plugin store does not answer within 4 s, `pkg` prints `Plugin store unreachable, searching npm` and uses npm and the CDNs.
 
 ### Testing with CliTestHarness
 
@@ -801,7 +801,7 @@ pnpm nx lint <name>
 
 - Mark `@qodalis/cli-core` as external in the library build (the scaffolded `tsup.config.ts` does); the IIFE build bundles everything (`noExternal: [/.*/]`).
 - `@qodalis/cli-core` is a dependency; standalone plugins pin `^<scaffolder version>` (all `@qodalis/*` web packages share one version).
-- To be found by `pkg browse` / `pkg search`, keep the `qodalis-cli-plugin` keyword and submit the name with `pkg publish <name>` (see "Publishing to the plugin marketplace").
+- To be found by `pkg browse` / `pkg search`, keep the `qodalis-cli-plugin` keyword and submit the name with `pkg publish <name>` (see "Publishing to the plugin store").
 
 ### Conventions for web plugins
 

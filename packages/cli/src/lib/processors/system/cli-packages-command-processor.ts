@@ -171,7 +171,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                 'pkg search <text>',
                 t.t(
                     'cli.pkg.help.search_packages',
-                    'Search the plugin marketplace',
+                    'Search the plugin store',
                 ),
             ],
             [
@@ -221,7 +221,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                 'pkg publish <package>',
                 t.t(
                     'cli.pkg.help.submit_package',
-                    'Submit an npm package to the marketplace',
+                    'Submit an npm package to the plugin store',
                 ),
             ],
         ]);
@@ -369,7 +369,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
         return {
             command: 'browse',
             description:
-                'List all available packages from the marketplace (or all configured sources)',
+                'List all available packages from the plugin store (or all configured sources)',
             processCommand: async (_, context) => {
                 context.notifier.info('Browsing packages');
                 await this.listPackages(context);
@@ -377,7 +377,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             writeDescription: (context) => {
                 const { writer } = context;
                 writer.writeln(
-                    'Browse the plugins the marketplace lists, or, when it is off or unreachable, the packages of all configured sources',
+                    'Browse the plugins the plugin store lists, or, when it is off or unreachable, the packages of all configured sources',
                 );
                 writer.writeln();
                 writeUsage(context, [['pkg browse', '']]);
@@ -406,7 +406,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                     `  ${writer.wrapInColor('marketplace', CliForegroundColor.Cyan)}  Plugin catalog (plugins.qodalis.com by default)`,
                 );
                 writer.writeln(
-                    `  ${writer.wrapInColor('registry', CliForegroundColor.Cyan)}     npm-compatible search API (e.g. npmjs.org, Verdaccio), when the marketplace does not answer`,
+                    `  ${writer.wrapInColor('registry', CliForegroundColor.Cyan)}     npm-compatible search API (e.g. npmjs.org, Verdaccio), when the plugin store does not answer`,
                 );
                 writer.writeln(
                     `  ${writer.wrapInColor('file', CliForegroundColor.Cyan)}         Static file servers, probed for known packages, likewise`,
@@ -418,7 +418,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
     private searchCommand(): ICliCommandProcessor {
         return {
             command: 'search',
-            description: 'Search the plugin marketplace',
+            description: 'Search the plugin store',
             valueRequired: true,
             acceptsRawInput: true,
             processCommand: async (command, context) => {
@@ -429,7 +429,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             writeDescription: (context) => {
                 const t = context.translator;
                 context.writer.writeln(
-                    'Search the plugin marketplace by name, description and tags (npm when the marketplace does not answer)',
+                    'Search the plugin store by name, description and tags (npm when the plugin store does not answer)',
                 );
                 context.writer.writeln();
                 writeUsage(context, [['pkg search <text>', '']]);
@@ -488,7 +488,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
     private publishCommand(): ICliCommandProcessor {
         return {
             command: 'publish',
-            description: 'Submit an npm package to the plugin marketplace',
+            description: 'Submit an npm package to the plugin store',
             valueRequired: true,
             acceptsRawInput: true,
             processCommand: async (command, context) => {
@@ -500,7 +500,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             writeDescription: (context) => {
                 const { writer } = context;
                 writer.writeln(
-                    'Ask the marketplace to index an npm package and queue it for review. It does not publish to npm: run npm publish first',
+                    'Ask the plugin store to index an npm package and queue it for review. It does not publish to npm: run npm publish first',
                 );
                 writer.writeln();
                 writeUsage(context, [['pkg publish <npm package name>', '']]);
@@ -569,10 +569,10 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                 ]);
                 context.writer.writeln();
                 context.writer.writeInfo(
-                    '💡 Short names are looked up in the marketplace, then prefixed with @qodalis/cli-',
+                    '💡 Short names are looked up in the plugin store, then prefixed with @qodalis/cli-',
                 );
                 context.writer.writeInfo(
-                    '🛡  Marketplace versions are checked: one that does not fit this CLI, or was flagged, is refused, and the bundle must match the hash the marketplace recorded',
+                    '🛡  Plugin store versions are checked: one that does not fit this CLI, or was flagged, is refused, and the bundle must match the hash the plugin store recorded',
                 );
             },
         };
@@ -1031,7 +1031,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                             this.loader.getSource(value)?.kind === 'marketplace'
                         ) {
                             context.writer.writeError(
-                                `${value} is the plugin marketplace: it lists plugins, downloads come from the other sources`,
+                                `${value} is the plugin store: it lists plugins, downloads come from the other sources`,
                             );
                             return;
                         }
@@ -1105,7 +1105,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                 writeSourceList(context, this.loader);
                 context.writer.writeln();
                 context.writer.writeInfo(
-                    'The non-selected sources are used as fallbacks. The marketplace source lists plugins; it is not a download source.',
+                    'The non-selected sources are used as fallbacks. The plugin store source lists plugins; it is not a download source.',
                 );
             },
         };
@@ -1139,8 +1139,8 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             if (session.client) {
                 progressBar.setText(
                     text
-                        ? `Searching the marketplace for ${text}`
-                        : 'Reading the marketplace',
+                        ? `Searching the plugin store for ${text}`
+                        : 'Reading the plugin store',
                 );
             }
             const fromMarketplace = await session.run(
@@ -1157,7 +1157,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                     writer.writeInfo(
                         text
                             ? `📦 No plugins match "${text}"`
-                            : '📦 The marketplace lists no plugins',
+                            : '📦 The plugin store lists no plugins',
                     );
                     return;
                 }
@@ -1165,7 +1165,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                     writer.wrapInColor(
                         text
                             ? `📦 Plugins matching "${text}" (${total}):`
-                            : `📦 Marketplace plugins (${total}):`,
+                            : `📦 Plugins in the plugin store (${total}):`,
                         CliForegroundColor.Yellow,
                     ),
                 );
@@ -1323,7 +1323,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             if (listed === false) {
                 writer.writeln();
                 writer.writeWarning(
-                    'Not listed in the marketplace: not reviewed',
+                    'Not listed in the plugin store: not reviewed',
                 );
             }
         } catch (e: any) {
@@ -1343,7 +1343,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
         const client = this.installer.marketplaceClient();
         if (!client) {
             writer.writeError(
-                'No marketplace is configured for this CLI (packageSources.marketplace is off)',
+                'No plugin store is configured for this CLI (packageSources.marketplace is off)',
             );
             return;
         }
@@ -1353,7 +1353,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             if (signal.aborted) return;
             if (result.status === 'known' && result.plugin) {
                 writer.writeInfo(
-                    `${result.plugin.name} is already known to the marketplace (${result.plugin.status}); it is indexed again to pick up new versions`,
+                    `${result.plugin.name} is already known to the plugin store (${result.plugin.status}); it is indexed again to pick up new versions`,
                 );
             } else {
                 writer.writeSuccess(`Submitted ${name} to ${client.baseUrl}`);
@@ -1361,7 +1361,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             writer.writeln();
             writer.writeln('What happens next:');
             writer.writeln(
-                '  1. The marketplace reads the package from npm: its browser bundle (unpkg, umd or main), the qodalis block and the bundle hash',
+                '  1. The plugin store reads the package from npm: its browser bundle (unpkg, umd or main), the qodalis block and the bundle hash',
             );
             writer.writeln(
                 '  2. A moderator reviews it; new versions of verified publishers are listed at once',
@@ -1379,11 +1379,11 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                 writer.writeError(
                     e.status === 429
                         ? 'Too many submissions from this address, try again later'
-                        : `The marketplace refused ${name}: ${e.message}`,
+                        : `The plugin store refused ${name}: ${e.message}`,
                 );
             } else {
                 writer.writeError(
-                    `Marketplace unreachable (${client.baseUrl}): ${e?.message ?? e}. Try again later`,
+                    `Plugin store unreachable (${client.baseUrl}): ${e?.message ?? e}. Try again later`,
                 );
             }
         }

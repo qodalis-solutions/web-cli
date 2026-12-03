@@ -50,8 +50,8 @@ export function writeSourceSummary(
     const [marketplace] = loader.getSourcesByKind('marketplace');
     writer.writeln(
         marketplace
-            ? `🛒 Marketplace: ${writer.wrapInColor(marketplace.name, CliForegroundColor.Cyan)} ${marketplace.url}`
-            : '🛒 Marketplace: off',
+            ? `🛒 Plugin store: ${writer.wrapInColor(marketplace.name, CliForegroundColor.Cyan)} ${marketplace.url}`
+            : '🛒 Plugin store: off',
     );
 }
 

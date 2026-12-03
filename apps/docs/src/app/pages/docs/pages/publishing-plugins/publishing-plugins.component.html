@@ -2,13 +2,13 @@
 <p>
   Plugins are published to npm, as any package. The
   <a href="https://plugins.qodalis.com" target="_blank" rel="noopener"
-    >plugin marketplace</a
+    >plugin store</a
   >
   indexes them from there: it reads <code>package.json</code>, records the hash
   of the browser bundle and which CLI version each release needs, and lists a
   plugin once a moderator has reviewed it. Users then find it with
   <code>pkg browse</code> / <code>pkg search</code> and install it by its short
-  name with <code>pkg add</code>. The marketplace never hosts code.
+  name with <code>pkg add</code>. The plugin store never hosts code.
 </p>
 
 <h2>1. Mark the package</h2>
@@ -64,7 +64,7 @@
       <td>
         The module API the bundle needs (the <code>apiVersion</code> of your
         <code>ICliModule</code>, today <code>2</code>). Without it the
-        marketplace takes the major of the core peer range (<code>^2.8.0</code>
+        plugin store takes the major of the core peer range (<code>^2.8.0</code>
         → 2), then 2.
       </td>
     </tr>
@@ -85,7 +85,7 @@
       <td>
         Server-side packages that go with the plugin (<code>npm</code>,
         <code>pypi</code> or <code>nuget</code>). They are listed with their
-        install command by <code>pkg info</code> and on the marketplace;
+        install command by <code>pkg info</code> and on the plugin store;
         <code>pkg</code> does not install them.
       </td>
     </tr>
@@ -143,7 +143,7 @@ npm publish --access public</code></pre>
     >The <code>&#64;qodalis/cli-core</code> peer range decides which CLIs a
     version runs on, so set it honestly</strong
   >: to the oldest core you built and tested against (<code>^2.8.0</code> when
-  you use an API added in 2.8.0), not to <code>*</code>. The marketplace and
+  you use an API added in 2.8.0), not to <code>*</code>. The plugin store and
   <code>pkg</code> trust it.
 </p>
 <ul>
@@ -158,13 +158,13 @@ npm publish --access public</code></pre>
   </li>
   <li>
     The CLI downloads the bundle from the npm CDNs and compares its SHA-384 with
-    the hash the marketplace recorded. Republishing the same version is
+    the hash the plugin store recorded. Republishing the same version is
     impossible on npm, so a mismatch means the file changed after review: the
     install stops. The hash is saved and checked again at every start.
   </li>
   <li>
     Deprecating a version on npm, or unpublishing it, unlists it in the
-    marketplace at the next index.
+    plugin store at the next index.
   </li>
 </ul>
 
@@ -173,7 +173,7 @@ npm publish --access public</code></pre>
   A server plugin can declare the plugins it needs. The server loads them first
   and does not load the plugin when they are missing; the Console and
   <code>admin plugins install</code> install them with it. Four fields, in the
-  <code>qodalis</code> block of <code>package.json</code> (the marketplace
+  <code>qodalis</code> block of <code>package.json</code> (the plugin store
   records them per version) and/or in the entry's <code>plugin</code>, where a
   field wins over the package's:
 </p>
@@ -203,7 +203,7 @@ npm publish --access public</code></pre>
 </div>
 <ul>
   <li>
-    Keys are marketplace ids. <code>before:&lt;range&gt;</code> means the plugin
+    Keys are plugin store ids. <code>before:&lt;range&gt;</code> means the plugin
     extends the other one and loads before it.
   </li>
   <li>
@@ -241,24 +241,24 @@ npm publish --access public</code></pre>
   <a href="https://cli.qodalis.com/llms-full.txt" target="_blank" rel="noopener">AI guide</a>.
 </p>
 
-<h2>Without the marketplace</h2>
+<h2>Without the plugin store</h2>
 <p>
-  A package the marketplace does not list still installs by its full name (<code
+  A package the plugin store does not list still installs by its full name (<code
     >pkg add &#64;acme/cli-weather</code
   >) with a warning that it was not reviewed, unless the host set
   <code>marketplaceOnly</code>. Hosts can also point the CLI at their own
-  marketplace: see
+  plugin store: see
   <a routerLink="/docs/configuration" fragment="plugin-marketplace"
-    >Configuration → Plugin marketplace</a
+    >Configuration → Plugin store</a
   >.
 </p>
 
-<h2 id="marketplace-api">The marketplace API</h2>
+<h2 id="marketplace-api">The plugin store API</h2>
 <p>
-  A marketplace is identified by its base URL
+  A plugin store is identified by its base URL
   (<code>https://plugins.qodalis.com/</code>); the API lives under
   <code>&lt;base&gt;api/v1/qcli/marketplace</code>. Any server that answers
-  these public endpoints can serve as a private marketplace
+  these public endpoints can serve as a private plugin store
   (<code>packageSources.marketplace</code>). Responses are JSON, errors are
   <code>&#123; "error": "&lt;text&gt;" &#125;</code> with a 4xx/5xx status, and
   the CLI sends no credentials, so allow CORS from the pages that embed the
@@ -386,5 +386,5 @@ interface Page&lt;T&gt; &#123; items: T[]; total: number; page: number; pageSize
 </div>
 <p>
   <code>pkg</code> checks every version itself too (API, core range, status,
-  hash), so a private marketplace only has to report what it knows.
+  hash), so a private plugin store only has to report what it knows.
 </p>

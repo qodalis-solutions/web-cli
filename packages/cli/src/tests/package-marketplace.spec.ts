@@ -226,7 +226,7 @@ describe('pkg marketplace', () => {
             ).toBeUndefined();
 
             expect(warnings).toEqual([
-                'Marketplace unreachable, searching npm',
+                'Plugin store unreachable, searching npm',
             ]);
             expect(fetchSpy).toHaveBeenCalledTimes(1);
             expect(session.available).toBeFalse();
@@ -498,7 +498,7 @@ describe('pkg marketplace', () => {
             await installer.install('x', context);
 
             expect(warnings).toEqual([
-                '@qodalis/cli-x is not listed in the marketplace and has not been reviewed',
+                '@qodalis/cli-x is not listed in the plugin store and has not been reviewed',
             ]);
             expect(manager.addPackage).toHaveBeenCalledWith(
                 jasmine.objectContaining({ name: '@qodalis/cli-x' }),
@@ -525,10 +525,10 @@ describe('pkg marketplace', () => {
             await installer.install('weather', context);
 
             expect(errors[0]).toBe(
-                "@qodalis/cli-dashboard-module-jobs is a Console plugin, not a CLI plugin: install it from your server's Console (Plugins → Marketplace) or on the server with: admin console install @qodalis/cli-dashboard-module-jobs",
+                "@qodalis/cli-dashboard-module-jobs is a Console plugin, not a CLI plugin: install it from your server's Console (Plugins → Store) or on the server with: admin console install @qodalis/cli-dashboard-module-jobs",
             );
             expect(errors[1]).toBe(
-                'weather is a server plugin, not a CLI plugin: install it on the server from its Console (Plugins → Marketplace → Server plugins) or with: admin plugins install weather',
+                'weather is a server plugin, not a CLI plugin: install it on the server from its Console (Plugins → Store → Server plugins) or with: admin plugins install weather',
             );
             expect(warnings).toEqual([]);
             expect(fetchInfo).not.toHaveBeenCalled();
@@ -548,7 +548,7 @@ describe('pkg marketplace', () => {
             await installer.install('jobs', context);
 
             expect(errors[0]).toBe(
-                "@qodalis/console-module-jobs is a Console plugin, not a CLI plugin: install it from your server's Console (Plugins → Marketplace) or on the server with: admin console install @qodalis/console-module-jobs",
+                "@qodalis/console-module-jobs is a Console plugin, not a CLI plugin: install it from your server's Console (Plugins → Store) or on the server with: admin console install @qodalis/console-module-jobs",
             );
             expect(manager.addPackage).not.toHaveBeenCalled();
         });
@@ -569,7 +569,7 @@ describe('pkg marketplace', () => {
 
             expect(errors).toEqual([]);
             expect(warnings).toEqual([
-                '@qodalis/cli-x is not listed in the marketplace and has not been reviewed',
+                '@qodalis/cli-x is not listed in the plugin store and has not been reviewed',
             ]);
             expect(manager.addPackage).toHaveBeenCalled();
         });
@@ -585,7 +585,7 @@ describe('pkg marketplace', () => {
 
             await installer.install('x', context);
 
-            expect(warnings).toEqual(['Marketplace unreachable, using npm']);
+            expect(warnings).toEqual(['Plugin store unreachable, using npm']);
             expect(manager.addPackage).toHaveBeenCalled();
         });
 
@@ -600,8 +600,8 @@ describe('pkg marketplace', () => {
             await installer.install('x', context);
             await installer.install('y', context);
 
-            expect(errors[0]).toContain('not listed in the marketplace');
-            expect(errors[1]).toContain('marketplace is unreachable');
+            expect(errors[0]).toContain('not listed in the plugin store');
+            expect(errors[1]).toContain('plugin store is unreachable');
             expect(loader.getScriptWithFallback).not.toHaveBeenCalled();
             expect(manager.addPackage).not.toHaveBeenCalled();
         });
@@ -847,7 +847,7 @@ describe('pkg marketplace', () => {
             );
 
             expect(warnings).toEqual([
-                'Marketplace unreachable, searching npm',
+                'Plugin store unreachable, searching npm',
             ]);
             const output = lines.join('\n');
             expect(output).toContain('Packages matching "guid" (1)');

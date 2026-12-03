@@ -76,7 +76,7 @@
   "home.plugins.games": "Jogos",
   "home.plugins.language-packs": "Pacotes de Idiomas",
   "home.plugins.language-packs-desc": "Traduza a interface do CLI para 10 idiomas.",
-  "home.marketplace.title": "Marketplace de plugins",
+  "home.marketplace.title": "Loja de plugins",
   "home.marketplace.desc": "Encontre mais plugins para a CLI, a Qodalis Console e os servidores Node, Python e .NET em plugins.qodalis.com, ou publique o seu. Instale-os pelo terminal com pkg add.",
   "home.marketplace.browse": "Explorar plugins",
   "home.marketplace.publish": "Publicar um plugin",
