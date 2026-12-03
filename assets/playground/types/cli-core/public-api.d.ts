@@ -427,8 +427,12 @@ interface ICliCommandExecutorService {
      * Execute a command
      * @param command The command to execute
      * @param context The context in which the command is executed
+     * @param options `interactive`: the line was typed at the prompt, so its
+     * commands may ask questions (see `ICliExecutionContext.interactive`)
      */
-    executeCommand(command: string, context: ICliExecutionContext): Promise<void>;
+    executeCommand(command: string, context: ICliExecutionContext, options?: {
+        interactive?: boolean;
+    }): Promise<void>;
     /**
      * Run a command line and return its output as text instead of showing it
      * (as `$(...)` does); its errors and warnings are still shown.
@@ -2235,6 +2239,13 @@ type CliOptions = Record<string, any> & {
      */
     servers?: CliServerConfig[];
     /**
+     * Draw server output icons (output v2: status dots, checks, badges) with
+     * ASCII characters (`+`, `x`, `!`, `*`, `->`) instead of Unicode glyphs,
+     * for fonts without them.
+     * @default false
+     */
+    asciiIcons?: boolean;
+    /**
      * Whether the `eval` / `js` / `calc` command is enabled.
      * Disabled by default because it runs arbitrary JavaScript via `eval()`
      * in the host page context — a security risk in multi-tenant or
@@ -2722,6 +2733,13 @@ interface ICliExecutionContext {
      * ready). Optional for backward compatibility; `undefined` means unknown.
      */
     readonly isBooted?: boolean;
+    /**
+     * `true` when the command was typed at the prompt (or run with
+     * `engine.execute()`) and a person can answer questions: not piped or
+     * redirected, not in a script, a snippet or `$(...)`. `undefined` (older
+     * hosts) means not known: treat it as not interactive.
+     */
+    interactive?: boolean;
     /**
      * What pressing Ctrl+C does: the current input (a running command, a
      * prompt, a context) is interrupted. Hosts call it from a button where
@@ -3610,18 +3628,96 @@ type CliServerTablePage = {
     /** The server cut the table: `--skip` will not show the rest */
     truncated?: boolean;
 };
+/** Color of a span, badge, status or block (output v2). Mapped to the theme's colors by the client. */
+type CliServerTone = 'success' | 'error' | 'warning' | 'info' | 'muted' | 'accent';
+/** Icons a server can name (output v2): Unicode glyphs with an ASCII fallback in the client. */
+type CliServerIconName = 'check' | 'cross' | 'warn' | 'info' | 'dot' | 'arrow' | 'folder' | 'file' | 'db' | 'user' | 'clock' | 'lock' | 'key' | 'plug' | 'server' | 'star' | 'play' | 'pause' | 'stop' | 'refresh';
 /**
- * A single output item in a server response
+ * Inline rich text (output v2). Raw ANSI in any string is shown escaped by the
+ * client, never interpreted.
  */
-type CliServerOutput = {
+type CliServerSpan = {
+    text: string;
+    tone?: CliServerTone;
+    bold?: boolean;
+    dim?: boolean;
+    italic?: boolean;
+    underline?: boolean;
+    /** Rendered as inline code */
+    code?: boolean;
+    /** A URL */
+    link?: string;
+    /** A command line the user can run */
+    command?: string;
+    /** Drawn before the text */
+    icon?: CliServerIconName;
+};
+/** Type of a typed table column or key-value entry (output v2). */
+type CliServerColumnType = 'text' | 'status' | 'number' | 'bytes' | 'duration' | 'datetime' | 'bool' | 'link' | 'code' | 'tags';
+/**
+ * A typed table column (output v2). With columns, table rows hold raw values:
+ * a string for text, code, status and datetime (ISO 8601), a number for
+ * number, bytes and duration (milliseconds), a boolean for bool, a URL or
+ * `{ text, url }` for link, a string array for tags; `null` is an empty cell.
+ */
+type CliServerColumn = {
+    key?: string;
+    title: string;
+    type: CliServerColumnType;
+    /** Default: right for number, bytes and duration, left otherwise */
+    align?: 'left' | 'right';
+    /** Status only: value -> tone */
+    tones?: Record<string, CliServerTone>;
+};
+/** A raw cell value of a typed table (output v2). */
+type CliServerCellValue = string | number | boolean | null | undefined | string[] | {
+    text: string;
+    url: string;
+};
+/** One node of a `tree` block (output v2). */
+type CliServerTreeNode = {
+    label: string;
+    spans?: CliServerSpan[];
+    icon?: CliServerIconName;
+    children?: CliServerTreeNode[];
+};
+/** A key-value entry; with `type` the value is raw and formatted like a table cell (output v2). */
+type CliServerKeyValueEntry = {
+    key: string;
+    value: any;
+    type?: CliServerColumnType;
+    tones?: Record<string, CliServerTone>;
+};
+/** A follow-up command of an `actions` block (output v2). */
+type CliServerAction = {
+    label: string;
+    command: string;
+    tone?: CliServerTone;
+};
+/**
+ * A single output item in a server response. The first five types are output
+ * v1; the rest, and the optional fields marked v2, need `outputVersion: 2` in
+ * the request. Every block may carry an `id`: a later block with the same id
+ * replaces it.
+ */
+type CliServerOutput = ({
     type: 'text';
     value: string;
     style?: 'success' | 'error' | 'info' | 'warning';
+    /** v2: rich text; `value` stays the plain text */
+    spans?: CliServerSpan[];
 } | {
     type: 'table';
     headers: string[];
-    rows: string[][];
+    /** Strings (v1) or, with `columns`, raw values */
+    rows: any[][];
     page?: CliServerTablePage;
+    /** v2: typed columns */
+    columns?: CliServerColumn[];
+    /** v2: the command that opens each row */
+    rowCommands?: (string | null)[];
+    /** v2: asks for the pager */
+    interactive?: boolean;
 } | {
     type: 'list';
     items: string[];
@@ -3631,10 +3727,98 @@ type CliServerOutput = {
     value: any;
 } | {
     type: 'key-value';
-    entries: {
-        key: string;
+    entries: CliServerKeyValueEntry[];
+} | {
+    type: 'heading';
+    text: string;
+    level?: 1 | 2;
+    icon?: CliServerIconName;
+} | {
+    type: 'panel';
+    title?: string;
+    tone?: CliServerTone;
+    blocks: CliServerOutput[];
+} | {
+    type: 'badges';
+    items: {
+        label: string;
+        tone?: CliServerTone;
+        icon?: CliServerIconName;
+    }[];
+} | {
+    type: 'tree';
+    nodes: CliServerTreeNode[];
+} | {
+    type: 'progress';
+    id: string;
+    label?: string;
+    value?: number;
+    total?: number;
+    done?: boolean;
+    tone?: CliServerTone;
+} | {
+    type: 'code';
+    value: string;
+    language?: string;
+    title?: string;
+} | {
+    type: 'diff';
+    value: string;
+    title?: string;
+} | {
+    type: 'chart';
+    kind: 'sparkline' | 'bar';
+    title?: string;
+    unit?: string;
+    values?: number[];
+    items?: {
+        label: string;
+        value: number;
+        tone?: CliServerTone;
+    }[];
+} | {
+    type: 'callout';
+    tone: 'tip' | 'info' | 'warning' | 'danger' | 'success';
+    title?: string;
+    value: string;
+    spans?: CliServerSpan[];
+} | {
+    type: 'link';
+    text?: string;
+    url: string;
+} | {
+    type: 'actions';
+    items: CliServerAction[];
+}) & {
+    id?: string;
+};
+/** The kind of question a server command asks (output v2 prompts). */
+type CliServerPromptKind = 'confirm' | 'select' | 'multiselect' | 'input' | 'password';
+/** `event: prompt` on `/execute/stream` (requests with `interactive: true`). */
+type CliServerPrompt = {
+    /** The same for every prompt of one request */
+    streamId: string;
+    /** `p1`, `p2`, ... */
+    id: string;
+    kind: CliServerPromptKind;
+    message: string;
+    default?: any;
+    /** select and multiselect only */
+    options?: {
+        label: string;
         value: string;
     }[];
+    placeholder?: string;
+};
+/** Body of `POST <base>/execute/stream/answer`. */
+type CliServerPromptAnswer = {
+    streamId: string;
+    id: string;
+    value: boolean | string | string[];
+} | {
+    streamId: string;
+    id: string;
+    cancelled: true;
 };
 /**
  * Structured response from a server command execution
@@ -3691,6 +3875,10 @@ type CliServerCapabilities = {
     version?: string;
     /** Whether this server supports SSE streaming execution */
     streaming?: boolean;
+    /** Highest output version the server writes (2: output v2) */
+    outputVersion?: number;
+    /** Whether streamed commands can ask questions (`event: prompt`) */
+    prompts?: boolean;
 };
 
 /**
@@ -4469,7 +4657,7 @@ interface CliThemeInfo {
 
 declare const DefaultThemeInfos: Record<string, CliThemeInfo>;
 
-declare const LIBRARY_VERSION = "2.10.1";
+declare const LIBRARY_VERSION = "2.11.0";
 declare const API_VERSION = 2;
 
 /**
@@ -4531,4 +4719,4 @@ declare class BrowserFileTransferService implements ICliFileTransferService {
 }
 
 export { API_VERSION, BrowserFileTransferService, CANCELLATION_ERROR_MESSAGE, CLI_CONFIGURE_STORE_NAME, CLI_WS_TICKET_PATH, CancellablePromise, CliAccessDeniedError, CliBackgroundColor, CliForegroundColor, CliHttpError, CliIcon, CliKeyData, CliLogLevel, CliModuleRegistry, CliPanelPalettes, CliServerPermissions, CliUsersPermissions, DEFAULT_DIR_PERMISSIONS, DEFAULT_FILE_PERMISSIONS, DefaultLibraryAuthor, DefaultThemeInfos, DefaultThemes, ICliAuditService_TOKEN, ICliAuthService_TOKEN, ICliAuthorizationService_TOKEN, ICliCommandGuard_TOKEN, ICliCompletionProvider_TOKEN, ICliDragDropService_TOKEN, ICliEventBus_TOKEN, ICliFilePickerProvider_TOKEN, ICliFileTransferService_TOKEN, ICliGroupsStoreService_TOKEN, ICliHttpClient_TOKEN, ICliKeyValueStore_TOKEN, ICliPermissionRegistry_TOKEN, ICliPermissionService_TOKEN, ICliSecretStore_TOKEN, ICliServerAuthService_TOKEN, ICliServerAuthTokenProvider_TOKEN, ICliServerManager_TOKEN, ICliSessionsService_TOKEN, ICliTranslationService_TOKEN, ICliUserEventService_TOKEN, ICliUserSessionService_TOKEN, ICliUsersStoreService_TOKEN, LIBRARY_VERSION, ObjectDescriber, PANEL_CUSTOM_COLOR_KEYS, PANEL_CUSTOM_THEME, PANEL_THEME_MODES, ServerVersionNegotiator, appendQueryParams, bootCliModule, buildAuthenticatedWebSocketUrl, buildServerWebSocketUrl, clearTerminalLine, cliAccessMetadataGuards, cliAuthorize, cliCanAccess, cliDefaultServer, cliEvaluateAccess, cliHasPermission, cliMergePermissions, cliMissingPermissions, cliPermissionMatches, cliRequireAuthGuard, cliRequiredGroupsGuard, cliRequiredPermissionsGuard, colorFirstWord, colorSchemeOf, colorizeJson, compareVersions, constants, createCliToken, createWorkerService, customPanelTheme, delay, derivePanelColors, derivePanelThemeStyles, enums, formatJson, getConfigValue, getParameterValue, getPluginConfigValue, getRightOfWord, highlightTextWithBg, initializeBrowserEnvironment, isCliAccessDeniedError, isPanelThemeChoice, joinShellWords, loadPanelCustomColors, loadPanelPosition, loadPanelTheme, minVersionOfRange, nextPanelPosition, normalizeHexColor, normalizePanelCustomColors, panelColorStyles, prefersDarkScheme, quoteShellWord, resolveConfigurationCategories, resolveHeaders, resolvePanelTheme, resolveServerHeaders, resolveServerWebSocketUrl, satisfiesMinVersion, satisfiesVersionRange, savePanelCustomColors, savePanelPosition, savePanelTheme, splitShellWords, stripAnsi, toQueryString, truncateToWidth, unquoteRawArgument, utils, visibleLength, writeExamples, writeHint, writeUsage, writeWrapped };
-export type { CliAccessAction, CliAddUser, CliBackgroundServiceStatus, CliBackgroundServiceType, CliBootOptions, CliBranding, CliCommandGuardResult, CliDateOptions, CliEmitOptions, CliEngineSnapshot, CliEvent, CliEventData, CliEventHandler, CliEventMap, CliEventType, CliFactoryProvider, CliFilePickerOptions, CliFileResult, CliFullScreenOptions, CliHeadersProvider, CliHelpRow, CliHttpRequestOptions, CliLineOptions, CliMultiSelectOption, CliMultiSelectOptions, CliNotification, CliNotificationLevel, CliNumberOptions, CliOptions, CliPackageSource, CliPanelColorScheme, CliPanelColors, CliPanelConfig, CliPanelCustomColors, CliPanelHideAlignment, CliPanelPaneState, CliPanelPosition, CliPanelState, CliPanelTabState, CliPanelTheme, CliPanelThemeChange, CliPanelThemeInput, CliPercentageProgressBarUpdateValueOptions, CliPermissionDefinition, CliProcessCommand, CliProcessorMetadata, CliProvider, CliResolvedPanelTheme, CliSelectOption, CliSelectOptions, CliServerCapabilities, CliServerCommandDescriptor, CliServerConfig, CliServerHealthCheckOptions, CliServerOutput, CliServerResponse, CliServerTablePage, CliServiceEventHandler, CliServiceExecutionMode, CliServiceLogLevel, CliState, CliStateConfiguration, CliStateScope, CliStateStoreOptions, CliTableOptions, CliTextAnimatorOptions, CliTheme, CliThemeCategory, CliThemeInfo, CliToken, CliTypeProvider, CliUpdateUser, CliValueProvider, CliWebSocketAuthOptions, CliWorkerInboundMessage, CliWorkerOutboundMessage, CustomEventType, DefaultThemesType, ICliAuditEntry, ICliAuditService, ICliAuthService, ICliAuthorizationService, ICliBackgroundService, ICliBackgroundServiceInfo, ICliBackgroundServiceRegistry, ICliClipboard, ICliCommandAuthor, ICliCommandChildProcessor, ICliCommandControls, ICliCommandExecutorService, ICliCommandGuard, ICliCommandKey, ICliCommandParameterDescriptor, ICliCommandProcessor, ICliCommandProcessorRegistry, ICliCompletionContext, ICliCompletionProvider, ICliConfigurableModule, ICliConfigurationOption, ICliDragDropService, ICliEventBus, ICliExecutionContext, ICliExecutionProcess, ICliFileEntry, ICliFilePickerProvider, ICliFileTransferService, ICliGlobalParameterHandler, ICliGroup, ICliGroupsStoreService, ICliHttpClient, ICliInputReader, ICliKeyValueStore, ICliLogger, ICliManagedInterval, ICliManagedTimer, ICliModule, ICliNotifier, ICliOwnership, ICliPanelRef, ICliPercentageProgressBar, ICliPermissionRegistry, ICliPermissionService, ICliPingServerService, ICliPrincipal, ICliProcessEntry, ICliProcessRegisterOptions, ICliProcessRegistry, ICliProcessorHook, ICliProgressBar, ICliProtectedResource, ICliSecretStore, ICliServerAuthService, ICliServerAuthTokenProvider, ICliServerManager, ICliServiceContext, ICliServiceEvent, ICliServiceLogEntry, ICliServiceProvider, ICliSessionInfo, ICliSessionsService, ICliSpinner, ICliStateStore, ICliTerminalWriter, ICliTextAnimator, ICliTranslationService, ICliUser, ICliUserCredentials, ICliUserEvent, ICliUserEventService, ICliUserSession, ICliUserSessionService, ICliUsersStoreService, ISyntaxHighlightRule, ISyntaxHighlighter, ISyntaxTheme, LineState, Package, ServerVersionInfo, WorkerServiceContext };
+export type { CliAccessAction, CliAddUser, CliBackgroundServiceStatus, CliBackgroundServiceType, CliBootOptions, CliBranding, CliCommandGuardResult, CliDateOptions, CliEmitOptions, CliEngineSnapshot, CliEvent, CliEventData, CliEventHandler, CliEventMap, CliEventType, CliFactoryProvider, CliFilePickerOptions, CliFileResult, CliFullScreenOptions, CliHeadersProvider, CliHelpRow, CliHttpRequestOptions, CliLineOptions, CliMultiSelectOption, CliMultiSelectOptions, CliNotification, CliNotificationLevel, CliNumberOptions, CliOptions, CliPackageSource, CliPanelColorScheme, CliPanelColors, CliPanelConfig, CliPanelCustomColors, CliPanelHideAlignment, CliPanelPaneState, CliPanelPosition, CliPanelState, CliPanelTabState, CliPanelTheme, CliPanelThemeChange, CliPanelThemeInput, CliPercentageProgressBarUpdateValueOptions, CliPermissionDefinition, CliProcessCommand, CliProcessorMetadata, CliProvider, CliResolvedPanelTheme, CliSelectOption, CliSelectOptions, CliServerAction, CliServerCapabilities, CliServerCellValue, CliServerColumn, CliServerColumnType, CliServerCommandDescriptor, CliServerConfig, CliServerHealthCheckOptions, CliServerIconName, CliServerKeyValueEntry, CliServerOutput, CliServerPrompt, CliServerPromptAnswer, CliServerPromptKind, CliServerResponse, CliServerSpan, CliServerTablePage, CliServerTone, CliServerTreeNode, CliServiceEventHandler, CliServiceExecutionMode, CliServiceLogLevel, CliState, CliStateConfiguration, CliStateScope, CliStateStoreOptions, CliTableOptions, CliTextAnimatorOptions, CliTheme, CliThemeCategory, CliThemeInfo, CliToken, CliTypeProvider, CliUpdateUser, CliValueProvider, CliWebSocketAuthOptions, CliWorkerInboundMessage, CliWorkerOutboundMessage, CustomEventType, DefaultThemesType, ICliAuditEntry, ICliAuditService, ICliAuthService, ICliAuthorizationService, ICliBackgroundService, ICliBackgroundServiceInfo, ICliBackgroundServiceRegistry, ICliClipboard, ICliCommandAuthor, ICliCommandChildProcessor, ICliCommandControls, ICliCommandExecutorService, ICliCommandGuard, ICliCommandKey, ICliCommandParameterDescriptor, ICliCommandProcessor, ICliCommandProcessorRegistry, ICliCompletionContext, ICliCompletionProvider, ICliConfigurableModule, ICliConfigurationOption, ICliDragDropService, ICliEventBus, ICliExecutionContext, ICliExecutionProcess, ICliFileEntry, ICliFilePickerProvider, ICliFileTransferService, ICliGlobalParameterHandler, ICliGroup, ICliGroupsStoreService, ICliHttpClient, ICliInputReader, ICliKeyValueStore, ICliLogger, ICliManagedInterval, ICliManagedTimer, ICliModule, ICliNotifier, ICliOwnership, ICliPanelRef, ICliPercentageProgressBar, ICliPermissionRegistry, ICliPermissionService, ICliPingServerService, ICliPrincipal, ICliProcessEntry, ICliProcessRegisterOptions, ICliProcessRegistry, ICliProcessorHook, ICliProgressBar, ICliProtectedResource, ICliSecretStore, ICliServerAuthService, ICliServerAuthTokenProvider, ICliServerManager, ICliServiceContext, ICliServiceEvent, ICliServiceLogEntry, ICliServiceProvider, ICliSessionInfo, ICliSessionsService, ICliSpinner, ICliStateStore, ICliTerminalWriter, ICliTextAnimator, ICliTranslationService, ICliUser, ICliUserCredentials, ICliUserEvent, ICliUserEventService, ICliUserSession, ICliUserSessionService, ICliUsersStoreService, ISyntaxHighlightRule, ISyntaxHighlighter, ISyntaxTheme, LineState, Package, ServerVersionInfo, WorkerServiceContext };
