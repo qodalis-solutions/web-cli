@@ -201,6 +201,103 @@ builder.write_paged_table(["Id", "Name"], rows, page, total=total)</code></pre>
     says the rest was left out. Raise the limit only for commands you control; paging is the fix.
 </p>
 
+<h2 id="output-v2">Rich output (output v2)</h2>
+<p>
+    Server commands can write more than text and plain tables: typed columns the terminal formats, colored rich text,
+    headings, panels, badges, trees, progress bars, code, diffs, small charts, callouts, links, follow-up actions, and
+    questions to the user. The terminal asks for it with <code>outputVersion: 2</code> in the execute request. Clients
+    that do not ask (older terminals, MCP, jobs) get the same output as plain v1 blocks, converted by the server, so a
+    command is written once.
+</p>
+<p>Write it with the output method, next to the text, structured and stream methods (it wins over them):</p>
+<pre><code class="language-typescript">// Node: handleOutputAsync(command, out, signal)
+async handleOutputAsync(command: CliProcessCommand, out: ICliOutput) &#123;
+    out.heading('Jobs', &#123; icon: 'clock' &#125;);
+    out.table(jobs, [
+        col.text('Name'),
+        col.status('State', &#123; running: 'success', failed: 'error' &#125;),
+        col.bytes('Size'),
+        col.duration('Took'),
+        col.datetime('Last run'),           // reads job.lastRun
+    ], &#123; page, total, rowCommand: (job) =&gt; `jobs show $&#123;job.name&#125;`, interactive: true &#125;);
+    out.actions([&#123; label: 'Restart', command: 'admin restart' &#125;, &#123; label: 'Logs', command: 'server logs' &#125;]);
+&#125;</code></pre>
+<pre><code class="language-python"># Python: async def handle_output(self, command, out)
+out.heading("Jobs", icon="clock")
+out.table(jobs, [col.text("Name"), col.status("State", &#123;"running": "success"&#125;), col.bytes("Size")])</code></pre>
+<pre><code class="language-csharp">// .NET: ICliOutputCommandProcessor.HandleOutputAsync(command, output, ct)
+output.Heading("Jobs", icon: "clock");
+output.Table(jobs, [Col.Text("Name"), Col.Status("State", new() &#123; ["running"] = "success" &#125;), Col.Bytes("Size")]);</code></pre>
+
+<h3 id="output-v2-columns">Typed columns</h3>
+<p>Rows hold raw values; the terminal formats them in the user's language and aligns numbers right.</p>
+<table>
+    <thead>
+        <tr><th>Type</th><th>Raw value</th><th>In the terminal</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code>number</code></td><td>number</td><td>grouped: <code>1,234.5</code></td></tr>
+        <tr><td><code>bytes</code></td><td>bytes</td><td><code>1.5 MB</code></td></tr>
+        <tr><td><code>duration</code></td><td>milliseconds</td><td><code>5m 3s</code></td></tr>
+        <tr><td><code>datetime</code></td><td>ISO 8601 text</td><td><code>3 minutes ago</code>; the date after 30 days</td></tr>
+        <tr><td><code>status</code></td><td>text</td><td>a dot in the tone the column maps the value to</td></tr>
+        <tr><td><code>bool</code></td><td>boolean</td><td>✓ / ✗</td></tr>
+        <tr><td><code>link</code></td><td>URL or <code>&#123; text, url &#125;</code></td><td>clickable</td></tr>
+        <tr><td><code>tags</code></td><td>text array</td><td>badges</td></tr>
+        <tr><td><code>text</code>, <code>code</code></td><td>text</td><td>as is (code as inline code)</td></tr>
+    </tbody>
+</table>
+<p>
+    <code>null</code> is an empty cell. On terminals under 60 columns, or when a table is wider than the terminal, each
+    row is printed as a card. <code>rowCommand</code> gives each row the command that opens it: up to 20 rows are
+    numbered, and <code>interactive: true</code> opens a full-screen pager (arrows, <code>n</code>/<code>p</code> for
+    the next and previous page, <code>/</code> to filter, <code>s</code> to sort, Enter to open the row,
+    <code>q</code> to leave and print the page).
+</p>
+
+<h3 id="output-v2-text">Rich text and blocks</h3>
+<p>
+    Spans carry a <code>tone</code> (<code>success</code>, <code>error</code>, <code>warning</code>, <code>info</code>,
+    <code>muted</code>, <code>accent</code>), <code>bold</code>, <code>dim</code>, <code>italic</code>,
+    <code>underline</code>, <code>code</code>, a <code>link</code> or an <code>icon</code>. Tones take the colors of
+    the user's theme. Escape sequences in any string are shown as text, never run, so color only with tones. Icons are
+    drawn as Unicode, or ASCII with the engine option <code>asciiIcons</code>.
+</p>
+<p>
+    Blocks: <code>heading</code>, <code>panel</code> (a titled box of other blocks), <code>badges</code>,
+    <code>tree</code>, <code>progress</code>, <code>code</code> (highlighted), <code>diff</code>, <code>chart</code>
+    (sparkline or bars), <code>callout</code> (tip, info, warning, danger, success), <code>link</code> and
+    <code>actions</code>, besides v1's <code>text</code>, <code>table</code>, <code>list</code>, <code>json</code> and
+    <code>key-value</code> (whose entries can be typed like columns).
+</p>
+
+<h3 id="output-v2-actions">Actions</h3>
+<p>
+    An <code>actions</code> block offers follow-up commands, printed as <code>1 Restart · 2 Logs</code>. Right after
+    the command ends, typing only the number runs that command; numbered table rows share the numbering. The offer ends
+    with the next command.
+</p>
+
+<h3 id="output-v2-prompts">Prompts</h3>
+<pre><code class="language-typescript">if (!(await out.confirm('Delete 14 runs?', &#123; default: false, flag: 'yes' &#125;))) return 1;
+const env = await out.select('Environment', [&#123; label: 'Staging', value: 'stg' &#125;]);
+const name = await out.input('Name', &#123; placeholder: 'nightly' &#125;);</code></pre>
+<p>
+    Commands can ask <code>confirm</code>, <code>select</code>, <code>multiSelect</code>, <code>input</code> and
+    <code>password</code> questions when they run in an interactive terminal: typed at the prompt, not piped,
+    redirected, in a script or in <code>$(...)</code>. The server sends <code>event: prompt</code> on the stream; the
+    terminal asks and posts the answer to <code>POST /api/v1/qcli/execute/stream/answer</code>. Esc or Ctrl+C cancels
+    (a confirm is then <code>false</code>). The confirm's flag (<code>--yes</code>) answers without asking. Without an
+    interactive terminal the prompt's default is used; a prompt without one ends the command with exit code 1 and
+    says which flag to pass, so give destructive confirms a flag.
+</p>
+
+<h3 id="output-v2-live">Live updates</h3>
+<p>
+    A block written again with the same <code>id</code> replaces the earlier one: redrawn in place while it is the last
+    output, otherwise printed below. Progress bars and spinners stay at the bottom until they are done.
+</p>
+
 <h2 id="command-help">Help for server commands</h2>
 <p>
     Server commands can carry the same help as web commands. Every field is optional, and older servers send none of
