@@ -1109,6 +1109,8 @@ export const ruTranslations: Record<string, string> = {
     'cli.server.page.next': 'далее:',
     'cli.server.output.last': 'последнее',
     'cli.server.output.offer': 'Введите номер и нажмите Enter, чтобы выполнить',
+    'cli.server.output.offer_both': 'Введите номер строки или действия и нажмите Enter, чтобы выполнить',
+    'cli.server.output.offer_rows': 'Введите номер строки и нажмите Enter, чтобы открыть',
     'cli.server.pager.no_command': 'У этой строки нет команды',
     'cli.server.pager.no_pages': 'У этой таблицы нет других страниц',
     'cli.server.pager.last_page': 'Это последняя страница',

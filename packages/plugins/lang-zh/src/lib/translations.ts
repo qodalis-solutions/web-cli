@@ -1052,6 +1052,8 @@ export const zhTranslations: Record<string, string> = {
     'cli.server.page.next': '下一页：',
     'cli.server.output.last': '最新',
     'cli.server.output.offer': '输入编号并按 Enter 运行',
+    'cli.server.output.offer_both': '输入行号或操作编号并按 Enter 运行',
+    'cli.server.output.offer_rows': '输入行号并按 Enter 打开',
     'cli.server.pager.no_command': '此行没有命令',
     'cli.server.pager.no_pages': '此表没有其他页',
     'cli.server.pager.last_page': '这是最后一页',

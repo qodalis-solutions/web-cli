@@ -1215,6 +1215,8 @@ export const ptTranslations: Record<string, string> = {
     'cli.server.page.next': 'próximo:',
     'cli.server.output.last': 'último',
     'cli.server.output.offer': 'Digite o número e pressione Enter para executá-lo',
+    'cli.server.output.offer_both': 'Digite o número de uma linha ou ação e pressione Enter para executá-la',
+    'cli.server.output.offer_rows': 'Digite o número de uma linha e pressione Enter para abri-la',
     'cli.server.pager.no_command': 'Esta linha não tem comando',
     'cli.server.pager.no_pages': 'Esta tabela não tem outras páginas',
     'cli.server.pager.last_page': 'Esta é a última página',

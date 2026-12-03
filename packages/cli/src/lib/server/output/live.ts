@@ -20,8 +20,10 @@ export interface ServerOutputRendererOptions {
     interactive?: boolean;
     /** Datetimes as dates (`--absolute`) */
     absolute?: boolean;
-    /** v1 blocks without v2 fields go through the writer's own methods (as before v2) */
-    renderLegacy?: (block: CliServerOutput) => boolean;
+    /** Whether a block is plain v1 (no v2 fields, no id): written by {@link renderLegacy} */
+    isLegacy?: (block: CliServerOutput) => boolean;
+    /** Writes a plain v1 block with the writer's own methods (as before v2) */
+    renderLegacy?: (block: CliServerOutput) => void;
     /** Syntax highlighting of code blocks */
     highlight?: BlockRenderEnv['highlight'];
     /** For tests: the time relative datetimes are measured from */
@@ -66,6 +68,11 @@ export class ServerOutputRenderer {
     private paused = false;
     /** Ids already shown in this response */
     private readonly seen = new Set<string>();
+    /** Kind of the last block printed (spacing) */
+    private previous: BlockKind | 'none' = 'none';
+    /** Which blocks got numbers (the hint says what the numbers are) */
+    private rowNumbers = false;
+    private actionNumbers = false;
 
     constructor(
         private readonly context: ICliExecutionContext,
@@ -173,21 +180,53 @@ export class ServerOutputRenderer {
 
         this.clearProgress();
 
-        // The earlier version is the last thing on the screen: redraw it in place
+        const kind = blockKind(block);
+        const numberedBefore = this.numbered.length;
+
+        // The earlier version is the last thing on the screen: redraw it in
+        // place (the blank line before it stays)
         if (replaces && this.options.live && this.last?.id === id && this.last.rows < this.rows) {
             this.erase(this.last.rows);
-            this.last = null;
-        }
-
-        if (!id && this.options.renderLegacy?.(block)) {
-            this.last = null;
-        } else {
             const lines = renderBlock(block, this.env());
             this.writeLines(lines);
             this.last = { id, rows: this.rowsOf(lines) };
+            this.previous = kind;
+        } else if (!id && this.options.renderLegacy && this.options.isLegacy?.(block)) {
+            this.space(kind);
+            this.options.renderLegacy(block);
+            this.last = null;
+            this.previous = kind;
+        } else {
+            const lines = renderBlock(block, this.env());
+            if (lines.length) {
+                this.space(kind);
+                this.writeLines(lines);
+                this.last = { id, rows: this.rowsOf(lines) };
+                this.previous = kind;
+            }
+        }
+
+        if (this.numbered.length > numberedBefore) {
+            if (block.type === 'actions') this.actionNumbers = true;
+            else this.rowNumbers = true;
         }
 
         this.drawProgress();
+    }
+
+    /**
+     * One blank line where blocks meet: before a heading (not the first
+     * output), around boxy blocks (tables, panels, trees, code, ...), never
+     * after a heading and never two in a row. Plain text lines stay together.
+     */
+    private space(kind: BlockKind): void {
+        const prev = this.previous;
+        if (prev === 'none') return;
+        const blank =
+            kind === 'heading' ||
+            (kind === 'boxy' && prev !== 'heading') ||
+            (kind === 'text' && prev === 'boxy');
+        if (blank) this.context.writer.writeln('');
     }
 
     private writeProgress(block: ProgressBlock, id: string | undefined): void {
@@ -202,8 +241,12 @@ export class ServerOutputRenderer {
         this.clearProgress();
         this.progress.delete(key);
         const lines = progressLines(block, this.env());
-        this.writeLines(lines);
-        this.last = lines.length ? { id: undefined, rows: this.rowsOf(lines) } : this.last;
+        if (lines.length) {
+            this.space('text');
+            this.writeLines(lines);
+            this.last = { id: undefined, rows: this.rowsOf(lines) };
+            this.previous = 'text';
+        }
         this.drawProgress();
         this.updateSpinner();
     }
@@ -213,6 +256,8 @@ export class ServerOutputRenderer {
         this.clearProgress();
         this.paused = true;
         this.last = null;
+        // The question and answer are text lines
+        if (this.previous !== 'none') this.previous = 'text';
     }
 
     /** Show running progress again (after a prompt). */
@@ -234,11 +279,27 @@ export class ServerOutputRenderer {
         this.progressRows = 0;
     }
 
-    /** The hint under numbered commands: `Type a number to run it` (dimmed). */
+    /** The hint under numbered commands, saying whether the numbers are rows, actions or both (dimmed). */
     offerHint(): string | null {
         if (!this.options.interactive || !this.numbered.length) return null;
-        return dim(
-            this.context.translator.t('cli.server.output.offer', 'Type its number and Enter to run it'),
-        );
+        const t = this.context.translator;
+        const text =
+            this.rowNumbers && this.actionNumbers
+                ? t.t('cli.server.output.offer_both', 'Type a row or action number and Enter to run it')
+                : this.rowNumbers
+                  ? t.t('cli.server.output.offer_rows', 'Type a row number and Enter to open it')
+                  : t.t('cli.server.output.offer', 'Type its number and Enter to run it');
+        return dim(text);
     }
 }
+
+/** How a block is spaced from its neighbours. */
+type BlockKind = 'heading' | 'boxy' | 'text';
+
+const BOXY = new Set(['table', 'panel', 'tree', 'code', 'diff', 'chart', 'callout', 'key-value', 'actions', 'json']);
+
+function blockKind(block: CliServerOutput): BlockKind {
+    if (block.type === 'heading') return 'heading';
+    return BOXY.has(block.type) ? 'boxy' : 'text';
+}
+

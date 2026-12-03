@@ -1074,6 +1074,8 @@ export const koTranslations: Record<string, string> = {
     'cli.server.page.next': '다음:',
     'cli.server.output.last': '최근',
     'cli.server.output.offer': '번호를 입력하고 Enter를 눌러 실행하세요',
+    'cli.server.output.offer_both': '행 또는 작업 번호를 입력하고 Enter를 눌러 실행하세요',
+    'cli.server.output.offer_rows': '행 번호를 입력하고 Enter를 눌러 여세요',
     'cli.server.pager.no_command': '이 행에는 명령이 없습니다',
     'cli.server.pager.no_pages': '이 표에는 다른 페이지가 없습니다',
     'cli.server.pager.last_page': '마지막 페이지입니다',

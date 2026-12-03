@@ -1229,6 +1229,8 @@ export const deTranslations: Record<string, string> = {
     'cli.server.page.next': 'weiter:',
     'cli.server.output.last': 'zuletzt',
     'cli.server.output.offer': 'Nummer eingeben und Enter drücken, um es auszuführen',
+    'cli.server.output.offer_both': 'Zeilen- oder Aktionsnummer eingeben und Enter drücken, um sie auszuführen',
+    'cli.server.output.offer_rows': 'Zeilennummer eingeben und Enter drücken, um sie zu öffnen',
     'cli.server.pager.no_command': 'Diese Zeile hat keinen Befehl',
     'cli.server.pager.no_pages': 'Diese Tabelle hat keine weiteren Seiten',
     'cli.server.pager.last_page': 'Dies ist die letzte Seite',

@@ -1118,6 +1118,8 @@ export const roTranslations: Record<string, string> = {
     'cli.server.page.next': 'următoarele:',
     'cli.server.output.last': 'ultima',
     'cli.server.output.offer': 'Tastați numărul și apăsați Enter pentru a-l rula',
+    'cli.server.output.offer_both': 'Tastați numărul unui rând sau al unei acțiuni și apăsați Enter pentru a-l rula',
+    'cli.server.output.offer_rows': 'Tastați numărul unui rând și apăsați Enter pentru a-l deschide',
     'cli.server.pager.no_command': 'Acest rând nu are o comandă',
     'cli.server.pager.no_pages': 'Acest tabel nu are alte pagini',
     'cli.server.pager.last_page': 'Aceasta este ultima pagină',
