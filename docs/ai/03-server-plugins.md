@@ -1107,12 +1107,14 @@ The server's settings are read and changed through **config providers** register
 
 ### Plugin commands (all servers)
 
+Plugins are fully managed from the terminal: everything the Console's plugin pages do has a command (`admin plugins ...`, `admin console ...`, `admin updates`, `config` for settings, `admin restart`). A plugin that adds a Console page or REST endpoints should also register a command group for the same operations, with the same permission checks, `--json` for scripts, and a confirm (flag `yes`) on destructive ones. Commands that change or remove something ask first; a script, MCP or an older client passes `--yes`.
+
 Every server plugin can be used from the terminal, either through **server-side commands** (processors of the plugin, the same on Node, .NET and Python, run on the server with `commands:execute` plus their permission, checked along the command chain) or through a **web-cli package** that calls the plugin's REST API. The full list with every flag is on the docs site's "Server plugin commands" page (`/docs/server-plugin-commands`).
 
 | Plugin | Commands | Permission | Runs |
 |---|---|---|---|
 | core config | `config list\|get\|set\|reset` | `config:read`, `config:write` for set/reset | server |
-| admin | `admin status [--history] [--minutes 1-1440] [--json]`, `admin plugins [list] \| enable <id> \| disable <id>`, `admin clients`, `admin logs [--level] [--search] [--service] [--since] [-n 1-1000]` | `admin:access`; `admin logs` also `logs:read` | server |
+| admin | `admin status [--history] [--minutes 1-1440] [--json]`, `admin plugins [list] \| show <id> \| enable <id> \| disable <id> \| deps [id] \| search [query] \| info <name> \| installed \| install\|update\|remove <name> [--dry-run] [--yes]`, `admin updates [check]`, `admin console list\|search\|info\|config\|install\|update\|remove`, `admin restart [status] [--yes]`, `admin clients`, `admin logs [--level] [--search] [--service] [--since] [-n 1-1000]` | `admin:access`; `admin logs` also `logs:read` | server |
 | admin (live logs) | `server logs [--level] [--pattern] [--file]` | `logs:read` | `@qodalis/cli-server-logs` |
 | audit | `audit`, `audit clear`, `last [user]` | `audit:read`, `audit:clear` | `@qodalis/cli-users` |
 | aws | `aws configure\|status\|s3\|ec2\|lambda\|cloudwatch\|sns\|sqs\|iam\|dynamodb\|ecs ...` | `aws:read` on every command; also `aws:write` on `aws configure set`, `s3 cp/rm/mb/rb`, `ec2 start/stop/reboot`, `lambda invoke`, `sqs send/purge`, `sns publish` | server |
