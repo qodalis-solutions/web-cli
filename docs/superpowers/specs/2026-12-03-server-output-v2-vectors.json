@@ -1,0 +1,265 @@
+{
+    "description": "Server output v2: shared vectors. `cells`: formatCell(type, value) -> plain text. `downgrade`: downgradeOutput(block) -> v1 blocks. `sequence`: a v1 client receives `v1` for the v2 blocks written in order (ids: first version only; progress only when done).",
+    "cells": [
+        { "type": "text", "value": "abc", "plain": "abc" },
+        { "type": "text", "value": null, "plain": "" },
+        { "type": "code", "value": "npm ci", "plain": "npm ci" },
+        { "type": "status", "value": "running", "plain": "running" },
+        { "type": "number", "value": 1234.5, "plain": "1234.5" },
+        { "type": "number", "value": 0, "plain": "0" },
+        { "type": "number", "value": 42, "plain": "42" },
+        { "type": "bytes", "value": 0, "plain": "0 B" },
+        { "type": "bytes", "value": 512, "plain": "512 B" },
+        { "type": "bytes", "value": 1023, "plain": "1023 B" },
+        { "type": "bytes", "value": 1024, "plain": "1.0 KB" },
+        { "type": "bytes", "value": 1536, "plain": "1.5 KB" },
+        { "type": "bytes", "value": 1048576, "plain": "1.0 MB" },
+        { "type": "bytes", "value": 1610612736, "plain": "1.5 GB" },
+        { "type": "bytes", "value": 1099511627776, "plain": "1.0 TB" },
+        { "type": "bytes", "value": 2251799813685248, "plain": "2048.0 TB" },
+        { "type": "duration", "value": 0, "plain": "0 ms" },
+        { "type": "duration", "value": 250, "plain": "250 ms" },
+        { "type": "duration", "value": 999, "plain": "999 ms" },
+        { "type": "duration", "value": 1000, "plain": "1 s" },
+        { "type": "duration", "value": 1500, "plain": "1.5 s" },
+        { "type": "duration", "value": 12000, "plain": "12 s" },
+        { "type": "duration", "value": 59940, "plain": "59.9 s" },
+        { "type": "duration", "value": 60000, "plain": "1m 0s" },
+        { "type": "duration", "value": 303000, "plain": "5m 3s" },
+        { "type": "duration", "value": 7500000, "plain": "2h 5m" },
+        { "type": "duration", "value": 273600000, "plain": "3d 4h" },
+        { "type": "datetime", "value": "2026-12-03T10:15:00Z", "plain": "2026-12-03T10:15:00Z" },
+        { "type": "bool", "value": true, "plain": "yes" },
+        { "type": "bool", "value": false, "plain": "no" },
+        { "type": "bool", "value": null, "plain": "" },
+        { "type": "link", "value": "https://qodalis.com", "plain": "https://qodalis.com" },
+        { "type": "link", "value": { "text": "Docs", "url": "https://cli.qodalis.com/docs" }, "plain": "Docs (https://cli.qodalis.com/docs)" },
+        { "type": "tags", "value": ["a", "b"], "plain": "a, b" },
+        { "type": "tags", "value": [], "plain": "" },
+        { "type": "bytes", "value": "n/a", "plain": "n/a" }
+    ],
+    "downgrade": [
+        {
+            "name": "text with spans",
+            "block": { "type": "text", "value": "2 failed", "spans": [{ "text": "2", "bold": true }, { "text": " failed", "tone": "error" }] },
+            "v1": [{ "type": "text", "value": "2 failed" }]
+        },
+        {
+            "name": "text with style and id",
+            "block": { "type": "text", "id": "a", "value": "ok", "style": "success" },
+            "v1": [{ "type": "text", "value": "ok", "style": "success" }]
+        },
+        {
+            "name": "typed table",
+            "block": {
+                "type": "table",
+                "headers": ["Name", "State", "Size", "Took", "Last run", "On", "Tags"],
+                "columns": [
+                    { "key": "name", "title": "Name", "type": "text" },
+                    { "key": "state", "title": "State", "type": "status", "tones": { "running": "success", "failed": "error" } },
+                    { "key": "size", "title": "Size", "type": "bytes" },
+                    { "key": "took", "title": "Took", "type": "duration" },
+                    { "key": "lastRun", "title": "Last run", "type": "datetime" },
+                    { "key": "on", "title": "On", "type": "bool" },
+                    { "key": "tags", "title": "Tags", "type": "tags" }
+                ],
+                "rows": [
+                    ["backup", "running", 1048576, 1500, "2026-12-03T10:15:00Z", true, ["db", "nightly"]],
+                    ["prune", "failed", null, 303000, null, false, []]
+                ],
+                "rowCommands": ["server jobs show backup", "server jobs show prune"],
+                "interactive": true,
+                "page": { "skip": 0, "take": 2, "total": 5, "hasMore": true }
+            },
+            "v1": [
+                {
+                    "type": "table",
+                    "headers": ["Name", "State", "Size", "Took", "Last run", "On", "Tags"],
+                    "rows": [
+                        ["backup", "running", "1.0 MB", "1.5 s", "2026-12-03T10:15:00Z", "yes", "db, nightly"],
+                        ["prune", "failed", "", "5m 3s", "", "no", ""]
+                    ],
+                    "page": { "skip": 0, "take": 2, "total": 5, "hasMore": true }
+                }
+            ]
+        },
+        {
+            "name": "v1 table unchanged",
+            "block": { "type": "table", "headers": ["A"], "rows": [["1"]] },
+            "v1": [{ "type": "table", "headers": ["A"], "rows": [["1"]] }]
+        },
+        {
+            "name": "typed key-value",
+            "block": {
+                "type": "key-value",
+                "entries": [
+                    { "key": "Uptime", "value": 7500000, "type": "duration" },
+                    { "key": "Memory", "value": 1610612736, "type": "bytes" },
+                    { "key": "State", "value": "running", "type": "status", "tones": { "running": "success" } },
+                    { "key": "Version", "value": "1.0.0" }
+                ]
+            },
+            "v1": [
+                {
+                    "type": "key-value",
+                    "entries": [
+                        { "key": "Uptime", "value": "2h 5m" },
+                        { "key": "Memory", "value": "1.5 GB" },
+                        { "key": "State", "value": "running" },
+                        { "key": "Version", "value": "1.0.0" }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "heading",
+            "block": { "type": "heading", "text": "Jobs", "level": 2, "icon": "clock" },
+            "v1": [{ "type": "text", "value": "Jobs" }]
+        },
+        {
+            "name": "panel",
+            "block": {
+                "type": "panel",
+                "title": "Server",
+                "tone": "info",
+                "blocks": [
+                    { "type": "key-value", "entries": [{ "key": "Uptime", "value": 250, "type": "duration" }] },
+                    { "type": "badges", "items": [{ "label": "node", "tone": "accent" }, { "label": "beta" }] }
+                ]
+            },
+            "v1": [
+                { "type": "text", "value": "Server" },
+                { "type": "key-value", "entries": [{ "key": "Uptime", "value": "250 ms" }] },
+                { "type": "text", "value": "node · beta" }
+            ]
+        },
+        {
+            "name": "panel without title",
+            "block": { "type": "panel", "blocks": [{ "type": "text", "value": "x" }] },
+            "v1": [{ "type": "text", "value": "x" }]
+        },
+        {
+            "name": "tree",
+            "block": {
+                "type": "tree",
+                "nodes": [
+                    { "label": "src", "icon": "folder", "children": [{ "label": "index.ts", "icon": "file" }, { "label": "lib", "children": [{ "label": "a.ts" }] }] },
+                    { "label": "README.md" }
+                ]
+            },
+            "v1": [{ "type": "text", "value": "src\n  index.ts\n  lib\n    a.ts\nREADME.md" }]
+        },
+        {
+            "name": "progress running",
+            "block": { "type": "progress", "id": "g1", "label": "Copying", "value": 3, "total": 10 },
+            "v1": []
+        },
+        {
+            "name": "progress done",
+            "block": { "type": "progress", "id": "g1", "label": "Copied 10 files", "value": 10, "total": 10, "done": true },
+            "v1": [{ "type": "text", "value": "Copied 10 files", "style": "success" }]
+        },
+        {
+            "name": "progress failed",
+            "block": { "type": "progress", "id": "g1", "label": "Copy failed", "done": true, "tone": "error" },
+            "v1": [{ "type": "text", "value": "Copy failed", "style": "error" }]
+        },
+        {
+            "name": "progress done without label",
+            "block": { "type": "progress", "id": "g1", "done": true },
+            "v1": []
+        },
+        {
+            "name": "code with title",
+            "block": { "type": "code", "value": "SELECT 1;", "language": "sql", "title": "Query" },
+            "v1": [{ "type": "text", "value": "Query\nSELECT 1;" }]
+        },
+        {
+            "name": "diff",
+            "block": { "type": "diff", "value": "-a\n+b" },
+            "v1": [{ "type": "text", "value": "-a\n+b" }]
+        },
+        {
+            "name": "sparkline",
+            "block": { "type": "chart", "kind": "sparkline", "title": "CPU", "unit": "%", "values": [1, 2.5, 3] },
+            "v1": [{ "type": "text", "value": "CPU: 1%, 2.5%, 3%" }]
+        },
+        {
+            "name": "sparkline without title or unit",
+            "block": { "type": "chart", "kind": "sparkline", "values": [1, 2] },
+            "v1": [{ "type": "text", "value": "1, 2" }]
+        },
+        {
+            "name": "bar",
+            "block": { "type": "chart", "kind": "bar", "title": "Disk", "unit": " GB", "items": [{ "label": "data", "value": 12, "tone": "warning" }, { "label": "logs", "value": 1.5 }] },
+            "v1": [{ "type": "key-value", "entries": [{ "key": "data", "value": "12 GB" }, { "key": "logs", "value": "1.5 GB" }] }]
+        },
+        {
+            "name": "callout warning with title",
+            "block": { "type": "callout", "tone": "warning", "title": "Heads up", "value": "2 jobs failed" },
+            "v1": [{ "type": "text", "value": "Heads up: 2 jobs failed", "style": "warning" }]
+        },
+        {
+            "name": "callout tip",
+            "block": { "type": "callout", "tone": "tip", "value": "Use --json", "spans": [{ "text": "Use " }, { "text": "--json", "code": true }] },
+            "v1": [{ "type": "text", "value": "Use --json", "style": "info" }]
+        },
+        {
+            "name": "callout danger",
+            "block": { "type": "callout", "tone": "danger", "value": "Disk full" },
+            "v1": [{ "type": "text", "value": "Disk full", "style": "error" }]
+        },
+        {
+            "name": "callout success",
+            "block": { "type": "callout", "tone": "success", "value": "Done" },
+            "v1": [{ "type": "text", "value": "Done", "style": "success" }]
+        },
+        {
+            "name": "link with text",
+            "block": { "type": "link", "text": "Docs", "url": "https://cli.qodalis.com/docs" },
+            "v1": [{ "type": "text", "value": "Docs: https://cli.qodalis.com/docs" }]
+        },
+        {
+            "name": "link",
+            "block": { "type": "link", "url": "https://qodalis.com" },
+            "v1": [{ "type": "text", "value": "https://qodalis.com" }]
+        },
+        {
+            "name": "actions",
+            "block": { "type": "actions", "items": [{ "label": "Restart", "command": "admin restart" }, { "label": "Logs", "command": "server logs", "tone": "muted" }] },
+            "v1": [{ "type": "list", "items": ["Restart: admin restart", "Logs: server logs"] }]
+        },
+        {
+            "name": "list unchanged",
+            "block": { "type": "list", "items": ["a"], "ordered": true },
+            "v1": [{ "type": "list", "items": ["a"], "ordered": true }]
+        },
+        {
+            "name": "json unchanged",
+            "block": { "type": "json", "value": { "a": 1 } },
+            "v1": [{ "type": "json", "value": { "a": 1 } }]
+        }
+    ],
+    "sequence": [
+        {
+            "name": "ids: a v1 client gets the first version only, progress when done",
+            "blocks": [
+                { "type": "text", "id": "s", "value": "3 running" },
+                { "type": "progress", "id": "g", "label": "Working", "value": 1, "total": 2 },
+                { "type": "text", "id": "s", "value": "4 running" },
+                { "type": "progress", "id": "g", "label": "Finished", "value": 2, "total": 2, "done": true },
+                { "type": "text", "value": "bye" }
+            ],
+            "v1": [
+                { "type": "text", "value": "3 running" },
+                { "type": "text", "value": "Finished", "style": "success" },
+                { "type": "text", "value": "bye" }
+            ],
+            "collectedV2": [
+                { "type": "text", "id": "s", "value": "4 running" },
+                { "type": "progress", "id": "g", "label": "Finished", "value": 2, "total": 2, "done": true },
+                { "type": "text", "value": "bye" }
+            ]
+        }
+    ]
+}
