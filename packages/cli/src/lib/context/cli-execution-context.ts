@@ -59,6 +59,7 @@ import {
     PromptOptions,
 } from '../input';
 import { takeOfferedCommand } from '../server/output/command-offer';
+import { escapeControl } from '../server/output/text';
 
 export interface CliExecutionContextDeps {
     services: ICliServiceProvider;
@@ -472,7 +473,7 @@ export class CliExecutionContext
         // `2` right after a server command that offered numbered actions runs action 2
         const offered = takeOfferedCommand(this, command);
         if (offered) {
-            this.terminal.writeln(`\x1b[2m→ ${offered}\x1b[22m`);
+            this.terminal.writeln(`\x1b[2m→ ${escapeControl(offered)}\x1b[22m`);
             command = offered;
         }
         if (command.trim()) {
