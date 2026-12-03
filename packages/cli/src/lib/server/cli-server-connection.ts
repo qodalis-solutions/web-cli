@@ -3,6 +3,8 @@ import {
     CliServerCapabilities,
     CliServerConfig,
     CliServerOutput,
+    CliServerPrompt,
+    CliServerPromptAnswer,
     CliServerResponse,
     CliServerCommandDescriptor,
     ICliBackgroundServiceRegistry,
@@ -17,6 +19,37 @@ import {
     CliServerHealthMonitor,
     CliServerHealthTarget,
 } from './cli-server-health-monitor';
+
+/** The highest server output version this client renders (sent as `outputVersion`). */
+export const CLI_SERVER_OUTPUT_VERSION = 2;
+
+/** Options of {@link CliServerConnection.executeStream}. */
+export interface CliServerStreamOptions {
+    /** A person can answer prompts (the command runs in an interactive terminal) */
+    interactive?: boolean;
+    /** Ask a prompt; resolves with the answer to post */
+    onPrompt?: (prompt: CliServerPrompt) => Promise<CliServerPromptAnswer>;
+    /** Ctrl+C: stop reading and end the request */
+    signal?: AbortSignal;
+}
+
+/** One SSE event (`event:` and `data:` lines; several data lines are joined with a newline). */
+function parseSseEvent(part: string): { type: string; data: any } | null {
+    if (!part.trim()) return null;
+    let type = 'message';
+    const data: string[] = [];
+    for (const line of part.split('\n')) {
+        const clean = line.endsWith('\r') ? line.slice(0, -1) : line;
+        if (clean.startsWith('event:')) type = clean.slice(6).trim();
+        else if (clean.startsWith('data:')) data.push(clean.slice(5).replace(/^ /, ''));
+    }
+    if (!data.length) return null;
+    try {
+        return { type, data: JSON.parse(data.join('\n')) };
+    } catch {
+        return null; // malformed JSON
+    }
+}
 
 export class CliServerConnection implements CliServerHealthTarget {
     private _connected = false;
@@ -222,13 +255,18 @@ export class CliServerConnection implements CliServerHealthTarget {
         }
     }
 
-    async execute(command: CliProcessCommand): Promise<CliServerResponse> {
+    /**
+     * Run a command and wait for all of its output. Asks for output v2
+     * (`outputVersion: 2`); a server without it answers with v1 blocks.
+     */
+    async execute(command: CliProcessCommand, options: { signal?: AbortSignal } = {}): Promise<CliServerResponse> {
         const url = `${this._basePath}/execute`;
         const response = await this.withHealthCheckOnNetworkError(() =>
             this.httpFetchWithRetry(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(command),
+                body: JSON.stringify({ ...command, outputVersion: CLI_SERVER_OUTPUT_VERSION }),
+                signal: options.signal,
             }),
         );
 
@@ -248,16 +286,30 @@ export class CliServerConnection implements CliServerHealthTarget {
         return response.json();
     }
 
+    /**
+     * Run a command and render its output as it arrives (SSE: `output`,
+     * `prompt`, `done`, `error`). With `interactive` and `onPrompt` the
+     * request says `interactive: true` and each `prompt` event is answered
+     * through `onPrompt`, then posted to `/execute/stream/answer`. Aborting
+     * `signal` stops reading and ends the request.
+     */
     async executeStream(
         command: CliProcessCommand,
         onOutput: (output: CliServerOutput) => void,
+        options: CliServerStreamOptions = {},
     ): Promise<{ exitCode: number }> {
         const url = `${this._basePath}/execute/stream`;
+        const interactive = !!options.interactive && !!options.onPrompt;
         const response = await this.withHealthCheckOnNetworkError(() =>
             this.httpFetch(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(command),
+                body: JSON.stringify({
+                    ...command,
+                    outputVersion: CLI_SERVER_OUTPUT_VERSION,
+                    ...(interactive ? { interactive: true } : {}),
+                }),
+                signal: options.signal,
             }),
         );
 
@@ -270,60 +322,79 @@ export class CliServerConnection implements CliServerHealthTarget {
             throw new Error('Response body is not readable');
         }
 
+        const signal = options.signal;
+        const onAbort = () => {
+            reader.cancel().catch(() => undefined);
+        };
+        signal?.addEventListener('abort', onAbort);
+
         const decoder = new TextDecoder();
         let buffer = '';
         let exitCode = 0;
 
         try {
-            while (true) {
+            while (!signal?.aborted) {
                 const { done, value } = await reader.read();
                 if (done) break;
 
                 buffer += decoder.decode(value, { stream: true });
 
-                // Parse SSE events from buffer
+                // SSE events are separated by a blank line
                 const parts = buffer.split('\n\n');
                 buffer = parts.pop() ?? '';
 
                 for (const part of parts) {
-                    if (!part.trim()) continue;
+                    const event = parseSseEvent(part);
+                    if (!event) continue;
 
-                    let eventType = 'message';
-                    let data = '';
-
-                    for (const line of part.split('\n')) {
-                        if (line.startsWith('event: ')) {
-                            eventType = line.slice(7);
-                        } else if (line.startsWith('data: ')) {
-                            data = line.slice(6);
-                        }
-                    }
-
-                    if (!data) continue;
-
-                    try {
-                        const parsed = JSON.parse(data);
-
-                        if (eventType === 'output') {
-                            onOutput(parsed);
-                        } else if (eventType === 'done') {
-                            exitCode = parsed.exitCode ?? 0;
-                        } else if (eventType === 'error') {
-                            throw new Error(parsed.message ?? 'Stream error');
-                        }
-                    } catch (e: any) {
-                        if (e.message && !e.message.includes('JSON')) {
-                            throw e; // Re-throw non-parse errors (like our error event)
-                        }
-                        // Ignore malformed JSON
+                    if (event.type === 'output') {
+                        onOutput(event.data);
+                    } else if (event.type === 'prompt') {
+                        const prompt = event.data as CliServerPrompt;
+                        const answer: CliServerPromptAnswer =
+                            interactive && !signal?.aborted
+                                ? await options.onPrompt!(prompt)
+                                : { streamId: prompt.streamId, id: prompt.id, cancelled: true };
+                        await this.postPromptAnswer(answer);
+                        if (signal?.aborted) break;
+                    } else if (event.type === 'done') {
+                        exitCode = event.data?.exitCode ?? 0;
+                    } else if (event.type === 'error') {
+                        throw new Error(event.data?.message ?? 'Stream error');
                     }
                 }
             }
         } finally {
+            signal?.removeEventListener('abort', onAbort);
+            if (signal?.aborted) {
+                await reader.cancel().catch(() => undefined);
+            }
             reader.releaseLock();
         }
 
         return { exitCode };
+    }
+
+    /**
+     * Post the answer to a prompt (`POST <base>/execute/stream/answer`). A
+     * `404` (the stream ended, or the prompt timed out) is not an error: the
+     * stream says what happened.
+     */
+    async postPromptAnswer(answer: CliServerPromptAnswer): Promise<void> {
+        try {
+            const response = await this.httpFetch(`${this._basePath}/execute/stream/answer`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(answer),
+            });
+            if (!response.ok) {
+                this._logger?.debug(
+                    `Prompt answer ${answer.id} for "${this._config.name}" was refused: ${response.status}`,
+                );
+            }
+        } catch (e) {
+            this._logger?.debug(`Could not post prompt answer to "${this._config.name}": ${e}`);
+        }
     }
 
     async ping(): Promise<boolean> {
@@ -636,6 +707,12 @@ export class CliServerConnection implements CliServerHealthTarget {
         const timeout = this._config.timeout ?? 30000;
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeout);
+        // The caller's signal (Ctrl+C) ends the request too
+        const outer = init?.signal;
+        if (outer) {
+            if (outer.aborted) controller.abort();
+            else outer.addEventListener('abort', () => controller.abort(), { once: true });
+        }
 
         const headers: Record<string, string> = {
             ...this.resolveAuthHeaders(),
