@@ -3,6 +3,12 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v2.10.1
+
+### Plugin store
+
+- The plugin marketplace is now called the **plugin store** in every text: the `pkg` command's help and output, the language packs, the docs site, the AI guide and the READMEs. URL paths, permissions, settings and option names (`packageSources.marketplace`, `marketplaceOnly`) keep their names.
+
 ## v2.10.0
 
 ### Qodalis Console
