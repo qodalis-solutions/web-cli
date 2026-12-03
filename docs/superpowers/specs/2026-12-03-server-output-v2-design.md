@@ -130,7 +130,7 @@ What the command sees:
 | not interactive, no default | throws `CliPromptUnavailableError` | same |
 
 `CliPromptUnavailableError` uncaught ends the command with exit code 1 and one error text:
-`This command needs an answer: <message>. Run it in an interactive terminal` and, when the prompt has a flag,
+`This command needs an answer (<message>). Run it in an interactive terminal` and, when the prompt has a flag,
 `, or pass --<flag>`. Password prompts never have a default. A password answer is never logged.
 
 In-process state only: with several instances behind a load balancer the answer must reach the instance that holds
