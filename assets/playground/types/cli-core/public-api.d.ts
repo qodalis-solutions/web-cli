@@ -4469,7 +4469,7 @@ interface CliThemeInfo {
 
 declare const DefaultThemeInfos: Record<string, CliThemeInfo>;
 
-declare const LIBRARY_VERSION = "2.10.0";
+declare const LIBRARY_VERSION = "2.10.1";
 declare const API_VERSION = 2;
 
 /**

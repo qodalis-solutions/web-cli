@@ -76,7 +76,7 @@
   "home.plugins.games": "Игры",
   "home.plugins.language-packs": "Языковые Пакеты",
   "home.plugins.language-packs-desc": "Переведите интерфейс CLI на 10 языков.",
-  "home.marketplace.title": "Маркетплейс плагинов",
+  "home.marketplace.title": "Магазин плагинов",
   "home.marketplace.desc": "Найдите больше плагинов для CLI, Qodalis Console и серверов Node, Python и .NET на plugins.qodalis.com или опубликуйте свой. Устанавливайте их из терминала командой pkg add.",
   "home.marketplace.browse": "Смотреть плагины",
   "home.marketplace.publish": "Опубликовать плагин",

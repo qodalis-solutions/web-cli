@@ -76,7 +76,7 @@
   "home.plugins.games": "ゲーム",
   "home.plugins.language-packs": "言語パック",
   "home.plugins.language-packs-desc": "CLIインターフェースを10言語に翻訳。",
-  "home.marketplace.title": "プラグインマーケットプレイス",
+  "home.marketplace.title": "プラグインストア",
   "home.marketplace.desc": "CLI、Qodalis Console、Node・Python・.NET サーバー向けのプラグインを plugins.qodalis.com で探したり、自作のプラグインを公開したりできます。ターミナルから pkg add でインストールできます。",
   "home.marketplace.browse": "プラグインを探す",
   "home.marketplace.publish": "プラグインを公開",
