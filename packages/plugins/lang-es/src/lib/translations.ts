@@ -1212,4 +1212,23 @@ export const esTranslations: Record<string, string> = {
 
     // ── Htop ─────────────────────────────────────────────────────────
     'cli.htop.description': 'Monitor interactivo de procesos y servicios',
+
+    // ── Server output (v2) ───────────────────────────────────────────
+    'cli.server.page.truncated': 'Se muestran las primeras {shown} de {total} filas: este comando no pagina. Acótelo para ver el resto.',
+    'cli.server.page.none_of': 'No hay filas después de {skip} de {total}',
+    'cli.server.page.none': 'No hay filas después de {skip}',
+    'cli.server.page.rows_of': 'Filas {from}–{to} de {total}',
+    'cli.server.page.rows': 'Filas {from}–{to}',
+    'cli.server.page.next': 'siguiente:',
+    'cli.server.output.last': 'último',
+    'cli.server.output.offer': 'Escriba su número y pulse Enter para ejecutarlo',
+    'cli.server.pager.no_command': 'Esta fila no tiene comando',
+    'cli.server.pager.no_pages': 'Esta tabla no tiene más páginas',
+    'cli.server.pager.last_page': 'Esta es la última página',
+    'cli.server.pager.first_page': 'Esta es la primera página',
+    'cli.server.pager.loading': 'Cargando…',
+    'cli.server.pager.load_failed': 'No se pudieron cargar las filas',
+    'cli.server.pager.rows': '{count} filas',
+    'cli.server.pager.empty': 'Ninguna fila coincide',
+    'cli.server.pager.help': '↑↓ mover · n/p página · / filtrar · s ordenar · Enter abrir · q salir',
 };

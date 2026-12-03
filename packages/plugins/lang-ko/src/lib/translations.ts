@@ -1064,4 +1064,23 @@ export const koTranslations: Record<string, string> = {
 
     // ── Htop ─────────────────────────────────────────────────────────
     'cli.htop.description': '대화형 프로세스 및 서비스 모니터',
+
+    // ── Server output (v2) ───────────────────────────────────────────
+    'cli.server.page.truncated': '{total}행 중 처음 {shown}행을 표시합니다. 이 명령은 페이지를 나누지 않습니다. 나머지를 보려면 범위를 좁히세요.',
+    'cli.server.page.none_of': '{total}행 중 {skip}행 이후에 행이 없습니다',
+    'cli.server.page.none': '{skip}행 이후에 행이 없습니다',
+    'cli.server.page.rows_of': '{from}–{to}행 / {total}행',
+    'cli.server.page.rows': '{from}–{to}행',
+    'cli.server.page.next': '다음:',
+    'cli.server.output.last': '최근',
+    'cli.server.output.offer': '번호를 입력하고 Enter를 눌러 실행하세요',
+    'cli.server.pager.no_command': '이 행에는 명령이 없습니다',
+    'cli.server.pager.no_pages': '이 표에는 다른 페이지가 없습니다',
+    'cli.server.pager.last_page': '마지막 페이지입니다',
+    'cli.server.pager.first_page': '첫 페이지입니다',
+    'cli.server.pager.loading': '불러오는 중…',
+    'cli.server.pager.load_failed': '행을 불러올 수 없습니다',
+    'cli.server.pager.rows': '{count}행',
+    'cli.server.pager.empty': '일치하는 행이 없습니다',
+    'cli.server.pager.help': '↑↓ 이동 · n/p 페이지 · / 필터 · s 정렬 · Enter 열기 · q 종료',
 };

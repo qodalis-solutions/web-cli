@@ -1042,4 +1042,23 @@ export const zhTranslations: Record<string, string> = {
 
     // ── Htop ─────────────────────────────────────────────────────────
     'cli.htop.description': '交互式进程和服务监视器',
+
+    // ── Server output (v2) ───────────────────────────────────────────
+    'cli.server.page.truncated': '显示 {total} 行中的前 {shown} 行：此命令不分页。请缩小范围以查看其余内容。',
+    'cli.server.page.none_of': '共 {total} 行，第 {skip} 行之后没有行',
+    'cli.server.page.none': '第 {skip} 行之后没有行',
+    'cli.server.page.rows_of': '第 {from}–{to} 行，共 {total} 行',
+    'cli.server.page.rows': '第 {from}–{to} 行',
+    'cli.server.page.next': '下一页：',
+    'cli.server.output.last': '最新',
+    'cli.server.output.offer': '输入编号并按 Enter 运行',
+    'cli.server.pager.no_command': '此行没有命令',
+    'cli.server.pager.no_pages': '此表没有其他页',
+    'cli.server.pager.last_page': '这是最后一页',
+    'cli.server.pager.first_page': '这是第一页',
+    'cli.server.pager.loading': '加载中…',
+    'cli.server.pager.load_failed': '无法加载这些行',
+    'cli.server.pager.rows': '{count} 行',
+    'cli.server.pager.empty': '没有匹配的行',
+    'cli.server.pager.help': '↑↓ 移动 · n/p 翻页 · / 筛选 · s 排序 · Enter 打开 · q 退出',
 };

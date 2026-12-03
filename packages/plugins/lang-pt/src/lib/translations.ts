@@ -1205,4 +1205,23 @@ export const ptTranslations: Record<string, string> = {
 
     // ── Htop ─────────────────────────────────────────────────────────
     'cli.htop.description': 'Monitor interativo de processos e serviços',
+
+    // ── Server output (v2) ───────────────────────────────────────────
+    'cli.server.page.truncated': 'Mostrando as primeiras {shown} de {total} linhas: este comando não pagina. Restrinja-o para ver o resto.',
+    'cli.server.page.none_of': 'Nenhuma linha após {skip} de {total}',
+    'cli.server.page.none': 'Nenhuma linha após {skip}',
+    'cli.server.page.rows_of': 'Linhas {from}–{to} de {total}',
+    'cli.server.page.rows': 'Linhas {from}–{to}',
+    'cli.server.page.next': 'próximo:',
+    'cli.server.output.last': 'último',
+    'cli.server.output.offer': 'Digite o número e pressione Enter para executá-lo',
+    'cli.server.pager.no_command': 'Esta linha não tem comando',
+    'cli.server.pager.no_pages': 'Esta tabela não tem outras páginas',
+    'cli.server.pager.last_page': 'Esta é a última página',
+    'cli.server.pager.first_page': 'Esta é a primeira página',
+    'cli.server.pager.loading': 'Carregando…',
+    'cli.server.pager.load_failed': 'Não foi possível carregar as linhas',
+    'cli.server.pager.rows': '{count} linhas',
+    'cli.server.pager.empty': 'Nenhuma linha corresponde',
+    'cli.server.pager.help': '↑↓ mover · n/p página · / filtrar · s ordenar · Enter abrir · q sair',
 };

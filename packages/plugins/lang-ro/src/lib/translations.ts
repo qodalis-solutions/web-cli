@@ -1108,4 +1108,23 @@ export const roTranslations: Record<string, string> = {
 
     // ── Htop ─────────────────────────────────────────────────────────
     'cli.htop.description': 'Monitor interactiv de procese și servicii',
+
+    // ── Server output (v2) ───────────────────────────────────────────
+    'cli.server.page.truncated': 'Primele {shown} din {total} rânduri: această comandă nu paginează. Restrângeți-o pentru a vedea restul.',
+    'cli.server.page.none_of': 'Niciun rând după {skip} din {total}',
+    'cli.server.page.none': 'Niciun rând după {skip}',
+    'cli.server.page.rows_of': 'Rândurile {from}–{to} din {total}',
+    'cli.server.page.rows': 'Rândurile {from}–{to}',
+    'cli.server.page.next': 'următoarele:',
+    'cli.server.output.last': 'ultima',
+    'cli.server.output.offer': 'Tastați numărul și apăsați Enter pentru a-l rula',
+    'cli.server.pager.no_command': 'Acest rând nu are o comandă',
+    'cli.server.pager.no_pages': 'Acest tabel nu are alte pagini',
+    'cli.server.pager.last_page': 'Aceasta este ultima pagină',
+    'cli.server.pager.first_page': 'Aceasta este prima pagină',
+    'cli.server.pager.loading': 'Se încarcă…',
+    'cli.server.pager.load_failed': 'Rândurile nu au putut fi încărcate',
+    'cli.server.pager.rows': '{count} rânduri',
+    'cli.server.pager.empty': 'Niciun rând nu se potrivește',
+    'cli.server.pager.help': '↑↓ mutare · n/p pagină · / filtrare · s sortare · Enter deschide · q ieșire',
 };

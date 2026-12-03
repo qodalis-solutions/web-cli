@@ -1099,4 +1099,23 @@ export const ruTranslations: Record<string, string> = {
 
     // ── Htop ─────────────────────────────────────────────────────────
     'cli.htop.description': 'Интерактивный монитор процессов и служб',
+
+    // ── Server output (v2) ───────────────────────────────────────────
+    'cli.server.page.truncated': 'Показаны первые {shown} из {total} строк: эта команда не листает страницы. Уточните запрос, чтобы увидеть остальное.',
+    'cli.server.page.none_of': 'Нет строк после {skip} из {total}',
+    'cli.server.page.none': 'Нет строк после {skip}',
+    'cli.server.page.rows_of': 'Строки {from}–{to} из {total}',
+    'cli.server.page.rows': 'Строки {from}–{to}',
+    'cli.server.page.next': 'далее:',
+    'cli.server.output.last': 'последнее',
+    'cli.server.output.offer': 'Введите номер и нажмите Enter, чтобы выполнить',
+    'cli.server.pager.no_command': 'У этой строки нет команды',
+    'cli.server.pager.no_pages': 'У этой таблицы нет других страниц',
+    'cli.server.pager.last_page': 'Это последняя страница',
+    'cli.server.pager.first_page': 'Это первая страница',
+    'cli.server.pager.loading': 'Загрузка…',
+    'cli.server.pager.load_failed': 'Не удалось загрузить строки',
+    'cli.server.pager.rows': 'Строк: {count}',
+    'cli.server.pager.empty': 'Нет подходящих строк',
+    'cli.server.pager.help': '↑↓ перемещение · n/p страница · / фильтр · s сортировка · Enter открыть · q выход',
 };
