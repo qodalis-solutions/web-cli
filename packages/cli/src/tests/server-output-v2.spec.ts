@@ -9,6 +9,7 @@ import { askServerPrompt } from '../lib/server/output/prompts';
 import { pagerView } from '../lib/server/output/pager';
 import { offeredCommands, takeOfferedCommand } from '../lib/server/output/command-offer';
 import { escapeControl } from '../lib/server/output/text';
+import { truncateRendered } from '../lib/server/output/table';
 import { CELL_VECTORS } from './server-output-v2-vectors';
 
 /** Text as the user sees it: without colors and hyperlinks. */
@@ -290,15 +291,15 @@ describe('Server output v2: tables', () => {
         const numbered: string[] = [];
         expect(render(jobs, env({ numbered }))).toEqual([
             '  Name   | State     |   Size | On',
-            '----------------------------------',
-            '1 backup | ● running | 1.0 MB | ✓',
-            '2 prune  | ● failed  |        | ✗',
+            '  --------------------------------',
+            '1 backup | ● running | 1.0 MB | ✓ ',
+            '2 prune  | ● failed  |        | ✗ ',
         ]);
         expect(numbered).toEqual(['jobs show backup', 'jobs show prune']);
     });
 
     it('does not number rows when nobody can type a number or there are more than 20', () => {
-        expect(render(jobs, env({ numbered: undefined }))[2]).toBe('backup | ● running | 1.0 MB | ✓');
+        expect(render(jobs, env({ numbered: undefined }))[2]).toBe('backup | ● running | 1.0 MB | ✓ ');
         const many = { ...jobs, rows: Array.from({ length: 21 }, () => ['x', 'running', 1, true]), rowCommands: Array(21).fill('a') };
         const numbered: string[] = [];
         render(many as CliServerOutput, env({ numbered }));
@@ -318,14 +319,64 @@ describe('Server output v2: tables', () => {
         ]);
     });
 
-    it('prints cards when the table is wider than the terminal', () => {
+    it('lines up the header, the divider and the rows', () => {
+        const lines = render(jobs, env({ numbered: [] }));
+        const widths = lines.map((l) => [...l].length);
+        expect(new Set(widths).size).withContext(lines.join('\n')).toBe(1);
+        expect(lines[1].indexOf('-')).toBe(lines[0].indexOf('N'));
+        const withEmptyLast = render(
+            { type: 'table', headers: ['A', 'B'], columns: [{ title: 'A', type: 'text' }, { title: 'B', type: 'text' }], rows: [['x', null]] },
+            env(),
+        );
+        expect(withEmptyLast).toEqual(['A | B', '-----', 'x |  ']);
+    });
+
+    const config: CliServerOutput = {
+        type: 'table',
+        headers: ['Key', 'Value', 'State', 'Size'],
+        columns: [
+            { title: 'Key', type: 'text' },
+            { title: 'Value', type: 'text' },
+            { title: 'State', type: 'status', tones: { set: 'success' } },
+            { title: 'Size', type: 'bytes' },
+        ],
+        rows: [
+            ['server.url', 'https://example.test/' + 'a'.repeat(80), 'set', 2048],
+            ['name', 'short', 'set', 10],
+        ],
+    };
+
+    it('cuts the widest text columns with an ellipsis before turning to cards', () => {
+        const lines = render(config, env({ cols: 80 }));
+        expect(lines.length).toBe(4);
+        expect(lines.every((l) => [...l].length <= 80)).withContext(lines.join('\n')).toBeTrue();
+        expect(lines[2]).toContain('…');
+        expect(lines[2]).toContain('● set');
+        expect(lines[2]).toContain('2.0 KB');
+        expect(lines[3]).toContain('short');
+    });
+
+    it('never cuts a text column below 12 characters: cards then', () => {
         const wide: CliServerOutput = {
             type: 'table',
-            headers: ['A', 'B'],
-            columns: [{ title: 'A', type: 'text' }, { title: 'B', type: 'text' }],
-            rows: [['x'.repeat(40), 'y'.repeat(40)]],
+            headers: ['A', 'B', 'C'],
+            columns: [{ title: 'A', type: 'text' }, { title: 'B', type: 'text' }, { title: 'C', type: 'duration' }],
+            rows: [['x'.repeat(40), 'y'.repeat(40), 1500]],
         };
-        expect(render(wide, env({ cols: 70 }))).toEqual(['x'.repeat(40), `  B : ${'y'.repeat(40)}`]);
+        const cut = render(wide, env({ cols: 60 }));
+        expect(cut.length).toBe(3);
+        expect([...cut[2]].length).toBeLessThanOrEqual(60);
+        expect(cut[2]).toMatch(/^x+… \| y+… \| 1\.5 s$/);
+        const tooWide: CliServerOutput = {
+            ...wide,
+            columns: [{ title: 'A', type: 'text' }, { title: 'B', type: 'text' }, { title: 'C', type: 'status' }],
+            rows: [['x'.repeat(40), 'y'.repeat(40), 'z'.repeat(40)]],
+        };
+        expect(render(tooWide, env({ cols: 60 }))).toEqual(['x'.repeat(40), `  B : ${'y'.repeat(40)}`, `  C : ${'z'.repeat(40)}`]);
+    });
+
+    it('keeps cards under 60 columns even when a cut would fit', () => {
+        expect(render(config, env({ cols: 59 }))[0]).toBe('server.url');
     });
 
     it('reads object rows by column key and keeps the page footer', () => {
@@ -336,7 +387,7 @@ describe('Server output v2: tables', () => {
             rows: [{ name: 'a' } as any],
             page: { skip: 0, take: 1, total: 3, hasMore: true },
         };
-        expect(render(table, env({ rawCommand: 'jobs list' }))).toEqual(['Name', '----', 'a', 'Rows 1–1 of 3 · next: jobs list --skip 1']);
+        expect(render(table, env({ rawCommand: 'jobs list' }))).toEqual(['Name', '----', 'a   ', 'Rows 1–1 of 3 · next: jobs list --skip 1']);
     });
 
     it('filters and sorts the pager view', () => {
@@ -579,5 +630,123 @@ describe('Server output v2: numbered actions', () => {
         await executeOnServer(fakeConnection([actions]), 'node', { command: 'admin' }, { command: 'admin', args: {} } as any, context);
         expect(offeredCommands(context)).toBeUndefined();
         expect(screen).toEqual(['  • Restart: admin restart', '  • Logs: server logs']);
+    });
+});
+
+describe('Server output v2: spacing', () => {
+    function show(blocks: CliServerOutput[], live = false) {
+        const { context, screen } = fakeContext({ interactive: live });
+        const renderer = new ServerOutputRenderer(context, { live, interactive: live });
+        blocks.forEach((b) => renderer.write(b));
+        renderer.finish();
+        return screen;
+    }
+
+    const table: CliServerOutput = { type: 'table', headers: ['A'], columns: [{ title: 'A', type: 'text' }], rows: [['1']] };
+
+    it('puts one blank line before headings and around boxy blocks, none after a heading', () => {
+        expect(
+            show([
+                { type: 'heading', text: 'Server' },
+                { type: 'text', value: 'one', spans: [{ text: 'one' }] },
+                { type: 'text', value: 'two', spans: [{ text: 'two' }] },
+                table,
+                { type: 'key-value', entries: [{ key: 'K', value: 1, type: 'number' }] },
+                { type: 'heading', text: 'Jobs', level: 2 },
+                table,
+                { type: 'text', value: 'bye', spans: [{ text: 'bye' }] },
+            ]),
+        ).toEqual(['Server', 'one', 'two', '', 'A', '-', '1', '', '  K : 1', '', 'Jobs', 'A', '-', '1', '', 'bye']);
+    });
+
+    it('spaces plain v1 blocks the same way', () => {
+        const { context, screen, tables } = fakeContext();
+        const renderer = new ServerOutputRenderer(context, {
+            isLegacy: (b) => b.type === 'text' || b.type === 'table',
+            renderLegacy: (b) => (b.type === 'table' ? context.writer.writeTable(b.headers, b.rows) : context.writer.writeln((b as any).value)),
+        });
+        renderer.write({ type: 'text', value: 'a' });
+        renderer.write({ type: 'table', headers: ['A'], rows: [['1']] });
+        renderer.write({ type: 'text', value: 'b' });
+        expect(screen).toEqual(['a', '', '', 'b']);
+        expect(tables.length).toBe(1);
+    });
+
+    it('never starts with a blank line and never writes two', () => {
+        const screen = show([table, { type: 'heading', text: 'H' }, { type: 'actions', items: [{ label: 'X', command: 'x' }] }]);
+        expect(screen[0]).toBe('A');
+        expect(screen.join('\n')).not.toContain('\n\n\n');
+        expect(screen).toEqual(['A', '-', '1', '', 'H', '  • X: x']);
+    });
+
+    it('keeps the blank line when a block is redrawn in place', () => {
+        const screen = show(
+            [
+                { type: 'text', value: 'start', spans: [{ text: 'start' }] },
+                { ...table, id: 't' },
+                { ...table, id: 't', rows: [['2']] },
+            ],
+            true,
+        );
+        expect(screen).toEqual(['start', '', 'A', '-', '2']);
+    });
+});
+
+describe('Server output v2: truncation and numbering', () => {
+    it('cuts rendered text and closes colors and links', () => {
+        const link = '\x1b]8;;https://x.test\x07\x1b[32mabcdefghij\x1b[0m\x1b]8;;\x07';
+        const cut = truncateRendered(link, 5);
+        expect(plain(cut)).toBe('abcd…');
+        expect(cut.endsWith('\x1b]8;;\x07')).toBeTrue();
+        expect(truncateRendered('short', 10)).toBe('short');
+    });
+
+    it('draws row and action numbers alike and says what the numbers are', async () => {
+        const { context, screen, raw } = fakeContext({ interactive: true });
+        const connection: any = {
+            connected: true,
+            capabilities: { streaming: true },
+            config: {},
+            executeStream: async (_c: any, onOutput: (o: CliServerOutput) => void) => {
+                onOutput({
+                    type: 'table',
+                    headers: ['Name'],
+                    columns: [{ title: 'Name', type: 'text' }],
+                    rows: [['a'], ['b']],
+                    rowCommands: ['show a', 'show b'],
+                });
+                onOutput({ type: 'actions', items: [{ label: 'Restart', command: 'restart' }] });
+                return { exitCode: 0 };
+            },
+        };
+        await executeOnServer(connection, 'node', { command: 'x' }, { command: 'x', args: {} } as any, context);
+        expect(screen).toEqual([
+            '  Name',
+            '  ----',
+            '1 a   ',
+            '2 b   ',
+            '',
+            '3 Restart',
+            'Type a row or action number and Enter to run it',
+        ]);
+        const rowNumber = raw.find((l) => plain(l).startsWith('1 a'))!.split(' ')[0];
+        const actionNumber = raw.find((l) => plain(l).startsWith('3 Restart'))!.split(' ')[0];
+        expect(actionNumber.replace(/m3\x1b/, 'm1\x1b')).toBe(rowNumber);
+        expect(offeredCommands(context)).toEqual(['show a', 'show b', 'restart']);
+    });
+
+    it('says row numbers when only rows are numbered', async () => {
+        const { context, screen } = fakeContext({ interactive: true });
+        const connection: any = {
+            connected: true,
+            capabilities: { streaming: true },
+            config: {},
+            executeStream: async (_c: any, onOutput: (o: CliServerOutput) => void) => {
+                onOutput({ type: 'table', headers: ['N'], columns: [{ title: 'N', type: 'text' }], rows: [['a']], rowCommands: ['show a'] });
+                return { exitCode: 0 };
+            },
+        };
+        await executeOnServer(connection, 'node', { command: 'x' }, { command: 'x', args: {} } as any, context);
+        expect(screen[screen.length - 1]).toBe('Type a row number and Enter to open it');
     });
 });

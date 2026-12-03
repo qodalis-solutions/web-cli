@@ -1117,6 +1117,8 @@ export const itTranslations: Record<string, string> = {
     'cli.server.page.next': 'successivo:',
     'cli.server.output.last': 'ultimo',
     'cli.server.output.offer': 'Digita il suo numero e premi Invio per eseguirlo',
+    'cli.server.output.offer_both': 'Digita il numero di una riga o di un’azione e premi Invio per eseguirla',
+    'cli.server.output.offer_rows': 'Digita il numero di una riga e premi Invio per aprirla',
     'cli.server.pager.no_command': 'Questa riga non ha un comando',
     'cli.server.pager.no_pages': 'Questa tabella non ha altre pagine',
     'cli.server.pager.last_page': 'Questa è l’ultima pagina',

@@ -9,7 +9,7 @@ import {
 } from '@qodalis/cli-core';
 import { CellOptions, renderCell } from './cells';
 import { formatCellPlain } from './format';
-import { renderTable } from './table';
+import { numberLabel, renderTable } from './table';
 import {
     bold,
     codeText,
@@ -235,7 +235,7 @@ function actionsBlock(block: Block<'actions'>, env: BlockRenderEnv): string[] {
     const parts = items.map((item) => {
         numbered.push(item.command);
         const label = toneText(escapeControl(item.label || item.command), item.tone);
-        return `${bold(codeText(String(numbered.length)))} ${label}`;
+        return `${numberLabel(String(numbered.length))} ${label}`;
     });
     return [parts.join(dim(' · '))];
 }

@@ -120,11 +120,8 @@ function createRenderer(
 ): ServerOutputRenderer {
     return new ServerOutputRenderer(context, {
         ...options,
-        renderLegacy: (block) => {
-            if (!isLegacyBlock(block)) return false;
-            renderSingleOutput(block, context, options.rawCommand);
-            return true;
-        },
+        isLegacy: isLegacyBlock,
+        renderLegacy: (block) => renderSingleOutput(block, context, options.rawCommand),
         highlight: codeHighlighter(context),
     });
 }

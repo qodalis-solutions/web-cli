@@ -136,9 +136,15 @@ export function renderRich(spans: CliServerSpan[] | undefined, value: unknown, s
 
 /** Visible width of rendered text: without SGR colors and OSC 8 links. */
 export function displayWidth(text: string): number {
-     
-    return visibleLength(text.replace(/\x1b\]8;;[^\x07]*\x07/g, '').replace(/\x1b\[[0-9;]*m/g, ''));
+    const clean = text.replace(/\x1b\]8;;[^\x07]*\x07/g, '').replace(/\x1b\[[0-9;]*m/g, '');
+    return visibleLength(clean) - (clean.match(NARROW_SYMBOLS)?.length ?? 0);
 }
+
+/**
+ * Symbols `visibleLength` counts as two columns (its U+2600–U+27BF emoji
+ * range) that xterm draws in one: the icons and marks this renderer uses.
+ */
+const NARROW_SYMBOLS = /[★✓✔✗✘⚠⚷⚿]/g;
 
 /** Pad rendered text to a visible width. */
 export function pad(text: string, width: number, align: 'left' | 'right' = 'left'): string {

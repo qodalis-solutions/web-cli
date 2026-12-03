@@ -1072,6 +1072,8 @@ export const jaTranslations: Record<string, string> = {
     'cli.server.page.next': '次:',
     'cli.server.output.last': '最新',
     'cli.server.output.offer': '番号を入力して Enter で実行します',
+    'cli.server.output.offer_both': '行またはアクションの番号を入力して Enter で実行します',
+    'cli.server.output.offer_rows': '行番号を入力して Enter で開きます',
     'cli.server.pager.no_command': 'この行にはコマンドがありません',
     'cli.server.pager.no_pages': 'この表に他のページはありません',
     'cli.server.pager.last_page': '最後のページです',

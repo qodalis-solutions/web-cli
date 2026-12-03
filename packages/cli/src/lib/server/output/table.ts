@@ -115,7 +115,79 @@ function renderRows(table: TableBlock, columns: CliServerColumn[], options: Tabl
     });
 }
 
-/** A table as lines: aligned columns, or cards on a narrow terminal; then the page footer. */
+/** Narrowest a long text column is shrunk to before a table turns into cards. */
+export const MIN_SHRUNK_COLUMN = 12;
+
+/** Column types that may be cut with an ellipsis to fit the terminal; the rest stay whole. */
+const SHRINKABLE = new Set(['text', 'code', 'link']);
+
+/**
+ * Column widths that fit `available` columns: the widest shrinkable columns
+ * (text, code, link) lose one column at a time, never below 12 (or their own
+ * width). `null` when the table cannot fit.
+ */
+export function fitColumnWidths(
+    widths: number[],
+    columns: CliServerColumn[],
+    available: number,
+): number[] | null {
+    const fitted = [...widths];
+    const floor = widths.map((w) => Math.min(w, MIN_SHRUNK_COLUMN));
+    let total = fitted.reduce((s, w) => s + w, 0);
+    while (total > available) {
+        let widest = -1;
+        for (let i = 0; i < fitted.length; i++) {
+            if (!SHRINKABLE.has(columns[i]?.type ?? 'text') || fitted[i] <= floor[i]) continue;
+            if (widest < 0 || fitted[i] > fitted[widest]) widest = i;
+        }
+        if (widest < 0) return null;
+        fitted[widest]--;
+        total--;
+    }
+    return fitted;
+}
+
+/**
+ * Cut rendered text (colors, OSC 8 links) to `width` visible columns, ending
+ * with `…`; escape sequences are kept so colors and links close properly.
+ */
+export function truncateRendered(text: string, width: number): string {
+    if (displayWidth(text) <= width) return text;
+     
+    const token = /\x1b\[[0-9;]*m|\x1b\]8;;[^\x07]*\x07/y;
+    let out = '';
+    let used = 0;
+    let linkOpen = false;
+    let i = 0;
+    while (i < text.length) {
+        token.lastIndex = i;
+        const m = token.exec(text);
+        if (m) {
+            out += m[0];
+            if (m[0].startsWith('\x1b]8;;')) linkOpen = m[0] !== '\x1b]8;;\x07';
+            i += m[0].length;
+            continue;
+        }
+        const ch = String.fromCodePoint(text.codePointAt(i)!);
+        const w = displayWidth(ch);
+        if (used + w > width - 1) break;
+        out += ch;
+        used += w;
+        i += ch.length;
+    }
+    return `${out}…${CliForegroundColor.Reset}${linkOpen ? '\x1b]8;;\x07' : ''}`;
+}
+
+/** How a row or action number is drawn (the same everywhere, so the shared sequence reads as one). */
+export function numberLabel(n: string): string {
+    return n ? bold(`${CliForegroundColor.Cyan}${n}${CliForegroundColor.Reset}`) : n;
+}
+
+/**
+ * A table as lines: aligned columns; long text columns cut with `…` when the
+ * terminal is too narrow for them; cards when it still does not fit or the
+ * terminal is under 60 columns. Then the page footer.
+ */
 export function renderTable(table: TableBlock, options: TableRenderOptions): string[] {
     const columns = tableColumns(table);
     const titles = columns.map((c) => escapeControl(c.title));
@@ -123,16 +195,16 @@ export function renderTable(table: TableBlock, options: TableRenderOptions): str
     const hasNumbers = rows.some((r) => r.number);
     const numberWidth = hasNumbers ? Math.max(...rows.map((r) => r.number.length)) : 0;
 
-    const widths = titles.map((title, i) =>
+    const natural = titles.map((title, i) =>
         Math.max(displayWidth(title), ...rows.map((r) => displayWidth(r.cells[i] ?? ''))),
     );
-    const total =
-        widths.reduce((s, w) => s + w, 0) + Math.max(0, widths.length - 1) * 3 + (hasNumbers ? numberWidth + 1 : 0);
+    const overhead = Math.max(0, natural.length - 1) * 3 + (hasNumbers ? numberWidth + 1 : 0);
+    const widths =
+        options.cols < CARDS_BELOW_COLUMNS ? null : fitColumnWidths(natural, columns, options.cols - overhead);
 
-    const lines =
-        options.cols < CARDS_BELOW_COLUMNS || total > options.cols
-            ? renderCards(titles, rows, columns)
-            : renderGrid(titles, rows, columns, widths, hasNumbers ? numberWidth : 0);
+    const lines = widths
+        ? renderGrid(titles, rows, columns, widths, hasNumbers ? numberWidth : 0)
+        : renderCards(titles, rows, columns);
 
     if (table.page) {
         const footer = pageFooter(table.page, rows.length, options.t, options.rawCommand);
@@ -148,18 +220,18 @@ function renderGrid(
     widths: number[],
     numberWidth: number,
 ): string[] {
-    const prefix = (n: string) => (numberWidth ? `${pad(n ? bold(n) : '', numberWidth, 'right')} ` : '');
+    const prefix = (n: string) => (numberWidth ? `${pad(numberLabel(n), numberWidth, 'right')} ` : '');
+    const fit = (cell: string, i: number) => pad(truncateRendered(cell, widths[i]), widths[i], columnAlign(columns[i]));
+    const tableWidth = widths.reduce((s, w) => s + w + 3, -3);
     const lines = [
         prefix('') +
             titles
-                .map((title, i) => `${CliForegroundColor.Yellow}${pad(title, widths[i], columnAlign(columns[i]))}${CliForegroundColor.Reset}`)
+                .map((title, i) => `${CliForegroundColor.Yellow}${fit(title, i)}${CliForegroundColor.Reset}`)
                 .join(' | '),
-        '-'.repeat(widths.reduce((s, w) => s + w + 3, -3) + (numberWidth ? numberWidth + 1 : 0)),
+        prefix('') + '-'.repeat(tableWidth),
     ];
     for (const row of rows) {
-        lines.push(
-            (prefix(row.number) + row.cells.map((cell, i) => pad(cell, widths[i], columnAlign(columns[i]))).join(' | ')).trimEnd(),
-        );
+        lines.push(prefix(row.number) + row.cells.map((cell, i) => fit(cell, i)).join(' | '));
     }
     return lines;
 }
@@ -171,7 +243,7 @@ function renderCards(titles: string[], rows: { number: string; cells: string[] }
     rows.forEach((row, index) => {
         if (index > 0) lines.push('');
         const head = row.cells[0] || titles[0] || '';
-        lines.push(`${row.number ? `${bold(row.number)} ` : ''}${bold(head)}`);
+        lines.push(`${row.number ? `${numberLabel(row.number)} ` : ''}${bold(head)}`);
         for (let i = 1; i < columns.length; i++) {
             const value = row.cells[i] ?? '';
             if (!value) continue;
