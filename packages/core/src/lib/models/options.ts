@@ -173,6 +173,14 @@ export type CliOptions = Record<string, any> & {
     servers?: CliServerConfig[];
 
     /**
+     * Draw server output icons (output v2: status dots, checks, badges) with
+     * ASCII characters (`+`, `x`, `!`, `*`, `->`) instead of Unicode glyphs,
+     * for fonts without them.
+     * @default false
+     */
+    asciiIcons?: boolean;
+
+    /**
      * Whether the `eval` / `js` / `calc` command is enabled.
      * Disabled by default because it runs arbitrary JavaScript via `eval()`
      * in the host page context — a security risk in multi-tenant or

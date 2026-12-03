@@ -137,19 +137,196 @@ export type CliServerTablePage = {
     truncated?: boolean;
 };
 
+/** Color of a span, badge, status or block (output v2). Mapped to the theme's colors by the client. */
+export type CliServerTone = 'success' | 'error' | 'warning' | 'info' | 'muted' | 'accent';
+
+/** Icons a server can name (output v2): Unicode glyphs with an ASCII fallback in the client. */
+export type CliServerIconName =
+    | 'check'
+    | 'cross'
+    | 'warn'
+    | 'info'
+    | 'dot'
+    | 'arrow'
+    | 'folder'
+    | 'file'
+    | 'db'
+    | 'user'
+    | 'clock'
+    | 'lock'
+    | 'key'
+    | 'plug'
+    | 'server'
+    | 'star'
+    | 'play'
+    | 'pause'
+    | 'stop'
+    | 'refresh';
+
 /**
- * A single output item in a server response
+ * Inline rich text (output v2). Raw ANSI in any string is shown escaped by the
+ * client, never interpreted.
  */
-export type CliServerOutput =
+export type CliServerSpan = {
+    text: string;
+    tone?: CliServerTone;
+    bold?: boolean;
+    dim?: boolean;
+    italic?: boolean;
+    underline?: boolean;
+    /** Rendered as inline code */
+    code?: boolean;
+    /** A URL */
+    link?: string;
+    /** A command line the user can run */
+    command?: string;
+    /** Drawn before the text */
+    icon?: CliServerIconName;
+};
+
+/** Type of a typed table column or key-value entry (output v2). */
+export type CliServerColumnType =
+    | 'text'
+    | 'status'
+    | 'number'
+    | 'bytes'
+    | 'duration'
+    | 'datetime'
+    | 'bool'
+    | 'link'
+    | 'code'
+    | 'tags';
+
+/**
+ * A typed table column (output v2). With columns, table rows hold raw values:
+ * a string for text, code, status and datetime (ISO 8601), a number for
+ * number, bytes and duration (milliseconds), a boolean for bool, a URL or
+ * `{ text, url }` for link, a string array for tags; `null` is an empty cell.
+ */
+export type CliServerColumn = {
+    key?: string;
+    title: string;
+    type: CliServerColumnType;
+    /** Default: right for number, bytes and duration, left otherwise */
+    align?: 'left' | 'right';
+    /** Status only: value -> tone */
+    tones?: Record<string, CliServerTone>;
+};
+
+/** A raw cell value of a typed table (output v2). */
+export type CliServerCellValue =
+    | string
+    | number
+    | boolean
+    | null
+    | undefined
+    | string[]
+    | { text: string; url: string };
+
+/** One node of a `tree` block (output v2). */
+export type CliServerTreeNode = {
+    label: string;
+    spans?: CliServerSpan[];
+    icon?: CliServerIconName;
+    children?: CliServerTreeNode[];
+};
+
+/** A key-value entry; with `type` the value is raw and formatted like a table cell (output v2). */
+export type CliServerKeyValueEntry = {
+    key: string;
+    value: any;
+    type?: CliServerColumnType;
+    tones?: Record<string, CliServerTone>;
+};
+
+/** A follow-up command of an `actions` block (output v2). */
+export type CliServerAction = { label: string; command: string; tone?: CliServerTone };
+
+/**
+ * A single output item in a server response. The first five types are output
+ * v1; the rest, and the optional fields marked v2, need `outputVersion: 2` in
+ * the request. Every block may carry an `id`: a later block with the same id
+ * replaces it.
+ */
+export type CliServerOutput = (
     | {
           type: 'text';
           value: string;
           style?: 'success' | 'error' | 'info' | 'warning';
+          /** v2: rich text; `value` stays the plain text */
+          spans?: CliServerSpan[];
       }
-    | { type: 'table'; headers: string[]; rows: string[][]; page?: CliServerTablePage }
+    | {
+          type: 'table';
+          headers: string[];
+          /** Strings (v1) or, with `columns`, raw values */
+          rows: any[][];
+          page?: CliServerTablePage;
+          /** v2: typed columns */
+          columns?: CliServerColumn[];
+          /** v2: the command that opens each row */
+          rowCommands?: (string | null)[];
+          /** v2: asks for the pager */
+          interactive?: boolean;
+      }
     | { type: 'list'; items: string[]; ordered?: boolean }
     | { type: 'json'; value: any }
-    | { type: 'key-value'; entries: { key: string; value: string }[] };
+    | { type: 'key-value'; entries: CliServerKeyValueEntry[] }
+    | { type: 'heading'; text: string; level?: 1 | 2; icon?: CliServerIconName }
+    | { type: 'panel'; title?: string; tone?: CliServerTone; blocks: CliServerOutput[] }
+    | { type: 'badges'; items: { label: string; tone?: CliServerTone; icon?: CliServerIconName }[] }
+    | { type: 'tree'; nodes: CliServerTreeNode[] }
+    | {
+          type: 'progress';
+          id: string;
+          label?: string;
+          value?: number;
+          total?: number;
+          done?: boolean;
+          tone?: CliServerTone;
+      }
+    | { type: 'code'; value: string; language?: string; title?: string }
+    | { type: 'diff'; value: string; title?: string }
+    | {
+          type: 'chart';
+          kind: 'sparkline' | 'bar';
+          title?: string;
+          unit?: string;
+          values?: number[];
+          items?: { label: string; value: number; tone?: CliServerTone }[];
+      }
+    | {
+          type: 'callout';
+          tone: 'tip' | 'info' | 'warning' | 'danger' | 'success';
+          title?: string;
+          value: string;
+          spans?: CliServerSpan[];
+      }
+    | { type: 'link'; text?: string; url: string }
+    | { type: 'actions'; items: CliServerAction[] }
+) & { id?: string };
+
+/** The kind of question a server command asks (output v2 prompts). */
+export type CliServerPromptKind = 'confirm' | 'select' | 'multiselect' | 'input' | 'password';
+
+/** `event: prompt` on `/execute/stream` (requests with `interactive: true`). */
+export type CliServerPrompt = {
+    /** The same for every prompt of one request */
+    streamId: string;
+    /** `p1`, `p2`, ... */
+    id: string;
+    kind: CliServerPromptKind;
+    message: string;
+    default?: any;
+    /** select and multiselect only */
+    options?: { label: string; value: string }[];
+    placeholder?: string;
+};
+
+/** Body of `POST <base>/execute/stream/answer`. */
+export type CliServerPromptAnswer =
+    | { streamId: string; id: string; value: boolean | string | string[] }
+    | { streamId: string; id: string; cancelled: true };
 
 /**
  * Structured response from a server command execution
@@ -205,4 +382,8 @@ export type CliServerCapabilities = {
     version?: string;
     /** Whether this server supports SSE streaming execution */
     streaming?: boolean;
+    /** Highest output version the server writes (2: output v2) */
+    outputVersion?: number;
+    /** Whether streamed commands can ask questions (`event: prompt`) */
+    prompts?: boolean;
 };
