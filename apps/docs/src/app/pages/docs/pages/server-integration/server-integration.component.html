@@ -248,7 +248,7 @@ output.Table(jobs, [Col.Text("Name"), Col.Status("State", new() &#123; ["running
     </tbody>
 </table>
 <p>
-    <code>null</code> is an empty cell. On terminals under 60 columns, or when a table is wider than the terminal, each
+    <code>null</code> is an empty cell. A table wider than the terminal first has its longest text columns cut with an ellipsis; on terminals under 60 columns, or when it still does not fit, each
     row is printed as a card. <code>rowCommand</code> gives each row the command that opens it: up to 20 rows are
     numbered, and <code>interactive: true</code> opens a full-screen pager (arrows, <code>n</code>/<code>p</code> for
     the next and previous page, <code>/</code> to filter, <code>s</code> to sort, Enter to open the row,

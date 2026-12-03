@@ -215,8 +215,9 @@ the three servers can be compared byte for byte (`demo output --prompt` also ask
   region, prompts, pager. Colors come from the theme through the writer; no raw ANSI from the server is trusted.
 - Icons: Unicode glyphs with an ASCII fallback (`check` ✓ / `+`, `cross` ✗ / `x`, `warn` ⚠ / `!`, `dot` ● / `*`,
   `arrow` → / `->` ...) chosen by an engine option, Unicode by default.
-- Narrow terminals: a table whose rendered width exceeds the terminal, or any table under 60 columns wide, is
-  printed as cards (one block per row: the first column as the title, then `title: value` lines).
+- Wide tables: on a terminal of 60 columns or more, the widest text, code and link columns are cut with `…` (never
+  below 12 characters) until the table fits. Under 60 columns, or when it still does not fit, the table is printed
+  as cards (one block per row: the first column as the title, then `title: value` lines).
 - `datetime`: relative with `Intl.RelativeTimeFormat` in the CLI's language; absolute under 60 columns is not
   needed (cards have room); a value older than 30 days shows the date.
 - `actions`: one line `1 Restart · 2 Logs`. Each is clickable where the terminal supports command links. Right
