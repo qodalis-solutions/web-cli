@@ -3,6 +3,19 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v2.11.0
+
+### Rich output from server commands (output v2)
+
+- Server commands can now send typed tables (status dots, sizes, durations, relative dates, ✓/✗, tags), rich text, headings, panels, trees, progress, highlighted code, diffs, sparkline and bar charts, callouts and links. The terminal formats them by the theme and the user's language. Needs server packages 1.0.0-beta.38; older servers render as before.
+- A server command can ask a question while it runs (confirm, select, multi-select, input, password). Esc or Ctrl+C cancels it.
+- Follow-up actions and table rows are numbered: typing the number right after the command runs it.
+- Wide tables first cut their longest text columns with `…`; terminals under 60 columns get cards instead of a table.
+- Tables marked interactive open in a full-screen pager (arrows, `n`/`p` for pages, `/` filter, `s` sort, Enter opens the row).
+- Ctrl+C now really stops a streaming server command (the request kept running before).
+- New engine option `asciiIcons` for terminals without Unicode icons.
+- Docs: "Rich output (output v2)" on the server integration page and in the AI guide; the server plugin commands page lists the new plugin commands (`admin plugins show`, `info`, `--dry-run`, `admin updates`, `admin console config`).
+
 ## v2.10.1
 
 ### Plugin store
