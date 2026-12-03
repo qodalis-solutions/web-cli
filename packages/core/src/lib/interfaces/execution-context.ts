@@ -87,6 +87,14 @@ export interface ICliExecutionContext {
     readonly isBooted?: boolean;
 
     /**
+     * `true` when the command was typed at the prompt (or run with
+     * `engine.execute()`) and a person can answer questions: not piped or
+     * redirected, not in a script, a snippet or `$(...)`. `undefined` (older
+     * hosts) means not known: treat it as not interactive.
+     */
+    interactive?: boolean;
+
+    /**
      * What pressing Ctrl+C does: the current input (a running command, a
      * prompt, a context) is interrupted. Hosts call it from a button where
      * there is no keyboard (a phone).

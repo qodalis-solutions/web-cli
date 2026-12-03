@@ -22,10 +22,13 @@ export interface ICliCommandExecutorService {
      * Execute a command
      * @param command The command to execute
      * @param context The context in which the command is executed
+     * @param options `interactive`: the line was typed at the prompt, so its
+     * commands may ask questions (see `ICliExecutionContext.interactive`)
      */
     executeCommand(
         command: string,
         context: ICliExecutionContext,
+        options?: { interactive?: boolean },
     ): Promise<void>;
 
     /**
