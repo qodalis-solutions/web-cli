@@ -12,6 +12,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - The shell session loop of `ssh` is now shared (`runShellSession`); `ssh` itself behaves as before.
 - A session path that does not start with `/ws/`, or contains `://`, `..` or a line break, is refused.
 - Docs: "Interactive sessions" on the server integration page and in the AI guide.
+- Docs: the Docker server plugin (settings, permissions, commands, security rules, compose) in the AI guide, and its commands on the server plugin commands page.
 
 ## v2.11.0
 
