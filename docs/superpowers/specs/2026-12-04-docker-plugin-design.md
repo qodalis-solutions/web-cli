@@ -616,6 +616,40 @@ A refused write changes nothing; a refused `up` starts no process (400/409, no o
 file breaks a rule can still be stopped, started and taken down, not deployed. The Console shows the error on the
 editor.
 
+### Rules found in the second review
+
+- **A network named `host`** (in `networks`, or a compose network whose `name` is `host` or the host network's id) is
+  networkMode `host`: it needs `allowPrivileged`.
+- **`container:` chains** are followed (at most 5 steps): a mode pointing at a container whose own mode is
+  `container:<y>` is checked against `<y>` too, and the powers of the last target count as the container's own
+  (also for the edit rule below).
+- **Editing a privileged container:** when the container already has any power `allowPrivileged` gates (directly or
+  through a `container:` target), every edit that needs a recreate needs the setting; in-place updates do not.
+- **The name lock** also covers `PUT /admin/containers/:id` itself: an edit of the old, new, `-next-` or `-old-`
+  container (by name or id) while another create or update runs is 409 `container <name> is being updated`.
+- **Compose, more fields** (each 400 `service <service>: <field> needs the allowPrivileged setting` unless the setting
+  is on): `device_cgroup_rules`, `uts: host`, `runtime`, `cgroup_parent`, `gpus`,
+  `deploy.resources.reservations.devices`; a top-level volume with `driver_opts` or a `driver` other than `local`
+  (400 `volume <name>: driver options need the allowPrivileged setting`).
+- **Compose files from the host:** a top-level `secrets` or `configs` entry with `file` is a bind mount: its path
+  follows the bind rule (400 `secret <name>: file <path> is outside the allowed folders`, `config <name>: ...`).
+  `environment`/`content` entries are fine.
+- **The stack's own folder** is allowed as a bind source only when the compose file's real folder is exactly
+  `<root>/<name>` and the host is local. A source under it is resolved with its real path on the server (symbolic
+  links followed): it must exist and still lie under the stack folder, or under `bindMounts`; otherwise 400
+  `service <service>: bind mount <source> is outside the allowed folders`. The same applies to secret and config
+  files.
+- **Compose `build`:** the context and every `additional_contexts` entry must resolve (real path) under the stack's
+  own folder (400 `service <service>: build context <path> is outside the stack folder`); `build.ssh`,
+  `build.secrets`, `build.entitlements`, `build.privileged` and `build.network: host` are 400 `service <service>:
+  build.<field> is not allowed`.
+- **`volumes_from: container:<x>`** is refused when `<x>` has a bind mount outside the allowed folders or any power
+  `allowPrivileged` gates (400 `service <service>: volumes_from <x> needs the allowPrivileged setting`).
+- **Replicas:** the names checked against hide/protect are `<project>-<service>-<n>` for n = 1 to the service's
+  `scale` or `deploy.replicas` (at most 100), or `container_name`.
+- The compose tests feed hand-written `config` JSON; the fixtures README says the shapes follow compose v2's
+  `config --format json`.
+
 ### Commands (`docker:admin`)
 
 | Command | Notes |
