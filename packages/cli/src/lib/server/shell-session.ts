@@ -1,5 +1,6 @@
 import { CliKeyData, ICliCommandControls, ICliCommandProcessor, ICliExecutionContext } from '@qodalis/cli-core';
 import { CliServerConnection } from './cli-server-connection';
+import { escapeControl } from './output/text';
 
 type ShellMessage =
     | { type: 'stdin'; data: string }
@@ -281,22 +282,34 @@ export function blockSessionTexts(title: string | undefined): ShellSessionTexts 
     };
 }
 
-/** Message for a session socket closed by the server with an application code; `null` for a normal close. */
+/** Reasons the servers send for the generic refusals: the friendly texts below say it better. */
+const GENERIC_CLOSE_REASONS = ['forbidden', 'unauthorized', 'login required'];
+
+/**
+ * Message for a session socket closed by the server with an application
+ * code; `null` for a normal close. A reason the server gave (for example
+ * `cross-site requests are refused`) is shown, with control characters
+ * escaped, unless it is one of the generic ones (`forbidden`,
+ * `unauthorized`, `login required`) or the one a text already says.
+ */
 export function describeSessionClose(event: { code?: number; reason?: string }, named: string): string | null {
-    const reason = (event.reason ?? '').toLowerCase();
+    const given = escapeControl((event.reason ?? '').trim());
+    const reason = given.toLowerCase();
+    const custom = given && !GENERIC_CLOSE_REASONS.includes(reason) ? given : '';
+    const refused = () => `${named.charAt(0).toUpperCase()}${named.slice(1)} was refused: ${custom}`;
     switch (event.code) {
         case 4401:
             if (reason === 'session ended') return `${named} closed by the server (session ended or access revoked)`;
             if (reason === 'shell access is not configured') return `${named} is not configured on the server`;
-            return `login required to open ${named}`;
+            return custom ? refused() : `login required to open ${named}`;
         case 4403:
-            return `permission denied for ${named}`;
+            return custom ? refused() : `permission denied for ${named}`;
         case 4404:
-            return `${named} is not available on the server`;
+            return `${named} is not available on the server${custom ? `: ${custom}` : ''}`;
         case 4408:
-            return `${named} timed out`;
+            return `${named} timed out${custom ? `: ${custom}` : ''}`;
         case 4429:
-            return `too many sessions are open for ${named}`;
+            return `too many sessions are open for ${named}${custom ? `: ${custom}` : ''}`;
         default:
             return null;
     }

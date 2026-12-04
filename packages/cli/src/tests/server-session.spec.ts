@@ -179,6 +179,16 @@ describe('session blocks (interactive sessions from a server command)', () => {
         expect(context.process.exitCode).toBe(1);
     });
 
+    it('shows the reason of a refused session, with the title', async () => {
+        const { context, screen, run } = setup();
+        const done = run();
+        await flush();
+        FakeSocket.last.onclose({ code: 4403, reason: 'cross-site requests are refused' });
+        await done;
+        expect(screen).toContain("error Session 'web' was refused: cross-site requests are refused");
+        expect(context.process.exitCode).toBe(1);
+    });
+
     it('an unexpected close ends the command', async () => {
         const { context, screen, run } = setup();
         const done = run();
@@ -196,6 +206,22 @@ describe('session blocks (interactive sessions from a server command)', () => {
         expect(describeSessionClose({ code: 4408 }, 'the session')).toContain('timed out');
         expect(describeSessionClose({ code: 4429 }, 'the session')).toContain('too many');
         expect(describeSessionClose({ code: 1000 }, 'the session')).toBeNull();
+    });
+
+    it('shows the reason a server gave, escaped; keeps the friendly texts without one', () => {
+        expect(describeSessionClose({ code: 4403, reason: 'cross-site requests are refused' }, 'the session')).toBe(
+            'The session was refused: cross-site requests are refused',
+        );
+        expect(describeSessionClose({ code: 4403, reason: 'cross-site requests are refused' }, "session 'web'")).toBe(
+            "Session 'web' was refused: cross-site requests are refused",
+        );
+        expect(describeSessionClose({ code: 4401, reason: 'token expired' }, 'the session')).toBe('The session was refused: token expired');
+        expect(describeSessionClose({ code: 4403, reason: 'bad\u001b[31m' }, 'the session')).not.toContain('\u001b');
+        for (const reason of ['forbidden', 'Unauthorized', 'login required', '', '  ', undefined]) {
+            expect(describeSessionClose({ code: 4403, reason }, 'the session')).toBe('permission denied for the session');
+        }
+        expect(describeSessionClose({ code: 4401, reason: 'Unauthorized' }, 'the session')).toBe('login required to open the session');
+        expect(describeSessionClose({ code: 4408, reason: 'idle for 5 minutes' }, 'the session')).toBe('the session timed out: idle for 5 minutes');
     });
 
     it('Ctrl+C while the session runs closes the socket and ends the command', async () => {
