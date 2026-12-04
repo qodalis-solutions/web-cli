@@ -259,13 +259,20 @@ export class CliServerConnection implements CliServerHealthTarget {
      * Run a command and wait for all of its output. Asks for output v2
      * (`outputVersion: 2`); a server without it answers with v1 blocks.
      */
-    async execute(command: CliProcessCommand, options: { signal?: AbortSignal } = {}): Promise<CliServerResponse> {
+    async execute(
+        command: CliProcessCommand,
+        options: { signal?: AbortSignal; sessions?: boolean } = {},
+    ): Promise<CliServerResponse> {
         const url = `${this._basePath}/execute`;
         const response = await this.withHealthCheckOnNetworkError(() =>
             this.httpFetchWithRetry(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...command, outputVersion: CLI_SERVER_OUTPUT_VERSION }),
+                body: JSON.stringify({
+                    ...command,
+                    outputVersion: CLI_SERVER_OUTPUT_VERSION,
+                    ...(options.sessions ? { sessions: true } : {}),
+                }),
                 signal: options.signal,
             }),
         );
@@ -307,7 +314,7 @@ export class CliServerConnection implements CliServerHealthTarget {
                 body: JSON.stringify({
                     ...command,
                     outputVersion: CLI_SERVER_OUTPUT_VERSION,
-                    ...(interactive ? { interactive: true } : {}),
+                    ...(interactive ? { interactive: true, sessions: true } : {}),
                 }),
                 signal: options.signal,
             }),

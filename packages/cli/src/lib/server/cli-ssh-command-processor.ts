@@ -6,54 +6,26 @@ import {
     ICliCommandParameterDescriptor,
     ICliCommandProcessor,
     ICliExecutionContext,
-    CliKeyData,
     ICliCommandControls,
 } from '@qodalis/cli-core';
 import { CliServerConnection } from './cli-server-connection';
 import { CliServerManager, CliServerManager_TOKEN } from './cli-server-manager';
 import { writeConfigureHint, writeUnknownServer } from './cli-server-command-helpers';
+import {
+    ShellSession,
+    SHELL_CONTROLS,
+    cleanupShellSession,
+    newShellSession,
+    parseShellMessage,
+    runShellSession,
+    sshSessionTexts,
+} from './shell-session';
 import { writeExamples, writeUsage, writeWrapped } from '../processors/system/packages/package-help';
-
-type ShellMessage =
-    | { type: 'stdin'; data: string }
-    | { type: 'resize'; cols: number; rows: number };
-
-type ServerShellMessage =
-    | { type: 'stdout'; data: string }
-    | { type: 'stderr'; data: string }
-    | { type: 'exit'; code: number }
-    | { type: 'error'; message: string }
-    | { type: 'ready'; shell: string; os: string };
-
-/**
- * State of one ssh invocation. Kept per call (not on the processor, which is
- * shared): one processor instance can serve several sessions at once, e.g.
- * `engine.execute()` while an interactive shell is open.
- */
-interface ShellSession {
-    socket: WebSocket | null;
-    resolved: boolean;
-    /** Full-screen was torn down (exit/dispose): a late close reports nothing */
-    disposed: boolean;
-}
 
 export class CliSshCommandProcessor implements ICliCommandProcessor {
     command = 'ssh';
 
-    controls: ICliCommandControls = {
-        textInput: true,
-        keys: [
-            { label: 'ESC', key: 'Esc', data: CliKeyData.escape, description: 'Escape' },
-            { label: 'TAB', key: 'Tab', data: '\t', description: 'Complete' },
-            { label: '^C', key: 'Ctrl+C', data: CliKeyData.ctrl('c'), description: 'Interrupt' },
-            { label: '^D', key: 'Ctrl+D', data: CliKeyData.ctrl('d'), description: 'End of input' },
-            { label: '^L', key: 'Ctrl+L', data: CliKeyData.ctrl('l'), description: 'Clear the screen' },
-            { label: '←', key: 'Left', data: CliKeyData.left, description: 'Left', repeat: true },
-            { label: '↑', key: 'Up', data: CliKeyData.up, description: 'Up', repeat: true },
-            { label: '↓', key: 'Down', data: CliKeyData.down, description: 'Down', repeat: true },
-            { label: '→', key: 'Right', data: CliKeyData.right, description: 'Right', repeat: true },
-        ],
-    };
+    controls: ICliCommandControls = SHELL_CONTROLS;
     aliases = ['shell'];
     description = 'Open a remote shell session on a server';
     acceptsRawInput = true;
@@ -121,39 +93,6 @@ export class CliSshCommandProcessor implements ICliCommandProcessor {
         } else {
             await this.executeInteractive(connection, serverName, context);
         }
-    }
-
-    /**
-     * Full-screen handler for one session: input, resize and disposal go to
-     * that session's socket only.
-     */
-    private fullScreenHandler(session: ShellSession): ICliCommandProcessor {
-        const handler: ICliCommandProcessor = Object.create(this);
-        handler.onData = async (data: string) => {
-            if (session.socket?.readyState === WebSocket.OPEN) {
-                const msg: ShellMessage = { type: 'stdin', data };
-                session.socket.send(JSON.stringify(msg));
-            }
-        };
-        handler.onResize = (cols: number, rows: number) => {
-            if (session.socket?.readyState === WebSocket.OPEN) {
-                const msg: ShellMessage = { type: 'resize', cols, rows };
-                session.socket.send(JSON.stringify(msg));
-            }
-        };
-        handler.onDispose = () => {
-            session.disposed = true;
-            if (session.socket) {
-                if (
-                    session.socket.readyState === WebSocket.OPEN ||
-                    session.socket.readyState === WebSocket.CONNECTING
-                ) {
-                    session.socket.close();
-                }
-                session.socket = null;
-            }
-        };
-        return handler;
     }
 
     private async resolveServer(
@@ -336,129 +275,15 @@ export class CliSshCommandProcessor implements ICliCommandProcessor {
         ]);
     }
 
-    private async executeInteractive(
+    private executeInteractive(
         connection: CliServerConnection,
         serverName: string,
         context: ICliExecutionContext,
     ): Promise<void> {
-        const session: ShellSession = { socket: null, resolved: false, disposed: false };
-
-        const cols = context.terminal.cols;
-        const rows = context.terminal.rows;
-        const wsUrl = await this.buildShellUrl(connection, cols, rows);
-
-        context.spinner?.show(`Connecting to ${serverName}...`);
-
-        let fullScreen = false;
-
-        return new Promise<void>((resolve) => {
-            const signal = context.signal;
-            const resolveOnce = () => {
-                signal?.removeEventListener('abort', onAbort);
-                if (!session.resolved) {
-                    session.resolved = true;
-                    resolve();
-                }
-            };
-
-            // Ctrl+C / kill: close the socket and give the terminal back
-            const onAbort = () => {
-                context.spinner?.hide();
-                this.cleanup(session);
-                if (fullScreen) context.exitFullScreenMode();
-                context.process.exit(130, { silent: true });
-                resolveOnce();
-            };
-
-            if (signal?.aborted) {
-                onAbort();
-                return;
-            }
-            signal?.addEventListener('abort', onAbort, { once: true });
-
-            try {
-                session.socket = new WebSocket(wsUrl);
-            } catch (e: any) {
-                context.spinner?.hide();
-                context.writer.writeError(
-                    `Failed to connect to '${serverName}': ${e.message}`,
-                );
-                context.process.exit(1, { silent: true });
-                resolveOnce();
-                return;
-            }
-
-            session.socket.onopen = () => {
-                // Wait for 'ready' message before entering full-screen
-            };
-
-            session.socket.onmessage = (event) => {
-                const msg = parseShellMessage(event.data);
-                if (!msg) return;
-
-                switch (msg.type) {
-                    case 'ready':
-                        context.spinner?.hide();
-                        context.writer.writeInfo(
-                            `Connected to ${serverName} (${msg.os}, ${msg.shell})`,
-                        );
-                        context.enterFullScreenMode(this.fullScreenHandler(session));
-                        fullScreen = true;
-                        // Reset terminal for shell: clear screen, cursor home, show cursor
-                        context.terminal.write('\x1b[2J\x1b[H\x1b[?25h');
-                        break;
-
-                    case 'stdout':
-                        context.terminal.write(msg.data);
-                        break;
-
-                    case 'stderr':
-                        context.terminal.write(msg.data);
-                        break;
-
-                    case 'exit':
-                        if (fullScreen) context.exitFullScreenMode();
-                        context.writer.writeInfo(
-                            `Shell exited with code ${msg.code}.`,
-                        );
-                        context.process.exit(msg.code, { silent: true });
-                        this.cleanup(session);
-                        resolveOnce();
-                        break;
-
-                    case 'error':
-                        context.spinner?.hide();
-                        if (fullScreen) context.exitFullScreenMode();
-                        context.writer.writeError(
-                            `Server error: ${msg.message}`,
-                        );
-                        context.process.exit(1, { silent: true });
-                        this.cleanup(session);
-                        resolveOnce();
-                        break;
-                }
-            };
-
-            // The close event carries the reason (auth, limits, timeout); an
-            // error event is always followed by a close, so report there
-            let errored = false;
-            session.socket.onclose = (event?: CloseEvent) => {
-                context.spinner?.hide();
-                if (!session.disposed && !session.resolved) {
-                    if (fullScreen) context.exitFullScreenMode();
-                    const reason = describeShellClose(event ?? {}, serverName);
-                    if (reason) context.writer.writeError(reason);
-                    else if (errored) context.writer.writeError(`WebSocket error connecting to '${serverName}'.`);
-                    else context.writer.writeWarning(`Connection to '${serverName}' closed.`);
-                    context.process.exit(1, { silent: true });
-                }
-                this.cleanup(session);
-                resolveOnce();
-            };
-
-            session.socket.onerror = () => {
-                errored = true;
-            };
+        const path = `/ws/v1/qcli/shell?cols=${context.terminal.cols}&rows=${context.terminal.rows}`;
+        return runShellSession(connection, path, context, {
+            base: this,
+            texts: sshSessionTexts(serverName, (event) => describeShellClose(event, serverName)),
         });
     }
 
@@ -474,7 +299,7 @@ export class CliSshCommandProcessor implements ICliCommandProcessor {
 
         context.spinner?.show(`Running on ${serverName}...`);
 
-        const session: ShellSession = { socket: null, resolved: false, disposed: false };
+        const session: ShellSession = newShellSession();
         return new Promise<void>((resolvePromise) => {
             const signal = context.signal;
             const resolve = () => {
@@ -485,7 +310,7 @@ export class CliSshCommandProcessor implements ICliCommandProcessor {
             // Ctrl+C / kill: stop the remote command and end this one
             const onAbort = () => {
                 context.spinner?.hide();
-                this.cleanup(session);
+                cleanupShellSession(session);
                 context.process.exit(130, { silent: true });
                 resolve();
             };
@@ -529,7 +354,7 @@ export class CliSshCommandProcessor implements ICliCommandProcessor {
                         if (msg.code !== 0) {
                             context.process.exit(msg.code, { silent: true });
                         }
-                        this.cleanup(session);
+                        cleanupShellSession(session);
                         resolve();
                         break;
 
@@ -539,7 +364,7 @@ export class CliSshCommandProcessor implements ICliCommandProcessor {
                             `Server error: ${msg.message}`,
                         );
                         context.process.exit(1, { silent: true });
-                        this.cleanup(session);
+                        cleanupShellSession(session);
                         resolve();
                         break;
                 }
@@ -553,7 +378,7 @@ export class CliSshCommandProcessor implements ICliCommandProcessor {
                     context.writer.writeError(reason ?? `WebSocket error connecting to '${serverName}'.`);
                     context.process.exit(1, { silent: true });
                 }
-                this.cleanup(session);
+                cleanupShellSession(session);
                 resolve();
             };
 
@@ -581,22 +406,6 @@ export class CliSshCommandProcessor implements ICliCommandProcessor {
         }
         return connection.buildWebSocketUrl(path);
     }
-
-    private cleanup(session: ShellSession): void {
-        const socket = session.socket;
-        if (socket) {
-            socket.onmessage = null;
-            socket.onclose = null;
-            socket.onerror = null;
-            if (
-                socket.readyState === WebSocket.OPEN ||
-                socket.readyState === WebSocket.CONNECTING
-            ) {
-                socket.close();
-            }
-            session.socket = null;
-        }
-    }
 }
 
 /**
@@ -604,16 +413,6 @@ export class CliSshCommandProcessor implements ICliCommandProcessor {
  * (servers accept, then close, so the browser can read why; reason texts are
  * the canonical ones from the server contract). `null` for a normal close.
  */
-/** A server shell message, or null when the payload is not one (ignored) */
-function parseShellMessage(data: unknown): ServerShellMessage | null {
-    try {
-        const msg = typeof data === 'string' ? JSON.parse(data) : null;
-        return msg && typeof msg === 'object' && typeof msg.type === 'string' ? msg : null;
-    } catch {
-        return null;
-    }
-}
-
 export function describeShellClose(event: { code?: number; reason?: string }, serverName: string): string | null {
     const reason = (event.reason ?? '').toLowerCase();
     switch (event.code) {

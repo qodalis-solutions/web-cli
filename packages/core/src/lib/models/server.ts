@@ -304,6 +304,20 @@ export type CliServerOutput = (
       }
     | { type: 'link'; text?: string; url: string }
     | { type: 'actions'; items: CliServerAction[] }
+    | {
+          /**
+           * Asks the client to open an interactive session on one of the
+           * server's WebSockets (the shell protocol); only sent to clients
+           * that request `sessions: true`. A command writes at most one, last.
+           */
+          type: 'session';
+          /** A path on the same server, starting with `/ws/` */
+          path: string;
+          /** String values added to the query (`cols` and `rows` are added by the client) */
+          params?: Record<string, string>;
+          /** Shown when the session starts and ends */
+          title?: string;
+      }
 ) & { id?: string };
 
 /** The kind of question a server command asks (output v2 prompts). */
@@ -386,4 +400,6 @@ export type CliServerCapabilities = {
     outputVersion?: number;
     /** Whether streamed commands can ask questions (`event: prompt`) */
     prompts?: boolean;
+    /** Whether commands can ask the client to open interactive sessions (`session` blocks) */
+    sessions?: boolean;
 };
