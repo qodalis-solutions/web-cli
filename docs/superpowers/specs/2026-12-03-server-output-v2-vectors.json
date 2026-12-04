@@ -235,6 +235,16 @@
             "v1": [{ "type": "list", "items": ["a"], "ordered": true }]
         },
         {
+            "name": "session with title",
+            "block": { "type": "session", "path": "/ws/v1/qcli/docker/exec", "params": { "host": "local", "container": "web" }, "title": "web" },
+            "v1": [{ "type": "text", "value": "Interactive session: web" }]
+        },
+        {
+            "name": "session",
+            "block": { "type": "session", "path": "/ws/v1/qcli/docker/exec" },
+            "v1": [{ "type": "text", "value": "Interactive session" }]
+        },
+        {
             "name": "json unchanged",
             "block": { "type": "json", "value": { "a": 1 } },
             "v1": [{ "type": "json", "value": { "a": 1 } }]
