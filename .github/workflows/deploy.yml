@@ -59,13 +59,8 @@ jobs:
           cp packages/electron-cli/package.json dist/electron-cli/
           cp packages/electron-cli/README.md dist/electron-cli/ 2>/dev/null || true
 
-      - name: Copy README.md into main libraries
-        run: |
-          cp README.md dist/cli/
-          cp README.md dist/core/
-          cp README.md dist/angular-cli/
-          cp README.md dist/react-cli/
-          cp README.md dist/vue-cli/
+      - name: Copy README.md into each published package
+        run: node tools/copy-readmes.js
 
       - name: Resolve workspace:* protocol in dist package.json files
         run: node tools/resolve-workspace-deps.js
