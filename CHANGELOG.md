@@ -3,6 +3,13 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v2.12.1
+
+### Package READMEs on npm
+
+- The npm packages of the plugins, of `@qodalis/cli-core`, `@qodalis/cli` and the framework wrappers, and of `@qodalis/create-cli-plugin` now include their README, so the npm package page shows it (it showed "No README data found" before). Each package gets the README of its own source folder; the root libraries keep the repository README.
+- The release workflow copies the READMEs with `tools/copy-readmes.js`, which fails the release when a publishable package would ship without one.
+
 ## v2.12.0
 
 ### Interactive sessions from a server command
