@@ -53,6 +53,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Every publishable package needs its README.md (copied into dist/ before publish)
+      - name: Package READMEs
+        run: node tools/copy-readmes.js --check && node --test tools/copy-readmes.test.js
+
       - name: Lint affected projects
         run: pnpm exec nx affected -t lint --base=${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
 
