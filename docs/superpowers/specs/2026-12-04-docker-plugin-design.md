@@ -352,6 +352,8 @@ machine the server runs on (the Engine API cannot do it), so it needs that CLI t
 | `composeCommand` | string | `docker compose` | The compose CLI: words split like a shell line, run without a shell. `docker-compose` works too. |
 | `composeRoots` | string[] | `[]` | (section 2) The only folders compose files are read from, written to and run from. Empty: no compose feature works. |
 | `composeTimeoutSeconds` | number (10-3600) | 900 | Time limit of one `up`; `down` has 120 s |
+| `composeHosts` | string[] | `["local"]` | The hosts compose may change. Compose reads `env_file`, build contexts, file secrets and includes from the server's disk and sends them to the engine, so a remote engine's admin could read server files: other hosts are off unless listed. A host not listed: 409 `compose is not enabled for host <name>` (and `GET /compose?host=` says so in `error`). |
+| `composeEnv` | string[] | `[]` | Names of the server's environment variables the compose CLI may see (for `${VAR}` in compose files). Nothing else of the server's environment is passed. |
 
 ### The compose file of a stack
 
@@ -384,11 +386,27 @@ Only the roots' immediate sub-folders are looked at (at most 200 per root).
 
 - `up` and compose `down` are refused with 409 when the stack has a protected container (`container <name> is
   protected`) or a hidden one (`stack <name> has containers this plugin may not change`).
-- The CLI is started without a shell, with the arguments above, the host's connection as docker's global flags
-  when the host is not the default unix socket (`--host`, and `--tlsverify --tlscacert --tlscert --tlskey` when
+- The CLI is started without a shell, with the arguments above (`--project-name=<name>`, `--file=<real path>`), and
+  always with the host's connection as docker's global flags, the default socket included, so the server's own
+  docker context or `DOCKER_HOST` can never pick another engine (`--host`, and `--tlsverify --tlscacert --tlscert --tlskey` when
   set; for `docker-compose` the same through `DOCKER_HOST`/`DOCKER_TLS_VERIFY` cannot carry separate files, so a TLS
-  host with `docker-compose` is 400 `compose on a TLS host needs "docker compose"`), and the server's environment
-  plus `COMPOSE_INTERACTIVE_NO_CLI=1`, `COMPOSE_MENU=false`, `NO_COLOR=1`. Its output is never interpreted, only shown.
+  host with `docker-compose` is 400 `compose on a TLS host needs "docker compose"`), and a minimal environment:
+  `PATH`, `HOME`, `USER`, `LANG`, `TMPDIR` of the server, the variables named in `composeEnv` (never one starting
+  with `DOCKER_` or `COMPOSE_`), plus `COMPOSE_INTERACTIVE_NO_CLI=1`, `COMPOSE_MENU=false`, `NO_COLOR=1`. Its output
+  is never interpreted, only shown. The path that was checked (the real path) is the path given to the CLI and its
+  folder is the working folder. Running compose processes are killed when the server stops.
+- Compose output can quote values (`.env` entries, interpolated variables, build output): `log` and `message` of a
+  `stack-up` operation are given only to callers with `docker:admin` (`GET /operations`, `GET /operations/:id` and
+  the `docker:operation` event, which is published twice: the full operation for `docker:admin`, and for
+  `docker:read` with `log: []` and no `message`). The audit entry of a failed write or `up` records `compose exited
+  with code <n>`, never compose's text.
+- A stack folder must be a real folder directly under a root (not a symbolic link) for discovery, `up`, `down`,
+  write and delete alike. Roots that are not absolute paths are ignored. A stack whose containers are all hidden is
+  not listed, also when its folder exists. A replaced file keeps its permissions (a new one is 0644).
+- Compose `down`, a write and a delete are refused with 409 `stack <name> is already being updated` while an `up`
+  of that stack runs. `--volumes` (`volumes: true`) on a stack without a compose file is 400 `volumes needs a
+  compose file`. At most 5 compose processes run at once besides the operations (more wait); concurrent
+  `GET /compose` share one version check.
 - `Operation` gains `log: string[]`: the last 200 lines of the CLI's output (stdout and stderr merged, ANSI codes
   stripped, lines cut at 2000 characters); `message` is the last line. Exit code 0 is `done`, anything else `failed`
   with `error` `compose exited with code <n>`; the time limit kills the process (`failed`, `compose did not finish
