@@ -164,8 +164,11 @@ containers and `stacks down` removes them; creating a stack stays with `docker c
 `WS /ws/v1/qcli/docker/exec?host=&container=&cmd=&user=&cols=&rows=&ticket=`: an interactive session with a TTY.
 `cmd` defaults to a shell: `/bin/sh -c 'command -v bash >/dev/null 2>&1 && exec bash || exec sh'`. The message
 protocol is the one of `/ws/v1/qcli/shell` in the same server (input, resize, output, exit), so a client written for
-the shell socket works. Closing the socket ends the exec. Protected and hidden containers and read-only mode refuse
-the upgrade (the HTTP status of the matching REST error).
+the shell socket works. Closing the socket ends the exec. A browser cannot read the status of a refused upgrade, so once the caller is
+authenticated and has `docker:exec` the server accepts the socket, and any refusal after that (unknown host or
+container, a protected container, read-only mode, a container that is not running, an unreachable engine) is sent as
+one `{ "type": "error", "message": "<the REST error text>" }` message followed by a normal close (1000). Missing
+sign-in or permission close as the shell socket does (its codes).
 
 ### Admin (`docker:admin`)
 
@@ -309,3 +312,5 @@ a session on one of the server's WebSockets. It is generic (any plugin with a sh
 - The exec WebSocket speaks exactly the shell socket's messages: `ready` (`{ type, shell, os }`, `shell` is the
   command, `os` is `linux`) once the exec started, `stdout` for the TTY's output, `exit` with the exec's exit code,
   `error` with a message; it reads `stdin` and `resize`.
+- `params` named `cols` or `rows` are ignored (the client's terminal size wins). An `error` message before `ready`
+  ends the session without entering it; the client prints the message.
