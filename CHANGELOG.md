@@ -9,6 +9,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 - A server command can now open a live session in the terminal: it writes a `session` block (a `/ws/` path on the same server, query `params`, an optional title) and the terminal connects, goes full-screen and runs it like `ssh` (`stdin` and `resize` out; `ready`, `stdout`, `stderr`, `exit`, `error` in), then gives the prompt back. This is what `docker exec` uses. Needs server packages that support sessions; older servers never send the block.
 - The terminal sends `sessions: true` with `/execute` and `/execute/stream` in an interactive terminal; servers answer other callers (scripts, pipes, MCP, older terminals) with an error that names the command and the version needed. Non-interactive terminals print `Interactive session: <title>`.
+- A server command opens a session with `out.session(path, params?, { title })` (Node), `out.session(path, params=None, title=None)` (Python) or `out.Session(path, parameters, title)` (.NET).
+- When the server refuses or closes a session, the terminal shows the reason it gave (for example `cross-site requests are refused`), with control characters escaped; the generic `forbidden`, `unauthorized` and `login required` keep their friendly texts.
 - The shell session loop of `ssh` is now shared (`runShellSession`); `ssh` itself behaves as before.
 - A session path that does not start with `/ws/`, or contains `://`, `..` or a line break, is refused.
 - Docs: "Interactive sessions" on the server integration page and in the AI guide.
