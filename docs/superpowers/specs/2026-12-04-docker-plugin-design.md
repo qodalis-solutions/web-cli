@@ -570,6 +570,52 @@ or `[]` sent explicitly mean the same. Only settings ContainerSpec cannot expres
 Audit: `docker.container.create`, `docker.container.update` (properties `{ host, image, recreated: bool }`, the spec
 is not recorded since env values can be secrets).
 
+### Rules found in review
+
+- **autoRemove:** a container with `AutoRemove` is removed by the engine when it stops, so it cannot be recreated
+  safely: an edit that needs a recreate is 409 `container <name> removes itself when stopped (autoRemove); it cannot
+  be recreated`. In-place updates still work.
+- **`container:<x>` modes** (`networkMode`, `pidMode`, `ipcMode`): `<x>` is resolved like any container reference
+  (404 hidden or unknown, 409 protected). When `<x>` is privileged or uses a host network, pid, ipc, userns or
+  cgroupns mode, the mode needs `allowPrivileged` (400 `<field> needs the allowPrivileged setting`).
+- **Volumes:** a `volume` mount whose source is used by a hidden container is 404 `no such volume: <source>`; one used
+  by a protected container may only be mounted read-only (409 `volume <source> belongs to protected container
+  <name>`).
+- **Privileged containers on an edit:** when the container already has any field `allowPrivileged` gates, an edit
+  that changes `image`, `command`, `entrypoint` or `user` needs the setting too (it would otherwise run a new program
+  with the kept powers).
+- **Masked values on a create:** `NAME=••••••` on a create is 400 `env <NAME> has no value to keep`.
+- **Spec read:** `hostname` and `domainname` are left out when `networkMode` is `host` or `container:*` (the engine
+  refuses them together).
+- **The name lock:** while a create or update holds a name, every change to the containers it works on (the old
+  one, the new one, the `-next-`/`-old-` names: actions, rm, exec, rename, stack actions) is 409 `container <name> is
+  being updated`. A step that fails after the swap (reading the new container back) restores the old one like any
+  other failure. A paused container is paused again after the recreate or the restore. A server that stops in the
+  middle of a recreate leaves the `-next-`/`-old-` containers for a person to remove (the docs say so).
+- **Limits on values read back:** `stopTimeoutSeconds` accepts 0 to 2147483647. Command durations accept Go's
+  compound form (`1m30s`, `1h2m`).
+
+### Compose follows the same rules
+
+`bindMounts`, `allowPrivileged`, hide/protect and the rules above would mean nothing if a compose file could ask for
+the same things, so compose is checked too. Before a write (`PUT /admin/stacks/:name/compose`, after the
+`config --quiet` check) and before every `up`, the plugin runs `<composeCommand> -p <name> -f <file> config
+--format json` (same environment and flags as `up`) and checks each service of the result:
+
+- `privileged`, `cap_add`, `devices`, `security_opt`, `network_mode`/`pid`/`ipc`/`userns_mode`/`cgroup` `host`:
+  `allowPrivileged` (400 `service <service>: <field> needs the allowPrivileged setting`);
+- `network_mode`/`pid`/`ipc` `container:<x>`: the rule above; `service:<s>` within the stack is fine;
+- `volumes` of type `bind`: the source must be under `bindMounts` or under the stack's own folder (`<root>/<name>`;
+  compose resolves relative sources there) (400 `service <service>: bind mount <source> is outside the allowed
+  folders`); type `volume`: the volume rule above, for external volumes and named volumes that already exist;
+- `container_name` and `labels`: the hide/protect rule (409 `service <service>: container <name> would be hidden or
+  protected`);
+- `volumes_from: container:<x>`: resolved like a container reference (404/409).
+
+A refused write changes nothing; a refused `up` starts no process (400/409, no operation). An existing stack whose
+file breaks a rule can still be stopped, started and taken down, not deployed. The Console shows the error on the
+editor.
+
 ### Commands (`docker:admin`)
 
 | Command | Notes |
