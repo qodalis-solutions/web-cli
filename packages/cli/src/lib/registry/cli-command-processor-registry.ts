@@ -70,10 +70,68 @@ export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry
                 return;
             }
 
+            if (existingProcessor.extendsProcessor) {
+                // The extension arrived before its host: it was kept as a
+                // placeholder, the host takes its place and inherits the
+                // sub-commands of every extension merged into it
+                this.processors[existingIndex] = processor;
+                this.adoptPlaceholder(existingProcessor, processor);
+                return;
+            }
+
             // Replace the existing processor
             this.processors[existingIndex] = processor;
         } else {
             this.processors.push(processor);
+        }
+    }
+
+    /**
+     * Moves the sub-commands of an extension placeholder (and of the
+     * extensions merged into it) onto the host that replaces it. The host's
+     * own sub-commands win on name clashes.
+     */
+    private adoptPlaceholder(
+        placeholder: ICliCommandProcessor,
+        host: ICliCommandProcessor,
+    ): void {
+        const others = [...this.mergedByExtension.entries()].filter(
+            ([, m]) => m.target === placeholder,
+        );
+        const otherSubs = new Set(others.flatMap(([, m]) => m.subs));
+        const groups: [ICliCommandProcessor, ICliCommandProcessor[]][] = [
+            [
+                placeholder,
+                (placeholder.processors ?? []).filter(
+                    (sub) => !otherSubs.has(sub),
+                ),
+            ],
+            ...others.map(
+                ([ext, m]) =>
+                    [ext, m.subs] as [ICliCommandProcessor, ICliCommandProcessor[]],
+            ),
+        ];
+
+        for (const [ext] of others) {
+            this.mergedByExtension.delete(ext);
+        }
+
+        for (const [ext, subs] of groups) {
+            const added: ICliCommandProcessor[] = [];
+            for (const sub of subs) {
+                if (!host.processors) {
+                    host.processors = [];
+                }
+                if (host.processors.some((p) => p.command === sub.command)) {
+                    continue;
+                }
+                host.processors.push(sub);
+                (sub as ICliCommandChildProcessor).parent = host;
+                added.push(sub);
+            }
+            if (added.length > 0) {
+                this.mergedByExtension.set(ext, { target: host, subs: added });
+            }
         }
     }
 
@@ -115,6 +173,11 @@ export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry
 
         if (index !== -1) {
             const current = this.processors[index];
+            for (const [ext, m] of [...this.mergedByExtension.entries()]) {
+                if (m.target === current && !current.originalProcessor) {
+                    this.mergedByExtension.delete(ext);
+                }
+            }
             if (current.originalProcessor) {
                 // Restore the original processor instead of removing
                 this.processors[index] = current.originalProcessor;

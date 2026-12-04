@@ -5,6 +5,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## v2.12.1
 
+### Fixes
+
+- Packages installed with `pkg` that extend a built-in command (`server-jobs`, `server-logs`: `server jobs`, `server logs`) kept working only until the page was reloaded: at boot they were restored before the built-in `server` command was registered, and the registry then replaced them. The registry now treats an extension that arrives first as a placeholder: the host takes its place and inherits the sub-commands of every extension merged so far (its own sub-commands win on clashes, sub-commands are re-parented to the host, `pkg remove` still removes exactly what each extension added).
+
 ### Package READMEs on npm
 
 - The npm packages of the plugins, of `@qodalis/cli-core`, `@qodalis/cli` and the framework wrappers, and of `@qodalis/create-cli-plugin` now include their README, so the npm package page shows it (it showed "No README data found" before). Each package gets the README of its own source folder; the root libraries keep the repository README.

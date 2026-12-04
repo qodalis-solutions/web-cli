@@ -288,4 +288,96 @@ describe('CliCommandProcessorRegistry', () => {
             expect(calls).toEqual(['original']);
         });
     });
+
+    describe('Extension before host', () => {
+        const ext = (command: string, ...subs: string[]) => {
+            const e = createProcessor(command);
+            e.extendsProcessor = true;
+            e.processors = subs.map((n) => createProcessor(n));
+            return e;
+        };
+        const subNames = (p: ICliCommandProcessor | undefined) =>
+            (p?.processors ?? []).map((x) => x.command).sort();
+
+        it('keeps the extension sub-commands when the host registers later', () => {
+            const jobs = ext('server', 'jobs');
+            const host = createProcessor('server');
+            host.processors = [createProcessor('status')];
+            registry.registerProcessor(jobs);
+            registry.registerProcessor(host);
+
+            expect(registry.processors.length).toBe(1);
+            expect(registry.findProcessor('server', [])).toBe(host);
+            expect(subNames(host)).toEqual(['jobs', 'status']);
+            const jobsSub = registry.findProcessor('server', ['jobs']);
+            expect(jobsSub).toBeDefined();
+            expect((jobsSub as any).parent).toBe(host);
+        });
+
+        it('keeps every extension that arrived before the host', () => {
+            registry.registerProcessor(ext('server', 'jobs'));
+            registry.registerProcessor(ext('server', 'logs'));
+            const host = createProcessor('server');
+            registry.registerProcessor(host);
+
+            expect(subNames(host)).toEqual(['jobs', 'logs']);
+            expect(registry.findProcessor('server', ['logs'])).toBeDefined();
+        });
+
+        it('lets the host win on name clashes', () => {
+            const clash = ext('server', 'jobs');
+            const host = createProcessor('server');
+            const own = createProcessor('jobs');
+            host.processors = [own];
+            registry.registerProcessor(clash);
+            registry.registerProcessor(host);
+
+            expect(registry.findProcessor('server', ['jobs'])).toBe(own);
+        });
+
+        it('removes exactly what each extension added after the host took over', () => {
+            const jobs = ext('server', 'jobs');
+            const logs = ext('server', 'logs');
+            const host = createProcessor('server');
+            host.processors = [createProcessor('status')];
+            registry.registerProcessor(jobs);
+            registry.registerProcessor(logs);
+            registry.registerProcessor(host);
+
+            registry.unregisterProcessor(jobs);
+            expect(subNames(host)).toEqual(['logs', 'status']);
+            registry.unregisterProcessor(logs);
+            expect(subNames(host)).toEqual(['status']);
+            expect(registry.findProcessor('server', [])).toBe(host);
+        });
+
+        it('works host first as before', () => {
+            const host = createProcessor('server');
+            registry.registerProcessor(host);
+            const jobs = ext('server', 'jobs');
+            registry.registerProcessor(jobs);
+            expect(subNames(host)).toEqual(['jobs']);
+            registry.unregisterProcessor(jobs);
+            expect(subNames(host)).toEqual([]);
+        });
+
+        it('behaves as today when the host never arrives', () => {
+            const jobs = ext('server', 'jobs');
+            registry.registerProcessor(jobs);
+            expect(registry.findProcessor('server', ['jobs'])).toBeDefined();
+            registry.unregisterProcessor(jobs);
+            expect(registry.findProcessor('server', [])).toBeUndefined();
+        });
+
+        it('unregistering the host drops it with its merged sub-commands', () => {
+            const jobs = ext('server', 'jobs');
+            const host = createProcessor('server');
+            registry.registerProcessor(jobs);
+            registry.registerProcessor(host);
+            registry.unregisterProcessor(host);
+            expect(registry.findProcessor('server', [])).toBeUndefined();
+            registry.unregisterProcessor(jobs);
+            expect(registry.findProcessor('server', [])).toBeUndefined();
+        });
+    });
 });
