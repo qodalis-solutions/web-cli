@@ -188,3 +188,20 @@ export const CELL_VECTORS: { type: string; value: unknown; plain: string }[] = [
         plain: 'n/a',
     },
 ];
+
+/**
+ * The `session` entries of the `downgrade` vectors (same file): the v1 text of
+ * a session block, which the client prints in a non-interactive terminal.
+ */
+export const SESSION_DOWNGRADE_VECTORS: { name: string; block: any; v1: { type: 'text'; value: string }[] }[] = [
+    {
+        name: 'session with title',
+        block: { type: 'session', path: '/ws/v1/qcli/docker/exec', params: { host: 'local', container: 'web' }, title: 'web' },
+        v1: [{ type: 'text', value: 'Interactive session: web' }],
+    },
+    {
+        name: 'session',
+        block: { type: 'session', path: '/ws/v1/qcli/docker/exec' },
+        v1: [{ type: 'text', value: 'Interactive session' }],
+    },
+];

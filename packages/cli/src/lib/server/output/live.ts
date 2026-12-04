@@ -2,6 +2,7 @@ import { CliServerOutput, ICliExecutionContext } from '@qodalis/cli-core';
 import { BlockRenderEnv, progressLines, renderBlock } from './blocks';
 import { CellOptions } from './cells';
 import { TableBlock } from './table';
+import { sessionDowngradeText } from '../session-block';
 import { dim, displayWidth, outputStyle } from './text';
 
 type ProgressBlock = Extract<CliServerOutput, { type: 'progress' }>;
@@ -56,6 +57,8 @@ export class ServerOutputRenderer {
     readonly numbered: string[] = [];
     /** Tables waiting for the pager (interactive tables on an interactive terminal) */
     readonly pagerTables: TableBlock[] = [];
+    /** The session the command asked for (interactive terminals); the caller opens it after the blocks */
+    session: Extract<CliServerOutput, { type: 'session' }> | null = null;
 
     /** The last block printed above the progress area, when it can still be redrawn */
     private last: { id?: string; rows: number } | null = null;
@@ -164,6 +167,16 @@ export class ServerOutputRenderer {
 
         if (block.type === 'progress') {
             this.writeProgress(block as ProgressBlock, id);
+            return;
+        }
+
+        if (block.type === 'session') {
+            if (this.options.interactive) {
+                this.session ??= block;
+            } else {
+                // Nobody can open a session: the v1 text
+                this.write({ type: 'text', value: sessionDowngradeText(block) });
+            }
             return;
         }
 

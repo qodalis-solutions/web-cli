@@ -267,7 +267,7 @@ output.Table(jobs, [Col.Text("Name"), Col.Status("State", new() &#123; ["running
     Blocks: <code>heading</code>, <code>panel</code> (a titled box of other blocks), <code>badges</code>,
     <code>tree</code>, <code>progress</code>, <code>code</code> (highlighted), <code>diff</code>, <code>chart</code>
     (sparkline or bars), <code>callout</code> (tip, info, warning, danger, success), <code>link</code> and
-    <code>actions</code>, besides v1's <code>text</code>, <code>table</code>, <code>list</code>, <code>json</code> and
+    <code>actions</code> and <code>session</code> (see below), besides v1's <code>text</code>, <code>table</code>, <code>list</code>, <code>json</code> and
     <code>key-value</code> (whose entries can be typed like columns).
 </p>
 
@@ -290,6 +290,32 @@ const name = await out.input('Name', &#123; placeholder: 'nightly' &#125;);</cod
     (a confirm is then <code>false</code>). The confirm's flag (<code>--yes</code>) answers without asking. Without an
     interactive terminal the prompt's default is used; a prompt without one ends the command with exit code 1 and
     says which flag to pass, so give destructive confirms a flag.
+</p>
+
+<h3 id="output-v2-session">Interactive sessions</h3>
+<pre><code class="language-typescript">// Node
+out.session('/ws/v1/qcli/docker/exec', &#123; host: 'local', container: 'web' &#125;, &#123; title: 'web' &#125;);
+# Python
+out.session('/ws/v1/qcli/docker/exec', &#123;'host': 'local', 'container': 'web'&#125;, title='web')
+// .NET
+out.Session("/ws/v1/qcli/docker/exec", new Dictionary&lt;string, string&gt; &#123; ["host"] = "local", ["container"] = "web" &#125;, "web");</code></pre>
+<p>
+    A command cannot hold a terminal, so it can ask the web CLI to open a session on one of the server's WebSockets: a
+    <code>session</code> block with a <code>path</code> on the same server (starting with <code>/ws/</code>),
+    string <code>params</code> for the query and an optional <code>title</code>. Write it as the command's last block
+    and return 0. After the blocks before it, the terminal connects (adding <code>cols</code> and <code>rows</code> and
+    the usual ticket), goes full-screen and speaks the shell protocol (<code>stdin</code> and <code>resize</code> to the
+    server; <code>ready</code>, <code>stdout</code>, <code>stderr</code>, <code>exit</code>, <code>error</code> back,
+    with the shell's close codes). When the session ends, the prompt returns. The socket has to follow that protocol.
+</p>
+<p>
+    Only web CLI 2.12 and newer in an interactive terminal send <code>sessions: true</code>
+    (<code>GET /capabilities</code> says <code>sessions: true</code>). For any other caller
+    (scripts, pipes, MCP, older terminals) <code>out.session</code> throws
+    <code>CliSessionUnavailableError</code> (<code>CliSessionUnavailableException</code> in .NET), and the command
+    ends with the error "This command opens an interactive session (title). Run it in a web CLI terminal, version 2.12
+    or newer" and exit code 1. <code>out.sessions</code> (<code>out.Sessions</code>) tells whether the caller can open one.
+    Downgraded to v1, the block is the text <code>Interactive session: title</code>.
 </p>
 
 <h3 id="output-v2-live">Live updates</h3>

@@ -3,6 +3,16 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v2.12.0
+
+### Interactive sessions from a server command
+
+- A server command can now open a live session in the terminal: it writes a `session` block (a `/ws/` path on the same server, query `params`, an optional title) and the terminal connects, goes full-screen and runs it like `ssh` (`stdin` and `resize` out; `ready`, `stdout`, `stderr`, `exit`, `error` in), then gives the prompt back. This is what `docker exec` uses. Needs server packages that support sessions; older servers never send the block.
+- The terminal sends `sessions: true` with `/execute` and `/execute/stream` in an interactive terminal; servers answer other callers (scripts, pipes, MCP, older terminals) with an error that names the command and the version needed. Non-interactive terminals print `Interactive session: <title>`.
+- The shell session loop of `ssh` is now shared (`runShellSession`); `ssh` itself behaves as before.
+- A session path that does not start with `/ws/`, or contains `://`, `..` or a line break, is refused.
+- Docs: "Interactive sessions" on the server integration page and in the AI guide.
+
 ## v2.11.0
 
 ### Rich output from server commands (output v2)

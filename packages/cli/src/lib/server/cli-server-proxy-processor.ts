@@ -16,6 +16,7 @@ import { askServerPrompt } from './output/prompts';
 import { openTablePager } from './output/pager';
 import { offerNumberedCommands } from './output/command-offer';
 import { codeHighlighter } from './output/highlight';
+import { runSessionBlock } from './session-block';
 import {
     plainText,
     serverCommandAliases,
@@ -253,7 +254,7 @@ export async function executeOnServer(
         } else {
             // Legacy mode — wait for full response
             context.spinner?.show('Executing on server...');
-            const response = await connection.execute(serverCommand, { signal: context.signal });
+            const response = await connection.execute(serverCommand, { signal: context.signal, sessions: interactive });
             context.spinner?.hide();
             for (const output of response.outputs ?? []) {
                 renderer.write(output);
@@ -282,6 +283,16 @@ export async function executeOnServer(
     }
 
     if (context.signal?.aborted) return;
+
+    // A session block: the command's last act; its end is the command's end
+    if (renderer.session) {
+        if (exitCode !== 0) {
+            context.process.exit(exitCode);
+            return;
+        }
+        await runSessionBlock(renderer.session, connection, context);
+        return;
+    }
 
     const run = interactive
         ? await afterOutput(renderer, connection, serverCommand, context, command.rawCommand, absolute)
