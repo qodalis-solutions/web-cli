@@ -701,6 +701,34 @@ allowed, and `up` runs exactly what was checked.
 - **compose's error text** in a 400 is cut to its first line (at most 300 characters), so a parse error quotes as
   little of a file as possible.
 
+### Rules found in the fourth review
+
+- **One resolution, checked and run.** The plugin runs `config --format json --no-env-resolution` once on the stack's
+  file, checks the paths in it (env_file, label_file, build.dockerfile, build contexts, secret and config files),
+  inlines what `up` would read again (each `label_file` merged into `labels` and removed; the Dockerfile read
+  through its real path, at most 1 MB, into `build.dockerfile_inline`, `dockerfile` removed), and writes that to the
+  private file. It then runs `config --format json` on the private file (`--project-directory=<stack folder>
+  --env-file=/dev/null`; it reads only the env files that were checked) and runs every key check on that output,
+  which is written to a second private file that `up` runs. No check uses a different read of the stack's files
+  than the one `up` runs.
+- **Files read at `up` time** (secret and config `file`, build contexts and `additional_contexts`) must not lie inside
+  the source of a read-write bind of the stack (the nested-bind rule, same text with the key named:
+  `service <service>: build context <path> lies inside the read-write bind <outer>`, `secret <name>: file <path>
+  lies inside the read-write bind <outer>`).
+- **Logging:** without `allowPrivileged` only the drivers `json-file`, `local`, `journald` and `none` (400
+  `service <service>: logging driver <driver> needs the allowPrivileged setting`); their options are free. The same
+  holds for `logDriver` of a container spec (400 `logDriver <driver> needs the allowPrivileged setting`).
+- **Annotations:** keys starting with `run.oci.` or `io.containerd.` need `allowPrivileged` (400 `service <service>:
+  annotation <key> needs the allowPrivileged setting`).
+- **External networks:** a compose network with `external: true` (or a container spec network) whose engine driver
+  is not `bridge` or `overlay` needs `allowPrivileged` (400 `network <name>: driver <driver> needs the
+  allowPrivileged setting`).
+- **Private files** live in a folder under the server's data folder for the plugin (`<dataDir>/plugin-data/docker/
+  tmp/<random>`, 0700), not under the system temporary folder; a `bindMounts` entry that covers the server's data
+  folder is ignored and logged.
+- Residual (documented): a container created with a read-write bind of a `bindMounts` folder can swap folders that
+  another stack or container binds inside it; list in `bindMounts` only folders whose writers you trust.
+
 ### Commands (`docker:admin`)
 
 | Command | Notes |
