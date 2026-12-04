@@ -41,6 +41,8 @@ variable `QCLI_DOCKER_ENDPOINT` is set (its value is the endpoint).
 | `hide` | string[] | `[]` | Containers nobody sees |
 | `protect` | string[] | `[]` | Containers that can be read but not changed |
 | `timeoutSeconds` | number (1-120) | 15 | Timeout of one Engine API call (not of streams, pulls or exec) |
+| `composeRoots` | string[] | `[]` | Folders whose compose files may be shown (see `GET /stacks/:name`). Empty: no compose file is ever read. |
+| `allowUnprotected` | boolean | false | Serve callers that are not signed in (a server without the users plugin's protection). Off: see section 6. |
 
 A pattern of `hide`/`protect` is a container name with `*` wildcards (`postgres*`, case-sensitive, matched against
 the name without the leading `/`) or `label:<key>` / `label:<key>=<value>`. Settings are read on each call (no
@@ -128,8 +130,8 @@ engine sends its zero time. Sizes are bytes.
 | `GET /events?since=<seconds, default 3600, 1-86400>&limit=<default 200, 1-1000>` | `{ host, events: Event[] }` newest first |
 | `GET /containers?all=<true|false, default true>&stack=<name>` | `{ host, containers: Container[] }` sorted by name |
 | `GET /containers/:id` | `{ host, container: ContainerDetail }` |
-| `GET /containers/:id/logs?tail=<default 100, 1-2000>&since=<ISO time>&timestamps=<bool, default true>` | `{ host, lines: LogLine[] }` oldest first; a TTY container's lines are all `stdout` |
-| `GET /stats?ids=<comma list, default every running container>` | `{ host, at, stats: Stats[] }` (two engine samples per container, in parallel) |
+| `GET /containers/:id/logs?tail=<default 100, 1-2000>&since=<ISO time>&timestamps=<bool, default true>` | `{ host, lines: LogLine[] }` oldest first; a TTY container's lines are all `stdout`; a line longer than 16 KB is cut and ends with `…` |
+| `GET /stats?ids=<comma list, default every running container>` | `{ host, at, stats: Stats[] }` (two engine samples per container, at most 10 containers at a time; ids are resolved against one container list and de-duplicated; more than 100 ids is 400 `too many ids (100 at most)`) |
 | `GET /images` | `{ host, images: Image[] }` newest first |
 | `GET /stacks` | `{ host, stacks: Stack[] }` sorted by name |
 | `GET /stacks/:name` | `{ host, stack: Stack, containers: Container[], composeFile: { path, content }|null }` |
@@ -137,8 +139,11 @@ engine sends its zero time. Sizes are bytes.
 | `GET /networks`, `GET /networks/:id` | `{ host, networks: Network[] }`, `{ host, network: Network, containers: [{ id, name, ip }] }` |
 | `GET /operations`, `GET /operations/:id` | `{ operations: Operation[] }` (the last 50, newest first), `{ operation }` |
 
-`composeFile` is the first of the stack's `com.docker.compose.project.config_files` when the host is a unix socket,
-the file is readable by the server and at most 256 KB; otherwise `null`.
+`composeFile` is the first of the stack's `com.docker.compose.project.config_files`, or `null`. The label is written
+by whoever created the container (an image can carry it), so it is never trusted: the file is read only when the
+host is a unix socket, the path is absolute and ends in `.yml` or `.yaml`, its real path (symlinks resolved) lies
+under the real path of one of `composeRoots`, and it is a regular file of at most 256 KB (checked on the open file,
+reading at most that many bytes). Anything else is `null`, without an error.
 
 ### Manage (`docker:manage`)
 
@@ -149,7 +154,8 @@ the file is readable by the server and at most 256 KB; otherwise `null`.
 | `POST /stacks/:name/start|stop|restart` | `{ ok, results: [{ container, ok, error? }] }` (protected containers are reported with the 409 text and the others still run; `ok` is false when any failed) |
 | `POST /stacks/:name/pull` | 202 `{ operation }` (pulls each distinct image of the stack) |
 
-An image without a tag gets `:latest`. A running operation publishes `docker:operation` on the event bus (data: the
+An image without a tag gets `:latest`. At most 5 operations run at once (one more is 409 `too many operations are
+running (5 at most)`); an operation whose engine stream ends without a result, or is silent for 120 s, fails. A running operation publishes `docker:operation` on the event bus (data: the
 Operation, audience: `docker:read`) on each state change and at most once a second while progress changes.
 
 There is no "compose up" from a file: the Engine API has no compose. `stacks start` starts the stack's existing
@@ -159,7 +165,9 @@ containers and `stacks down` removes them; creating a stack stays with `docker c
 
 `POST /exec/:id` body `{ command: string[], user?, workdir?, timeoutSeconds? (default 30, 1-300) }` →
 `{ exitCode, stdout, stderr, truncated }` (each stream capped at 1 MB; on timeout the answer is 504
-`{ error: "the command did not finish in <n> s" }`).
+`{ error: "the command did not finish in <n> s" }`; the Engine API cannot kill an exec, so the process may keep
+running in the container, which the docs say). The exit code is read once the engine reports the exec as no longer
+running (polled for up to 2 s).
 
 `WS /ws/v1/qcli/docker/exec?host=&container=&cmd=&user=&cols=&rows=&ticket=`: an interactive session with a TTY.
 `cmd` defaults to a shell: `/bin/sh -c 'command -v bash >/dev/null 2>&1 && exec bash || exec sh'`. The message
@@ -183,8 +191,8 @@ sign-in or permission close as the shell socket does (its codes).
 | `POST /admin/volumes/prune` | `{ removed, reclaimedBytes }` |
 | `POST /admin/networks` body `{ name, driver? (bridge), internal?, subnet? }` | 201 `{ network }` |
 | `DELETE /admin/networks/:id` | `{ ok: true }` (a builtin network: 409 `<name> is a built-in network`) |
-| `POST /admin/networks/prune` | `{ removed }` |
-| `POST /admin/stacks/:name/down` | `{ ok, removedContainers: string[], removedNetworks: string[], errors: string[] }` (stops and removes the stack's containers, then the networks labelled with the project; a stack with a protected container is refused whole with 409) |
+| `POST /admin/networks/prune` | `{ removed }` (the plugin removes the unused custom networks itself and leaves those a hidden or protected container is attached to, running or not) |
+| `POST /admin/stacks/:name/down` | `{ ok, removedContainers: string[], removedNetworks: string[], errors: string[] }` (stops and removes the stack's containers, then the networks labelled with the project; a stack with a protected container, running or not, is refused whole with 409; when the stack has hidden containers they and the stack's networks are left alone) |
 
 ## 5. Commands
 
@@ -225,6 +233,10 @@ rules of sections 2, 4 and 6 hold for both.
 
 ## 6. Security rules (routes, commands, WebSocket and MCP tools alike)
 
+- Sign-in: the socket is root-equivalent, so unless `allowUnprotected` is on, a call without a signed-in caller
+  (a server that is not protected) is refused everywhere: routes 403 `the Docker plugin needs a protected server
+  (sign-in); see its allowUnprotected setting`, commands the same text after `Error: `, MCP tools the same error,
+  the WebSocket closes 4401 `login required`.
 - `readOnly`: every change is refused (403 / `Error: the Docker plugin is read-only`), including exec.
 - Hidden containers do not exist. Protected containers: any change (actions, rm, exec, prune, stack actions on them)
   is refused with 409 / `Error: container <name> is protected`; reads work.
@@ -232,7 +244,15 @@ rules of sections 2, 4 and 6 hold for both.
   (`docker.container.restart`, `docker.image.pull`, `docker.exec.run`, `docker.exec.session`, `docker.stack.down`,
   `docker.volume.create`, `docker.containers.prune`, ...), `username`/`actor` the caller, `target`
   `docker:<host>/<kind>/<name>`, `details` a short sentence, `properties` `{ host, ... }`. The command of an exec
-  is recorded; its output is not. Failures are recorded with `properties.error`.
+  is recorded; its output is not. Failures are recorded with `properties.error`, and so are changes refused by
+  read-only mode or protection.
+- Hidden containers also stay out of events: an event of another type that names a hidden container in its
+  attributes is dropped.
+- An open exec session ends (close 4401 `permission removed`) when its user loses `docker:exec`, as the shell
+  socket does. Its `exit` message carries the exec's real exit code.
+- A plugin socket cannot take the server's own paths (events, shell, logs).
+- Error texts never contain file-system paths of TLS files: a TLS file that cannot be read is `cannot read the TLS
+  files of <host>`.
 - Nothing the plugin answers contains TLS key paths' contents, registry credentials or unmasked secret-like env values.
 - Reads never require more than `docker:read`; the Console hides what the viewer cannot do, the server enforces it.
 
