@@ -241,6 +241,14 @@ rules of sections 2, 4 and 6 hold for both.
   (a server that is not protected) is refused everywhere: routes 403 `the Docker plugin needs a protected server
   (sign-in); see its allowUnprotected setting`, commands the same text after `Error: `, MCP tools the same error,
   the WebSocket closes 4401 `login required`.
+- A signed-in caller always needs the permission, also on a server that is not protected (a users plugin without
+  `protectServer`): a plugin socket with a `permission` refuses a principal that lacks it (4403), whatever the
+  server's protection.
+- With `allowUnprotected`, a call without a signed-in caller that changes something (any non-GET route, and the exec
+  socket) is refused when it carries an `Origin` header whose host is not the request's own host: 403 /
+  close 4403 `cross-site requests are refused`. A browser page on another site can then not drive the plugin.
+- The `log` and `message` of a `stack-up` operation go to a caller without a principal only when `allowUnprotected`
+  is on.
 - `readOnly`: every change is refused (403 / `Error: the Docker plugin is read-only`), including exec.
 - Hidden containers do not exist. Protected containers: any change (actions, rm, exec, prune, stack actions on them)
   is refused with 409 / `Error: container <name> is protected`; reads work.
@@ -428,3 +436,5 @@ viewer may open them). With `docker:admin`: "New stack" (name and a YAML editor,
 and deploy), and on a stack with a file: Edit (the same editor), Deploy (up, with a "pull images" switch), Down (a
 "remove volumes" switch in the confirm), Delete file (only when down). A running `stack-up` shows its log, updated
 from `docker:operation` events with polling as the fallback. Stacks that are `down` are listed with that state.
+- The folders under `composeRoots` belong to the hosts in `composeHosts`: for any other host no root file is used
+  and no `down` stack is listed (its stacks work the Engine API way).
