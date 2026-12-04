@@ -158,8 +158,9 @@ An image without a tag gets `:latest`. At most 5 operations run at once (one mor
 running (5 at most)`); an operation whose engine stream ends without a result, or is silent for 120 s, fails. A running operation publishes `docker:operation` on the event bus (data: the
 Operation, audience: `docker:read`) on each state change and at most once a second while progress changes.
 
-There is no "compose up" from a file: the Engine API has no compose. `stacks start` starts the stack's existing
-containers and `stacks down` removes them; creating a stack stays with `docker compose` on the host.
+The Engine API has no compose: `stacks start|stop|restart|pull` work on the stack's existing containers through the
+Engine API on any host. Creating and updating a stack from a compose file (`up`), and `down` of a stack whose file
+is known, run the `docker compose` CLI on the server's machine: section 12.
 
 ### Exec (`docker:exec`)
 
@@ -219,8 +220,11 @@ apply (errors start with `Error: `, exit code 1).
 | `docker images prune [--all] [--yes]` | admin | confirms |
 | `docker stacks` | read | table: name, state, containers, services |
 | `docker stacks show <name>` | read | containers table, then the compose file as a code block when available |
-| `docker stacks start|stop|restart|pull <name>` | manage | `up` is an alias of `start` |
-| `docker stacks down <name> [--yes]` | admin | confirms |
+| `docker stacks start|stop|restart|pull <name>` | manage | |
+| `docker stacks up <name> [--file <path>] [--pull]` | admin | section 12; progress block with the compose output until done |
+| `docker stacks down <name> [--volumes] [--yes]` | admin | confirms; section 12 |
+| `docker stacks rm <name> [--yes]` | admin | removes the compose file of a stack that is down; confirms |
+| `docker compose ...` | | `compose` is an alias of `stacks` (`docker compose up shop`) |
 | `docker volumes` / `volumes inspect <name>` | read | |
 | `docker volumes create <name> [--driver <d>]` / `rm <name...> [--force] [--yes]` / `prune [--yes]` | admin | rm and prune confirm |
 | `docker networks` / `networks inspect <name>` | read | |
@@ -334,3 +338,75 @@ a session on one of the server's WebSockets. It is generic (any plugin with a sh
   `error` with a message; it reads `stdin` and `resize`.
 - `params` named `cols` or `rows` are ignored (the client's terminal size wins). An `error` message before `ready`
   ends the session without entering it; the client prints the message.
+
+## 12. Compose
+
+Stacks can be created, updated and removed from their compose file. This runs the `docker compose` CLI on the
+machine the server runs on (the Engine API cannot do it), so it needs that CLI there and the files under
+`composeRoots`.
+
+### Settings
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `composeCommand` | string | `docker compose` | The compose CLI: words split like a shell line, run without a shell. `docker-compose` works too. |
+| `composeRoots` | string[] | `[]` | (section 2) The only folders compose files are read from, written to and run from. Empty: no compose feature works. |
+| `composeTimeoutSeconds` | number (10-3600) | 900 | Time limit of one `up`; `down` has 120 s |
+
+### The compose file of a stack
+
+The file of stack `<name>` is the first of:
+1. the stack's `com.docker.compose.project.config_files` label, when it passes the rule of `GET /stacks/:name`
+   (absolute, `.yml`/`.yaml`, real path under a root, regular file, at most 256 KB);
+2. `<root>/<name>/compose.yaml`, `compose.yml`, `docker-compose.yml`, `docker-compose.yaml`, in the order of
+   `composeRoots`, same checks.
+
+A folder directly under a root that holds one of those four files and whose name is a valid stack name
+(`^[a-z0-9][a-z0-9_-]{0,62}$`) is a stack even without containers: it is listed with state `down`, 0 containers.
+Only the roots' immediate sub-folders are looked at (at most 200 per root).
+
+`Stack` gains `composeFile: string|null` (the path of the file found by the rule above) and its `state` gains
+`down`. `GET /stacks/:name` works for a `down` stack (no containers) and still answers `composeFile: { path, content }`.
+
+`GET /compose` (`docker:read`) → `{ available, version, roots: string[], error? }`: whether the CLI answers
+(`<composeCommand> version --short`, 5 s, cached for 60 s). `available` is false with `error`
+`the docker compose CLI was not found on this server` when it cannot be started, and false with `error`
+`no composeRoots are set` when the roots are empty.
+
+### Changes (all `docker:admin`, refused in read-only mode)
+
+| Route | Answer |
+|---|---|
+| `PUT /admin/stacks/:name/compose` body `{ content }` | `{ stack: Stack, composeFile: { path, content } }`. Writes the stack's file: the existing one (rule above), or for a new stack `<first root>/<name>/compose.yaml` (the folder is created). The content (at most 256 KB) is checked first with `<composeCommand> -f <temp file in the same folder> config --quiet`; a failure is 400 with compose's message (first 2000 characters) and nothing is changed. Written through a temp file and a rename. An invalid name is 400 `invalid stack name`. |
+| `POST /admin/stacks/:name/up` body `{ pull?: bool, file?: string }` | 202 `{ operation }` (kind `stack-up`). Runs `<composeCommand> -p <name> -f <file> up -d --remove-orphans` (plus `--pull always` with `pull`) in the file's folder. `file` (a path that must pass the rule's checks) is only for a stack that has no file by the rule. No file: 400 `stack <name> has no compose file under composeRoots`. |
+| `POST /admin/stacks/:name/down` body `{ volumes?: bool }` | When the stack has a file: `<composeCommand> -p <name> -f <file> down` (plus `--volumes`), 120 s (504 `compose down did not finish in 120 s`), answer as before (`removedContainers` and `removedNetworks` from the lists before and after). Without a file: the Engine API way of section 4. |
+| `DELETE /admin/stacks/:name/compose` | `{ ok: true }`. Removes the file (not the folder) of a stack that is `down`; a stack with containers is 409 `stack <name> still has containers`. |
+
+- `up` and compose `down` are refused with 409 when the stack has a protected container (`container <name> is
+  protected`) or a hidden one (`stack <name> has containers this plugin may not change`).
+- The CLI is started without a shell, with the arguments above, the host's connection as docker's global flags
+  when the host is not the default unix socket (`--host`, and `--tlsverify --tlscacert --tlscert --tlskey` when
+  set; for `docker-compose` the same through `DOCKER_HOST`/`DOCKER_TLS_VERIFY` cannot carry separate files, so a TLS
+  host with `docker-compose` is 400 `compose on a TLS host needs "docker compose"`), and the server's environment
+  plus `COMPOSE_INTERACTIVE_NO_CLI=1`, `COMPOSE_MENU=false`, `NO_COLOR=1`. Its output is never interpreted, only shown.
+- `Operation` gains `log: string[]`: the last 200 lines of the CLI's output (stdout and stderr merged, ANSI codes
+  stripped, lines cut at 2000 characters); `message` is the last line. Exit code 0 is `done`, anything else `failed`
+  with `error` `compose exited with code <n>`; the time limit kills the process (`failed`, `compose did not finish
+  in <n> s`). `stack-up` counts towards the 5 running operations, and one stack has at most one running `up`
+  (409 `stack <name> is already being updated`).
+- Audit: `docker.stack.up`, `docker.stack.down`, `docker.stack.compose.write`, `docker.stack.compose.remove`
+  (the file's content is not recorded).
+- Without the CLI or roots every route of this section is 409 with the `error` text of `GET /compose`.
+- `stacks up` in the terminal: `docker stacks up <name>` (alias `docker compose up <name>`) shows the operation as
+  a progress block whose label is the last output line, then the log as a code block when it failed. `--file <path>`
+  and `--pull` as the route. There is no command that writes a compose file from the terminal; files are put under
+  the roots on the server or written from the Console.
+- MCP: no compose tools.
+
+### Console
+
+Stacks tab: a banner with the `GET /compose` error when compose is not available (linking to the settings when the
+viewer may open them). With `docker:admin`: "New stack" (name and a YAML editor, monospace textarea; Save, and Save
+and deploy), and on a stack with a file: Edit (the same editor), Deploy (up, with a "pull images" switch), Down (a
+"remove volumes" switch in the confirm), Delete file (only when down). A running `stack-up` shows its log, updated
+from `docker:operation` events with polling as the fallback. Stacks that are `down` are listed with that state.
