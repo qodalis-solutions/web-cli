@@ -650,6 +650,57 @@ editor.
 - The compose tests feed hand-written `config` JSON; the fixtures README says the shapes follow compose v2's
   `config --format json`.
 
+### Rules found in the third review
+
+A list of forbidden compose fields never ends (compose adds fields often), so compose is checked against what is
+allowed, and `up` runs exactly what was checked.
+
+- **`up` runs the checked configuration.** The `config --format json` output that passed the checks is written to a
+  new private temporary file (0600, outside the stack folder, removed afterwards) and `up` runs with
+  `--file=<that file> --project-directory=<the stack folder> --env-file=/dev/null` (plus the flags of section 12). A
+  container that rewrites the compose file, `.env`, an included or extended file or an env file between the check
+  and `up` changes nothing. `stack-up`'s audit and the operation are unchanged.
+- **Allowed keys.** Top level: `name`, `services`, `networks`, `volumes`, `secrets`, `configs` (any other: 400
+  `<key> is not supported`; with `allowPrivileged`: allowed unchecked). Per service, the keys compose's `config`
+  writes for ordinary services: `annotations`, `attach`, `build`, `blkio_config`, `cap_drop`, `command`,
+  `configs`, `container_name`, `cpu_count`, `cpu_percent`, `cpu_period`, `cpu_quota`, `cpu_rt_period`,
+  `cpu_rt_runtime`, `cpu_shares`, `cpus`, `cpuset`, `depends_on`, `deploy` (its `resources.limits`,
+  `resources.reservations` without `devices`, `replicas`, `restart_policy`, `labels`, `mode` replicated/global,
+  `update_config`, `rollback_config`, `placement`), `dns`, `dns_opt`, `dns_search`, `domainname`, `entrypoint`,
+  `environment`, `expose`, `external_links`, `extra_hosts`, `healthcheck`, `hostname`, `image`, `init`, `ipc`
+  (`shareable`, `private`, `service:*`, `container:*` by the rules above), `labels`, `links`, `logging`,
+  `mac_address`, `mem_limit`, `mem_reservation`, `mem_swappiness`, `memswap_limit`, `network_mode`, `networks`,
+  `oom_score_adj`, `pid` (`service:*`, `container:*` by the rules above), `pids_limit`, `platform`, `ports`,
+  `post_start` and `pre_stop` (each hook without `privileged`, or with `privileged: false`), `pull_policy`,
+  `read_only`, `restart`, `scale`, `secrets`, `shm_size`, `stdin_open`, `stop_grace_period`, `stop_signal`,
+  `storage_opt` (no), `sysctls`, `tmpfs`, `tty`, `ulimits`, `user`, `volumes`, `volumes_from`, `working_dir`,
+  `profiles`, `env_file`, `label_file`. Any other service key (`use_api_socket`, `provider`, `models`, `privileged`,
+  `cap_add`, `devices`, `device_cgroup_rules`, `security_opt`, `userns_mode`, `uts`, `cgroup`, `cgroup_parent`,
+  `runtime`, `gpus`, `isolation`, `credential_spec`, `storage_opt`, `oom_kill_disable`, `group_add`, a hook with
+  `privileged: true`, unknown future keys...): 400 `service <service>: <key> needs the allowPrivileged setting`.
+  Keys of `build`: `context`, `dockerfile`, `dockerfile_inline`, `args`, `target`, `labels`, `tags`, `shm_size`,
+  `extra_hosts`, `platforms`, `pull`, `no_cache`, `additional_contexts` (rules of the second review); anything else
+  (`ssh`, `secrets`, `entitlements`, `privileged`, `network` host, `cache_to`, `cache_from` of type local, `ulimits`,
+  `isolation`...): 400 `service <service>: build.<key> is not allowed` (cache_from/cache_to of a registry type are
+  fine). Top-level `networks` entries: `name`, `external`, `labels`, `attachable`, `internal`, `enable_ipv6`,
+  `ipam` (only `config[].subnet`, `gateway`, `ip_range`), and `driver` `bridge`; `driver_opts`, other drivers:
+  400 `network <name>: driver options need the allowPrivileged setting`. Top-level `volumes`: `name`, `external`,
+  `labels`, `driver` `local` without `driver_opts` (second review).
+- **Files read from the server:** the checks run on a second `config --format json --no-env-resolution` (compose ≥
+  2.24) that keeps `env_file`, `label_file` and `build.dockerfile` as paths: each must resolve (real path) under the
+  stack's own folder (400 `service <service>: <key> <path> is outside the stack folder`). A compose too old for the
+  flag: 409 `compose <version> is too old (2.24 or newer)`.
+- **Binds of the stack's own folder** must be a sub-folder or file of it, never the folder itself (400 `service
+  <service>: bind mount <source> would expose the stack folder`); and no bind source of the stack may lie inside the
+  source of another read-write bind of the stack (400 `service <service>: bind mount <source> lies inside the
+  read-write bind <other>`), so no container can swap a folder another bind uses. The same containment rule holds
+  for `bindMounts` sources within one stack and within one container spec.
+- **Edit rule:** a container's existing powers include what the spec cannot express (`DeviceCgroupRules`,
+  `DeviceRequests`, `UTSMode` host, `Runtime` other than the default, `CgroupParent`, `GroupAdd`) and existing bind
+  mounts outside `bindMounts`: with any of them, a recreate needs `allowPrivileged`.
+- **compose's error text** in a 400 is cut to its first line (at most 300 characters), so a parse error quotes as
+  little of a file as possible.
+
 ### Commands (`docker:admin`)
 
 | Command | Notes |
