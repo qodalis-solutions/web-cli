@@ -715,6 +715,13 @@ allowed, and `up` runs exactly what was checked.
   the source of a read-write bind of the stack (the nested-bind rule, same text with the key named:
   `service <service>: build context <path> lies inside the read-write bind <outer>`, `secret <name>: file <path>
   lies inside the read-write bind <outer>`).
+- **Inlined files are read safely and kept literal.** Each file the plugin reads for a stack (Dockerfile, label
+  files, env files) is opened without following a final symbolic link (`O_NOFOLLOW`), checked on the open file
+  (regular file, at most 1 MB) and its real path checked again under the stack folder, then read from that open
+  file. Text put into `dockerfile_inline` and `labels` has every `$` doubled, so the second `config` does not
+  interpolate it. Env files are copied the same way into the private folder and `env_file` points at the copies,
+  so the second `config` reads nothing from the stack folder. The fallback private folder (no data folder) is
+  created 0700 and refused when it is not owned by the server's user.
 - **Logging:** without `allowPrivileged` only the drivers `json-file`, `local`, `journald` and `none` (400
   `service <service>: logging driver <driver> needs the allowPrivileged setting`); their options are free. The same
   holds for `logDriver` of a container spec (400 `logDriver <driver> needs the allowPrivileged setting`).
