@@ -1,0 +1,311 @@
+# Docker plugin: design and contract
+
+Issues: cli-server-node#90, cli-server-python#95, cli-server-dotnet#115.
+
+A server plugin that manages Docker containers, images, compose stacks, volumes and networks through the Docker
+Engine API, from the Qodalis Console (a page) and from the terminal (commands), in the three servers. This file is the
+contract: the three servers and the Console module must match it. The Node implementation is the reference for
+anything this file leaves open (exact command output, wording); its fixtures and expected transcripts are copied by
+the Python and .NET ports.
+
+## 1. Packages and identity
+
+| | |
+|---|---|
+| Plugin id | `docker` |
+| Node | `@qodalis/cli-server-plugin-docker` (`cli-server-node/plugins/docker`) |
+| Python | `qodalis-cli-server-plugin-docker` (`cli-server-python/plugins/docker`, package `qodalis_cli_docker`) |
+| .NET | `Qodalis.Cli.Plugin.Docker` (`cli-server-dotnet/plugins/docker`) |
+| Console module | `@qodalis/console-module-docker` (`qodalis-console/modules/docker`) |
+| Title, icon | `Docker` (the same in every language), `🐳` |
+| Console page | id `docker`, group `operations`, order 20, permission `docker:read`, widgets `['overview']` |
+| REST prefix | `/api/v1/qcli/docker` |
+| WebSocket | `/ws/v1/qcli/docker/exec` (also `/ws/qcli/docker/exec`) |
+| Load order | default (50) |
+
+Engine client: Node `dockerode`, Python `aiodocker` (or `docker` when aiodocker cannot do a part), .NET
+`Docker.DotNet`. A plain HTTP client against the Engine API is fine where the library gets in the way.
+
+The plugin is opt-in: no server enables it by default and the demo servers enable it only when the environment
+variable `QCLI_DOCKER_ENDPOINT` is set (its value is the endpoint).
+
+## 2. Settings (config provider `docker`, section `settings`)
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `endpoint` | string, required | none | The default host: `unix:///var/run/docker.sock`, `tcp://host:2375`, `tcp://host:2376` (TLS when a certificate is set or the port is 2376), `https://host:2376`. No default on purpose: the socket is root-equivalent, so the host states it. Without it the plugin reports "needs configuration". |
+| `tlsCa`, `tlsCert`, `tlsKey` | string | none | Paths of PEM files for the default host |
+| `tlsVerify` | boolean | true | Verify the engine's certificate |
+| `hosts` | json | `{}` | More hosts: `{ "<name>": { "endpoint": "...", "tlsCa": "...", "tlsCert": "...", "tlsKey": "...", "tlsVerify": true } }`. Names match `^[a-z0-9][a-z0-9-]{0,31}$`; `local` is reserved for the default host. Invalid entries are dropped and logged. |
+| `readOnly` | boolean | false | Refuse every change (see 6) |
+| `hide` | string[] | `[]` | Containers nobody sees |
+| `protect` | string[] | `[]` | Containers that can be read but not changed |
+| `timeoutSeconds` | number (1-120) | 15 | Timeout of one Engine API call (not of streams, pulls or exec) |
+
+A pattern of `hide`/`protect` is a container name with `*` wildcards (`postgres*`, case-sensitive, matched against
+the name without the leading `/`) or `label:<key>` / `label:<key>=<value>`. Settings are read on each call (no
+restart needed) except hosts and TLS, which apply to new connections.
+
+The default host is named `local`. Every route takes `?host=<name>` and every command `--host <name>`; an unknown
+name is 404 / `Error: unknown Docker host: <name>`.
+
+## 3. Permissions
+
+| Permission | Description (catalog text) |
+|---|---|
+| `docker:read` | See Docker containers, images, stacks, volumes, networks, logs and stats |
+| `docker:manage` | Start, stop and restart containers and stacks, pull images |
+| `docker:exec` | Run commands inside containers |
+| `docker:admin` | Remove containers and images, prune, create and remove volumes and networks |
+
+Group `Docker`. The route gate maps GET to `read` and other methods to `write` by the longest declared path, so the
+routes are laid out by permission:
+
+| Path | read | write |
+|---|---|---|
+| `/api/v1/qcli/docker` | `docker:read` | `docker:manage` |
+| `/api/v1/qcli/docker/exec` | `docker:exec` | `docker:exec` |
+| `/api/v1/qcli/docker/admin` | `docker:admin` | `docker:admin` |
+
+The WebSocket needs `docker:exec` (checked by the plugin where the server has no table for it).
+
+Commands: the root `docker` needs `docker:read`; each sub-command adds the permission of its row in section 5.
+
+## 4. REST API
+
+All answers are JSON. Errors are `{ "error": "<text>" }`:
+
+- 400 invalid input (`Error` text says what), an ambiguous container reference
+- 403 `the Docker plugin is read-only` (any change while `readOnly`)
+- 404 unknown host, container, image, volume, network, stack, operation
+- 409 `container <name> is protected` (a change to a protected container), or the engine's own conflict message
+- 502 `cannot reach Docker at <host name>: <message>` (connection refused, timeout, TLS failure)
+- other engine errors: the engine's status and `message`
+
+A container reference (`:id`) is a full id, an id prefix of at least 3 characters or a name. More than one match is
+400 `more than one container matches <ref>`. Hidden containers do not exist for any route or command (404, left out
+of lists, counts and stacks). Ids of other objects follow the engine's rules.
+
+### Shapes
+
+```
+Host        { name, endpoint, default, reachable, error?, version?, containers?, running? }
+            endpoint is shown without credentials or key paths
+Container   { id, shortId (12 chars), name, image, imageId, state, status, health, createdAt,
+              ports: [{ ip?, private, public?, type }], stack, service, labels, protected }
+            state: created|running|paused|restarting|removing|exited|dead
+            status: the engine's text ("Up 2 hours"); health: healthy|unhealthy|starting|null
+            stack/service: labels com.docker.compose.project / .service, or null
+ContainerDetail = Container + { command: string[], env: string[], mounts: [{ type, source, destination, rw }],
+              networks: [{ name, ip, gateway, mac }], restartPolicy, startedAt, finishedAt, exitCode,
+              restartCount, platform }
+            env values whose name contains password, passwd, secret, token, key, credential or auth
+            (any case) are replaced by "••••••"
+LogLine     { stream: "stdout"|"stderr", time?, text }
+Stats       { id, name, cpuPercent, memoryBytes, memoryLimitBytes, memoryPercent, netRxBytes, netTxBytes,
+              blockReadBytes, blockWriteBytes, pids }
+Image       { id, shortId, tags: string[], sizeBytes, createdAt, containers, dangling }
+Stack       { name, state: running|partial|stopped, containers, running, services: string[],
+              workingDir, configFiles: string[] }
+Volume      { name, driver, mountpoint, createdAt, labels, stack, inUse }
+Network     { id, shortId, name, driver, scope, internal, createdAt, subnets: string[], containers,
+              stack, builtin }                      builtin: bridge, host, none
+Operation   { id, kind: "pull"|"stack-pull", title, state: running|done|failed, startedAt, finishedAt?,
+              progress: { current, total }|null, message?, error?, user?, host }
+Event       { time, type, action, id, name, attributes }
+```
+
+Times are ISO 8601 UTC (`2026-12-04T10:15:00Z`, whole seconds; log lines keep the engine's fraction), `null` when the
+engine sends its zero time. Sizes are bytes.
+
+### Read (`docker:read`)
+
+| Route | Answer |
+|---|---|
+| `GET /hosts` | `{ hosts: Host[], readOnly }` (each host is probed with a 3 s timeout, in parallel) |
+| `GET /info` | `{ host, version, apiVersion, os, kernel, arch, cpus, memoryBytes, name, storageDriver, rootDir, containers: { total, running, paused, stopped }, images }` |
+| `GET /df` | `{ host, images: U, containers: U, volumes: U, buildCache: U }`, `U = { count, sizeBytes, reclaimableBytes }` |
+| `GET /events?since=<seconds, default 3600, 1-86400>&limit=<default 200, 1-1000>` | `{ host, events: Event[] }` newest first |
+| `GET /containers?all=<true|false, default true>&stack=<name>` | `{ host, containers: Container[] }` sorted by name |
+| `GET /containers/:id` | `{ host, container: ContainerDetail }` |
+| `GET /containers/:id/logs?tail=<default 100, 1-2000>&since=<ISO time>&timestamps=<bool, default true>` | `{ host, lines: LogLine[] }` oldest first; a TTY container's lines are all `stdout` |
+| `GET /stats?ids=<comma list, default every running container>` | `{ host, at, stats: Stats[] }` (two engine samples per container, in parallel) |
+| `GET /images` | `{ host, images: Image[] }` newest first |
+| `GET /stacks` | `{ host, stacks: Stack[] }` sorted by name |
+| `GET /stacks/:name` | `{ host, stack: Stack, containers: Container[], composeFile: { path, content }|null }` |
+| `GET /volumes`, `GET /volumes/:name` | `{ host, volumes: Volume[] }`, `{ host, volume: Volume }` |
+| `GET /networks`, `GET /networks/:id` | `{ host, networks: Network[] }`, `{ host, network: Network, containers: [{ id, name, ip }] }` |
+| `GET /operations`, `GET /operations/:id` | `{ operations: Operation[] }` (the last 50, newest first), `{ operation }` |
+
+`composeFile` is the first of the stack's `com.docker.compose.project.config_files` when the host is a unix socket,
+the file is readable by the server and at most 256 KB; otherwise `null`.
+
+### Manage (`docker:manage`)
+
+| Route | Answer |
+|---|---|
+| `POST /containers/:id/start|stop|restart|kill|pause|unpause` | `{ ok: true, container: Container }`. An action that is already true (start a running container) is `ok`. |
+| `POST /images/pull` body `{ image }` | 202 `{ operation: Operation }`; the pull runs in the background |
+| `POST /stacks/:name/start|stop|restart` | `{ ok, results: [{ container, ok, error? }] }` (protected containers are reported with the 409 text and the others still run; `ok` is false when any failed) |
+| `POST /stacks/:name/pull` | 202 `{ operation }` (pulls each distinct image of the stack) |
+
+An image without a tag gets `:latest`. A running operation publishes `docker:operation` on the event bus (data: the
+Operation, audience: `docker:read`) on each state change and at most once a second while progress changes.
+
+There is no "compose up" from a file: the Engine API has no compose. `stacks start` starts the stack's existing
+containers and `stacks down` removes them; creating a stack stays with `docker compose` on the host.
+
+### Exec (`docker:exec`)
+
+`POST /exec/:id` body `{ command: string[], user?, workdir?, timeoutSeconds? (default 30, 1-300) }` →
+`{ exitCode, stdout, stderr, truncated }` (each stream capped at 1 MB; on timeout the answer is 504
+`{ error: "the command did not finish in <n> s" }`).
+
+`WS /ws/v1/qcli/docker/exec?host=&container=&cmd=&user=&cols=&rows=&ticket=`: an interactive session with a TTY.
+`cmd` defaults to a shell: `/bin/sh -c 'command -v bash >/dev/null 2>&1 && exec bash || exec sh'`. The message
+protocol is the one of `/ws/v1/qcli/shell` in the same server (input, resize, output, exit), so a client written for
+the shell socket works. Closing the socket ends the exec. Protected and hidden containers and read-only mode refuse
+the upgrade (the HTTP status of the matching REST error).
+
+### Admin (`docker:admin`)
+
+| Route | Answer |
+|---|---|
+| `DELETE /admin/containers/:id?force=<bool>&volumes=<bool>` | `{ ok: true }` |
+| `POST /admin/containers/prune` | `{ removed: string[], reclaimedBytes }` (hidden and protected containers are never pruned: the plugin removes the stopped ones itself, one by one) |
+| `DELETE /admin/images/:id?force=<bool>` | `{ ok: true, untagged: string[], deleted: string[] }` |
+| `POST /admin/images/prune` body `{ all?: bool }` | `{ removed: string[], reclaimedBytes }` (`all`: every unused image, not only dangling) |
+| `POST /admin/volumes` body `{ name, driver?, labels? }` | 201 `{ volume }` |
+| `DELETE /admin/volumes/:name?force=<bool>` | `{ ok: true }` |
+| `POST /admin/volumes/prune` | `{ removed, reclaimedBytes }` |
+| `POST /admin/networks` body `{ name, driver? (bridge), internal?, subnet? }` | 201 `{ network }` |
+| `DELETE /admin/networks/:id` | `{ ok: true }` (a builtin network: 409 `<name> is a built-in network`) |
+| `POST /admin/networks/prune` | `{ removed }` |
+| `POST /admin/stacks/:name/down` | `{ ok, removedContainers: string[], removedNetworks: string[], errors: string[] }` (stops and removes the stack's containers, then the networks labelled with the project; a stack with a protected container is refused whole with 409) |
+
+## 5. Commands
+
+Root `docker` (prints the hosts and a short summary of the default host, then the sub-commands). Every command takes
+`--host <name>` and, where it prints data, `--json` (one text block: the REST answer's JSON, indented by 2).
+Destructive commands confirm with flag `yes` (`--yes`, `-y`) as the aws plugin does. Output v2 throughout (typed
+tables with status tones, key-value panels, progress); the conventions of `cli-server-node/docs/output-v2-commands.md`
+apply (errors start with `Error: `, exit code 1).
+
+| Command | Permission | Notes |
+|---|---|---|
+| `docker hosts` | read | table: name, endpoint, state, version, containers |
+| `docker ps [--all] [--stack <name>]` | read | running containers unless `--all`; table: name, image, state (status tone), status, health, ports, stack |
+| `docker inspect <container>` | read | panels: container, ports, mounts, networks, environment |
+| `docker logs <container> [--tail <n>] [--since <10m|2h|ISO>] [--timestamps] [--follow]` | read | `--follow` streams until aborted (stream route only) |
+| `docker stats [container] [--watch]` | read | table; `--watch` refreshes the same block (by id) every 2 s until aborted |
+| `docker start|stop|restart|kill|pause|unpause <container...>` | manage | one line per container; exit 1 if any failed |
+| `docker rm <container...> [--force] [--volumes] [--yes]` | admin | confirms |
+| `docker exec <container> <command...> [--user <u>] [--workdir <dir>] [--timeout <s>]` | exec | prints stdout, then stderr as a warning-toned block; the command's exit code is the exit code |
+| `docker exec <container>` (no command), or `docker exec -it <container> [command...]` (`--interactive`/`-i`, `--tty`/`-t`, `-it`) | exec | opens an interactive session in the terminal (section 11) on the exec WebSocket; the default command is the shell of section 4 |
+| `docker images` | read | table: repository:tag, id, size (bytes), created, used by |
+| `docker pull <image>` | manage | progress block until done |
+| `docker rmi <image...> [--force] [--yes]` | admin | confirms |
+| `docker images prune [--all] [--yes]` | admin | confirms |
+| `docker stacks` | read | table: name, state, containers, services |
+| `docker stacks show <name>` | read | containers table, then the compose file as a code block when available |
+| `docker stacks start|stop|restart|pull <name>` | manage | `up` is an alias of `start` |
+| `docker stacks down <name> [--yes]` | admin | confirms |
+| `docker volumes` / `volumes inspect <name>` | read | |
+| `docker volumes create <name> [--driver <d>]` / `rm <name...> [--force] [--yes]` / `prune [--yes]` | admin | rm and prune confirm |
+| `docker networks` / `networks inspect <name>` | read | |
+| `docker networks create <name> [--driver <d>] [--internal] [--subnet <cidr>]` / `rm <name...> [--yes]` / `prune [--yes]` | admin | rm and prune confirm |
+| `docker system info` / `system df` | read | key-value panel / table with reclaimable sizes |
+| `docker system events [--since <1h>] [--follow]` | read | table; `--follow` streams |
+
+Commands and routes share one service: a command never calls the REST route, both call the same functions, so the
+rules of sections 2, 4 and 6 hold for both.
+
+## 6. Security rules (routes, commands, WebSocket and MCP tools alike)
+
+- `readOnly`: every change is refused (403 / `Error: the Docker plugin is read-only`), including exec.
+- Hidden containers do not exist. Protected containers: any change (actions, rm, exec, prune, stack actions on them)
+  is refused with 409 / `Error: container <name> is protected`; reads work.
+- Every change is recorded in the audit log when the server has one: event `docker.<object>.<action>`
+  (`docker.container.restart`, `docker.image.pull`, `docker.exec.run`, `docker.exec.session`, `docker.stack.down`,
+  `docker.volume.create`, `docker.containers.prune`, ...), `username`/`actor` the caller, `target`
+  `docker:<host>/<kind>/<name>`, `details` a short sentence, `properties` `{ host, ... }`. The command of an exec
+  is recorded; its output is not. Failures are recorded with `properties.error`.
+- Nothing the plugin answers contains TLS key paths' contents, registry credentials or unmasked secret-like env values.
+- Reads never require more than `docker:read`; the Console hides what the viewer cannot do, the server enforces it.
+
+## 7. MCP tools
+
+Besides the tools generated from the commands, a provider `docker` with structured tools (JSON results, the REST
+shapes): `docker_list_containers` (all?, stack?, host?), `docker_inspect_container`, `docker_logs` (tail, since),
+`docker_stats`, `docker_list_images`, `docker_list_stacks`, `docker_system_info` (read-only hint, `docker:read`);
+`docker_start`, `docker_stop`, `docker_restart` (`docker:manage`); `docker_exec` (`docker:exec`, destructive hint).
+No remove or prune tools.
+
+## 8. Console page
+
+One page with tabs: Containers, Stacks, Images, Volumes, Networks, System. A host picker when there is more than one
+host; an unreachable host shows the 502 text and a retry button. Actions the viewer lacks the permission for, and
+every change when `readOnly`, are not shown.
+
+- Containers: table (name, image, state badge, status, health, ports, stack, CPU and memory from `/stats`, refreshed
+  every 5 s while the tab is visible), a search field, a "show stopped" switch, row actions (start, stop, restart,
+  pause/unpause, kill, remove with a confirm). A container opens a detail view: summary, ports, mounts, networks,
+  environment; Logs (tail, follow by polling `since`, wrap, copy); Stats (CPU and memory line charts built from the
+  polled samples); Exec (an xterm terminal on the WebSocket, with `docker:exec` only) and a one-off "Run command".
+- Stacks: list with state; a stack shows its containers, the compose file, and start/stop/restart/pull/down.
+- Images: table, pull (a field and the operation's progress, updated from `docker:operation` events with polling of
+  `/operations/:id` as the fallback), remove, prune.
+- Volumes, Networks: table, create, remove, prune.
+- System: info, disk usage with reclaimable sizes, recent events.
+- Overview card: running/total containers of the default host and the number of unhealthy ones, linking to the page.
+- Translated into the Console's 11 languages.
+
+## 9. Core changes this needs
+
+- **Node**: a plugin can register WebSocket endpoints: `sockets: [{ path, permission?, handle(ws, request, auth) }]`
+  on the mountable result, attached by the server next to its own sockets with the same origin and ticket checks
+  (both the versioned and the unversioned path). `CliPluginContext.audit` (the server's audit sink, a no-op without
+  one) so a store-installed plugin can record actions.
+- **Python**: `context.audit` likewise. The WebSocket is added in `on_mount`.
+- **.NET**: the WebSocket through a controller action or a startup filter; audit through `IAuditStore` from DI.
+- **Console kit**: a helper that opens a ticketed WebSocket from a module (`openSocket(path, params)`), as the app's
+  own client does.
+
+## 10. Tests and fixtures
+
+A fake Engine API (an HTTP server on a loopback port speaking the routes the plugin calls, fed from JSON fixtures)
+is part of the Node plugin's tests: `cli-server-node/plugins/docker/fixtures/engine/*.json`. The transcripts of the
+commands against it are in `fixtures/expected/*.jsonl` (the `/execute` answers for output version 2 and 1). The
+Python and .NET ports copy both folders and must produce the same answers byte for byte (ids, times and sizes come
+from the fixtures, so nothing varies). REST answers for the fixtures are in `fixtures/expected/rest/*.json`, compared
+as parsed JSON. Beyond the transcripts: permissions per route and command, read-only, hide and protect, unknown and
+unreachable hosts, the audit entries, the MCP tools, the WebSocket (with a fake exec stream) and the settings.
+
+## 11. Interactive sessions from a server command (output v2 addition)
+
+`docker exec` in the web terminal must open a live connection to the container, like `ssh` does to the server's
+shell. A server command cannot hold a terminal itself, so output v2 gets one more block that asks the client to open
+a session on one of the server's WebSockets. It is generic (any plugin with a shell-protocol socket can use it).
+
+- **Request**: `/execute` and `/execute/stream` bodies carry `sessions: true` when the client can open sessions
+  (web CLI 2.12.0 and newer, in an interactive terminal). Capabilities add `sessions: true`.
+- **Block**: `{ "type": "session", "path": "/ws/v1/qcli/docker/exec", "params": { "host": "local", "container": "web" }, "title": "web" }`.
+  `path` is a path on the same server starting with `/ws/`; `params` are string values added to the query; `title`
+  is optional, shown by the client when the session starts and ends.
+- **Server API**: Node `out.session(path, params?, { title })`, Python `out.session(path, params=None, title=None)`,
+  .NET `out.Session(path, parameters, title)`; `out.sessions` / `out.Sessions` tells whether the caller can open
+  one. Without `sessions: true` (older clients, `/execute` from scripts, MCP) the call throws
+  `CliSessionUnavailableError` / `CliSessionUnavailableException`, which the executor turns into the error
+  `This command opens an interactive session (<title>). Run it in a web CLI terminal, version 2.12 or newer`
+  (without ` (<title>)` when there is no title), exit code 1, exactly as an unavailable prompt is handled.
+  A command writes at most one session block, as its last block, and returns 0.
+- **Downgrade to v1** (`downgradeOutput`): `[{ "type": "text", "value": "Interactive session: <title>" }]`, or
+  `Interactive session` without a title.
+- **Client**: after rendering the blocks before it, the client opens `path` with `params` plus `cols` and `rows`
+  through the connection's ticketed WebSocket URL, and runs the same interactive session as `ssh` (the shell
+  protocol: sends `stdin` and `resize`, reads `ready`, `stdout`, `stderr`, `exit`, `error`; the same close codes).
+  It refuses a `path` that does not start with `/ws/` or contains `://`, `..` or a line break. When the session ends
+  the prompt returns. In a non-interactive context the client prints the downgrade text.
+- The exec WebSocket speaks exactly the shell socket's messages: `ready` (`{ type, shell, os }`, `shell` is the
+  command, `os` is `linux`) once the exec started, `stdout` for the TTY's output, `exit` with the exec's exit code,
+  `error` with a message; it reads `stdin` and `resize`.
