@@ -455,7 +455,9 @@ recorded in the audit log.
 | `allowPrivileged` | boolean | false | Allow the settings that give a container power over the host: `privileged`, `capAdd`, `devices`, `securityOpt`, `networkMode` `host`, `pidMode` `host`, `ipcMode` `host`, `usernsMode` `host`, `cgroupnsMode` `host`. Off: a spec that sets one is 400 `<field> needs the allowPrivileged setting`. |
 
 An edit keeps a value the container already has without the setting (an existing privileged container stays
-privileged when its spec is sent back unchanged); only a change that adds or widens one of them is checked.
+privileged when its spec is sent back unchanged); only a change that adds or widens one of them is checked. The same
+holds for `bindMounts`: a bind mount the container already has (same source and destination) is kept without the
+check; a new or changed source is checked.
 
 ### ContainerSpec
 
@@ -551,6 +553,10 @@ Edit:
 1. When only `restartPolicy`, `maxRetries`, `memoryBytes`, `memoryReservationBytes`, `memorySwapBytes`, `cpus`,
    `cpuShares`, `cpusetCpus` and `pidsLimit` differ from the current spec: the engine's
    `POST /containers/{id}/update`, no restart (`message` `updated in place`).
+The spec of an edit is the whole desired state of the fields ContainerSpec has: a field left out means the image's or
+the engine's default (a limit is removed, `command` is the image's), exactly as on a create, and `0`, `""`, `false`
+or `[]` sent explicitly mean the same. Only settings ContainerSpec cannot express are kept from the container.
+
 2. Otherwise the container is recreated: pull as asked; create the new container as `<name>-next-<6 hex>` from the
    current container's full configuration with the spec's fields applied (settings the spec does not express, set by
    another tool, are kept); connect its other networks; stop the old one (its stop timeout) when running; rename the
@@ -606,7 +612,9 @@ MCP: no tools for these (as for removals).
   the spec as JSON for copy and paste editing.
 - Saving shows the operation (steps and pull progress, from `docker:operation` with polling as fallback), then opens
   the container; a failure shows the error and stays on the form.
-- `GET /compose` adds `bindMounts: string[]` and `allowPrivileged` so the form can say what is allowed (`docker:read`).
+- `GET /compose` adds `bindMounts: string[]` and `allowPrivileged` so the form can say what is allowed (`docker:read`),
+  always, also when compose itself is not available.
+- Health check durations may be fractional seconds (`0.5`); the server converts them to nanoseconds, rounded down.
 
 ### Fixtures
 
