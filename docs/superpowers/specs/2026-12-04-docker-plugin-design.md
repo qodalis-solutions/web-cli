@@ -438,3 +438,179 @@ and deploy), and on a stack with a file: Edit (the same editor), Deploy (up, wit
 from `docker:operation` events with polling as the fallback. Stacks that are `down` are listed with that state.
 - The folders under `composeRoots` belong to the hosts in `composeHosts`: for any other host no root file is used
   and no `down` stack is listed (its stacks work the Engine API way).
+
+## 13. Creating and editing containers
+
+Containers can be created (the `docker run` / `docker create` of the CLI) and edited. Docker cannot change most of a
+container's configuration in place, so an edit recreates the container under the same name with the new
+configuration (keeping its volumes), except for the few settings the engine updates in place. Everything here is
+`docker:admin` (a new container can mount host folders and gets the engine's power), refused in read-only mode, and
+recorded in the audit log.
+
+### Settings
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `bindMounts` | string[] | `[]` | Host folders a created or edited container may bind-mount: absolute paths; a bind source must be one of them or lie under one, compared as text after normalizing (`.`, `..`, repeated and trailing `/` removed; a source with `..` left after normalizing is refused). The folders are on the engine's machine, so the server cannot resolve links there; the docs say to list only folders whose content the admins control. Empty: bind mounts are refused (400 `bind mounts are not allowed (see the bindMounts setting)`); outside the list: 400 `bind mount <source> is outside the allowed folders`. |
+| `allowPrivileged` | boolean | false | Allow the settings that give a container power over the host: `privileged`, `capAdd`, `devices`, `securityOpt`, `networkMode` `host`, `pidMode` `host`, `ipcMode` `host`, `usernsMode` `host`, `cgroupnsMode` `host`. Off: a spec that sets one is 400 `<field> needs the allowPrivileged setting`. |
+
+An edit keeps a value the container already has without the setting (an existing privileged container stays
+privileged when its spec is sent back unchanged); only a change that adds or widens one of them is checked.
+
+### ContainerSpec
+
+The configuration a person writes; every field but `image` is optional on create. Unknown fields are 400
+`unknown field <name>`. Limits are 400 with the text in brackets.
+
+```
+ContainerSpec {
+  name?: string                 ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$ (missing on create: the engine picks one)
+  image: string                 1-255 characters, no whitespace; without a tag ":latest"
+  command?: string[]            replaces the image's CMD; missing: the image's
+  entrypoint?: string[]         replaces the image's ENTRYPOINT; [""] clears it; missing: the image's
+  workdir?: string              absolute
+  user?: string                 user[:group]
+  hostname?: string, domainname?: string
+  env?: string[]                "NAME=value"; NAME ^[A-Za-z_][A-Za-z0-9_.-]*$ (200 at most)
+  labels?: { [key]: string }    keys starting with com.docker.compose. are 400 `labels com.docker.compose.* are reserved` (100 at most)
+  tty?: bool, openStdin?: bool
+  ports?: [{ private: 1-65535, public?: 0-65535 (0 or missing: a free port), ip?: IP literal, type?: "tcp"|"udp"|"sctp" (tcp) }]  (100 at most)
+  publishAll?: bool             every EXPOSEd port on a free host port
+  mounts?: [{ type: "volume"|"bind"|"tmpfs", source?, destination (absolute), readOnly?: bool,
+              tmpfsSizeBytes?: integer (tmpfs) }]  (50 at most)
+           volume: source a volume name (the engine creates a missing one), or missing for a new anonymous volume
+           bind: source an absolute host path allowed by bindMounts
+           tmpfs: no source
+  networkMode?: string          "bridge" (default), "none", "host", "container:<container>", or a network name
+  networks?: [{ name, aliases?: string[], ipv4Address?: string, ipv6Address?: string }]
+           the networks to attach (the first one is used at create, the others are connected before start);
+           with networkMode "host", "none" or "container:*": 400 `networks cannot be set with network mode <mode>`
+  dns?: string[], dnsSearch?: string[], dnsOptions?: string[], extraHosts?: string[] ("host:ip")
+  restartPolicy?: "no"|"always"|"unless-stopped"|"on-failure" (no), maxRetries?: 0-100 (on-failure only)
+  memoryBytes?: integer (0: no limit; else at least 6291456 [memory must be at least 6 MB]),
+  memoryReservationBytes?: integer, memorySwapBytes?: integer (-1: unlimited),
+  cpus?: number (0: no limit; 0.01-1024), cpuShares?: integer, cpusetCpus?: string,
+  pidsLimit?: integer (0 or -1: no limit), shmSizeBytes?: integer,
+  ulimits?: [{ name, soft, hard }]
+  healthcheck?: { test: string[] (["NONE"] disables; ["CMD", ...] or ["CMD-SHELL", "<line>"]),
+                  intervalSeconds?, timeoutSeconds?, startPeriodSeconds?, retries? }
+  stopSignal?: string, stopTimeoutSeconds?: integer 0-3600
+  init?: bool, readOnlyRootfs?: bool, autoRemove?: bool
+  logDriver?: string, logOptions?: { [key]: string }
+  sysctls?: { [key]: string }
+  capAdd?: string[], capDrop?: string[], privileged?: bool, devices?: [{ host, container?, permissions? ("rwm") }],
+  securityOpt?: string[], pidMode?: string, ipcMode?: string, usernsMode?: string, cgroupnsMode?: string
+  platform?: string             create only ("linux/arm64"); an edit keeps the container's platform
+}
+```
+
+Engine mapping: `POST /containers/create?name=&platform=` with `Config` (Image, Cmd, Entrypoint, WorkingDir, User,
+Hostname, Domainname, Env, Labels, Tty, OpenStdin, AttachStdin false, ExposedPorts, Healthcheck in nanoseconds,
+StopSignal, StopTimeout) and `HostConfig` (PortBindings, PublishAllPorts, Mounts, NetworkMode, Dns, DnsSearch,
+DnsOptions, ExtraHosts, RestartPolicy, Memory, MemoryReservation, MemorySwap, NanoCpus = cpus × 10⁹, CpuShares,
+CpusetCpus, PidsLimit, ShmSize, Ulimits, Init, ReadonlyRootfs, AutoRemove, LogConfig, Sysctls, CapAdd, CapDrop,
+Privileged, Devices, SecurityOpt, PidMode, IpcMode, UsernsMode, CgroupnsMode), and `NetworkingConfig` for the first
+network. Nothing else is sent.
+
+`GET /admin/containers/:id/spec` → `{ host, spec: ContainerSpec, stack: string|null, editable: bool, reason?: string }`:
+the container's configuration as a spec (only the fields that differ from the image's defaults or the engine's
+defaults are set, so the spec is what a person would have written: `command`/`entrypoint`/`workdir`/`user`/
+`healthcheck` are left out when they equal the image's, env entries that come from the image unchanged are left
+out). Secret-like env values (the rule of `ContainerDetail`) are `"••••••"`; sending `NAME=••••••` back keeps the
+container's value (a name the container does not have: 400 `env <NAME> has no value to keep`). Anonymous volumes
+come back with their volume name as `source`, so an edit keeps their data. `editable` is false with `reason`:
+`container <name> is protected`, `container <name> belongs to stack <stack>; change the stack's compose file`
+(a container with the label `com.docker.compose.project`).
+
+### Routes (`docker:admin`)
+
+| Route | Answer |
+|---|---|
+| `POST /admin/containers` body `{ spec: ContainerSpec, start?: bool (true), pull?: "missing"|"always"|"never" ("missing") }` | 202 `{ operation }` kind `container-create` |
+| `PUT /admin/containers/:id` body `{ spec: ContainerSpec, pull?: (as create, "missing") }` | 202 `{ operation }` kind `container-update` |
+| `GET /admin/containers/:id/spec` | above |
+
+Checked before the operation starts (the answer is the error, no operation): the spec's fields and limits (400), the
+settings rules (400), a `name` that a hidden or protected pattern would match, or labels a `label:` pattern of `hide`
+or `protect` would match (409 `container <name> would be hidden or protected`), an existing container with the new
+name other than the one edited (409 `a container named <name> already exists`), an unknown `networks[].name` (404
+`no such network: <name>`). An edit is also refused for a hidden (404), protected (409) or stack (409, the `reason`
+text) container.
+
+`Operation` gains kinds `container-create` and `container-update` and `result?: { container: Container }` (set when
+the container exists at the end, also on a failed start). `message` names the step (`pulling <image>`,
+`creating <name>`, `stopping <name>`, `starting <name>`, `removing the old container`); a pull reports progress as
+`pull` does. These count towards the 5 running operations, and one container name has at most one running create or
+update (409 `container <name> is already being updated`).
+
+Create: pull as asked (`never` with the image missing: failed `image <image> is not on host <host>`), create, connect
+the other networks, start when `start`. A failed start leaves the created container (as `docker run` does): the
+operation fails with the engine's message and carries `result`.
+
+Edit:
+1. When only `restartPolicy`, `maxRetries`, `memoryBytes`, `memoryReservationBytes`, `memorySwapBytes`, `cpus`,
+   `cpuShares`, `cpusetCpus` and `pidsLimit` differ from the current spec: the engine's
+   `POST /containers/{id}/update`, no restart (`message` `updated in place`).
+2. Otherwise the container is recreated: pull as asked; create the new container as `<name>-next-<6 hex>` from the
+   current container's full configuration with the spec's fields applied (settings the spec does not express, set by
+   another tool, are kept); connect its other networks; stop the old one (its stop timeout) when running; rename the
+   old one `<name>-old-<6 hex>`, the new one `<name>`; start the new one when the old one was running; remove the old
+   one (without its volumes). A failure after the old container was stopped or renamed puts it back: remove the new
+   container, rename the old one back, start it when it was running; the operation fails with the first error and
+   says the old container was restored (`error` `<engine message>; the old container was restored`). The id changes;
+   `result` has the new container.
+3. A rename (a new `name`) is an edit like any other.
+
+Audit: `docker.container.create`, `docker.container.update` (properties `{ host, image, recreated: bool }`, the spec
+is not recorded since env values can be secrets).
+
+### Commands (`docker:admin`)
+
+| Command | Notes |
+|---|---|
+| `docker run [options] <image> [command...]` | create and start; options before the image, everything after it is the command (the raw line, as `docker exec` reads it). Shows the operation as a progress block, then `Created <name> (<shortId>), <state>`. |
+| `docker create [options] <image> [command...]` | the same without starting |
+| `docker update <container> [--restart <policy>[:<n>]] [--memory <size>] [--memory-reservation <size>] [--memory-swap <size>] [--cpus <n>] [--cpu-shares <n>] [--cpuset-cpus <list>] [--pids-limit <n>]` | an in-place edit only (step 1); no other option exists |
+
+Options of `run`/`create`, as the Docker CLI spells them: `--name`, `-p/--publish [ip:][public:]private[/proto]`,
+`-P/--publish-all`, `-e/--env NAME=value`, `--env-file` is not supported (400 `--env-file is not supported`),
+`-l/--label key=value`, `-v/--volume source:destination[:ro]` (a source starting with `/` is a bind, else a volume
+name; `destination` alone is an anonymous volume), `--mount type=…,source=…,target=…[,readonly]`, `--tmpfs
+destination[:size=<n>]`, `--network <name|mode>` (repeatable: the first is the mode or first network),
+`--network-alias`, `--ip`, `--ip6`, `--dns`, `--dns-search`, `--dns-option`, `--add-host host:ip`, `--restart`,
+`-m/--memory`, `--memory-reservation`, `--memory-swap`, `--cpus`, `--cpu-shares`, `--cpuset-cpus`, `--pids-limit`,
+`--shm-size`, `--ulimit name=soft[:hard]`, `--health-cmd`, `--health-interval`, `--health-timeout`,
+`--health-start-period`, `--health-retries`, `--no-healthcheck`, `--stop-signal`, `--stop-timeout`, `--init`,
+`--read-only`, `--rm`, `--log-driver`, `--log-opt key=value`, `--sysctl key=value`, `--cap-add`, `--cap-drop`,
+`--privileged`, `--device host[:container[:perms]]`, `--security-opt`, `--pid`, `--ipc`, `--userns`, `--cgroupns`,
+`--platform`, `-w/--workdir`, `-u/--user`, `-h/--hostname`, `--domainname`, `--entrypoint` (one word, as Docker),
+`-t/--tty`, `-i/--interactive` (sets `openStdin`; the terminal does not attach: `docker exec -it` does that),
+`-d/--detach` (accepted, always detached), `--pull missing|always|never`. Sizes take `b`, `k`, `m`, `g` (1024-based);
+durations `ms`, `s`, `m`, `h`. Any other option: 400 `unknown option <option>`.
+
+MCP: no tools for these (as for removals).
+
+### Console
+
+- Containers tab, with `docker:admin`: "New container" opens the container form; a container's detail view gets
+  "Edit" (the form filled from `/spec`; disabled with the `reason` when not editable) and "Duplicate" (the form
+  filled from `/spec` without the name, as a create).
+- The form has sections: General (image with a pull policy, name, command and entrypoint as shell-like lines split
+  into words, workdir, user, start after create), Ports (rows, plus publish all), Environment (rows; masked values
+  keep the old value unless changed), Volumes (rows: type, source with the volume list as suggestions, destination,
+  read only, tmpfs size), Network (mode, networks with aliases and addresses from the network list, DNS, extra
+  hosts, hostname), Restart and resources (policy, retries, memory, CPUs, shares, cpuset, pids, shm, ulimits),
+  Health check, Advanced (labels, log driver and options, sysctls, init, read-only root, auto remove, stop signal and
+  timeout, TTY, stdin), Security (capabilities, privileged, devices, security options, pid/ipc/userns/cgroupns modes;
+  shown only when the settings answer `allowPrivileged`, else the section says it is off). A "JSON" switch shows
+  the spec as JSON for copy and paste editing.
+- Saving shows the operation (steps and pull progress, from `docker:operation` with polling as fallback), then opens
+  the container; a failure shows the error and stays on the form.
+- `GET /compose` adds `bindMounts: string[]` and `allowPrivileged` so the form can say what is allowed (`docker:read`).
+
+### Fixtures
+
+The fake engine adds `POST /containers/create`, `POST /containers/{id}/rename`, `POST /containers/{id}/update`,
+`POST /networks/{id}/connect`, and keeps created containers in memory for the run. Transcripts cover `run`, `create`,
+`update` and the option errors; REST answers cover create, edit in place, edit by recreate, the restore after a
+failed start, the spec read (masking, image defaults left out) and every refusal above.
