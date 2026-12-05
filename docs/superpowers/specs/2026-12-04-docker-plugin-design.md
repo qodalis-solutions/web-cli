@@ -788,3 +788,112 @@ The fake engine adds `POST /containers/create`, `POST /containers/{id}/rename`, 
 `POST /networks/{id}/connect`, and keeps created containers in memory for the run. Transcripts cover `run`, `create`,
 `update` and the option errors; REST answers cover create, edit in place, edit by recreate, the restore after a
 failed start, the spec read (masking, image defaults left out) and every refusal above.
+
+## 14. Registries, stack containers and the Console's lists
+
+What section 13 left out once the plugin was used on a real host: private registries, containers of stacks the
+Console does not manage, and a Console where every list acts like its detail page.
+
+### 14.1 Registries
+
+Credentials for private registries, used by every pull the plugin makes.
+
+- Kept by the plugin in `<plugin data dir>/registries.json` (created 0600, written through a temp file and a rename;
+  the server's data folder, never under `composeRoots` or `bindMounts`). An entry: `{ server, username, password,
+  addedBy, addedAt, updatedAt }`. `server` is normalized: lower case, no scheme, no path, no trailing `/`; Docker
+  Hub is `docker.io` (`index.docker.io`, `registry-1.docker.io` and `https://index.docker.io/v1/` mean the same).
+  At most 50 entries. Registries apply to every host.
+- The password is never answered, logged, audited or put in an error text.
+- `Registry` shape: `{ server, username, addedBy, addedAt, updatedAt }`.
+
+| Route (`docker:admin`, refused in read-only mode for changes) | Answer |
+|---|---|
+| `GET /admin/registries` | `{ registries: Registry[] }` sorted by server |
+| `POST /admin/registries?host=` body `{ server, username, password }` | 201 `{ registry }`. The login is checked first with the engine's `POST /auth` on the host (`local` by default): a refusal is 400 `login to <server> failed: <engine message>`; an existing server is 409 `registry <server> already exists`. |
+| `PUT /admin/registries/:server?host=` body `{ username?, password? }` | `{ registry }`, checked like a create when either changes; 404 `no such registry: <server>` |
+| `DELETE /admin/registries/:server` | `{ ok: true }` |
+| `POST /admin/registries/:server/test?host=` | `{ ok, message }` (`ok` false with the engine's message; never a 4xx for a refused login) |
+
+- Limits: `server` 1-253 characters, `username` 1-255, `password` 1-4096, no control characters (400 with the field).
+- Use: every Engine API pull (`POST /images/pull`, the pulls of a container create or edit, `stacks pull`) sends
+  `X-Registry-Auth` (base64url JSON `{ username, password, serveraddress }`) for the image's registry: the part
+  before the first `/` when it contains a `.` or `:` or is `localhost`, else `docker.io`. Compose (`up`, with `pull`
+  or not) gets `DOCKER_CONFIG=<private folder>/docker` holding a `config.json` `{ "auths": { "<server>": { "auth":
+  base64("<user>:<password>") } } }` (0600) written for that run and removed with the private folder (Docker Hub as
+  `https://index.docker.io/v1/`). No credential helper is configured.
+- Audit: `docker.registry.add`, `docker.registry.update`, `docker.registry.remove`, `docker.registry.test`
+  (`properties: { server, username, ok? }`).
+- Commands (`docker:admin`): `docker registries` (table: server, username, added by, updated), `docker login <server>
+  [--username <u>]` asks the username when missing and the password with a password prompt (output v2 prompts;
+  without prompts: `Error: docker login needs an interactive terminal`), then adds or updates the entry (verified);
+  `docker logout <server> [--yes]` removes it (confirms). There is no flag that takes a password.
+- MCP: none.
+
+### 14.2 Containers that belong to a stack
+
+Section 13 refused every edit of a container with a `com.docker.compose.project` label. Now:
+
+- **The stack is managed** (its compose file is found by the rule of section 12 for that host): the spec read answers
+  `editable: false`, `reason: "container <name> belongs to stack <stack>; edit the stack"` and `stack: "<stack>"`,
+  `stackEditable: true`. The edit route stays 409 with that reason. The Console offers "Edit stack" instead.
+- **The stack is not managed** (no compose file the plugin may use): the container can be edited like any other.
+  The spec read answers `editable: true` and `warning: "container <name> belongs to stack <stack>, whose compose
+  file the Console does not manage: docker compose up of that stack will undo these changes"`. A recreate keeps
+  every `com.docker.compose.*` label of the old container (they stay reserved in the spec). The Console shows the
+  warning on the form and asks for a confirmation before saving.
+- Protected and hidden containers stay as before.
+
+### 14.3 Stacks
+
+- `Stack` gains `editable: bool` and `reason?: string` (why not: compose not available (the `GET /compose` error),
+  `the compose file of stack <name> is outside the compose folders (composeRoots)` with the file when the label
+  names one, `stack <name> has a protected container`, `stack <name> has containers this plugin may not change`).
+- `configFiles` and `composeFile` never name the plugin's private files: a label pointing into the private folder
+  is reported as the stack's managed file (rule 2 of section 12), or left out.
+- `GET /stacks/:name/logs?tail=<default 100, 1-2000>&since=` (`docker:read`) → `{ host, lines: [{ container,
+  service, stream, time?, text }] }`: the logs of the stack's containers merged by time (each container's tail).
+
+### 14.4 Volumes and networks
+
+- `GET /volumes/:name` gains `containers: [{ id, name }]` (visible containers using it).
+- `POST /admin/networks/:id/connect` body `{ container, aliases?: string[] }` and `POST /admin/networks/:id/disconnect`
+  body `{ container, force?: bool }` (`docker:admin`): `{ ok: true }`; the container reference rules, protected
+  containers 409, a built-in network other than `bridge` 409 `<name> is a built-in network`. Audit
+  `docker.network.connect` / `docker.network.disconnect`. Commands `docker networks connect <network> <container>
+  [--alias <a>]` and `docker networks disconnect <network> <container> [--force]` (admin).
+
+### 14.5 Console
+
+Every list acts like its detail page: the same actions, on the row (the frequent ones as buttons, the rest in a
+⋯ menu), enabled only when they make sense, disabled with the reason as a tooltip, and not shown at all without the
+permission or in read-only mode. Long values are cut with `…` (full value in a tooltip); the actions column always
+stays visible (no horizontal scrolling of the page; a table may scroll inside its own box on narrow screens).
+
+- **Containers:** row actions by state (Start when not running, Stop/Restart when running, Pause/Unpause, Kill,
+  Remove; in ⋯: Edit, Duplicate, Logs, Terminal). A selection column with bulk Start, Stop, Restart and Remove (one
+  confirmation; results listed per container). In a stack container's page: "Edit stack" when the stack is managed,
+  Edit with the warning when it is not.
+- **Stacks:** Start only when some container is not running, Stop and Restart only when some container runs, Pull,
+  Edit and Deploy only when `editable` (else disabled with `reason`), Down only when the stack has containers,
+  Delete file only when it is down and has a file. The stack page shows `reason` as a notice, the real compose file,
+  and a Logs tab (`/stacks/:name/logs`, the container name as a coloured prefix, refreshed like container logs).
+  "New stack" opens the editor with an editable starter file (one `web` service, `nginx:alpine`, a port), not a
+  placeholder.
+- **Images:** a search field; row actions Run (opens New container with the image), Pull (re-pull the tag, an
+  operation), Remove (disabled with `used by <n> containers` when in use; a forced remove stays in ⋯).
+- **Volumes:** a search field; a detail panel (driver, mount point, labels, used by, with links to the containers);
+  Remove on the row (disabled while in use).
+- **Networks:** a detail panel (driver, subnets, containers with Disconnect, and Connect a container); Remove disabled
+  while containers are attached or for built-in networks.
+- **Registries:** a new tab (`docker:admin`): the list, Add (server, username, password, "Test and save"), Edit,
+  Test, Remove (confirm). Images' Pull says which registry login it used, if any.
+- Empty states name the action that fills them ("No stacks yet. Create one with New stack." when compose is
+  available, else the compose banner's reason).
+- Translated into the 11 languages.
+
+### 14.6 Fixtures
+
+The fake engine adds `POST /auth` (accepts one fixture user per registry, refuses others with the engine's 401
+text), records the `X-Registry-Auth` header of pulls, and `POST /networks/{id}/connect|disconnect`. The fake compose
+records `DOCKER_CONFIG` and the content of its `config.json` with the password replaced by `***` in the transcript.
+Transcripts and REST answers cover every route and command above.
