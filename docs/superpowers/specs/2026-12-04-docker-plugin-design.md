@@ -891,6 +891,28 @@ stays visible (no horizontal scrolling of the page; a table may scroll inside it
   available, else the compose banner's reason).
 - Translated into the 11 languages.
 
+### 14.7 Rules found in review
+
+- **The server's data folder is never a stack folder.** A stack folder (directly under a root) that is the server's
+  data folder or the plugin's, or contains either (found by device and inode, searching the folder at most 4 levels
+  deep and 2000 entries, so another mount of the same folder is found too), is ignored for discovery, write, `up`,
+  `down` and delete, with one warning in the log. The plugin's own temporary files therefore never lie in a stack.
+- **Compose files of stacks the plugin may not change are not written.** `PUT` and `DELETE /admin/stacks/:name/compose`
+  are refused like `up`: 409 `container <name> is protected` when the stack has a protected container, 409 `stack
+  <name> has containers this plugin may not change` when it has hidden ones.
+- **The registry of an image follows Docker exactly** (`splitDockerDomain`): the first part of the name is a registry
+  host when it contains `.` or `:`, is `localhost`, or contains an upper-case letter; it is then matched lower-cased.
+  Anything else is Docker Hub.
+- **An edit of an unmanaged stack's container** drops `com.docker.compose.config-hash` from the kept labels, so the
+  next `docker compose up` of that stack recreates the container from its file, as the warning says.
+- Compose output (`log`, `message`) of a run that had logins is cleaned of every stored password, in clear and in
+  base64, like the TLS paths.
+- Documented: a login is sent to the engine of every host that pulls (and to the host of `POST /auth`): use TLS for
+  remote hosts. While at least one login exists, compose runs with the plugin's `DOCKER_CONFIG`, so the server
+  user's own `~/.docker/config.json` (its logins, credential helpers, proxies) is not used by those runs; compose
+  plugins installed under the user's `~/.docker/cli-plugins` stay available through a link.
+- Stale `registries.json.*.tmp` files older than an hour are removed on start.
+
 ### 14.6 Fixtures
 
 The fake engine adds `POST /auth` (accepts one fixture user per registry, refuses others with the engine's 401
