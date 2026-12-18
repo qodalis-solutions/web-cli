@@ -3,6 +3,12 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v2.12.2
+
+### Collapsed panel no longer covers a host's bar
+
+- With `--cli-panel-bottom-offset` set, the collapsed bottom panel kept its body painted below the header and covered the host's bottom bar; a collapsed bottom panel now clips to its header.
+
 ## v2.12.1
 
 ### Fixes
