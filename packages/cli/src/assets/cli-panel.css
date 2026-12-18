@@ -46,7 +46,9 @@
   right: 0;
   width: 100vw;
   transform: translateY(0);
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    clip-path 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   background-color: var(--cli-panel-bg, #070b14);
   color: var(--cli-panel-text, #e2e8f0);
   border-top: 1px solid var(--cli-panel-border, #1e293b);
@@ -70,6 +72,8 @@
 
 .cli-panel-wrapper.collapsed {
   transform: translateY(calc(100% - var(--cli-panel-header-size)));
+  /* only the header shows: the rest would cover a host's bar under --cli-panel-bottom-offset */
+  clip-path: inset(0 0 calc(100% - var(--cli-panel-header-size)) 0);
 }
 
 .cli-panel-wrapper.resizing {
@@ -714,6 +718,7 @@
 
 .cli-panel-wrapper[data-position="top"].collapsed {
   transform: translateY(calc(-100% + var(--cli-panel-header-size)));
+  clip-path: none;
 }
 
 .cli-panel-wrapper[data-position="top"] .cli-panel-header-content {
@@ -746,6 +751,7 @@
 
 .cli-panel-wrapper[data-position="left"].collapsed {
   transform: translateX(calc(-100% + var(--cli-panel-header-size)));
+  clip-path: none;
 }
 
 .cli-panel-wrapper[data-position="left"] .cli-panel-header {
@@ -814,6 +820,7 @@
 
 .cli-panel-wrapper[data-position="right"].collapsed {
   transform: translateX(calc(100% - var(--cli-panel-header-size)));
+  clip-path: none;
 }
 
 .cli-panel-wrapper[data-position="right"] .cli-panel-header {
