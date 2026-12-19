@@ -81,4 +81,21 @@ export const DOCS_NAV: NavItem[] = [
             { label: 'sidebar.server-plugin-commands', path: '/docs/server-plugin-commands' },
         ],
     },
+    {
+        label: 'sidebar.reports',
+        path: '/docs/reports',
+        group: true,
+        children: [
+            { label: 'sidebar.reports-overview', path: '/docs/reports/overview' },
+            { label: 'sidebar.reports-definitions', path: '/docs/reports/definitions' },
+            { label: 'sidebar.reports-data-providers', path: '/docs/reports/data-providers' },
+            { label: 'sidebar.reports-console', path: '/docs/reports/console' },
+            { label: 'sidebar.reports-exports', path: '/docs/reports/exports' },
+            { label: 'sidebar.reports-schedules', path: '/docs/reports/schedules' },
+            { label: 'sidebar.reports-permissions', path: '/docs/reports/permissions' },
+            { label: 'sidebar.reports-api', path: '/docs/reports/api' },
+            { label: 'sidebar.reports-terminal-mcp', path: '/docs/reports/terminal-and-mcp' },
+            { label: 'sidebar.reports-recipes', path: '/docs/reports/recipes' },
+        ],
+    },
 ];

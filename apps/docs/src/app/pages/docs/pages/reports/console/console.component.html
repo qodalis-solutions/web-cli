@@ -1,0 +1,51 @@
+<h1>Reports in the Console</h1>
+<p>The reports plugin ships its own page for the <a routerLink="/docs/console">Qodalis Console</a>: <strong>Reports</strong>, in the <em>Insights</em> group of the left menu, shown to everyone who has <code ngNonBindable>reports:read</code>. It is available in the Console's eleven languages. The page is part of the plugin package; a server without the plugin (or without the Console build inside the package) has no Reports page.</p>
+<h2 id="the-list">The list</h2>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/console/reports-list.webp" alt="The Reports list" loading="lazy" />
+    <figcaption>Search, category filter, favorites, origin badges, New and Import</figcaption>
+</figure>
+<ul>
+    <li><strong>Search</strong> matches the id, title and description; the <strong>category</strong> filter and the <strong>favorites</strong> star narrow the list; the list is paged and the page is kept in the URL.</li>
+    <li>A report made in code carries the badge <strong>From code</strong>. It cannot be edited or deleted, only duplicated into a report of your own.</li>
+    <li><strong>New</strong> opens the builder, <strong>Import</strong> takes a definition file (JSON), asking before it overwrites a report with the same id. The terminal does the same: see <a routerLink="/docs/reports/terminal-and-mcp" fragment="import-export-duplicate">terminal and MCP</a>.</li>
+</ul>
+<h2 id="the-viewer">The viewer</h2>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/console/reports-viewer-with-charts.webp" alt="A report with stats, charts and a table" loading="lazy" />
+    <figcaption>A report with stats (compare and sparkline), charts and a table</figcaption>
+</figure>
+<p>Open a report to see:</p>
+<ul>
+    <li>the <strong>parameter form</strong>: a date range with presets (today, last 7 days, this month, ...) and a custom range, selects for <code ngNonBindable>enum</code>, chips for <code ngNonBindable>multiEnum</code>, number and text fields with their limits. <strong>Run</strong> runs the report with the browser's time zone;</li>
+    <li>the <strong>blocks</strong> on the 12-column grid (one column on a phone). A failing block shows its own error and the rest of the report still draws; a failing dataset marks the run <em>partial</em>;</li>
+    <li>the <strong>export menu</strong>: every format the server announces (CSV, JSON, HTML, SVG, and XLSX, PDF, PNG when the plugins are installed). Choosing one downloads the file with the server's file name. each <strong>chart</strong> block also has its own export menu (SVG, and PNG with the PDF plugin);</li>
+    <li><strong>Share link</strong>: copies a URL with the parameters in it, so a colleague opens the same view (a date range in the text form <code ngNonBindable>from..to</code>);</li>
+    <li><strong>Duplicate</strong>, and <strong>Edit</strong> for reports made in the Console;</li>
+    <li>the tabs <strong>Runs</strong> (the history, each with its status, duration, user and trigger; a run that was exported or scheduled can be reopened with its rows and its files downloaded again) and <strong>Schedules</strong>.</li>
+</ul>
+<h2 id="the-builder">The builder</h2>
+<p><em>New</em> or <em>Edit</em> opens the builder. It validates as you type, and <strong>Save is disabled while the form is invalid</strong> (an error names the field).</p>
+<ol>
+    <li><strong>Details</strong>: id, title, category, icon, description and the <strong>required permission</strong>, picked from the server's permission list (not typed).</li>
+    <li><strong>Parameters</strong>: add a parameter, its type, default, <code ngNonBindable>required</code>, limits and options (static, or from a dataset).</li>
+    <li><strong>Datasets</strong>: pick the <strong>provider</strong> and the <strong>source</strong> (the picker groups sources by provider), then use the mode the source allows: - <strong>Visual</strong>, for SQL sources with a known dialect: choose a table (from the source's schema), add joins (table, type, the matching columns), pick the columns with an aggregate or a date bucket, add conditions (column, operator, a value or a report parameter, or <em>in range</em> for a date range), order and limit. <strong>Show SQL</strong> compiles the model and shows the query; <strong>Convert to SQL</strong> turns it into a query dataset, one way; - <strong>Query</strong>: the SQL editor of the Console (the same one as the data explorer) with <code ngNonBindable>&#64;parameter</code> completion; - for a <strong>code</strong> source neither: its declared parameters can be added to the report in one click.</li>
+    <li><strong>Blocks</strong>: choose the type and the dataset; the chart form is fed by the columns of the preview (kind, x, series, split, bucket, stacked, formats). Set the <code ngNonBindable>width</code> and move blocks up and down.</li>
+    <li><strong>Preview</strong>: every dataset has a preview of its first 200 rows, and the whole report has a live preview.</li>
+</ol>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/console/reports-visual-builder.webp" alt="The visual query builder" loading="lazy" />
+    <figcaption>The visual builder: table, joins, columns with aggregate and bucket, conditions, order and limit</figcaption>
+</figure>
+<p>The builder also exports the definition as JSON and imports one, which is how reports are moved between servers or kept in a repository (the terminal has <code ngNonBindable>reports definition</code> and <code ngNonBindable>reports import</code> for the same).</p>
+<p>Saving a report needs <code ngNonBindable>reports:write</code> <strong>and</strong> the right to query each source it uses (the data explorer's own check); a handler (<code ngNonBindable>code</code>) dataset needs <code ngNonBindable>reports:admin</code>. If someone saved a newer version in the meantime, the save is refused (<code ngNonBindable>stale_version</code>): reload, merge, save again. See <a routerLink="/docs/reports/permissions">permissions</a>.</p>
+<h2 id="schedules">Schedules</h2>
+<p>The <strong>Schedules</strong> tab of a report (shown when the jobs plugin is present) lists its schedules with the last run and its status, and adds, edits, enables, disables, deletes and <strong>runs one now</strong>. A schedule has a name, a cron expression (with presets for daily, weekly and monthly), a time zone, the parameter values (a preset such as <em>last 7 days</em> is resolved when the schedule runs), the formats, and the delivery: none, your app's hook, or a messaging channel (email, SMS, push, chat) with the recipients and <em>attach files</em>. See <a routerLink="/docs/reports/schedules">schedules and delivery</a>.</p>
+<h2 id="pin-to-the-overview">Pin to the Overview</h2>
+<p>A <strong>stat</strong> or a <strong>chart</strong> block has a <em>Pin</em> button that puts it on the Console's Overview page. Pins belong to the signed-in person and are kept <strong>in the browser</strong> (local storage), so they do not follow someone to another browser. The Overview runs each pinned report once, with the parameters it was pinned with, and the pinned blocks of one report share that run. A link above the blocks opens the report; a block whose report or block was deleted shows a notice with <em>Unpin</em>.</p>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/console/reports-overview-pin.webp" alt="A report block pinned to the Overview" loading="lazy" />
+    <figcaption>A pinned stat and chart on the Overview, next to the server cards</figcaption>
+</figure>
+<h2 id="settings">Settings</h2>
+<p>The plugin's settings (database, row cap, timeout, retention, files directory, link secret) are edited on the Console's <strong>Plugins</strong> page, on the plugin's own page. See <a routerLink="/docs/reports/overview" fragment="install">overview</a> and <a routerLink="/docs/reports/exports">exports</a>.</p>
