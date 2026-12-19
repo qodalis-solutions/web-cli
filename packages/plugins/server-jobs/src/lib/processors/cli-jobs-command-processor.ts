@@ -174,7 +174,10 @@ export function formatSpan(value?: number | string | null): string | null {
 
 /** Runs going now, when more than one may run: `2/3 running`, `1/3 running, 1 queued`. */
 export function formatRunning(job: JobDto): string | null {
-    const running = job.runningExecutionIds?.length ?? (job.currentExecutionId ? 1 : 0);
+    const running = Math.max(
+        job.activeRuns ?? 0,
+        job.runningExecutionIds?.length ?? (job.currentExecutionId ? 1 : 0),
+    );
     const max = job.maxConcurrentRuns ?? 1;
     if (running === 0 && !job.queued) return null;
     const parts = [max > 1 ? `${running}/${max} running` : `${running} running`];
