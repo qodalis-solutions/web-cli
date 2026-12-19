@@ -19,6 +19,11 @@ export interface JobDto {
     currentExecutionId?: string;
     /** Every running run, oldest first (servers 1.0.0-beta.23). */
     runningExecutionIds?: string[];
+    /**
+     * Runs holding a concurrency slot now, also one between retries or without an execution id yet (servers
+     * 1.0.0-beta.51); absent on older servers. A job with `runningExecutionIds: []` and `activeRuns: 1` is busy.
+     */
+    activeRuns?: number;
     /** A run waits for a free slot (overlap policy `queue`). */
     queued?: boolean;
     nextRunAt?: string;

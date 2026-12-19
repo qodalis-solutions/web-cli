@@ -3,6 +3,7 @@ import { Subject } from 'rxjs';
 import {
     CliJobsCommandProcessor,
     formatRate,
+    formatRunning,
     parseRunsLimit,
     resolveRunId,
 } from '../lib/processors/cli-jobs-command-processor';
@@ -1443,6 +1444,21 @@ describe('server jobs helpers', () => {
         expect(formatRate(null)).toBe('-');
         expect(formatRate(1)).toBe('100%');
         expect(formatRate(0.975)).toBe('97.5%');
+    });
+
+    it('formatRunning counts a job holding a run slot without an execution id (activeRuns)', () => {
+        const base = { id: 'j', name: 'j' } as JobDto;
+        expect(formatRunning({ ...base, runningExecutionIds: [], activeRuns: 1 })).toBe('1 running');
+        expect(formatRunning({ ...base, runningExecutionIds: [], activeRuns: 1, maxConcurrentRuns: 3 })).toBe('1/3 running');
+        expect(formatRunning({ ...base, runningExecutionIds: ['a'], activeRuns: 2, maxConcurrentRuns: 3, queued: true })).toBe('2/3 running, 1 queued');
+    });
+
+    it('formatRunning without activeRuns counts as before', () => {
+        const base = { id: 'j', name: 'j' } as JobDto;
+        expect(formatRunning(base)).toBeNull();
+        expect(formatRunning({ ...base, activeRuns: 0 })).toBeNull();
+        expect(formatRunning({ ...base, currentExecutionId: 'a' })).toBe('1 running');
+        expect(formatRunning({ ...base, runningExecutionIds: ['a', 'b'], maxConcurrentRuns: 3 })).toBe('2/3 running');
     });
 
     it('resolveRunId keeps a full ID and passes an unknown one through', async () => {
