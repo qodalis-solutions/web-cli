@@ -392,15 +392,17 @@ public sealed class RestJsonProvider(IHttpClientFactory http, IReadOnlyDictionar
         : null;
 &#125;
 
-// Register it: services.AddHttpClient("reports-rest"); then
-cli.AddReports(r =&gt; r.AddDataProvider(new RestJsonProvider(httpFactory, new Dictionary&lt;string, RestSource&gt;
+// Register it: the provider needs the IHttpClientFactory, so register it in DI (the plugin finds every IReportDataProvider of the services)
+builder.Services.AddHttpClient("reports-rest", c =&gt; c.BaseAddress = new Uri("https://api.example.com"));
+var sources = new Dictionary&lt;string, RestSource&gt;
 &#123;
-    ["signups"] = new("Sign-ups API", "https://api.example.com/v1/signups", "data.items",
+    ["signups"] = new("Sign-ups API", "/v1/signups", "data.items",
         [("day", "date"), ("signups", "integer")],
         new() &#123; ["from"] = "range_from", ["to"] = "range_to" &#125;,
         [new ReportParameter &#123; Key = "range", Label = "Period", Type = "dateRange" &#125;]),
-&#125;)));
-// or register an IReportDataProvider in DI and the plugin finds it.</code></pre>
+&#125;;
+cli.Services.AddSingleton&lt;IReportDataProvider&gt;(sp =&gt; new RestJsonProvider(sp.GetRequiredService&lt;IHttpClientFactory&gt;(), sources));
+// or, with a provider that needs no services: cli.AddReports(r =&gt; r.AddDataProvider(new MyProvider()));</code></pre>
 </div>
 <p>Notes on the example:</p>
 <ul>
