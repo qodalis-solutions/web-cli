@@ -1,0 +1,134 @@
+<h1>Exports and downloads</h1>
+<p>Every report can be downloaded in several formats from the Console, the terminal and the API. The formats a server offers are listed by <code ngNonBindable>GET /api/v1/qcli/capabilities</code> (<code ngNonBindable>reports.formats</code>), so the Console shows only what is installed.</p>
+<table>
+    <thead>
+        <tr><th>Format</th><th>Package</th><th>Content</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>csv</code></td><td>reports</td><td>One dataset (<code ngNonBindable>dataset=</code>), or a zip with one CSV per dataset. UTF-8 with a BOM, RFC 4180 quoting, CRLF, <code ngNonBindable>,</code> separator (<code ngNonBindable>separator=semicolon</code> for <code ngNonBindable>;</code>). Header: the column label (or key); hidden columns are skipped</td></tr>
+        <tr><td><code ngNonBindable>json</code></td><td>reports</td><td>The run: parameters, datasets with rows, chart data, stats, texts</td></tr>
+        <tr><td><code ngNonBindable>html</code></td><td>reports</td><td>One self-contained page: title, parameters, run time, stats, every table row (up to <code ngNonBindable>maxRows</code>), charts as inline SVG, text. No external URL; print styles included. Markdown links in text show as <code ngNonBindable>text (url)</code></td></tr>
+        <tr><td><code ngNonBindable>svg</code></td><td>reports</td><td>One chart block (<code ngNonBindable>block=</code>)</td></tr>
+        <tr><td><code ngNonBindable>xlsx</code></td><td>reports-xlsx</td><td>A <em>Summary</em> sheet (parameters and stats), then one sheet per dataset in definition order, with typed cells and number formats, a frozen header row, an autofilter and column widths</td></tr>
+        <tr><td><code ngNonBindable>pdf</code></td><td>reports-pdf</td><td>The HTML export printed by headless Chromium: page size and orientation, backgrounds, a header with the title, a footer with the run time and <code ngNonBindable>Page x of y</code></td></tr>
+        <tr><td><code ngNonBindable>png</code></td><td>reports-pdf</td><td>One chart block (<code ngNonBindable>block=</code>; optional when the report has exactly one chart), screenshotted at 2x (an 800 x 420 chart is a 1600 x 840 image)</td></tr>
+    </tbody>
+</table>
+<h2 id="downloading">Downloading</h2>
+<div class="code-block">
+    <span class="code-label">bash curl</span>
+    <pre ngNonBindable><code># run the report and download in one call
+curl -H "Authorization: Bearer $TOKEN" -OJ \
+  "https://server/api/v1/qcli/reports/sales/export?format=csv&amp;dataset=daily&amp;params=%7B%22range%22%3A%22last-30-days%22%7D&amp;timeZone=Europe/Chisinau"</code></pre>
+</div>
+<p><code ngNonBindable>GET /api/v1/qcli/reports/&#123;id&#125;/export</code> takes:</p>
+<table>
+    <thead>
+        <tr><th>Query</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>format</code></td><td>the format id from the table above</td></tr>
+        <tr><td><code ngNonBindable>params</code></td><td>the parameter values as URL-encoded JSON (a date range may be a preset, <code ngNonBindable>&#123;from, to&#125;</code> or the text <code ngNonBindable>from..to</code>)</td></tr>
+        <tr><td><code ngNonBindable>timeZone</code></td><td>an IANA zone, default <code ngNonBindable>UTC</code>; it decides presets, buckets, dates in files and the file name</td></tr>
+        <tr><td><code ngNonBindable>dataset</code></td><td>csv: the one dataset to export</td></tr>
+        <tr><td><code ngNonBindable>block</code></td><td>svg and png: the chart block</td></tr>
+        <tr><td><code ngNonBindable>separator</code></td><td>csv: <code ngNonBindable>comma</code> (default) or <code ngNonBindable>semicolon</code></td></tr>
+        <tr><td><code ngNonBindable>pageSize</code>, <code ngNonBindable>landscape</code></td><td>pdf: override the settings for this download (<code ngNonBindable>A4</code>, <code ngNonBindable>Letter</code>, <code ngNonBindable>A3</code>, <code ngNonBindable>Legal</code>; <code ngNonBindable>true</code>)</td></tr>
+    </tbody>
+</table>
+<p>The answer is the file with <code ngNonBindable>Content-Disposition: attachment; filename="..."</code> (and the RFC 5987 <code ngNonBindable>filename*</code>). The run is stored with its rows and the file (trigger <code ngNonBindable>export</code>), so it shows in the run history. To export a run you already have: <code ngNonBindable>GET /&#123;id&#125;/runs/&#123;runId&#125;/export?format=</code> (the rows must have been kept: a run that was only viewed answers 404 <code ngNonBindable>not_found</code>; a file made earlier is still served).</p>
+<p><strong>File names</strong> are <code ngNonBindable>&lt;report-id&gt;-&lt;yyyy-MM-dd-HHmm&gt;.&lt;ext&gt;</code> in the run's time zone, and <code ngNonBindable>&lt;report-id&gt;-&lt;dataset-or-block&gt;-&lt;yyyy-MM-dd-HHmm&gt;.&lt;ext&gt;</code> for one part of a report (a CSV of one dataset, an SVG or PNG of one chart).</p>
+<p>From the terminal, <code ngNonBindable>reports export &lt;id&gt; --format csv --dataset daily --param range=last-7-days</code> prints a <strong>signed link</strong> to the file (the terminal's output has no file block, so the web terminal opens the link). The Console's export menu saves the file directly.</p>
+<h2 id="signed-links">Signed links</h2>
+<p>A link serves a stored file <strong>without signing in</strong>, which is how emails and share links work:</p>
+<div class="code-block">
+    <pre ngNonBindable><code>POST /api/v1/qcli/reports/&#123;id&#125;/runs/&#123;runId&#125;/link      &#123; "format": "pdf", "expiresInHours": 48 &#125;
+-&gt; &#123; "url": "https://server/api/qcli/reports/files/&lt;token&gt;", "token": "&lt;token&gt;", "expiresAt": "2026-12-21T10:30:00.000Z", "name": "sales-2026-12-19-1030.pdf" &#125;</code></pre>
+</div>
+<ul>
+    <li>The token is <code ngNonBindable>base64url("&lt;runId&gt;.&lt;format&gt;.&lt;expirySeconds&gt;").base64url(HMAC-SHA256)</code>, signed with the <code ngNonBindable>linkSecret</code> setting. Empty <code ngNonBindable>linkSecret</code>: a key is generated once and kept in the plugin's state, so links survive restarts (set it explicitly when several servers share links).</li>
+    <li><code ngNonBindable>expiresInHours</code> defaults to 24 and is at most <code ngNonBindable>runRetentionDays x 24</code>. A wrong token is 404, an expired one <strong>410</strong> <code ngNonBindable>link_expired</code>. The comparison is constant-time.</li>
+    <li>The run must be stored with its rows and files (a run that was exported or scheduled). Files live in <code ngNonBindable>&lt;filesDir&gt;/&lt;runId&gt;/&lt;name&gt;</code> (<code ngNonBindable>filesDir</code> default <code ngNonBindable>&lt;dataDir&gt;/reports/files</code>) and are deleted with the run after <code ngNonBindable>runRetentionDays</code>.</li>
+    <li>Links are <strong>absolute</strong>: the <code ngNonBindable>publicBaseUrl</code> option when set, else the origin of the request that made them (read like the server's other absolute URLs; <code ngNonBindable>X-Forwarded-*</code> headers only count behind a trusted proxy). A scheduled delivery has no request, so it needs <code ngNonBindable>publicBaseUrl</code> to put links in messages.</li>
+</ul>
+<p>Treat a link like a password: anyone who has it can download the file until it expires. Create links with a short expiry, and set <code ngNonBindable>linkSecret</code> explicitly if you ever need to invalidate all links (change it).</p>
+<h2 id="csv-and-spreadsheet-formula-protection">CSV and spreadsheet formula protection</h2>
+<p>A report can contain text that someone else wrote (a name, a comment). A cell that a spreadsheet would read as a formula is a way to attack the person who opens the file. So:</p>
+<ul>
+    <li><strong>CSV</strong>: a cell whose column type is not <code ngNonBindable>number</code>, <code ngNonBindable>integer</code> or <code ngNonBindable>boolean</code> and whose text starts with <code ngNonBindable>=</code>, <code ngNonBindable>+</code>, <code ngNonBindable>-</code>, <code ngNonBindable>&#64;</code>, a tab or a carriage return is written with a leading <code ngNonBindable>'</code>. Numbers and booleans are written as they are.</li>
+    <li><strong>XLSX</strong>: such text is written as a <strong>string cell</strong>, never as a formula. No cell is ever created from text as a formula.</li>
+</ul>
+<h2 id="xlsx-details">XLSX details</h2>
+<p>Install <code ngNonBindable>reports-xlsx</code> (Node: <a href="https://github.com/exceljs/exceljs" target="_blank" rel="noopener">exceljs</a>, Python: openpyxl, .NET: ClosedXML). It adds the <code ngNonBindable>xlsx</code> format; there is nothing to configure.</p>
+<ul>
+    <li>numbers are numbers, dates are dates, everything else is a string; integers above 2^53 that arrive as text stay text;</li>
+    <li><code ngNonBindable>percent</code> cells keep the report's value (25 for 25 %) with the format <code ngNonBindable>#,##0.0"%"</code>; a stat's change is a fraction shown as <code ngNonBindable>0.0%</code>;</li>
+    <li>datetimes are the run's time zone wall-clock time; durations are a fraction of a day with <code ngNonBindable>[h]:mm:ss</code>.</li>
+</ul>
+<h2 id="pdf-and-png-chromium">PDF and PNG: Chromium</h2>
+<p><code ngNonBindable>reports-pdf</code> drives a headless <strong>Chromium</strong>; the package does <strong>not</strong> download one. Install a browser once, on the machine (or in the image) that runs the server. Without a browser (or with a wrong <code ngNonBindable>chromiumPath</code>), a PDF or PNG export answers 400 <code ngNonBindable>format_unavailable</code> with a message that says how to install one; the rest of the server is not affected.</p>
+<p>Settings (the plugin's page in the Console; read on every export):</p>
+<table>
+    <thead>
+        <tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>chromiumPath</code></td><td><code ngNonBindable>""</code></td><td>The Chromium or Chrome executable; empty: Playwright's managed Chromium</td></tr>
+        <tr><td><code ngNonBindable>pageSize</code></td><td><code ngNonBindable>A4</code></td><td><code ngNonBindable>A4</code>, <code ngNonBindable>Letter</code>, <code ngNonBindable>A3</code> or <code ngNonBindable>Legal</code></td></tr>
+        <tr><td><code ngNonBindable>landscape</code></td><td><code ngNonBindable>false</code></td><td>Landscape instead of portrait</td></tr>
+        <tr><td><code ngNonBindable>maxConcurrent</code></td><td><code ngNonBindable>2</code></td><td>Pages rendered at once (1 to 8); other exports wait for a free slot</td></tr>
+    </tbody>
+</table>
+<div class="code-block">
+    <span class="code-label">bash Node</span>
+    <pre ngNonBindable><code># Playwright's managed Chromium, in the cache of the user that runs the server
+npx playwright-core install chromium
+# Docker / a slim Linux image: also the system libraries Chromium needs
+npx playwright-core install --with-deps chromium
+# or the distribution's package, then set chromiumPath to /usr/bin/chromium
+apt-get install -y chromium</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">bash Python</span>
+    <pre ngNonBindable><code>pip install qodalis-cli-server-plugin-reports-pdf
+playwright install chromium             # add --with-deps in a slim Docker image</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">bash .NET</span>
+    <pre ngNonBindable><code># Microsoft.Playwright ships a script that needs PowerShell (pwsh); it is copied next to your build output
+dotnet build
+pwsh bin/Debug/net10.0/playwright.ps1 install chromium
+pwsh bin/Release/net10.0/playwright.ps1 install --with-deps chromium   # Docker / slim Linux
+# without pwsh: npx playwright-core install chromium, or point chromiumPath at a Chromium you have</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">dockerfile Docker (Node server)</span>
+    <pre ngNonBindable><code>FROM node:22-slim
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev \
+ &amp;&amp; npx playwright-core install --with-deps chromium \
+ &amp;&amp; rm -rf /var/lib/apt/lists/*
+COPY . .
+CMD ["node", "server.js"]</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">dockerfile Docker (use the distribution's Chromium)</span>
+    <pre ngNonBindable><code>FROM node:22-slim
+RUN apt-get update &amp;&amp; apt-get install -y --no-install-recommends chromium fonts-liberation \
+ &amp;&amp; rm -rf /var/lib/apt/lists/*
+# then set the plugin's chromiumPath setting to /usr/bin/chromium</code></pre>
+</div>
+<p>How it runs: <strong>one browser per process</strong>, launched with the first export and reused (relaunched if it crashes), closed on shutdown. Each export opens a page in a fresh context with <strong>JavaScript disabled and every network request blocked</strong> (the report HTML is self-contained), prints or screenshots it, and closes it. At most <code ngNonBindable>maxConcurrent</code> pages are open at once, so on a small server (a 512 MB container) set <code ngNonBindable>maxConcurrent</code> to 1. Fonts: a slim image needs a font package (such as <code ngNonBindable>fonts-liberation</code>) or text renders with fallbacks.</p>
+<h2 id="adding-a-format">Adding a format</h2>
+<p>A format is an exporter: an object with <code ngNonBindable>format</code>, <code ngNonBindable>title</code>, <code ngNonBindable>contentType</code>, <code ngNonBindable>extension</code> and an <code ngNonBindable>export(run, definition, options)</code> that returns the bytes. Register it with <code ngNonBindable>addExporter</code> (<code ngNonBindable>add_exporter</code>, <code ngNonBindable>AddExporter</code>, or an <code ngNonBindable>IReportExporter</code> in DI on .NET) and it appears in <code ngNonBindable>/capabilities</code>, the Console's export menu and <code ngNonBindable>reports export</code>:</p>
+<div class="code-block">
+    <span class="code-label">ts Node</span>
+    <pre ngNonBindable><code>builder.addExporter(&#123;
+    format: 'txt',
+    title: 'Plain text',
+    contentType: 'text/plain; charset=utf-8',
+    extension: 'txt',
+    export: (run) =&gt; Buffer.from(Object.values(run.stats).map((s) =&gt; String(s.value)).join('\n')),
+&#125;);</code></pre>
+</div>

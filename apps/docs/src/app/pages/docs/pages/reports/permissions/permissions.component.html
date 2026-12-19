@@ -1,0 +1,60 @@
+<h1>Permissions and security</h1>
+<h2 id="the-five-permissions">The five permissions</h2>
+<p>The plugin adds five permissions to the server's permission catalog (grant them to groups in the users plugin or the Console's Users page). A server without sign-in treats every caller as trusted code that may do everything.</p>
+<table>
+    <thead>
+        <tr><th>Permission</th><th>Allows</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>reports:read</code></td><td>The Reports page and the read API: list, open a report and its definition (<code ngNonBindable>/&#123;id&#125;</code>, <code ngNonBindable>/&#123;id&#125;/definition</code>), the run history, favorites. Not running anything</td></tr>
+        <tr><td><code ngNonBindable>reports:run</code></td><td>Run a report, export it, and make a signed download link</td></tr>
+        <tr><td><code ngNonBindable>reports:write</code></td><td>Create, edit, duplicate, import and delete reports made in the Console; preview, compile, and list providers, sources and schemas for the builder</td></tr>
+        <tr><td><code ngNonBindable>reports:schedule</code></td><td>Create, change, enable, disable, delete and run schedules</td></tr>
+        <tr><td><code ngNonBindable>reports:admin</code></td><td>The plugin's settings, deleting any run, and **writing reports on <code ngNonBindable>code</code> data sources** (handlers)</td></tr>
+    </tbody>
+</table>
+<p>On top of these, a report can set a **<code ngNonBindable>requiredPermission</code>** (for example <code ngNonBindable>billing.view</code>): the person also needs that permission to open or run this one report. A user without it does not see it in the list. The builder offers the server's permission catalog as a list (grouped, with label and name); a name outside the catalog is only accepted through the terminal flag <code ngNonBindable>--required-permission</code>.</p>
+<h2 id="who-can-see-what-running-is-not-querying">Who can see what: running is not querying</h2>
+<p>A run reads its sources with <strong>the plugin's own access</strong>, not the viewer's. So a person with <code ngNonBindable>reports:run</code> sees what the report shows without having any right to query the source behind it: that is the point of a report (an owner shares "Revenue by month" without giving anyone the database). The consequence is that <strong>writing</strong> reports is restricted:</p>
+<ul>
+    <li>Saving, previewing, compiling, importing or duplicating a report that uses a source needs the <strong>provider's right to use that source</strong>. For <code ngNonBindable>data-explorer</code> it is the data explorer's own right to query the source (the same check the data explorer API makes for that person); otherwise 403 <code ngNonBindable>source_forbidden</code>. For <code ngNonBindable>code</code> it is <code ngNonBindable>reports:admin</code>.</li>
+    <li>The check comes <strong>before</strong> anything else (before <code ngNonBindable>id_taken</code>), so someone without the right cannot probe which ids exist.</li>
+    <li>A saved report keeps working for people who run it even if its author later loses access.</li>
+</ul>
+<p>Plan your roles so that <code ngNonBindable>reports:write</code> goes to people you trust with the data of every source they can query, and <code ngNonBindable>reports:run</code> / <code ngNonBindable>reports:read</code> to the people who only look.</p>
+<table>
+    <thead>
+        <tr><th>Role</th><th>Permissions</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Viewer</td><td><code ngNonBindable>reports:read</code>, <code ngNonBindable>reports:run</code></td></tr>
+        <tr><td>Analyst</td><td>viewer + <code ngNonBindable>reports:write</code> (and query rights on the sources they use)</td></tr>
+        <tr><td>Owner</td><td>analyst + <code ngNonBindable>reports:schedule</code></td></tr>
+        <tr><td>Admin</td><td>everything incl. <code ngNonBindable>reports:admin</code></td></tr>
+    </tbody>
+</table>
+<h2 id="links">Links</h2>
+<p>A <strong>signed link</strong> serves one stored file to anyone who has it, without signing in (see <a routerLink="/docs/reports/exports" fragment="signed-links">exports</a>). It is signed with HMAC-SHA256 using the <code ngNonBindable>linkSecret</code> setting, checked in constant time, carries its own expiry (default 24 hours, at most <code ngNonBindable>runRetentionDays x 24</code>), and works for one run's file only; it cannot be used to run or list anything. To revoke every link, change <code ngNonBindable>linkSecret</code>.</p>
+<h2 id="files-and-formulas">Files and formulas</h2>
+<ul>
+    <li>A <strong>CSV</strong> cell whose column is not numeric or boolean and whose text begins with <code ngNonBindable>=</code>, <code ngNonBindable>+</code>, <code ngNonBindable>-</code>, <code ngNonBindable>&#64;</code>, a tab or a carriage return is written with a leading <code ngNonBindable>'</code>; an <strong>XLSX</strong> writes such text as a string cell, never a formula. A report with user-written text is therefore safe to open in a spreadsheet.</li>
+    <li>The <strong>HTML</strong> export is a single file with no external URL, markdown links shown as <code ngNonBindable>text (url)</code> (no anchors), and <strong>PDF and PNG</strong> are made with JavaScript disabled and every network request blocked.</li>
+    <li>Definitions are visible to everyone who can read reports: put no secrets in a query or in a provider's <code ngNonBindable>options</code>.</li>
+    <li>A <strong>text block</strong> template runs no code (only variables, <code ngNonBindable>if</code>, <code ngNonBindable>each</code> and four filters).</li>
+    <li>A <strong>visual builder</strong> model never turns free text into SQL: identifiers must exist in the source's schema and are quoted for the dialect, and every value is a bound parameter. A <strong>query</strong> dataset is run read-only (the data explorer's read-only check plus the source's read-only transaction where the driver has one) with parameters bound by name.</li>
+</ul>
+<h2 id="audit">Audit</h2>
+<p>Every change and export is written to the audit log (when the audit plugin is present): <code ngNonBindable>reports.report.create</code>, <code ngNonBindable>update</code>, <code ngNonBindable>delete</code>, <code ngNonBindable>import</code>, <code ngNonBindable>duplicate</code>; <code ngNonBindable>reports.export</code> (format and run id); <code ngNonBindable>reports.schedule.create</code>, <code ngNonBindable>update</code>, <code ngNonBindable>delete</code>, <code ngNonBindable>run</code>; and <code ngNonBindable>reports.link.create</code>. Queries a report makes through the data explorer are audited with the origin <code ngNonBindable>reports</code>.</p>
+<h2 id="limits-that-protect-the-server">Limits that protect the server</h2>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>Default</th><th></th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>maxRows</code></td><td>50,000</td><td>rows per dataset; more and the dataset is <code ngNonBindable>truncated</code></td></tr>
+        <tr><td><code ngNonBindable>timeoutSeconds</code></td><td>60</td><td>per run (every dataset shares it); an expired run answers <code ngNonBindable>timeout</code></td></tr>
+        <tr><td><code ngNonBindable>runRetentionDays</code></td><td>30</td><td>stored runs and files are deleted after this many days</td></tr>
+        <tr><td>datasets in parallel</td><td>4</td><td>per run</td></tr>
+        <tr><td>PDF/PNG pages in parallel</td><td><code ngNonBindable>maxConcurrent</code> (2)</td><td>others wait</td></tr>
+    </tbody>
+</table>

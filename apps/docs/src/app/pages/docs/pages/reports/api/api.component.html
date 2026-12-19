@@ -1,0 +1,184 @@
+<h1>API reference</h1>
+<p>The admin API is at **<code ngNonBindable>/api/v1/qcli/reports</code>** on every server, with the same routes, bodies and errors. It uses the server's sign-in (a session, or an API token <code ngNonBindable>qcli_pat_...</code> for scripts and CI) and the permissions below. Bodies are JSON (up to 4 MB). Lists are paged with <code ngNonBindable>page</code> (1-based) and <code ngNonBindable>size</code> (default 25, max 100) and answer <code ngNonBindable>&#123; "items": [...], "total": n &#125;</code>.</p>
+<table>
+    <thead>
+        <tr><th>Method</th><th>Path</th><th>Permission</th><th>Answers</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>GET</td><td><code ngNonBindable>/</code></td><td><code ngNonBindable>reports:read</code></td><td>a page of report summaries</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/categories</code></td><td><code ngNonBindable>reports:read</code></td><td>the categories</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;</code></td><td><code ngNonBindable>reports:read</code></td><td>the definition</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/definition</code></td><td><code ngNonBindable>reports:read</code></td><td>the definition as a JSON download</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/</code></td><td><code ngNonBindable>reports:write</code></td><td>201, the saved report</td></tr>
+        <tr><td>PUT</td><td><code ngNonBindable>/&#123;id&#125;</code></td><td><code ngNonBindable>reports:write</code></td><td>the saved report</td></tr>
+        <tr><td>DELETE</td><td><code ngNonBindable>/&#123;id&#125;</code></td><td><code ngNonBindable>reports:write</code></td><td>204</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/duplicate</code></td><td><code ngNonBindable>reports:write</code></td><td>201, a new UI report</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/import</code></td><td><code ngNonBindable>reports:write</code></td><td>201, the imported report</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/preview</code></td><td><code ngNonBindable>reports:write</code></td><td>a run, not stored</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/compile</code></td><td><code ngNonBindable>reports:write</code></td><td>the compiled query</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/providers</code></td><td><code ngNonBindable>reports:write</code></td><td>the providers</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/sources</code></td><td><code ngNonBindable>reports:write</code></td><td>the sources</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/sources/&#123;provider&#125;/&#123;source&#125;/schema</code></td><td><code ngNonBindable>reports:write</code></td><td>tables and columns</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/run</code></td><td><code ngNonBindable>reports:run</code></td><td>a run</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/export</code></td><td><code ngNonBindable>reports:run</code></td><td>a file</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/runs</code></td><td><code ngNonBindable>reports:read</code></td><td>a page of runs</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/runs/&#123;runId&#125;</code></td><td><code ngNonBindable>reports:read</code></td><td>a stored run</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/runs/&#123;runId&#125;/export</code></td><td><code ngNonBindable>reports:run</code></td><td>a file</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/runs/&#123;runId&#125;/link</code></td><td><code ngNonBindable>reports:run</code></td><td>201, a signed link</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/schedules</code></td><td><code ngNonBindable>reports:schedule</code></td><td>the schedules</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/schedules</code></td><td><code ngNonBindable>reports:schedule</code></td><td>201, the schedule</td></tr>
+        <tr><td>PUT, DELETE</td><td><code ngNonBindable>/&#123;id&#125;/schedules/&#123;sid&#125;</code></td><td><code ngNonBindable>reports:schedule</code></td><td>the schedule, 204</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/schedules/&#123;sid&#125;/run-now</code></td><td><code ngNonBindable>reports:schedule</code></td><td>the run</td></tr>
+        <tr><td>PUT, DELETE</td><td><code ngNonBindable>/&#123;id&#125;/favorite</code></td><td><code ngNonBindable>reports:read</code></td><td>204</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/api/qcli/reports/files/&#123;token&#125;</code></td><td>none</td><td>a stored file (signed link)</td></tr>
+    </tbody>
+</table>
+<p>Every route also needs the report's <code ngNonBindable>requiredPermission</code> when it has one. Each audit event is listed on the <a routerLink="/docs/reports/permissions" fragment="audit">permissions page</a>.</p>
+<h2 id="listing">Listing</h2>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>curl -H "Authorization: Bearer $TOKEN" "https://server/api/v1/qcli/reports?q=sales&amp;category=Sales&amp;origin=ui&amp;favorite=true&amp;page=1&amp;size=25"</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123;
+  "items": [
+    &#123; "id": "sales", "title": "Sales overview", "category": "Sales", "icon": "💶", "origin": "ui", "version": 3,
+      "favorite": true, "parameters": 1, "datasets": 3, "blocks": 6, "updatedAt": "2026-12-19T08:12:44.000Z" &#125;
+  ],
+  "total": 1
+&#125;</code></pre>
+</div>
+<p><code ngNonBindable>q</code> searches id, title and description; <code ngNonBindable>origin</code> is <code ngNonBindable>code</code> or <code ngNonBindable>ui</code>. Reports whose <code ngNonBindable>requiredPermission</code> the caller lacks are left out.</p>
+<h2 id="create-update-delete">Create, update, delete</h2>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  https://server/api/v1/qcli/reports -d '&#123;
+    "id": "plans", "title": "Plans",
+    "parameters": [],
+    "datasets": [&#123; "id": "plans", "source": &#123; "provider": "data-explorer", "source": "main",
+                   "query": "SELECT plan, COUNT(*) AS n FROM accounts GROUP BY plan" &#125; &#125;],
+    "blocks": [&#123; "id": "by", "type": "chart", "dataset": "plans",
+                 "chart": &#123; "kind": "donut", "x": "plan", "series": [&#123; "column": "n" &#125;] &#125; &#125;]
+  &#125;'</code></pre>
+</div>
+<p>The answer (201) is the definition with <code ngNonBindable>origin: "ui"</code>, <code ngNonBindable>version: 1</code>, <code ngNonBindable>createdAt</code>, <code ngNonBindable>updatedAt</code> and <code ngNonBindable>updatedBy</code>. To update, <code ngNonBindable>PUT /&#123;id&#125;</code> with the full definition **and the <code ngNonBindable>version</code> you read<strong>: a stale version is </strong>409 <code ngNonBindable>stale_version</code><strong>. A code report cannot be changed or deleted (</strong>409 <code ngNonBindable>code_report</code><strong>), and a UI report cannot take the id of a code report (</strong>409 <code ngNonBindable>id_taken</code>**). <code ngNonBindable>POST /&#123;id&#125;/duplicate</code> takes <code ngNonBindable>&#123; "id"?: "...", "title"?: "..." &#125;</code> and copies a code or UI report into a new UI report. <code ngNonBindable>POST /import</code> takes <code ngNonBindable>&#123; "definition": &#123;...&#125;, "overwrite": false &#125;</code> (without <code ngNonBindable>overwrite</code>, an id that exists is refused).</p>
+<p>A definition error is 400 with the path of the field:</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "error": "datasets[0].source.source: unknown data source \"mian\"", "code": "unknown_source", "path": "datasets[0].source.source" &#125;</code></pre>
+</div>
+<h2 id="run">Run</h2>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  https://server/api/v1/qcli/reports/sales/run \
+  -d '&#123; "params": &#123; "range": "last-30-days" &#125;, "timeZone": "Europe/Chisinau" &#125;'</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123;
+  "id": "&lt;run id&gt;", "reportId": "sales", "reportVersion": 3, "reportTitle": "Sales overview",
+  "params": &#123; "range": &#123; "from": "2026-11-20T22:00:00.000Z", "to": "2026-12-20T22:00:00.000Z" &#125; &#125;,
+  "timeZone": "Europe/Chisinau", "status": "completed",
+  "startedAt": "2026-12-19T09:00:03.120Z", "duration": 412, "user": "ana", "trigger": "api",
+  "datasets": &#123;
+    "totals": &#123; "columns": [&#123; "key": "revenue", "type": "number", "format": "currency", "currency": "USD" &#125;],
+                "rows": [[48210.5]], "rowCount": 1, "truncated": false &#125;,
+    "daily":  &#123; "columns": [ ... ], "rows": [ ... ], "rowCount": 30, "truncated": false &#125;
+  &#125;,
+  "charts": &#123; "weekly": &#123; "kind": "bar", "xType": "date", "categories": ["2026-11-16T00:00:00.000Z"], "series": [&#123; "key": "revenue", "label": "Revenue", "values": [11204.2] &#125;] &#125; &#125;,
+  "stats":  &#123; "revenue": &#123; "value": 48210.5, "previous": 43100, "change": 0.1186, "sparkline": [1200, 1500] &#125; &#125;,
+  "texts":  &#123; "note": "30 days with sales. Run 2026-12-19 (Europe/Chisinau)." &#125;,
+  "files":  []
+&#125;</code></pre>
+</div>
+<p>A dataset that fails has <code ngNonBindable>error: &#123; "code": "...", "message": "..." &#125;</code> and the run is <code ngNonBindable>partial</code> (or <code ngNonBindable>failed</code> when all do). <code ngNonBindable>status</code> of the HTTP call is 200 either way: look at <code ngNonBindable>status</code> in the body. Errors in the request are 400 <code ngNonBindable>invalid_parameter</code> (with <code ngNonBindable>parameter</code>). A run that exceeds <code ngNonBindable>timeoutSeconds</code> is <code ngNonBindable>timeout</code>.</p>
+<p><code ngNonBindable>GET /&#123;id&#125;/runs</code> lists stored runs (without datasets, charts and texts, with <code ngNonBindable>stats</code>); <code ngNonBindable>GET /&#123;id&#125;/runs/&#123;runId&#125;</code> reopens one. When its rows were not kept the answer has <code ngNonBindable>rows: []</code> and <code ngNonBindable>rowsKept: false</code>.</p>
+<h2 id="export-and-links">Export and links</h2>
+<p><code ngNonBindable>GET /&#123;id&#125;/export?format=csv&amp;params=&lt;json&gt;&amp;timeZone=&amp;dataset=&amp;block=&amp;separator=</code> answers the file; see <a routerLink="/docs/reports/exports">exports</a> for every option. <code ngNonBindable>POST /&#123;id&#125;/runs/&#123;runId&#125;/link</code> takes <code ngNonBindable>&#123; "format": "pdf", "expiresInHours": 24 &#125;</code> and answers 201:</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "url": "https://server/api/qcli/reports/files/eyJ...", "token": "eyJ...", "expiresAt": "2026-12-20T09:00:00.000Z", "name": "sales-2026-12-19-1100.pdf" &#125;</code></pre>
+</div>
+<h2 id="providers-sources-schema-and-compile">Providers, sources, schema and compile</h2>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>curl -H "Authorization: Bearer $TOKEN" https://server/api/v1/qcli/reports/providers
+# [&#123; "id": "data-explorer", "title": "Data explorer" &#125;, &#123; "id": "code", "title": "Code" &#125;]
+
+curl -H "Authorization: Bearer $TOKEN" "https://server/api/v1/qcli/reports/sources?provider=data-explorer"</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">json</span>
+<pre ngNonBindable><code>[ &#123; "provider": "data-explorer", "id": "main", "title": "main", "language": "sql", "dialect": "postgres",
+    "capabilities": &#123; "query": true, "builder": true, "schema": true, "parameters": true &#125; &#125; ]</code></pre>
+</div>
+<p><code ngNonBindable>GET /sources/&#123;provider&#125;/&#123;source&#125;/schema</code> answers <code ngNonBindable>&#123; "tables": [&#123; "schema": "public", "name": "orders", "columns": [&#123; "name": "id", "type": "integer" &#125;] &#125;] &#125;</code> (400 <code ngNonBindable>schema_unsupported</code> for a source without one). Only the providers and sources the caller may use are listed.</p>
+<p><code ngNonBindable>POST /compile</code> turns a builder model into a query (what <em>Show SQL</em> shows):</p>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  https://server/api/v1/qcli/reports/compile -d '&#123;
+    "provider": "data-explorer", "source": "main",
+    "model": &#123; "from": &#123; "table": "orders" &#125;,
+               "columns": [&#123; "column": "created_at", "bucket": "day", "as": "day" &#125;, &#123; "column": "*", "aggregate": "count" &#125;],
+               "where": [&#123; "column": "status", "op": "=", "value": "paid" &#125;] &#125; &#125;'</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "query": "SELECT date_trunc('day', \"created_at\") AS \"day\", COUNT(*) AS \"count\" FROM \"orders\" WHERE \"status\" = &#64;p0 GROUP BY date_trunc('day', \"created_at\")",
+  "language": "sql", "parameters": &#123; "p0": "paid" &#125; &#125;</code></pre>
+</div>
+<p>(The exact text depends on the source's dialect.) <code ngNonBindable>POST /preview</code> takes <code ngNonBindable>&#123; "definition": &#123;...&#125;, "params": &#123;...&#125;, "timeZone": "UTC", "maxRows": 200 &#125;</code> (<code ngNonBindable>maxRows</code> up to 200) and answers a run that is not stored: this is how the builder previews.</p>
+<h2 id="schedules">Schedules</h2>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  https://server/api/v1/qcli/reports/sales/schedules -d '&#123;
+    "name": "Weekly sales", "cron": "0 8 * * 1", "timeZone": "Europe/Chisinau",
+    "params": &#123; "range": "last-7-days" &#125;, "formats": ["pdf"],
+    "delivery": &#123; "kind": "messaging", "channel": "email", "to": ["ceo&#64;example.com"], "attach": true &#125; &#125;'</code></pre>
+</div>
+<p>The schedule comes back with <code ngNonBindable>id</code>, <code ngNonBindable>enabled</code>, <code ngNonBindable>lastRunAt</code>, <code ngNonBindable>lastRunId</code>, <code ngNonBindable>lastStatus</code>, <code ngNonBindable>createdAt</code>, <code ngNonBindable>updatedAt</code>. <code ngNonBindable>PUT</code> replaces the fields you send; <code ngNonBindable>POST .../run-now</code> answers the run. See <a routerLink="/docs/reports/schedules">schedules</a>.</p>
+<h2 id="capabilities">Capabilities</h2>
+<p><code ngNonBindable>GET /api/v1/qcli/capabilities</code> has a <code ngNonBindable>reports</code> block that the Console and clients use to decide what to show:</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "reports": &#123; "formats": [&#123; "format": "csv", "title": "CSV", "contentType": "text/csv" &#125;], "schedules": true, "delivery": ["hook", "messaging"], "builder": true, "attachments": true &#125; &#125;</code></pre>
+</div>
+<p><code ngNonBindable>schedules</code> is false without the jobs plugin, <code ngNonBindable>builder</code> is true when the data explorer has a source, and <code ngNonBindable>attachments</code> when the messaging plugin has a provider that sends attachments.</p>
+<h2 id="errors">Errors</h2>
+<p>An error answers <code ngNonBindable>&#123; "error": "&lt;message&gt;", "code": "&lt;code&gt;", ...extra &#125;</code> with the status below.</p>
+<table>
+    <thead>
+        <tr><th>Code</th><th>Status</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>not_found</code></td><td>404</td><td>report, run, schedule or file does not exist (or a stored run has no rows to export)</td></tr>
+        <tr><td><code ngNonBindable>invalid_definition</code></td><td>400</td><td>the definition is wrong; <code ngNonBindable>path</code> names the field</td></tr>
+        <tr><td><code ngNonBindable>invalid_parameter</code></td><td>400</td><td>a parameter value is wrong; <code ngNonBindable>parameter</code> names it</td></tr>
+        <tr><td><code ngNonBindable>unknown_column</code></td><td>400</td><td>a builder model names a table or column the source's schema does not have; <code ngNonBindable>column</code></td></tr>
+        <tr><td><code ngNonBindable>unknown_source</code></td><td>400</td><td>an unknown provider or source (at run time it fails only that dataset)</td></tr>
+        <tr><td><code ngNonBindable>builder_unsupported</code></td><td>400</td><td>the provider or source cannot compile a visual model</td></tr>
+        <tr><td><code ngNonBindable>query_unsupported</code></td><td>400</td><td>the provider or source takes no free query</td></tr>
+        <tr><td><code ngNonBindable>schema_unsupported</code></td><td>400</td><td>the source has no schema</td></tr>
+        <tr><td><code ngNonBindable>parameters_unsupported</code></td><td>400</td><td>the source cannot bind parameters</td></tr>
+        <tr><td><code ngNonBindable>missing_parameter</code></td><td>400</td><td>a query uses a <code ngNonBindable>&#64;name</code> that has no value</td></tr>
+        <tr><td><code ngNonBindable>read_only</code></td><td>400</td><td>the query writes; reports are read-only</td></tr>
+        <tr><td><code ngNonBindable>source_forbidden</code></td><td>403</td><td>no right to use this source for writing a report</td></tr>
+        <tr><td><code ngNonBindable>forbidden</code></td><td>403</td><td>missing a permission, or the report's <code ngNonBindable>requiredPermission</code></td></tr>
+        <tr><td><code ngNonBindable>stale_version</code></td><td>409</td><td>the report changed since you read it</td></tr>
+        <tr><td><code ngNonBindable>code_report</code></td><td>409</td><td>a report from code cannot be edited or deleted</td></tr>
+        <tr><td><code ngNonBindable>id_taken</code></td><td>409</td><td>the id belongs to another report</td></tr>
+        <tr><td><code ngNonBindable>jobs_unavailable</code></td><td>409</td><td>schedules need the jobs plugin</td></tr>
+        <tr><td><code ngNonBindable>link_expired</code></td><td>410</td><td>a signed link has expired</td></tr>
+        <tr><td><code ngNonBindable>rate_limited</code></td><td>429</td><td>the data explorer's rate limit</td></tr>
+        <tr><td><code ngNonBindable>format_unavailable</code></td><td>400</td><td>the export format is not installed, or Chromium is missing (the message says how to install it)</td></tr>
+        <tr><td><code ngNonBindable>timeout</code></td><td>504</td><td>the run took longer than <code ngNonBindable>timeoutSeconds</code></td></tr>
+        <tr><td><code ngNonBindable>dataset_failed</code></td><td>500</td><td>a dataset failed without a code of its own</td></tr>
+        <tr><td><code ngNonBindable>run_failed</code>, <code ngNonBindable>delivery_failed</code></td><td>500, 502</td><td>a scheduled or run-now run, or its delivery, failed</td></tr>
+    </tbody>
+</table>
+<p>The three servers implement the same routes, codes and bodies; the shared test vectors (<code ngNonBindable>2026-12-19-reports-vectors.json</code>) pin chart data, parameter presets, the builder's SQL per dialect and CSV bytes.</p>

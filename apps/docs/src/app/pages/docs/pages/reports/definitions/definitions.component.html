@@ -1,0 +1,265 @@
+<h1>Report definitions</h1>
+<p>One model for code and for the Console. A definition is JSON (a dict in Python, a <code ngNonBindable>ReportDefinition</code> in .NET with the same property names in PascalCase). The server validates it on save, import and preview: an error names the <code ngNonBindable>path</code> of the field to fix (<code ngNonBindable>datasets[1].source.source: ...</code>).</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123;
+  "id": "sales",
+  "title": "Sales",
+  "description": "Revenue and orders",
+  "category": "Sales",
+  "icon": "💶",
+  "requiredPermission": "billing.view",
+  "parameters": [ ],
+  "datasets": [ ],
+  "blocks": [ ]
+&#125;</code></pre>
+</div>
+<table>
+    <thead>
+        <tr><th>Field</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>id</code></td><td><code ngNonBindable>^[a-z0-9][a-z0-9._-]&#123;0,63&#125;$</code>. Reports from code may be namespaced (<code ngNonBindable>ratebell.users</code>). Not one of the reserved names <code ngNonBindable>categories</code>, <code ngNonBindable>preview</code>, <code ngNonBindable>compile</code>, <code ngNonBindable>sources</code>, <code ngNonBindable>providers</code>, <code ngNonBindable>import</code>, <code ngNonBindable>files</code> (they are API paths).</td></tr>
+        <tr><td><code ngNonBindable>title</code>, <code ngNonBindable>description</code>, <code ngNonBindable>category</code>, <code ngNonBindable>icon</code></td><td>Shown in the list; <code ngNonBindable>category</code> groups and filters.</td></tr>
+        <tr><td><code ngNonBindable>requiredPermission</code></td><td>A permission a user needs <strong>on top of</strong> <code ngNonBindable>reports:read</code> / <code ngNonBindable>reports:run</code>. See <a routerLink="/docs/reports/permissions">permissions</a>.</td></tr>
+        <tr><td><code ngNonBindable>origin</code></td><td><code ngNonBindable>code</code> or <code ngNonBindable>ui</code>, set by the server. A code report cannot be edited or deleted in the Console, only duplicated into a <code ngNonBindable>ui</code> report.</td></tr>
+        <tr><td><code ngNonBindable>version</code></td><td>A counter for UI reports: a save carries the version it read, and a stale one is refused with 409 <code ngNonBindable>stale_version</code>. A definition without <code ngNonBindable>origin</code> and <code ngNonBindable>version</code> gets <code ngNonBindable>ui</code> and <code ngNonBindable>1</code>.</td></tr>
+    </tbody>
+</table>
+<h2 id="parameters">Parameters</h2>
+<p>What the viewer chooses. Every parameter has a <code ngNonBindable>key</code> (<code ngNonBindable>^[a-zA-Z][a-zA-Z0-9_]&#123;0,63&#125;$</code>), a <code ngNonBindable>label</code>, an optional <code ngNonBindable>description</code>, <code ngNonBindable>required</code> and <code ngNonBindable>default</code>.</p>
+<table>
+    <thead>
+        <tr><th><code ngNonBindable>type</code></th><th>Value</th><th>Notes</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>string</code></td><td>text</td><td><code ngNonBindable>min</code> / <code ngNonBindable>max</code> are the minimum and maximum <strong>length</strong></td></tr>
+        <tr><td><code ngNonBindable>number</code>, <code ngNonBindable>integer</code></td><td>a number</td><td><code ngNonBindable>min</code> / <code ngNonBindable>max</code> bounds</td></tr>
+        <tr><td><code ngNonBindable>boolean</code></td><td>true or false</td><td></td></tr>
+        <tr><td><code ngNonBindable>date</code>, <code ngNonBindable>datetime</code></td><td>an ISO date or instant</td><td>a date-only value means the start of that day</td></tr>
+        <tr><td><code ngNonBindable>dateRange</code></td><td><code ngNonBindable>&#123; from, to &#125;</code></td><td>a preset, an object, or text (below)</td></tr>
+        <tr><td><code ngNonBindable>enum</code></td><td>one of <code ngNonBindable>options</code></td><td></td></tr>
+        <tr><td><code ngNonBindable>multiEnum</code></td><td>several of <code ngNonBindable>options</code></td><td>a JSON array or comma-separated text</td></tr>
+    </tbody>
+</table>
+<p><code ngNonBindable>options</code> for <code ngNonBindable>enum</code> and <code ngNonBindable>multiEnum</code> are either a static list or a list read from a dataset of the same report (run first, without parameters; its values are not checked for membership):</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "key": "status", "label": "Status", "type": "enum", "default": "paid",
+  "options": [&#123; "value": "paid", "label": "Paid" &#125;, &#123; "value": "pending", "label": "Pending" &#125;] &#125;
+
+&#123; "key": "country", "label": "Country", "type": "multiEnum",
+  "options": &#123; "dataset": "countries", "value": "code", "label": "name" &#125; &#125;</code></pre>
+</div>
+<p>An optional parameter with no value is <code ngNonBindable>null</code>. A wrong value answers 400 <code ngNonBindable>invalid_parameter</code> with the <code ngNonBindable>parameter</code>.</p>
+<h3 id="date-ranges">Date ranges</h3>
+<p>A <code ngNonBindable>dateRange</code> is resolved in the <strong>run's time zone</strong> to <code ngNonBindable>&#123; from, to &#125;</code> as ISO instants, <code ngNonBindable>from</code> inclusive and <code ngNonBindable>to</code> <strong>exclusive</strong>. A preset name works as the <code ngNonBindable>default</code> and as a value:</p>
+<p><code ngNonBindable>today</code>, <code ngNonBindable>yesterday</code>, <code ngNonBindable>last-7-days</code>, <code ngNonBindable>last-30-days</code>, <code ngNonBindable>last-90-days</code>, <code ngNonBindable>this-week</code>, <code ngNonBindable>last-week</code>, <code ngNonBindable>this-month</code>, <code ngNonBindable>last-month</code>, <code ngNonBindable>this-quarter</code>, <code ngNonBindable>this-year</code>, <code ngNonBindable>last-year</code></p>
+<p><code ngNonBindable>last-N-days</code> includes today (<code ngNonBindable>from</code> is the start of today minus N-1 days, <code ngNonBindable>to</code> the start of tomorrow). Weeks start on Monday; a quarter starts in January, April, July or October.</p>
+<p>A range is accepted as a preset, as <code ngNonBindable>&#123; "from": "2026-01-01", "to": "2026-02-01" &#125;</code>, as a JSON string, or as the text **<code ngNonBindable>from..to</code>** that people type in the terminal and in share links:</p>
+<div class="code-block">
+    <span class="code-label">Terminal</span>
+    <pre ngNonBindable><code>reports run sales --param range=last-30-days
+reports run sales --param range=2026-01-01..2026-01-31
+reports run sales --param range=2026-01-01T00:00..2026-01-31T12:00</code></pre>
+</div>
+<p>In the text form a date-only <code ngNonBindable>to</code> is the <strong>last day, included</strong> (the range ends at the start of the next day), so <code ngNonBindable>2026-01-01..2026-01-31</code> covers all of January. A <code ngNonBindable>to</code> with a time stays exclusive. <code ngNonBindable>from</code> after <code ngNonBindable>to</code> is <code ngNonBindable>invalid_parameter</code>.</p>
+<h3 id="using-a-parameter-in-a-dataset">Using a parameter in a dataset</h3>
+<p>A parameter <code ngNonBindable>status</code> is bound to a query as <code ngNonBindable>&#64;status</code>. A date range <code ngNonBindable>range</code> is bound as **<code ngNonBindable>&#64;range_from</code><strong> and </strong><code ngNonBindable>&#64;range_to</code>**, because a placeholder cannot hold a dot. In the visual builder and in mappings it is <code ngNonBindable>range.from</code> and <code ngNonBindable>range.to</code>. A dataset's <code ngNonBindable>params</code> maps a query's own names to report parameters when they differ:</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "id": "daily",
+  "source": &#123; "provider": "data-explorer", "source": "main",
+              "query": "SELECT ... WHERE created_at &gt;= &#64;start AND created_at &lt; &#64;end AND country IN (&#64;countries)" &#125;,
+  "params": &#123; "start": "range.from", "end": "range.to", "countries": "country" &#125; &#125;</code></pre>
+</div>
+<p>A <code ngNonBindable>multiEnum</code> bound to <code ngNonBindable>IN (&#64;countries)</code> expands to a list. Only the names a query uses are bound. See <a routerLink="/docs/reports/data-providers">data providers</a> for what each provider gets.</p>
+<h2 id="datasets">Datasets</h2>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123;
+  "id": "daily",
+  "source": &#123; "provider": "data-explorer", "source": "main", "query": "SELECT ..." &#125;,
+  "params": &#123; &#125;,
+  "columns": [ &#123; "key": "day", "type": "date", "label": "Day" &#125; ]
+&#125;</code></pre>
+</div>
+<p><code ngNonBindable>id</code> is <code ngNonBindable>^[a-zA-Z][a-zA-Z0-9_]&#123;0,63&#125;$</code>. <code ngNonBindable>source</code> has the <strong>provider</strong> id, the <strong>source</strong> inside that provider and at most one of:</p>
+<ul>
+    <li><code ngNonBindable>query</code>: a query in the provider's language (SQL for the data explorer);</li>
+    <li><code ngNonBindable>model</code>: the <a href="#visual-builder-model" target="_blank" rel="noopener">visual builder model</a>, compiled by the provider;</li>
+    <li>neither, for sources that need none (a code handler);</li>
+</ul>
+<p>plus <code ngNonBindable>options</code>, free settings that only the provider understands. A dataset result is capped at <code ngNonBindable>maxRows</code> (default 50,000) and marked <code ngNonBindable>truncated</code> beyond that. Datasets run in parallel (at most 4 at once), each with its own error: when some fail the run is <code ngNonBindable>partial</code> and the blocks of the failed datasets show the error. Results and every export follow the <strong>definition order</strong>.</p>
+<h3 id="columns">Columns</h3>
+<p>Columns are optional: when missing or partial they are inferred from the source's column types, else from the first 100 non-null values (number, integer, boolean, ISO date or datetime, else string). Declare them to set labels, formats and types.</p>
+<table>
+    <thead>
+        <tr><th>Field</th><th>Values</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>key</code></td><td>the column name in the result</td></tr>
+        <tr><td><code ngNonBindable>label</code></td><td>shown in tables, the CSV header and charts; default the key</td></tr>
+        <tr><td><code ngNonBindable>type</code></td><td><code ngNonBindable>string</code>, <code ngNonBindable>number</code>, <code ngNonBindable>integer</code>, <code ngNonBindable>boolean</code>, <code ngNonBindable>date</code>, <code ngNonBindable>datetime</code>, <code ngNonBindable>duration</code></td></tr>
+        <tr><td><code ngNonBindable>format</code></td><td><code ngNonBindable>number</code>, <code ngNonBindable>currency</code>, <code ngNonBindable>percent</code>, <code ngNonBindable>date</code>, <code ngNonBindable>datetime</code>, <code ngNonBindable>duration</code>, <code ngNonBindable>badge</code>, <code ngNonBindable>link</code>, <code ngNonBindable>bytes</code></td></tr>
+        <tr><td><code ngNonBindable>decimals</code></td><td>decimals for numbers</td></tr>
+        <tr><td><code ngNonBindable>currency</code> / <code ngNonBindable>currencyColumn</code></td><td>an ISO code, or a column that holds the code per row (a stat uses the first row's)</td></tr>
+        <tr><td><code ngNonBindable>hidden</code></td><td>kept for charts, not shown in tables</td></tr>
+    </tbody>
+</table>
+<p>Formats: <code ngNonBindable>percent</code> values are already percentages (25 means 25 %), <code ngNonBindable>duration</code> is milliseconds, <code ngNonBindable>bytes</code> uses 1024. Values on the wire are ISO strings for dates, numbers for decimals (a bigint above 2^53 is a string) and <code ngNonBindable>null</code> for null.</p>
+<h3 id="visual-builder-model">Visual builder model</h3>
+<p>For people who do not write SQL. <code ngNonBindable>source.model</code> describes the query; the provider compiles it (the data explorer to SQL for a source with a known dialect: <code ngNonBindable>postgres</code>, <code ngNonBindable>mssql</code>, <code ngNonBindable>mysql</code>, <code ngNonBindable>sqlite</code>). Identifiers must exist in the source's schema (else 400 <code ngNonBindable>unknown_column</code>) and are quoted per dialect; values are always bound parameters.</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123;
+  "id": "revenue",
+  "source": &#123;
+    "provider": "data-explorer", "source": "main",
+    "model": &#123;
+      "from": &#123; "table": "orders", "alias": "o" &#125;,
+      "joins": [
+        &#123; "table": "customers", "alias": "c", "type": "inner", "on": [&#123; "left": "o.customer_id", "right": "c.id" &#125;] &#125;
+      ],
+      "columns": [
+        &#123; "column": "o.created_at", "bucket": "week", "as": "week" &#125;,
+        &#123; "column": "c.country", "as": "country" &#125;,
+        &#123; "column": "o.amount", "aggregate": "sum", "as": "revenue" &#125;
+      ],
+      "where": [
+        &#123; "column": "o.created_at", "op": "inRange", "value": &#123; "param": "range" &#125; &#125;,
+        &#123; "column": "o.status", "op": "=", "value": "paid" &#125;
+      ],
+      "orderBy": [&#123; "column": "week" &#125;],
+      "limit": 1000
+    &#125;
+  &#125;
+&#125;</code></pre>
+</div>
+<ul>
+    <li><code ngNonBindable>columns[].aggregate</code>: <code ngNonBindable>count</code>, <code ngNonBindable>countDistinct</code>, <code ngNonBindable>sum</code>, <code ngNonBindable>avg</code>, <code ngNonBindable>min</code>, <code ngNonBindable>max</code>; <code ngNonBindable>"*"</code> only with <code ngNonBindable>count</code> (named <code ngNonBindable>count</code>). <code ngNonBindable>bucket</code>: <code ngNonBindable>hour</code>, <code ngNonBindable>day</code>, <code ngNonBindable>week</code>, <code ngNonBindable>month</code>, <code ngNonBindable>quarter</code>, <code ngNonBindable>year</code> (UTC, weeks start Monday). A column is bucketed <strong>or</strong> aggregated, not both.</li>
+    <li><strong>Group by</strong> is implied: every non-aggregated column when any column is aggregated.</li>
+    <li><code ngNonBindable>where</code> conditions are ANDed. Operators: <code ngNonBindable>=</code>, <code ngNonBindable>!=</code>, <code ngNonBindable>&lt;</code>, <code ngNonBindable>&lt;=</code>, <code ngNonBindable>&gt;</code>, <code ngNonBindable>&gt;=</code>, <code ngNonBindable>in</code>, <code ngNonBindable>notIn</code>, <code ngNonBindable>contains</code>, <code ngNonBindable>startsWith</code>, <code ngNonBindable>endsWith</code>, <code ngNonBindable>isNull</code>, <code ngNonBindable>isNotNull</code>, <code ngNonBindable>between</code> (value <code ngNonBindable>[low, high]</code>), <code ngNonBindable>inRange</code> (value <code ngNonBindable>&#123; "param": "range" &#125;</code> of a date range: <code ngNonBindable>column &gt;= from AND column &lt; to</code>). A value is a literal or <code ngNonBindable>&#123; "param": "name" &#125;</code> (<code ngNonBindable>range.from</code> for one end of a range).</li>
+    <li><code ngNonBindable>contains</code>, <code ngNonBindable>startsWith</code> and <code ngNonBindable>endsWith</code> are case-insensitive <code ngNonBindable>LIKE</code> with <code ngNonBindable>%</code>, <code ngNonBindable>_</code> and <code ngNonBindable>\</code> escaped.</li>
+    <li>In the Console, <em>Show SQL</em> prints what the model compiles to, and <em>Convert to SQL</em> turns the dataset into a query dataset (one way).</li>
+</ul>
+<h2 id="blocks">Blocks</h2>
+<p>Blocks are shown in order on a 12-column grid (<code ngNonBindable>width</code> 1 to 12, default 12; one column on a phone). Every block has an <code ngNonBindable>id</code> (<code ngNonBindable>^[a-zA-Z][a-zA-Z0-9_-]&#123;0,63&#125;$</code>), an optional <code ngNonBindable>title</code> and <code ngNonBindable>width</code>.</p>
+<h3 id="stat">stat</h3>
+<p>One number from a dataset: the first row's value, or an aggregate over all rows.</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "id": "revenue", "type": "stat", "dataset": "totals", "value": "revenue", "label": "Revenue",
+  "format": "currency", "compare": "previous-period", "width": 4,
+  "sparkline": &#123; "x": "day", "bucket": "day" &#125; &#125;</code></pre>
+</div>
+<ul>
+    <li><code ngNonBindable>aggregate</code>: <code ngNonBindable>sum</code>, <code ngNonBindable>avg</code>, <code ngNonBindable>count</code> (non-null values), <code ngNonBindable>min</code>, <code ngNonBindable>max</code>, <code ngNonBindable>first</code> (default), <code ngNonBindable>last</code>.</li>
+    <li><code ngNonBindable>format</code> wins over the column's format; decimals and currency come from the column.</li>
+    <li><code ngNonBindable>compare: "previous-period"</code> needs <strong>exactly one</strong> <code ngNonBindable>dateRange</code> parameter. The dataset runs a second time with the range shifted back by its own length, and the stat shows the previous value and the change (a fraction; <code ngNonBindable>null</code> when the previous value is 0, and <code ngNonBindable>previous</code> is <code ngNonBindable>null</code> when that run failed).</li>
+    <li><code ngNonBindable>sparkline</code> draws the value per bucket of <code ngNonBindable>x</code> (gaps are 0).</li>
+</ul>
+<h3 id="table">table</h3>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "id": "top", "type": "table", "dataset": "top", "title": "Top customers",
+  "columns": ["customer", "orders", "revenue"], "sort": &#123; "column": "revenue", "desc": true &#125;,
+  "totals": ["orders", "revenue"], "pageSize": 10 &#125;</code></pre>
+</div>
+<p><code ngNonBindable>columns</code> selects and orders the columns (default: all but hidden ones), <code ngNonBindable>totals</code> adds a totals row, <code ngNonBindable>pageSize</code> pages the table in the Console. Exports and the HTML file contain every row (up to <code ngNonBindable>maxRows</code>).</p>
+<h3 id="chart">chart</h3>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "id": "trend", "type": "chart", "dataset": "daily", "title": "Revenue per week",
+  "chart": &#123; "kind": "bar", "x": "day", "bucket": "week",
+             "series": [&#123; "column": "revenue", "aggregate": "sum", "label": "Revenue" &#125;],
+             "yFormat": "currency" &#125; &#125;</code></pre>
+</div>
+<table>
+    <thead>
+        <tr><th>Option</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>kind</code></td><td><code ngNonBindable>line</code>, <code ngNonBindable>area</code>, <code ngNonBindable>bar</code>, <code ngNonBindable>donut</code>, <code ngNonBindable>scatter</code>, <code ngNonBindable>combo</code></td></tr>
+        <tr><td><code ngNonBindable>x</code></td><td>the category, date or number column</td></tr>
+        <tr><td><code ngNonBindable>series[]</code></td><td><code ngNonBindable>column</code>, <code ngNonBindable>label</code>, <code ngNonBindable>aggregate</code> (<code ngNonBindable>sum</code>, <code ngNonBindable>avg</code>, <code ngNonBindable>count</code>, <code ngNonBindable>min</code>, <code ngNonBindable>max</code>), and for <code ngNonBindable>combo</code> <code ngNonBindable>kind</code> (<code ngNonBindable>bar</code> or <code ngNonBindable>line</code>) and <code ngNonBindable>axis</code> (<code ngNonBindable>left</code> or <code ngNonBindable>right</code>)</td></tr>
+        <tr><td><code ngNonBindable>splitBy</code></td><td>one series per value of this column: the top 8 by total, the rest summed as <code ngNonBindable>Other</code></td></tr>
+        <tr><td><code ngNonBindable>bucket</code></td><td><code ngNonBindable>x</code> is a date: group by <code ngNonBindable>hour</code>, <code ngNonBindable>day</code>, <code ngNonBindable>week</code>, <code ngNonBindable>month</code>, <code ngNonBindable>quarter</code> or <code ngNonBindable>year</code> in the run's time zone. Empty buckets inside the range are filled: <code ngNonBindable>null</code> for lines, 0 for bars</td></tr>
+        <tr><td><code ngNonBindable>stacked</code>, <code ngNonBindable>horizontal</code>, <code ngNonBindable>percent</code></td><td>bar and area layout; <code ngNonBindable>percent</code> shows the share of the category (bar, area) or of the total (donut)</td></tr>
+        <tr><td><code ngNonBindable>yFormat</code>, <code ngNonBindable>y2Format</code></td><td>a column format for the axes</td></tr>
+        <tr><td><code ngNonBindable>limit</code></td><td>bar and donut: the top N categories by the first series, the rest as <code ngNonBindable>Other</code></td></tr>
+    </tbody>
+</table>
+<p>A series is keyed by its column (<code ngNonBindable>column.aggregate</code> when a column appears twice, <code ngNonBindable>key:value</code> when split). A null category shows as <code ngNonBindable>(empty)</code>. Charts are computed by the server, so the Console, exports, HTML and PDF draw the same data.</p>
+<p>A combo chart, bars and a line on a right axis:</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "id": "mix", "type": "chart", "dataset": "daily",
+  "chart": &#123; "kind": "combo", "x": "day", "bucket": "week",
+             "series": [
+               &#123; "column": "revenue", "aggregate": "sum", "kind": "bar", "axis": "left" &#125;,
+               &#123; "column": "orders", "aggregate": "sum", "kind": "line", "axis": "right" &#125; ],
+             "yFormat": "currency" &#125; &#125;</code></pre>
+</div>
+<h3 id="text">text</h3>
+<p>Markdown with a template. Available data: <code ngNonBindable>params</code>, <code ngNonBindable>report</code>, <code ngNonBindable>run &#123; id, startedAt, date, timeZone, user, trigger &#125;</code> and <code ngNonBindable>datasets.&lt;id&gt; &#123; rowCount, truncated, error &#125;</code>.</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "id": "note", "type": "text",
+  "markdown": "**&#123;&#123; datasets.daily.rowCount &#125;&#125;** days with sales. Run on &#123;&#123; run.date &#125;&#125; (&#123;&#123; run.timeZone &#125;&#125;) by &#123;&#123; run.user &#125;&#125;, started &#123;&#123; run.startedAt | date:'yyyy-MM-dd HH:mm' &#125;&#125;." &#125;</code></pre>
+</div>
+<p>Syntax: <code ngNonBindable>&#123;&#123; name &#125;&#125;</code>, <code ngNonBindable>&#123;&#123; a.b &#125;&#125;</code>, <code ngNonBindable>&#123;&#123;&#123; raw &#125;&#125;&#125;</code>, <code ngNonBindable>&#123;&#123;#if x&#125;&#125;...&#123;&#123;else&#125;&#125;...&#123;&#123;/if&#125;&#125;</code>, <code ngNonBindable>&#123;&#123;#each xs&#125;&#125;&#123;&#123; this.y &#125;&#125;&#123;&#123;/each&#125;&#125;</code>, and the filters <code ngNonBindable>number:2</code>, <code ngNonBindable>date:'yyyy-MM-dd'</code>, <code ngNonBindable>upper</code>, <code ngNonBindable>lower</code>. It is the messaging plugin's renderer: no code runs. The <code ngNonBindable>date</code> filter uses the <strong>run's time zone</strong>, so a range starting at local midnight in Europe/Chisinau shows that local day. A template error renders <code ngNonBindable>[template error: ...]</code> and does not fail the run.</p>
+<h2 id="a-complete-definition">A complete definition</h2>
+<div class="code-block">
+    <span class="code-label">json Sales</span>
+    <pre ngNonBindable><code>&#123;
+  "id": "sales",
+  "title": "Sales overview",
+  "category": "Sales",
+  "icon": "💶",
+  "parameters": [
+    &#123; "key": "range", "label": "Period", "type": "dateRange", "default": "last-30-days" &#125;
+  ],
+  "datasets": [
+    &#123; "id": "totals",
+      "source": &#123; "provider": "data-explorer", "source": "main",
+        "query": "SELECT SUM(amount) AS revenue, COUNT(*) AS orders, AVG(amount) AS average FROM orders WHERE status = 'paid' AND created_at &gt;= &#64;range_from AND created_at &lt; &#64;range_to" &#125;,
+      "columns": [
+        &#123; "key": "revenue", "type": "number", "format": "currency", "currency": "USD", "label": "Revenue" &#125;,
+        &#123; "key": "orders", "type": "integer", "label": "Orders" &#125;,
+        &#123; "key": "average", "type": "number", "format": "currency", "currency": "USD", "label": "Average order" &#125; ] &#125;,
+    &#123; "id": "daily",
+      "source": &#123; "provider": "data-explorer", "source": "main",
+        "query": "SELECT CAST(created_at AS date) AS day, SUM(amount) AS revenue FROM orders WHERE status = 'paid' AND created_at &gt;= &#64;range_from AND created_at &lt; &#64;range_to GROUP BY CAST(created_at AS date) ORDER BY day" &#125;,
+      "columns": [ &#123; "key": "day", "type": "date" &#125;, &#123; "key": "revenue", "type": "number", "format": "currency", "currency": "USD" &#125; ] &#125;,
+    &#123; "id": "byCountry",
+      "source": &#123; "provider": "data-explorer", "source": "main",
+        "query": "SELECT c.country AS country, SUM(o.amount) AS revenue FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.status = 'paid' AND o.created_at &gt;= &#64;range_from AND o.created_at &lt; &#64;range_to GROUP BY c.country ORDER BY revenue DESC" &#125; &#125;
+  ],
+  "blocks": [
+    &#123; "id": "revenue", "type": "stat", "dataset": "totals", "value": "revenue", "label": "Revenue", "format": "currency", "compare": "previous-period", "width": 4 &#125;,
+    &#123; "id": "orders", "type": "stat", "dataset": "totals", "value": "orders", "label": "Paid orders", "compare": "previous-period", "width": 4 &#125;,
+    &#123; "id": "average", "type": "stat", "dataset": "totals", "value": "average", "label": "Average order", "format": "currency", "width": 4 &#125;,
+    &#123; "id": "weekly", "type": "chart", "dataset": "daily", "title": "Revenue per week", "width": 8,
+      "chart": &#123; "kind": "bar", "x": "day", "bucket": "week", "series": [&#123; "column": "revenue", "aggregate": "sum" &#125;], "yFormat": "currency" &#125; &#125;,
+    &#123; "id": "countries", "type": "chart", "dataset": "byCountry", "title": "By country", "width": 4,
+      "chart": &#123; "kind": "donut", "x": "country", "series": [&#123; "column": "revenue" &#125;] &#125; &#125;,
+    &#123; "id": "note", "type": "text", "markdown": "&#123;&#123; datasets.daily.rowCount &#125;&#125; days with sales. Run &#123;&#123; run.date &#125;&#125; (&#123;&#123; run.timeZone &#125;&#125;)." &#125;
+  ]
+&#125;</code></pre>
+</div>
+<h2 id="runs">Runs</h2>
+<p><code ngNonBindable>POST /api/v1/qcli/reports/&#123;id&#125;/run</code> with <code ngNonBindable>&#123; "params": &#123; ... &#125;, "timeZone": "Europe/Chisinau" &#125;</code> (IANA zone, default <code ngNonBindable>UTC</code>) answers a <strong>run</strong>:</p>
+<table>
+    <thead>
+        <tr><th>Field</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>status</code></td><td><code ngNonBindable>completed</code>, <code ngNonBindable>failed</code> or <code ngNonBindable>partial</code></td></tr>
+        <tr><td><code ngNonBindable>params</code></td><td>the resolved values (a preset became <code ngNonBindable>&#123; from, to &#125;</code>)</td></tr>
+        <tr><td><code ngNonBindable>datasets</code></td><td>per dataset <code ngNonBindable>columns</code>, <code ngNonBindable>rows</code>, <code ngNonBindable>rowCount</code>, <code ngNonBindable>truncated</code>, <code ngNonBindable>error</code></td></tr>
+        <tr><td><code ngNonBindable>charts</code>, <code ngNonBindable>stats</code>, <code ngNonBindable>texts</code></td><td>the computed data per block id</td></tr>
+        <tr><td><code ngNonBindable>files</code></td><td>exports made from this run</td></tr>
+    </tbody>
+</table>
+<p>Every run is stored <strong>without rows</strong>; the rows and files are kept only for runs that were exported or scheduled, so a download link and the run history can reopen them. Stored runs and their files are deleted after <code ngNonBindable>runRetentionDays</code> (default 30).</p>

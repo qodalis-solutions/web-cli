@@ -111,6 +111,13 @@ const routes: Routes = [
             // Renamed from the admin dashboard: keep old links working
             { path: 'admin-dashboard', redirectTo: 'console', pathMatch: 'full' },
             {
+                path: 'reports',
+                loadChildren: () =>
+                    import('./pages/reports/reports.module').then(
+                        (m) => m.ReportsModule,
+                    ),
+            },
+            {
                 path: 'server-plugin-commands',
                 loadChildren: () =>
                     import(
