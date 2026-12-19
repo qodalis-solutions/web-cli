@@ -1,0 +1,881 @@
+[
+  {
+    "name": "dollar: one name",
+    "query": "SELECT * FROM t WHERE a = @a",
+    "parameters": {
+      "a": 1
+    },
+    "style": "dollar",
+    "sql": "SELECT * FROM t WHERE a = $1",
+    "values": [
+      1
+    ]
+  },
+  {
+    "name": "question: one name",
+    "query": "SELECT * FROM t WHERE a = @a",
+    "parameters": {
+      "a": 1
+    },
+    "style": "question",
+    "sql": "SELECT * FROM t WHERE a = ?",
+    "values": [
+      1
+    ]
+  },
+  {
+    "name": "named: one name",
+    "query": "SELECT * FROM t WHERE a = @a",
+    "parameters": {
+      "a": 1
+    },
+    "style": "named",
+    "sql": "SELECT * FROM t WHERE a = @a",
+    "values": {
+      "a": 1
+    }
+  },
+  {
+    "name": "dollar: repeated name reuses its number",
+    "query": "SELECT 1 WHERE a = @x OR b = @x",
+    "parameters": {
+      "x": 5
+    },
+    "style": "dollar",
+    "sql": "SELECT 1 WHERE a = $1 OR b = $1",
+    "values": [
+      5
+    ]
+  },
+  {
+    "name": "question: repeated name repeats its value",
+    "query": "SELECT 1 WHERE a = @x OR b = @x",
+    "parameters": {
+      "x": 5
+    },
+    "style": "question",
+    "sql": "SELECT 1 WHERE a = ? OR b = ?",
+    "values": [
+      5,
+      5
+    ]
+  },
+  {
+    "name": "named: repeated name stays",
+    "query": "SELECT 1 WHERE a = @x OR b = @x",
+    "parameters": {
+      "x": 5
+    },
+    "style": "named",
+    "sql": "SELECT 1 WHERE a = @x OR b = @x",
+    "values": {
+      "x": 5
+    }
+  },
+  {
+    "name": "dollar: numbered by first use",
+    "query": "SELECT @b, @a, @b",
+    "parameters": {
+      "a": "A",
+      "b": "B"
+    },
+    "style": "dollar",
+    "sql": "SELECT $1, $2, $1",
+    "values": [
+      "B",
+      "A"
+    ]
+  },
+  {
+    "name": "question: values in query order",
+    "query": "SELECT @b, @a, @b",
+    "parameters": {
+      "a": "A",
+      "b": "B"
+    },
+    "style": "question",
+    "sql": "SELECT ?, ?, ?",
+    "values": [
+      "B",
+      "A",
+      "B"
+    ]
+  },
+  {
+    "name": "dollar: @ inside a string",
+    "query": "SELECT '@x', @y",
+    "parameters": {
+      "x": 1,
+      "y": 2
+    },
+    "style": "dollar",
+    "sql": "SELECT '@x', $1",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "dollar: '' escape inside a string",
+    "query": "SELECT 'it''s @x', @y",
+    "parameters": {
+      "x": 1,
+      "y": 2
+    },
+    "style": "dollar",
+    "sql": "SELECT 'it''s @x', $1",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "dollar: string ends right after ''",
+    "query": "SELECT 'a''', @x",
+    "parameters": {
+      "x": 1
+    },
+    "style": "dollar",
+    "sql": "SELECT 'a''', $1",
+    "values": [
+      1
+    ]
+  },
+  {
+    "name": "dollar: email in a literal",
+    "query": "SELECT * FROM users WHERE email = 'ann@example.com' AND n = @n",
+    "parameters": {
+      "n": 3
+    },
+    "style": "dollar",
+    "sql": "SELECT * FROM users WHERE email = 'ann@example.com' AND n = $1",
+    "values": [
+      3
+    ]
+  },
+  {
+    "name": "question: email as a bound value",
+    "query": "SELECT * FROM users WHERE email = @email",
+    "parameters": {
+      "email": "ann@example.com"
+    },
+    "style": "question",
+    "sql": "SELECT * FROM users WHERE email = ?",
+    "values": [
+      "ann@example.com"
+    ]
+  },
+  {
+    "name": "dollar: line comment",
+    "query": "SELECT 1 -- @x\n, @y",
+    "parameters": {
+      "x": 1,
+      "y": 2
+    },
+    "style": "dollar",
+    "sql": "SELECT 1 -- @x\n, $1",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "dollar: line comment at the end",
+    "query": "SELECT @y -- @x",
+    "parameters": {
+      "x": 1,
+      "y": 2
+    },
+    "style": "dollar",
+    "sql": "SELECT $1 -- @x",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "dollar: block comment",
+    "query": "/* @x */ SELECT @y",
+    "parameters": {
+      "x": 1,
+      "y": 2
+    },
+    "style": "dollar",
+    "sql": "/* @x */ SELECT $1",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "dollar: nested block comment (Postgres)",
+    "query": "/* a /* @x */ @x */ SELECT @y",
+    "parameters": {
+      "x": 1,
+      "y": 2
+    },
+    "style": "dollar",
+    "sql": "/* a /* @x */ @x */ SELECT $1",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "named: nested block comment (SQL Server)",
+    "query": "/* a /* @x */ @x */ SELECT @y",
+    "parameters": {
+      "x": 1,
+      "y": 2
+    },
+    "style": "named",
+    "sql": "/* a /* @x */ @x */ SELECT @y",
+    "values": {
+      "y": 2
+    }
+  },
+  {
+    "name": "question: block comment does not nest (MySQL)",
+    "query": "/* a /* @x */ SELECT @y",
+    "parameters": {
+      "x": 1,
+      "y": 2
+    },
+    "style": "question",
+    "sql": "/* a /* @x */ SELECT ?",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "dollar: double-quoted identifier",
+    "query": "SELECT \"@x\" FROM t WHERE a = @a",
+    "parameters": {
+      "x": 1,
+      "a": 2
+    },
+    "style": "dollar",
+    "sql": "SELECT \"@x\" FROM t WHERE a = $1",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "dollar: \"\" escape in an identifier",
+    "query": "SELECT \"a\"\"@x\" FROM t WHERE a = @a",
+    "parameters": {
+      "x": 1,
+      "a": 2
+    },
+    "style": "dollar",
+    "sql": "SELECT \"a\"\"@x\" FROM t WHERE a = $1",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "named: bracketed identifier",
+    "query": "SELECT [@x], [a]]@x] FROM t WHERE a = @a",
+    "parameters": {
+      "x": 1,
+      "a": 2
+    },
+    "style": "named",
+    "sql": "SELECT [@x], [a]]@x] FROM t WHERE a = @a",
+    "values": {
+      "a": 2
+    }
+  },
+  {
+    "name": "question: backtick identifier",
+    "query": "SELECT `@x` FROM t WHERE a = @a",
+    "parameters": {
+      "x": 1,
+      "a": 2
+    },
+    "style": "question",
+    "sql": "SELECT `@x` FROM t WHERE a = ?",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "dollar: brackets are subscripts in Postgres",
+    "query": "SELECT arr[@i] FROM t",
+    "parameters": {
+      "i": 2
+    },
+    "style": "dollar",
+    "sql": "SELECT arr[$1] FROM t",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "named: @@ROWCOUNT is left alone",
+    "query": "SELECT @@ROWCOUNT, @a",
+    "parameters": {
+      "a": 1
+    },
+    "style": "named",
+    "sql": "SELECT @@ROWCOUNT, @a",
+    "values": {
+      "a": 1
+    }
+  },
+  {
+    "name": "dollar: @@x is left alone",
+    "query": "SELECT @@version, @a",
+    "parameters": {
+      "a": 1
+    },
+    "style": "dollar",
+    "sql": "SELECT @@version, $1",
+    "values": [
+      1
+    ]
+  },
+  {
+    "name": "dollar: ::date cast after a parameter",
+    "query": "SELECT @d::date, created::text FROM t",
+    "parameters": {
+      "d": "2026-12-19"
+    },
+    "style": "dollar",
+    "sql": "SELECT $1::date, created::text FROM t",
+    "values": [
+      "2026-12-19"
+    ]
+  },
+  {
+    "name": "dollar: cast with a space and an operator",
+    "query": "SELECT a::int + @n::int, b @> @c FROM t",
+    "parameters": {
+      "n": 1,
+      "c": "x"
+    },
+    "style": "dollar",
+    "sql": "SELECT a::int + $1::int, b @> $2 FROM t",
+    "values": [
+      1,
+      "x"
+    ]
+  },
+  {
+    "name": "dollar: array expands",
+    "query": "SELECT * FROM t WHERE id IN (@ids)",
+    "parameters": {
+      "ids": [
+        1,
+        2,
+        3
+      ]
+    },
+    "style": "dollar",
+    "sql": "SELECT * FROM t WHERE id IN ($1, $2, $3)",
+    "values": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "name": "question: array expands",
+    "query": "SELECT * FROM t WHERE id IN (@ids)",
+    "parameters": {
+      "ids": [
+        1,
+        2,
+        3
+      ]
+    },
+    "style": "question",
+    "sql": "SELECT * FROM t WHERE id IN (?, ?, ?)",
+    "values": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "name": "named: array expands to ids_0, ids_1, ...",
+    "query": "SELECT * FROM t WHERE id IN (@ids)",
+    "parameters": {
+      "ids": [
+        1,
+        2,
+        3
+      ]
+    },
+    "style": "named",
+    "sql": "SELECT * FROM t WHERE id IN (@ids_0, @ids_1, @ids_2)",
+    "values": {
+      "ids_0": 1,
+      "ids_1": 2,
+      "ids_2": 3
+    }
+  },
+  {
+    "name": "dollar: empty array is NULL",
+    "query": "SELECT * FROM t WHERE id IN (@ids)",
+    "parameters": {
+      "ids": []
+    },
+    "style": "dollar",
+    "sql": "SELECT * FROM t WHERE id IN (NULL)",
+    "values": []
+  },
+  {
+    "name": "question: empty array is NULL",
+    "query": "SELECT * FROM t WHERE id IN (@ids)",
+    "parameters": {
+      "ids": []
+    },
+    "style": "question",
+    "sql": "SELECT * FROM t WHERE id IN (NULL)",
+    "values": []
+  },
+  {
+    "name": "named: empty array is NULL",
+    "query": "SELECT * FROM t WHERE id IN (@ids)",
+    "parameters": {
+      "ids": []
+    },
+    "style": "named",
+    "sql": "SELECT * FROM t WHERE id IN (NULL)",
+    "values": {}
+  },
+  {
+    "name": "dollar: repeated array reuses its numbers",
+    "query": "SELECT 1 WHERE a IN (@ids) OR b IN (@ids)",
+    "parameters": {
+      "ids": [
+        "x",
+        "y"
+      ]
+    },
+    "style": "dollar",
+    "sql": "SELECT 1 WHERE a IN ($1, $2) OR b IN ($1, $2)",
+    "values": [
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "question: repeated array repeats its values",
+    "query": "SELECT 1 WHERE a IN (@ids) OR b IN (@ids)",
+    "parameters": {
+      "ids": [
+        "x",
+        "y"
+      ]
+    },
+    "style": "question",
+    "sql": "SELECT 1 WHERE a IN (?, ?) OR b IN (?, ?)",
+    "values": [
+      "x",
+      "y",
+      "x",
+      "y"
+    ]
+  },
+  {
+    "name": "dollar: scalars and an array together",
+    "query": "SELECT 1 WHERE a = @a AND id IN (@ids) AND b = @b",
+    "parameters": {
+      "a": 1,
+      "b": 2,
+      "ids": [
+        7,
+        8
+      ]
+    },
+    "style": "dollar",
+    "sql": "SELECT 1 WHERE a = $1 AND id IN ($2, $3) AND b = $4",
+    "values": [
+      1,
+      7,
+      8,
+      2
+    ]
+  },
+  {
+    "name": "dollar: one-element array",
+    "query": "SELECT 1 WHERE id IN (@ids)",
+    "parameters": {
+      "ids": [
+        9
+      ]
+    },
+    "style": "dollar",
+    "sql": "SELECT 1 WHERE id IN ($1)",
+    "values": [
+      9
+    ]
+  },
+  {
+    "name": "dollar: null is a value",
+    "query": "SELECT 1 WHERE a IS NOT DISTINCT FROM @a",
+    "parameters": {
+      "a": null
+    },
+    "style": "dollar",
+    "sql": "SELECT 1 WHERE a IS NOT DISTINCT FROM $1",
+    "values": [
+      null
+    ]
+  },
+  {
+    "name": "dollar: unused values are ignored",
+    "query": "SELECT @a",
+    "parameters": {
+      "a": 1,
+      "b": 2,
+      "c": 3
+    },
+    "style": "dollar",
+    "sql": "SELECT $1",
+    "values": [
+      1
+    ]
+  },
+  {
+    "name": "named: unused values are not passed",
+    "query": "SELECT @a",
+    "parameters": {
+      "a": 1,
+      "b": 2
+    },
+    "style": "named",
+    "sql": "SELECT @a",
+    "values": {
+      "a": 1
+    }
+  },
+  {
+    "name": "dollar: no @name, parameters given",
+    "query": "SELECT 1",
+    "parameters": {
+      "a": 1
+    },
+    "style": "dollar",
+    "sql": "SELECT 1",
+    "values": []
+  },
+  {
+    "name": "dollar: @ without a name (operator)",
+    "query": "SELECT @ -5, a @> b FROM t",
+    "parameters": {
+      "x": 1
+    },
+    "style": "dollar",
+    "sql": "SELECT @ -5, a @> b FROM t",
+    "values": []
+  },
+  {
+    "name": "dollar: @ glued to a word is not a parameter",
+    "query": "SELECT a@b FROM t WHERE c = @c",
+    "parameters": {
+      "b": 1,
+      "c": 2
+    },
+    "style": "dollar",
+    "sql": "SELECT a@b FROM t WHERE c = $1",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "dollar: injection attempt stays a value",
+    "query": "SELECT * FROM t WHERE name = @name",
+    "parameters": {
+      "name": "'; DROP TABLE x; --"
+    },
+    "style": "dollar",
+    "sql": "SELECT * FROM t WHERE name = $1",
+    "values": [
+      "'; DROP TABLE x; --"
+    ]
+  },
+  {
+    "name": "question: injection attempt stays a value",
+    "query": "SELECT * FROM t WHERE name = @name",
+    "parameters": {
+      "name": "1'; DROP TABLE x; --"
+    },
+    "style": "question",
+    "sql": "SELECT * FROM t WHERE name = ?",
+    "values": [
+      "1'; DROP TABLE x; --"
+    ]
+  },
+  {
+    "name": "named: injection attempt stays a value",
+    "query": "SELECT * FROM t WHERE name = @name",
+    "parameters": {
+      "name": "x' OR '1'='1"
+    },
+    "style": "named",
+    "sql": "SELECT * FROM t WHERE name = @name",
+    "values": {
+      "name": "x' OR '1'='1"
+    }
+  },
+  {
+    "name": "dollar: ISO date strings stay strings",
+    "query": "SELECT 1 WHERE d >= @range_from AND d < @range_to",
+    "parameters": {
+      "range_from": "2026-12-01T00:00:00.000Z",
+      "range_to": "2027-01-01T00:00:00.000Z"
+    },
+    "style": "dollar",
+    "sql": "SELECT 1 WHERE d >= $1 AND d < $2",
+    "values": [
+      "2026-12-01T00:00:00.000Z",
+      "2027-01-01T00:00:00.000Z"
+    ]
+  },
+  {
+    "name": "dollar: names with digits and underscores",
+    "query": "SELECT @start_date2, @_x",
+    "parameters": {
+      "start_date2": 1,
+      "_x": 2
+    },
+    "style": "dollar",
+    "sql": "SELECT $1, $2",
+    "values": [
+      1,
+      2
+    ]
+  },
+  {
+    "name": "dollar: parameter followed by a comma and a paren",
+    "query": "SELECT f(@a,@b)",
+    "parameters": {
+      "a": 1,
+      "b": 2
+    },
+    "style": "dollar",
+    "sql": "SELECT f($1,$2)",
+    "values": [
+      1,
+      2
+    ]
+  },
+  {
+    "name": "dollar: E string takes backslash escapes (Postgres)",
+    "query": "SELECT E'it\\'s @x', @y",
+    "parameters": {
+      "x": 1,
+      "y": 2
+    },
+    "style": "dollar",
+    "sql": "SELECT E'it\\'s @x', $1",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "dollar: dollar-quoted strings",
+    "query": "SELECT $$ @x $$, $tag$ @x $tag$, @y",
+    "parameters": {
+      "x": 1,
+      "y": 2
+    },
+    "style": "dollar",
+    "sql": "SELECT $$ @x $$, $tag$ @x $tag$, $1",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "question: backslash escape in a string (MySQL)",
+    "query": "SELECT 'it\\'s @x', @y",
+    "parameters": {
+      "x": 1,
+      "y": 2
+    },
+    "style": "question",
+    "sql": "SELECT 'it\\'s @x', ?",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "question: double quotes are strings (MySQL)",
+    "query": "SELECT \"say \\\"@x\\\"\", @y",
+    "parameters": {
+      "x": 1,
+      "y": 2
+    },
+    "style": "question",
+    "sql": "SELECT \"say \\\"@x\\\"\", ?",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "question: # comment (MySQL)",
+    "query": "SELECT 1 # @x\n, @y",
+    "parameters": {
+      "x": 1,
+      "y": 2
+    },
+    "style": "question",
+    "sql": "SELECT 1 # @x\n, ?",
+    "values": [
+      2
+    ]
+  },
+  {
+    "name": "named: # starts a temp table, not a comment (SQL Server)",
+    "query": "SELECT * FROM #tmp WHERE a = @a",
+    "parameters": {
+      "a": 1
+    },
+    "style": "named",
+    "sql": "SELECT * FROM #tmp WHERE a = @a",
+    "values": {
+      "a": 1
+    }
+  },
+  {
+    "name": "dollar: unterminated string swallows the rest",
+    "query": "SELECT 'abc @x",
+    "parameters": {
+      "x": 1
+    },
+    "style": "dollar",
+    "sql": "SELECT 'abc @x",
+    "values": []
+  },
+  {
+    "name": "named: LIKE pattern with @ in a literal",
+    "query": "SELECT 1 WHERE a LIKE '%@%' AND b = @b",
+    "parameters": {
+      "b": 1
+    },
+    "style": "named",
+    "sql": "SELECT 1 WHERE a LIKE '%@%' AND b = @b",
+    "values": {
+      "b": 1
+    }
+  },
+  {
+    "name": "named: array and scalar",
+    "query": "SELECT 1 WHERE a = @a AND id IN (@ids)",
+    "parameters": {
+      "a": "x",
+      "ids": [
+        1,
+        2
+      ]
+    },
+    "style": "named",
+    "sql": "SELECT 1 WHERE a = @a AND id IN (@ids_0, @ids_1)",
+    "values": {
+      "a": "x",
+      "ids_0": 1,
+      "ids_1": 2
+    }
+  },
+  {
+    "name": "question: array next to an empty string literal",
+    "query": "SELECT 1 WHERE s IN (@s) AND t = ''",
+    "parameters": {
+      "s": [
+        "a",
+        "b"
+      ]
+    },
+    "style": "question",
+    "sql": "SELECT 1 WHERE s IN (?, ?) AND t = ''",
+    "values": [
+      "a",
+      "b"
+    ]
+  },
+  {
+    "name": "dollar: multi-line query",
+    "query": "SELECT a,\n       b\nFROM t\nWHERE a = @a\n  AND b = @b",
+    "parameters": {
+      "a": 1,
+      "b": 2
+    },
+    "style": "dollar",
+    "sql": "SELECT a,\n       b\nFROM t\nWHERE a = $1\n  AND b = $2",
+    "values": [
+      1,
+      2
+    ]
+  },
+  {
+    "name": "dollar: missing name",
+    "query": "SELECT * FROM t WHERE a = @a AND b = @b",
+    "parameters": {
+      "a": 1
+    },
+    "style": "dollar",
+    "error": {
+      "code": "missing_parameter",
+      "parameter": "b"
+    }
+  },
+  {
+    "name": "question: missing name",
+    "query": "SELECT * FROM t WHERE a = @a",
+    "parameters": {
+      "b": 1
+    },
+    "style": "question",
+    "error": {
+      "code": "missing_parameter",
+      "parameter": "a"
+    }
+  },
+  {
+    "name": "named: missing name",
+    "query": "SELECT @a, @b",
+    "parameters": {
+      "a": 1
+    },
+    "style": "named",
+    "error": {
+      "code": "missing_parameter",
+      "parameter": "b"
+    }
+  },
+  {
+    "name": "dollar: names are case-sensitive",
+    "query": "SELECT @Name",
+    "parameters": {
+      "name": "x"
+    },
+    "style": "dollar",
+    "error": {
+      "code": "missing_parameter",
+      "parameter": "Name"
+    }
+  },
+  {
+    "name": "dollar: missing name inside an IN list",
+    "query": "SELECT 1 WHERE id IN (@ids)",
+    "parameters": {
+      "other": [
+        1
+      ]
+    },
+    "style": "dollar",
+    "error": {
+      "code": "missing_parameter",
+      "parameter": "ids"
+    }
+  },
+  {
+    "name": "dollar: a name only in a comment or string is not required",
+    "query": "SELECT 1 -- @gone\n WHERE a = '@gone' AND b = @b",
+    "parameters": {
+      "b": 1
+    },
+    "style": "dollar",
+    "sql": "SELECT 1 -- @gone\n WHERE a = '@gone' AND b = $1",
+    "values": [
+      1
+    ]
+  }
+]
