@@ -2509,7 +2509,61 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
         "delivery": { "kind": "messaging", "channel": "email", "to": ["owner@example.com"], "attach": true }, "enabled": true }'
 ```
 
-- Split API and worker: register the plugin in both with the same database and `background: false` in the API; the worker reloads schedules on `reports.schedules.changed` and every 5 minutes.
+- Split API and worker: register the plugin in both with the same database and `background: false` in the API; the worker reloads schedules on `reports.schedules.changed` and every 5 minutes. Work handed to the worker: see [Reports: API and worker](#reports-api-and-worker).
+
+### Reports: definition sources (all servers)
+
+Reports can come from **definition sources** instead of code: configuration, JSON files, a drop-in directory, a package or assembly, an https URL, or your own. A source returns its **whole set** on every load; the plugin validates each definition like `addReport`, diffs it against the previous load and applies the difference. Content of a file, URL or configuration value: one definition, an array, or the export wrappers `{ "definition": {...} }` / `{ "definitions": [...] }` (the JSON of `reports definition <id>` and `reports import`). Files are UTF-8 JSON; a `.json` that is not a definition is an error.
+
+```typescript
+new CliReportsBuilder()
+    .definitionsFromConfig(() => config.reports)                                   // id "configuration"; array, one definition, { definitions }, or object by key
+    .addDefinitionFiles(['reports/*.json', 'shared/**/*.json'], { baseDir: __dirname }) // id "files"; watched (500 ms debounce)
+    .addDefinitionDirectory('/etc/app/reports', { recursive: true })               // id "directory"; every *.json
+    .addPackageDefinitions('@acme/standard-reports')                               // id "embedded.<package>"; the package's reports/ folder
+    .addDefinitionUrl('https://example.com/defs.json', { refreshMinutes: 15, headers: { Authorization: 'Bearer ...' } }) // id "url.<host>"
+    .addDefinitionSource({ id: 'crm', title: 'CRM', load: async () => defs, watch: (onChange) => unsubscribe });
+```
+
+```python
+(CliReportsBuilder()
+    .definitions_from_config({"sales": {...}})
+    .add_definition_files(["reports/*.json"], base_dir=app_dir)
+    .add_definition_directory("/etc/app/reports", recursive=True)
+    .add_package_definitions("my_package", "reports")          # importlib.resources
+    .add_definition_url("https://example.com/reports.json", refresh_minutes=15, headers={"Authorization": "Bearer ..."})
+    .add_definition_source(MySource())                         # id, title, mode, async load(ctx), optional watch(on_change) -> unsubscribe
+    .state_dir("/var/lib/app/reports"))                        # seeded ids, last good copies of URLs
+```
+
+```csharp
+cli.AddReports(r => r
+    .AddDefinitionsFromConfiguration()                         // section Qcli:Reports:Definitions (appsettings, environment, secret store)
+    .AddDefinitionFiles(["reports/*.json", "shared/**/*.json"]) // relative to the content root
+    .AddDefinitionDirectory("reports/drop-in", recursive: true)
+    .AddEmbeddedDefinitions(typeof(Program).Assembly, "MyApp.Reports.")   // manifest resources ending .report.json
+    .AddDefinitionUrl("https://example.com/reports.json", refreshMinutes: 15)
+    .AddDefinitionSource<MyStoreSource>());                    // IReportDefinitionSource: Id, Title, Mode, LoadAsync, Watch (IChangeToken?)
+```
+
+- **.NET configuration**: `IConfiguration` turns arrays into numbered keys, so the section is converted by the definition's schema (numbers and booleans where the model has them, free-form members by value shape). Environment variables use `__` (`Qcli__Reports__Definitions__0__Id=sales`); a definition may be one JSON string value (`Qcli__Reports__Definitions__sales='{"id":"sales",...}'`), parsed as is: the exact form for secrets.
+- **Ids and options**: a source id matches `^[a-z0-9][a-z0-9._-]{0,63}$`; built-ins take `id`, `title`, `mode`, `failOnError`; default ids `configuration`, `files`, `directory`, `embedded.<package>`, `url.<host>`.
+- **URL**: https only, no localhost or private address (every resolved address checked), no redirects, 15 s, 1 MB; refresh every `refreshMinutes` (default 15, min 1); the last good copy is used when the address is down at start.
+- **Modes**: `code` (default) = read-only reports with `origin: "code"`, `originSource`, `originDetail`; edit and delete answer 409 `code_report`; a reload replaces and removes. `seed` = imported once as UI reports; an existing id is never touched and a deleted seeded report is not created again.
+- **Conflicts and errors**: the same id in two code owners is an error naming both. At startup an invalid definition, unreadable file, unreachable URL without a cached copy or failing `load` stops the server with `Reports: source <id>: <file|key|url>: <path>: <message>` (`failOnError: false`, the default for URLs, logs instead). On a reload the previous set stays; the error is logged once, raised as the attention item `reports.source:<id>` and published as the event `reports:source-error`.
+- **Settings for store installs** (no restart): `definitionFiles`, `definitionDirectory`, `definitionUrls`, `definitionUrlToken` (secret, `Authorization: Bearer`), `definitionMode` (`code`|`seed`); relative paths are relative to the server's data directory; source ids `settings.files`, `settings.directory`, `settings.url.<host>`.
+- **See and reload**: `GET /api/v1/qcli/reports/definition-sources` and `POST .../definition-sources/{id}/reload` (`reports:admin`; 404 unknown, 409 `not_reloadable` for `code`/`plugins`, 422 `source_error`), `reports origins [--json]` and `reports origins reload <id>`, MCP `reports_origins`, the Console's Definition sources tab. `GET /reports?origin=<code|ui|source id>`; items carry `originSource`, `originTitle`, `originDetail`.
+
+### Reports: API and worker (split hosts)
+
+Run the plugin in the API with `background: false` and no `reports-pdf` (no Chromium), and in a worker with `background: true` and `reports-pdf`. Both use the same reports database, the same jobs plugin and the **same `filesDir`** (a shared volume; the worker writes the file, the API serves the link). A process that cannot do a piece of work hands it to one that can, through a queue in the reports store (runs in status `queued`; each background process takes what it can do every 5 seconds).
+
+- `GET /api/v1/qcli/capabilities` → `reports.formats` (this process) and `reports.queuedFormats` (formats only a live worker has).
+- Export in a format only a worker has (`GET`/`POST /reports/{id}/export`, `GET .../runs/{runId}/export`): **202** `{ runId, reportId, status: "queued", format }`. No live worker with the format: 400 `format_unavailable`.
+- Run now (`POST /reports/{id}/schedules/{sid}/run-now`) from a process without background work, or for a format only a worker has: **202** `{ queued: true, job: "reports:schedule:<sid>", runId }`.
+- Follow it with `GET /api/v1/qcli/reports/runs/{runId}` (`reports:read`): `{ runId, reportId, kind, status: "queued"|"running"|"done"|"failed", format?, queuedAt, error?: { code, message }, file?: { format, name, size, url, expiresAt } }`; `done` carries a signed link.
+- Failures: `no_worker` (queued 10 minutes, nobody took it), `interrupted` (the worker stopped), `file_unavailable` (the file is not in the API's `filesDir`).
+- Terminal: `reports export <id> --format pdf` waits with a spinner (up to `timeoutSeconds` + 30 s); `reports run-status <runId>` shows a run. MCP: `reports_export` answers `{ status: "queued", runId }`, `reports_run_status { runId }` follows it. The worker publishes `reports:export-ready` / `reports:export-failed` to the user who asked; the Console shows "Preparing… in the worker".
 
 ### Reports: terminal commands and MCP tools (all servers)
 

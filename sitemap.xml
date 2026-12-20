@@ -463,6 +463,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://cli.qodalis.com/docs/reports/definition-sources</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://cli.qodalis.com/docs/reports/data-providers</loc>
     <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
