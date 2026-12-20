@@ -88,6 +88,7 @@ export const DOCS_NAV: NavItem[] = [
         children: [
             { label: 'sidebar.reports-overview', path: '/docs/reports/overview' },
             { label: 'sidebar.reports-definitions', path: '/docs/reports/definitions' },
+            { label: 'sidebar.reports-definition-sources', path: '/docs/reports/definition-sources' },
             { label: 'sidebar.reports-data-providers', path: '/docs/reports/data-providers' },
             { label: 'sidebar.reports-console', path: '/docs/reports/console' },
             { label: 'sidebar.reports-exports', path: '/docs/reports/exports' },

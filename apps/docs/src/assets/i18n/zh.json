@@ -130,6 +130,7 @@
   "sidebar.reports": "报表",
   "sidebar.reports-overview": "概览",
   "sidebar.reports-definitions": "定义",
+  "sidebar.reports-definition-sources": "定义来源",
   "sidebar.reports-data-providers": "数据提供程序",
   "sidebar.reports-console": "Console 中的报表",
   "sidebar.reports-exports": "导出与下载",

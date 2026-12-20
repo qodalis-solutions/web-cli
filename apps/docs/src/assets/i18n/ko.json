@@ -130,6 +130,7 @@
   "sidebar.reports": "리포트",
   "sidebar.reports-overview": "개요",
   "sidebar.reports-definitions": "정의",
+  "sidebar.reports-definition-sources": "정의 소스",
   "sidebar.reports-data-providers": "데이터 공급자",
   "sidebar.reports-console": "Console의 리포트",
   "sidebar.reports-exports": "내보내기와 다운로드",

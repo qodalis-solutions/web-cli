@@ -135,6 +135,7 @@
   "sidebar.reports": "Reports",
   "sidebar.reports-overview": "Overview",
   "sidebar.reports-definitions": "Definitions",
+  "sidebar.reports-definition-sources": "Definition sources",
   "sidebar.reports-data-providers": "Data providers",
   "sidebar.reports-console": "Reports in the Console",
   "sidebar.reports-exports": "Exports and downloads",

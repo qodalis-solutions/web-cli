@@ -130,6 +130,7 @@
   "sidebar.reports": "レポート",
   "sidebar.reports-overview": "概要",
   "sidebar.reports-definitions": "定義",
+  "sidebar.reports-definition-sources": "定義ソース",
   "sidebar.reports-data-providers": "データプロバイダー",
   "sidebar.reports-console": "Console のレポート",
   "sidebar.reports-exports": "エクスポートとダウンロード",

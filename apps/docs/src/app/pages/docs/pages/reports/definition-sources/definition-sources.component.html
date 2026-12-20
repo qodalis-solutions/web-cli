@@ -1,0 +1,235 @@
+<h1>Definition sources</h1>
+<p>A report does not have to be written in code. A <strong>definition source</strong> gives the plugin a set of report definitions from somewhere else: configuration, JSON files, a drop-in folder, a package or assembly, an https URL, or a source of your own. A source answers its <strong>whole set</strong> on every load; the plugin validates each definition exactly like <code ngNonBindable>addReport</code>, compares the set with the previous load (added, changed, removed) and applies the difference.</p>
+<p>The JSON of a definition is the same as <code ngNonBindable>reports definition &lt;id&gt;</code>, the Console's export and <code ngNonBindable>reports import</code> give you, so a report built in the Console can be exported and dropped into a source.</p>
+<table>
+    <thead>
+        <tr><th>Source</th><th>Id (default)</th><th>Where the definitions are</th><th>Reload</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>configuration</td><td><code ngNonBindable>configuration</code></td><td>appsettings, environment variables or an object</td><td>.NET: when the section changes; Node and Python: when you reload (a Node function is read again every time)</td></tr>
+        <tr><td>files</td><td><code ngNonBindable>files</code></td><td>paths or globs (<code ngNonBindable>*</code>, <code ngNonBindable>**</code>)</td><td>file watching, 500 ms after the last change</td></tr>
+        <tr><td>directory</td><td><code ngNonBindable>directory</code></td><td>every <code ngNonBindable>*.json</code> of a folder</td><td>file watching</td></tr>
+        <tr><td>embedded</td><td><code ngNonBindable>embedded.&lt;assembly or package&gt;</code></td><td>.NET: assembly resources; Node and Python: a package's <code ngNonBindable>reports</code> folder</td><td>at load</td></tr>
+        <tr><td>url</td><td><code ngNonBindable>url.&lt;host&gt;</code></td><td>an https address</td><td>every <code ngNonBindable>refreshMinutes</code> (default 15, at least 1)</td></tr>
+        <tr><td>your own</td><td>the id you give</td><td>anything</td><td>your <code ngNonBindable>watch</code> signal</td></tr>
+    </tbody>
+</table>
+<p><code ngNonBindable>code</code> and <code ngNonBindable>plugins</code> also appear in the list of sources: they are the reports added with <code ngNonBindable>addReport</code> and the ones other plugins ship (jobs, audit, users). They cannot be reloaded.</p>
+<h2 id="content">What a file, a URL or a configuration value holds</h2>
+<p>One definition (an object), a list of definitions (an array), or the export's own wrappers <code ngNonBindable>&#123; "definition": &#123;...&#125; &#125;</code> and <code ngNonBindable>&#123; "definitions": [...] &#125;</code>. Files are UTF-8 JSON (a byte order mark is fine). A <code ngNonBindable>.json</code> file that is not a definition is an error; other extensions are ignored.</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123;
+  "id": "orders-by-status",
+  "title": "Orders by status",
+  "category": "Sales",
+  "parameters": [&#123; "key": "range", "label": "Period", "type": "dateRange", "default": "last-30-days" &#125;],
+  "datasets": [&#123;
+    "id": "d",
+    "source": &#123; "provider": "data-explorer", "source": "main", "query": "SELECT status, COUNT(*) AS n FROM orders WHERE created_at &gt;= &#64;range_from GROUP BY status" &#125;,
+    "columns": [&#123; "key": "status", "type": "string" &#125;, &#123; "key": "n", "type": "number" &#125;]
+  &#125;],
+  "blocks": [&#123; "id": "t", "type": "table", "dataset": "d" &#125;]
+&#125;</code></pre>
+</div>
+<h2 id="configuration">Configuration</h2>
+<p>Hand the plugin the definitions you already keep in your application's settings.</p>
+<div class="code-block">
+    <span class="code-label">ts Node</span>
+    <pre ngNonBindable><code>// an array, one definition, &#123; definitions: [...] &#125; or an object of definitions by key;
+// a function is read again on every reload
+builder.definitionsFromConfig(() =&gt; config.reports);</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">python Python</span>
+    <pre ngNonBindable><code># a dict of definitions by key (a value may also be a JSON string), a list, or one definition
+builder.definitions_from_config(&#123;"sales": &#123;...&#125;, "ops": json_string&#125;)</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">csharp .NET</span>
+    <pre ngNonBindable><code>// appsettings.json, environment variables, a secret store: Qcli:Reports:Definitions (the default section)
+cli.AddReports(r =&gt; r.AddDefinitionsFromConfiguration());
+
+// or any other section
+cli.AddReports(r =&gt; r.AddDefinitionsFromConfiguration(config.GetSection("MyReports")));</code></pre>
+</div>
+<p><strong>.NET appsettings.json.</strong> Each child of the section is one definition (a named key or a number). <code ngNonBindable>IConfiguration</code> holds only text and turns arrays into numbered keys, so the section is converted by the definition's schema: numbers and booleans where the model has them, text elsewhere, and the free-form members (<code ngNonBindable>source.options</code>, a parameter's <code ngNonBindable>default</code>) by the shape of the value (<code ngNonBindable>true</code>/<code ngNonBindable>false</code>, a number, else text).</p>
+<div class="code-block">
+    <span class="code-label">json .NET appsettings.json</span>
+    <pre ngNonBindable><code>&#123; "Qcli": &#123; "Reports": &#123; "Definitions": &#123; "sales": &#123;
+  "Id": "sales", "Title": "Sales", "Category": "Sales",
+  "Parameters": [&#123; "Key": "range", "Label": "Period", "Type": "dateRange", "Default": "last-30-days" &#125;],
+  "Datasets": [&#123; "Id": "d", "Source": &#123; "Provider": "data-explorer", "Source": "main", "Query": "SELECT day, total FROM sales WHERE day &gt;= &#64;range_from" &#125;,
+                 "Columns": [&#123; "Key": "day", "Type": "date" &#125;, &#123; "Key": "total", "Type": "number", "Decimals": 2 &#125;] &#125;],
+  "Blocks": [&#123; "Id": "t", "Type": "table", "Dataset": "d", "PageSize": 25 &#125;]
+&#125; &#125; &#125; &#125; &#125;</code></pre>
+</div>
+<p><strong>Environment variables</strong> use <code ngNonBindable>__</code> for the levels, and the names of the schema match in any case. A definition with a lot of structure is easier as <strong>one JSON text</strong>: the value is parsed as is, which is the exact form for a secret store or a single variable.</p>
+<div class="code-block">
+    <span class="code-label">bash .NET environment variables</span>
+    <pre ngNonBindable><code># level by level
+Qcli__Reports__Definitions__0__Id=sales
+Qcli__Reports__Definitions__0__Title=Sales
+Qcli__Reports__Definitions__0__Datasets__0__Source__Provider=data-explorer
+
+# or the whole definition as JSON
+Qcli__Reports__Definitions__sales='&#123;"id":"sales","title":"Sales","datasets":[...],"blocks":[...]&#125;'</code></pre>
+</div>
+<h2 id="files">Files and globs</h2>
+<p>Paths or globs (<code ngNonBindable>*</code>, <code ngNonBindable>**</code>). Relative paths are read from the <strong>content root</strong> on .NET and from the <strong>current directory</strong> on Node and Python (<code ngNonBindable>baseDir</code> changes it). A path without a wildcard must exist; a glob that matches nothing is fine. Edits are picked up 500 ms after the last change, and a new file matching the glob appears without a restart.</p>
+<div class="code-block">
+    <span class="code-label">ts Node</span>
+    <pre ngNonBindable><code>builder.addDefinitionFiles(['reports/*.json', 'shared/**/*.json'], &#123; baseDir: __dirname &#125;);</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">python Python</span>
+    <pre ngNonBindable><code>builder.add_definition_files(["reports/*.json", "extra/**/*.json"], base_dir=app_dir)</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">csharp .NET</span>
+    <pre ngNonBindable><code>cli.AddReports(r =&gt; r.AddDefinitionFiles(["reports/*.json", "shared/**/*.json"]));</code></pre>
+</div>
+<h2 id="directory">A drop-in directory</h2>
+<p>Every <code ngNonBindable>*.json</code> of a folder (its sub-folders with <code ngNonBindable>recursive</code>). The folder must exist. Put a file in, and the report appears; take it out, and the report goes (in <code ngNonBindable>code</code> mode).</p>
+<div class="code-block">
+    <span class="code-label">ts Node</span>
+    <pre ngNonBindable><code>builder.addDefinitionDirectory('/etc/myapp/reports', &#123; recursive: true &#125;);</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">python Python</span>
+    <pre ngNonBindable><code>builder.add_definition_directory("/etc/app/reports", recursive=True)</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">csharp .NET</span>
+    <pre ngNonBindable><code>cli.AddReports(r =&gt; r.AddDefinitionDirectory("reports/drop-in", recursive: true));</code></pre>
+</div>
+<h2 id="packaged">Packaged or embedded reports</h2>
+<p>Ship reports inside a library or a package, so an application gets them by installing it. <strong>.NET</strong> reads the manifest resources of an assembly that end in <code ngNonBindable>.report.json</code> (optionally only those starting with a prefix); mark the files <code ngNonBindable>&lt;EmbeddedResource Include="reports\*.report.json" /&gt;</code>. <strong>Node</strong> reads the <code ngNonBindable>reports/</code> folder of an installed package (or of a directory: <code ngNonBindable>&lt;dir&gt;/reports</code> if it exists, else the directory). <strong>Python</strong> reads a folder of a package with <code ngNonBindable>importlib.resources</code>.</p>
+<div class="code-block">
+    <span class="code-label">ts Node</span>
+    <pre ngNonBindable><code>builder.addPackageDefinitions('&#64;acme/standard-reports');</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">python Python</span>
+    <pre ngNonBindable><code>builder.add_package_definitions("my_package", "reports")    # id "embedded.my-package"</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">csharp .NET</span>
+    <pre ngNonBindable><code>cli.AddReports(r =&gt; r.AddEmbeddedDefinitions(typeof(Program).Assembly, "MyApp.Reports."));</code></pre>
+</div>
+<h2 id="url">A URL</h2>
+<p>An https address that answers a definition or a list. It is refreshed every <code ngNonBindable>refreshMinutes</code> (default 15, at least 1). The last good copy is kept in the plugin's state folder: when the address is down at the start, that copy serves, and a warning is logged. A URL source does not fail the start when it has neither (<code ngNonBindable>failOnError</code> defaults to false for URLs).</p>
+<div class="code-block">
+    <span class="code-label">ts Node</span>
+    <pre ngNonBindable><code>builder.addDefinitionUrl('https://reports.example.com/defs.json', &#123;
+    refreshMinutes: 30,
+    headers: &#123; Authorization: `Bearer $&#123;token&#125;` &#125;,
+&#125;);</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">python Python</span>
+    <pre ngNonBindable><code>builder.add_definition_url("https://example.com/reports.json", refresh_minutes=15,
+                           headers=&#123;"Authorization": "Bearer ..."&#125;)
+builder.state_dir("/var/lib/app/reports")      # last good copies and seeded ids</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">csharp .NET</span>
+    <pre ngNonBindable><code>var headers = new Dictionary&lt;string, string&gt; &#123; ["Authorization"] = "Bearer ..." &#125;;
+cli.AddReports(r =&gt; r.AddDefinitionUrl("https://example.com/reports.json", refreshMinutes: 15, headers: headers));</code></pre>
+</div>
+<p>The same limits as <code ngNonBindable>reports import --url</code>: https only; no <code ngNonBindable>localhost</code>, <code ngNonBindable>.local</code>, <code ngNonBindable>.internal</code> or private, loopback, link-local or unique-local address, and <strong>every</strong> address the name resolves to is checked (the connection goes to a checked one, so DNS cannot be swapped under it); no redirects; 15 seconds; 1 MB.</p>
+<h2 id="custom">A source of your own</h2>
+<p>A source has an <code ngNonBindable>id</code> (<code ngNonBindable>^[a-z0-9][a-z0-9._-]&#123;0,63&#125;$</code>, unique on the server), an optional <code ngNonBindable>title</code> (the Console's badge says "From &lt;title&gt;"), an optional <code ngNonBindable>mode</code>, <code ngNonBindable>load</code> (the <strong>whole</strong> set, every time) and an optional <code ngNonBindable>watch</code> that calls you back when the set may have changed.</p>
+<div class="code-block">
+    <span class="code-label">ts Node</span>
+    <pre ngNonBindable><code>builder.addDefinitionSource(&#123;
+    id: 'crm',
+    title: 'CRM',
+    load: async () =&gt; await crm.reportDefinitions(),          // the whole set, every time
+    watch: (onChange) =&gt; crm.onChange(onChange),               // optional; returns the unsubscribe
+&#125;);
+// another plugin: the plugin option definitionSources, or the shared service
+// context.services.set('reports.definitionSources:crm', source)</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">python Python</span>
+    <pre ngNonBindable><code>class DbSource:
+    id = "db"
+    title = "Reports table"
+    mode = "code"                                   # or "seed"
+
+    async def load(self, ctx):
+        return [json.loads(row.json) for row in await fetch_rows()]
+
+    def watch(self, on_change):                     # optional: call on_change() when the set may have changed
+        return listen(on_change)                    # returns the unsubscribe function
+
+builder.add_definition_source(DbSource())
+
+# another plugin: the plugin option definition_sources=[DbSource()], or share it as the service
+# "reports.definitionSources:db" (one source, or a list of sources)</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">csharp .NET</span>
+    <pre ngNonBindable><code>public sealed class MyStoreSource(IMyReportStore store) : IReportDefinitionSource
+&#123;
+    public string Id =&gt; "my-store";
+    public string? Title =&gt; "my store";
+    public ReportDefinitionMode Mode =&gt; ReportDefinitionMode.Code;
+    public async Task&lt;IReadOnlyList&lt;ReportDefinition&gt;&gt; LoadAsync(ReportDefinitionLoadContext context, CancellationToken ct) =&gt;
+        (await store.AllAsync(ct)).Select(r =&gt; new ReportDefinition &#123; /* ... */ OriginDetail = $"row &#123;r.Id&#125;" &#125;).ToList();
+    public IChangeToken? Watch() =&gt; store.ChangeToken;      // optional
+&#125;
+
+cli.AddReports(r =&gt; r.AddDefinitionSource&lt;MyStoreSource&gt;());   // or services.AddSingleton&lt;IReportDefinitionSource, MyStoreSource&gt;()
+// on a running server: await reports.AddDefinitionSourceAsync(source);   (ICliReports, loaded at once)</code></pre>
+</div>
+<p>Every built-in takes <code ngNonBindable>id</code>, <code ngNonBindable>title</code>, <code ngNonBindable>mode</code> and <code ngNonBindable>failOnError</code> besides its own options, so several sources of one kind need distinct ids.</p>
+<h2 id="modes">Code and seed modes</h2>
+<table>
+    <thead>
+        <tr><th>Mode</th><th>The reports are</th><th>A reload</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>code</code> (default)</td><td><code ngNonBindable>origin: "code"</code>: read-only in the Console and the API (edit and delete answer 409 <code ngNonBindable>code_report</code>; <strong>Duplicate</strong> makes an editable Console copy). <code ngNonBindable>originSource</code> is the source id, <code ngNonBindable>originDetail</code> where each one came from</td><td>replaces the changed reports and removes the ones the source no longer has; runs, schedules and favorites of a removed report stay, and the report shows as missing</td></tr>
+        <tr><td><code ngNonBindable>seed</code></td><td>imported <strong>once</strong> as Console reports (<code ngNonBindable>origin: "ui"</code>, version 1, <code ngNonBindable>originSource</code> kept for information), so people can edit them</td><td>an id that exists is never touched, even when the source changes it. A seeded report deleted in the Console is <strong>not</strong> created again: the ids seeded per source are remembered (in the state folder with a database store, in process with the memory store)</td></tr>
+    </tbody>
+</table>
+<p>Use <code ngNonBindable>code</code> for reports the application owns and <code ngNonBindable>seed</code> for starting points that people then make their own.</p>
+<h2 id="reload-conflicts-errors">Reload, conflicts and errors</h2>
+<ul>
+    <li><strong>Reload.</strong> Files and folders are watched, URLs refresh on their interval, configuration follows its change token (.NET), your own source follows its <code ngNonBindable>watch</code>. Reload one now with <code ngNonBindable>reports origins reload &lt;id&gt;</code>, the Console's *Reload* button or the API.</li>
+    <li><strong>Conflicts.</strong> The same id in two <code ngNonBindable>code</code> owners (two sources, or a source and <code ngNonBindable>addReport</code>, or a plugin's report) is an error naming both origins. A <code ngNonBindable>seed</code> id that is a code report is skipped with a warning.</li>
+    <li><strong>At startup</strong>, an invalid definition, an unreadable or missing file, an unreachable URL without a cached copy, a source whose <code ngNonBindable>load</code> throws, or a conflict <strong>stops the server</strong> with <code ngNonBindable>Reports: source &lt;id&gt;: &lt;file|key|url&gt;: &lt;path&gt;: &lt;message&gt;</code>, for example <code ngNonBindable>Reports: source files: reports/sales.json: datasets[0].source.provider: unknown provider "x"</code>. A source loads as a whole: its first fault fails that load.</li>
+    <li><code ngNonBindable>failOnError: false</code> (the default of URL sources) logs the error and goes on without that source's reports.</li>
+    <li><strong>On a reload</strong> the source keeps its previous set. The error is logged once per distinct message, shown on the source in <code ngNonBindable>reports origins</code> and the Console, raised as an <strong>attention item</strong> (<code ngNonBindable>reports.source:&lt;id&gt;</code>, level <code ngNonBindable>error</code>, cleared by the next good load) and published as the event <code ngNonBindable>reports:source-error</code> (<code ngNonBindable>&#123; source, message &#125;</code>).</li>
+</ul>
+<p><code ngNonBindable>reports origins</code> lists the sources, their mode, how many reports each has, when it last loaded and its error. In the Console, the Reports page has a <strong>Definition sources</strong> tab (for <code ngNonBindable>reports:admin</code>) with the same table and a Reload button per source, and a report's badge says "From &lt;source title&gt;" with the file, key or URL as its tooltip.</p>
+<h2 id="settings">Settings for store installs</h2>
+<p>A server installed from the Plugin store has no code to call the builder from. These plugin settings (all optional, no restart: the sources are rebuilt when a setting changes) add sources in the Console's plugin settings page:</p>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>definitionFiles</code></td><td>a list of paths or globs; source id <code ngNonBindable>settings.files</code></td></tr>
+        <tr><td><code ngNonBindable>definitionDirectory</code></td><td>a folder; source id <code ngNonBindable>settings.directory</code></td></tr>
+        <tr><td><code ngNonBindable>definitionUrls</code></td><td>a list of https URLs; source ids <code ngNonBindable>settings.url.&lt;host&gt;</code></td></tr>
+        <tr><td><code ngNonBindable>definitionUrlToken</code></td><td>a secret, sent as <code ngNonBindable>Authorization: Bearer</code> to those URLs only</td></tr>
+        <tr><td><code ngNonBindable>definitionMode</code></td><td><code ngNonBindable>code</code> (default) or <code ngNonBindable>seed</code>, for these sources</td></tr>
+    </tbody>
+</table>
+<p>Relative paths are relative to the <strong>server's data directory</strong> (a store install has no content root).</p>
+<h2 id="api">API, terminal and MCP</h2>
+<table>
+    <thead>
+        <tr><th>Method</th><th>Path</th><th>Permission</th><th>Answers</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>GET</td><td><code ngNonBindable>/api/v1/qcli/reports/definition-sources</code></td><td><code ngNonBindable>reports:admin</code></td><td><code ngNonBindable>[&#123; id, title, kind, mode, reports, lastLoadedAt, error? &#125;]</code>; <code ngNonBindable>code</code> and <code ngNonBindable>plugins</code> are in the list with kind <code ngNonBindable>code</code> / <code ngNonBindable>plugins</code></td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/api/v1/qcli/reports/definition-sources/&#123;id&#125;/reload</code></td><td><code ngNonBindable>reports:admin</code></td><td>the source row. 404 unknown id, 409 <code ngNonBindable>not_reloadable</code> for <code ngNonBindable>code</code> and <code ngNonBindable>plugins</code>, 422 <code ngNonBindable>source_error</code> when the load fails (the previous reports stay)</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/api/v1/qcli/reports?origin=&lt;code|ui|source id&gt;</code></td><td><code ngNonBindable>reports:read</code></td><td>items carry <code ngNonBindable>originSource</code>, <code ngNonBindable>originTitle</code> (the source's title, readable without <code ngNonBindable>reports:admin</code>) and <code ngNonBindable>originDetail</code></td></tr>
+    </tbody>
+</table>
+<p><code ngNonBindable>definition-sources</code> is a reserved report id. Terminal: <code ngNonBindable>reports origins [--json]</code> and <code ngNonBindable>reports origins reload &lt;id&gt;</code>. MCP: <code ngNonBindable>reports_origins</code> (read-only, <code ngNonBindable>reports:admin</code>), and <code ngNonBindable>reports_list</code> takes an optional <code ngNonBindable>origin</code>.</p>
+<p>Next: <a routerLink="/docs/reports/exports" fragment="api-and-worker">Exports with an API and a worker</a>.</p>
