@@ -3,6 +3,17 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v2.13.0
+
+### Reports documentation
+
+- New **Reports** section on the docs site (`/docs/reports/*`): overview and quick start, definitions, data providers (and writing your own, for Node, Python and .NET), the Console pages, exports and downloads, schedules and delivery, permissions, the API reference, the terminal and MCP, and recipes. The Reports plugin ships with the servers 1.0.0-beta.51 and Console 1.0.0-beta.43.
+- The AI guide (`llms.txt`, `llms-full.txt`, read by `@qodalis/mcp-cli`) has a Reports topic.
+
+### `server jobs`: a job holding its run slot shows as running
+
+- `server jobs` uses the servers' `activeRuns` (servers 1.0.0-beta.51), so a job that holds its run slot no longer looks idle (cli-server-dotnet#166). Older servers keep the previous display.
+
 ## v2.12.2
 
 ### Collapsed panel no longer covers a host's bar
