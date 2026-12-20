@@ -752,8 +752,8 @@ than 10 minutes become `failed` (`error: 'interrupted'`, `'no worker took it'`) 
 
 **Formats a worker has.** Every background process with the jobs plugin writes its row in `ReportWorkers` at start and every minute:
 `{ id, formats: [...its exporter formats], at }` and deletes it on dispose. A row younger than 3 minutes is alive. `GET /capabilities` →
-`reports.formats` (this process's exporters) and `reports.queuedFormats` (formats of live workers this process lacks; `[]` when none; read from
-a cache refreshed every 30 s and at an export request).
+`reports.formats` (this process's exporters), `reports.queuedFormats` (format names of live workers this process lacks; `[]` when none; read from
+a cache refreshed every 30 s and at an export request) and `reports.timeoutSeconds` (the live setting; the Console waits this + 30 s for queued work).
 
 **Exports.** An export in a format this process lacks, that a live worker has (a stored run's `.../runs/{runId}/export` too), does not fail:
 it stores a `queued` run (`trigger: 'export'`, `summary.work.kind: 'export'`; for a stored run `sourceRunId`, whose rows are reused instead of
