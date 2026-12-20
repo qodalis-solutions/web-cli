@@ -728,3 +728,55 @@ Decisions from the Node build of items 1-2 (binding for Python and .NET):
 - Console: vitest for the viewer, the builder (both modes), validation, block error boundaries, the kit charts.
 - RateBell: the Users and Usage reports return the same numbers as `/admin/stats` and `/admin/usage` on
   `ratebell_local`.
+
+## 18. Work handed to the worker (servers 1.0.0-beta.52)
+
+Split hosts (RateBell): the API runs the plugin with `background: false` and no Chromium; a worker runs it with `background: true` and
+`reports-pdf`. Both use the same reports store (database) and the same jobs plugin store, and **the same `filesDir`** (a shared volume:
+the worker writes the file, the API serves the link). A process that cannot do a piece of work hands it to a process that can; without the
+jobs plugin nothing changes (schedules stay 409 `jobs_unavailable`, a missing format stays 400 `format_unavailable`).
+
+**Channel (decision).** The jobs scheduler only acts on jobs registered in the calling process (`triggerAsync` of an unknown id is 404;
+the shared jobs store holds executions and states, no command), so the hand-off is a **work queue in the reports store**: a run row in
+status `queued` carrying its request. Every process with `background: true` and the jobs plugin polls the store every 5 seconds
+(`unref`ed timer) and claims what it can do. Schedule work still runs as the schedule's job (`reports:schedule:<id>`), triggered by the
+worker, so its history and logs are in the Console's Jobs page.
+
+**Stored shape.** `ReportRun.status` gains `queued` and `running` (the run row's `Status` column is free text, no migration for it). The
+request is `summary.work`:
+`{ kind: 'export' | 'schedule', format?, params, timeZone, dataset?, block?, separator?, sourceRunId?, scheduleId?, user?, userId?, queuedAt, error? }`.
+`ReportRuns` gets a nullable column `Worker` (the claiming process) in migration 2, which also creates `ReportWorkers (Id, Formats, At)`.
+Claim: `UPDATE ... SET Status='running', Worker=<me> WHERE Id=<id> AND Status='queued'`, then read the row back; it is mine when `Worker` is
+mine. Two workers never run one item. A `running` item whose worker stopped (older than `timeoutSeconds` + 60 s) and a `queued` item older
+than 10 minutes become `failed` (`error: 'interrupted'`, `'no worker took it'`) in the poll of any background process.
+
+**Formats a worker has.** Every background process with the jobs plugin writes its row in `ReportWorkers` at start and every minute:
+`{ id, formats: [...its exporter formats], at }` and deletes it on dispose. A row younger than 3 minutes is alive. `GET /capabilities` →
+`reports.formats` (this process's exporters) and `reports.queuedFormats` (formats of live workers this process lacks; `[]` when none; read from
+a cache refreshed every 30 s and at an export request).
+
+**Exports.** An export in a format this process lacks, that a live worker has (a stored run's `.../runs/{runId}/export` too), does not fail:
+it stores a `queued` run (`trigger: 'export'`, `summary.work.kind: 'export'`; for a stored run `sourceRunId`, whose rows are reused instead of
+querying again) and answers **202** `{ runId, reportId, status: 'queued', format }`. Both `GET /reports/{id}/export?format=...` and
+`POST /reports/{id}/export` (body `{ format, params, timeZone, dataset, block, separator }`) do it. No live worker has the format: 400
+`format_unavailable`, message `the format "pdf" is not available here and no worker that can make it is running`.
+The worker runs the report (or loads the source run), writes the file, stores the finished run (rows kept, `files`, trigger `export`,
+status `completed|partial|failed`), and publishes `reports:export-ready` `{ runId, reportId, format, user, name }` with audience `userId` (a
+failure: `reports:export-failed` `{ runId, reportId, format, user, error }`).
+`GET /reports/runs/{runId}` (`reports:read` of the run's report; 404 `not_found` otherwise) answers
+`{ runId, reportId, status: 'queued'|'running'|'done'|'failed', format?, kind, queuedAt, error?: { code, message }, file?: { format, name, size, url, expiresAt } }`:
+`done` carries the signed link (24 h or the retention when shorter) after the API checked the file is in its `filesDir`
+(`failed`, `file_unavailable`, when it is not: the directory is not shared).
+
+**Run now.** `POST .../schedules/{sid}/run-now`: when this process does not run the background work (`background: false`), or a format of the
+schedule is missing here and a live worker has it, it stores a `queued` run (`trigger: 'schedule'`, `summary.work.kind: 'schedule'`) and answers
+**202** `{ queued: true, job: 'reports:schedule:<sid>', runId }`. The worker claims it and triggers the job; the job's run takes that run id.
+`already running` (overlap `skip`) ends the item `failed` (`schedule_running`). With the format missing and no worker: the run happens
+here and fails as before (400 `format_unavailable`, with the no-worker message). A process that runs the background work and has every format
+still runs inline and answers 200 with the run.
+
+**Terminal and MCP.** `reports export --format pdf` shows a spinner (`Waiting for the worker...`) and polls the run status every second up to
+`timeoutSeconds` + 30 s, then prints the link like any export; a failure prints the error, a timeout says the run id
+(`reports run-status <runId>` shows it later). `reports schedule run` prints `Queued: runs in the worker (run <id>)`. MCP `reports_export` returns
+`{ status: 'queued', runId }` for a handed-off export (a link otherwise) and the read tool `reports_run_status { runId }` (`reports:read`)
+answers the status object above. Python and .NET answer the same JSON.
