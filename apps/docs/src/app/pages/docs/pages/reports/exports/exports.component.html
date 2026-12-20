@@ -132,3 +132,40 @@ RUN apt-get update &amp;&amp; apt-get install -y --no-install-recommends chromiu
     export: (run) =&gt; Buffer.from(Object.values(run.stats).map((s) =&gt; String(s.value)).join('\n')),
 &#125;);</code></pre>
 </div>
+<h2 id="api-and-worker">API and worker</h2>
+<p>A host can keep Chromium (and the background work) out of its API process. It runs the plugin <strong>twice</strong>: in the API with <code ngNonBindable>background: false</code> and without <code ngNonBindable>reports-pdf</code>, and in a worker with <code ngNonBindable>background: true</code> and <code ngNonBindable>reports-pdf</code>. Both use the same reports database, the same jobs plugin and <strong>the same files folder</strong>. A process that cannot do a piece of work hands it to one that can; without the jobs plugin nothing changes.</p>
+<div class="code-block">
+    <span class="code-label">ts Node</span>
+    <pre ngNonBindable><code>// API process: no Chromium
+builder.addPlugin(reportsEntry, &#123; background: false, filesDir: '/shared/reports-files', publicBaseUrl: 'https://example.com' &#125;);
+
+// worker process: schedules, PDF and PNG
+builder.addPlugin(reportsEntry, &#123; background: true, filesDir: '/shared/reports-files' &#125;);
+builder.addPlugin(reportsPdfEntry);</code></pre>
+</div>
+<ul>
+    <li><strong>The shared files folder is required.</strong> <code ngNonBindable>filesDir</code> must be one shared volume: the worker writes the file and the API serves its link. A worker whose file is not in the API's <code ngNonBindable>filesDir</code> ends the run as <code ngNonBindable>failed</code> with <code ngNonBindable>file_unavailable</code>. Set the same <code ngNonBindable>linkSecret</code> in both.</li>
+    <li><strong>The hand-off</strong> is a queue in the reports store, not the jobs scheduler: a run in status <code ngNonBindable>queued</code> that carries its request. Every process with <code ngNonBindable>background: true</code> and the jobs plugin looks at the queue every 5 seconds and takes the runs it can do (the claim is one atomic update, so two workers never run one).</li>
+    <li><strong>Which formats a worker has.</strong> Each worker writes a heartbeat (its formats and the time) at start and every minute; a heartbeat younger than 3 minutes is alive. <code ngNonBindable>GET /api/v1/qcli/capabilities</code> shows <code ngNonBindable>reports.formats</code> (this process) and **<code ngNonBindable>reports.queuedFormats</code>** (formats only a live worker has).</li>
+    <li><strong>Queued exports.</strong> <code ngNonBindable>GET</code> or <code ngNonBindable>POST /reports/&#123;id&#125;/export</code> (and <code ngNonBindable>GET /reports/&#123;id&#125;/runs/&#123;runId&#125;/export</code>) in a format this process lacks and a live worker has answers <strong>202</strong> <code ngNonBindable>&#123; runId, reportId, status: "queued", format &#125;</code> instead of a file. Follow it with <code ngNonBindable>GET /api/v1/qcli/reports/runs/&#123;runId&#125;</code>. With no live worker that has the format the answer stays 400 <code ngNonBindable>format_unavailable</code> ("... and no worker that can make it is running").</li>
+    <li><strong>Events.</strong> The worker publishes <code ngNonBindable>reports:export-ready</code> (<code ngNonBindable>runId</code>, <code ngNonBindable>reportId</code>, <code ngNonBindable>format</code>, <code ngNonBindable>user</code>, <code ngNonBindable>name</code>) or <code ngNonBindable>reports:export-failed</code> (<code ngNonBindable>error</code>) to the user who asked.</li>
+</ul>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>GET /api/v1/qcli/reports/runs/r_01H...
+&#123; "runId": "r_01H...", "reportId": "sales", "kind": "export", "status": "done", "format": "pdf", "queuedAt": "2026-12-21T10:00:00.000Z",
+  "file": &#123; "format": "pdf", "name": "sales-2026-12-21-1000.pdf", "size": 48211, "url": "https://server/api/qcli/reports/files/eyJ...", "expiresAt": "2026-12-22T10:00:00.000Z" &#125; &#125;</code></pre>
+</div>
+<p><code ngNonBindable>status</code> is <code ngNonBindable>queued</code>, <code ngNonBindable>running</code>, <code ngNonBindable>done</code> or <code ngNonBindable>failed</code>. <code ngNonBindable>done</code> carries <code ngNonBindable>file</code> with a signed link that works without signing in; <code ngNonBindable>failed</code> carries <code ngNonBindable>error: &#123; code, message &#125;</code>.</p>
+<table>
+    <thead>
+        <tr><th>Failure</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>no_worker</code></td><td>a queued run that no worker took within 10 minutes</td></tr>
+        <tr><td><code ngNonBindable>interrupted</code></td><td>a running run whose worker stopped</td></tr>
+        <tr><td><code ngNonBindable>file_unavailable</code></td><td>the worker made the file but it is not in the API's <code ngNonBindable>filesDir</code>: the folder is not shared</td></tr>
+    </tbody>
+</table>
+<p><strong>Terminal and MCP.</strong> <code ngNonBindable>reports export &lt;id&gt; --format pdf</code> shows a spinner ("Waiting for the worker...") and prints the link when the file is ready, for up to <code ngNonBindable>timeoutSeconds</code> + 30 seconds; after that it prints the run id, and <code ngNonBindable>reports run-status &lt;runId&gt;</code> shows the run later. The MCP tool <code ngNonBindable>reports_export</code> answers <code ngNonBindable>&#123; status: "queued", runId &#125;</code> and <code ngNonBindable>reports_run_status</code> (<code ngNonBindable>reports:read</code>, argument <code ngNonBindable>runId</code>) follows it. The Console shows "Preparing… in the worker" on the export menu and downloads the file when it is ready.</p>
+<p>Running a schedule now in a split host is described on the &lt;a routerLink="/docs/reports/schedules" fragment="api-and-worker"&gt;schedules page&lt;/a&gt;.</p>

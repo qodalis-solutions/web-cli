@@ -20,7 +20,10 @@
         <tr><td>GET</td><td><code ngNonBindable>/sources</code></td><td><code ngNonBindable>reports:write</code></td><td>the sources</td></tr>
         <tr><td>GET</td><td><code ngNonBindable>/sources/&#123;provider&#125;/&#123;source&#125;/schema</code></td><td><code ngNonBindable>reports:write</code></td><td>tables and columns</td></tr>
         <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/run</code></td><td><code ngNonBindable>reports:run</code></td><td>a run</td></tr>
-        <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/export</code></td><td><code ngNonBindable>reports:run</code></td><td>a file</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/export</code></td><td><code ngNonBindable>reports:run</code></td><td>a file, or 202 when a worker makes it</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/runs/&#123;runId&#125;</code></td><td><code ngNonBindable>reports:read</code></td><td>the status of a queued export or run-now (see the worker section)</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/definition-sources</code></td><td><code ngNonBindable>reports:admin</code></td><td>the definition sources and their state</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/definition-sources/&#123;id&#125;/reload</code></td><td><code ngNonBindable>reports:admin</code></td><td>the source, reloaded</td></tr>
         <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/runs</code></td><td><code ngNonBindable>reports:read</code></td><td>a page of runs</td></tr>
         <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/runs/&#123;runId&#125;</code></td><td><code ngNonBindable>reports:read</code></td><td>a stored run</td></tr>
         <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/runs/&#123;runId&#125;/export</code></td><td><code ngNonBindable>reports:run</code></td><td>a file</td></tr>
@@ -28,7 +31,7 @@
         <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/schedules</code></td><td><code ngNonBindable>reports:schedule</code></td><td>the schedules</td></tr>
         <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/schedules</code></td><td><code ngNonBindable>reports:schedule</code></td><td>201, the schedule</td></tr>
         <tr><td>PUT, DELETE</td><td><code ngNonBindable>/&#123;id&#125;/schedules/&#123;sid&#125;</code></td><td><code ngNonBindable>reports:schedule</code></td><td>the schedule, 204</td></tr>
-        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/schedules/&#123;sid&#125;/run-now</code></td><td><code ngNonBindable>reports:schedule</code></td><td>the run</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/schedules/&#123;sid&#125;/run-now</code></td><td><code ngNonBindable>reports:schedule</code></td><td>the run, or 202 when a worker runs it</td></tr>
         <tr><td>PUT, DELETE</td><td><code ngNonBindable>/&#123;id&#125;/favorite</code></td><td><code ngNonBindable>reports:read</code></td><td>204</td></tr>
         <tr><td>GET</td><td><code ngNonBindable>/api/qcli/reports/files/&#123;token&#125;</code></td><td>none</td><td>a stored file (signed link)</td></tr>
     </tbody>
@@ -146,9 +149,12 @@ curl -H "Authorization: Bearer $TOKEN" "https://server/api/v1/qcli/reports/sourc
 <p><code ngNonBindable>GET /api/v1/qcli/capabilities</code> has a <code ngNonBindable>reports</code> block that the Console and clients use to decide what to show:</p>
 <div class="code-block">
     <span class="code-label">json</span>
-    <pre ngNonBindable><code>&#123; "reports": &#123; "formats": [&#123; "format": "csv", "title": "CSV", "contentType": "text/csv" &#125;], "schedules": true, "delivery": ["hook", "messaging"], "builder": true, "attachments": true &#125; &#125;</code></pre>
+    <pre ngNonBindable><code>&#123; "reports": &#123; "formats": [&#123; "format": "csv", "title": "CSV", "contentType": "text/csv" &#125;], "schedules": true, "delivery": ["hook", "messaging"], "builder": true, "attachments": true, "queuedFormats": [] &#125; &#125;</code></pre>
 </div>
-<p><code ngNonBindable>schedules</code> is false without the jobs plugin, <code ngNonBindable>builder</code> is true when the data explorer has a source, and <code ngNonBindable>attachments</code> when the messaging plugin has a provider that sends attachments.</p>
+<p><code ngNonBindable>schedules</code> is false without the jobs plugin, <code ngNonBindable>builder</code> is true when the data explorer has a source, and <code ngNonBindable>attachments</code> when the messaging plugin has a provider that sends attachments. <code ngNonBindable>queuedFormats</code> lists the formats this process lacks but a live worker has (empty without a worker).</p>
+<h2 id="api-and-worker">API and worker</h2>
+<p>In a split host the API hands work to a worker. <code ngNonBindable>GET</code> or <code ngNonBindable>POST /&#123;id&#125;/export</code> in a format only a worker has, and <code ngNonBindable>POST /&#123;id&#125;/schedules/&#123;sid&#125;/run-now</code> from a process without background work, answer <strong>202</strong>; <code ngNonBindable>GET /runs/&#123;runId&#125;</code> then answers <code ngNonBindable>&#123; runId, reportId, kind, status, format?, queuedAt, error?, file? &#125;</code> with <code ngNonBindable>status</code> <code ngNonBindable>queued</code>, <code ngNonBindable>running</code>, <code ngNonBindable>done</code> or <code ngNonBindable>failed</code>, and <code ngNonBindable>file</code> (a signed link) when done. Failures are <code ngNonBindable>no_worker</code>, <code ngNonBindable>interrupted</code> and <code ngNonBindable>file_unavailable</code>. See &lt;a routerLink="/docs/reports/exports" fragment="api-and-worker"&gt;exports&lt;/a&gt; and &lt;a routerLink="/docs/reports/schedules" fragment="api-and-worker"&gt;schedules&lt;/a&gt;; terminal <code ngNonBindable>reports run-status &lt;runId&gt;</code>, MCP <code ngNonBindable>reports_run_status</code>.</p>
+<p>Definition sources have their own routes (&lt;a routerLink="/docs/reports/definition-sources" fragment="api"&gt;definition sources&lt;/a&gt;): <code ngNonBindable>GET /definition-sources</code> and <code ngNonBindable>POST /definition-sources/&#123;id&#125;/reload</code>, with the errors <code ngNonBindable>source_error</code> (422) and <code ngNonBindable>not_reloadable</code> (409).</p>
 <h2 id="errors">Errors</h2>
 <p>An error answers <code ngNonBindable>&#123; "error": "&lt;message&gt;", "code": "&lt;code&gt;", ...extra &#125;</code> with the status below.</p>
 <table>
@@ -172,6 +178,8 @@ curl -H "Authorization: Bearer $TOKEN" "https://server/api/v1/qcli/reports/sourc
         <tr><td><code ngNonBindable>stale_version</code></td><td>409</td><td>the report changed since you read it</td></tr>
         <tr><td><code ngNonBindable>code_report</code></td><td>409</td><td>a report from code cannot be edited or deleted</td></tr>
         <tr><td><code ngNonBindable>id_taken</code></td><td>409</td><td>the id belongs to another report</td></tr>
+        <tr><td><code ngNonBindable>not_reloadable</code></td><td>409</td><td>the <code ngNonBindable>code</code> and <code ngNonBindable>plugins</code> definition sources cannot be reloaded</td></tr>
+        <tr><td><code ngNonBindable>source_error</code></td><td>422</td><td>a definition source failed to load; <code ngNonBindable>error</code> and <code ngNonBindable>source</code> say why, the previous reports stay</td></tr>
         <tr><td><code ngNonBindable>jobs_unavailable</code></td><td>409</td><td>schedules need the jobs plugin</td></tr>
         <tr><td><code ngNonBindable>link_expired</code></td><td>410</td><td>a signed link has expired</td></tr>
         <tr><td><code ngNonBindable>rate_limited</code></td><td>429</td><td>the data explorer's rate limit</td></tr>

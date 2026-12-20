@@ -130,6 +130,7 @@
   "sidebar.reports": "Rapports",
   "sidebar.reports-overview": "Vue d'ensemble",
   "sidebar.reports-definitions": "Définitions",
+  "sidebar.reports-definition-sources": "Sources de définitions",
   "sidebar.reports-data-providers": "Fournisseurs de données",
   "sidebar.reports-console": "Rapports dans la Console",
   "sidebar.reports-exports": "Exports et téléchargements",

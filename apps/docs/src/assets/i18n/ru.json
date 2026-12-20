@@ -130,6 +130,7 @@
   "sidebar.reports": "Отчёты",
   "sidebar.reports-overview": "Обзор",
   "sidebar.reports-definitions": "Определения",
+  "sidebar.reports-definition-sources": "Источники определений",
   "sidebar.reports-data-providers": "Поставщики данных",
   "sidebar.reports-console": "Отчёты в Console",
   "sidebar.reports-exports": "Экспорт и загрузки",
