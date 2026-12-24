@@ -149,7 +149,7 @@ export const greetModule: ICliModule = {
 };
 ```
 
-Register it like any plugin: the `modules` input/prop, `resolveCliModuleProvider(greetModule)` in Angular, or `engine.registerModule(greetModule)`. To publish a reusable plugin, scaffold it with [`npx @qodalis/create-cli-plugin`](https://www.npmjs.com/package/@qodalis/create-cli-plugin). See [Core concepts](https://cli.qodalis.com/docs/core-concepts) and [Create a plugin](https://cli.qodalis.com/docs/create-plugin).
+Register it like any plugin: the `modules` input/prop, `resolveCliModuleProvider(greetModule)` in Angular, or `engine.registerModule(greetModule)`. To publish a reusable plugin, scaffold it with [`qd init`](https://cli.qodalis.com/docs/qd) (`npm i -g qodalis`; `qd` is also `qodalis`) and publish it with `qd publish`. See [Core concepts](https://cli.qodalis.com/docs/core-concepts) and [Create a plugin](https://cli.qodalis.com/docs/create-plugin).
 
 ## Configuration
 
@@ -263,7 +263,8 @@ pnpm run create-plugin -- --name <name> --description "<desc>" --processor-name 
 | `packages/core` | `@qodalis/cli-core`: interfaces, models, themes, utilities |
 | `packages/cli` | `@qodalis/cli`: the engine and built-in commands |
 | `packages/angular-cli`, `react-cli`, `vue-cli`, `electron-cli` | Framework wrappers |
-| `packages/create-cli-plugin` | Plugin scaffolder |
+| `packages/qodalis-cli` | `qodalis`: the `qd` command-line tool (scaffold, sign in, publish plugins) |
+| `packages/create-cli-plugin` | Deprecated wrapper around `qd init` |
 | `packages/plugins/*` | The 34 plugins (the 6 games live in [cli-games](https://github.com/qodalis-solutions/cli-games)) |
 | `apps/` | Docs site and demo apps |
 

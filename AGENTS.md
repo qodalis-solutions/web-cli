@@ -28,7 +28,8 @@ node tools/check-docs-code-blocks.js   # after editing docs templates
 | `packages/core` | `@qodalis/cli-core`: interfaces (`ICliModule`, `ICliCommandProcessor`, `ICliExecutionContext`, ...), models, utils, `API_VERSION` |
 | `packages/cli` | `@qodalis/cli`: framework-agnostic engine (`CliEngine`), executor, parsers, built-in commands, `CliTestHarness` |
 | `packages/angular-cli`, `react-cli`, `vue-cli`, `electron-cli` | Framework wrappers |
-| `packages/create-cli-plugin` | `@qodalis/create-cli-plugin` scaffolder (templates in `src/templates/`) |
+| `packages/qodalis-cli` | `qodalis` (`qd` / `qodalis`): the plugin author's command-line tool (scaffold, login, publish, ...); see its `ARCHITECTURE.md`. The command reference of the docs is generated: `pnpm run qd:reference` |
+| `packages/create-cli-plugin` | `@qodalis/create-cli-plugin`: deprecated wrapper around `qd init` |
 | `packages/plugins/<name>` | Plugins published as `@qodalis/cli-<name>` |
 | `apps/docs` | Docs site (https://cli.qodalis.com); pages in `src/app/pages/docs/pages/`, nav in `src/app/data/navigation.ts`, text in `src/assets/i18n/en.json` |
 | `apps/demo-*` | Demo apps (Angular, React, Vue, vanilla, minimal, Electron) |

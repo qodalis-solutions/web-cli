@@ -61,11 +61,27 @@
       ],
       "cache": true
     },
+    "qd-reference": {
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        "qodalis-cli:build"
+      ],
+      "options": {
+        "command": "node packages/qodalis-cli/scripts/generate-reference.mjs --check"
+      },
+      "inputs": [
+        "{workspaceRoot}/packages/qodalis-cli/src/**/*",
+        "{workspaceRoot}/packages/qodalis-cli/scripts/generate-reference.mjs",
+        "{projectRoot}/src/assets/qd/command-reference.json"
+      ],
+      "cache": true
+    },
     "build": {
       "executor": "@angular-devkit/build-angular:browser",
       "dependsOn": [
         "^build",
-        "llms"
+        "llms",
+        "qd-reference"
       ],
       "inputs": [
         "default",

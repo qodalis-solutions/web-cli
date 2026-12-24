@@ -72,7 +72,7 @@ jobs:
           EXCLUDED=("docs" "demo-angular" "demo-react" "demo-vue")
 
           # Publish in dependency order: core first, then cli, then everything else
-          PRIORITY=("core" "cli" "angular-cli" "react-cli" "vue-cli")
+          PRIORITY=("qodalis" "core" "cli" "angular-cli" "react-cli" "vue-cli")
           ALL=($(ls dist | grep -v -E "$(IFS=\|; echo "${EXCLUDED[*]}")"))
 
           # Build ordered list: priority packages first, then remaining (plugins)

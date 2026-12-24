@@ -1,0 +1,40 @@
+<h1>Troubleshooting</h1>
+<p>When a command fails, <code ngNonBindable>qd</code> prints one line, <code ngNonBindable>qd error &lt;CODE&gt;: &lt;message&gt;</code>, then a hint line that says what to run next, and exits with code 1 (code 2 for a usage error). With <code ngNonBindable>--json</code> the same arrives as <code ngNonBindable>&#123;"error":&#123;"code","message","hint"&#125;&#125;</code> on stdout. Add <code ngNonBindable>--verbose</code> to see the requests on stderr.</p>
+<h2 id="first-aid">First aid</h2>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd doctor</code></pre>
+</div>
+<p>checks Node (20.17 or newer), npm and its sign-in, the store (reachable, signed in, where the token comes from) and, in a plugin's folder, its <code ngNonBindable>package.json</code> and whether its scope is claimed. It exits 1 when a check fails; warnings do not fail.</p>
+<h2 id="error-codes">Error codes</h2>
+<p>What each code means and what to run. This table is generated from the tool, like the <a routerLink="/docs/qd/reference">reference</a>.</p>
+@if (reference$ | async; as reference) {
+  <table>
+    <thead>
+      <tr><th>Code</th><th>Meaning</th><th>What to do</th></tr>
+    </thead>
+    <tbody>
+      @for (error of reference.errorCodes; track error.code) {
+        <tr><td><code>{{ error.code }}</code></td><td>{{ error.meaning }}</td><td>{{ error.whatToDo }}</td></tr>
+      }
+    </tbody>
+  </table>
+}
+<h2 id="common-situations">Common situations</h2>
+<h3 id="not-signed-in">ENEEDAUTH: not signed in</h3>
+<p>No token was found, or the store rejected it (expired or revoked). <code ngNonBindable>qd whoami</code> shows which account a token belongs to. The token comes from, in order, <code ngNonBindable>--token</code>, <code ngNonBindable>QODALIS_TOKEN</code> and the one saved for that store by <code ngNonBindable>qd login</code>; a stale <code ngNonBindable>QODALIS_TOKEN</code> in your shell beats the saved token. The token goes to whatever registry is selected, and a plain <code ngNonBindable>http://</code> registry other than localhost is refused (<code ngNonBindable>EUSAGE</code>). If the registry redirects (<code ngNonBindable>ENETWORK</code> "the registry redirected the request"), set it to the final URL with <code ngNonBindable>qd config set registry &lt;url&gt;</code>. In CI, create a new token (see <a routerLink="/docs/qd/tokens">Tokens and CI</a>).</p>
+<h3 id="not-claimed">EOWNER and ECLAIM: the package is not yours yet</h3>
+<p>Claim the scope or name once: <code ngNonBindable>qd publish</code> does it in one step, or see <a routerLink="/docs/qd/claiming">Claiming a package</a>. <code ngNonBindable>EOWNER</code> means the store does not know the claim (or the name is reserved). <code ngNonBindable>ECLAIM</code> means the claim failed: either the latest version on npm does not carry your code (put the <code ngNonBindable>qodalis.publisher</code> line from <code ngNonBindable>qd owner code</code> in <code ngNonBindable>package.json</code>, <strong>bump the version</strong>, run <code ngNonBindable>qd publish</code> again; right after an <code ngNonBindable>npm publish</code> npm may still show the old version: the version is already on npm, run <code ngNonBindable>qd publish --skip-npm</code> in a minute), or another account already holds the scope or name. In CI, without <code ngNonBindable>--yes</code>, <code ngNonBindable>qd publish</code> fails with <code ngNonBindable>ECLAIM</code> and the line to add.</p>
+<h3 id="manifest">EMANIFEST: package.json fails the checks</h3>
+<p>The message lists each problem with its field: usually the plugin keyword (<code ngNonBindable>qodalis-cli-plugin</code>, <code ngNonBindable>qodalis-console-plugin</code> or <code ngNonBindable>qodalis-server-plugin</code>), a missing browser bundle (<code ngNonBindable>unpkg</code>, <code ngNonBindable>umd</code> or <code ngNonBindable>main</code>; run your build first), or a name under <code ngNonBindable>&#64;qodalis/</code>, which is reserved. Fix it and run <code ngNonBindable>qd publish --dry-run</code>.</p>
+<h3 id="npm-failed">ENPM: npm publish failed</h3>
+<p>Read npm's own output above the error: a version that is already published, a missing <code ngNonBindable>--otp</code>, or an npm login. If the version is already on npm, <code ngNonBindable>qd publish --skip-npm</code> only submits it to the store.</p>
+<h3 id="forbidden">EFORBIDDEN: a browser sign-in is needed</h3>
+<p>Tokens cannot create or revoke tokens, or release a claim (claiming and listing claims work with a token). <code ngNonBindable>qd token</code> prints the page to use; <code ngNonBindable>--open</code> opens it.</p>
+<h3 id="network">ENETWORK and ETIMEOUT</h3>
+<p><code ngNonBindable>ENETWORK</code>: the store was not reached. Check your connection, proxy, and <code ngNonBindable>qd config get registry</code>. <code ngNonBindable>ETIMEOUT</code>: the browser sign-in was not completed in time. Run <code ngNonBindable>qd login</code> again; over SSH use <code ngNonBindable>qd login --no-browser</code> and paste the address of the page that fails to load, or a token.</p>
+<h3 id="exists">EEXIST and EINSTALL</h3>
+<p><code ngNonBindable>qd init</code> does not overwrite a folder: pick another name. When installing the new plugin's dependencies fails, the project is already written; run the package manager in the folder (or use <code ngNonBindable>--no-install</code> and do it later). <code ngNonBindable>qd ci github</code> reports <code ngNonBindable>EEXIST</code> when the workflow file exists; <code ngNonBindable>--force</code> overwrites it.</p>
+<h3 id="config">ECONFIG</h3>
+<p><code ngNonBindable>~/.qodalisrc</code> is JSON. Fix it, or delete it and sign in again; it only holds the registry and saved tokens.</p>
+<p>Still stuck? Open an issue on <a href="https://github.com/qodalis-solutions/web-cli/issues" target="_blank" rel="noopener">GitHub</a> with the output of <code ngNonBindable>qd doctor</code> (it prints no tokens).</p>

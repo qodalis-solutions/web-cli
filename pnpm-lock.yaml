@@ -726,12 +726,9 @@ importers:
 
   packages/create-cli-plugin:
     dependencies:
-      '@inquirer/prompts':
-        specifier: ^8.7.4
-        version: 8.7.4(@types/node@22.20.5)
-      commander:
-        specifier: ^15.0.0
-        version: 15.0.0
+      qodalis:
+        specifier: workspace:*
+        version: link:../qodalis-cli
 
   packages/electron-cli:
     dependencies:
@@ -965,6 +962,12 @@ importers:
       '@qodalis/cli-core':
         specifier: workspace:*
         version: link:../../core
+
+  packages/qodalis-cli:
+    devDependencies:
+      '@inquirer/prompts':
+        specifier: ^8.7.4
+        version: 8.7.4(@types/node@22.20.5)
 
   packages/react-cli:
     dependencies:

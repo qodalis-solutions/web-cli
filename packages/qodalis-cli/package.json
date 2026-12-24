@@ -1,0 +1,51 @@
+{
+    "name": "qodalis",
+    "version": "2.13.0",
+    "description": "qd, the Qodalis command-line tool: scaffold, publish and manage Qodalis CLI plugins",
+    "author": "Nicolae Lupei, Qodalis Solutions",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/qodalis-solutions/web-cli"
+    },
+    "homepage": "https://qodalis.com",
+    "keywords": [
+        "cli",
+        "qodalis",
+        "qd",
+        "terminal",
+        "scaffold",
+        "plugin",
+        "publish"
+    ],
+    "bin": {
+        "qd": "./index.js",
+        "qodalis": "./index.js"
+    },
+    "main": "./index.js",
+    "types": "./index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./index.d.ts",
+            "default": "./index.js"
+        },
+        "./api": {
+            "types": "./api.d.ts",
+            "default": "./api.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "index.js",
+        "index.d.ts",
+        "api.js",
+        "api.d.ts"
+    ],
+    "engines": {
+        "node": ">=20.17"
+    },
+    "dependencies": {},
+    "devDependencies": {
+        "@inquirer/prompts": "^8.7.4"
+    }
+}

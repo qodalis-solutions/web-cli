@@ -11,12 +11,21 @@
   name with <code>pkg add</code>. The plugin store never hosts code.
 </p>
 
+<p>
+  The quickest way is the <a routerLink="/docs/qd"><code>qd</code></a> command-line
+  tool: <code>qd publish</code> checks the package, runs
+  <code>npm publish</code> and submits it to the store in one step, and
+  <code>qd ls</code> shows the review status. See its
+  <a routerLink="/docs/qd/quick-start">quick start</a>,
+  <a routerLink="/docs/qd/publish">publishing</a> and
+  <a routerLink="/docs/qd/claiming">claiming</a> pages. The steps below are what
+  it does for you.
+</p>
+
 <h2>1. Mark the package</h2>
 <p>
   Plugins scaffolded with
-  <a routerLink="/docs/plugins/create-your-own"
-    ><code>&#64;qodalis/create-cli-plugin</code></a
-  >
+  <a routerLink="/docs/qd/quick-start"><code>qd init</code></a>
   already have all of this. For an existing plugin, add to
   <code>package.json</code>:
 </p>
@@ -98,6 +107,10 @@
   <pre><code>npm run build
 npm publish --access public</code></pre>
 </div>
+<p>
+  <code>qd publish</code> runs both of these and step 3 for you, once you have
+  signed in with <code>qd login</code>.
+</p>
 
 <h2>3. Submit it</h2>
 <p>

@@ -1,7 +1,7 @@
 {
     "name": "@qodalis/create-cli-plugin",
     "version": "2.13.0",
-    "description": "CLI tool to scaffold Qodalis CLI plugins",
+    "description": "Deprecated wrapper for \"qd init\" (the qodalis package): scaffolds Qodalis CLI plugins",
     "author": "Nicolae Lupei, Qodalis Solutions",
     "license": "MIT",
     "repository": {
@@ -26,8 +26,10 @@
         "index.js",
         "index.d.ts"
     ],
+    "engines": {
+        "node": ">=20.17"
+    },
     "dependencies": {
-        "@inquirer/prompts": "^8.7.4",
-        "commander": "^15.0.0"
+        "qodalis": "workspace:*"
     }
 }

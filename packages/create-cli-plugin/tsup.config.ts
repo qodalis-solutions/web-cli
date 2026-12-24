@@ -11,7 +11,8 @@ export default defineConfig({
         js: '#!/usr/bin/env node',
     },
     outDir: '../../dist/create-cli-plugin',
-    noExternal: [/(.*)/],
+    // qodalis stays a real runtime dependency of the published wrapper.
+    external: ['qodalis', 'qodalis/api'],
     platform: 'node',
     target: 'node18',
 });

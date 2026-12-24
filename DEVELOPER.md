@@ -41,7 +41,8 @@ web-cli/
     react-cli/             # @qodalis/react-cli — React wrapper
     vue-cli/               # @qodalis/vue-cli — Vue 3 wrapper
     electron-cli/          # @qodalis/electron-cli — Electron integration
-    create-cli-plugin/     # @qodalis/create-cli-plugin — plugin scaffolding tool
+    qodalis-cli/           # qodalis — the qd / qodalis command-line tool (scaffold, login, publish)
+    create-cli-plugin/     # @qodalis/create-cli-plugin — deprecated wrapper around qd init
     plugins/               # 34 CLI plugins (tools, language packs; the games are in qodalis-solutions/cli-games)
   apps/
     demo-angular/          # Angular demo app
@@ -120,7 +121,7 @@ node tools/check-docs-code-blocks.js   # Check code blocks in the docs templates
 
 ## Creating a New Plugin
 
-Always use the scaffolding tool — never create plugin directories manually:
+Always use the scaffolding tool — never create plugin directories manually. Outside the monorepo use `qd init` (`npm i -g qodalis`); inside it, `pnpm run create-plugin` (it runs `qd init`):
 
 ```bash
 pnpm run create-plugin

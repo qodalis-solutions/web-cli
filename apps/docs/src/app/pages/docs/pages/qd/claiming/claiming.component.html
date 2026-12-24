@@ -1,0 +1,38 @@
+<h1>Claiming a package</h1>
+<p>A <strong>claim</strong> links an npm scope (<code ngNonBindable>&#64;acme</code>) or an unscoped package name to your store account, so only you can submit it to the Plugin store. Claiming <code ngNonBindable>&#64;acme</code> covers every <code ngNonBindable>&#64;acme/*</code> package; for an unscoped package it covers that package. You claim once per scope or name.</p>
+<p>The store proves the claim by finding a code of yours in the latest version of the package on npm. <strong><code ngNonBindable>qd publish</code> does all of it in one step</strong>: it puts the code in <code ngNonBindable>package.json</code>, publishes, claims and submits. This page is for doing the steps yourself, or understanding them. Everything here works with the API token from <code ngNonBindable>qd login</code>; only <em>releasing</em> a claim needs your browser sign-in on the store's account page.</p>
+<h2 id="one-step">The one-step way</h2>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd publish</code></pre>
+</div>
+<p>When the owner key is not yours yet, <code ngNonBindable>qd publish</code> checks that <code ngNonBindable>package.json</code> carries your claim code; if not, it asks <em>Add qodalis.publisher &lt;code&gt; to package.json?</em> (answer <code ngNonBindable>y</code>, or pass <code ngNonBindable>--yes</code> to skip the question). It keeps the file's formatting and other <code ngNonBindable>qodalis</code> fields. Then it runs <code ngNonBindable>npm publish</code>, claims the scope or name, and submits the package. Without a terminal (CI) and without <code ngNonBindable>--yes</code> it stops with <code ngNonBindable>ECLAIM</code> and tells you exactly what to add.</p>
+<h2 id="steps">Step by step</h2>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd owner code                     # your claim code and the package.json line
+# add it to package.json, then publish a version that carries it
+qd owner claim &#64;acme/cli-kanban   # claim (the store reads the code from npm)
+qd publish --skip-npm             # submit the version that is on npm</code></pre>
+</div>
+<p><code ngNonBindable>qd owner code</code> (also <code ngNonBindable>qd owner claim</code> without a package) prints your claim code and the exact line:</p>
+<div class="code-block">
+    <span class="code-label">package.json</span>
+    <pre ngNonBindable><code>"qodalis": &#123; "publisher": "&lt;your claim code&gt;" &#125;</code></pre>
+</div>
+<p>Add it inside an existing <code ngNonBindable>qodalis</code> block if there is one. <code ngNonBindable>qd owner claim &lt;package&gt;</code> then prints <em>Claimed. &#64;acme is yours, proven by &#64;acme/cli-kanban&#64;1.0.0</em>. Claiming again just refreshes the claim, for example to move the proof to a newer version.</p>
+<h2 id="see-your-claims">See your claims</h2>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd owner ls    # owner key, the package that carried the code, its version, the date
+qd whoami      # your account and how many owner keys you have claimed</code></pre>
+</div>
+<p>Releasing a claim is done on the store's account page, signed in with GitHub (a token cannot do it).</p>
+<h2 id="problems">Problems</h2>
+<ul>
+    <li><code ngNonBindable>ECLAIM</code> "has no qodalis.publisher" or "is not your claim code": the latest version on npm does not carry your code. Add the line shown, <strong>bump the version</strong> and run <code ngNonBindable>qd publish</code> again (the version published before the code was added cannot be used as proof). Right after a publish, <code ngNonBindable>qd publish</code> waits up to about 30 seconds (6 tries, 5 s apart) for npm's metadata to catch up. If it still fails, the version is already on npm: run <code ngNonBindable>qd publish --skip-npm</code> in a minute, and if it keeps failing check that <code ngNonBindable>package.json</code> in the published version has the code. Every failure after <code ngNonBindable>npm publish</code> says the same.</li>
+    <li><code ngNonBindable>ECLAIM</code> "already claimed by another account": the scope or name belongs to someone else; use a scope you own.</li>
+    <li><code ngNonBindable>EOWNER</code>: the name is reserved (the <code ngNonBindable>&#64;qodalis</code> scope belongs to the Qodalis team), or the store does not know the claim yet: run <code ngNonBindable>qd publish</code> or <code ngNonBindable>qd owner claim &lt;package&gt;</code>.</li>
+    <li><code ngNonBindable>ENOTFOUND</code> "package not found on npm": publish it first; the store reads the package from npm.</li>
+</ul>
+<p>More in <a routerLink="/docs/qd/troubleshooting">Troubleshooting</a>.</p>
