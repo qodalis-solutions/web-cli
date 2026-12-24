@@ -544,6 +544,37 @@ output: "{ id: result.body.id }"   # optional expression over `result`; default:
 - The builder option `addAction(definition)` adds one in code (read-only in the Console, origin `code`).
 - R2: versions of an action, actions made of several steps (a subflow as an action), actions from files.
 
+## 7b. Parameters (flows, custom actions, jobs)
+
+Everything a person can start takes parameters, described the same way and filled in with the same form.
+
+- **One model, in the abstractions** (`definitions/parameters`): a list of
+  `{ name, title?, description?, type: string | text | number | boolean | select | json, required?, default?,
+  options? }` (name `^[a-z][a-zA-Z0-9_]{0,39}$`, at most 30, `options` for `select`, a default of the declared
+  type). Shared code turns the list into a JSON Schema (for the Console's form and for `inputSchema` consumers),
+  checks values against it (`invalid_input` with `field`), and applies defaults.
+- **The expression language is in the abstractions too** (`expressions`), not in the flows plugin, so jobs and any
+  other plugin evaluate templates without the flows plugin installed. The flows plugin uses it from there. The
+  language, its functions and its vectors do not change.
+- **A custom action:** its `inputs` are this list (section 7a).
+- **A flow:** the manual trigger takes `params` (this list) as an alternative to a raw `input` JSON Schema; the
+  values arrive as `trigger.input`. A schedule trigger takes `input` (an object, fixed values for its runs). An
+  event trigger's data is `trigger.data` as before.
+- **A runtime job:** `params` (this list) on the definition. Every text of `run` (and of `with`) is a template
+  evaluated with `{ params, job: { id, name }, run: { id }, event?, secrets? }` (`event` for an `on_event` job;
+  `secrets` only with the flows plugin, else an issue). A scheduled or event run uses the defaults, so a required
+  parameter without a default on a job that has a schedule, an interval or `on_event` is an issue at save.
+  `POST /jobs/{id}/trigger` and `POST /jobs/definitions/{id}/test` take `{ params }` (400 `invalid_input`);
+  `jobs trigger <id> --params <json>`; the run's properties record the values. A kind `flow` passes
+  `input` (templated) to the flow; a kind that is an action passes its `with`.
+- **The step `jobs.trigger`** takes `params` (an object, templated) for the job it starts. `action.command` and
+  custom actions are unchanged (their inputs are their settings).
+- **A code job** (one written in the host's code) may declare `params` the same way through the jobs
+  abstractions and receives them in its execution context; a job that declares none takes none, as today.
+- **Console:** one kit component edits a parameter list (used by the action editor, the job editor and the manual
+  trigger's settings); starting a job, a flow or an action test that has parameters opens the same generated
+  form.
+
 ## 8. Flows as YAML
 
 Flows are stored as JSON; **YAML is how they are written by hand, shown as code and travel**. The server owns the
@@ -1173,7 +1204,8 @@ tags: [flows]
   - With the flows plugin installed, any available step type of its registry that has ports `out` only
     (`messaging.send`, …), its settings under `with`, run once through the service `flows` (`runStep(type, config,
     caller)`).
-- Nothing in a job is a template in R1 (no expressions without flows); parameters come in R2.
+- Parameters and templates: see "Parameters" below (this replaces the earlier rule that nothing in a job is a
+  template).
 - **Run identity:** the caller `{ userId: 'job:<name>', userName: 'job:<name>', permissions }`. Saving a job whose
   permissions the editor does not all hold is 403 `permission_escalation`; file jobs are not checked. This replaces
   the issue's `jobs:identity`. Everything stays under `jobs:manage` (reads `jobs:read`).
