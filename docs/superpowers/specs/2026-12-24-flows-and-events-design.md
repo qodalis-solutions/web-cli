@@ -724,6 +724,24 @@ and reports them), calls the plugin's own service as the flow's identity, and pa
 the service takes one. The formats `flow`, `report`, `database-connection` and `docker-container` are choices
 the Console loads from the plugin's list route, as `job` is.
 
+Decisions from the Node reference and its review (they win over the tables above):
+
+- The webhook address is `POST /api/qcli/flows/hooks/<token>` (no version in the path: it is the one public route
+  of the plugin, outside the protected `/api/v1/qcli` prefix). `GET /flows/{id}/webhook` answers `{ url, token }`
+  and `POST /flows/{id}/webhook/rotate` a new one (`flows:edit`).
+- A run may take 10,000 steps (setting `maxRunSteps`, default 10,000, at most 100,000), so a loop of 1,000 items
+  with a body of several steps fits; a loop still takes at most 1,000 items.
+- `databases.query` needs a new permission of the databases plugin, `databases:query` ("Run read-only queries on a
+  connection"); `write: true` needs `databases:migrate`. One statement per call. A read runs inside a read-only
+  transaction where the database has one (PostgreSQL, MySQL, SQLite `query_only`); the check of the statement's
+  first keyword is an extra guard, and the only one on SQL Server, which the documentation says.
+- Notifications can be addressed to users (`audienceUsers`, a core addition): only those accounts list, count and
+  receive them. `users.notify` and a task's notification use it; a group is resolved to its members when the
+  notification is made.
+- `reports.generate` makes the formats the server can make in process; a format only a worker makes is refused
+  with `format_unavailable` unless the reports plugin can queue the run and tell when it ends, in which case the
+  step waits for it.
+
 ## 8. Flows as YAML
 
 Flows are stored as JSON; **YAML is how they are written by hand, shown as code and travel**. The server owns the
