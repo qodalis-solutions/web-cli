@@ -14,6 +14,8 @@
     "packages/react-cli",
     "packages/vue-cli",
     "packages/angular-cli",
+    "packages/qodalis-cli",
+    "packages/create-cli-plugin",
     "**/*.spec.ts",
     "**/src/tests/**"
   ]
