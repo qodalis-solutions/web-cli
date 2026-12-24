@@ -503,7 +503,7 @@ run:
   url: https://desk.example.com/api/tickets
   headers: { Authorization: "Bearer {{ secrets.desk }}" }
   body: { subject: "{{ input.subject }}", priority: "{{ input.priority }}" }
-output: "{ id: result.body.id }"   # optional expression over `result`; default: the whole result
+output: { id: "{{ result.body.id }}" }   # optional; default: the whole result
 ```
 
 - **Inputs** become the step's settings (its `configSchema`): `string` and `text` (multiline) accept templates,
@@ -511,13 +511,13 @@ output: "{ id: result.body.id }"   # optional expression over `result`; default:
 - **`run`** is one of the three kinds of a runtime job and runs through the same shared actions. Every text in it is
   a template evaluated with `{ input, secrets, run, flow }`: `input` holds the step's rendered settings. A
   `flow` kind starts the named flow with `input` and, with `wait` (default true), ends with its result.
-- **`output`** is an expression evaluated with `{ input, result }`; `result` is the action's output (`{ exitCode,
+- **`output`** is an expression (`result.body.id`) or an object or list of templates, evaluated with `{ input, result }`; `result` is the action's output (`{ exitCode,
   outputs, text }`, `{ status, headers, body }`, or the flow run's `{ runId, status, output }`).
 - **Identity and permissions.** A custom action has no identity of its own: it runs as the flow that uses it. Its
   step type requires `http:request` for the `http` kind and `flows:run` for the `flow` kind (a command is checked
   against the flow's permissions when it runs, as `action.command` is). Failures keep their codes (`http_status`,
   `command_failed`, …) and their output, so the error branch works as for the built-in actions.
-- **Ports** are `out` and `error`; a custom action is never `inline`.
+- **Ports:** `out`; a failure follows the step's `on_error` like any action. A custom action is never `inline`.
 - **Not versioned with the flow** in R1: a run uses the action as it is when the step runs. Deleting an action that
   a flow uses answers 409 `in_use` with the flows' names; with `force=true` it is deleted and the type becomes
   unavailable (`unknown_type` at publish, `step_unavailable` in a run).
@@ -542,6 +542,13 @@ output: "{ id: result.body.id }"   # optional expression over `result`; default:
 - **Console:** an Actions page in the flows module (list; editor with General, Inputs, What it does, Result, and a
   Test panel that builds its form from the inputs), a "Custom" group in the palette with "New action".
 - The builder option `addAction(definition)` adds one in code (read-only in the Console, origin `code`).
+- Decisions from the Node reference: errors `code_action` (409, an action added in code is read-only),
+  `name_taken` (409, also against a code action's name), `in_use` (409, `details.flows`; drafts and every
+  published version are searched), `conflict` (409, `revision`). A command kind that exits non-zero fails with
+  `command_failed` and its output; a flow kind that fails gives `step_error` with `{ runId, status, output }`, and
+  with `wait: false` answers `{ runId, status: 'started' }`. `test` answers 403 `permission_denied` before running
+  when the caller lacks the kind's permission; a problem with the input is `status: 'failed'` with `config_error`.
+  A stored action that no longer validates is skipped with a warning. `flows_action_save` creates or replaces.
 - R2: versions of an action, actions made of several steps (a subflow as an action), actions from files.
 
 ## 7b. Parameters (flows, custom actions, jobs)
