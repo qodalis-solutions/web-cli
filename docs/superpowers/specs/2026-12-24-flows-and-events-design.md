@@ -847,6 +847,9 @@ active runs and deletes the flow with its runs.
 `draftRevision` starts at 1 and grows with every save. `hasDraftChanges` is true when the canonical draft differs
 from the published definition (or nothing is published).
 
+A flow's `title` and `description` are not versioned: a version holds the definition only, and changing them
+alone leaves nothing to publish.
+
 ## 12. Definition sources (flows from files and from code)
 
 After report definition sources (`2026-12-20-report-definition-sources-design.md`): its sections 4 (modes), 5
