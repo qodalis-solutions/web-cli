@@ -125,6 +125,11 @@ permission, and otherwise runs the command with the caller as the ambient caller
 `executing_as`, .NET the new `CliCallerScope`, an `AsyncLocal` that `GetCliPrincipal()` falls back to when there is
 no `HttpContext`; a request's principal wins over an outer scope). An unknown command answers exit code 1.
 
+A raw command line is parsed by the command's own parameters: the leading words that name sub-commands are the
+chain; a flag declared as boolean never takes the next word (`--flag=false` sets it explicitly); a flag of another
+declared type takes the next word (a negative number included); an undeclared flag takes the next word unless that
+is a flag, else it is true; `--` ends the flags; quoted words stay one word; everything else is positional.
+
 ### 3.4 Shared actions and guarded HTTP
 
 The SSRF-guarded HTTP client moves from the messaging plugin into each server's abstractions (messaging re-exports
@@ -133,14 +138,15 @@ it). Two actions live in the abstractions and are used by the flow steps and by 
 - **Command action** `{ commands: string[], continueOnError?: boolean }` → `{ exitCode, outputs, text }`. Runs the
   commands in order through `commands.executor` as the caller; stops at the first non-zero exit code unless
   `continueOnError`; `exitCode` is the first non-zero one (0 when all passed), `outputs` and `text` are those of all
-  commands that ran, texts joined with a newline.
+  commands that ran (the outputs as one flat list), texts joined with a newline.
 - **HTTP action** `{ method?, url, headers?, body?, expectStatus?, allowedHosts?, idempotencyKey?, timeoutMs }` →
   `{ status, headers, body, truncated? }`.
   - `method` default `GET`. `body`: a string is sent as is; any other value is sent as JSON with
-    `Content-Type: application/json` unless the headers set one.
+    `Content-Type: application/json` unless the headers set one. A missing or null body sends none.
   - Only `http:` and `https:`; every resolved address is checked (no loopback, private, link-local addresses);
     redirects are not followed; `allowedHosts` (when not empty) must match the host. A refusal is the error
-    `http_blocked`.
+    `http_blocked`. `allowedHosts` compares host names only (no port), ignoring case; `*.example.com` matches
+    any sub-domain and not `example.com` itself.
   - `idempotencyKey` is sent as the header `Idempotency-Key`.
   - `expectStatus`: a list of codes or classes, default `["2xx"]`. The schema declares its items as strings
     (`"200"`, `"2xx"`); a number is accepted and treated as its text. Another status is the error
