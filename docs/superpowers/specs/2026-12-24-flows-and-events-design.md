@@ -889,6 +889,27 @@ interface IFlowDefinitionSource {
 - At startup a source error fails the server start unless the source has `failOnError: false` (the default for
   sources made from settings, so a store install never fails to start over a file).
 
+Decisions from the Node reference:
+
+- **Startup.** With `failOnError` true a faulty source fails the plugin's start (the plugin entry waits for the
+  sources; a host that mounts the plugin itself waits for the result's `ready`). Sources made from the settings
+  never fail the start.
+- **A source that is gone.** Flows of a code source that is no longer configured are disabled and marked missing
+  at the next start. Changing a source from `code` to `seed` turns its flows into editable flows of the Console.
+- **The `code` source.** Flows added with `addFlow` belong to a source with the id `code`, listed first and not
+  reloadable; a source may not take the id `code` or `ui`.
+- **Conflicts** are source errors told in words (`the name "x" is also defined by source one (one/a.flow.yaml)`,
+  `… by code`, `… is also used by a flow of the Console`); a source error has no code of its own.
+- **Without an `enabled` key** a new flow of a code source is enabled, an existing one keeps its state, and a flow
+  that comes back after its file was missing is enabled.
+- **Seeded names** are remembered in `<data dir>/flows/seeded.json` when the store is a database, and for the life
+  of the process with the memory store.
+- **Routes.** `GET /sources` rows are `{ id, title, kind, mode, flows, lastLoadedAt, error, reloadable }`;
+  `POST /sources/{id}/reload` answers 404 for an unknown source, 409 `not_reloadable`, and 422 `source_error`
+  with `source` when the load fails (the previous flows stay).
+- The loading, diffing and watching code is shared in the abstractions (`definitions/definition-sources`) and has
+  no knowledge of flows; runtime jobs use the same.
+
 ## 13. Console
 
 ### Kit additions (`@qodalis/console-kit`)
