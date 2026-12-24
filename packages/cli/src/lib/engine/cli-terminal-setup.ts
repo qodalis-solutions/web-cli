@@ -32,6 +32,14 @@ export function defaultFontSize(): number {
 }
 
 /**
+ * Default terminal font stack: the platform's monospace UI font instead of
+ * xterm's own default (Courier New), which is thin and hard to read. A host
+ * sets its own with `terminalOptions.fontFamily`.
+ */
+export const DEFAULT_TERMINAL_FONT_FAMILY =
+    'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace';
+
+/**
  * Merge user-supplied terminal options with sensible defaults.
  */
 export function getTerminalOptions(
@@ -41,6 +49,7 @@ export function getTerminalOptions(
         cursorBlink: true,
         allowProposedApi: true,
         fontSize: defaultFontSize(),
+        fontFamily: DEFAULT_TERMINAL_FONT_FAMILY,
         theme: DefaultThemes.default,
         convertEol: true,
         ...(userOptions ?? {}),

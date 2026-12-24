@@ -18,7 +18,10 @@ import {
 } from '@qodalis/cli-core';
 
 import { CliProcessorsRegistry_TOKEN } from '../../tokens';
-import { defaultFontSize } from '../../engine/cli-terminal-setup';
+import {
+    defaultFontSize,
+    DEFAULT_TERMINAL_FONT_FAMILY,
+} from '../../engine/cli-terminal-setup';
 import { ConfigureState } from './types';
 
 /** Built-in system configuration options. */
@@ -115,7 +118,7 @@ const SYSTEM_OPTIONS: ICliConfigurationOption[] = [
         label: 'Font Family',
         description: 'Terminal font family',
         type: 'string',
-        defaultValue: 'monospace',
+        defaultValue: DEFAULT_TERMINAL_FONT_FAMILY,
     },
     {
         key: 'smoothScrollDuration',
@@ -585,6 +588,11 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                           const option = SYSTEM_OPTIONS.find(
                               (o) => o.key === key,
                           );
+                          // 'monospace' was the stored default before the
+                          // platform font stack; treat it as not set.
+                          if (key === 'fontFamily' && value === 'monospace') {
+                              return false;
+                          }
                           return !option || value !== option.defaultValue;
                       }),
                   )
