@@ -140,7 +140,8 @@ it). Two actions live in the abstractions and are used by the flow steps and by 
     redirects are not followed; `allowedHosts` (when not empty) must match the host. A refusal is the error
     `http_blocked`.
   - `idempotencyKey` is sent as the header `Idempotency-Key`.
-  - `expectStatus`: a list of codes or classes (`200`, `"2xx"`), default `["2xx"]`. Another status is the error
+  - `expectStatus`: a list of codes or classes, default `["2xx"]`. The schema declares its items as strings
+    (`"200"`, `"2xx"`); a number is accepted and treated as its text. Another status is the error
     `http_status` (message `HTTP <status>`); the answer is still in the error's `output`.
   - Answer `headers` have lower-case names. `body`: parsed JSON when the content type is JSON and it parses, else
     text. At most 256 KB are read; beyond that `truncated: true` and `body` is the text read so far.
