@@ -2611,7 +2611,7 @@
   },
   {
    "name": "leading-bom",
-   "yaml": "\ufeff\nname: bom\ntrigger:\n  type: manual\n\nsteps:\n  - id: done\n    type: end\n",
+   "yaml": "﻿\nname: bom\ntrigger:\n  type: manual\n\nsteps:\n  - id: done\n    type: end\n",
    "flows": [
     {
      "name": "bom",
@@ -2993,7 +2993,7 @@
   },
   {
    "name": "json-stored-form-is-canonicalized",
-   "yaml": "{\"name\":\"stored2\",\"title\":\"Stored two\",\"definition\":{\"schema\":1,\n \"nodes\":[\n  {\"id\":\"a\",\"type\":\"control.set\",\"config\":{\"values\":{\"n\":1}},\"policy\":{\"retries\":0,\"retryDelay\":\"30s\",\"retryStrategy\":\"fixed\",\"timeout\":\"5m\",\"onError\":\"fail\"}},\n  {\"id\":\"trigger\",\"type\":\"trigger.manual\",\"config\":{}},\n  {\"id\":\"b\",\"type\":\"control.if\",\"config\":{\"condition\":\"vars.n == 1\"}},\n  {\"id\":\"done\",\"type\":\"control.end\",\"config\":{}}],\n \"edges\":[\n  {\"id\":\"x4\",\"from\":\"b\",\"to\":\"a\",\"port\":\"false\"},\n  {\"id\":\"x3\",\"from\":\"b\",\"to\":\"done\",\"port\":\"true\"},\n  {\"id\":\"x2\",\"from\":\"a\",\"to\":\"b\",\"port\":\"out\"},\n  {\"id\":\"x1\",\"from\":\"trigger\",\"to\":\"a\",\"port\":\"out\"}],\n \"variables\":{},\"permissions\":[],\"limits\":{\"maxConcurrentRuns\":10,\"overlap\":\"queue\",\"maxQueued\":1000}}}\n",
+   "yaml": "{\"name\":\"stored2\",\"title\":\"Stored two\",\"definition\":{\"schema\":1,\n \"nodes\":[\n  {\"id\":\"a\",\"type\":\"control.set\",\"config\":{\"values\":{\"n\":1}},\"policy\":{\"retries\":0,\"retryDelay\":\"30s\",\"retryStrategy\":\"fixed\",\"timeout\":\"5m\",\"onError\":\"fail\"}},\n  {\"id\":\"trigger\",\"type\":\"trigger.manual\",\"config\":{}},\n  {\"id\":\"b\",\"type\":\"control.if\",\"config\":{\"condition\":\"vars.n == 1\"}},\n  {\"id\":\"done\",\"type\":\"control.end\",\"config\":{}}],\n \"edges\":[\n  {\"id\":\"x4\",\"from\":\"b\",\"to\":\"done\",\"port\":\"false\"},\n  {\"id\":\"x3\",\"from\":\"b\",\"to\":\"done\",\"port\":\"true\"},\n  {\"id\":\"x2\",\"from\":\"a\",\"to\":\"b\",\"port\":\"out\"},\n  {\"id\":\"x1\",\"from\":\"trigger\",\"to\":\"a\",\"port\":\"out\"}],\n \"variables\":{},\"permissions\":[],\"limits\":{\"maxConcurrentRuns\":10,\"overlap\":\"queue\",\"maxQueued\":1000}}}\n",
    "flows": [
     {
      "name": "stored2",
@@ -3050,7 +3050,7 @@
        {
         "id": "e4",
         "from": "b",
-        "to": "a",
+        "to": "done",
         "port": "false"
        }
       ]
@@ -4975,7 +4975,9 @@
      ]
     }
    },
-   "yaml": "name: plugins\ntitle: plugins\npermissions: [messaging:send]\ntrigger:\n  type: manual\nsteps:\n  - id: mail\n    name: Mail\n    type: messaging.send\n    with:\n      channel: email\n      to: a@b.c\n      subject: Hi\n      body: x\n      alpha: [1, 2]\n      zeta: 1\n  - id: roll\n    type: demo.roll_dice\n    with:\n      sides: 20\n    retry:\n      times: 1\n  - id: done\n    type: end\n"
+   "yaml": "name: plugins\ntitle: plugins\npermissions: [messaging:send]\ntrigger:\n  type: manual\nsteps:\n  - id: mail\n    name: Mail\n    type: messaging.send\n    with:\n      channel: email\n      to: a@b.c\n      subject: Hi\n      body: x\n      alpha: [1, 2]\n      zeta: 1\n  - id: roll\n    type: demo.roll_dice\n    with:\n      sides: 20\n    retry:\n      times: 1\n  - id: done\n    type: end\n",
+   "noReadBack": true,
+   "note": "The extra keys are not in this type's schema, so reading the text back reports invalid_field; the case pins the writer's key order only."
   },
   {
    "name": "w-block-lists-of-maps-and-nested-scalar-lists",
@@ -5079,7 +5081,7 @@
          "neg": -1,
          "frac": 1.5,
          "big": 1e+21,
-         "small": 1e-7,
+         "small": 1e-07,
          "tenth": 0.1,
          "huge": 123456789012345680000
         }
@@ -6110,13 +6112,13 @@
       }
      ],
      "variables": {
-      "s1": "a\u007fb",
-      "s2": "a\u0085b",
-      "s3": "a\u2028b",
+      "s1": "ab",
+      "s2": "ab",
+      "s3": "a b",
       "s4": "a\u001fb",
-      "s5": "a\u009fb",
-      "s6": "a\ufeffb",
-      "s7": "a\u2029b"
+      "s5": "ab",
+      "s6": "a﻿b",
+      "s7": "a b"
      }
     }
    },
