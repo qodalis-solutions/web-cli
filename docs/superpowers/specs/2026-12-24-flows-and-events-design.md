@@ -783,7 +783,7 @@ run errors, logs, the run's state (`steps`, `vars`) and its output. Secrets are 
 
 **Audit** (`context.audit`): `flows.create`, `flows.update`, `flows.delete`, `flows.publish`, `flows.enable`,
 `flows.disable`, `flows.import`, `flows.restore`, `flows.run` (manual runs only), `flows.run.cancel`,
-`flows.run.retry`, `flows.trigger.refused`, `flows.source.reload`.
+`flows.run.retry`, `flows.runs.prune`, `flows.trigger.refused`, `flows.source.reload`.
 
 **Events** (source `flows`, audience `flows:read`, declared in the catalog):
 
@@ -942,7 +942,7 @@ keeps keys and placeholders equal. Per-page and per-section error boundaries. Ro
 Processor `flows` (every subcommand has `--json`, whose output is the API's answer; destructive ones need `--yes`):
 
 ```
-flows list [--q] [--enabled] [--page] [--size]
+flows list [--q] [--enabled] [--skip] [--take]      # lists page with --skip/--take, as the other plugins' commands
 flows show <name> [--yaml]
 flows check --definition <yaml>            # the problems, with line and column
 flows validate <name>
@@ -953,7 +953,7 @@ flows enable <name> | flows disable <name>
 flows duplicate <name> --as <new-name>
 flows delete <name> --yes [--force]
 flows run <name> [--input <json>] [--draft] [--wait]     # --wait: the final status; exit code 1 unless completed
-flows runs [--flow <name>] [--status <s>] [--page] [--size]
+flows runs [--flow <name>] [--status <s>] [--skip] [--take]
 flows runs show <id> | flows runs cancel <id> | flows runs retry <id>
 flows runs prune --older <duration> --yes
 flows steps                                 # the step catalog
