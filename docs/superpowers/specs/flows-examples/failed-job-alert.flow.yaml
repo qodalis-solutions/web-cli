@@ -1,0 +1,30 @@
+# Reacts to an event: every time a job fails, a notification with a link to the job.
+# The filter leaves out the demo's own sample job, which fails on purpose now and then.
+name: failed-job-alert
+title: Tell me when a job fails
+description: An event trigger with a filter, a condition and a notification that links to the job.
+trigger:
+  type: event
+  event: job:failed
+  filter: data.jobId != 'sample-flaky'
+steps:
+  - id: has_reason
+    type: if
+    condition: exists(trigger.data.error) && len(string(trigger.data.error)) > 0
+    then: with_reason
+    else: without_reason
+  - id: with_reason
+    type: notify
+    severity: error
+    title: "Job {{ trigger.data.jobId }} failed"
+    message: "{{ trigger.data.error }}"
+    link: "/x/jobs/{{ trigger.data.jobId }}"
+    required_permission: jobs:read
+    next: end
+  - id: without_reason
+    type: notify
+    severity: error
+    title: "Job {{ trigger.data.jobId }} failed"
+    message: The job gave no reason. Open it to see its log.
+    link: "/x/jobs/{{ trigger.data.jobId }}"
+    required_permission: jobs:read

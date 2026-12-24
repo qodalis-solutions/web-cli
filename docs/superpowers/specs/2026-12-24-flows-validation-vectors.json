@@ -1,0 +1,1955 @@
+{
+  "description": "Shared vectors of flow definition validation (contract 2026-12-24-flows-and-events-design.md section 4). `steps` are extra step types registered for the cases besides the built-in ones; `permissions` are the permission names the catalog knows; `commandPermissions` maps a command's first word to the permissions requiredPermissions() answers for it (commands:execute is always added). Each case's `issues` is compared with the validator's issues as a set of { code, nodeId?, edgeId?, field?, severity? } (only the members given are compared).",
+  "version": 1,
+  "steps": [
+    {
+      "type": "demo.echo",
+      "title": "Echo",
+      "group": "action",
+      "ports": ["out"],
+      "configSchema": {"type":"object","properties":{"text":{"type":"string"}},"required":["text"]},
+      "requiredPermissions": ["demo:echo"]
+    },
+    {
+      "type": "demo.gone",
+      "title": "Gone",
+      "group": "action",
+      "ports": ["out"],
+      "configSchema": {"type":"object","properties":{}},
+      "available": false
+    },
+    {
+      "type": "demo.fmt",
+      "title": "Formats",
+      "group": "action",
+      "ports": ["out"],
+      "configSchema": {
+        "type": "object",
+        "properties": {
+          "cron": {"type":"string","format":"cron"},
+          "timeZone": {"type":"string","format":"time-zone"},
+          "every": {"type":"string","format":"duration"},
+          "count": {"type":"integer","minimum":1,"maximum":5},
+          "mode": {"type":"string","enum":["a","b"]},
+          "flag": {"type":"boolean"}
+        }
+      }
+    }
+  ],
+  "permissions": ["commands:execute","http:request","events:publish","demo:echo","jobs:manage","audit:read"],
+  "commandPermissions": {"echo":[],"audit":["audit:read"]},
+  "cases": [
+    {
+      "name": "valid: minimal manual trigger alone",
+      "definition": {"schema":1,"nodes":[{"id":"trigger","type":"trigger.manual","config":{}}],"edges":[]},
+      "issues": []
+    },
+    {
+      "name": "valid: linear flow with a full policy",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"s","type":"control.set","config":{"values":{"n":1}}},
+          {
+            "id": "c",
+            "type": "action.command",
+            "config": {"command":"echo hi"},
+            "policy": {"retries":2,"retryDelay":"30s","retryStrategy":"exponential","timeout":"1m","onError":"fail"}
+          },
+          {"id":"d","type":"control.end","config":{}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"s"},
+          {"id":"e2","from":"s","port":"out","to":"c"},
+          {"id":"e3","from":"c","port":"out","to":"d"}
+        ],
+        "variables": {"region":"eu"},
+        "permissions": ["commands:execute"]
+      },
+      "issues": []
+    },
+    {
+      "name": "valid: event trigger and an if with both branches",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.event","config":{"event":"store:order.created","filter":"data.total > 100"}},
+          {"id":"big","type":"control.if","config":{"condition":"trigger.data.total > 1000"}},
+          {
+            "id": "tell",
+            "type": "action.notify",
+            "config": {"severity":"warning","title":"Big order","message":"Order {{ trigger.data.id }} is big"}
+          },
+          {"id":"d","type":"control.end","config":{}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"big"},
+          {"id":"e2","from":"big","port":"true","to":"tell"},
+          {"id":"e3","from":"big","port":"false","to":"d"},
+          {"id":"e4","from":"tell","port":"out","to":"d"}
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "valid: cycle that passes through a control.wait",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"w","type":"control.wait","config":{"duration":"1m"}},
+          {"id":"chk","type":"control.if","config":{"condition":"vars.n < 3"}},
+          {"id":"d","type":"control.end","config":{}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"a"},
+          {"id":"e2","from":"a","port":"out","to":"w"},
+          {"id":"e3","from":"w","port":"out","to":"chk"},
+          {"id":"e4","from":"chk","port":"true","to":"a"},
+          {"id":"e5","from":"chk","port":"false","to":"d"}
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "valid: switch, http, publishEvent and an error branch",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"sw","type":"control.switch","config":{"value":"trigger.input.kind","cases":["a","b"]}},
+          {"id":"h","type":"action.http","config":{"method":"GET","url":"https://example.com/{{ trigger.input.id }}"}},
+          {"id":"p","type":"action.publishEvent","config":{"event":"demo:done","data":{"id":"{{ trigger.input.id }}"}}},
+          {"id":"nt","type":"action.notify","config":{"title":"Failed","message":"{{ steps.h.error.message }}"}},
+          {"id":"d","type":"control.end","config":{}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"sw"},
+          {"id":"e2","from":"sw","port":"case:a","to":"h"},
+          {"id":"e3","from":"sw","port":"case:b","to":"p"},
+          {"id":"e4","from":"sw","port":"default","to":"d"},
+          {"id":"e5","from":"h","port":"out","to":"d"},
+          {"id":"e6","from":"h","port":"error","to":"nt"},
+          {"id":"e7","from":"p","port":"out","to":"d"}
+        ],
+        "permissions": ["http:request","events:publish"]
+      },
+      "issues": []
+    },
+    {
+      "name": "valid: plugin step types with formats, enum and range",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"e","type":"demo.echo","config":{"text":"{{ trigger.input.x }}"}},
+          {
+            "id": "f",
+            "type": "demo.fmt",
+            "config": {"cron":"*/5 * * * *","timeZone":"Europe/Bucharest","every":"1.5h","count":3,"mode":"a","flag":true}
+          }
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"e"},{"id":"e2","from":"e","port":"out","to":"f"}],
+        "permissions": ["demo:echo"]
+      },
+      "issues": []
+    },
+    {
+      "name": "valid: an escaped brace and }} inside a string literal of a placeholder",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"n","type":"action.notify","config":{"title":"T","message":"Literal \\{{ brace and {{ '}}' + 'x' }}"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"n"}]
+      },
+      "issues": []
+    },
+    {
+      "name": "valid: command with a placeholder is not checked for its own permissions",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"audit {{ trigger.input.what }}"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": []
+    },
+    {
+      "name": "valid: command whose permissions are all granted",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"audit list"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute","audit:read"]
+      },
+      "issues": []
+    },
+    {
+      "name": "valid: policy and limits at their boundaries",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {
+            "id": "c",
+            "type": "action.command",
+            "config": {"command":"echo hi"},
+            "policy": {"retries":10,"retryDelay":"1s","retryStrategy":"linear","timeout":"1h","onError":"continue"}
+          },
+          {"id":"d","type":"control.end","config":{}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"},{"id":"e2","from":"c","port":"out","to":"d"}],
+        "permissions": ["commands:execute"],
+        "limits": {"maxConcurrentRuns":100,"overlap":"skip"}
+      },
+      "issues": []
+    },
+    {
+      "name": "no_trigger: no nodes",
+      "definition": {"schema":1,"nodes":[],"edges":[]},
+      "issues": [{"code":"no_trigger","severity":"error"}]
+    },
+    {
+      "name": "many_triggers: a second trigger node (reported on it, never as unreachable)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"trigger2","type":"trigger.event","config":{"event":"a:b"}}
+        ],
+        "edges": []
+      },
+      "issues": [
+        {"code":"many_triggers","nodeId":"trigger2","severity":"error"},
+        {"code":"invalid_id","nodeId":"trigger2","severity":"error"}
+      ]
+    },
+    {
+      "name": "invalid_id: a non-trigger node named trigger (reachability starts at the first trigger)",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"start","type":"trigger.manual","config":{}},{"id":"trigger","type":"control.set","config":{"values":{"n":1}}}],
+        "edges": []
+      },
+      "issues": [
+        {"code":"invalid_id","nodeId":"start","severity":"error"},
+        {"code":"invalid_id","nodeId":"trigger","severity":"error"},
+        {"code":"unreachable","nodeId":"trigger","severity":"warning"}
+      ]
+    },
+    {
+      "name": "invalid_id: trigger whose id is not \"trigger\"",
+      "definition": {"schema":1,"nodes":[{"id":"start","type":"trigger.manual","config":{}}],"edges":[]},
+      "issues": [{"code":"invalid_id","nodeId":"start","severity":"error"}]
+    },
+    {
+      "name": "invalid_id: node id with upper case and a dash",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"Bad-Id","type":"control.set","config":{"values":{"n":1}}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"Bad-Id"}]
+      },
+      "issues": [{"code":"invalid_id","nodeId":"Bad-Id","severity":"error"}]
+    },
+    {
+      "name": "invalid_id: node id starting with a digit",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"1step","type":"control.set","config":{"values":{"n":1}}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"1step"}]
+      },
+      "issues": [{"code":"invalid_id","nodeId":"1step","severity":"error"}]
+    },
+    {
+      "name": "duplicate_id: a node id used twice (the second is reported, other checks use the first and ignore the second)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"a","type":"control.fail","config":{}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"}]
+      },
+      "issues": [{"code":"duplicate_id","nodeId":"a","severity":"error"}]
+    },
+    {
+      "name": "duplicate_id: an edge id used twice",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"b","type":"control.set","config":{"values":{"n":1}}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"},{"id":"e1","from":"a","port":"out","to":"b"}]
+      },
+      "issues": [{"code":"duplicate_id","edgeId":"e1","severity":"error"}]
+    },
+    {
+      "name": "unknown_type: a type the registry does not have",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"x","type":"nope.step","config":{}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"x"}]
+      },
+      "issues": [{"code":"unknown_type","nodeId":"x","severity":"error"}]
+    },
+    {
+      "name": "unknown_type: a registered type that is not available",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"x","type":"demo.gone","config":{}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"x"}]
+      },
+      "issues": [{"code":"unknown_type","nodeId":"x","severity":"error"}]
+    },
+    {
+      "name": "unknown_node: edge into a node that does not exist",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"a","type":"control.set","config":{"values":{"n":1}}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"},{"id":"e2","from":"a","port":"out","to":"ghost"}]
+      },
+      "issues": [{"code":"unknown_node","edgeId":"e2","severity":"error"}]
+    },
+    {
+      "name": "unknown_node: edge from a node that does not exist",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"a","type":"control.set","config":{"values":{"n":1}}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"},{"id":"e2","from":"ghost","port":"out","to":"a"}]
+      },
+      "issues": [{"code":"unknown_node","edgeId":"e2","severity":"error"}]
+    },
+    {
+      "name": "unknown_port: a port name the node does not have",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.command","config":{"command":"echo hi"}},
+          {"id":"b","type":"control.set","config":{"values":{"n":1}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"a"},
+          {"id":"e2","from":"a","port":"error","to":"b"},
+          {"id":"e3","from":"a","port":"nope","to":"b"}
+        ],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"unknown_port","edgeId":"e3","severity":"error"}]
+    },
+    {
+      "name": "unknown_port: a second edge from one port",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"b","type":"control.set","config":{"values":{"n":1}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"a"},
+          {"id":"e2","from":"trigger","port":"out","to":"b"},
+          {"id":"e3","from":"a","port":"out","to":"b"}
+        ]
+      },
+      "issues": [{"code":"unknown_port","edgeId":"e2","severity":"error"}]
+    },
+    {
+      "name": "unknown_port: an edge into the trigger (from a node nothing reaches)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"b","type":"control.set","config":{"values":{"n":1}}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"},{"id":"e2","from":"b","port":"out","to":"trigger"}]
+      },
+      "issues": [{"code":"unknown_port","edgeId":"e2","severity":"error"},{"code":"unreachable","nodeId":"b","severity":"warning"}]
+    },
+    {
+      "name": "unknown_port: control.if has no out port",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"i","type":"control.if","config":{"condition":"true"}},
+          {"id":"b","type":"control.set","config":{"values":{"n":1}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"i"},
+          {"id":"e2","from":"i","port":"true","to":"b"},
+          {"id":"e3","from":"i","port":"out","to":"b"}
+        ]
+      },
+      "issues": [{"code":"unknown_port","edgeId":"e3","severity":"error"}]
+    },
+    {
+      "name": "missing_field: required config field absent",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"e","type":"demo.echo","config":{}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"e"}],
+        "permissions": ["demo:echo"]
+      },
+      "issues": [{"code":"missing_field","nodeId":"e","field":"text","severity":"error"}]
+    },
+    {
+      "name": "missing_field: required config field is an empty string",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"e","type":"demo.echo","config":{"text":""}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"e"}],
+        "permissions": ["demo:echo"]
+      },
+      "issues": [{"code":"missing_field","nodeId":"e","field":"text","severity":"error"}]
+    },
+    {
+      "name": "missing_field: required config field is null",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"e","type":"demo.echo","config":{"text":null}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"e"}],
+        "permissions": ["demo:echo"]
+      },
+      "issues": [{"code":"missing_field","nodeId":"e","field":"text","severity":"error"}]
+    },
+    {
+      "name": "missing_field: control.fail without message",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"f","type":"control.fail","config":{}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"f"}]
+      },
+      "issues": [{"code":"missing_field","nodeId":"f","field":"message","severity":"error"}]
+    },
+    {
+      "name": "missing_field: action.http without url",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"h","type":"action.http","config":{"method":"GET"}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"h"}],
+        "permissions": ["http:request"]
+      },
+      "issues": [{"code":"missing_field","nodeId":"h","field":"url","severity":"error"}]
+    },
+    {
+      "name": "missing_field: event trigger without event",
+      "definition": {"schema":1,"nodes":[{"id":"trigger","type":"trigger.event","config":{}}],"edges":[]},
+      "issues": [{"code":"missing_field","nodeId":"trigger","field":"event","severity":"error"}]
+    },
+    {
+      "name": "missing_field: control.switch without cases",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"s","type":"control.switch","config":{"value":"trigger.input.k"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"s"}]
+      },
+      "issues": [{"code":"missing_field","nodeId":"s","field":"cases","severity":"error"}]
+    },
+    {
+      "name": "missing_field: control.wait with neither duration nor until",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"w","type":"control.wait","config":{}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"w"}]
+      },
+      "issues": [{"code":"missing_field","nodeId":"w","field":"duration","severity":"error"}]
+    },
+    {
+      "name": "missing_field: control.if without condition",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"i","type":"control.if","config":{}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"i"}]
+      },
+      "issues": [{"code":"missing_field","nodeId":"i","field":"condition","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: retries above 10",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"echo hi"},"policy":{"retries":11}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"c","field":"policy.retries","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: retries is a string",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"echo hi"},"policy":{"retries":"2"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"c","field":"policy.retries","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: retryDelay is not a duration",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"echo hi"},"policy":{"retryDelay":"abc"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"c","field":"policy.retryDelay","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: retryDelay without a unit",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"echo hi"},"policy":{"retryDelay":"10"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"c","field":"policy.retryDelay","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: retryStrategy outside its enum",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"echo hi"},"policy":{"retryStrategy":"random"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"c","field":"policy.retryStrategy","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: timeout above 1h",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"echo hi"},"policy":{"timeout":"90m"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"c","field":"policy.timeout","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: onError outside its enum",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"echo hi"},"policy":{"onError":"ignore"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"c","field":"policy.onError","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: timeout \"2h\" above 1h",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"echo hi"},"policy":{"timeout":"2h"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"c","field":"policy.timeout","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: timeout \"500ms\" below 1s",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"echo hi"},"policy":{"timeout":"500ms"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"c","field":"policy.timeout","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: retryDelay \"500ms\" below 1s",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"echo hi"},"policy":{"retryDelay":"500ms"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"c","field":"policy.retryDelay","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: retryDelay \"2h\" above 1h",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"echo hi"},"policy":{"retryDelay":"2h"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"c","field":"policy.retryDelay","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: config value of the wrong type (number for string)",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"e","type":"demo.echo","config":{"text":5}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"e"}],
+        "permissions": ["demo:echo"]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"e","field":"text","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: cron with 6 fields",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"f","type":"demo.fmt","config":{"cron":"* * * * * *"}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"f"}]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"f","field":"cron","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: cron with minute out of range",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"f","type":"demo.fmt","config":{"cron":"60 * * * *"}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"f"}]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"f","field":"cron","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: unknown time zone",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"f","type":"demo.fmt","config":{"timeZone":"Mars/Olympus"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"f"}]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"f","field":"timeZone","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: duration format field is not a duration",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"f","type":"demo.fmt","config":{"every":"soon"}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"f"}]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"f","field":"every","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: integer above its maximum",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"f","type":"demo.fmt","config":{"count":9}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"f"}]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"f","field":"count","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: integer below its minimum",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"f","type":"demo.fmt","config":{"count":0}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"f"}]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"f","field":"count","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: integer given as a string",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"f","type":"demo.fmt","config":{"count":"x"}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"f"}]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"f","field":"count","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: value outside its enum",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"f","type":"demo.fmt","config":{"mode":"z"}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"f"}]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"f","field":"mode","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: boolean given as a string",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"f","type":"demo.fmt","config":{"flag":"yes"}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"f"}]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"f","field":"flag","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: notify severity outside its enum",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"n","type":"action.notify","config":{"severity":"fatal","title":"T","message":"M"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"n"}]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"n","field":"severity","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: limits.maxConcurrentRuns is 0",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}}],
+        "edges": [],
+        "limits": {"maxConcurrentRuns":0}
+      },
+      "issues": [{"code":"invalid_field","field":"limits.maxConcurrentRuns","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: limits.overlap outside its enum",
+      "definition": {"schema":1,"nodes":[{"id":"trigger","type":"trigger.manual","config":{}}],"edges":[],"limits":{"overlap":"drop"}},
+      "issues": [{"code":"invalid_field","field":"limits.overlap","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: limits.maxQueued above 100000",
+      "definition": {"schema":1,"nodes":[{"id":"trigger","type":"trigger.manual","config":{}}],"edges":[],"limits":{"maxQueued":100001}},
+      "issues": [{"code":"invalid_field","field":"limits.maxQueued","severity":"error"}]
+    },
+    {
+      "name": "invalid_field: control.wait with both duration and until",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"w","type":"control.wait","config":{"duration":"1m","until":"2026-12-24T12:00:00.000Z"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"w"}]
+      },
+      "issues": [{"code":"invalid_field","nodeId":"w","field":"until","severity":"error"}]
+    },
+    {
+      "name": "invalid_expression: control.if condition does not parse",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"i","type":"control.if","config":{"condition":"1 +"}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"i"}]
+      },
+      "issues": [{"code":"invalid_expression","nodeId":"i","field":"condition","severity":"error"}]
+    },
+    {
+      "name": "invalid_expression: unknown function",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"i","type":"control.if","config":{"condition":"foo(1)"}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"i"}]
+      },
+      "issues": [{"code":"invalid_expression","nodeId":"i","field":"condition","severity":"error"}]
+    },
+    {
+      "name": "invalid_expression: wrong number of arguments",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"i","type":"control.if","config":{"condition":"len()"}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"i"}]
+      },
+      "issues": [{"code":"invalid_expression","nodeId":"i","field":"condition","severity":"error"}]
+    },
+    {
+      "name": "invalid_expression: single = is not an operator",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"i","type":"control.if","config":{"condition":"vars.a = 1"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"i"}]
+      },
+      "issues": [{"code":"invalid_expression","nodeId":"i","field":"condition","severity":"error"}]
+    },
+    {
+      "name": "invalid_expression: control.switch value does not parse",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"s","type":"control.switch","config":{"value":"(trigger.input","cases":["a"]}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"s"}]
+      },
+      "issues": [{"code":"invalid_expression","nodeId":"s","field":"value","severity":"error"}]
+    },
+    {
+      "name": "invalid_expression: event trigger filter does not parse",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.event","config":{"event":"a:b","filter":"data.total >"}}],
+        "edges": []
+      },
+      "issues": [{"code":"invalid_expression","nodeId":"trigger","field":"filter","severity":"error"}]
+    },
+    {
+      "name": "invalid_expression: a {{ }} in a command does not parse (and the command is not permission-checked)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"echo {{ 1 + }}"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"invalid_expression","nodeId":"c","field":"command","severity":"error"}]
+    },
+    {
+      "name": "invalid_expression: a {{ }} in a plugin step string does not parse",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"e","type":"demo.echo","config":{"text":"x {{ trigger.data. }} y"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"e"}],
+        "permissions": ["demo:echo"]
+      },
+      "issues": [{"code":"invalid_expression","nodeId":"e","field":"text","severity":"error"}]
+    },
+    {
+      "name": "invalid_expression: an unclosed {{",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"e","type":"demo.echo","config":{"text":"x {{ trigger.input"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"e"}],
+        "permissions": ["demo:echo"]
+      },
+      "issues": [{"code":"invalid_expression","nodeId":"e","field":"text","severity":"error"}]
+    },
+    {
+      "name": "invalid_expression: nested value, field is a dotted path (values.text)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"s","type":"control.set","config":{"values":{"text":"{{ 1 + }}","ok":1}}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"s"}]
+      },
+      "issues": [{"code":"invalid_expression","nodeId":"s","field":"values.text","severity":"error"}]
+    },
+    {
+      "name": "invalid_expression: header value, field headers.Accept",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"h","type":"action.http","config":{"url":"https://example.com","headers":{"Accept":"{{ ( }}"}}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"h"}],
+        "permissions": ["http:request"]
+      },
+      "issues": [{"code":"invalid_expression","nodeId":"h","field":"headers.Accept","severity":"error"}]
+    },
+    {
+      "name": "no_error_branch: onError branch without an error edge",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.command","config":{"command":"echo hi"},"policy":{"onError":"branch"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"no_error_branch","nodeId":"a","severity":"error"}]
+    },
+    {
+      "name": "cycle_without_wait: two nodes",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"b","type":"control.set","config":{"values":{"n":1}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"a"},
+          {"id":"e2","from":"a","port":"out","to":"b"},
+          {"id":"e3","from":"b","port":"out","to":"a"}
+        ]
+      },
+      "issues": [{"code":"cycle_without_wait","nodeId":"a","severity":"error"}]
+    },
+    {
+      "name": "cycle_without_wait: three nodes, reported on the first in node order",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"b","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"c","type":"control.set","config":{"values":{"n":1}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"a"},
+          {"id":"e2","from":"a","port":"out","to":"b"},
+          {"id":"e3","from":"b","port":"out","to":"c"},
+          {"id":"e4","from":"c","port":"out","to":"a"}
+        ]
+      },
+      "issues": [{"code":"cycle_without_wait","nodeId":"a","severity":"error"}]
+    },
+    {
+      "name": "unknown_permission: a name the catalog does not have",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}}],
+        "edges": [],
+        "permissions": ["commands:execute","flows:ghost"]
+      },
+      "issues": [{"code":"unknown_permission","field":"permissions","severity":"error"}]
+    },
+    {
+      "name": "cycle_without_wait: a self-loop on a non-wait node",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"a","type":"control.set","config":{"values":{"n":1}}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"},{"id":"e2","from":"a","port":"out","to":"a"}]
+      },
+      "issues": [{"code":"cycle_without_wait","nodeId":"a","severity":"error"}]
+    },
+    {
+      "name": "cycle_without_wait: a cycle through an error port counts",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.command","config":{"command":"echo hi"}},
+          {"id":"b","type":"control.set","config":{"values":{"n":1}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"a"},
+          {"id":"e2","from":"a","port":"error","to":"b"},
+          {"id":"e3","from":"b","port":"out","to":"a"}
+        ],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"cycle_without_wait","nodeId":"a","severity":"error"}]
+    },
+    {
+      "name": "valid: a self-loop on a control.wait node passes through a wait",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"w","type":"control.wait","config":{"duration":"1m"}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"w"},{"id":"e2","from":"w","port":"out","to":"w"}]
+      },
+      "issues": []
+    },
+    {
+      "name": "cycle: edges to and from unknown nodes are ignored (no cycle reported)",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"a","type":"control.set","config":{"values":{"n":1}}}],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"a"},
+          {"id":"e2","from":"a","port":"out","to":"ghost"},
+          {"id":"e3","from":"ghost","port":"out","to":"a"}
+        ]
+      },
+      "issues": [{"code":"unknown_node","edgeId":"e2","severity":"error"},{"code":"unknown_node","edgeId":"e3","severity":"error"}]
+    },
+    {
+      "name": "missing_permission: action.http without http:request",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"h","type":"action.http","config":{"url":"https://example.com"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"h"}]
+      },
+      "issues": [{"code":"missing_permission","nodeId":"h","field":"permissions","severity":"error"}]
+    },
+    {
+      "name": "missing_permission: plugin step without its requiredPermissions",
+      "definition": {
+        "schema": 1,
+        "nodes": [{"id":"trigger","type":"trigger.manual","config":{}},{"id":"e","type":"demo.echo","config":{"text":"hi"}}],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"e"}]
+      },
+      "issues": [{"code":"missing_permission","nodeId":"e","field":"permissions","severity":"error"}]
+    },
+    {
+      "name": "missing_permission: action.publishEvent without events:publish",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"p","type":"action.publishEvent","config":{"event":"x:y"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"p"}]
+      },
+      "issues": [{"code":"missing_permission","nodeId":"p","field":"permissions","severity":"error"}]
+    },
+    {
+      "name": "missing_permission: a node lacking two permissions gets one issue",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"audit list"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}]
+      },
+      "issues": [{"code":"missing_permission","nodeId":"c","field":"permissions","severity":"error"}]
+    },
+    {
+      "name": "missing_permission: action.command with a placeholder still needs commands:execute as a step permission",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"echo {{ trigger.input.x }}"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}]
+      },
+      "issues": [{"code":"missing_permission","nodeId":"c","field":"permissions","severity":"error"}]
+    },
+    {
+      "name": "missing_permission: literal command needs audit:read",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"c","type":"action.command","config":{"command":"audit list"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"c"}],
+        "permissions": ["commands:execute"]
+      },
+      "issues": [{"code":"missing_permission","nodeId":"c","field":"permissions","severity":"error"}]
+    },
+    {
+      "name": "too_large: 201 nodes",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"n1","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n2","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n3","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n4","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n5","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n6","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n7","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n8","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n9","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n10","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n11","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n12","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n13","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n14","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n15","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n16","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n17","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n18","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n19","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n20","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n21","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n22","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n23","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n24","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n25","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n26","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n27","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n28","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n29","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n30","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n31","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n32","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n33","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n34","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n35","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n36","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n37","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n38","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n39","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n40","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n41","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n42","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n43","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n44","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n45","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n46","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n47","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n48","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n49","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n50","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n51","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n52","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n53","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n54","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n55","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n56","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n57","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n58","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n59","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n60","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n61","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n62","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n63","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n64","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n65","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n66","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n67","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n68","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n69","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n70","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n71","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n72","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n73","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n74","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n75","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n76","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n77","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n78","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n79","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n80","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n81","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n82","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n83","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n84","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n85","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n86","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n87","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n88","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n89","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n90","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n91","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n92","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n93","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n94","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n95","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n96","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n97","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n98","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n99","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n100","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n101","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n102","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n103","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n104","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n105","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n106","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n107","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n108","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n109","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n110","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n111","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n112","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n113","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n114","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n115","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n116","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n117","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n118","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n119","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n120","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n121","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n122","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n123","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n124","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n125","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n126","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n127","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n128","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n129","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n130","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n131","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n132","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n133","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n134","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n135","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n136","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n137","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n138","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n139","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n140","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n141","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n142","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n143","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n144","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n145","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n146","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n147","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n148","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n149","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n150","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n151","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n152","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n153","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n154","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n155","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n156","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n157","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n158","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n159","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n160","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n161","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n162","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n163","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n164","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n165","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n166","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n167","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n168","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n169","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n170","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n171","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n172","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n173","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n174","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n175","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n176","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n177","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n178","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n179","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n180","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n181","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n182","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n183","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n184","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n185","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n186","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n187","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n188","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n189","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n190","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n191","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n192","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n193","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n194","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n195","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n196","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n197","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n198","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n199","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n200","type":"control.set","config":{"values":{"n":1}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"n1"},
+          {"id":"e2","from":"n1","port":"out","to":"n2"},
+          {"id":"e3","from":"n2","port":"out","to":"n3"},
+          {"id":"e4","from":"n3","port":"out","to":"n4"},
+          {"id":"e5","from":"n4","port":"out","to":"n5"},
+          {"id":"e6","from":"n5","port":"out","to":"n6"},
+          {"id":"e7","from":"n6","port":"out","to":"n7"},
+          {"id":"e8","from":"n7","port":"out","to":"n8"},
+          {"id":"e9","from":"n8","port":"out","to":"n9"},
+          {"id":"e10","from":"n9","port":"out","to":"n10"},
+          {"id":"e11","from":"n10","port":"out","to":"n11"},
+          {"id":"e12","from":"n11","port":"out","to":"n12"},
+          {"id":"e13","from":"n12","port":"out","to":"n13"},
+          {"id":"e14","from":"n13","port":"out","to":"n14"},
+          {"id":"e15","from":"n14","port":"out","to":"n15"},
+          {"id":"e16","from":"n15","port":"out","to":"n16"},
+          {"id":"e17","from":"n16","port":"out","to":"n17"},
+          {"id":"e18","from":"n17","port":"out","to":"n18"},
+          {"id":"e19","from":"n18","port":"out","to":"n19"},
+          {"id":"e20","from":"n19","port":"out","to":"n20"},
+          {"id":"e21","from":"n20","port":"out","to":"n21"},
+          {"id":"e22","from":"n21","port":"out","to":"n22"},
+          {"id":"e23","from":"n22","port":"out","to":"n23"},
+          {"id":"e24","from":"n23","port":"out","to":"n24"},
+          {"id":"e25","from":"n24","port":"out","to":"n25"},
+          {"id":"e26","from":"n25","port":"out","to":"n26"},
+          {"id":"e27","from":"n26","port":"out","to":"n27"},
+          {"id":"e28","from":"n27","port":"out","to":"n28"},
+          {"id":"e29","from":"n28","port":"out","to":"n29"},
+          {"id":"e30","from":"n29","port":"out","to":"n30"},
+          {"id":"e31","from":"n30","port":"out","to":"n31"},
+          {"id":"e32","from":"n31","port":"out","to":"n32"},
+          {"id":"e33","from":"n32","port":"out","to":"n33"},
+          {"id":"e34","from":"n33","port":"out","to":"n34"},
+          {"id":"e35","from":"n34","port":"out","to":"n35"},
+          {"id":"e36","from":"n35","port":"out","to":"n36"},
+          {"id":"e37","from":"n36","port":"out","to":"n37"},
+          {"id":"e38","from":"n37","port":"out","to":"n38"},
+          {"id":"e39","from":"n38","port":"out","to":"n39"},
+          {"id":"e40","from":"n39","port":"out","to":"n40"},
+          {"id":"e41","from":"n40","port":"out","to":"n41"},
+          {"id":"e42","from":"n41","port":"out","to":"n42"},
+          {"id":"e43","from":"n42","port":"out","to":"n43"},
+          {"id":"e44","from":"n43","port":"out","to":"n44"},
+          {"id":"e45","from":"n44","port":"out","to":"n45"},
+          {"id":"e46","from":"n45","port":"out","to":"n46"},
+          {"id":"e47","from":"n46","port":"out","to":"n47"},
+          {"id":"e48","from":"n47","port":"out","to":"n48"},
+          {"id":"e49","from":"n48","port":"out","to":"n49"},
+          {"id":"e50","from":"n49","port":"out","to":"n50"},
+          {"id":"e51","from":"n50","port":"out","to":"n51"},
+          {"id":"e52","from":"n51","port":"out","to":"n52"},
+          {"id":"e53","from":"n52","port":"out","to":"n53"},
+          {"id":"e54","from":"n53","port":"out","to":"n54"},
+          {"id":"e55","from":"n54","port":"out","to":"n55"},
+          {"id":"e56","from":"n55","port":"out","to":"n56"},
+          {"id":"e57","from":"n56","port":"out","to":"n57"},
+          {"id":"e58","from":"n57","port":"out","to":"n58"},
+          {"id":"e59","from":"n58","port":"out","to":"n59"},
+          {"id":"e60","from":"n59","port":"out","to":"n60"},
+          {"id":"e61","from":"n60","port":"out","to":"n61"},
+          {"id":"e62","from":"n61","port":"out","to":"n62"},
+          {"id":"e63","from":"n62","port":"out","to":"n63"},
+          {"id":"e64","from":"n63","port":"out","to":"n64"},
+          {"id":"e65","from":"n64","port":"out","to":"n65"},
+          {"id":"e66","from":"n65","port":"out","to":"n66"},
+          {"id":"e67","from":"n66","port":"out","to":"n67"},
+          {"id":"e68","from":"n67","port":"out","to":"n68"},
+          {"id":"e69","from":"n68","port":"out","to":"n69"},
+          {"id":"e70","from":"n69","port":"out","to":"n70"},
+          {"id":"e71","from":"n70","port":"out","to":"n71"},
+          {"id":"e72","from":"n71","port":"out","to":"n72"},
+          {"id":"e73","from":"n72","port":"out","to":"n73"},
+          {"id":"e74","from":"n73","port":"out","to":"n74"},
+          {"id":"e75","from":"n74","port":"out","to":"n75"},
+          {"id":"e76","from":"n75","port":"out","to":"n76"},
+          {"id":"e77","from":"n76","port":"out","to":"n77"},
+          {"id":"e78","from":"n77","port":"out","to":"n78"},
+          {"id":"e79","from":"n78","port":"out","to":"n79"},
+          {"id":"e80","from":"n79","port":"out","to":"n80"},
+          {"id":"e81","from":"n80","port":"out","to":"n81"},
+          {"id":"e82","from":"n81","port":"out","to":"n82"},
+          {"id":"e83","from":"n82","port":"out","to":"n83"},
+          {"id":"e84","from":"n83","port":"out","to":"n84"},
+          {"id":"e85","from":"n84","port":"out","to":"n85"},
+          {"id":"e86","from":"n85","port":"out","to":"n86"},
+          {"id":"e87","from":"n86","port":"out","to":"n87"},
+          {"id":"e88","from":"n87","port":"out","to":"n88"},
+          {"id":"e89","from":"n88","port":"out","to":"n89"},
+          {"id":"e90","from":"n89","port":"out","to":"n90"},
+          {"id":"e91","from":"n90","port":"out","to":"n91"},
+          {"id":"e92","from":"n91","port":"out","to":"n92"},
+          {"id":"e93","from":"n92","port":"out","to":"n93"},
+          {"id":"e94","from":"n93","port":"out","to":"n94"},
+          {"id":"e95","from":"n94","port":"out","to":"n95"},
+          {"id":"e96","from":"n95","port":"out","to":"n96"},
+          {"id":"e97","from":"n96","port":"out","to":"n97"},
+          {"id":"e98","from":"n97","port":"out","to":"n98"},
+          {"id":"e99","from":"n98","port":"out","to":"n99"},
+          {"id":"e100","from":"n99","port":"out","to":"n100"},
+          {"id":"e101","from":"n100","port":"out","to":"n101"},
+          {"id":"e102","from":"n101","port":"out","to":"n102"},
+          {"id":"e103","from":"n102","port":"out","to":"n103"},
+          {"id":"e104","from":"n103","port":"out","to":"n104"},
+          {"id":"e105","from":"n104","port":"out","to":"n105"},
+          {"id":"e106","from":"n105","port":"out","to":"n106"},
+          {"id":"e107","from":"n106","port":"out","to":"n107"},
+          {"id":"e108","from":"n107","port":"out","to":"n108"},
+          {"id":"e109","from":"n108","port":"out","to":"n109"},
+          {"id":"e110","from":"n109","port":"out","to":"n110"},
+          {"id":"e111","from":"n110","port":"out","to":"n111"},
+          {"id":"e112","from":"n111","port":"out","to":"n112"},
+          {"id":"e113","from":"n112","port":"out","to":"n113"},
+          {"id":"e114","from":"n113","port":"out","to":"n114"},
+          {"id":"e115","from":"n114","port":"out","to":"n115"},
+          {"id":"e116","from":"n115","port":"out","to":"n116"},
+          {"id":"e117","from":"n116","port":"out","to":"n117"},
+          {"id":"e118","from":"n117","port":"out","to":"n118"},
+          {"id":"e119","from":"n118","port":"out","to":"n119"},
+          {"id":"e120","from":"n119","port":"out","to":"n120"},
+          {"id":"e121","from":"n120","port":"out","to":"n121"},
+          {"id":"e122","from":"n121","port":"out","to":"n122"},
+          {"id":"e123","from":"n122","port":"out","to":"n123"},
+          {"id":"e124","from":"n123","port":"out","to":"n124"},
+          {"id":"e125","from":"n124","port":"out","to":"n125"},
+          {"id":"e126","from":"n125","port":"out","to":"n126"},
+          {"id":"e127","from":"n126","port":"out","to":"n127"},
+          {"id":"e128","from":"n127","port":"out","to":"n128"},
+          {"id":"e129","from":"n128","port":"out","to":"n129"},
+          {"id":"e130","from":"n129","port":"out","to":"n130"},
+          {"id":"e131","from":"n130","port":"out","to":"n131"},
+          {"id":"e132","from":"n131","port":"out","to":"n132"},
+          {"id":"e133","from":"n132","port":"out","to":"n133"},
+          {"id":"e134","from":"n133","port":"out","to":"n134"},
+          {"id":"e135","from":"n134","port":"out","to":"n135"},
+          {"id":"e136","from":"n135","port":"out","to":"n136"},
+          {"id":"e137","from":"n136","port":"out","to":"n137"},
+          {"id":"e138","from":"n137","port":"out","to":"n138"},
+          {"id":"e139","from":"n138","port":"out","to":"n139"},
+          {"id":"e140","from":"n139","port":"out","to":"n140"},
+          {"id":"e141","from":"n140","port":"out","to":"n141"},
+          {"id":"e142","from":"n141","port":"out","to":"n142"},
+          {"id":"e143","from":"n142","port":"out","to":"n143"},
+          {"id":"e144","from":"n143","port":"out","to":"n144"},
+          {"id":"e145","from":"n144","port":"out","to":"n145"},
+          {"id":"e146","from":"n145","port":"out","to":"n146"},
+          {"id":"e147","from":"n146","port":"out","to":"n147"},
+          {"id":"e148","from":"n147","port":"out","to":"n148"},
+          {"id":"e149","from":"n148","port":"out","to":"n149"},
+          {"id":"e150","from":"n149","port":"out","to":"n150"},
+          {"id":"e151","from":"n150","port":"out","to":"n151"},
+          {"id":"e152","from":"n151","port":"out","to":"n152"},
+          {"id":"e153","from":"n152","port":"out","to":"n153"},
+          {"id":"e154","from":"n153","port":"out","to":"n154"},
+          {"id":"e155","from":"n154","port":"out","to":"n155"},
+          {"id":"e156","from":"n155","port":"out","to":"n156"},
+          {"id":"e157","from":"n156","port":"out","to":"n157"},
+          {"id":"e158","from":"n157","port":"out","to":"n158"},
+          {"id":"e159","from":"n158","port":"out","to":"n159"},
+          {"id":"e160","from":"n159","port":"out","to":"n160"},
+          {"id":"e161","from":"n160","port":"out","to":"n161"},
+          {"id":"e162","from":"n161","port":"out","to":"n162"},
+          {"id":"e163","from":"n162","port":"out","to":"n163"},
+          {"id":"e164","from":"n163","port":"out","to":"n164"},
+          {"id":"e165","from":"n164","port":"out","to":"n165"},
+          {"id":"e166","from":"n165","port":"out","to":"n166"},
+          {"id":"e167","from":"n166","port":"out","to":"n167"},
+          {"id":"e168","from":"n167","port":"out","to":"n168"},
+          {"id":"e169","from":"n168","port":"out","to":"n169"},
+          {"id":"e170","from":"n169","port":"out","to":"n170"},
+          {"id":"e171","from":"n170","port":"out","to":"n171"},
+          {"id":"e172","from":"n171","port":"out","to":"n172"},
+          {"id":"e173","from":"n172","port":"out","to":"n173"},
+          {"id":"e174","from":"n173","port":"out","to":"n174"},
+          {"id":"e175","from":"n174","port":"out","to":"n175"},
+          {"id":"e176","from":"n175","port":"out","to":"n176"},
+          {"id":"e177","from":"n176","port":"out","to":"n177"},
+          {"id":"e178","from":"n177","port":"out","to":"n178"},
+          {"id":"e179","from":"n178","port":"out","to":"n179"},
+          {"id":"e180","from":"n179","port":"out","to":"n180"},
+          {"id":"e181","from":"n180","port":"out","to":"n181"},
+          {"id":"e182","from":"n181","port":"out","to":"n182"},
+          {"id":"e183","from":"n182","port":"out","to":"n183"},
+          {"id":"e184","from":"n183","port":"out","to":"n184"},
+          {"id":"e185","from":"n184","port":"out","to":"n185"},
+          {"id":"e186","from":"n185","port":"out","to":"n186"},
+          {"id":"e187","from":"n186","port":"out","to":"n187"},
+          {"id":"e188","from":"n187","port":"out","to":"n188"},
+          {"id":"e189","from":"n188","port":"out","to":"n189"},
+          {"id":"e190","from":"n189","port":"out","to":"n190"},
+          {"id":"e191","from":"n190","port":"out","to":"n191"},
+          {"id":"e192","from":"n191","port":"out","to":"n192"},
+          {"id":"e193","from":"n192","port":"out","to":"n193"},
+          {"id":"e194","from":"n193","port":"out","to":"n194"},
+          {"id":"e195","from":"n194","port":"out","to":"n195"},
+          {"id":"e196","from":"n195","port":"out","to":"n196"},
+          {"id":"e197","from":"n196","port":"out","to":"n197"},
+          {"id":"e198","from":"n197","port":"out","to":"n198"},
+          {"id":"e199","from":"n198","port":"out","to":"n199"},
+          {"id":"e200","from":"n199","port":"out","to":"n200"}
+        ]
+      },
+      "issues": [{"code":"too_large","severity":"error"}]
+    },
+    {
+      "name": "too_large: an oversized definition with other faults gets only too_large",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"n1","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n2","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n3","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n4","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n5","type":"control.set","config":{}},
+          {"id":"n6","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n7","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n8","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n9","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n10","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n11","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n12","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n13","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n14","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n15","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n16","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n17","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n18","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n19","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n20","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n21","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n22","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n23","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n24","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n25","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n26","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n27","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n28","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n29","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n30","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n31","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n32","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n33","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n34","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n35","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n36","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n37","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n38","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n39","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n40","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n41","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n42","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n43","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n44","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n45","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n46","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n47","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n48","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n49","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n50","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n51","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n52","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n53","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n54","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n55","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n56","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n57","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n58","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n59","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n60","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n61","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n62","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n63","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n64","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n65","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n66","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n67","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n68","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n69","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n70","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n71","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n72","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n73","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n74","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n75","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n76","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n77","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n78","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n79","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n80","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n81","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n82","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n83","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n84","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n85","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n86","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n87","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n88","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n89","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n90","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n91","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n92","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n93","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n94","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n95","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n96","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n97","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n98","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n99","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n100","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n101","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n102","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n103","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n104","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n105","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n106","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n107","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n108","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n109","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n110","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n111","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n112","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n113","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n114","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n115","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n116","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n117","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n118","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n119","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n120","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n121","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n122","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n123","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n124","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n125","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n126","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n127","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n128","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n129","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n130","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n131","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n132","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n133","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n134","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n135","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n136","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n137","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n138","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n139","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n140","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n141","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n142","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n143","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n144","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n145","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n146","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n147","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n148","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n149","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n150","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n151","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n152","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n153","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n154","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n155","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n156","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n157","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n158","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n159","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n160","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n161","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n162","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n163","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n164","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n165","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n166","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n167","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n168","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n169","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n170","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n171","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n172","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n173","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n174","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n175","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n176","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n177","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n178","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n179","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n180","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n181","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n182","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n183","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n184","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n185","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n186","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n187","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n188","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n189","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n190","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n191","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n192","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n193","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n194","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n195","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n196","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n197","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n198","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n199","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"n200","type":"control.set","config":{"values":{"n":1}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"n1"},
+          {"id":"e2","from":"n1","port":"out","to":"n2"},
+          {"id":"e3","from":"n2","port":"out","to":"n3"},
+          {"id":"e4","from":"n3","port":"out","to":"n4"},
+          {"id":"e5","from":"n4","port":"out","to":"n5"},
+          {"id":"e6","from":"n5","port":"out","to":"n6"},
+          {"id":"e7","from":"n6","port":"out","to":"n7"},
+          {"id":"e8","from":"n7","port":"out","to":"n8"},
+          {"id":"e9","from":"n8","port":"out","to":"n9"},
+          {"id":"e10","from":"n9","port":"out","to":"n10"},
+          {"id":"e11","from":"n10","port":"out","to":"n11"},
+          {"id":"e12","from":"n11","port":"out","to":"n12"},
+          {"id":"e13","from":"n12","port":"out","to":"n13"},
+          {"id":"e14","from":"n13","port":"out","to":"n14"},
+          {"id":"e15","from":"n14","port":"out","to":"n15"},
+          {"id":"e16","from":"n15","port":"out","to":"n16"},
+          {"id":"e17","from":"n16","port":"out","to":"n17"},
+          {"id":"e18","from":"n17","port":"out","to":"n18"},
+          {"id":"e19","from":"n18","port":"out","to":"n19"},
+          {"id":"e20","from":"n19","port":"out","to":"n20"},
+          {"id":"e21","from":"n20","port":"out","to":"n21"},
+          {"id":"e22","from":"n21","port":"out","to":"n22"},
+          {"id":"e23","from":"n22","port":"out","to":"n23"},
+          {"id":"e24","from":"n23","port":"out","to":"n24"},
+          {"id":"e25","from":"n24","port":"out","to":"n25"},
+          {"id":"e26","from":"n25","port":"out","to":"n26"},
+          {"id":"e27","from":"n26","port":"out","to":"n27"},
+          {"id":"e28","from":"n27","port":"out","to":"n28"},
+          {"id":"e29","from":"n28","port":"out","to":"n29"},
+          {"id":"e30","from":"n29","port":"out","to":"n30"},
+          {"id":"e31","from":"n30","port":"out","to":"n31"},
+          {"id":"e32","from":"n31","port":"out","to":"n32"},
+          {"id":"e33","from":"n32","port":"out","to":"n33"},
+          {"id":"e34","from":"n33","port":"out","to":"n34"},
+          {"id":"e35","from":"n34","port":"out","to":"n35"},
+          {"id":"e36","from":"n35","port":"out","to":"n36"},
+          {"id":"e37","from":"n36","port":"out","to":"n37"},
+          {"id":"e38","from":"n37","port":"out","to":"n38"},
+          {"id":"e39","from":"n38","port":"out","to":"n39"},
+          {"id":"e40","from":"n39","port":"out","to":"n40"},
+          {"id":"e41","from":"n40","port":"out","to":"n41"},
+          {"id":"e42","from":"n41","port":"out","to":"n42"},
+          {"id":"e43","from":"n42","port":"out","to":"n43"},
+          {"id":"e44","from":"n43","port":"out","to":"n44"},
+          {"id":"e45","from":"n44","port":"out","to":"n45"},
+          {"id":"e46","from":"n45","port":"out","to":"n46"},
+          {"id":"e47","from":"n46","port":"out","to":"n47"},
+          {"id":"e48","from":"n47","port":"out","to":"n48"},
+          {"id":"e49","from":"n48","port":"out","to":"n49"},
+          {"id":"e50","from":"n49","port":"out","to":"n50"},
+          {"id":"e51","from":"n50","port":"out","to":"n51"},
+          {"id":"e52","from":"n51","port":"out","to":"n52"},
+          {"id":"e53","from":"n52","port":"out","to":"n53"},
+          {"id":"e54","from":"n53","port":"out","to":"n54"},
+          {"id":"e55","from":"n54","port":"out","to":"n55"},
+          {"id":"e56","from":"n55","port":"out","to":"n56"},
+          {"id":"e57","from":"n56","port":"out","to":"n57"},
+          {"id":"e58","from":"n57","port":"out","to":"n58"},
+          {"id":"e59","from":"n58","port":"out","to":"n59"},
+          {"id":"e60","from":"n59","port":"out","to":"n60"},
+          {"id":"e61","from":"n60","port":"out","to":"n61"},
+          {"id":"e62","from":"n61","port":"out","to":"n62"},
+          {"id":"e63","from":"n62","port":"out","to":"n63"},
+          {"id":"e64","from":"n63","port":"out","to":"n64"},
+          {"id":"e65","from":"n64","port":"out","to":"n65"},
+          {"id":"e66","from":"n65","port":"out","to":"n66"},
+          {"id":"e67","from":"n66","port":"out","to":"n67"},
+          {"id":"e68","from":"n67","port":"out","to":"n68"},
+          {"id":"e69","from":"n68","port":"out","to":"n69"},
+          {"id":"e70","from":"n69","port":"out","to":"n70"},
+          {"id":"e71","from":"n70","port":"out","to":"n71"},
+          {"id":"e72","from":"n71","port":"out","to":"n72"},
+          {"id":"e73","from":"n72","port":"out","to":"n73"},
+          {"id":"e74","from":"n73","port":"out","to":"n74"},
+          {"id":"e75","from":"n74","port":"out","to":"n75"},
+          {"id":"e76","from":"n75","port":"out","to":"n76"},
+          {"id":"e77","from":"n76","port":"out","to":"n77"},
+          {"id":"e78","from":"n77","port":"out","to":"n78"},
+          {"id":"e79","from":"n78","port":"out","to":"n79"},
+          {"id":"e80","from":"n79","port":"out","to":"n80"},
+          {"id":"e81","from":"n80","port":"out","to":"n81"},
+          {"id":"e82","from":"n81","port":"out","to":"n82"},
+          {"id":"e83","from":"n82","port":"out","to":"n83"},
+          {"id":"e84","from":"n83","port":"out","to":"n84"},
+          {"id":"e85","from":"n84","port":"out","to":"n85"},
+          {"id":"e86","from":"n85","port":"out","to":"n86"},
+          {"id":"e87","from":"n86","port":"out","to":"n87"},
+          {"id":"e88","from":"n87","port":"out","to":"n88"},
+          {"id":"e89","from":"n88","port":"out","to":"n89"},
+          {"id":"e90","from":"n89","port":"out","to":"n90"},
+          {"id":"e91","from":"n90","port":"out","to":"n91"},
+          {"id":"e92","from":"n91","port":"out","to":"n92"},
+          {"id":"e93","from":"n92","port":"out","to":"n93"},
+          {"id":"e94","from":"n93","port":"out","to":"n94"},
+          {"id":"e95","from":"n94","port":"out","to":"n95"},
+          {"id":"e96","from":"n95","port":"out","to":"n96"},
+          {"id":"e97","from":"n96","port":"out","to":"n97"},
+          {"id":"e98","from":"n97","port":"out","to":"n98"},
+          {"id":"e99","from":"n98","port":"out","to":"n99"},
+          {"id":"e100","from":"n99","port":"out","to":"n100"},
+          {"id":"e101","from":"n100","port":"out","to":"n101"},
+          {"id":"e102","from":"n101","port":"out","to":"n102"},
+          {"id":"e103","from":"n102","port":"out","to":"n103"},
+          {"id":"e104","from":"n103","port":"out","to":"n104"},
+          {"id":"e105","from":"n104","port":"out","to":"n105"},
+          {"id":"e106","from":"n105","port":"out","to":"n106"},
+          {"id":"e107","from":"n106","port":"out","to":"n107"},
+          {"id":"e108","from":"n107","port":"out","to":"n108"},
+          {"id":"e109","from":"n108","port":"out","to":"n109"},
+          {"id":"e110","from":"n109","port":"out","to":"n110"},
+          {"id":"e111","from":"n110","port":"out","to":"n111"},
+          {"id":"e112","from":"n111","port":"out","to":"n112"},
+          {"id":"e113","from":"n112","port":"out","to":"n113"},
+          {"id":"e114","from":"n113","port":"out","to":"n114"},
+          {"id":"e115","from":"n114","port":"out","to":"n115"},
+          {"id":"e116","from":"n115","port":"out","to":"n116"},
+          {"id":"e117","from":"n116","port":"out","to":"n117"},
+          {"id":"e118","from":"n117","port":"out","to":"n118"},
+          {"id":"e119","from":"n118","port":"out","to":"n119"},
+          {"id":"e120","from":"n119","port":"out","to":"n120"},
+          {"id":"e121","from":"n120","port":"out","to":"n121"},
+          {"id":"e122","from":"n121","port":"out","to":"n122"},
+          {"id":"e123","from":"n122","port":"out","to":"n123"},
+          {"id":"e124","from":"n123","port":"out","to":"n124"},
+          {"id":"e125","from":"n124","port":"out","to":"n125"},
+          {"id":"e126","from":"n125","port":"out","to":"n126"},
+          {"id":"e127","from":"n126","port":"out","to":"n127"},
+          {"id":"e128","from":"n127","port":"out","to":"n128"},
+          {"id":"e129","from":"n128","port":"out","to":"n129"},
+          {"id":"e130","from":"n129","port":"out","to":"n130"},
+          {"id":"e131","from":"n130","port":"out","to":"n131"},
+          {"id":"e132","from":"n131","port":"out","to":"n132"},
+          {"id":"e133","from":"n132","port":"out","to":"n133"},
+          {"id":"e134","from":"n133","port":"out","to":"n134"},
+          {"id":"e135","from":"n134","port":"out","to":"n135"},
+          {"id":"e136","from":"n135","port":"out","to":"n136"},
+          {"id":"e137","from":"n136","port":"out","to":"n137"},
+          {"id":"e138","from":"n137","port":"out","to":"n138"},
+          {"id":"e139","from":"n138","port":"out","to":"n139"},
+          {"id":"e140","from":"n139","port":"out","to":"n140"},
+          {"id":"e141","from":"n140","port":"out","to":"n141"},
+          {"id":"e142","from":"n141","port":"out","to":"n142"},
+          {"id":"e143","from":"n142","port":"out","to":"n143"},
+          {"id":"e144","from":"n143","port":"out","to":"n144"},
+          {"id":"e145","from":"n144","port":"out","to":"n145"},
+          {"id":"e146","from":"n145","port":"out","to":"n146"},
+          {"id":"e147","from":"n146","port":"out","to":"n147"},
+          {"id":"e148","from":"n147","port":"out","to":"n148"},
+          {"id":"e149","from":"n148","port":"out","to":"n149"},
+          {"id":"e150","from":"n149","port":"out","to":"n150"},
+          {"id":"e151","from":"n150","port":"out","to":"n151"},
+          {"id":"e152","from":"n151","port":"out","to":"n152"},
+          {"id":"e153","from":"n152","port":"out","to":"n153"},
+          {"id":"e154","from":"n153","port":"out","to":"n154"},
+          {"id":"e155","from":"n154","port":"out","to":"n155"},
+          {"id":"e156","from":"n155","port":"out","to":"n156"},
+          {"id":"e157","from":"n156","port":"out","to":"n157"},
+          {"id":"e158","from":"n157","port":"out","to":"n158"},
+          {"id":"e159","from":"n158","port":"out","to":"n159"},
+          {"id":"e160","from":"n159","port":"out","to":"n160"},
+          {"id":"e161","from":"n160","port":"out","to":"n161"},
+          {"id":"e162","from":"n161","port":"out","to":"n162"},
+          {"id":"e163","from":"n162","port":"out","to":"n163"},
+          {"id":"e164","from":"n163","port":"out","to":"n164"},
+          {"id":"e165","from":"n164","port":"out","to":"n165"},
+          {"id":"e166","from":"n165","port":"out","to":"n166"},
+          {"id":"e167","from":"n166","port":"out","to":"n167"},
+          {"id":"e168","from":"n167","port":"out","to":"n168"},
+          {"id":"e169","from":"n168","port":"out","to":"n169"},
+          {"id":"e170","from":"n169","port":"out","to":"n170"},
+          {"id":"e171","from":"n170","port":"out","to":"n171"},
+          {"id":"e172","from":"n171","port":"out","to":"n172"},
+          {"id":"e173","from":"n172","port":"out","to":"n173"},
+          {"id":"e174","from":"n173","port":"out","to":"n174"},
+          {"id":"e175","from":"n174","port":"out","to":"n175"},
+          {"id":"e176","from":"n175","port":"out","to":"n176"},
+          {"id":"e177","from":"n176","port":"out","to":"n177"},
+          {"id":"e178","from":"n177","port":"out","to":"n178"},
+          {"id":"e179","from":"n178","port":"out","to":"n179"},
+          {"id":"e180","from":"n179","port":"out","to":"n180"},
+          {"id":"e181","from":"n180","port":"out","to":"n181"},
+          {"id":"e182","from":"n181","port":"out","to":"n182"},
+          {"id":"e183","from":"n182","port":"out","to":"n183"},
+          {"id":"e184","from":"n183","port":"out","to":"n184"},
+          {"id":"e185","from":"n184","port":"out","to":"n185"},
+          {"id":"e186","from":"n185","port":"out","to":"n186"},
+          {"id":"e187","from":"n186","port":"out","to":"n187"},
+          {"id":"e188","from":"n187","port":"out","to":"n188"},
+          {"id":"e189","from":"n188","port":"out","to":"n189"},
+          {"id":"e190","from":"n189","port":"out","to":"n190"},
+          {"id":"e191","from":"n190","port":"out","to":"n191"},
+          {"id":"e192","from":"n191","port":"out","to":"n192"},
+          {"id":"e193","from":"n192","port":"out","to":"n193"},
+          {"id":"e194","from":"n193","port":"out","to":"n194"},
+          {"id":"e195","from":"n194","port":"out","to":"n195"},
+          {"id":"e196","from":"n195","port":"out","to":"n196"},
+          {"id":"e197","from":"n196","port":"out","to":"n197"},
+          {"id":"e198","from":"n197","port":"out","to":"n198"},
+          {"id":"e199","from":"n198","port":"out","to":"n199"},
+          {"id":"e200","from":"n199","port":"out","to":"n200"}
+        ],
+        "permissions": ["flows:ghost"]
+      },
+      "issues": [{"code":"too_large","severity":"error"}]
+    },
+    {
+      "name": "unreachable: an orphan node is only a warning",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"b","type":"control.set","config":{"values":{"n":1}}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"}]
+      },
+      "issues": [{"code":"unreachable","nodeId":"b","severity":"warning"}]
+    },
+    {
+      "name": "unreachable: two connected orphans",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"c","type":"control.set","config":{"values":{"n":1}}},
+          {"id":"d","type":"control.set","config":{"values":{"n":1}}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"},{"id":"e2","from":"c","port":"out","to":"d"}]
+      },
+      "issues": [{"code":"unreachable","nodeId":"c","severity":"warning"},{"code":"unreachable","nodeId":"d","severity":"warning"}]
+    },
+    {
+      "name": "several different issues at once",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"demo.echo","config":{},"policy":{"retries":11}},
+          {"id":"b","type":"control.if","config":{"condition":"1 +"}},
+          {"id":"c","type":"nope.x","config":{}},
+          {"id":"d","type":"control.set","config":{"values":{"n":1}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"a"},
+          {"id":"e2","from":"a","port":"out","to":"b"},
+          {"id":"e3","from":"b","port":"true","to":"c"},
+          {"id":"e4","from":"b","port":"maybe","to":"c"},
+          {"id":"e5","from":"b","port":"false","to":"ghost"}
+        ],
+        "permissions": ["commands:execute","bogus:perm"]
+      },
+      "issues": [
+        {"code":"missing_field","nodeId":"a","field":"text","severity":"error"},
+        {"code":"invalid_field","nodeId":"a","severity":"error"},
+        {"code":"missing_permission","nodeId":"a","field":"permissions","severity":"error"},
+        {"code":"invalid_expression","nodeId":"b","field":"condition","severity":"error"},
+        {"code":"unknown_type","nodeId":"c","severity":"error"},
+        {"code":"unknown_port","edgeId":"e4","severity":"error"},
+        {"code":"unknown_node","edgeId":"e5","severity":"error"},
+        {"code":"unknown_permission","severity":"error"},
+        {"code":"unreachable","nodeId":"d","severity":"warning"}
+      ]
+    }
+  ]
+}

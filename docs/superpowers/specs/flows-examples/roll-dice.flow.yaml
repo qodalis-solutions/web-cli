@@ -1,0 +1,26 @@
+# Uses a step the demo host adds in code (demo.roll_dice) and branches on what it answers.
+# See "Your own steps" in the documentation for the step itself.
+name: roll-dice
+title: Roll the dice
+description: A step from the host's own code, and a branch on its output.
+trigger:
+  type: manual
+steps:
+  - id: roll
+    type: demo.roll_dice
+    with:
+      sides: 6
+  - id: lucky
+    type: if
+    condition: steps.roll.output.value >= 4
+    then: won
+    else: lost
+  - id: won
+    type: notify
+    title: Dice
+    message: "You rolled {{ steps.roll.output.value }}: you win."
+    next: end
+  - id: lost
+    type: notify
+    title: Dice
+    message: "You rolled {{ steps.roll.output.value }}: try again."

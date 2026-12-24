@@ -1,0 +1,27 @@
+# The smallest flow. Run it by hand (Console: Flows > hello > Run, terminal: flows run hello --input '{"name":"Ana"}')
+# and it greets you with a notification.
+name: hello
+title: Say hello
+description: Run it by hand with a name and it greets you with a notification.
+trigger:
+  type: manual
+  input_schema:
+    type: object
+    properties:
+      name:
+        type: string
+        title: Your name
+        default: world
+steps:
+  - id: greeting
+    type: set
+    values:
+      text: "Hello, {{ coalesce(trigger.input.name, 'world') }}!"
+  - id: tell
+    type: notify
+    title: Flows demo
+    message: "{{ vars.text }}"
+  - id: done
+    type: end
+    output:
+      greeting: "{{ vars.text }}"

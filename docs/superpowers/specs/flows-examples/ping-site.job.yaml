@@ -1,0 +1,12 @@
+# An HTTP job: calls a URL every 15 minutes and fails (and notifies) when the answer is not 2xx.
+name: ping-site
+title: Ping the documentation site
+interval: 15m
+permissions: [http:request]
+run:
+  type: http
+  url: https://cli.qodalis.com/
+  expect_status: ["2xx"]
+timeout: 30s
+notify_on_failure: true
+group: monitoring

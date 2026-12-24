@@ -1,0 +1,47 @@
+# Runs on a schedule, calls a public API, and branches on the answer.
+# The HTTP step retries twice; if it still fails, the flow says so instead of failing.
+name: weather-check
+title: Morning weather check
+description: A schedule trigger, an HTTP call with retries and an error branch, and a switch on the answer.
+permissions: [http:request]
+variables:
+  city: Chisinau
+  latitude: 47.01
+  longitude: 28.86
+trigger:
+  type: schedule
+  cron: "0 7 * * *"
+  time_zone: Europe/Chisinau
+steps:
+  - id: forecast
+    type: http
+    url: "https://api.open-meteo.com/v1/forecast?latitude={{ vars.latitude }}&longitude={{ vars.longitude }}&current=temperature_2m"
+    retry:
+      times: 2
+      delay: 30s
+      strategy: exponential
+    timeout: 20s
+    on_error: unavailable
+  - id: how_cold
+    type: switch
+    value: "steps.forecast.output.body.current.temperature_2m < 0 ? 'freezing' : (steps.forecast.output.body.current.temperature_2m > 30 ? 'hot' : 'fine')"
+    cases:
+      freezing: say_freezing
+      hot: say_hot
+    default: end
+  - id: say_freezing
+    type: notify
+    severity: warning
+    title: "Freezing in {{ vars.city }}"
+    message: "{{ steps.forecast.output.body.current.temperature_2m }} °C this morning."
+    next: end
+  - id: say_hot
+    type: notify
+    severity: warning
+    title: "Hot in {{ vars.city }}"
+    message: "{{ steps.forecast.output.body.current.temperature_2m }} °C this morning."
+    next: end
+  - id: unavailable
+    type: notify
+    title: Weather check
+    message: "The forecast could not be read: {{ steps.forecast.error.message }}"

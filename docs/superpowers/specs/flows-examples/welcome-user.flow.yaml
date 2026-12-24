@@ -1,0 +1,22 @@
+# Waits, runs a command and publishes an event of its own.
+# Another flow (or a webhook, later) can start from demo:welcome.sent.
+name: welcome-user
+title: Welcome a new user
+description: Starts when a user is created, waits a minute, runs a command and publishes an event.
+permissions: [commands:execute, events:publish]
+trigger:
+  type: event
+  event: user:created
+steps:
+  - id: settle
+    type: wait
+    duration: 1m
+  - id: greet
+    type: command
+    command: "echo Welcome, {{ coalesce(trigger.data.userName, trigger.data.name, 'new user') }}"
+  - id: announce
+    type: publish_event
+    event: demo:welcome.sent
+    data:
+      user: "{{ coalesce(trigger.data.userName, trigger.data.name) }}"
+      text: "{{ steps.greet.output.text }}"

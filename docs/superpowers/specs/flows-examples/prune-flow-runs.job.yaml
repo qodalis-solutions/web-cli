@@ -1,0 +1,18 @@
+# A command job: one or more commands on a schedule, with the permissions they need.
+name: prune-flow-runs
+title: Prune old flow runs
+description: Keeps a month of flow runs.
+schedule: "0 3 * * *"
+time_zone: Europe/Bucharest
+permissions: [commands:execute, flows:admin]
+run:
+  type: command
+  commands: ["flows runs prune --older 30d --yes"]
+retry:
+  times: 2
+  delay: 1m
+  strategy: exponential
+timeout: 10m
+notify_on_failure: true
+group: maintenance
+tags: [flows]
