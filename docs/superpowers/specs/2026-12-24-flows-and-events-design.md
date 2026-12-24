@@ -1399,6 +1399,14 @@ Decisions from the Node reference (these win over the names in the bullets above
   file job has `revision` 1 with `originSource` and `originDetail`; a version row may carry `note`; `POST /import`
   answers 201 `{ definitions: [...] }`; `GET /{id}` takes the name or `def:<name>`; a single `expect_status` value
   is read as a list of one.
+- **Permissions (this replaces "everything stays under `jobs:manage`").** A new permission `jobs:edit` ("Create,
+  edit and delete jobs defined at runtime", group Jobs) guards every write of a definition: `POST /`, `PUT /{id}`,
+  `DELETE /{id}`, `POST /{id}/versions/{n}/restore`, `POST /import`, the matching commands and MCP tools, and the
+  buttons of the Console. `jobs:manage` keeps what it meant before this work: trigger, pause, resume, stop, cancel
+  and change the schedule of any job, and it also covers `POST /{id}/test`. Reading definitions, the schema, the
+  YAML check and export need `jobs:read`. Holding `jobs:edit` does not let a person grant a job what they do not
+  hold (`permission_escalation` stays). A token or group that had `jobs:manage` before this release gains nothing
+  new by itself.
 - **A job can run any action.** With the flows plugin installed, the kinds of a job are `command`, `http`, `flow`
   and every available step type that is an action: the built-in `action.notify` and `action.publishEvent`
   (`action.command` and `action.http` are the kinds `command` and `http`), every plugin step, host step and custom
