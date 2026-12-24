@@ -363,6 +363,8 @@ The filter of an event trigger is evaluated on `{ event, data, id, timestamp, so
 **Rendering a step's config.** Before a step runs, every string anywhere in its `config` is rendered as a template,
 except a field whose schema says `format: expression`, which is evaluated as one expression. Keys are not rendered.
 After rendering, the config is checked against the step's schema again; a failure is the step error `config_error`.
+In that check a `format: expression` field may hold any value (null and false are answers, not a missing field),
+and a text field whose whole value is one placeholder takes the text of a number or boolean it rendered to.
 
 ## 6. Triggers
 
@@ -631,8 +633,10 @@ completion; it is regenerated when plugins change.
 
 **Run status:** `queued` → `running` ⇄ `waiting` → `completed` | `failed` | `cancelled` | `timed_out`.
 
-**State:** `{ tokens: [{ id, nodeId, visit, attempt }], vars, steps: { <nodeId>: { output?, error? } }, visits:
-{ <nodeId>: n }, stepCount }`. R1 has one token.
+**State:** `{ tokens: [{ id, nodeId, visit, attempt, wait? }], vars, steps: { <nodeId>: { output?, error? } }, visits:
+{ <nodeId>: n }, stepCount }`. R1 has one token. `visit` is the visit the token makes (a node is entered when
+`visits[nodeId]` reaches it); `wait: true` marks a token whose step answered a wait, so resuming completes that
+row instead of running the step again.
 
 **Step row** (one per visit of a node; retries update it): `runId`, `seq`, `nodeId`, `type`, `status`
 (`running` | `waiting` | `completed` | `failed` | `skipped`), `visit`, `attempt`, `port?`, `input` (the rendered
@@ -671,7 +675,8 @@ state, up to 1 MB; beyond that the step fails with `step_error`).
    `control.fail` fails it. Their rows: `control.end` is `completed` without a `port`; `control.fail` is `failed`
    with the error `{ code: 'failed', message }` and no `port`, and the run's error is the same with its `nodeId`.
    Both rows have `attempt` 1.
-4. Before each step: `cancelRequested` ends the run `cancelled` (the row that would have run is not written); a run
+4. A queued or waiting run whose cancel was requested is claimed at once (whatever its `wakeAt`) and ended
+   `cancelled`. Before each step: `cancelRequested` ends the run `cancelled` (the row that would have run is not written); a run
    older than `maxRunSeconds` since `startedAt` ends `timed_out` (error `run_timeout`).
 
 At-least-once: a step that ran but whose result was not saved runs again after the lease expires, with the same
@@ -770,7 +775,7 @@ permissions against that list at run time.
 `secrets` (a map or a function `name => value`), from environment variables `QCLI_FLOW_SECRET_<NAME>`, and from
 the plugin service `flows.secrets` when another plugin provides one (the future secrets plugin). A missing secret
 is null. Every secret value of 4 characters or more that was read during a run is replaced by `***` in step rows,
-run errors and logs. Secrets are never part of `steps`, `vars` or a definition.
+run errors, logs, the run's state (`steps`, `vars`) and its output. Secrets are never part of `steps`, `vars` or a definition.
 
 **Audit** (`context.audit`): `flows.create`, `flows.update`, `flows.delete`, `flows.publish`, `flows.enable`,
 `flows.disable`, `flows.import`, `flows.restore`, `flows.run` (manual runs only), `flows.run.cancel`,
@@ -967,7 +972,9 @@ Migration source `qcli-flows`, migration `1`. Names through the `Qcli` helper. D
 column types per dialect as the messaging store does.
 
 - `QcliFlows`: Id (key), Name (unique), Title, Description, Enabled, DraftJson, DraftRevision, PublishedVersion,
-  DraftChanged, TriggerType, TriggerEvent, TriggerCron, TriggerTimeZone, Origin, OriginSource, OriginDetail, ContentHash, Missing, EnabledBySource, LastRunId, LastRunStatus, LastRunAt,
+  DraftChanged, TriggerType, TriggerEvent, TriggerCron, TriggerTimeZone, TriggerFilter, MaxConcurrentRuns,
+  Overlap, MaxQueued (the published version's trigger and limits, kept on write so triggers and the worker read
+  no document), Origin, OriginSource, OriginDetail, ContentHash, Missing, EnabledBySource, LastRunId, LastRunStatus, LastRunAt,
   CreatedAt, CreatedBy, UpdatedAt, UpdatedBy.
 - `QcliFlowVersions`: FlowId + Version (key), DefinitionJson, Note, PublishedAt, PublishedBy.
 - `QcliFlowRuns`: Id (key), FlowId, FlowName, FlowVersion, Status, TriggerJson, InputJson, StateJson, OutputJson,
