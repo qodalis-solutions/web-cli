@@ -666,6 +666,24 @@ the overview, the waiting task with its actors and a link on the run detail, and
 settings (actor pickers for users and groups from the users plugin, the form with the parameter list editor, the
 outcomes editor, due and remind).
 
+Decisions from the Node reference and its review:
+
+- **How long a run may live.** `maxRunSeconds` (default one day) bounds the time since the run started or last
+  resumed, so a wait or a task does not use it up; a new setting `maxRunDays` (default 30, at most 365) bounds
+  the whole life of a run, waits included. A `due` or a wait longer than `maxRunDays` is an issue at publish.
+- **Runners and identities that are not people.** `runners` restricts people. A flow started by a job of kind
+  `flow`, by `control.subflow` or by a custom action of kind `flow` is not checked at run time; instead, saving
+  that job, flow or action checks that the person saving it may run the target flow (`permission_escalation`
+  naming the flow otherwise). Triggers are not checked.
+- **Cancelling a task** fails the step with `task_cancelled`, so `on_error` decides; a run that ends, fails or is
+  cancelled cancels its open tasks.
+- **Groups** of a caller come from the users plugin; without it only `permission` matches.
+- **Notifications** reach the task's actors: by permission as the notifications service does today, and by user
+  and by group through an audience of users and groups added to the notifications service for this (a
+  notification for a user or a group is seen only by them). Where a server cannot address users or groups yet,
+  the notification goes to `flows:tasks` holders.
+- "My tasks" costs two statements and the badge one, with no table scan.
+
 R2: a task that every actor must complete or a quorum, delegation and absence, a form with files, reminders by
 message as a setting, service level reports, BPMN import and export.
 
