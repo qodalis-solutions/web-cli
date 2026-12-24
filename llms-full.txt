@@ -2712,7 +2712,6 @@ A failure prints `qd error <CODE>: <message>` and a hint line (with `--json`: `{
 | `EUSAGE` | Wrong command, flag or argument (exit 2) | `qd help <command>` |
 | `ECONFIG` | `~/.qodalisrc` is unreadable or not JSON | Fix or delete it |
 | `EEXIST` | The folder (or workflow file) already exists | Another name, remove it, or `--force` for `ci github` |
-| `EINSTALL` | Installing the new plugin's dependencies failed | Run the package manager in the folder |
 | `EFORBIDDEN` | The token may not do this (needs a browser sign-in) | Use the store's site to manage tokens and release claims |
 | `EREMOTE` | The store answered with an error | Read the message; retry later on internal error |
 | `ENPM` | `npm publish` failed | Read npm's output; if already published, `qd publish --skip-npm` |
