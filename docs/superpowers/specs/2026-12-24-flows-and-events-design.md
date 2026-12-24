@@ -772,7 +772,7 @@ Prefix `/api/v1/qcli/flows`. Lists take `page` (from 1) and `size` (1 to 100, de
 
 | Method and path | Permission | Notes |
 |---|---|---|
-| `GET /` | `flows:read` | `q` (name, title), `enabled`, `origin` (`ui`, `code` or a source id). Item: `id, name, title, description, enabled, publishedVersion, hasDraftChanges, origin, originSource?, originTitle?, originDetail?, missing?, lastRun?: { id, status, startedAt }, updatedAt` |
+| `GET /` | `flows:read` | `q` (name, title), `enabled`, `origin` (`ui`, `code` or a source id). Item: `id, name, title, description, enabled, publishedVersion, hasDraftChanges, trigger: { type, event?, cron?, timeZone? } (of the published version, else of the draft; kept as columns on write), origin, originSource?, originTitle?, originDetail?, missing?, lastRun?: { id, status, startedAt }, updatedAt` |
 | `POST /` | `flows:edit` | `{ name, title?, description?, definition? }`; without a definition, a manual trigger alone. 409 `name_taken` |
 | `GET /{id}` | `flows:read` | by id or name: the item, the draft `definition`, `draftRevision`, `issues` of the draft |
 | `PUT /{id}` | `flows:edit` | `{ title?, description?, definition?, expectedRevision }`; 409 `conflict` (answers the current `draftRevision`); 409 `code_flow` |
@@ -939,7 +939,7 @@ Migration source `qcli-flows`, migration `1`. Names through the `Qcli` helper. D
 column types per dialect as the messaging store does.
 
 - `QcliFlows`: Id (key), Name (unique), Title, Description, Enabled, DraftJson, DraftRevision, PublishedVersion,
-  DraftChanged, Origin, OriginSource, OriginDetail, ContentHash, Missing, EnabledBySource, LastRunId, LastRunStatus, LastRunAt,
+  DraftChanged, TriggerType, TriggerEvent, TriggerCron, TriggerTimeZone, Origin, OriginSource, OriginDetail, ContentHash, Missing, EnabledBySource, LastRunId, LastRunStatus, LastRunAt,
   CreatedAt, CreatedBy, UpdatedAt, UpdatedBy.
 - `QcliFlowVersions`: FlowId + Version (key), DefinitionJson, Note, PublishedAt, PublishedBy.
 - `QcliFlowRuns`: Id (key), FlowId, FlowName, FlowVersion, Status, TriggerJson, InputJson, StateJson, OutputJson,
