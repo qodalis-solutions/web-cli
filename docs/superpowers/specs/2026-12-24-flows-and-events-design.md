@@ -742,9 +742,9 @@ nothing, and a busy flow must not slow publishers, the database or the Console.
 5-minute schedule re-sync compares stamps and touches only the jobs that changed.
 
 **Console.** Lists are paged by the server. The run detail refreshes at most once a second however many events
-arrive. The YAML check is debounced (400 ms) and a newer request cancels the older one. The canvas library and the
-code editor are loaded only when the builder opens (they are inside the module, which the Console itself loads on
-the first visit). The builder stays usable at the limit of 200 nodes.
+arrive. The YAML check is debounced (400 ms) and a newer request cancels the older one. A module is one file, so
+the canvas library and the code editor are downloaded with it when the Flows page is first opened (the Console
+loads a module on its first visit, never at start); the canvas is mounted only when the builder opens. The builder stays usable at the limit of 200 nodes.
 
 **Tests that hold this** (deterministic, counted on a store that records its calls, not timed): `an event that
 matches no flow makes no store call`; `1,000 matching events make at most 10 insert batches and never delay
@@ -963,11 +963,17 @@ column types per dialect as the messaging store does.
 - `QcliFlowVersions`: FlowId + Version (key), DefinitionJson, Note, PublishedAt, PublishedBy.
 - `QcliFlowRuns`: Id (key), FlowId, FlowName, FlowVersion, Status, TriggerJson, InputJson, StateJson, OutputJson,
   ErrorJson, DraftDefinitionJson, CorrelationId, Hops, DedupKey (unique, nullable), CancelRequested, StartedBy,
-  CreatedAt, StartedAt, CompletedAt, WakeAt, ClaimToken, LeaseUntil. Indexes: (Status, WakeAt), (FlowId, CreatedAt), (CompletedAt).
+  CreatedAt, StartedAt, CompletedAt, WakeAt, ClaimToken, LeaseUntil. Indexes: (Status, WakeAt), (FlowId, CreatedAt), (CreatedAt), (CompletedAt).
 - `QcliFlowRunSteps`: RunId + Seq (key), NodeId, Type, Status, Visit, Attempt, Port, InputJson, OutputJson,
   ErrorJson, StartedAt, CompletedAt.
 
-The store interface is the plan's Task 4. Both stores pass one test suite; the SQL store also with two store
+The store interface is the Node reference's `plugins/flows/store.ts`. Binding points from it: `Origin` holds `ui` or
+`code` and the list filter `origin=<source id>` matches `OriginSource`; `originTitle` is not stored (the service
+reads it from the source registry); a claimed run is `running`; the last-run columns move when a run is created,
+checkpointed or retried, not when it is claimed; a checkpoint's step inserts replace rows of the same `seq` (a run
+resumed after a crash writes its pure steps again); `claimRuns` reads candidates oldest first (at most ten times the
+limit, so a flow at its limit cannot starve the others), counts active runs with one grouped query for the flows
+that have a queued candidate, and claims with one update that repeats the due condition. Both stores pass one test suite; the SQL store also with two store
 instances on one database (one claim wins).
 
 ## 17. Jobs defined at runtime (jobs plugin)
