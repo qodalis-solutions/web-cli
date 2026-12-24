@@ -469,6 +469,81 @@ shares its steps as the plugin service `flows.steps:<pluginId>` (a list, or a fu
 outputSchema?, requiredPermissions, available, plugin }]` (`ports` of the default config; `control.switch` answers
 `["default"]` and the Console adds the case ports itself).
 
+## 7a. Custom actions (defined in the Console)
+
+Where a step comes from, in one place:
+
+1. **Built in** (`trigger.*`, `control.*`, `action.*`).
+2. **A plugin's own** (`<pluginId>.<name>`): any plugin ships steps through the abstractions, with no dependency
+   on the flows package (the step contract of this section's parent, shared as `flows.steps:<pluginId>`; .NET: an
+   `IFlowStepProvider` in DI). `messaging.send` and `jobs.trigger` are made this way.
+3. **The host's** (`addStep` on the builder), for an application's own code.
+4. **A custom action** (`custom.<name>`), made by a person in the Console, the terminal or the API, without code.
+
+**A custom action** is a stored definition that becomes a step type:
+
+```yaml
+name: create_ticket            # ^[a-z][a-z0-9_]{0,39}$, unique; the type is custom.create_ticket
+title: Create a ticket
+description: Opens a ticket in the help desk.
+icon: "🎫"
+group: Help desk               # palette group; default "Custom"
+inputs:
+  - name: subject              # ^[a-z][a-zA-Z0-9_]{0,39}$
+    title: Subject
+    type: string               # string | text | number | boolean | select | json
+    required: true
+  - name: priority
+    type: select
+    options: [low, normal, high]
+    default: normal
+run:
+  type: http                   # command | http | flow: the kinds and fields of a runtime job (section 17)
+  method: POST
+  url: https://desk.example.com/api/tickets
+  headers: { Authorization: "Bearer {{ secrets.desk }}" }
+  body: { subject: "{{ input.subject }}", priority: "{{ input.priority }}" }
+output: "{ id: result.body.id }"   # optional expression over `result`; default: the whole result
+```
+
+- **Inputs** become the step's settings (its `configSchema`): `string` and `text` (multiline) accept templates,
+  `number`, `boolean`, `select` (with `options`), `json` (an object or list). At most 30 inputs.
+- **`run`** is one of the three kinds of a runtime job and runs through the same shared actions. Every text in it is
+  a template evaluated with `{ input, secrets, run, flow }`: `input` holds the step's rendered settings. A
+  `flow` kind starts the named flow with `input` and, with `wait` (default true), ends with its result.
+- **`output`** is an expression evaluated with `{ input, result }`; `result` is the action's output (`{ exitCode,
+  outputs, text }`, `{ status, headers, body }`, or the flow run's `{ runId, status, output }`).
+- **Identity and permissions.** A custom action has no identity of its own: it runs as the flow that uses it. Its
+  step type requires `http:request` for the `http` kind and `flows:run` for the `flow` kind (a command is checked
+  against the flow's permissions when it runs, as `action.command` is). Failures keep their codes (`http_status`,
+  `command_failed`, …) and their output, so the error branch works as for the built-in actions.
+- **Ports** are `out` and `error`; a custom action is never `inline`.
+- **Not versioned with the flow** in R1: a run uses the action as it is when the step runs. Deleting an action that
+  a flow uses answers 409 `in_use` with the flows' names; with `force=true` it is deleted and the type becomes
+  unavailable (`unknown_type` at publish, `step_unavailable` in a run).
+- **Storage:** `QcliFlowActions` (Id, Name unique, Title, Group, DefinitionJson, Revision, CreatedAt, CreatedBy,
+  UpdatedAt, UpdatedBy) in the flows store; the memory store keeps them in memory. The registry holds them as
+  step types; a change moves the registry signature (so `/steps` and `/schema` change their ETag). Another
+  instance of the server picks a change up within 30 seconds.
+- **API** under `/api/v1/qcli/flows/actions`: `GET /` (`flows:read`; paged, `q`), `GET /{idOrName}`, `POST /`
+  (`flows:edit`; `{ definition }` → 201), `PUT /{id}` (`{ definition, expectedRevision }`, 409 `conflict` with
+  `revision`), `DELETE /{id}` (`?force=true`), `POST /{id}/test` (`flows:run` and the action's permissions;
+  `{ input }` → `{ status: 'completed' | 'failed', output?, error?, durationMs }`, run once as the caller, not
+  stored), `POST /validate` (`{ definition }` → `{ issues }`). A name cannot change. `actions` is a reserved flow
+  name. Errors as section 11 plus `in_use`.
+- **Terminal:** `flows actions list | show <name> | create --definition <yaml|json> | update <name> --definition |
+  delete <name> --yes [--force] | test <name> --input <json>`, each with `--json`. **MCP:** `flows_actions_list`,
+  `flows_action_get`, `flows_action_save`, `flows_action_delete`, `flows_action_test`.
+- **Events:** `flow:action-created`, `flow:action-updated`, `flow:action-deleted` (`flows:read`). **Audit:**
+  `flows.action.create | update | delete | test`.
+- **In a flow's YAML** a custom action is written like a plugin step: `type: custom.create_ticket` with its
+  settings under `with`.
+- **In a runtime job** a custom action can be the job's kind, as any step type whose only success port is `out`.
+- **Console:** an Actions page in the flows module (list; editor with General, Inputs, What it does, Result, and a
+  Test panel that builds its form from the inputs), a "Custom" group in the palette with "New action".
+- The builder option `addAction(definition)` adds one in code (read-only in the Console, origin `code`).
+- R2: versions of an action, actions made of several steps (a subflow as an action), actions from files.
+
 ## 8. Flows as YAML
 
 Flows are stored as JSON; **YAML is how they are written by hand, shown as code and travel**. The server owns the
