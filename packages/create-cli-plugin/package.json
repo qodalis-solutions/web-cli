@@ -1,6 +1,6 @@
 {
     "name": "@qodalis/create-cli-plugin",
-    "version": "2.14.0",
+    "version": "2.14.1",
     "description": "Deprecated wrapper for \"qd init\" (the qodalis package): scaffolds Qodalis CLI plugins",
     "author": "Nicolae Lupei, Qodalis Solutions",
     "license": "MIT",

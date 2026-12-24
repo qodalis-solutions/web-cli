@@ -53,6 +53,7 @@ test('writes the project: file list, package.json block, scripts and referenced 
             'AGENTS.md',
             'README.md',
             'package.json',
+            'pnpm-workspace.yaml',
             'postcss.config.js',
             'src/Page.tsx',
             'src/index.tsx',

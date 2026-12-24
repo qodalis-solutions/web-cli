@@ -36,7 +36,7 @@ function withDir<T>(fn: (cwd: string) => T): T {
 
 const read = (dir: string, file: string) => fs.readFileSync(path.join(dir, file), 'utf-8');
 
-const NODE_FILES = ['package.json', 'tsconfig.json', '.gitignore', 'src/kanban-board-processor.ts', 'src/kanban-board-module.ts', 'src/plugin.ts', 'src/index.ts', 'tests/kanban-board.test.ts', 'README.md', 'AGENTS.md'];
+const NODE_FILES = ['package.json', 'tsconfig.json', 'pnpm-workspace.yaml', '.gitignore', 'src/kanban-board-processor.ts', 'src/kanban-board-module.ts', 'src/plugin.ts', 'src/index.ts', 'tests/kanban-board.test.ts', 'README.md', 'AGENTS.md'];
 const PYTHON_FILES = ['python/pyproject.toml', 'python/.gitignore', 'python/acme_qodalis_kanban_board/__init__.py', 'python/acme_qodalis_kanban_board/module.py', 'python/acme_qodalis_kanban_board/plugin.py', 'python/tests/test_acme_qodalis_kanban_board.py', 'python/README.md'];
 const DOTNET_FILES = ['dotnet/Acme.Qodalis.KanbanBoard.csproj', 'dotnet/.gitignore', 'dotnet/KanbanBoardPluginEntry.cs', 'dotnet/KanbanBoardModule.cs', 'dotnet/CliKanbanBoardCommandProcessor.cs', 'dotnet/tests/Acme.Qodalis.KanbanBoard.Tests.csproj', 'dotnet/tests/KanbanBoardTests.cs', 'dotnet/README.md'];
 

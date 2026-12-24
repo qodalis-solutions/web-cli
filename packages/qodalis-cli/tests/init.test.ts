@@ -72,8 +72,11 @@ test('init installs dependencies unless --no-install, with pnpm when available e
         assert.equal(install?.command, 'npm', 'the fake pnpm --version fails, so npm');
         assert.equal(install?.cwd, path.join(h.cwd, 'qodalis-cli-inst'));
         const failing = await h.exec(['init', 'bad'], { spawn: async (_c, args) => ({ code: args[0] === 'install' ? 1 : 0, stdout: '', stderr: '' }) });
-        assert.equal(failing.code, 1);
-        assert.match(failing.err, /EINSTALL/);
+        assert.equal(failing.code, 0, 'a failed install is a warning: the project exists');
+        assert.match(failing.err, /warn.*pnpm install failed \(exit 1\).*cd .*qodalis-cli-bad && pnpm install/);
+        assert.doesNotMatch(failing.err, /EINSTALL/);
+        assert.match(failing.out, /\d\. pnpm install/, 'the next steps include the install command');
+        assert.ok(fs.existsSync(path.join(h.cwd, 'qodalis-cli-bad', 'package.json')));
     });
 });
 
@@ -414,6 +417,33 @@ test('the generated manifest passes the store checks (only the missing bundle fa
             fs.mkdirSync(path.dirname(bundle), { recursive: true });
             fs.writeFileSync(bundle, '');
             assert.deepEqual(errorsOf(checkPackageDir(pkgOf(dir), dir)), []);
+        }
+    });
+});
+
+test('the next steps name the package manager and the build script the generated package.json has', async () => {
+    const pnpm = { spawn: async () => ({ code: 0, stdout: '', stderr: '' }) };
+    await withHarness({}, async (h) => {
+        for (const [kind, folder] of [['web', 'qodalis-cli-w'], ['console', 'qodalis-console-c'], ['server', 'qodalis-server-plugin-s']] as const) {
+            const withNpm = await h.exec(['init', kind[0], '--kind', kind]);
+            const steps = (r: { out: string }) => r.out.slice(r.out.indexOf('Next steps'));
+            assert.match(steps(withNpm), /npm run build/, `${kind}: npm`);
+            assert.doesNotMatch(steps(withNpm), /tsup|pnpm /, kind);
+            const withPnpm = await h.exec(['init', `${kind[0]}p`, '--kind', kind], pnpm);
+            assert.match(steps(withPnpm), /pnpm build/, `${kind}: pnpm`);
+            assert.doesNotMatch(steps(withPnpm), /tsup|npm run/, kind);
+            const pkg = JSON.parse(fs.readFileSync(path.join(h.cwd, folder, 'package.json'), 'utf-8'));
+            assert.ok(pkg.scripts.build, `${folder} has a build script`);
+        }
+    });
+});
+
+test('console and server projects ship pnpm-workspace.yaml allowing esbuild, like web projects', async () => {
+    await withHarness({}, async (h) => {
+        for (const [kind, folder] of [['console', 'qodalis-console-c'], ['server', 'qodalis-server-plugin-s'], ['web', 'qodalis-cli-w']] as const) {
+            await h.exec(['init', kind[0], '--kind', kind, '--no-install']);
+            const yaml = fs.readFileSync(path.join(h.cwd, folder, 'pnpm-workspace.yaml'), 'utf-8');
+            assert.match(yaml, /allowBuilds:\s+esbuild: true/, kind);
         }
     });
 });

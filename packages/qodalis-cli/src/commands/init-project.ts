@@ -20,7 +20,7 @@ import {
     titleOf,
     validateKindName,
 } from '../scaffold/names';
-import { CONSOLE_PLUGINS_URL, PUBLISHING_GUIDE_URL, SERVER_PLUGINS_URL, askScope } from './init-shared';
+import { CONSOLE_PLUGINS_URL, PUBLISHING_GUIDE_URL, SERVER_PLUGINS_URL, askScope, installDependencies, pickPackageManager, runScript } from './init-shared';
 
 type Flags = Parsed['flags'];
 
@@ -143,22 +143,16 @@ export async function initProject(ctx: Context, kind: Exclude<PluginKind, 'web'>
     for (const file of result.files) ctx.info(`  created ${file}`);
 
     const folder = result.dir.slice(ctx.cwd.length).replace(/^[\\/]+/, '') || result.dir;
-    const pm = (await ctx.deps.spawn('pnpm', ['--version'])).code === 0 ? 'pnpm' : 'npm';
-    if (!flags['no-install']) {
-        ctx.info(`\nInstalling dependencies with ${pm}...\n`);
-        const install = await ctx.deps.spawn(pm, ['install'], { cwd: result.dir, inherit: !ctx.json && !ctx.quiet });
-        if (install.code !== 0) {
-            throw new QdError('EINSTALL', `${pm} install failed (exit ${install.code}) in ${result.dir}`, { hint: `Run it yourself: cd ${result.dir} && ${pm} install` });
-        }
-    }
+    const pm = await pickPackageManager(ctx);
+    let installed = false;
+    if (!flags['no-install']) installed = await installDependencies(ctx, pm, result.dir);
 
-    const run = pm === 'npm' ? 'npm run' : pm;
     const steps = [`cd ${folder}`];
-    if (flags['no-install']) steps.push(`${pm} install`);
+    if (!installed) steps.push(`${pm} install`);
     if (kind === 'console') {
-        steps.push('Edit your page in src/', `${run} test`, `${run} build  (writes dist/extension.js and dist/extension.css)`);
+        steps.push('Edit your page in src/', runScript(pm, 'test'), `${runScript(pm, 'build')}  (writes dist/extension.js and dist/extension.css)`);
     } else {
-        steps.push('Implement your command in src/', `${run} test`, `${run} build`);
+        steps.push('Implement your command in src/', runScript(pm, 'test'), runScript(pm, 'build'));
         if (platforms.includes('python')) steps.push('Python: see python/README.md (test, build, upload with twine)');
         if (platforms.includes('dotnet')) steps.push('.NET: see dotnet/README.md (test, pack, push with dotnet nuget)');
     }
@@ -178,6 +172,7 @@ export async function initProject(ctx: Context, kind: Exclude<PluginKind, 'web'>
         package: packageName,
         ...(packages ? { platforms, packages } : {}),
         monorepo: false,
+        installed,
         files: result.files,
     });
 }

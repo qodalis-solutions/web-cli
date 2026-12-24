@@ -1,3 +1,4 @@
+import { pnpmWorkspaceTemplate } from '../templates/pnpm-workspace';
 import { DOCS_URL, NODE_TYPES_RANGE, PLUGIN_VERSION, SERVER_NPM_VERSION, TYPESCRIPT_RANGE, VITEST_RANGE } from './versions';
 import { tsString } from './escape';
 import type { ServerVars } from './vars';
@@ -7,6 +8,7 @@ export function nodeFiles(v: ServerVars): Record<string, string> {
     return {
         'package.json': packageJson(v),
         'tsconfig.json': tsconfig(),
+        'pnpm-workspace.yaml': pnpmWorkspaceTemplate(),
         '.gitignore': 'node_modules/\ndist/\n*.tsbuildinfo\n',
         [`src/${v.name}-processor.ts`]: processor(v),
         [`src/${v.name}-module.ts`]: module(v),

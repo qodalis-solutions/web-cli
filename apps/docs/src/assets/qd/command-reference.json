@@ -119,11 +119,6 @@
       "whatToDo": "Pick another name or remove the folder"
     },
     {
-      "code": "EINSTALL",
-      "meaning": "Installing the new plugin's dependencies failed",
-      "whatToDo": "Run the package manager in the folder yourself"
-    },
-    {
       "code": "EFORBIDDEN",
       "meaning": "The token may not do this (missing permission, or the action needs a browser sign-in)",
       "whatToDo": "Use the store's site, signed in with GitHub, to manage tokens and release claims"
