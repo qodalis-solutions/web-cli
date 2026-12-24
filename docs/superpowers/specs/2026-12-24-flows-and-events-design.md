@@ -1,0 +1,1083 @@
+# Flows, events and jobs defined at runtime: design and build contract
+
+Date: 2026-12-24. Servers at 1.0.0-beta.54, Console 1.0.0-beta.45 (no version bump in the feature branches; the
+release bumps all packages together). Issues: flows and events cli-server-node#103 (reference), cli-server-python#108,
+cli-server-dotnet#128; jobs defined at runtime cli-server-node#118, cli-server-python#122, cli-server-dotnet#142;
+roadmap qodalis-console#82. Plan: `docs/superpowers/plans/2026-12-24-flows-and-events.md`.
+
+Status: build contract. Node is the reference; Python and .NET follow the Node code and the shared vectors
+(section 21). One feature branch per repo, `feature/flows`.
+
+Decisions (2026-12-24, the user): flows on **all three servers**; flows are **dynamic** (any kind of action,
+conditions, nothing fixed in code); flows can be **defined in files** and the Console shows a **code view** next to
+the visual builder, in the manner of RateBell's bots (YAML, the server owns the format); every **demo ships
+examples** and the feature is **documented**; **jobs defined at runtime** (#118) are part of this work because they
+share its pieces. Taken as recommended: flows is a plugin, not core; an own small expression language instead of
+JSONata; `@xyflow/react` for the canvas; a run uses the permissions listed in its definition; the durable event
+transport comes after flows.
+
+## 1. Intent
+
+Let an administrator automate a server without writing code or redeploying: "when this happens, or at this time, do
+these things, depending on that". A flow is a small graph: one trigger, then steps that run commands, call HTTP
+APIs, publish events, notify, wait, and branch on conditions. Flows are written in the Console's visual builder, as
+YAML in the Console's code view, as YAML files next to the app, or in code. A job defined at runtime is the simple
+case: one action on a schedule.
+
+- **Installable like every plugin.** Flows is the server plugin `flows` with its Console page. A server without it
+  has no Flows page, no `flows` commands and no `/flows` routes. Only three small things go into the core of each
+  server, because other plugins need them too: the event envelope, the event catalog, and a way for a plugin to
+  run a command as a given caller (section 3).
+- **Dynamic.** The list of step types is a registry any plugin adds to. The Console builds its palette, its
+  settings forms and its completion from what the server answers at that moment (sections 7 and 13).
+- **Durable.** A run survives a restart: its state and step history are rows; waits and retries are due times in
+  those rows (section 9).
+
+### Releases
+
+| Release | Content |
+|---|---|
+| **R1 (this contract)** | Core: event envelope, event catalog, command access for plugins, shared actions. Flows plugin: definitions, versions, YAML, definition sources (code, files, directory, packages), engine, triggers manual / event / schedule, built-in steps, plugin steps (`messaging.send`, `jobs.trigger`), runs, commands, MCP tools. Jobs plugin: jobs defined at runtime of kind command, HTTP and flow. Console: flows module, runtime jobs in the jobs module, `SchemaForm` and `CodeEditor` in the kit. Demo examples and documentation. |
+| R2 (own contract) | Parallel split and join, loop over a list, wait for an event with correlation and timeout, subflow, webhook trigger, approval step, more plugin steps, templates, `url` and `configuration` definition sources, version diff, compensation, script jobs and the "Run script" step on one sandbox, one-off jobs, job input parameters, process jobs. |
+| R3 (own contract) | `ICliEventTransport` (memory, database), consumer groups, dead letters, replay, outbox helper, CloudEvents on the wire, the Events page, `events tail`, `events:admin`. |
+| R4 (own contract) | RabbitMQ transport packages. |
+
+Everything below is R1. R1's run state already holds a list of tokens and typed ports, so R2 adds step types
+without migrating flows.
+
+## 2. Packaging
+
+| | Server plugin | Store | Console page |
+|---|---|---|---|
+| Node | `@qodalis/cli-server-plugin-flows` (`plugins/flows`) | memory and SQL in the package (databases plugin) | `@qodalis/console-module-flows`, copied by `copy-console` |
+| Python | `qodalis-cli-server-plugin-flows` (`plugins/flows`, module `qodalis_cli_flows`) | memory and SQL in the package | same module |
+| .NET | `Qodalis.Cli.Plugin.Flows` (`plugins/flows`) | in-memory in the package; `Qodalis.Cli.Plugin.Flows.EfCore` (`plugins/flows-efcore`: sqlite, postgres, mssql) | same module |
+
+Plugin id `flows`, order 60 (after messaging 55), `optional: jobs, databases, messaging`, `provides: ['flows']`.
+
+Settings (shown in the Console, `sync:plugin-config` writes them into the manifest):
+
+| Setting | Type | Default | Meaning |
+|---|---|---|---|
+| `database` | connection name | empty | Empty: the memory store, and the attention item "Flows are kept in memory and are lost on restart". |
+| `definitionFiles` | list of patterns | empty | Section 12. |
+| `definitionDirectory` | path | empty | Section 12. |
+| `definitionMode` | `code` \| `seed` | `code` | For the two settings above. |
+| `httpAllowedHosts` | list of host names | empty | Empty: any public host. Entries may start with `*.`. |
+| `maxRunSeconds` | integer | 86400 | A run older than this ends `timed_out`. |
+| `runRetentionDays` | integer | 30 | Finished runs older than this are pruned once a day. |
+| `workerIntervalMs` | integer | 2000 | Section 9. Minimum 200. |
+| `maxParallelRuns` | integer | 10 | Runs one instance advances at a time (section 9a). 1 to 100. |
+
+Jobs defined at runtime live in the existing jobs plugin (section 17), which gains the settings `database`,
+`definitionFiles`, `definitionDirectory`, `definitionMode` and `httpAllowedHosts` with the same meaning.
+
+## 3. Core prerequisites (each server)
+
+### 3.1 Event envelope (additive)
+
+`CliEvent` gains `id` (UUID v4), `source` (a plugin id; `core` when not given), `correlationId?`, `causationId?`
+and `hops` (integer, default 0). Publishing takes them as options:
+
+- Node: `publish(type, data?, audience?, options?: CliEventPublishOptions)` with
+  `CliEventPublishOptions { id?, source?, correlationId?, causationId?, hops? }`.
+- Python: `publish(type, data=None, audience=None, *, options: CliEventPublishOptions | None = None)`.
+- .NET: the overload `PublishAsync(type, data, audience, CliEventPublishOptions? options, ct)`.
+
+The flat WebSocket message (`{ ...data, type, timestamp }`) does **not** change: envelope fields are not added to
+it, because `data` fields such as `id` would collide. Subscribers in the process see the full envelope.
+
+### 3.2 Event catalog
+
+A plugin declares the events it publishes: `CliEventDeclaration { type, description, group, permission?, schema?,
+sample? }` (`schema`: JSON Schema of `data`; `sample`: an example `data`). Node `MountablePlugin.events`, Python the
+result attribute `events`, .NET `CliBuilder.AddEventsOnce(source, e => e.Add(...))`. The core declares its own.
+Declaring one type from two sources is a mount error naming both. The catalog is the plugin service
+`events.catalog` (`add`, `all`, `find`).
+
+- `GET /api/v1/qcli/events/catalog` (permission `events:read`; `page`, `size`, `q` matching type and description)
+  answers `{ items: [{ type, description, group, source, permission?, schema?, sample? }], total }`, sorted by type.
+- Core command processor `events`: `events catalog [--q] [--page] [--size]`, `events publish <type> [--data <json>]`
+  (permission `events:publish`; the event's source is `core`, audience everyone unless the catalog entry has a
+  `permission`, then that permission).
+- New core permissions, group "Events": `events:read`, `events:publish`.
+- Every existing plugin declares the events of its README table. `reports.schedules.changed` and `session-kicked`
+  stay undeclared (internal).
+
+### 3.3 Commands for plugins
+
+The plugin service `commands.executor`, present before any plugin mounts:
+
+```ts
+interface CliPluginCommandExecutor {
+    execute(rawCommand: string, caller: CliCaller, signal?: AbortSignal): Promise<CliStructuredResponse>;
+    requiredPermissions(rawCommand: string): string[];   // commands:execute + the chain's requiredPermissions
+    text(response: CliStructuredResponse): string;       // the plain text the MCP command tools return
+}
+function missingPermissions(required: string[], granted: string[]): string[];   // the server's matcher: trailing *, aliases
+```
+
+`execute` parses the raw command as the MCP commands provider does, answers exit code 1 with the text
+`permission_denied: <missing permissions, comma separated>` without running anything when the caller lacks a
+permission, and otherwise runs the command with the caller as the ambient caller (Node `runAsCliCaller`, Python
+`executing_as`, .NET the new `CliCallerScope`, an `AsyncLocal` that `GetCliPrincipal()` falls back to when there is
+no `HttpContext`; a request's principal wins over an outer scope). An unknown command answers exit code 1.
+
+### 3.4 Shared actions and guarded HTTP
+
+The SSRF-guarded HTTP client moves from the messaging plugin into each server's abstractions (messaging re-exports
+it). Two actions live in the abstractions and are used by the flow steps and by runtime jobs:
+
+- **Command action** `{ commands: string[], continueOnError?: boolean }` → `{ exitCode, outputs, text }`. Runs the
+  commands in order through `commands.executor` as the caller; stops at the first non-zero exit code unless
+  `continueOnError`; `exitCode` is the first non-zero one (0 when all passed), `outputs` and `text` are those of all
+  commands that ran, texts joined with a newline.
+- **HTTP action** `{ method?, url, headers?, body?, expectStatus?, allowedHosts?, idempotencyKey?, timeoutMs }` →
+  `{ status, headers, body, truncated? }`.
+  - `method` default `GET`. `body`: a string is sent as is; any other value is sent as JSON with
+    `Content-Type: application/json` unless the headers set one.
+  - Only `http:` and `https:`; every resolved address is checked (no loopback, private, link-local addresses);
+    redirects are not followed; `allowedHosts` (when not empty) must match the host. A refusal is the error
+    `http_blocked`.
+  - `idempotencyKey` is sent as the header `Idempotency-Key`.
+  - `expectStatus`: a list of codes or classes (`200`, `"2xx"`), default `["2xx"]`. Another status is the error
+    `http_status` (message `HTTP <status>`); the answer is still in the error's `output`.
+  - Answer `headers` have lower-case names. `body`: parsed JSON when the content type is JSON and it parses, else
+    text. At most 256 KB are read; beyond that `truncated: true` and `body` is the text read so far.
+  - A network failure or timeout is the error `http_error`.
+
+## 4. Flow definition
+
+A flow is a record (`id` UUID, `name`, `title`, `description`, `enabled`, origin fields) with a draft definition and
+published versions. The definition (schema 1):
+
+```json
+{
+  "schema": 1,
+  "nodes": [
+    { "id": "trigger", "type": "trigger.event", "name": "Order created",
+      "config": { "event": "store:order.created", "filter": "data.total > 100" }, "position": { "x": 0, "y": 0 } },
+    { "id": "tell", "type": "action.command", "config": { "command": "echo {{ trigger.data.id }}" },
+      "policy": { "retries": 2, "retryDelay": "30s", "retryStrategy": "exponential", "timeout": "1m", "onError": "fail" } }
+  ],
+  "edges": [ { "id": "e1", "from": "trigger", "to": "tell", "port": "out" } ],
+  "variables": { "region": "eu" },
+  "permissions": ["commands:execute"],
+  "limits": { "maxConcurrentRuns": 10, "overlap": "queue" }
+}
+```
+
+- `name` of a flow: `^[a-z][a-z0-9-]{0,59}$`, unique. Node `id`: `^[a-z][a-z0-9_]{0,39}$`, unique in the flow.
+- **Exactly one trigger node**, and its id is `trigger`. No other node may have that id.
+- `name` on a node is its display name (optional, at most 80 characters). `position` is optional.
+- An edge leaves `from` through `port` and enters `to`. At most one edge per (`from`, `port`). No edge enters the
+  trigger. A port without an edge ends the token there (and the run, section 9).
+- Ports of a node: those of its type (section 7). Every node that is not a trigger, `control.end` or `control.fail`
+  also has the port `error`.
+- `policy` (not on triggers): `retries` 0 to 10 (default 0); `retryDelay` a duration (default `30s`);
+  `retryStrategy` `fixed` | `linear` | `exponential` (default `fixed`); `timeout` a duration (default `5m`, for
+  `action.http` `30s`; `1s` to `1h`); `retryDelay` is `1s` to `1h`; `onError` `fail` | `continue` | `branch` (default: `branch` when an edge
+  leaves the `error` port, else `fail`).
+- Durations: `<number><unit>` with units `ms`, `s`, `m`, `h`, `d` (`90s`, `5m`, `1.5h`).
+- `variables`: a JSON object, the initial `vars`. `permissions`: permission names from the catalog (section 10).
+- `limits.maxConcurrentRuns` 1 to 100 (default 10); `limits.overlap` `queue` (default) | `skip`;
+  `limits.maxQueued` 1 to 100,000 (default 1000; section 9a).
+- Size limits: 200 nodes, 400 edges, 256 KB as JSON.
+
+**Canonical form.** The server stores definitions in canonical form and canonicalizes on every save: the trigger
+node first, the other nodes in the order given; edges ordered by the position of their `from` node, then by the
+order of that node's ports (`out`, `true`, `false`, the `case:` ports in the order of `cases`, `default`, `error`),
+with ids `e1`, `e2`, … in that order; defaults are not written (`policy` members equal to their default, an empty
+`policy`, `variables` `{}`, `limits` equal to the defaults, `permissions` `[]` stay out; a node's `name` and
+`position` are left out when absent, while `config` and `edges` are always there, `{}` and `[]` when empty; a config's own values are kept as written,
+defaults included). Definitions are compared
+structurally: the order of an object's keys is not part of the contract.
+
+### Validation
+
+`validateDefinition` answers issues `{ nodeId?, edgeId?, field?, code, message, severity }`. Issues are compared as
+a set (their order is not part of the contract). A definition is valid when it has no issue of severity `error`.
+
+- `field` is the config key at fault (a dotted path below the top level: `values.text`, `headers.Accept`), or
+  `policy.retries`, `policy.retryDelay`, `policy.retryStrategy`, `policy.timeout`, `policy.onError` for the
+  policy. Issues about the flow itself have no `nodeId` and the field `permissions`, `variables`,
+  `limits.maxConcurrentRuns`, `limits.overlap` or `limits.maxQueued`.
+- "Trigger" in the rules means a node whose type's group is `trigger`. No edge enters such a node. Reachability
+  starts at the first trigger in node order; other triggers are reported as `many_triggers` and never as
+  `unreachable`.
+- When two nodes share an id, the second is reported (`duplicate_id`) and every other check uses the first.
+- A node gets at most one `missing_permission` issue, whose message names every permission it lacks.
+- `control.wait` with neither `duration` nor `until` is `missing_field` on `duration`; with both, `invalid_field` on
+  `until`. An unclosed `{{` is `invalid_expression`.
+- Cycles: a node with an edge to itself is a cycle; edges from `error` ports count; an edge to or from an unknown
+  node is ignored.
+- A definition over a size limit gets `too_large` and nothing else (the other checks do not run).
+
+| Code | Severity | When |
+|---|---|---|
+| `no_trigger` | error | no node whose type's group is `trigger` |
+| `many_triggers` | error | more than one (reported on each extra one) |
+| `invalid_id` | error | a node id not matching the pattern, or a trigger whose id is not `trigger`, or another node named `trigger` |
+| `duplicate_id` | error | a node or edge id used twice (on the second) |
+| `unknown_type` | error | a node type the registry does not have, or one that is not `available` |
+| `unknown_node` | error | an edge whose `from` or `to` is not a node (`edgeId`) |
+| `unknown_port` | error | an edge leaving a port its node does not have, a second edge from one port, or an edge into the trigger (`edgeId`) |
+| `missing_field` | error | a required config field absent, null or an empty string (`field`) |
+| `invalid_field` | error | a config or policy value of the wrong type, outside its enum or range, a bad duration, cron or time zone (`field`) |
+| `invalid_expression` | error | a `format: expression` field or a `{{ }}` in any string that does not parse (`field`; the message carries the position) |
+| `no_error_branch` | error | `policy.onError: branch` without an edge from the `error` port |
+| `cycle_without_wait` | error | a cycle of edges that passes through no `control.wait` node (on the first node of the cycle in node order) |
+| `unknown_permission` | error | a `permissions` entry the permission catalog does not have |
+| `missing_permission` | error | a node whose type has `requiredPermissions` not covered by `permissions` (`field: permissions`); for `action.command` with a command that has no `{{ }}`, also the command's own permissions |
+| `too_large` | error | over a size limit |
+| `unreachable` | warning | a node no path from the trigger reaches |
+
+## 5. Expressions
+
+One language on the three servers, hand-written (recursive descent; no `eval`, no library), pinned by
+`2026-12-24-flows-expression-vectors.json`. Evaluating never fails: only parsing does.
+
+**Values:** null, boolean, number (IEEE 754 double), string, array, object.
+
+**Grammar** (precedence from lowest to highest):
+
+```
+expr     := or ( '?' expr ':' expr )?
+or       := and ( '||' and )*
+and      := equal ( '&&' equal )*
+equal    := compare ( ( '==' | '!=' ) compare )*
+compare  := add ( ( '<' | '<=' | '>' | '>=' ) add )*
+add      := mul ( ( '+' | '-' ) mul )*
+mul      := unary ( ( '*' | '/' | '%' ) unary )*
+unary    := ( '!' | '-' ) unary | postfix
+postfix  := primary ( '.' NAME | '[' expr ']' )*
+primary  := NUMBER | STRING | 'true' | 'false' | 'null' | NAME '(' ( expr ( ',' expr )* )? ')' | NAME
+          | '(' expr ')' | '[' ( expr ( ',' expr )* )? ']'
+NAME     := [A-Za-z_][A-Za-z0-9_]*
+NUMBER   := digits ( '.' digits )? ( [eE] [+-]? digits )?
+STRING   := '…' or "…" with the escapes \\ \' \" \n \r \t \uXXXX
+```
+
+Whitespace (space, tab, carriage return, newline) between tokens is ignored. Tokens are read greedily (`3x` is the
+number `3` then the name `x`, a syntax error at `x`; `1.` is an error after the dot). A number literal that is not
+finite (`1e999`), an unknown escape (`\q`) or a short `\u` in a string are `expression_syntax` at the start of
+that token.
+
+**Semantics:**
+
+- A `NAME` that is not a function call reads that key of the context; a missing key is null. `.name` and `[key]`
+  read a member: of an object by string key (a key that is not a string is null), of an array by integer index (a
+  number with a fraction, a negative or out-of-range index, or a key that is not a number, is null: `arr.length` is
+  null), of a string nothing (null); a member of null or of any other value is null. Only the data's own keys
+  exist: `__proto__`, `constructor`, `toString` and the like are missing keys unless the data has them.
+- **Truthiness:** false, null, 0, NaN and the empty string are false; everything else is true (empty arrays and
+  objects are true).
+- `!x` is the negated truthiness. Unary `-x` is the negated number, null when `x` is not a number.
+- `a || b`: `a` when it is truthy, else `b`. `a && b`: `a` when it is falsy, else `b`. Both short-circuit and
+  answer the operand itself, as in JavaScript. `c ? a : b` picks by the truthiness of `c`.
+- `==`, `!=`: no conversion. Values of different types are different; numbers compare by value; arrays and objects
+  compare deeply (objects regardless of key order).
+- `<`, `<=`, `>`, `>=`: two numbers compare by value; two strings compare by UTF-16 code units; any other pair
+  answers false.
+- `-`, `*`, `/`, `%` on two numbers; anything else is null. `/` and `%` by zero are null. `%` is the remainder with
+  the sign of the dividend (JavaScript's). A result that is NaN or infinite is null.
+- `+`: two numbers add; when either side is a string, both are turned into strings (below) and joined; anything
+  else is null.
+- **To string:** null → the empty string; booleans → `true` / `false`; numbers as JavaScript's `String(number)`
+  (`1`, `0.1`, `1e+21`, `-0` → `0`); arrays and objects → compact JSON: no spaces, keys in their stored order,
+  numbers as above, and in strings only `"`, `\` and the characters below U+0020 escaped (`\b`, `\f`, `\n`, `\r`,
+  `\t`, the others as `\u00xx` in lower-case hexadecimal); every other character, non-ASCII and `<`, `>`, `&`, `'`,
+  `/` included, is written as it is (lone surrogates are outside the contract).
+
+**Functions** (a wrong number of arguments or an unknown function is a parse error):
+
+| Function | Answer |
+|---|---|
+| `len(x)` | string: its number of Unicode code points; array: items; object: keys; else null |
+| `contains(a, b)` | string `a`: the string `b` is a substring (the empty string always is); array: some item `== b`; object: has the string key `b`; anything else, a `b` that is not a string for a string or an object included, is false |
+| `startsWith(s, p)`, `endsWith(s, p)` | two strings: the test; else false |
+| `lower(s)`, `upper(s)` | a string: the invariant case mapping; else null. Characters whose mapping changes the length are outside the contract |
+| `trim(s)` | a string without leading and trailing U+0009 to U+000D and U+0020; else null |
+| `number(x)` | a number: itself; a string that, trimmed, matches `-?digits(.digits)?([eE][+-]?digits)?`: its value (null when it is not finite); true → 1, false → 0; else null |
+| `string(x)` | the "to string" conversion |
+| `bool(x)` | the truthiness |
+| `coalesce(a, b, …)` | the first argument that is not null; else null (one argument or more) |
+| `exists(x)` | `x` is not null |
+| `now()` | the engine clock as `YYYY-MM-DDTHH:mm:ss.sssZ` |
+| `json(x)` | compact JSON of `x` (null → `null`) |
+| `parseJson(s)` | the parsed value of a JSON string (RFC 8259, white space around it allowed); null when it is not a string or does not parse |
+
+**Errors:** `expression_syntax` and `expression_limit`, each with `position`: the 1-based index of the first
+character of the offending token (length + 1 at the end of the input). An unknown function or a wrong number of
+arguments points at the function's name; an unterminated string at its opening quote.
+
+**Limits** (`expression_limit`, position 1): an expression over 2000 characters; nesting deeper than 32, where the
+depth grows by one for every open `(` or `[` (grouping, call, array literal, index), every prefix operator in a
+chain (`!!x` is two) and every ternary inside a branch of another (the outermost ternary is not counted, so a
+chain of 33 is depth 32). 32 levels are accepted, 33 are not. The length is checked first; the depth limit is
+raised where it is reached, before any syntax error further on. Parsers
+must not recurse for the left-associative operators, so `1+1+…` up to the length limit is fine.
+
+**Templates.** A string with `{{ expr }}` placeholders. Each is replaced by its value turned into a string. A string
+that is exactly one placeholder (nothing before or after) answers the value itself, keeping its type. `\{{` writes a
+literal `{{`. The end of a placeholder is the first `}}` outside a string literal. An unclosed placeholder is
+`expression_syntax` at its `{{`. A `}}` outside a placeholder is plain text. The limits apply to each placeholder's
+expression; an error inside a placeholder has its position counted in the whole template, and an
+`expression_limit` there points at the placeholder's `{{`.
+
+**Context of a run:**
+
+| Root | Content |
+|---|---|
+| `trigger` | `{ kind: 'manual', input, data: input, by: { userId, userName } }`, `{ kind: 'event', event, data, id, timestamp, source }` or `{ kind: 'schedule', scheduledAt }` |
+| `steps` | `steps.<nodeId>.output` of every node that ran, and `steps.<nodeId>.error` (`{ code, message }`) when it failed |
+| `vars` | the flow's variables and what `control.set` wrote |
+| `run` | `{ id, correlationId, startedAt }` |
+| `flow` | `{ id, name, version }` |
+| `secrets` | section 10; only while a step's config is rendered |
+
+The filter of an event trigger is evaluated on `{ event, data, id, timestamp, source }`.
+
+**Rendering a step's config.** Before a step runs, every string anywhere in its `config` is rendered as a template,
+except a field whose schema says `format: expression`, which is evaluated as one expression. Keys are not rendered.
+After rendering, the config is checked against the step's schema again; a failure is the step error `config_error`.
+
+## 6. Triggers
+
+| Type | Config | Starts a run when |
+|---|---|---|
+| `trigger.manual` | `inputSchema?` (the schema subset of section 7; the input is checked against it, 400 `invalid_input` with `field`) | someone runs the flow (Console, `flows run`, API, MCP, a job of kind flow) |
+| `trigger.event` | `event` (an exact type or `ns:*`), `filter?` (an expression) | a matching event is published and the filter is truthy |
+| `trigger.schedule` | `cron` (5 fields: minute hour day-of-month month day-of-week; `*`, lists, ranges, steps; no `L`, `W`, `#`, `?`, names or seconds), `timeZone?` (IANA, default UTC) | the time comes; `available: false` without the jobs plugin |
+
+- Automatic triggers act only for a flow that is **enabled** and has a published version. **A manual run is always
+  possible** for a flow with a published version (and for the draft, section 11), whatever its trigger type and
+  whether it is enabled; that is how an event or schedule flow is tested.
+- **Event triggers.** The plugin subscribes to `*` once. For each event it starts a run of every enabled flow whose
+  trigger matches. It never triggers on `flow:run-*` events of the same flow, and refuses an event whose `hops` is
+  8 or more (audit entry `flows.trigger.refused`, no run). The run gets the event's `correlationId` (or a new one),
+  `hops` of the event, and `dedupKey` `event:<flowId>:<eventId>`.
+- **Schedule triggers.** One job `flows:<flowId>` on the shared `jobs.scheduler` (group `flows`, overlap skip), as
+  reports does for its schedules; re-synced on `flow:published|enabled|disabled|deleted` and every 5 minutes. The
+  run's `dedupKey` is `schedule:<flowId>:<scheduledAt to the minute>`, so two instances firing create one run.
+- **Limits.** With `overlap: skip`, a start while `maxConcurrentRuns` runs are active is dropped (a manual run
+  answers 409 `flow_busy`). With `queue`, the run is created `queued` and waits for a slot. The count is exact in
+  one process and best effort across instances.
+
+## 7. Steps
+
+A step type is a registry entry:
+
+```ts
+interface FlowStepType {
+    type: string; title: string; group: 'trigger' | 'control' | 'action' | string; icon?: string; description?: string;
+    ports: string[] | ((config) => string[]);
+    configSchema: object; outputSchema?: object; requiredPermissions?: string[];
+    available?: () => boolean;
+    inline?: boolean;            // pure: no side effect, may run again (section 9a)
+    execute?(ctx: FlowStepContext): Promise<FlowStepResult>;
+}
+interface FlowStepContext { config; context; idempotencyKey: string; signal; caller: CliCaller; logger; now(): Date;
+    flow: { id, name, version }; runId: string; nodeId: string; }
+type FlowStepResult = { port: string; output?: unknown; vars?: object }
+                    | { wait: { until: string } }
+                    | { end: 'completed' | 'failed'; output?: unknown; error?: { code: string; message: string } };
+```
+
+A step fails by throwing `FlowStepError { code, message, output? }`; any other exception is `step_error`.
+
+**`configSchema`** is a JSON Schema subset: `type: object` with `properties` whose types are `string`, `number`,
+`integer`, `boolean`, `array` (items `string`), `object` (free JSON); `enum`, `required`, `default`, `title`,
+`description`, `minimum`, `maximum`; and `format` on strings: `template` (the default for strings), `expression`,
+`multiline`, `cron`, `duration`, `command`, `event-type`, `time-zone`, `permission`, `json`. The Console builds the
+settings form from it; the YAML schema (section 8) and validation use it too.
+
+**Built-in types:**
+
+| Type | Ports | Config (required in bold) | Output |
+|---|---|---|---|
+| `control.set` | out | **`values`** (object: name → value, strings are templates) | the rendered values; they are merged into `vars` |
+| `control.if` | true, false | **`condition`** (expression) | `{ result }` (boolean, by truthiness) |
+| `control.switch` | `case:<key>` for each of `cases`, default | **`value`** (expression), **`cases`** (list of strings) | `{ matched }`: the case equal to the value's string form, else `default` |
+| `control.wait` | out | `duration` or `until` (template giving an ISO time); exactly one | `{ resumedAt }` |
+| `action.command` | out | **`command`** (`format: command`, a template) | `{ exitCode, outputs, text }`; a non-zero exit is the error `command_failed`; requires `commands:execute` |
+| `action.http` | out | `method`, **`url`**, `headers` (object), `body`, `expectStatus` (list) | `{ status, headers, body, truncated? }`; requires `http:request` |
+| `action.publishEvent` | out | **`event`** (`format: event-type`), `data` (object) | `{ id }`; requires `events:publish` |
+| `action.notify` | out | `severity` (`info` default, `warning`, `error`), **`title`**, **`message`**, `link`, `requiredPermission` | `{ key }`; a system notification with the key `flows:<flowId>:<nodeId>`, kind `flows.notify` |
+| `control.end` | none | `output` | the run completes with this output |
+| `control.fail` | none | **`message`** | the run fails with `{ code: 'failed', message }` |
+
+- `action.command` checks `commands.executor.requiredPermissions(command)` against the flow's permissions before
+  running; a missing one is the error `permission_denied` and the command does not run.
+- `action.http` uses the HTTP action with the plugin's `httpAllowedHosts`, the step's `idempotencyKey` and the
+  policy's timeout.
+- `action.publishEvent` publishes with source `flows`, `correlationId` the run's, `causationId` the trigger
+  event's id (when there is one) and `hops` the run's hops + 1. The audience is the catalog entry's `permission`
+  when the type is declared, else everyone.
+- `control.wait` with a time in the past resumes at once. A wait is at most 30 days. `resumedAt` is the engine
+  clock at the moment the run resumes (`YYYY-MM-DDTHH:mm:ss.sssZ`), not the time asked for.
+
+**Step error codes:** `command_failed`, `permission_denied`, `http_blocked`, `http_status`, `http_error`,
+`step_timeout`, `step_unavailable`, `config_error`, `step_error`.
+
+### Plugin steps
+
+The step contract is in each server's abstractions, so a plugin does not depend on the flows package. A plugin
+shares its steps as the plugin service `flows.steps:<pluginId>` (a list, or a function returning one); .NET
+`services.AddFlowStep<T>()`. Flows collects them when it mounts and again on `server:plugins-changed`.
+
+- The host adds its own steps in code: Node `addStep(step)`, Python `add_step`, .NET `AddFlowStep<T>()`, with any
+  prefix that is not reserved and is not an installed plugin's id (the demos use `demo.`).
+- Type names are `<pluginId>.<name>` with `<name>` matching `^[a-z][a-zA-Z0-9_]{0,39}$`. The prefixes `trigger.`,
+  `control.` and `action.` are reserved. A wrong name is a mount error naming the plugin.
+- A step whose plugin is gone is listed with `available: false`; publishing a flow that uses it answers
+  `unknown_type`; a run in flight fails that step with `step_unavailable`.
+- `messaging.send` (messaging plugin): config `channel`, `to`, `subject`, `body`, `template`, `data`; output
+  `{ messageId }`; requires `messaging:send`. `jobs.trigger` (jobs plugin): config `job` (id or name); output
+  `{ runId }`; requires `jobs:manage`.
+
+`GET /flows/steps` answers the catalog: `[{ type, title, group, icon?, description?, ports, configSchema,
+outputSchema?, requiredPermissions, available, plugin }]` (`ports` of the default config; `control.switch` answers
+`["default"]` and the Console adds the case ports itself).
+
+## 8. Flows as YAML
+
+Flows are stored as JSON; **YAML is how they are written by hand, shown as code and travel**. The server owns the
+format (reader, writer, schema), as RateBell does for its bots.
+
+```yaml
+name: big-orders
+title: Tell sales about big orders
+enabled: true
+permissions: [messaging:send]
+variables:
+  region: eu
+trigger:
+  type: event
+  event: store:order.created
+  filter: data.total > 100
+steps:
+  - id: is_vip
+    type: if
+    condition: trigger.data.total > 1000
+    then: tell_sales
+    else: done
+  - id: tell_sales
+    type: messaging.send
+    with:
+      channel: email
+      to: sales@example.com
+      subject: Big order {{ trigger.data.id }}
+    retry:
+      times: 2
+      delay: 30s
+      strategy: exponential
+    timeout: 1m
+    on_error: done
+  - id: done
+    type: end
+```
+
+**Document keys** (in this order when written): `name`, `title`, `description`, `enabled`, `permissions`,
+`variables`, `limits` (`max_concurrent_runs`, `overlap`, `max_queued`), `trigger`, `steps`, `layout`. `name` is required
+everywhere except in the Console's code view of one flow, where a missing `name` and `title` keep the flow's.
+`title` defaults to the name. `enabled` is read by file sources and import (default true for files; import keeps a
+new flow disabled until it is published and enabled, unless `enabled: true`).
+
+**`trigger`:** `type` (`manual`, `event`, `schedule`), `name?`, then the trigger's config keys in snake_case
+(`event`, `filter`, `cron`, `time_zone`, `input_schema`), then `next?`. The trigger goes to **the first step in the
+list** unless it says `next: <id>` or `next: end`; the writer writes `next` only then (as for a step).
+
+**A step** (keys in this order when written): `id`, `name?`, `type`, the settings, the wiring, `retry`
+(`times`, `delay`, `strategy`), `timeout`, `on_error`.
+
+- **Type.** Built-in types have short names: `set`, `if`, `switch`, `wait`, `command`, `http`, `publish_event`,
+  `notify`, `end`, `fail`. The full names (`control.if`) are read too; the writer writes the short ones. Plugin
+  steps keep their full name.
+- **Settings.** For a built-in type they are written on the step itself, in snake_case, in the order of the type's
+  schema (`condition`; `value`; `duration`, `until`; `command`; `method`, `url`, `headers`, `body`,
+  `expect_status`; `event`, `data`; `severity`, `title`, `message`, `link`, `required_permission`; `values`;
+  `output`; `message`). A top-level key `a_b` is the config key `aB`; nothing below the top level is renamed. For a
+  plugin step they are under `with`, as the plugin names them, written in the order of its schema, then other keys
+  by UTF-16 code units (a config key the type's schema does not have is `invalid_field` in validation unless the
+  schema says `additionalProperties: true`). `with` is read on built-in steps too.
+- **Wiring.** `next: <id>` or `next: end` for the `out` port; without `next` the step goes to **the following step
+  in the list** (the last one ends the flow). `if`: `then` and `else` (each an id or `end`; a missing one is
+  `end`). `switch`: `cases` is a map `key: id` (it gives both the config's `cases`, in order, and their wiring)
+  and `default`. Every wiring target is a step id or `end` (no edge). `on_error`: an id (the `error` port, `onError: branch`), `continue` or `fail`. `end` and `fail`
+  steps have no wiring. `end` is therefore not a usable step id, and `continue` and `fail` cannot be the target of
+  `on_error`.
+- The writer writes `next` only when the `out` edge does not go to the following step: `next: <id>`, or
+  `next: end` when there is no `out` edge and the step is not the last. For `if` it always writes `then` and
+  `else`.
+- **`layout`:** a map node id → `[x, y]` (`trigger: [0, 0]` on one line, `is_vip: [0, 120]` on the next), in node
+  order; written only for nodes that have a position, and left out when none has.
+- **What the writer leaves out:** `description` when empty; `enabled` when the flow given to the writer has none;
+  `permissions`, `variables` and `limits` when the canonical definition has none; a plugin step's `with` when its
+  config is empty; `retry` when the policy has none of its three members (otherwise only the members present, in
+  the order `times`, `delay`, `strategy`). **What it always writes:** `name`, `title` (even when equal to the
+  name), `trigger`, `steps` (`steps: []` when there is none), `then` and `else` of an `if`, every key of a
+  `switch`'s `cases` and its `default` (`end` where there is no edge).
+
+**Reading.** YAML 1.2, core schema. So that the three servers agree, an implementation takes the node tree from
+its YAML library and resolves plain (unquoted) scalars itself: null is `null`, `Null`, `NULL`, `~` or empty;
+booleans are `true`, `True`, `TRUE`, `false`, `False`, `FALSE`; integers `[-+]?[0-9]+` (decimal: `010` is 10),
+`0o[0-7]+`, `0x[0-9a-fA-F]+`; floats `[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?`; `.inf` and `.nan` in
+their YAML spellings are `invalid_type`; everything else (`yes`, `no`, `on`, `off`, `1_000`, `12:30:45`,
+`2026-12-24`) is a string. Quoted and block scalars are always strings. One flow per document; several
+documents separated by `---`. JSON is read too (it is YAML): the same shape, or the stored form `{ name, title,
+definition }`, whose definition is checked and canonicalized like any other. Refused: anchors, aliases, tags and merge keys (`yaml_unsupported`), duplicate keys
+(`yaml_duplicate_key`), a text over 256 KB (`too_large`). A leading BOM is ignored.
+
+The result is `{ flows: [{ name, title, description?, enabled?, definition, line, issues }], errors }` where an
+error is `{ line, column, code, field?, message }` (both from 1, pointing at the key or value at fault):
+`yaml_syntax`, `yaml_unsupported`, `yaml_duplicate_key`, `unknown_key`, `invalid_type` (a scalar where a map is
+needed and the like), `missing_field` (`name`, `trigger`, `trigger.type`, a step's `id` or `type`), `unknown_node`
+(a `next`, `then`, `else`, `cases`, `default`, `on_error` or `layout` naming no step) and every validation issue of
+section 4 of severity error, placed on the step's `id` line, or on the key named by its `field` when the step has
+it. A document with errors has no entry in `flows`. Warnings stay in the flow's `issues`.
+
+Where an error points (line and column of the first character of):
+
+- **the key:** `unknown_key`, `yaml_duplicate_key` (the second key), a merge key, and every issue that has a `field`
+  whose key is written. The YAML key of a field: a config key's snake_case key (or its key under `with`);
+  `policy.retries` → `times`, `policy.retryDelay` → `delay`, `policy.retryStrategy` → `strategy` (under `retry`);
+  `policy.timeout` → `timeout`; `policy.onError` → `on_error`; `limits.*` → its key under `limits`; `permissions`
+  and `variables` → those keys. `unknown_permission` points at the `permissions` key; `unknown_type` at the step's
+  `type` key.
+- **the value:** `invalid_type`, `invalid_id` (the `id` value; `end` and `trigger` as a step id are `invalid_id`),
+  `duplicate_id` (the second `id` value), and `unknown_node` (the name in `next`, `then`, `else`, a `cases` value,
+  `default`, `on_error`; for `layout` the key naming no node).
+- **the token:** an anchor, an alias or a tag (`yaml_unsupported`), each reported on its own.
+- **the step's `id` key** (where the step's map starts): an issue of a step without a `field`, or whose field's key
+  is not written (a missing setting).
+- **the start of a map that lacks a required key:** `missing_field` for `name` and `trigger` (the document's first
+  key), `trigger.type` (the first key under `trigger`), a step's `id` or `type` (the step's first key).
+- **line 1, column 1:** `too_large`, and flow-level issues whose key is not written.
+- `yaml_syntax`: the position the YAML library gives; implementations differ here, so only the code is part of the
+  contract.
+- Lines count from the start of the whole text, whichever document the fault is in; comments and blank lines
+  count. A field under `with` points at its key under `with`.
+
+One fault gives one error. A document whose structure is wrong (any `yaml_*` error, `unknown_key`, `invalid_type`,
+a structural `missing_field`, `unknown_node`, `invalid_id`) is not validated further; section 4's validation runs
+only on a document that reads cleanly. A setting on a step whose type does not have it is `unknown_key`, for a
+built-in type and, outside `with`, for a plugin type.
+
+**Writing** is the server's own writer (not a library's), so the three servers produce the same bytes:
+
+1. Two spaces per level. A block sequence under a key is indented by two (`steps:` then `  - id:`). No blank
+   lines, no comments. The text ends with one newline. Documents are separated by a line `---`.
+2. Maps are written in block style, in the key orders given above; a free map (`variables`, `headers`, `data`,
+   `values`, `with` values, …) in its stored order. An empty map is `{}`.
+3. A list whose items are all scalars is written in flow style on one line (`[a, b]`); an empty list is `[]`; a
+   list with a map or a list in it is written in block style (`- ` items), a nested scalar list inside it in flow
+   style. `layout` entries are therefore `[x, y]`.
+4. null is `null`, booleans `true` / `false`, numbers as JavaScript's `String(number)`.
+5. A string is written plain when that reads back as the same string, else in double quotes with the escapes
+   `\\`, `\"`, `\n`, `\r`, `\t` and `\uXXXX` for other control characters. It needs quotes when it: is empty;
+   starts or ends with a space; starts with one of ``- ? : , [ ] { } # & * ! | > ' " % @ ` `` ; contains `: ` or
+   ` #`; ends with `:`; contains a control character (below U+0020, U+007F to U+009F, U+2028, U+2029, U+FEFF);
+   equals, in any letter case, `null`, `~`, `true`, `false`, `yes`, `no`, `on`, `off`; or would be read as a
+   number by the reading rule (also with `0X`, `0O`, and `.inf` / `.nan` in any case and sign). Inside a flow list
+   it also needs quotes when it contains `,`, `[`, `]`, `{` or `}`. `\uXXXX` uses lower-case hexadecimal. Map
+   keys are written by the same rule.
+6. A string with a newline is written as a literal block (`|-`, or `|` when it ends with exactly one newline)
+   indented two spaces below its key, when no line starts with a space or ends with white space and it has no
+   control character other than the newlines; otherwise in double quotes. A literal block is used only for the
+   value of a map key: not for a list item, and not for a string that starts with a newline or ends with two or
+   more.
+
+For every definition in canonical form, `read(write(flow))` gives the same definition, and for every text the
+writer produced, `write(read(text))` gives the same text.
+
+**Libraries** (for the node tree with positions only; resolving scalars and writing are the server's own code):
+Node `yaml` (its Document API with a line counter); Python `PyYAML` (`compose` for the tree, the event stream for
+anchors, aliases and explicit tags); .NET `YamlDotNet` (`YamlStream` representation model), as RateBell uses.
+
+**Schema.** `GET /flows/schema` answers a JSON Schema (draft 2020-12) of one document, built from the step registry
+at that moment: `steps.items` is a `oneOf` with one entry per available step type (`type` as a `const`, the
+settings as properties with their titles and descriptions, `with` for plugin steps). The Console uses it for
+completion; it is regenerated when plugins change.
+
+## 9. Runs and the engine
+
+**Run:** `id` (UUID), `flowId`, `flowName`, `flowVersion` (0 for a run of the draft), `status`, `trigger`, `input`,
+`state`, `output?`, `error?` (`{ code, message, nodeId? }`), `correlationId`, `hops`, `dedupKey?` (unique),
+`cancelRequested`, `startedBy?` (`{ userId, userName }`), `createdAt`, `startedAt?`, `completedAt?`, `wakeAt?`,
+`claimToken?`, `leaseUntil?`.
+
+**Run status:** `queued` → `running` ⇄ `waiting` → `completed` | `failed` | `cancelled` | `timed_out`.
+
+**State:** `{ tokens: [{ id, nodeId, visit, attempt }], vars, steps: { <nodeId>: { output?, error? } }, visits:
+{ <nodeId>: n }, stepCount }`. R1 has one token.
+
+**Step row** (one per visit of a node; retries update it): `runId`, `seq`, `nodeId`, `type`, `status`
+(`running` | `waiting` | `completed` | `failed` | `skipped`), `visit`, `attempt`, `port?`, `input` (the rendered
+config), `output?`, `error?`, `startedAt`, `completedAt?`. `input` and `output` over 256 KB as JSON are replaced by
+`{ truncated: true, preview: <the first 4 KB of the JSON text> }` in the row (the full output still feeds the
+state, up to 1 MB; beyond that the step fails with `step_error`).
+
+**The worker**, every `workerIntervalMs`:
+
+1. Claims up to 10 runs that are `queued` (and have a concurrency slot), `waiting` with `wakeAt <= now`, or
+   `running` with `leaseUntil < now` (a crashed instance), by one atomic update per run setting `claimToken` and
+   `leaseUntil = now + 60 s`. The lease is renewed every 20 s while a step runs.
+2. For each claimed run, advances its token until the run waits or ends:
+   - Entering a node: `visit = visits[nodeId] + 1`, `stepCount + 1`; over 1000 steps the run fails with
+     `step_limit`. The config is rendered and checked against the type's schema with the rules of validation
+     (`missing_field`, `invalid_field`: a required field that rendered to null or an empty string is missing). A
+     config that fails is not run and not retried: the row is written `failed` with the error `config_error`, and
+     `onError` decides as for any failure. Otherwise the step row is written `running` and the state is saved.
+     The trigger node has no step row (its payload is on the run); the first row is the node after it.
+   - The step runs with `idempotencyKey = <runId>:<nodeId>:<visit>` (the same on every retry and after a crash)
+     and the policy's timeout (over it: `step_timeout`). (Which of these writes are grouped into one transaction
+     is section 9a; the rows and their order are the same either way.)
+   - Success: the row is `completed` with `port` and `output`; `steps[nodeId].output` and `vars` are updated; the
+     token moves along the edge of that port, or ends when there is none.
+   - A wait: the row is `waiting`, the run `waiting` with `wakeAt`; when resumed, the row completes with
+     `{ resumedAt }` and the token leaves through `out`.
+   - Failure (`step_timeout` included; `config_error`, `permission_denied` and `step_unavailable` are never
+     retried): when `attempt <= retries`, the row and the run are `waiting` with `wakeAt = now + delay`
+     (`fixed`: d; `linear`: d × attempt; `exponential`: d × 2^(attempt − 1); at most 1 h) and `attempt + 1`.
+     Otherwise the row is `failed`, `steps[nodeId].error` is set, and `onError` decides: `fail` ends the run
+     `failed` with the step's error and `nodeId`; `continue` moves the token through `out`; `branch` through
+     `error`.
+   - Each of these is saved with the claim token as a condition; a lost claim stops this instance's work on the
+     run without writing.
+3. A token with nowhere to go, or a `control.end`, completes the run (`output` of `control.end`, else null).
+   `control.fail` fails it. Their rows: `control.end` is `completed` without a `port`; `control.fail` is `failed`
+   with the error `{ code: 'failed', message }` and no `port`, and the run's error is the same with its `nodeId`.
+   Both rows have `attempt` 1.
+4. Before each step: `cancelRequested` ends the run `cancelled` (the row that would have run is not written); a run
+   older than `maxRunSeconds` since `startedAt` ends `timed_out` (error `run_timeout`).
+
+At-least-once: a step that ran but whose result was not saved runs again after the lease expires, with the same
+idempotency key. Shutdown drains: running steps get the abort signal, claims are released.
+
+**Run identity** (section 10). **Version pinning:** a run executes the definition of its `flowVersion` (a draft run
+keeps a copy of the draft in the run row); publishing never changes a run in flight.
+
+**Retry of a failed run** (`POST /runs/{id}/retry`, statuses `failed` and `timed_out`): the same run goes back to
+`queued`, its token on the failed node with `attempt` 1 and a new visit; earlier step rows stay. `cancelled` and
+`completed` runs answer 400 `not_retryable`.
+
+**Pruning:** once a day (a job `flows:prune-runs` when the jobs plugin is there, else a timer) finished runs older
+than `runRetentionDays` and their steps are deleted. `flows runs prune --older <duration>` does it on demand.
+
+## 9a. Performance (binding on the three servers)
+
+Flows sits on the event bus of every server it is installed on, so its cost when nothing matches must be close to
+nothing, and a busy flow must not slow publishers, the database or the Console.
+
+**Events (the hot path).**
+
+- No database call per event. Enabled event triggers are held in memory as an index: exact type → triggers, and
+  namespace (`ns:*`) → triggers, each with its filter parsed once. An event that matches no trigger costs two
+  dictionary lookups.
+- The bus runs handlers in the publisher's call. The flows handler therefore never waits for the store: a match
+  is put on an in-memory queue (at most 10,000 pending starts) and a background writer inserts the runs in batches
+  of up to 100. A full queue drops the start and counts it (below). Publishers are never delayed by flows.
+- The index is rebuilt at once on a local change and checked every 15 s against a change stamp (one query: the
+  count and the latest `UpdatedAt` of `QcliFlows`), so another instance's publish is picked up without events
+  crossing processes.
+- A flow is protected from an event storm by `limits.maxQueued` (1 to 100,000, default 1000): a start while that
+  many runs of the flow are queued is dropped. Dropped starts (queue full, `maxQueued`, `overlap: skip`) are
+  counted per flow and shown as one attention item ("big-orders dropped 1,240 starts in the last hour"), never one
+  log line or audit entry each.
+
+**Runs.**
+
+- **Pure steps cost no round trip.** `control.set`, `control.if`, `control.switch`, `control.end` and
+  `control.fail` have no side effect (`inline: true` on the step type; a plugin step may declare it too). The
+  engine runs them in memory and writes their rows together with the next checkpoint. A checkpoint is one
+  transaction and happens before a step with side effects starts (its `running` row, the rows of the pure steps
+  before it, the state), when it finishes, when the run waits and when it ends. A run of trigger → if → set →
+  command → end is three transactions. Re-running pure steps after a crash is harmless.
+- **No waiting for the poll.** When this instance creates a run, finishes a step or reaches a wait that is due
+  within the interval, it wakes its worker directly; the poll every `workerIntervalMs` exists for timers and for
+  runs other instances left. The poll is one indexed query (`Status`, `WakeAt`) and takes its claims in one
+  statement where the dialect allows it.
+- **Bounded parallelism.** An instance advances at most `maxParallelRuns` runs at a time (setting, default 10, 1 to
+  100) and claims only as many as it has free slots. A waiting run holds no slot, no thread and no timer: it is a
+  row with a due time. The count of active runs per flow comes from one grouped query per tick, not one per run.
+- **Compiled once.** A published version never changes, so its parsed graph (adjacency by port, parsed
+  expressions and templates, resolved step types) is cached by flow and version (the 200 most recently used).
+  Expression texts are parsed once (cache of 1000).
+- **Bounded size.** A step's output feeds the state up to 1 MB; the whole state is at most 4 MB (beyond it the run
+  fails with `state_too_large`); rows keep at most 256 KB per input and output. The memory store keeps the 1,000
+  newest finished runs.
+
+**Reads.**
+
+- Lists never load documents: `GET /flows` reads no `DraftJson` (the last run and `hasDraftChanges` are columns
+  kept up to date on write), `GET /runs` reads no state, trigger, input or output. Step rows are paged.
+- `GET /steps` and `GET /schema` are computed once per registry change and sent with an `ETag`; the Console keeps
+  them for the session and drops them on `server:plugins-changed`.
+- Pruning deletes in batches of 500 runs, so it never holds a long lock.
+
+**Sources.** File changes are debounced (500 ms) and a file whose hash did not change is not parsed again. The
+5-minute schedule re-sync compares stamps and touches only the jobs that changed.
+
+**Console.** Lists are paged by the server. The run detail refreshes at most once a second however many events
+arrive. The YAML check is debounced (400 ms) and a newer request cancels the older one. The canvas library and the
+code editor are loaded only when the builder opens (they are inside the module, which the Console itself loads on
+the first visit). The builder stays usable at the limit of 200 nodes.
+
+**Tests that hold this** (deterministic, counted on a store that records its calls, not timed): `an event that
+matches no flow makes no store call`; `1,000 matching events make at most 10 insert batches and never delay
+publish`; `a run of trigger, if, set, command, end makes three transactions`; `a claim tick with nothing due makes
+one query`; `listing flows and runs reads no document column` (SQL store, by the statements it sends); `a compiled
+version is parsed once for 100 runs`; `a full start queue drops and counts, and raises one attention item`. One
+timed smoke test per server, outside the default run: 10,000 unmatched events with 200 enabled event flows, and
+1,000 runs of a five-step flow on SQLite, printing events per second and runs per second into the PR description.
+
+## 10. Permissions, run identity, secrets, audit, events
+
+**Permissions** (catalog group "Flows"): `flows:read`, `flows:edit` (create, edit drafts, delete, import, restore),
+`flows:publish` (publish, enable, disable), `flows:run` (run, cancel, retry), `flows:admin` (definition sources,
+pruning). Route permissions: `/api/v1/qcli/flows` read `flows:read`, the finer ones are checked by the service.
+
+**Run identity.** A run executes as the caller `{ userId: 'flow:<name>', userName: 'flow:<name>', permissions:
+definition.permissions }`. Publishing checks that the publisher holds every permission in `definition.permissions`
+(403 `permission_escalation`, the message names them); a file or code flow is trusted as the host's own
+configuration and is not checked. Steps check their `requiredPermissions` and, for commands, the command's
+permissions against that list at run time.
+
+**Secrets.** The root `secrets` reads named secrets while a step's config is rendered: from the host option
+`secrets` (a map or a function `name => value`), from environment variables `QCLI_FLOW_SECRET_<NAME>`, and from
+the plugin service `flows.secrets` when another plugin provides one (the future secrets plugin). A missing secret
+is null. Every secret value of 4 characters or more that was read during a run is replaced by `***` in step rows,
+run errors and logs. Secrets are never part of `steps`, `vars` or a definition.
+
+**Audit** (`context.audit`): `flows.create`, `flows.update`, `flows.delete`, `flows.publish`, `flows.enable`,
+`flows.disable`, `flows.import`, `flows.restore`, `flows.run` (manual runs only), `flows.run.cancel`,
+`flows.run.retry`, `flows.trigger.refused`, `flows.source.reload`.
+
+**Events** (source `flows`, audience `flows:read`, declared in the catalog):
+
+| Type | Data |
+|---|---|
+| `flow:created`, `flow:updated`, `flow:deleted`, `flow:published`, `flow:enabled`, `flow:disabled` | `{ flowId, name, version? }` |
+| `flow:run-started`, `flow:run-waiting`, `flow:run-completed`, `flow:run-failed`, `flow:run-cancelled` | `{ flowId, name, runId, status, error? }` (`timed_out` is sent as `flow:run-failed`) |
+| `flow:source-error` | `{ source, detail, message }` (audience `flows:admin`) |
+
+## 11. API
+
+Prefix `/api/v1/qcli/flows`. Lists take `page` (from 1) and `size` (1 to 100, default 20) and answer
+`{ items, total }`; a bad value is 400 with `field`. Errors are `{ error, message, field? }`.
+
+| Method and path | Permission | Notes |
+|---|---|---|
+| `GET /` | `flows:read` | `q` (name, title), `enabled`, `origin` (`ui`, `code` or a source id). Item: `id, name, title, description, enabled, publishedVersion, hasDraftChanges, origin, originSource?, originTitle?, originDetail?, missing?, lastRun?: { id, status, startedAt }, updatedAt` |
+| `POST /` | `flows:edit` | `{ name, title?, description?, definition? }`; without a definition, a manual trigger alone. 409 `name_taken` |
+| `GET /{id}` | `flows:read` | by id or name: the item, the draft `definition`, `draftRevision`, `issues` of the draft |
+| `PUT /{id}` | `flows:edit` | `{ title?, description?, definition?, expectedRevision }`; 409 `conflict` (answers the current `draftRevision`); 409 `code_flow` |
+| `DELETE /{id}` | `flows:edit` | 409 `has_active_runs` unless `?force=true` (cancels them); 409 `code_flow` |
+| `POST /{id}/duplicate` | `flows:edit` | `{ name, title? }` → a new UI flow with the same draft |
+| `POST /{id}/validate` | `flows:read` | `{ definition? }` (the draft when absent) → `{ valid, issues }` |
+| `POST /{id}/publish` | `flows:publish` | `{ note? }` → `{ version }`; 400 `invalid_definition` with `issues`; 403 `permission_escalation`; 409 `code_flow`; publishing an unchanged draft answers 400 `nothing_to_publish` |
+| `POST /{id}/enable`, `POST /{id}/disable` | `flows:publish` | 400 `not_published`; 409 `code_flow` when a file sets `enabled` |
+| `GET /{id}/versions` | `flows:read` | paged, newest first: `version, note, publishedAt, publishedBy` |
+| `GET /{id}/versions/{n}` | `flows:read` | with `definition` |
+| `POST /{id}/versions/{n}/restore` | `flows:edit` | copies that version into the draft (a new revision) |
+| `POST /{id}/run` | `flows:run` | `{ input?, version?: number \| 'draft' }` (default: the published version; `'draft'` also needs `flows:edit`) → `{ runId }`; 400 `not_published`, `invalid_input`; 409 `flow_busy` |
+| `GET /runs` | `flows:read` | `flow` (id or name), `status`, `from`, `to` (ISO, on `createdAt`); newest first |
+| `GET /runs/{id}` | `flows:read` | the run and the `definition` it runs |
+| `GET /runs/{id}/steps` | `flows:read` | paged, by `seq` |
+| `POST /runs/{id}/cancel` | `flows:run` | 400 `not_cancellable` for a finished run |
+| `POST /runs/{id}/retry` | `flows:run` | 400 `not_retryable` |
+| `GET /steps` | `flows:read` | section 7 |
+| `GET /schema` | `flows:read` | section 8 |
+| `POST /yaml/check` | `flows:read` | `{ yaml }` → the reader's result; never writes |
+| `POST /yaml` | `flows:read` | `{ name?, title?, description?, enabled?, definition }` or `{ ids: [...] }` → `{ yaml }` |
+| `POST /import` | `flows:edit` | `{ yaml, overwrite? }` → `{ flows: [{ id, name, created }] }`. All or none: any reader error is 400 `invalid_yaml` with `errors`; an existing name is 409 `name_taken` naming it, unless `overwrite` (its draft is replaced); a code flow is never overwritten (409 `code_flow`) |
+| `GET /sources` | `flows:admin` | `[{ id, title, kind, mode, flows, lastLoadedAt, error? }]` |
+| `POST /sources/{id}/reload` | `flows:admin` | reloads one source now |
+
+`draftRevision` starts at 1 and grows with every save. `hasDraftChanges` is true when the canonical draft differs
+from the published definition (or nothing is published).
+
+## 12. Definition sources (flows from files and from code)
+
+After report definition sources (`2026-12-20-report-definition-sources-design.md`): its sections 4 (modes), 5
+(errors) and 9 (binding decisions) hold for flows with "report" read as "flow" and "id" as "name", unless this
+section says otherwise. The source machinery (interface, loading, diffing, watching, error handling) is shared
+code in each server's abstractions, used by reports' successor work, flows and jobs; the reports plugin is not
+changed in this work.
+
+```ts
+interface IFlowDefinitionSource {
+    id: string; title?: string; mode?: 'code' | 'seed';
+    load(ctx: { signal?; logger }): Promise<Array<{ text?: string; definition?: object; detail: string }>>;
+    watch?(onChange: () => void): () => void;
+}
+```
+
+| Source | In code | Settings |
+|---|---|---|
+| `code` | Node `addFlow(yamlOrObject)`, Python `add_flow`, .NET `AddFlow` | |
+| `files` | `addFlowFiles(patterns[], { baseDir?, mode?, id? })` (paths or globs `*`, `**`) | `definitionFiles` |
+| `directory` | `addFlowDirectory(dir, { recursive?, mode?, id? })` | `definitionDirectory` |
+| `embedded` | Node `addPackageFlows(packageName \| dir)` (its `flows/` folder), Python `add_package_flows("pkg", "flows")`, .NET `AddEmbeddedFlows(Assembly, prefix?)` (resources ending `.flow.yaml`, `.flow.yml`, `.flow.json`) | |
+| host-made | `addDefinitionSource(source)`; another plugin: the service `flows.definitionSources:<id>` | |
+
+- File names: `*.flow.yaml`, `*.flow.yml`, `*.flow.json`; other files are ignored. A file may hold several flows.
+  Settings paths are relative to the server's data directory, code paths to the content root (.NET) or the working
+  directory (Node, Python).
+- A `code` flow has `origin: 'code'`, `originSource` (the source id), `originTitle`, `originDetail` (the file,
+  relative to the base directory). It cannot be edited, published, deleted or overwritten by import (409
+  `code_flow`); Duplicate makes an editable copy. Enable and disable from the Console work unless the document has
+  an `enabled` key, which then decides (409 `code_flow`).
+- Each load publishes a new version for a flow whose content changed (the note is `from <detail>`); the content
+  hash is the SHA-256 of the canonical definition's JSON with title, description and enabled. An unchanged flow
+  gets no version. A flow no longer in its source is disabled and marked `missing`; its versions and runs stay; it
+  comes back when the file does.
+- Files are watched with a 500 ms debounce. On a reload error the previous set of that source stays (the last good
+  version keeps running); the error is an attention item (kind `flows.source`), a notification with the key
+  `flows:source:<sourceId>` resolved by the next good load, and the event `flow:source-error`. The message is
+  `Flows: source <id>: <detail>: line <n>, column <m>: <message>`.
+- At startup a source error fails the server start unless the source has `failOnError: false` (the default for
+  sources made from settings, so a store install never fails to start over a file).
+
+## 13. Console
+
+### Kit additions (`@qodalis/console-kit`)
+
+- `SchemaForm` (`kit/src/form/schema`): `<SchemaForm schema value onChange errors? disabled? variables? />` and
+  `validateAgainstSchema(schema, value)` for the schema subset of section 7: text, number, checkbox, select,
+  string list, key-value map, multiline text, JSON text (kit rule `json()`), and the formats `expression` and
+  `template` (a text field with a "variables" menu fed by `variables`), `cron`, `duration`, `command`,
+  `event-type` (a select fed by the event catalog), `time-zone`, `permission` (`PermissionSelectField`). An unknown
+  keyword falls back to JSON text. It works with `useForm`, so Save stays disabled while a value is invalid.
+- `CodeEditor` (`kit/src/components/code`): `<CodeEditor language="yaml" | "json" value onChange readOnly?
+  errors={[{ line, column, message }]} schema? label placeholder? />`: CodeMirror 6, loaded lazily, colours from the
+  kit's tokens, underlines and a gutter mark per error, completion of keys and enum values from a JSON Schema at the
+  cursor's path. Ported from RateBell (`web/src/components/CodeEditor.tsx`, `web/src/lib/bot-schema.ts`) and made
+  generic.
+
+### Flows module (`modules/flows`)
+
+Id `flows`, group `operations`, order 20, icon `workflow`, permission `flows:read`,
+`serverPlugin.api: '/api/v1/qcli/flows/steps'`. Texts in the 11 languages, one message file per language; a test
+keeps keys and placeholders equal. Per-page and per-section error boundaries. Routes under `/x/flows`:
+
+- **List** (`/`): name, title, trigger (an icon and a short text such as "On store:order.created", "Every day
+  09:00"), state (enabled, disabled, draft only, missing), origin badge, last run with its status. Search, the
+  enabled filter, page and size in the URL. Actions by permission: New, Import, Run, Enable or Disable, Duplicate,
+  Export, Delete (confirmed; names the active runs).
+- **Builder** (`/new`, `/<id>/edit`), two views of the same draft, kept in `?view=`:
+  - **Visual** (`@xyflow/react`): the palette built from `GET /steps` and grouped by `group` (unavailable types
+    greyed with the reason); drag or click to add, drag between ports to connect; a node card shows icon, name,
+    type and a one-line summary; a settings panel with the name, the `SchemaForm` of the type, the retry, timeout
+    and error policy, and the node's id (editable until first saved). Expression and template fields offer the
+    variables available at that node: the trigger's output and the outputs of the nodes that can run before it.
+    Undo and redo, delete, tidy up (auto layout), fit to view. Issues from validation are listed and marked on
+    their nodes.
+  - **Code**: the flow as YAML (`POST /yaml`), edited in `CodeEditor`, checked by the server 400 ms after typing
+    stops (`POST /yaml/check`), completion from `GET /schema`. Going back to Visual applies the text; it is refused
+    while the text has errors (the list of problems is shown). A definition without positions is laid out
+    automatically (layered, top to bottom); positions that exist are kept.
+  - Save (disabled while a setting is invalid, naming the node, or while the code has errors) sends
+    `expectedRevision`; a 409 keeps the local draft and offers Reload or Overwrite. Validate. Publish asks for a
+    note and shows `permission_escalation` and `invalid_definition` readably. Run draft. Leaving with unsaved
+    changes asks first.
+  - A code flow opens read-only in both views with "From <source title>: <detail>" and Duplicate.
+- **Detail** (`/<id>`, `?tab=overview|versions|runs`): overview (the published graph read-only, trigger, state,
+  permissions, the latest runs); versions (paged; view a version's graph and code; Restore after a confirmation);
+  runs (paged, filter by status in the URL).
+- **Run dialog**: a form from the manual trigger's `inputSchema` when there is one, else a JSON text (Run is
+  disabled while it is not valid JSON); "Run the draft" only with `flows:edit`.
+- **Run detail** (`?run=<id>`): status, times, trigger, error; the graph with the nodes that ran coloured by status
+  and the path taken; each step's rendered input, output, attempts and error; Cancel and Retry by status and
+  permission; refreshed by `flow:run-*` events.
+- **Import** (`/import`): paste YAML or pick a file; checked live; lists the flows it would create or overwrite;
+  Import is disabled while there are errors. **Export** downloads `<name>.flow.yaml`.
+- **Sources** (a panel for `flows:admin`): the sources with their state, error and Reload.
+- **Overview** additions: a card "Flows" (enabled flows, runs today, failed runs today), attention items for runs
+  failed in the last 24 hours and for source errors, palette entries per flow.
+
+## 14. Terminal
+
+Processor `flows` (every subcommand has `--json`, whose output is the API's answer; destructive ones need `--yes`):
+
+```
+flows list [--q] [--enabled] [--page] [--size]
+flows show <name> [--yaml]
+flows check --definition <yaml>            # the problems, with line and column
+flows validate <name>
+flows import --definition <yaml|json> [--overwrite]
+flows export <name> [--json]               # YAML by default
+flows publish <name> [--note <text>]
+flows enable <name> | flows disable <name>
+flows duplicate <name> --as <new-name>
+flows delete <name> --yes [--force]
+flows run <name> [--input <json>] [--draft] [--wait]     # --wait: the final status; exit code 1 unless completed
+flows runs [--flow <name>] [--status <s>] [--page] [--size]
+flows runs show <id> | flows runs cancel <id> | flows runs retry <id>
+flows runs prune --older <duration> --yes
+flows steps                                 # the step catalog
+flows sources | flows sources reload <id>
+```
+
+(`flows runs show` replaces the issue's `flows run show`, because `flows run <name>` takes a name.)
+
+## 15. MCP tools
+
+Provider in the plugin, same permissions as the API: `flows_list`, `flows_get`, `flows_steps`, `flows_schema`,
+`flows_check_yaml`, `flows_validate`, `flows_save_draft` (a definition or YAML), `flows_import`, `flows_export`,
+`flows_publish`, `flows_set_enabled`, `flows_run`, `flows_runs`, `flows_run_get` (with its steps),
+`flows_run_retry`, `flows_run_cancel`. An agent writes a flow as YAML, checks it with `flows_check_yaml`, and only
+then saves it.
+
+## 16. Storage
+
+Migration source `qcli-flows`, migration `1`. Names through the `Qcli` helper. Dates as ISO text, JSON as text,
+column types per dialect as the messaging store does.
+
+- `QcliFlows`: Id (key), Name (unique), Title, Description, Enabled, DraftJson, DraftRevision, PublishedVersion,
+  DraftChanged, Origin, OriginSource, OriginDetail, ContentHash, Missing, EnabledBySource, LastRunId, LastRunStatus, LastRunAt,
+  CreatedAt, CreatedBy, UpdatedAt, UpdatedBy.
+- `QcliFlowVersions`: FlowId + Version (key), DefinitionJson, Note, PublishedAt, PublishedBy.
+- `QcliFlowRuns`: Id (key), FlowId, FlowName, FlowVersion, Status, TriggerJson, InputJson, StateJson, OutputJson,
+  ErrorJson, DraftDefinitionJson, CorrelationId, Hops, DedupKey (unique, nullable), CancelRequested, StartedBy,
+  CreatedAt, StartedAt, CompletedAt, WakeAt, ClaimToken, LeaseUntil. Indexes: (Status, WakeAt), (FlowId, CreatedAt), (CompletedAt).
+- `QcliFlowRunSteps`: RunId + Seq (key), NodeId, Type, Status, Visit, Attempt, Port, InputJson, OutputJson,
+  ErrorJson, StartedAt, CompletedAt.
+
+The store interface is the plan's Task 4. Both stores pass one test suite; the SQL store also with two store
+instances on one database (one claim wins).
+
+## 17. Jobs defined at runtime (jobs plugin)
+
+Jobs created from the Console, the terminal, the API or files, on the same scheduler, history, retries, events
+and Console page as code jobs. A code job stays as today (only its schedule and options are editable).
+
+**Definition** (stored as JSON; YAML as in section 8, same reader, writer rules and error shape):
+
+```yaml
+name: prune-flow-runs
+title: Prune old flow runs
+description: Keeps a month of flow runs.
+enabled: true
+schedule: "0 3 * * *"
+time_zone: Europe/Bucharest
+permissions: [commands:execute, flows:admin]
+run:
+  type: command
+  commands: ["flows runs prune --older 30d --yes"]
+  continue_on_error: false
+retry:
+  times: 2
+  delay: 1m
+  strategy: exponential
+timeout: 10m
+overlap: skip
+notify_on_failure: true
+group: maintenance
+tags: [flows]
+```
+
+- Keys, in the order written: `name` (`^[a-z][a-z0-9-]{0,59}$`, unique among runtime jobs), `title`, `description`,
+  `enabled` (default true), one of `schedule` (cron as section 6) with `time_zone`, `interval` (a duration, at
+  least `10s`) or `on_event` (a type or `ns:*`) with `filter` (an expression, only when the flows plugin is
+  installed; else 400 `flows_required`), or none (manual only); `permissions`; `run`; `retry`; `timeout` (default
+  `5m`, at most `24h`); `overlap` (`skip` default, `queue`, `cancel`); `notify_on_failure` (default false: a system
+  notification of severity error, key `jobs:failed:<name>`, resolved by the next successful run); `group`; `tags`.
+- **`run.type`:**
+  - `command`: `commands` (a list, at least one), `continue_on_error`. The command action of section 3.4.
+  - `http`: `method`, `url`, `headers`, `body`, `expect_status`. The HTTP action, with the jobs plugin's
+    `httpAllowedHosts`; requires `http:request` in `permissions`.
+  - `flow`: `flow` (a name), `input`, `wait` (default true: the job run ends with the flow run's status, and is
+    cancelled with it; false: it only starts it). Needs the flows plugin (400 `flows_required`) and `flows:run`.
+  - With the flows plugin installed, any available step type of its registry that has ports `out` only
+    (`messaging.send`, …), its settings under `with`, run once through the service `flows` (`runStep(type, config,
+    caller)`).
+- Nothing in a job is a template in R1 (no expressions without flows); parameters come in R2.
+- **Run identity:** the caller `{ userId: 'job:<name>', userName: 'job:<name>', permissions }`. Saving a job whose
+  permissions the editor does not all hold is 403 `permission_escalation`; file jobs are not checked. This replaces
+  the issue's `jobs:identity`. Everything stays under `jobs:manage` (reads `jobs:read`).
+- A runtime job is registered on the scheduler with the id `def:<name>` and carries `origin` (`ui` or `file`),
+  `kind` (`run.type`) and `definitionVersion`; code jobs answer `origin: 'code'`. The run log gets each command's
+  text, or the HTTP status, or the flow run's id and status; a run's properties record `definitionVersion`.
+- **Storage:** `ICliJobDefinitionStore` (definitions with `revision`, versions): a JSON file
+  `<dataDir>/jobs/definitions.json` by default; SQL with the `database` setting (tables `QcliJobDefinitions`,
+  `QcliJobDefinitionVersions`, source `qcli-jobs`; .NET in `jobs-efcore`, as an upgrade of the existing source).
+  Every save is a version. Run history on Node and Python stays in memory, as today.
+- **API** under `/api/v1/qcli/jobs/definitions`: `GET /` (paged, `q`), `POST /`, `GET /{id}` (id or name, with
+  `revision`), `PUT /{id}` (`expectedRevision`, 409 `conflict`), `DELETE /{id}`, `POST /{id}/test` (`{}` → runs now,
+  outside the schedule, and answers the finished run with its log; at most the job's timeout), `GET
+  /{id}/versions`, `POST /{id}/versions/{n}/restore`, `GET /schema`, `POST /yaml/check`, `POST /yaml`, `POST
+  /import`. Errors as section 11, plus `flows_required` and `code_job` (409 on a file job).
+- **Files:** `addJobFiles`, `addJobDirectory` and the settings; names `*.job.yaml`, `*.job.yml`, `*.job.json`; the
+  rules of section 12 (a file job is read-only; a broken file keeps the last good one; a removed file unregisters
+  the job and keeps its history).
+- **Terminal** (the server `jobs` processor): `jobs add --name <n> [--title] (--cron <c> [--time-zone] | --interval
+  <d> | --on-event <t>) (--command <cmd>... | --http-url <u> [--http-method] | --flow <name>) [--permission <p>...]`,
+  `jobs edit <name> …` (the same options), `jobs rm <name> --yes`, `jobs enable|disable <name>`, `jobs show <name>
+  [--yaml]`, `jobs test <name>`, `jobs versions <name>`, `jobs import --definition <yaml>`, `jobs export <name>`.
+  MCP: `jobs_definition_list`, `jobs_definition_get`, `jobs_create`, `jobs_update`, `jobs_delete`, `jobs_test`.
+- **Events:** `job:created`, `job:deleted` (audience `jobs:read`), added to the catalog. Audit: `jobs.create`,
+  `jobs.update`, `jobs.delete`, `jobs.test`.
+- **Console (jobs module):** "New job" and "Edit" (kind, when it runs, the kind's settings through `SchemaForm`
+  from `GET /definitions/schema`, permissions, options), a Code view of the YAML with live checking, "Test run"
+  showing the log and result, a Versions tab with Restore, origin and kind badges; the flow kind lists the server's
+  flows and is hidden without the flows plugin. Save disabled while invalid; a 409 keeps what was typed.
+
+## 18. Examples
+
+The canonical files are in `docs/superpowers/specs/flows-examples/`; the three demos hold byte-equal copies and
+enable the directory sources on them; the docs site reads them at build time. They are also read vectors.
+
+| File | Shows |
+|---|---|
+| `hello.flow.yaml` | a manual trigger with an input schema, `set`, a template, `notify`, `end` with an output |
+| `failed-job-alert.flow.yaml` | the event trigger `job:failed` with a filter, `if`, `notify` with a link |
+| `weather-check.flow.yaml` | a schedule trigger, `http` (Open-Meteo), `switch`, retry, `on_error` |
+| `welcome-user.flow.yaml` | the event `user:created`, `wait`, `command`, `publish_event` |
+| `roll-dice.flow.yaml` | the demo's own step `demo.roll_dice` (output `{ value }`, 1 to 6) and branching on it |
+| a flow added in code in each demo's entry (`hello-from-code`) | flows from code |
+| `prune-flow-runs.job.yaml`, `ping-site.job.yaml`, `daily-hello.job.yaml` | a command job, an HTTP job, a job that starts a flow |
+
+## 19. Documentation
+
+- Docs site (web-cli `apps/docs`): a "Flows" section (overview, quick start, definitions, YAML, files and code,
+  triggers, steps, your own steps, expressions, runs, Console, terminal and MCP, permissions, API, examples) and a
+  "Jobs defined at runtime" page in the jobs section; sidebar labels in the 11 languages.
+- AI guide: `docs/ai/07-flows.md` (stable headings, linked from `llms.md`), the Console pages table in
+  `03-server-plugins.md`; mcp-cli's bundled copy refreshed.
+- Each server's README (plugins, settings, Console pages, events, commands tables; "Flows" and "Jobs defined at
+  runtime" sections), the plugin READMEs, each demo's README, the Console's `docs/extensions.md`, the module
+  READMEs, the kit README (SchemaForm, CodeEditor), the workspace `CLAUDE.md`.
+
+## 20. Build order
+
+1. This contract, the vectors and the examples.
+2. Node (reference): core prerequisites, flows plugin, YAML, sources, runtime jobs, demo. In parallel, the Console
+   against this contract (kit pieces, flows module, jobs module).
+3. Python and .NET in parallel, from the Node code and the vectors.
+4. Documentation.
+5. Release: Console, then the servers (the pin in each `plugins/admin/package.json`, the shared version), mcp-cli.
+
+Every decision the Node implementation has to take beyond this text is added here under "Decisions from the Node
+reference" before Python and .NET start.
+
+## 21. Verification
+
+Shared vectors next to this file, copied into each server's fixtures:
+
+- `2026-12-24-flows-expression-vectors.json`: `{ description, version, cases: [{ name, expression | template,
+  context, result | error: { code, position? } }] }`.
+- `2026-12-24-flows-validation-vectors.json`: `{ …, steps: [extra step types the cases use], permissions: [known
+  names], cases: [{ name, definition, issues: [{ code, nodeId?, edgeId?, field? }] }] }`, compared as a set.
+- `2026-12-24-flows-engine-vectors.json`: `{ …, cases: [{ name, definition, trigger, clock, script, expect }] }`.
+  `script` maps a node id to the list of results its executor gives on successive calls (`{ output }`, `{ error:
+  { code, message } }`, `{ hang: true }` for a timeout); nodes not in the script run their real implementation
+  (control steps always do). The harness advances a fake clock to each `wakeAt`. `expect` is `{ status, error?,
+  output?, vars?, steps: [{ nodeId, status, attempt, port? }] }`.
+- `2026-12-24-flows-yaml-vectors.json`: `{ …, read: [{ name, yaml, flows?: [{ name, title, definition }], errors?:
+  [{ line, column, code }] }], write: [{ name, flow: { name, title, …, definition }, yaml }] }`. Every `write` case
+  is also read back.
+- The files of `flows-examples/` must read without errors on every server.
+
+Each server also tests what the plan's tasks name; the five review focus items of the plan have a named test each.

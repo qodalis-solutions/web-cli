@@ -1,0 +1,11 @@
+# A job that starts a flow: the simplest way to put a flow that is run by hand on a schedule.
+name: daily-hello
+title: Say hello every morning
+schedule: "0 9 * * *"
+permissions: [flows:run]
+run:
+  type: flow
+  flow: hello
+  input:
+    name: the daily job
+group: demo

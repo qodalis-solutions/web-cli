@@ -1,0 +1,888 @@
+{
+  "description": "Shared vectors of the flow engine (contract 2026-12-24-flows-and-events-design.md section 9). Each case runs `definition` (canonical form) from `trigger` with a fake clock starting at `clock`. `script` maps a node id to the results its executor gives on successive calls: { output }, { error: { code, message } } or { hang: true } (never answers: the policy timeout applies); nodes not in `script` run their real implementation (control.* steps always do; action.* steps in these vectors are always scripted). The harness runs the worker, advancing the clock to each wakeAt, until the run is finished or, when `cancelAfterSteps` is given, requests a cancel after that many step rows completed. `expect`: { status, error?: { code, message?, nodeId? }, output?, vars?, steps: [{ nodeId, status, attempt, port? }] } where steps are the step rows in seq order (one row per visit; attempt is the final attempt number of that row; the trigger node has no row; a failed row has no `port`, a control.end row is completed without one) and only the members given are compared. `error.message` is compared only when given.",
+  "version": 1,
+  "cases": [
+    {
+      "name": "linear flow of two scripted actions completes with output null",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a1","type":"action.command","config":{"command":"echo 1"}},
+          {"id":"a2","type":"action.command","config":{"command":"echo 2"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a1"},{"id":"e2","from":"a1","port":"out","to":"a2"}],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {"a1":[{"output":{"exitCode":0,"outputs":[],"text":"ok"}}],"a2":[{"output":{"exitCode":0,"outputs":[],"text":"ok"}}]},
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "steps": [
+          {"nodeId":"a1","status":"completed","attempt":1,"port":"out"},
+          {"nodeId":"a2","status":"completed","attempt":1,"port":"out"}
+        ]
+      }
+    },
+    {
+      "name": "a step reads the output of an earlier step",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a1","type":"action.command","config":{"command":"echo 1"}},
+          {
+            "id": "b",
+            "type": "control.set",
+            "config": {"values":{"t":"{{ steps.a1.output.text }}","code":"{{ steps.a1.output.exitCode }}"}}
+          }
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a1"},{"id":"e2","from":"a1","port":"out","to":"b"}],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {"a1":[{"output":{"exitCode":0,"outputs":[],"text":"hello"}}]},
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "vars": {"t":"hello","code":0},
+        "steps": [
+          {"nodeId":"a1","status":"completed","attempt":1,"port":"out"},
+          {"nodeId":"b","status":"completed","attempt":1,"port":"out"}
+        ]
+      }
+    },
+    {
+      "name": "control.end completes the run with its rendered output template",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {"output":{"greeting":"Hello {{ trigger.input.name }}","n":"{{ trigger.input.n }}","raw":"{{ trigger.input }}"}}
+          }
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"done"}]
+      },
+      "trigger": {"kind":"manual","input":{"name":"Ada","n":3},"data":{"name":"Ada","n":3}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "completed",
+        "output": {"greeting":"Hello Ada","n":3,"raw":{"name":"Ada","n":3}},
+        "steps": [{"nodeId":"done","status":"completed","attempt":1}]
+      }
+    },
+    {
+      "name": "control.set then a later step reads vars",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {
+            "id": "s1",
+            "type": "control.set",
+            "config": {"values":{"a":"{{ vars.base + 5 }}","msg":"x{{ vars.base }}y","tag":"fixed"}}
+          },
+          {"id":"s2","type":"control.set","config":{"values":{"b":"{{ vars.a * 2 }}"}}},
+          {"id":"done","type":"control.end","config":{"output":"{{ vars.b }}"}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"s1"},
+          {"id":"e2","from":"s1","port":"out","to":"s2"},
+          {"id":"e3","from":"s2","port":"out","to":"done"}
+        ],
+        "variables": {"base":10}
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "completed",
+        "output": 30,
+        "vars": {"base":10,"a":15,"msg":"x10y","tag":"fixed","b":30},
+        "steps": [
+          {"nodeId":"s1","status":"completed","attempt":1,"port":"out"},
+          {"nodeId":"s2","status":"completed","attempt":1,"port":"out"},
+          {"nodeId":"done","status":"completed","attempt":1}
+        ]
+      }
+    },
+    {
+      "name": "control.set keeps types for whole-value placeholders and stringifies inside text",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {
+            "id": "s",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "flag": "{{ trigger.input.flag }}",
+                "list": "{{ trigger.input.list }}",
+                "obj": "{{ trigger.input.obj }}",
+                "n": "{{ trigger.input.n }}",
+                "joined": "{{ trigger.input.s }}-{{ trigger.input.n }}",
+                "str": "{{ string(trigger.input.flag) }}",
+                "missing": "{{ trigger.input.nope }}"
+              }
+            }
+          }
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"s"}]
+      },
+      "trigger": {
+        "kind": "manual",
+        "input": {"flag":true,"list":[1,2],"obj":{"k":"v"},"n":1.5,"s":"txt"},
+        "data": {"flag":true,"list":[1,2],"obj":{"k":"v"},"n":1.5,"s":"txt"}
+      },
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "vars": {"flag":true,"list":[1,2],"obj":{"k":"v"},"n":1.5,"joined":"txt-1.5","str":"true","missing":null},
+        "steps": [{"nodeId":"s","status":"completed","attempt":1,"port":"out"}]
+      }
+    },
+    {
+      "name": "control.if takes the true branch (the false branch node has no row)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"check","type":"control.if","config":{"condition":"trigger.input.amount > 100"}},
+          {"id":"big","type":"control.set","config":{"values":{"size":"big"}}},
+          {"id":"small","type":"control.set","config":{"values":{"size":"small"}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"check"},
+          {"id":"e2","from":"check","port":"true","to":"big"},
+          {"id":"e3","from":"check","port":"false","to":"small"}
+        ]
+      },
+      "trigger": {"kind":"manual","input":{"amount":150},"data":{"amount":150}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "vars": {"size":"big"},
+        "steps": [
+          {"nodeId":"check","status":"completed","attempt":1,"port":"true"},
+          {"nodeId":"big","status":"completed","attempt":1,"port":"out"}
+        ]
+      }
+    },
+    {
+      "name": "control.if takes the false branch (the true branch node has no row)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"check","type":"control.if","config":{"condition":"trigger.input.amount > 100"}},
+          {"id":"big","type":"control.set","config":{"values":{"size":"big"}}},
+          {"id":"small","type":"control.set","config":{"values":{"size":"small"}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"check"},
+          {"id":"e2","from":"check","port":"true","to":"big"},
+          {"id":"e3","from":"check","port":"false","to":"small"}
+        ]
+      },
+      "trigger": {"kind":"manual","input":{"amount":50},"data":{"amount":50}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "vars": {"size":"small"},
+        "steps": [
+          {"nodeId":"check","status":"completed","attempt":1,"port":"false"},
+          {"nodeId":"small","status":"completed","attempt":1,"port":"out"}
+        ]
+      }
+    },
+    {
+      "name": "control.switch matches the second case",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"sw","type":"control.switch","config":{"value":"trigger.input.k","cases":["a","b"]}},
+          {"id":"hit","type":"control.set","config":{"values":{"which":"case"}}},
+          {"id":"other","type":"control.set","config":{"values":{"which":"other"}}},
+          {"id":"dflt","type":"control.set","config":{"values":{"which":"default"}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"sw"},
+          {"id":"e2","from":"sw","port":"case:a","to":"hit"},
+          {"id":"e3","from":"sw","port":"case:b","to":"other"},
+          {"id":"e4","from":"sw","port":"default","to":"dflt"}
+        ]
+      },
+      "trigger": {"kind":"manual","input":{"k":"b"},"data":{"k":"b"}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "completed",
+        "vars": {"which":"other"},
+        "steps": [
+          {"nodeId":"sw","status":"completed","attempt":1,"port":"case:b"},
+          {"nodeId":"other","status":"completed","attempt":1,"port":"out"}
+        ]
+      }
+    },
+    {
+      "name": "control.switch falls to default when no case matches",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"sw","type":"control.switch","config":{"value":"trigger.input.k","cases":["a","b"]}},
+          {"id":"hit","type":"control.set","config":{"values":{"which":"case"}}},
+          {"id":"other","type":"control.set","config":{"values":{"which":"other"}}},
+          {"id":"dflt","type":"control.set","config":{"values":{"which":"default"}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"sw"},
+          {"id":"e2","from":"sw","port":"case:a","to":"hit"},
+          {"id":"e3","from":"sw","port":"case:b","to":"other"},
+          {"id":"e4","from":"sw","port":"default","to":"dflt"}
+        ]
+      },
+      "trigger": {"kind":"manual","input":{"k":"zzz"},"data":{"k":"zzz"}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "completed",
+        "vars": {"which":"default"},
+        "steps": [
+          {"nodeId":"sw","status":"completed","attempt":1,"port":"default"},
+          {"nodeId":"dflt","status":"completed","attempt":1,"port":"out"}
+        ]
+      }
+    },
+    {
+      "name": "control.switch compares the string form of the value (number 2 matches case \"2\")",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"sw","type":"control.switch","config":{"value":"trigger.input.k","cases":["1","2"]}},
+          {"id":"hit","type":"control.set","config":{"values":{"which":"case"}}},
+          {"id":"other","type":"control.set","config":{"values":{"which":"other"}}},
+          {"id":"dflt","type":"control.set","config":{"values":{"which":"default"}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"sw"},
+          {"id":"e2","from":"sw","port":"case:1","to":"hit"},
+          {"id":"e3","from":"sw","port":"case:2","to":"other"},
+          {"id":"e4","from":"sw","port":"default","to":"dflt"}
+        ]
+      },
+      "trigger": {"kind":"manual","input":{"k":2},"data":{"k":2}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "completed",
+        "vars": {"which":"other"},
+        "steps": [
+          {"nodeId":"sw","status":"completed","attempt":1,"port":"case:2"},
+          {"nodeId":"other","status":"completed","attempt":1,"port":"out"}
+        ]
+      }
+    },
+    {
+      "name": "a port with no edge ends the run as completed",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"chk","type":"control.if","config":{"condition":"false"}},
+          {"id":"t","type":"control.set","config":{"values":{"x":1}}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"chk"},{"id":"e2","from":"chk","port":"true","to":"t"}]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {"status":"completed","output":null,"steps":[{"nodeId":"chk","status":"completed","attempt":1,"port":"false"}]}
+    },
+    {
+      "name": "control.wait with a duration resumes at clock + duration",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"w","type":"control.wait","config":{"duration":"5m"}},
+          {"id":"done","type":"control.end","config":{"output":"{{ steps.w.output.resumedAt }}"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"w"},{"id":"e2","from":"w","port":"out","to":"done"}]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "completed",
+        "output": "2026-12-24T10:05:00.000Z",
+        "steps": [{"nodeId":"w","status":"completed","attempt":1,"port":"out"},{"nodeId":"done","status":"completed","attempt":1}]
+      }
+    },
+    {
+      "name": "control.wait until a future time resumes at that time",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"w","type":"control.wait","config":{"until":"2026-12-24T12:30:00.000Z"}},
+          {"id":"done","type":"control.end","config":{"output":"{{ steps.w.output.resumedAt }}"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"w"},{"id":"e2","from":"w","port":"out","to":"done"}]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "completed",
+        "output": "2026-12-24T12:30:00.000Z",
+        "steps": [{"nodeId":"w","status":"completed","attempt":1,"port":"out"},{"nodeId":"done","status":"completed","attempt":1}]
+      }
+    },
+    {
+      "name": "control.wait until a time in the past resumes at once and the flow goes on",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"w","type":"control.wait","config":{"until":"2026-12-24T09:00:00.000Z"}},
+          {"id":"s","type":"control.set","config":{"values":{"after":true}}},
+          {"id":"done","type":"control.end","config":{"output":"{{ steps.w.output.resumedAt }}"}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"w"},
+          {"id":"e2","from":"w","port":"out","to":"s"},
+          {"id":"e3","from":"s","port":"out","to":"done"}
+        ]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "completed",
+        "output": "2026-12-24T10:00:00.000Z",
+        "vars": {"after":true},
+        "steps": [
+          {"nodeId":"w","status":"completed","attempt":1,"port":"out"},
+          {"nodeId":"s","status":"completed","attempt":1,"port":"out"},
+          {"nodeId":"done","status":"completed","attempt":1}
+        ]
+      }
+    },
+    {
+      "name": "action fails once then succeeds with retries 2 (one row, attempt 2)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.command","config":{"command":"echo hi"},"policy":{"retries":2}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"}],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {"a":[{"error":{"code":"command_failed","message":"boom"}},{"output":{"exitCode":0,"outputs":[],"text":"ok"}}]},
+      "expect": {"status":"completed","output":null,"steps":[{"nodeId":"a","status":"completed","attempt":2,"port":"out"}]}
+    },
+    {
+      "name": "exponential retry strategy still ends completed",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {
+            "id": "a",
+            "type": "action.command",
+            "config": {"command":"echo hi"},
+            "policy": {"retries":3,"retryDelay":"10s","retryStrategy":"exponential"}
+          }
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"}],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {
+        "a": [
+          {"error":{"code":"command_failed","message":"x"}},
+          {"error":{"code":"command_failed","message":"y"}},
+          {"output":{"exitCode":0,"outputs":[],"text":"ok"}}
+        ]
+      },
+      "expect": {"status":"completed","steps":[{"nodeId":"a","status":"completed","attempt":3,"port":"out"}]}
+    },
+    {
+      "name": "linear retry strategy still ends completed",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {
+            "id": "a",
+            "type": "action.command",
+            "config": {"command":"echo hi"},
+            "policy": {"retries":2,"retryDelay":"10s","retryStrategy":"linear"}
+          }
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"}],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {"a":[{"error":{"code":"command_failed","message":"x"}},{"output":{"exitCode":0,"outputs":[],"text":"ok"}}]},
+      "expect": {"status":"completed","steps":[{"nodeId":"a","status":"completed","attempt":2,"port":"out"}]}
+    },
+    {
+      "name": "retries exhausted with onError fail: run failed, row failed with attempt = retries + 1",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.command","config":{"command":"echo hi"},"policy":{"retries":2}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"}],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {
+        "a": [
+          {"error":{"code":"command_failed","message":"one"}},
+          {"error":{"code":"command_failed","message":"two"}},
+          {"error":{"code":"command_failed","message":"three"}}
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {"code":"command_failed","nodeId":"a"},
+        "steps": [{"nodeId":"a","status":"failed","attempt":3}]
+      }
+    },
+    {
+      "name": "onError continue: the failed row stays failed and the next node runs",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.command","config":{"command":"echo hi"},"policy":{"onError":"continue"}},
+          {"id":"b","type":"control.set","config":{"values":{"code":"{{ steps.a.error.code }}"}}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"},{"id":"e2","from":"a","port":"out","to":"b"}],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {"a":[{"error":{"code":"command_failed","message":"nope"}}]},
+      "expect": {
+        "status": "completed",
+        "vars": {"code":"command_failed"},
+        "steps": [{"nodeId":"a","status":"failed","attempt":1},{"nodeId":"b","status":"completed","attempt":1,"port":"out"}]
+      }
+    },
+    {
+      "name": "onError branch is the default when an error edge exists; the branch reads steps.<id>.error.code (true)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.http","config":{"url":"https://example.com/x"}},
+          {"id":"h","type":"control.if","config":{"condition":"steps.a.error.code == 'http_status'"}},
+          {"id":"ok","type":"control.set","config":{"values":{"path":"ok"}}},
+          {"id":"t1","type":"control.set","config":{"values":{"path":"status"}}},
+          {"id":"t2","type":"control.set","config":{"values":{"path":"other"}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"a"},
+          {"id":"e2","from":"a","port":"out","to":"ok"},
+          {"id":"e3","from":"a","port":"error","to":"h"},
+          {"id":"e4","from":"h","port":"true","to":"t1"},
+          {"id":"e5","from":"h","port":"false","to":"t2"}
+        ],
+        "permissions": ["http:request"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {"a":[{"error":{"code":"http_status","message":"HTTP 500"}}]},
+      "expect": {
+        "status": "completed",
+        "vars": {"path":"status"},
+        "steps": [
+          {"nodeId":"a","status":"failed","attempt":1},
+          {"nodeId":"h","status":"completed","attempt":1,"port":"true"},
+          {"nodeId":"t1","status":"completed","attempt":1,"port":"out"}
+        ]
+      }
+    },
+    {
+      "name": "onError branch: the branch reads steps.<id>.error.code (false)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.http","config":{"url":"https://example.com/x"}},
+          {"id":"h","type":"control.if","config":{"condition":"steps.a.error.code == 'http_status'"}},
+          {"id":"ok","type":"control.set","config":{"values":{"path":"ok"}}},
+          {"id":"t1","type":"control.set","config":{"values":{"path":"status"}}},
+          {"id":"t2","type":"control.set","config":{"values":{"path":"other"}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"a"},
+          {"id":"e2","from":"a","port":"out","to":"ok"},
+          {"id":"e3","from":"a","port":"error","to":"h"},
+          {"id":"e4","from":"h","port":"true","to":"t1"},
+          {"id":"e5","from":"h","port":"false","to":"t2"}
+        ],
+        "permissions": ["http:request"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {"a":[{"error":{"code":"http_error","message":"connection refused"}}]},
+      "expect": {
+        "status": "completed",
+        "vars": {"path":"other"},
+        "steps": [
+          {"nodeId":"a","status":"failed","attempt":1},
+          {"nodeId":"h","status":"completed","attempt":1,"port":"false"},
+          {"nodeId":"t2","status":"completed","attempt":1,"port":"out"}
+        ]
+      }
+    },
+    {
+      "name": "a step that never answers fails with step_timeout",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.command","config":{"command":"echo hi"},"policy":{"timeout":"10s"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"}],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {"a":[{"hang":true}]},
+      "expect": {
+        "status": "failed",
+        "error": {"code":"step_timeout","nodeId":"a"},
+        "steps": [{"nodeId":"a","status":"failed","attempt":1}]
+      }
+    },
+    {
+      "name": "a timed out step is retried like any failure",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.command","config":{"command":"echo hi"},"policy":{"timeout":"10s","retries":1}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"}],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {"a":[{"hang":true},{"output":{"exitCode":0,"outputs":[],"text":"ok"}}]},
+      "expect": {"status":"completed","steps":[{"nodeId":"a","status":"completed","attempt":2,"port":"out"}]}
+    },
+    {
+      "name": "control.fail fails the run with code \"failed\" and its rendered message",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"f","type":"control.fail","config":{"message":"Order {{ trigger.input.id }} rejected"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"f"}]
+      },
+      "trigger": {"kind":"manual","input":{"id":7},"data":{"id":7}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "failed",
+        "error": {"code":"failed","message":"Order 7 rejected","nodeId":"f"},
+        "steps": [{"nodeId":"f","status":"failed","attempt":1}]
+      }
+    },
+    {
+      "name": "cancel requested after one step ends the run cancelled with only the first row",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.command","config":{"command":"echo 1"}},
+          {"id":"b","type":"action.command","config":{"command":"echo 2"}},
+          {"id":"c","type":"action.command","config":{"command":"echo 3"}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"a"},
+          {"id":"e2","from":"a","port":"out","to":"b"},
+          {"id":"e3","from":"b","port":"out","to":"c"}
+        ],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {
+        "a": [{"output":{"exitCode":0,"outputs":[],"text":"ok"}}],
+        "b": [{"output":{"exitCode":0,"outputs":[],"text":"ok"}}],
+        "c": [{"output":{"exitCode":0,"outputs":[],"text":"ok"}}]
+      },
+      "cancelAfterSteps": 1,
+      "expect": {"status":"cancelled","steps":[{"nodeId":"a","status":"completed","attempt":1,"port":"out"}]}
+    },
+    {
+      "name": "event trigger context is readable in an if condition (true)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.event","config":{"event":"store:order.created","filter":"data.total > 100"}},
+          {
+            "id": "chk",
+            "type": "control.if",
+            "config": {"condition":"trigger.kind == 'event' && trigger.data.total > 200 && trigger.event == 'store:order.created'"}
+          },
+          {
+            "id": "yes",
+            "type": "control.set",
+            "config": {"values":{"who":"{{ trigger.data.customer }}","src":"{{ trigger.source }}","ev":"{{ trigger.id }}"}}
+          },
+          {"id":"no","type":"control.set","config":{"values":{"who":"nobody"}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"chk"},
+          {"id":"e2","from":"chk","port":"true","to":"yes"},
+          {"id":"e3","from":"chk","port":"false","to":"no"}
+        ]
+      },
+      "trigger": {
+        "kind": "event",
+        "event": "store:order.created",
+        "data": {"total":250,"customer":"Ada"},
+        "id": "ev-1",
+        "timestamp": "2026-12-24T09:59:00.000Z",
+        "source": "store"
+      },
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "completed",
+        "vars": {"who":"Ada","src":"store","ev":"ev-1"},
+        "steps": [
+          {"nodeId":"chk","status":"completed","attempt":1,"port":"true"},
+          {"nodeId":"yes","status":"completed","attempt":1,"port":"out"}
+        ]
+      }
+    },
+    {
+      "name": "event trigger context is readable in an if condition (false)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.event","config":{"event":"store:order.created","filter":"data.total > 100"}},
+          {
+            "id": "chk",
+            "type": "control.if",
+            "config": {"condition":"trigger.kind == 'event' && trigger.data.total > 200 && trigger.event == 'store:order.created'"}
+          },
+          {
+            "id": "yes",
+            "type": "control.set",
+            "config": {"values":{"who":"{{ trigger.data.customer }}","src":"{{ trigger.source }}","ev":"{{ trigger.id }}"}}
+          },
+          {"id":"no","type":"control.set","config":{"values":{"who":"nobody"}}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"chk"},
+          {"id":"e2","from":"chk","port":"true","to":"yes"},
+          {"id":"e3","from":"chk","port":"false","to":"no"}
+        ]
+      },
+      "trigger": {
+        "kind": "event",
+        "event": "store:order.created",
+        "data": {"total":150,"customer":"Ada"},
+        "id": "ev-1",
+        "timestamp": "2026-12-24T09:59:00.000Z",
+        "source": "store"
+      },
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "completed",
+        "vars": {"who":"nobody"},
+        "steps": [
+          {"nodeId":"chk","status":"completed","attempt":1,"port":"false"},
+          {"nodeId":"no","status":"completed","attempt":1,"port":"out"}
+        ]
+      }
+    },
+    {
+      "name": "a loop through control.wait visits a node three times (a row per visit)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"inc","type":"control.set","config":{"values":{"n":"{{ vars.n + 1 }}"}}},
+          {"id":"w","type":"control.wait","config":{"duration":"1m"}},
+          {"id":"chk","type":"control.if","config":{"condition":"vars.n < 3"}},
+          {"id":"done","type":"control.end","config":{"output":"{{ vars.n }}"}}
+        ],
+        "edges": [
+          {"id":"e1","from":"trigger","port":"out","to":"inc"},
+          {"id":"e2","from":"inc","port":"out","to":"w"},
+          {"id":"e3","from":"w","port":"out","to":"chk"},
+          {"id":"e4","from":"chk","port":"true","to":"inc"},
+          {"id":"e5","from":"chk","port":"false","to":"done"}
+        ],
+        "variables": {"n":0}
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "expect": {
+        "status": "completed",
+        "output": 3,
+        "vars": {"n":3},
+        "steps": [
+          {"nodeId":"inc","status":"completed","attempt":1,"port":"out"},
+          {"nodeId":"w","status":"completed","attempt":1,"port":"out"},
+          {"nodeId":"chk","status":"completed","attempt":1,"port":"true"},
+          {"nodeId":"inc","status":"completed","attempt":1,"port":"out"},
+          {"nodeId":"w","status":"completed","attempt":1,"port":"out"},
+          {"nodeId":"chk","status":"completed","attempt":1,"port":"true"},
+          {"nodeId":"inc","status":"completed","attempt":1,"port":"out"},
+          {"nodeId":"w","status":"completed","attempt":1,"port":"out"},
+          {"nodeId":"chk","status":"completed","attempt":1,"port":"false"},
+          {"nodeId":"done","status":"completed","attempt":1}
+        ]
+      }
+    },
+    {
+      "name": "a config that fails its enum after rendering is config_error (failed row, attempt 1)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"n","type":"action.notify","config":{"severity":"{{ trigger.input.sev }}","title":"T","message":"M"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"n"}]
+      },
+      "trigger": {"kind":"manual","input":{"sev":"fatal"},"data":{"sev":"fatal"}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {"n":[{"output":{"key":"flows:x:n"}}]},
+      "expect": {
+        "status": "failed",
+        "error": {"code":"config_error","nodeId":"n"},
+        "steps": [{"nodeId":"n","status":"failed","attempt":1}]
+      }
+    },
+    {
+      "name": "a required field that renders to null is config_error and is not retried (retries 2)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.command","config":{"command":"{{ vars.missing }}"},"policy":{"retries":2}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"}],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {"a":[{"output":{"exitCode":0,"outputs":[],"text":"ok"}}]},
+      "expect": {
+        "status": "failed",
+        "error": {"code":"config_error","nodeId":"a"},
+        "steps": [{"nodeId":"a","status":"failed","attempt":1}]
+      }
+    },
+    {
+      "name": "a required field that renders to an empty string is config_error",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.command","config":{"command":"{{ trigger.input.c }}"}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"}],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{"c":""},"data":{"c":""}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {"a":[{"output":{"exitCode":0,"outputs":[],"text":"ok"}}]},
+      "expect": {
+        "status": "failed",
+        "error": {"code":"config_error","nodeId":"a"},
+        "steps": [{"nodeId":"a","status":"failed","attempt":1}]
+      }
+    },
+    {
+      "name": "config_error with onError continue goes on to the next node",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.command","config":{"command":"{{ vars.missing }}"},"policy":{"onError":"continue"}},
+          {"id":"b","type":"control.set","config":{"values":{"after":true}}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"},{"id":"e2","from":"a","port":"out","to":"b"}],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {"a":[{"output":{"exitCode":0,"outputs":[],"text":"ok"}}]},
+      "expect": {
+        "status": "completed",
+        "vars": {"after":true},
+        "steps": [{"nodeId":"a","status":"failed","attempt":1},{"nodeId":"b","status":"completed","attempt":1,"port":"out"}]
+      }
+    },
+    {
+      "name": "permission_denied is never retried (retries 2)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.command","config":{"command":"echo hi"},"policy":{"retries":2}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"}],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {
+        "a": [
+          {"error":{"code":"permission_denied","message":"missing audit:read"}},
+          {"output":{"exitCode":0,"outputs":[],"text":"ok"}}
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {"code":"permission_denied","nodeId":"a"},
+        "steps": [{"nodeId":"a","status":"failed","attempt":1}]
+      }
+    },
+    {
+      "name": "step_unavailable is never retried (retries 2)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {"id":"trigger","type":"trigger.manual","config":{}},
+          {"id":"a","type":"action.command","config":{"command":"echo hi"},"policy":{"retries":2}}
+        ],
+        "edges": [{"id":"e1","from":"trigger","port":"out","to":"a"}],
+        "permissions": ["commands:execute"]
+      },
+      "trigger": {"kind":"manual","input":{},"data":{}},
+      "clock": "2026-12-24T10:00:00.000Z",
+      "script": {
+        "a": [{"error":{"code":"step_unavailable","message":"plugin gone"}},{"output":{"exitCode":0,"outputs":[],"text":"ok"}}]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {"code":"step_unavailable","nodeId":"a"},
+        "steps": [{"nodeId":"a","status":"failed","attempt":1}]
+      }
+    }
+  ]
+}

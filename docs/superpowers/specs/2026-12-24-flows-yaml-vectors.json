@@ -1,0 +1,6284 @@
+{
+ "description": "Shared vectors of the flows YAML format (contract 2026-12-24-flows-and-events-design.md section 8). `steps` are extra step types registered besides the built-in ones; `permissions` is the permission catalog. `read`: a YAML text (or `yamlRepeat: { prefix, line, count }`, the text `prefix` followed by `line` repeated `count` times, used only for too_large) and either the flows it gives ({ name, title, description?, enabled?, definition } with the definition in canonical form, compared deeply; numbers by value; object key order is not part of it) or the errors ({ line, column, code }, 1-based, compared as a set; only the first error must match when `firstOnly` is true; an error with only a `code` compares the code alone; `note` is a comment). Error positions follow the spec's `Where an error points`: the key (unknown_key, duplicate key, merge key, issues whose field key is written, invalid_field/unknown_permission/unknown_type/missing_permission on their key), the value (invalid_type, invalid_id, duplicate_id, unknown_node), the anchor/tag/alias token, the step's `id` key (issues with no written key), the first key of the map that lacks a required key (missing_field), line 1 column 1 (too_large). `write`: a `flow` (or `flows`, several documents) in the stored shape { name, title, description?, enabled?, definition } and the exact text the writer produces; every write case must also read back to the same flow, except where `noReadBack` is true (the writer leaves a value out that the flow had).",
+ "version": 1,
+ "steps": [
+  {
+   "type": "messaging.send",
+   "title": "Send message",
+   "group": "messaging",
+   "ports": [
+    "out"
+   ],
+   "configSchema": {
+    "type": "object",
+    "properties": {
+     "channel": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     },
+     "subject": {
+      "type": "string"
+     },
+     "body": {
+      "type": "string",
+      "format": "multiline"
+     },
+     "template": {
+      "type": "string"
+     },
+     "data": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "channel",
+     "to"
+    ]
+   },
+   "requiredPermissions": [
+    "messaging:send"
+   ]
+  },
+  {
+   "type": "demo.roll_dice",
+   "title": "Roll dice",
+   "group": "demo",
+   "ports": [
+    "out"
+   ],
+   "configSchema": {
+    "type": "object",
+    "properties": {
+     "sides": {
+      "type": "integer",
+      "default": 6
+     }
+    }
+   }
+  },
+  {
+   "type": "demo.free",
+   "title": "Free form",
+   "group": "demo",
+   "ports": [
+    "out"
+   ],
+   "configSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": true
+   }
+  }
+ ],
+ "permissions": [
+  "commands:execute",
+  "http:request",
+  "events:publish",
+  "messaging:send",
+  "jobs:manage"
+ ],
+ "read": [
+  {
+   "name": "spec-example",
+   "yaml": "name: big-orders\ntitle: Tell sales about big orders\nenabled: true\npermissions: [messaging:send]\nvariables:\n  region: eu\ntrigger:\n  type: event\n  event: store:order.created\n  filter: data.total > 100\nsteps:\n  - id: is_vip\n    type: if\n    condition: trigger.data.total > 1000\n    then: tell_sales\n    else: done\n  - id: tell_sales\n    type: messaging.send\n    with:\n      channel: email\n      to: sales@example.com\n      subject: Big order {{ trigger.data.id }}\n    retry:\n      times: 2\n      delay: 30s\n      strategy: exponential\n    timeout: 1m\n    on_error: done\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "big-orders",
+     "title": "Tell sales about big orders",
+     "enabled": true,
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.event",
+        "config": {
+         "event": "store:order.created",
+         "filter": "data.total > 100"
+        }
+       },
+       {
+        "id": "is_vip",
+        "type": "control.if",
+        "config": {
+         "condition": "trigger.data.total > 1000"
+        }
+       },
+       {
+        "id": "tell_sales",
+        "type": "messaging.send",
+        "config": {
+         "channel": "email",
+         "to": "sales@example.com",
+         "subject": "Big order {{ trigger.data.id }}"
+        },
+        "policy": {
+         "retries": 2,
+         "retryStrategy": "exponential",
+         "timeout": "1m"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "is_vip",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "is_vip",
+        "to": "tell_sales",
+        "port": "true"
+       },
+       {
+        "id": "e3",
+        "from": "is_vip",
+        "to": "done",
+        "port": "false"
+       },
+       {
+        "id": "e4",
+        "from": "tell_sales",
+        "to": "done",
+        "port": "out"
+       },
+       {
+        "id": "e5",
+        "from": "tell_sales",
+        "to": "done",
+        "port": "error"
+       }
+      ],
+      "variables": {
+       "region": "eu"
+      },
+      "permissions": [
+       "messaging:send"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "trigger-event-with-filter",
+   "yaml": "name: ev\ntrigger:\n  type: event\n  event: store:order.created\n  filter: data.total > 100\n\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "ev",
+     "title": "ev",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.event",
+        "config": {
+         "event": "store:order.created",
+         "filter": "data.total > 100"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "trigger-schedule-time-zone",
+   "yaml": "name: nightly\ntrigger:\n  type: schedule\n  cron: \"0 3 * * *\"\n  time_zone: Europe/Chisinau\n\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "nightly",
+     "title": "nightly",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.schedule",
+        "config": {
+         "cron": "0 3 * * *",
+         "timeZone": "Europe/Chisinau"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "trigger-schedule-without-time-zone",
+   "yaml": "name: every-five\ntrigger:\n  type: schedule\n  cron: \"*/5 * * * *\"\n\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "every-five",
+     "title": "every-five",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.schedule",
+        "config": {
+         "cron": "*/5 * * * *"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "trigger-manual-input-schema",
+   "yaml": "name: ask\ntrigger:\n  type: manual\n  input_schema:\n    type: object\n    properties:\n      first_name:\n        type: string\n        title: First name\n    required: [first_name]\n\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "ask",
+     "title": "ask",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {
+         "inputSchema": {
+          "type": "object",
+          "properties": {
+           "first_name": {
+            "type": "string",
+            "title": "First name"
+           }
+          },
+          "required": [
+           "first_name"
+          ]
+         }
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "trigger-and-step-names",
+   "yaml": "name: named\ntrigger:\n  type: manual\n  name: Start here\nsteps:\n  - id: done\n    name: Finish\n    type: end\n",
+   "flows": [
+    {
+     "name": "named",
+     "title": "named",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "name": "Start here",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "name": "Finish",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "step-set",
+   "yaml": "name: setter\ntrigger:\n  type: manual\nsteps:\n  - id: init\n    type: set\n    values:\n      greeting: Hello {{ trigger.data.name }}\n      max_items: 5\n      nested_map:\n        inner_key: true\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "setter",
+     "title": "setter",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "init",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "greeting": "Hello {{ trigger.data.name }}",
+          "max_items": 5,
+          "nested_map": {
+           "inner_key": true
+          }
+         }
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "init",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "init",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "step-if-then-else",
+   "yaml": "name: iffy\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    type: if\n    condition: trigger.data.total > 100 && !vars.blocked\n    then: big\n    else: small\n  - id: big\n    type: end\n  - id: small\n    type: end\n",
+   "flows": [
+    {
+     "name": "iffy",
+     "title": "iffy",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "check",
+        "type": "control.if",
+        "config": {
+         "condition": "trigger.data.total > 100 && !vars.blocked"
+        }
+       },
+       {
+        "id": "big",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "small",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "check",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "check",
+        "to": "big",
+        "port": "true"
+       },
+       {
+        "id": "e3",
+        "from": "check",
+        "to": "small",
+        "port": "false"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "if-missing-else",
+   "yaml": "name: if-no-else\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    type: if\n    condition: trigger.data.ok\n    then: yes_step\n  - id: yes_step\n    type: end\n",
+   "flows": [
+    {
+     "name": "if-no-else",
+     "title": "if-no-else",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "check",
+        "type": "control.if",
+        "config": {
+         "condition": "trigger.data.ok"
+        }
+       },
+       {
+        "id": "yes_step",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "check",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "check",
+        "to": "yes_step",
+        "port": "true"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "if-then-end",
+   "yaml": "name: if-then-end\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    type: if\n    condition: trigger.data.ok\n    then: end\n    else: other\n  - id: other\n    type: end\n",
+   "flows": [
+    {
+     "name": "if-then-end",
+     "title": "if-then-end",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "check",
+        "type": "control.if",
+        "config": {
+         "condition": "trigger.data.ok"
+        }
+       },
+       {
+        "id": "other",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "check",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "check",
+        "to": "other",
+        "port": "false"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "if-both-branches-end",
+   "yaml": "name: if-both-end\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    type: if\n    condition: trigger.data.ok\n    then: end\n    else: end\n",
+   "flows": [
+    {
+     "name": "if-both-end",
+     "title": "if-both-end",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "check",
+        "type": "control.if",
+        "config": {
+         "condition": "trigger.data.ok"
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "check",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "if-with-on-error",
+   "yaml": "name: if-error\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    type: if\n    condition: trigger.data.ok\n    then: a\n    else: b\n    on_error: h\n  - id: a\n    type: end\n  - id: b\n    type: end\n  - id: h\n    type: end\n",
+   "flows": [
+    {
+     "name": "if-error",
+     "title": "if-error",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "check",
+        "type": "control.if",
+        "config": {
+         "condition": "trigger.data.ok"
+        }
+       },
+       {
+        "id": "a",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "b",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "h",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "check",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "check",
+        "to": "a",
+        "port": "true"
+       },
+       {
+        "id": "e3",
+        "from": "check",
+        "to": "b",
+        "port": "false"
+       },
+       {
+        "id": "e4",
+        "from": "check",
+        "to": "h",
+        "port": "error"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "step-switch-cases-default",
+   "yaml": "name: router\ntrigger:\n  type: manual\nsteps:\n  - id: route\n    type: switch\n    value: trigger.data.kind\n    cases:\n      order: on_order\n      refund: on_refund\n    default: other\n  - id: on_order\n    type: end\n  - id: on_refund\n    type: end\n  - id: other\n    type: end\n",
+   "flows": [
+    {
+     "name": "router",
+     "title": "router",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "route",
+        "type": "control.switch",
+        "config": {
+         "value": "trigger.data.kind",
+         "cases": [
+          "order",
+          "refund"
+         ]
+        }
+       },
+       {
+        "id": "on_order",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "on_refund",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "other",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "route",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "route",
+        "to": "on_order",
+        "port": "case:order"
+       },
+       {
+        "id": "e3",
+        "from": "route",
+        "to": "on_refund",
+        "port": "case:refund"
+       },
+       {
+        "id": "e4",
+        "from": "route",
+        "to": "other",
+        "port": "default"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "switch-without-default-with-on-error",
+   "yaml": "name: router2\ntrigger:\n  type: manual\nsteps:\n  - id: route\n    type: switch\n    value: trigger.data.kind\n    cases:\n      a: x\n    on_error: handler\n  - id: x\n    type: end\n  - id: handler\n    type: end\n",
+   "flows": [
+    {
+     "name": "router2",
+     "title": "router2",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "route",
+        "type": "control.switch",
+        "config": {
+         "value": "trigger.data.kind",
+         "cases": [
+          "a"
+         ]
+        }
+       },
+       {
+        "id": "x",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "handler",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "route",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "route",
+        "to": "x",
+        "port": "case:a"
+       },
+       {
+        "id": "e3",
+        "from": "route",
+        "to": "handler",
+        "port": "error"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "switch-case-order-is-map-order",
+   "yaml": "name: router3\ntrigger:\n  type: manual\nsteps:\n  - id: route\n    type: switch\n    value: trigger.data.kind\n    cases:\n      zeta: z\n      alpha: a\n    default: z\n  - id: a\n    type: end\n  - id: z\n    type: end\n",
+   "flows": [
+    {
+     "name": "router3",
+     "title": "router3",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "route",
+        "type": "control.switch",
+        "config": {
+         "value": "trigger.data.kind",
+         "cases": [
+          "zeta",
+          "alpha"
+         ]
+        }
+       },
+       {
+        "id": "a",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "z",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "route",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "route",
+        "to": "z",
+        "port": "case:zeta"
+       },
+       {
+        "id": "e3",
+        "from": "route",
+        "to": "a",
+        "port": "case:alpha"
+       },
+       {
+        "id": "e4",
+        "from": "route",
+        "to": "z",
+        "port": "default"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "step-wait-duration",
+   "yaml": "name: waiter\ntrigger:\n  type: manual\nsteps:\n  - id: pause\n    type: wait\n    duration: 1.5h\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "waiter",
+     "title": "waiter",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "pause",
+        "type": "control.wait",
+        "config": {
+         "duration": "1.5h"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "pause",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "pause",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "step-wait-until",
+   "yaml": "name: waiter-until\ntrigger:\n  type: manual\nsteps:\n  - id: pause\n    type: wait\n    until: \"{{ vars.resume_at }}\"\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "waiter-until",
+     "title": "waiter-until",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "pause",
+        "type": "control.wait",
+        "config": {
+         "until": "{{ vars.resume_at }}"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "pause",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "pause",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "step-command",
+   "yaml": "name: runner\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: run\n    type: command\n    command: echo {{ trigger.data.id }}\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "runner",
+     "title": "runner",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "run",
+        "type": "action.command",
+        "config": {
+         "command": "echo {{ trigger.data.id }}"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "run",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "run",
+        "to": "done",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "commands:execute"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "step-http-all-settings",
+   "yaml": "name: caller\npermissions: [http:request]\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: http\n    method: POST\n    url: https://api.example.com/orders/{{ trigger.data.id }}\n    headers:\n      Content-Type: application/json\n      X-Api_Key: abc\n    body: '{\"id\": \"{{ trigger.data.id }}\"}'\n    expect_status: [200, 201]\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "caller",
+     "title": "caller",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "call",
+        "type": "action.http",
+        "config": {
+         "method": "POST",
+         "url": "https://api.example.com/orders/{{ trigger.data.id }}",
+         "headers": {
+          "Content-Type": "application/json",
+          "X-Api_Key": "abc"
+         },
+         "body": "{\"id\": \"{{ trigger.data.id }}\"}",
+         "expectStatus": [
+          200,
+          201
+         ]
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "call",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "call",
+        "to": "done",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "http:request"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "step-publish-event",
+   "yaml": "name: publisher\npermissions: [events:publish]\ntrigger:\n  type: manual\nsteps:\n  - id: pub\n    type: publish_event\n    event: orders:big\n    data:\n      order_id: \"{{ trigger.data.id }}\"\n      total: \"{{ trigger.data.total }}\"\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "publisher",
+     "title": "publisher",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "pub",
+        "type": "action.publishEvent",
+        "config": {
+         "event": "orders:big",
+         "data": {
+          "order_id": "{{ trigger.data.id }}",
+          "total": "{{ trigger.data.total }}"
+         }
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "pub",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "pub",
+        "to": "done",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "events:publish"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "step-notify-all-settings",
+   "yaml": "name: notifier\ntrigger:\n  type: manual\nsteps:\n  - id: tell\n    type: notify\n    severity: warning\n    title: Big order\n    message: Order {{ trigger.data.id }} is big\n    link: /orders/{{ trigger.data.id }}\n    required_permission: jobs:manage\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "notifier",
+     "title": "notifier",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "tell",
+        "type": "action.notify",
+        "config": {
+         "severity": "warning",
+         "title": "Big order",
+         "message": "Order {{ trigger.data.id }} is big",
+         "link": "/orders/{{ trigger.data.id }}",
+         "requiredPermission": "jobs:manage"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "tell",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "tell",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "step-end-with-output",
+   "yaml": "name: ender\ntrigger:\n  type: manual\nsteps:\n  - id: finish\n    type: end\n    output: {total: \"{{ vars.total }}\", ok: true}\n",
+   "flows": [
+    {
+     "name": "ender",
+     "title": "ender",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "finish",
+        "type": "control.end",
+        "config": {
+         "output": {
+          "total": "{{ vars.total }}",
+          "ok": true
+         }
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "finish",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "step-fail",
+   "yaml": "name: failer\ntrigger:\n  type: manual\nsteps:\n  - id: stop\n    type: fail\n    message: Not allowed\n",
+   "flows": [
+    {
+     "name": "failer",
+     "title": "failer",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "stop",
+        "type": "control.fail",
+        "config": {
+         "message": "Not allowed"
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "stop",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "end-and-fail-have-no-wiring-and-followers-are-not-linked",
+   "yaml": "name: no-wiring\ntrigger:\n  type: manual\nsteps:\n  - id: first\n    type: end\n  - id: second\n    type: fail\n    message: x\n  - id: third\n    type: end\n",
+   "flows": [
+    {
+     "name": "no-wiring",
+     "title": "no-wiring",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "first",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "second",
+        "type": "control.fail",
+        "config": {
+         "message": "x"
+        }
+       },
+       {
+        "id": "third",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "first",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "default-wiring-chain",
+   "yaml": "name: chain\ntrigger:\n  type: manual\nsteps:\n  - id: a\n    type: set\n    values: {n: 1}\n  - id: b\n    type: set\n    values: {n: 2}\n  - id: c\n    type: set\n    values: {n: 3}\n",
+   "flows": [
+    {
+     "name": "chain",
+     "title": "chain",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "a",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "n": 1
+         }
+        }
+       },
+       {
+        "id": "b",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "n": 2
+         }
+        }
+       },
+       {
+        "id": "c",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "n": 3
+         }
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "a",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "a",
+        "to": "b",
+        "port": "out"
+       },
+       {
+        "id": "e3",
+        "from": "b",
+        "to": "c",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "explicit-next-id",
+   "yaml": "name: skip\ntrigger:\n  type: manual\nsteps:\n  - id: a\n    type: set\n    values: {n: 1}\n    next: c\n  - id: b\n    type: end\n  - id: c\n    type: end\n",
+   "flows": [
+    {
+     "name": "skip",
+     "title": "skip",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "a",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "n": 1
+         }
+        }
+       },
+       {
+        "id": "b",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "c",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "a",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "a",
+        "to": "c",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "explicit-next-end",
+   "yaml": "name: stop-early\ntrigger:\n  type: manual\nsteps:\n  - id: a\n    type: set\n    values: {n: 1}\n    next: end\n  - id: b\n    type: end\n",
+   "flows": [
+    {
+     "name": "stop-early",
+     "title": "stop-early",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "a",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "n": 1
+         }
+        }
+       },
+       {
+        "id": "b",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "a",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "next-back-to-earlier-step-through-wait",
+   "yaml": "name: poll\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    type: if\n    condition: vars.ready\n    then: done\n    else: pause\n  - id: pause\n    type: wait\n    duration: 1m\n    next: check\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "poll",
+     "title": "poll",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "check",
+        "type": "control.if",
+        "config": {
+         "condition": "vars.ready"
+        }
+       },
+       {
+        "id": "pause",
+        "type": "control.wait",
+        "config": {
+         "duration": "1m"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "check",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "check",
+        "to": "done",
+        "port": "true"
+       },
+       {
+        "id": "e3",
+        "from": "check",
+        "to": "pause",
+        "port": "false"
+       },
+       {
+        "id": "e4",
+        "from": "pause",
+        "to": "check",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "on-error-step-id",
+   "yaml": "name: err-branch\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: command\n    command: run {{ trigger.data.id }}\n    on_error: handler\n  - id: ok\n    type: end\n  - id: handler\n    type: end\n",
+   "flows": [
+    {
+     "name": "err-branch",
+     "title": "err-branch",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "call",
+        "type": "action.command",
+        "config": {
+         "command": "run {{ trigger.data.id }}"
+        }
+       },
+       {
+        "id": "ok",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "handler",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "call",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "call",
+        "to": "ok",
+        "port": "out"
+       },
+       {
+        "id": "e3",
+        "from": "call",
+        "to": "handler",
+        "port": "error"
+       }
+      ],
+      "permissions": [
+       "commands:execute"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "on-error-continue",
+   "yaml": "name: err-continue\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: command\n    command: run {{ trigger.data.id }}\n    on_error: continue\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "err-continue",
+     "title": "err-continue",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "call",
+        "type": "action.command",
+        "config": {
+         "command": "run {{ trigger.data.id }}"
+        },
+        "policy": {
+         "onError": "continue"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "call",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "call",
+        "to": "done",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "commands:execute"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "on-error-fail-is-the-default",
+   "yaml": "name: err-fail\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: command\n    command: run {{ trigger.data.id }}\n    on_error: fail\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "err-fail",
+     "title": "err-fail",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "call",
+        "type": "action.command",
+        "config": {
+         "command": "run {{ trigger.data.id }}"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "call",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "call",
+        "to": "done",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "commands:execute"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "retry-and-timeout-defaults-omitted",
+   "yaml": "name: defaults\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: command\n    command: run {{ trigger.data.id }}\n    retry:\n      times: 3\n      delay: 30s\n      strategy: fixed\n    timeout: 5m\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "defaults",
+     "title": "defaults",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "call",
+        "type": "action.command",
+        "config": {
+         "command": "run {{ trigger.data.id }}"
+        },
+        "policy": {
+         "retries": 3
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "call",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "call",
+        "to": "done",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "commands:execute"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "timeout-default-depends-on-type",
+   "yaml": "name: timeouts\npermissions: [http:request, commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: h1\n    type: http\n    url: https://example.com/a\n    timeout: 30s\n  - id: h2\n    type: http\n    url: https://example.com/b\n    timeout: 5m\n  - id: c1\n    type: command\n    command: run {{ trigger.data.id }}\n    timeout: 30s\n  - id: c2\n    type: command\n    command: run {{ trigger.data.id }}\n    timeout: 1h\n",
+   "flows": [
+    {
+     "name": "timeouts",
+     "title": "timeouts",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "h1",
+        "type": "action.http",
+        "config": {
+         "url": "https://example.com/a"
+        }
+       },
+       {
+        "id": "h2",
+        "type": "action.http",
+        "config": {
+         "url": "https://example.com/b"
+        },
+        "policy": {
+         "timeout": "5m"
+        }
+       },
+       {
+        "id": "c1",
+        "type": "action.command",
+        "config": {
+         "command": "run {{ trigger.data.id }}"
+        },
+        "policy": {
+         "timeout": "30s"
+        }
+       },
+       {
+        "id": "c2",
+        "type": "action.command",
+        "config": {
+         "command": "run {{ trigger.data.id }}"
+        },
+        "policy": {
+         "timeout": "1h"
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "h1",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "h1",
+        "to": "h2",
+        "port": "out"
+       },
+       {
+        "id": "e3",
+        "from": "h2",
+        "to": "c1",
+        "port": "out"
+       },
+       {
+        "id": "e4",
+        "from": "c1",
+        "to": "c2",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "http:request",
+       "commands:execute"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "retry-all-non-default",
+   "yaml": "name: retry-all\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: command\n    command: run {{ trigger.data.id }}\n    retry:\n      times: 10\n      delay: 1h\n      strategy: linear\n    timeout: 1h\n    on_error: continue\n",
+   "flows": [
+    {
+     "name": "retry-all",
+     "title": "retry-all",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "call",
+        "type": "action.command",
+        "config": {
+         "command": "run {{ trigger.data.id }}"
+        },
+        "policy": {
+         "retries": 10,
+         "retryDelay": "1h",
+         "retryStrategy": "linear",
+         "timeout": "1h",
+         "onError": "continue"
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "call",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "commands:execute"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "retry-times-only",
+   "yaml": "name: retry-times\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: command\n    command: run {{ trigger.data.id }}\n    retry:\n      times: 2\n",
+   "flows": [
+    {
+     "name": "retry-times",
+     "title": "retry-times",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "call",
+        "type": "action.command",
+        "config": {
+         "command": "run {{ trigger.data.id }}"
+        },
+        "policy": {
+         "retries": 2
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "call",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "commands:execute"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "plugin-step-settings-under-with",
+   "yaml": "name: plugin-steps\npermissions: [messaging:send]\ntrigger:\n  type: manual\nsteps:\n  - id: mail\n    type: messaging.send\n    with:\n      channel: email\n      to: a@example.com\n      data: {order_id: 7}\n  - id: roll\n    type: demo.roll_dice\n  - id: roll20\n    type: demo.roll_dice\n    with:\n      sides: 20\n",
+   "flows": [
+    {
+     "name": "plugin-steps",
+     "title": "plugin-steps",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "mail",
+        "type": "messaging.send",
+        "config": {
+         "channel": "email",
+         "to": "a@example.com",
+         "data": {
+          "order_id": 7
+         }
+        }
+       },
+       {
+        "id": "roll",
+        "type": "demo.roll_dice",
+        "config": {}
+       },
+       {
+        "id": "roll20",
+        "type": "demo.roll_dice",
+        "config": {
+         "sides": 20
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "mail",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "mail",
+        "to": "roll",
+        "port": "out"
+       },
+       {
+        "id": "e3",
+        "from": "roll",
+        "to": "roll20",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "messaging:send"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "with-on-builtin-step",
+   "yaml": "name: with-builtin\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: run\n    type: command\n    with:\n      command: echo {{ vars.x }}\n",
+   "flows": [
+    {
+     "name": "with-builtin",
+     "title": "with-builtin",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "run",
+        "type": "action.command",
+        "config": {
+         "command": "echo {{ vars.x }}"
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "run",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "commands:execute"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "full-type-names",
+   "yaml": "name: full-names\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: s\n    type: control.set\n    values: {a: 1}\n  - id: c\n    type: control.if\n    condition: vars.a == 1\n    then: run\n    else: stop\n  - id: run\n    type: action.command\n    command: run {{ vars.a }}\n  - id: stop\n    type: control.end\n",
+   "flows": [
+    {
+     "name": "full-names",
+     "title": "full-names",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "s",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "a": 1
+         }
+        }
+       },
+       {
+        "id": "c",
+        "type": "control.if",
+        "config": {
+         "condition": "vars.a == 1"
+        }
+       },
+       {
+        "id": "run",
+        "type": "action.command",
+        "config": {
+         "command": "run {{ vars.a }}"
+        }
+       },
+       {
+        "id": "stop",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "s",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "s",
+        "to": "c",
+        "port": "out"
+       },
+       {
+        "id": "e3",
+        "from": "c",
+        "to": "run",
+        "port": "true"
+       },
+       {
+        "id": "e4",
+        "from": "c",
+        "to": "stop",
+        "port": "false"
+       },
+       {
+        "id": "e5",
+        "from": "run",
+        "to": "stop",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "commands:execute"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "variables-permissions-limits",
+   "yaml": "name: full-doc\npermissions: [commands:execute, http:request]\nvariables:\n  region: eu\n  retries: 3\n  tags: [a, b]\n  nested:\n    snake_key: 1\nlimits:\n  max_concurrent_runs: 5\n  overlap: skip\ntrigger:\n  type: manual\n\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "full-doc",
+     "title": "full-doc",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ],
+      "variables": {
+       "region": "eu",
+       "retries": 3,
+       "tags": [
+        "a",
+        "b"
+       ],
+       "nested": {
+        "snake_key": 1
+       }
+      },
+      "permissions": [
+       "commands:execute",
+       "http:request"
+      ],
+      "limits": {
+       "maxConcurrentRuns": 5,
+       "overlap": "skip"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "defaults-are-not-kept",
+   "yaml": "name: all-defaults\npermissions: []\nvariables: {}\nlimits:\n  max_concurrent_runs: 10\n  overlap: queue\ntrigger:\n  type: manual\n\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "all-defaults",
+     "title": "all-defaults",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "limits-only-overlap",
+   "yaml": "name: lim-overlap\nlimits:\n  overlap: skip\ntrigger:\n  type: manual\n\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "lim-overlap",
+     "title": "lim-overlap",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ],
+      "limits": {
+       "overlap": "skip"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "limits-only-max-with-default-overlap",
+   "yaml": "name: lim-max\nlimits:\n  max_concurrent_runs: 100\n  overlap: queue\ntrigger:\n  type: manual\n\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "lim-max",
+     "title": "lim-max",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ],
+      "limits": {
+       "maxConcurrentRuns": 100
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "layout-positions",
+   "yaml": "name: placed\ntrigger:\n  type: manual\nsteps:\n  - id: a\n    type: set\n    values: {n: 1}\n  - id: b\n    type: end\nlayout:\n  trigger: [0, 0]\n  a: [100.5, -20]\n",
+   "flows": [
+    {
+     "name": "placed",
+     "title": "placed",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {},
+        "position": {
+         "x": 0,
+         "y": 0
+        }
+       },
+       {
+        "id": "a",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "n": 1
+         }
+        },
+        "position": {
+         "x": 100.5,
+         "y": -20
+        }
+       },
+       {
+        "id": "b",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "a",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "a",
+        "to": "b",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "title-defaults-to-name",
+   "yaml": "name: no-title\ntrigger:\n  type: manual\n\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "no-title",
+     "title": "no-title",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "description-title-and-enabled-false",
+   "yaml": "name: described\ntitle: A described flow\ndescription: Does things\nenabled: false\ntrigger:\n  type: manual\n\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "described",
+     "title": "A described flow",
+     "description": "Does things",
+     "enabled": false,
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "several-documents",
+   "yaml": "name: first\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n---\nname: second\ntitle: Second flow\nenabled: true\ntrigger:\n  type: schedule\n  cron: \"0 * * * *\"\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "first",
+     "title": "first",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    },
+    {
+     "name": "second",
+     "title": "Second flow",
+     "enabled": true,
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.schedule",
+        "config": {
+         "cron": "0 * * * *"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "json-text-same-shape",
+   "yaml": "{\"name\":\"as-json\",\"title\":\"As JSON\",\"trigger\":{\"type\":\"event\",\"event\":\"a:b\",\"filter\":\"data.x > 1\"},\"steps\":[{\"id\":\"s\",\"type\":\"set\",\"values\":{\"k_k\":1}},{\"id\":\"done\",\"type\":\"end\"}]}\n",
+   "flows": [
+    {
+     "name": "as-json",
+     "title": "As JSON",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.event",
+        "config": {
+         "event": "a:b",
+         "filter": "data.x > 1"
+        }
+       },
+       {
+        "id": "s",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "k_k": 1
+         }
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "s",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "s",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "json-stored-form",
+   "yaml": "{\"name\":\"stored\",\"title\":\"Stored flow\",\"definition\":{\"schema\":1,\"nodes\":[{\"id\":\"trigger\",\"type\":\"trigger.manual\",\"config\":{}},{\"id\":\"done\",\"type\":\"control.end\",\"config\":{}}],\"edges\":[{\"id\":\"e1\",\"from\":\"trigger\",\"to\":\"done\",\"port\":\"out\"}]}}\n",
+   "flows": [
+    {
+     "name": "stored",
+     "title": "Stored flow",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "flow-style-document",
+   "yaml": "{name: fs, trigger: {type: event, event: \"a:b\"}, steps: [{id: s, type: set, values: {x: 1}}, {id: e, type: end}]}\n",
+   "flows": [
+    {
+     "name": "fs",
+     "title": "fs",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.event",
+        "config": {
+         "event": "a:b"
+        }
+       },
+       {
+        "id": "s",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "x": 1
+         }
+        }
+       },
+       {
+        "id": "e",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "s",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "s",
+        "to": "e",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "yaml-1-1-booleans-are-strings",
+   "yaml": "name: bools\ntitle: yes\ntrigger:\n  type: manual\nsteps:\n  - id: s\n    type: set\n    values:\n      a: yes\n      b: no\n      c: on\n      d: off\n      e: Yes\n      f: ON\n      g: y\n      h: n\n      i: True\n      j: FALSE\n      k: Null\n",
+   "flows": [
+    {
+     "name": "bools",
+     "title": "yes",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "s",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "a": "yes",
+          "b": "no",
+          "c": "on",
+          "d": "off",
+          "e": "Yes",
+          "f": "ON",
+          "g": "y",
+          "h": "n",
+          "i": true,
+          "j": false,
+          "k": null
+         }
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "s",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "leading-bom",
+   "yaml": "\ufeff\nname: bom\ntrigger:\n  type: manual\n\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "bom",
+     "title": "bom",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "block-and-folded-scalars",
+   "yaml": "name: scalars\ndescription: |-\n  First line\n  Second line\ntitle: >-\n  folded\n  title\ntrigger:\n  type: manual\nsteps:\n  - id: tell\n    type: notify\n    title: T\n    message: |\n      line one\n      line two\n",
+   "flows": [
+    {
+     "name": "scalars",
+     "title": "folded title",
+     "description": "First line\nSecond line",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "tell",
+        "type": "action.notify",
+        "config": {
+         "title": "T",
+         "message": "line one\nline two\n"
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "tell",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "core-schema-scalars",
+   "yaml": "name: core\nvariables:\n  int: 42\n  neg: -7\n  plus: +3\n  hex: 0x1F\n  oct: 0o17\n  leading_zero: 010\n  float: 1.50\n  exp: 1e3\n  dot5: .5\n  tilde: ~\n  nul: null\n  empty:\n  t: true\n  f: False\n  quoted_number: \"007\"\n  bin: 0b11\n  underscore: 1_000\n  version: 1.2.3\n  date: 2026-12-24\n  time: 12:30:45\ntrigger:\n  type: manual\n\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "core",
+     "title": "core",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ],
+      "variables": {
+       "int": 42,
+       "neg": -7,
+       "plus": 3,
+       "hex": 31,
+       "oct": 15,
+       "leading_zero": 10,
+       "float": 1.5,
+       "exp": 1000,
+       "dot5": 0.5,
+       "tilde": null,
+       "nul": null,
+       "empty": null,
+       "t": true,
+       "f": false,
+       "quoted_number": "007",
+       "bin": "0b11",
+       "underscore": "1_000",
+       "version": "1.2.3",
+       "date": "2026-12-24",
+       "time": "12:30:45"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "keys-in-any-order",
+   "yaml": "steps:\n  - type: end\n    id: done\ntrigger:\n  name: Go\n  type: manual\nname: odd-order\n",
+   "flows": [
+    {
+     "name": "odd-order",
+     "title": "odd-order",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "name": "Go",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "plugin-step-multiline-body",
+   "yaml": "name: mailer\npermissions: [messaging:send]\ntrigger:\n  type: manual\nsteps:\n  - id: mail\n    type: messaging.send\n    with:\n      channel: email\n      to: a@example.com\n      body: |-\n        Hello {{ trigger.data.name }},\n\n        bye\n    retry:\n      times: 1\n",
+   "flows": [
+    {
+     "name": "mailer",
+     "title": "mailer",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "mail",
+        "type": "messaging.send",
+        "config": {
+         "channel": "email",
+         "to": "a@example.com",
+         "body": "Hello {{ trigger.data.name }},\n\nbye"
+        },
+        "policy": {
+         "retries": 1
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "mail",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "messaging:send"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "nested-keys-are-not-renamed",
+   "yaml": "name: nested\npermissions: [http:request]\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: http\n    url: https://example.com\n    expect_status: [200]\n    headers:\n      X_Custom_Header: v\n      expect_status: nope\n",
+   "flows": [
+    {
+     "name": "nested",
+     "title": "nested",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "call",
+        "type": "action.http",
+        "config": {
+         "url": "https://example.com",
+         "expectStatus": [
+          200
+         ],
+         "headers": {
+          "X_Custom_Header": "v",
+          "expect_status": "nope"
+         }
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "call",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "http:request"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "trigger-next-skips-the-first-step",
+   "yaml": "name: tnext\ntrigger:\n  type: manual\n  next: b\nsteps:\n  - id: a\n    type: end\n  - id: b\n    type: end\n",
+   "flows": [
+    {
+     "name": "tnext",
+     "title": "tnext",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "a",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "b",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "b",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "trigger-next-end-has-no-edge",
+   "yaml": "name: tnext-end\ntrigger:\n  type: schedule\n  cron: \"0 * * * *\"\n  next: end\nsteps:\n  - id: a\n    type: end\n",
+   "flows": [
+    {
+     "name": "tnext-end",
+     "title": "tnext-end",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.schedule",
+        "config": {
+         "cron": "0 * * * *"
+        }
+       },
+       {
+        "id": "a",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "limits-max-queued",
+   "yaml": "name: queued\nlimits:\n  max_queued: 500\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "queued",
+     "title": "queued",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ],
+      "limits": {
+       "maxQueued": 500
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "limits-max-queued-default-omitted",
+   "yaml": "name: queued-default\nlimits:\n  max_queued: 1000\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "queued-default",
+     "title": "queued-default",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "json-stored-form-is-canonicalized",
+   "yaml": "{\"name\":\"stored2\",\"title\":\"Stored two\",\"definition\":{\"schema\":1,\n \"nodes\":[\n  {\"id\":\"a\",\"type\":\"control.set\",\"config\":{\"values\":{\"n\":1}},\"policy\":{\"retries\":0,\"retryDelay\":\"30s\",\"retryStrategy\":\"fixed\",\"timeout\":\"5m\",\"onError\":\"fail\"}},\n  {\"id\":\"trigger\",\"type\":\"trigger.manual\",\"config\":{}},\n  {\"id\":\"b\",\"type\":\"control.if\",\"config\":{\"condition\":\"vars.n == 1\"}},\n  {\"id\":\"done\",\"type\":\"control.end\",\"config\":{}}],\n \"edges\":[\n  {\"id\":\"x4\",\"from\":\"b\",\"to\":\"a\",\"port\":\"false\"},\n  {\"id\":\"x3\",\"from\":\"b\",\"to\":\"done\",\"port\":\"true\"},\n  {\"id\":\"x2\",\"from\":\"a\",\"to\":\"b\",\"port\":\"out\"},\n  {\"id\":\"x1\",\"from\":\"trigger\",\"to\":\"a\",\"port\":\"out\"}],\n \"variables\":{},\"permissions\":[],\"limits\":{\"maxConcurrentRuns\":10,\"overlap\":\"queue\",\"maxQueued\":1000}}}\n",
+   "flows": [
+    {
+     "name": "stored2",
+     "title": "Stored two",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "a",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "n": 1
+         }
+        }
+       },
+       {
+        "id": "b",
+        "type": "control.if",
+        "config": {
+         "condition": "vars.n == 1"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "a",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "a",
+        "to": "b",
+        "port": "out"
+       },
+       {
+        "id": "e3",
+        "from": "b",
+        "to": "done",
+        "port": "true"
+       },
+       {
+        "id": "e4",
+        "from": "b",
+        "to": "a",
+        "port": "false"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "plugin-step-with-free-form-type",
+   "yaml": "name: free\ntrigger:\n  type: manual\nsteps:\n  - id: f\n    type: demo.free\n    with:\n      name: n\n      anything_goes: {inner_key: 1}\n",
+   "flows": [
+    {
+     "name": "free",
+     "title": "free",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "f",
+        "type": "demo.free",
+        "config": {
+         "name": "n",
+         "anything_goes": {
+          "inner_key": 1
+         }
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "f",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "err-too-large",
+   "yamlRepeat": {
+    "prefix": "name: big\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+    "line": "#xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+    "count": 4100
+   },
+   "errors": [
+    {
+     "line": 1,
+     "column": 1,
+     "code": "too_large"
+    }
+   ]
+  },
+  {
+   "name": "err-yaml-syntax-tab-indent",
+   "yaml": "name: bad\ntrigger:\n\ttype: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "code": "yaml_syntax"
+    }
+   ],
+   "note": "only the code is compared; the yaml package reports line 3 column 1"
+  },
+  {
+   "name": "err-yaml-syntax-nested-mapping",
+   "yaml": "name: a: b\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "code": "yaml_syntax"
+    }
+   ],
+   "note": "only the code is compared; the yaml package reports line 1 column 7"
+  },
+  {
+   "name": "err-yaml-unsupported-anchor",
+   "yaml": "name: bad\ntitle: &t Hello\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 2,
+     "column": 8,
+     "code": "yaml_unsupported"
+    }
+   ]
+  },
+  {
+   "name": "err-yaml-unsupported-alias",
+   "yaml": "name: bad\nvariables: {a: &x 1, b: *x}\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 2,
+     "column": 16,
+     "code": "yaml_unsupported"
+    },
+    {
+     "line": 2,
+     "column": 25,
+     "code": "yaml_unsupported"
+    }
+   ]
+  },
+  {
+   "name": "err-yaml-unsupported-tag",
+   "yaml": "name: bad\ntitle: !!str Hello\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 2,
+     "column": 8,
+     "code": "yaml_unsupported"
+    }
+   ]
+  },
+  {
+   "name": "err-yaml-unsupported-merge-key",
+   "yaml": "name: bad\nvariables:\n  <<: {a: 1}\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 3,
+     "column": 3,
+     "code": "yaml_unsupported"
+    }
+   ]
+  },
+  {
+   "name": "err-yaml-duplicate-key-document",
+   "yaml": "name: bad\ntitle: One\ntitle: Two\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 3,
+     "column": 1,
+     "code": "yaml_duplicate_key"
+    }
+   ]
+  },
+  {
+   "name": "err-yaml-duplicate-key-step",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n    type: end\n",
+   "errors": [
+    {
+     "line": 7,
+     "column": 5,
+     "code": "yaml_duplicate_key"
+    }
+   ]
+  },
+  {
+   "name": "err-yaml-duplicate-key-variables",
+   "yaml": "name: bad\nvariables:\n  a: 1\n  a: 2\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 4,
+     "column": 3,
+     "code": "yaml_duplicate_key"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-key-document",
+   "yaml": "name: bad\nfoo: 1\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 2,
+     "column": 1,
+     "code": "unknown_key"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-key-trigger",
+   "yaml": "name: bad\ntrigger:\n  type: manual\n  foo: 1\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 4,
+     "column": 3,
+     "code": "unknown_key"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-key-step",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n    foo: 1\n",
+   "errors": [
+    {
+     "line": 7,
+     "column": 5,
+     "code": "unknown_key"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-key-plugin-step-setting-outside-with",
+   "yaml": "name: bad\npermissions: [messaging:send]\ntrigger:\n  type: manual\nsteps:\n  - id: mail\n    type: messaging.send\n    with:\n      channel: email\n      to: a@example.com\n    subject: Hi\n",
+   "errors": [
+    {
+     "line": 11,
+     "column": 5,
+     "code": "unknown_key"
+    }
+   ]
+  },
+  {
+   "name": "err-invalid-type-steps-is-a-map",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps: {a: b}\n",
+   "errors": [
+    {
+     "line": 4,
+     "column": 8,
+     "code": "invalid_type"
+    }
+   ]
+  },
+  {
+   "name": "err-invalid-type-trigger-is-a-string",
+   "yaml": "name: bad\ntrigger: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 2,
+     "column": 10,
+     "code": "invalid_type"
+    }
+   ]
+  },
+  {
+   "name": "err-invalid-type-cases-is-a-list",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: route\n    type: switch\n    value: trigger.data.kind\n    cases: [a, b]\n",
+   "errors": [
+    {
+     "line": 8,
+     "column": 12,
+     "code": "invalid_type"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-node-next",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: a\n    type: set\n    values: {n: 1}\n    next: ghost\n  - id: b\n    type: end\n",
+   "errors": [
+    {
+     "line": 8,
+     "column": 11,
+     "code": "unknown_node"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-node-then",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    type: if\n    condition: trigger.data.ok\n    then: ghost\n    else: end\n",
+   "errors": [
+    {
+     "line": 8,
+     "column": 11,
+     "code": "unknown_node"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-node-else",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    type: if\n    condition: trigger.data.ok\n    then: end\n    else: ghost\n",
+   "errors": [
+    {
+     "line": 9,
+     "column": 11,
+     "code": "unknown_node"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-node-case-target",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: route\n    type: switch\n    value: trigger.data.kind\n    cases:\n      a: ghost\n      b: end\n",
+   "errors": [
+    {
+     "line": 9,
+     "column": 10,
+     "code": "unknown_node"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-node-default",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: route\n    type: switch\n    value: trigger.data.kind\n    cases:\n      a: end\n    default: ghost\n",
+   "errors": [
+    {
+     "line": 10,
+     "column": 14,
+     "code": "unknown_node"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-node-on-error",
+   "yaml": "name: bad\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: command\n    command: run {{ trigger.data.id }}\n    on_error: ghost\n",
+   "errors": [
+    {
+     "line": 9,
+     "column": 15,
+     "code": "unknown_node"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-node-layout",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\nlayout:\n  trigger: [0, 0]\n  ghost: [10, 10]\n",
+   "errors": [
+    {
+     "line": 9,
+     "column": 3,
+     "code": "unknown_node"
+    }
+   ]
+  },
+  {
+   "name": "err-validation-missing-field-required-setting-absent",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    type: if\n    then: end\n    else: end\n",
+   "errors": [
+    {
+     "line": 5,
+     "column": 5,
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "err-validation-missing-field-required-setting-empty-string",
+   "yaml": "name: bad\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: command\n    command: \"\"\n",
+   "errors": [
+    {
+     "line": 8,
+     "column": 5,
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "err-validation-invalid-expression",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    type: if\n    condition: trigger.data.total >\n    then: end\n    else: end\n",
+   "errors": [
+    {
+     "line": 7,
+     "column": 5,
+     "code": "invalid_expression"
+    }
+   ]
+  },
+  {
+   "name": "err-validation-unknown-type",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: odd\n    type: demo.nothing\n",
+   "errors": [
+    {
+     "line": 6,
+     "column": 5,
+     "code": "unknown_type"
+    }
+   ]
+  },
+  {
+   "name": "err-validation-invalid-id",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: Bad-Id\n    type: end\n",
+   "errors": [
+    {
+     "line": 5,
+     "column": 9,
+     "code": "invalid_id"
+    }
+   ]
+  },
+  {
+   "name": "err-validation-duplicate-id",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: x\n    type: end\n  - id: x\n    type: end\n",
+   "errors": [
+    {
+     "line": 7,
+     "column": 9,
+     "code": "duplicate_id"
+    }
+   ]
+  },
+  {
+   "name": "err-validation-missing-permission",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: http\n    url: https://example.com\n",
+   "errors": [
+    {
+     "line": 5,
+     "column": 5,
+     "code": "missing_permission"
+    }
+   ]
+  },
+  {
+   "name": "err-validation-cycle-without-wait",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: a\n    type: set\n    values: {n: 1}\n  - id: b\n    type: set\n    values: {n: 2}\n    next: a\n",
+   "errors": [
+    {
+     "line": 5,
+     "column": 5,
+     "code": "cycle_without_wait"
+    }
+   ]
+  },
+  {
+   "name": "err-missing-field-name",
+   "yaml": "trigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 1,
+     "column": 1,
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "err-missing-field-trigger",
+   "yaml": "name: bad\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 1,
+     "column": 1,
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "err-missing-field-trigger-type",
+   "yaml": "name: bad\ntrigger:\n  name: Go\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 3,
+     "column": 3,
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "err-missing-field-step-id",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - type: end\n",
+   "errors": [
+    {
+     "line": 5,
+     "column": 5,
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "err-missing-field-step-type",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: done\n",
+   "errors": [
+    {
+     "line": 5,
+     "column": 5,
+     "code": "missing_field"
+    }
+   ]
+  },
+  {
+   "name": "err-invalid-id-step-named-end",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: end\n    type: end\n",
+   "errors": [
+    {
+     "line": 5,
+     "column": 9,
+     "code": "invalid_id"
+    }
+   ]
+  },
+  {
+   "name": "err-invalid-id-step-named-trigger",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: trigger\n    type: end\n",
+   "errors": [
+    {
+     "line": 5,
+     "column": 9,
+     "code": "invalid_id"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-node-trigger-next",
+   "yaml": "name: bad\ntrigger:\n  type: manual\n  next: ghost\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 4,
+     "column": 9,
+     "code": "unknown_node"
+    }
+   ]
+  },
+  {
+   "name": "err-invalid-type-inf",
+   "yaml": "name: bad\nvariables:\n  a: .inf\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 3,
+     "column": 6,
+     "code": "invalid_type"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-key-setting-the-type-lacks",
+   "yaml": "name: bad\ntrigger:\n  type: manual\nsteps:\n  - id: run\n    type: command\n    command: run {{ vars.x }}\n    condition: vars.ok\n",
+   "errors": [
+    {
+     "line": 8,
+     "column": 5,
+     "code": "unknown_key"
+    }
+   ]
+  },
+  {
+   "name": "err-invalid-field-retry-times-out-of-range",
+   "yaml": "name: bad\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: run\n    type: command\n    command: run {{ vars.x }}\n    retry:\n      times: 11\n",
+   "errors": [
+    {
+     "line": 10,
+     "column": 7,
+     "code": "invalid_field"
+    }
+   ]
+  },
+  {
+   "name": "err-invalid-field-retry-delay-out-of-range",
+   "yaml": "name: bad\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: run\n    type: command\n    command: run {{ vars.x }}\n    retry:\n      times: 1\n      delay: 2h\n",
+   "errors": [
+    {
+     "line": 11,
+     "column": 7,
+     "code": "invalid_field"
+    }
+   ]
+  },
+  {
+   "name": "err-invalid-field-timeout-over-one-hour",
+   "yaml": "name: bad\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: run\n    type: command\n    command: run {{ vars.x }}\n    timeout: 2h\n",
+   "errors": [
+    {
+     "line": 9,
+     "column": 5,
+     "code": "invalid_field"
+    }
+   ]
+  },
+  {
+   "name": "err-invalid-field-limits-key",
+   "yaml": "name: bad\nlimits:\n  max_concurrent_runs: 0\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 3,
+     "column": 3,
+     "code": "invalid_field"
+    }
+   ]
+  },
+  {
+   "name": "err-invalid-field-unknown-key-inside-with",
+   "yaml": "name: bad\npermissions: [messaging:send]\ntrigger:\n  type: manual\nsteps:\n  - id: mail\n    type: messaging.send\n    with:\n      channel: email\n      to: a@example.com\n      bogus: 1\n",
+   "errors": [
+    {
+     "line": 11,
+     "column": 7,
+     "code": "invalid_field"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-permission",
+   "yaml": "name: bad\npermissions: [nope:x]\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 2,
+     "column": 1,
+     "code": "unknown_permission"
+    }
+   ]
+  },
+  {
+   "name": "err-validation-missing-permission-points-at-written-permissions-key",
+   "yaml": "name: bad\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: http\n    url: https://example.com\n",
+   "errors": [
+    {
+     "line": 2,
+     "column": 1,
+     "code": "missing_permission"
+    }
+   ]
+  }
+ ],
+ "write": [
+  {
+   "name": "w-minimal-manual",
+   "flow": {
+    "name": "minimal",
+    "title": "minimal",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: minimal\ntitle: minimal\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-event-trigger-command-last-step-no-next",
+   "flow": {
+    "name": "big-orders",
+    "title": "Big orders",
+    "description": "Alert sales",
+    "enabled": true,
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.event",
+       "name": "Order created",
+       "config": {
+        "event": "store:order.created",
+        "filter": "data.total > 100"
+       }
+      },
+      {
+       "id": "tell",
+       "type": "action.command",
+       "config": {
+        "command": "echo {{ trigger.data.id }}"
+       }
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "tell",
+       "port": "out"
+      }
+     ],
+     "permissions": [
+      "commands:execute"
+     ]
+    }
+   },
+   "yaml": "name: big-orders\ntitle: Big orders\ndescription: Alert sales\nenabled: true\npermissions: [commands:execute]\ntrigger:\n  type: event\n  name: Order created\n  event: store:order.created\n  filter: data.total > 100\nsteps:\n  - id: tell\n    type: command\n    command: echo {{ trigger.data.id }}\n"
+  },
+  {
+   "name": "w-schedule-trigger",
+   "flow": {
+    "name": "nightly",
+    "title": "nightly",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.schedule",
+       "config": {
+        "timeZone": "Europe/Chisinau",
+        "cron": "*/15 * * * *"
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: nightly\ntitle: nightly\ntrigger:\n  type: schedule\n  cron: \"*/15 * * * *\"\n  time_zone: Europe/Chisinau\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-manual-trigger-input-schema",
+   "flow": {
+    "name": "ask",
+    "title": "ask",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {
+        "inputSchema": {
+         "type": "object",
+         "properties": {
+          "first_name": {
+           "type": "string",
+           "title": "First name"
+          }
+         },
+         "required": [
+          "first_name"
+         ]
+        }
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: ask\ntitle: ask\ntrigger:\n  type: manual\n  input_schema:\n    type: object\n    properties:\n      first_name:\n        type: string\n        title: First name\n    required: [first_name]\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-step-set-nested-values",
+   "flow": {
+    "name": "setter",
+    "title": "setter",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "init",
+       "type": "control.set",
+       "config": {
+        "values": {
+         "a": 1,
+         "b": "x y",
+         "c": {
+          "d_e": true,
+          "f": null
+         },
+         "g": [
+          1,
+          2
+         ],
+         "h": {}
+        }
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "init",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "init",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: setter\ntitle: setter\ntrigger:\n  type: manual\nsteps:\n  - id: init\n    type: set\n    values:\n      a: 1\n      b: x y\n      c:\n        d_e: true\n        f: null\n      g: [1, 2]\n      h: {}\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-if-missing-else-edge-written-as-end",
+   "flow": {
+    "name": "iffy",
+    "title": "iffy",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "check",
+       "type": "control.if",
+       "config": {
+        "condition": "trigger.data.total > 100"
+       }
+      },
+      {
+       "id": "a",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "check",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "check",
+       "to": "a",
+       "port": "true"
+      }
+     ]
+    }
+   },
+   "yaml": "name: iffy\ntitle: iffy\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    type: if\n    condition: trigger.data.total > 100\n    then: a\n    else: end\n  - id: a\n    type: end\n"
+  },
+  {
+   "name": "w-if-both-edges",
+   "flow": {
+    "name": "iffy2",
+    "title": "iffy2",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "check",
+       "type": "control.if",
+       "config": {
+        "condition": "vars.ok"
+       }
+      },
+      {
+       "id": "a",
+       "type": "control.end",
+       "config": {}
+      },
+      {
+       "id": "b",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "check",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "check",
+       "to": "b",
+       "port": "true"
+      },
+      {
+       "id": "e3",
+       "from": "check",
+       "to": "a",
+       "port": "false"
+      }
+     ]
+    }
+   },
+   "yaml": "name: iffy2\ntitle: iffy2\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    type: if\n    condition: vars.ok\n    then: b\n    else: a\n  - id: a\n    type: end\n  - id: b\n    type: end\n"
+  },
+  {
+   "name": "w-if-no-edges-both-end",
+   "flow": {
+    "name": "iffy3",
+    "title": "iffy3",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "check",
+       "type": "control.if",
+       "config": {
+        "condition": "vars.ok"
+       }
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "check",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: iffy3\ntitle: iffy3\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    type: if\n    condition: vars.ok\n    then: end\n    else: end\n"
+  },
+  {
+   "name": "w-if-with-name-and-on-error",
+   "flow": {
+    "name": "iffy4",
+    "title": "iffy4",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "check",
+       "type": "control.if",
+       "name": "Is ok?",
+       "config": {
+        "condition": "vars.ok"
+       }
+      },
+      {
+       "id": "a",
+       "type": "control.end",
+       "config": {}
+      },
+      {
+       "id": "b",
+       "type": "control.end",
+       "config": {}
+      },
+      {
+       "id": "h",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "check",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "check",
+       "to": "a",
+       "port": "true"
+      },
+      {
+       "id": "e3",
+       "from": "check",
+       "to": "b",
+       "port": "false"
+      },
+      {
+       "id": "e4",
+       "from": "check",
+       "to": "h",
+       "port": "error"
+      }
+     ]
+    }
+   },
+   "yaml": "name: iffy4\ntitle: iffy4\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    name: Is ok?\n    type: if\n    condition: vars.ok\n    then: a\n    else: b\n    on_error: h\n  - id: a\n    type: end\n  - id: b\n    type: end\n  - id: h\n    type: end\n"
+  },
+  {
+   "name": "w-switch-cases-and-default",
+   "flow": {
+    "name": "router",
+    "title": "router",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "route",
+       "type": "control.switch",
+       "config": {
+        "value": "trigger.data.kind",
+        "cases": [
+         "order",
+         "refund"
+        ]
+       }
+      },
+      {
+       "id": "x",
+       "type": "control.end",
+       "config": {}
+      },
+      {
+       "id": "y",
+       "type": "control.end",
+       "config": {}
+      },
+      {
+       "id": "z",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "route",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "route",
+       "to": "x",
+       "port": "case:order"
+      },
+      {
+       "id": "e3",
+       "from": "route",
+       "to": "y",
+       "port": "case:refund"
+      },
+      {
+       "id": "e4",
+       "from": "route",
+       "to": "z",
+       "port": "default"
+      }
+     ]
+    }
+   },
+   "yaml": "name: router\ntitle: router\ntrigger:\n  type: manual\nsteps:\n  - id: route\n    type: switch\n    value: trigger.data.kind\n    cases:\n      order: x\n      refund: y\n    default: z\n  - id: x\n    type: end\n  - id: y\n    type: end\n  - id: z\n    type: end\n"
+  },
+  {
+   "name": "w-wait-duration",
+   "flow": {
+    "name": "waiter",
+    "title": "waiter",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "pause",
+       "type": "control.wait",
+       "config": {
+        "duration": "1.5h"
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "pause",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "pause",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: waiter\ntitle: waiter\ntrigger:\n  type: manual\nsteps:\n  - id: pause\n    type: wait\n    duration: 1.5h\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-wait-until-template-is-quoted",
+   "flow": {
+    "name": "waiter2",
+    "title": "waiter2",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "pause",
+       "type": "control.wait",
+       "config": {
+        "until": "{{ vars.resume_at }}"
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "pause",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "pause",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: waiter2\ntitle: waiter2\ntrigger:\n  type: manual\nsteps:\n  - id: pause\n    type: wait\n    until: \"{{ vars.resume_at }}\"\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-http-schema-order-and-flow-list",
+   "flow": {
+    "name": "caller",
+    "title": "caller",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "call",
+       "type": "action.http",
+       "config": {
+        "url": "https://api.example.com/x",
+        "expectStatus": [
+         200,
+         201
+        ],
+        "method": "POST",
+        "body": "{\"a\": 1}",
+        "headers": {
+         "Content-Type": "application/json"
+        }
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "call",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "call",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "permissions": [
+      "http:request"
+     ]
+    }
+   },
+   "yaml": "name: caller\ntitle: caller\npermissions: [http:request]\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: http\n    method: POST\n    url: https://api.example.com/x\n    headers:\n      Content-Type: application/json\n    body: \"{\\\"a\\\": 1}\"\n    expect_status: [200, 201]\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-http-empty-map-and-empty-list",
+   "flow": {
+    "name": "caller2",
+    "title": "caller2",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "call",
+       "type": "action.http",
+       "config": {
+        "url": "https://example.com",
+        "headers": {},
+        "expectStatus": []
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "call",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "call",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "permissions": [
+      "http:request"
+     ]
+    }
+   },
+   "yaml": "name: caller2\ntitle: caller2\npermissions: [http:request]\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: http\n    url: https://example.com\n    headers: {}\n    expect_status: []\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-publish-event",
+   "flow": {
+    "name": "publisher",
+    "title": "publisher",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "pub",
+       "type": "action.publishEvent",
+       "config": {
+        "data": {
+         "order_id": "{{ trigger.data.id }}",
+         "n": 1
+        },
+        "event": "orders:big"
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "pub",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "pub",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "permissions": [
+      "events:publish"
+     ]
+    }
+   },
+   "yaml": "name: publisher\ntitle: publisher\npermissions: [events:publish]\ntrigger:\n  type: manual\nsteps:\n  - id: pub\n    type: publish_event\n    event: orders:big\n    data:\n      order_id: \"{{ trigger.data.id }}\"\n      n: 1\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-notify-schema-order-and-camel-to-snake",
+   "flow": {
+    "name": "notifier",
+    "title": "notifier",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "tell",
+       "type": "action.notify",
+       "config": {
+        "message": "Order {{ trigger.data.id }} is big",
+        "title": "Big order",
+        "requiredPermission": "jobs:manage",
+        "severity": "warning",
+        "link": "/orders/{{ trigger.data.id }}"
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "tell",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "tell",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: notifier\ntitle: notifier\ntrigger:\n  type: manual\nsteps:\n  - id: tell\n    type: notify\n    severity: warning\n    title: Big order\n    message: Order {{ trigger.data.id }} is big\n    link: /orders/{{ trigger.data.id }}\n    required_permission: jobs:manage\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-end-output-and-fail-message",
+   "flow": {
+    "name": "enders",
+    "title": "enders",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "first",
+       "type": "control.set",
+       "config": {
+        "values": {
+         "total": 1
+        }
+       }
+      },
+      {
+       "id": "finish",
+       "type": "control.end",
+       "config": {
+        "output": {
+         "total": "{{ vars.total }}",
+         "ok": true
+        }
+       }
+      },
+      {
+       "id": "stop",
+       "type": "control.fail",
+       "config": {
+        "message": "Not allowed: stop"
+       }
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "first",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "first",
+       "to": "finish",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: enders\ntitle: enders\ntrigger:\n  type: manual\nsteps:\n  - id: first\n    type: set\n    values:\n      total: 1\n  - id: finish\n    type: end\n    output:\n      total: \"{{ vars.total }}\"\n      ok: true\n  - id: stop\n    type: fail\n    message: \"Not allowed: stop\"\n"
+  },
+  {
+   "name": "w-next-written-when-not-the-following-step",
+   "flow": {
+    "name": "skip",
+    "title": "skip",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "a",
+       "type": "control.set",
+       "config": {
+        "values": {
+         "n": 1
+        }
+       }
+      },
+      {
+       "id": "b",
+       "type": "control.end",
+       "config": {}
+      },
+      {
+       "id": "c",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "a",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "a",
+       "to": "c",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: skip\ntitle: skip\ntrigger:\n  type: manual\nsteps:\n  - id: a\n    type: set\n    values:\n      n: 1\n    next: c\n  - id: b\n    type: end\n  - id: c\n    type: end\n"
+  },
+  {
+   "name": "w-next-end-when-no-out-edge-and-not-last",
+   "flow": {
+    "name": "stop-early",
+    "title": "stop-early",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "a",
+       "type": "control.set",
+       "config": {
+        "values": {
+         "n": 1
+        }
+       }
+      },
+      {
+       "id": "b",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "a",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: stop-early\ntitle: stop-early\ntrigger:\n  type: manual\nsteps:\n  - id: a\n    type: set\n    values:\n      n: 1\n    next: end\n  - id: b\n    type: end\n"
+  },
+  {
+   "name": "w-next-from-last-step-back-to-an-earlier-one",
+   "flow": {
+    "name": "poll",
+    "title": "poll",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "check",
+       "type": "control.if",
+       "config": {
+        "condition": "vars.ready"
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      },
+      {
+       "id": "pause",
+       "type": "control.wait",
+       "config": {
+        "duration": "1m"
+       }
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "check",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "check",
+       "to": "done",
+       "port": "true"
+      },
+      {
+       "id": "e3",
+       "from": "check",
+       "to": "pause",
+       "port": "false"
+      },
+      {
+       "id": "e4",
+       "from": "pause",
+       "to": "check",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: poll\ntitle: poll\ntrigger:\n  type: manual\nsteps:\n  - id: check\n    type: if\n    condition: vars.ready\n    then: done\n    else: pause\n  - id: done\n    type: end\n  - id: pause\n    type: wait\n    duration: 1m\n    next: check\n"
+  },
+  {
+   "name": "w-last-step-without-out-edge-has-no-next",
+   "flow": {
+    "name": "last",
+    "title": "last",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "a",
+       "type": "control.set",
+       "config": {
+        "values": {
+         "n": 1
+        }
+       }
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "a",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: last\ntitle: last\ntrigger:\n  type: manual\nsteps:\n  - id: a\n    type: set\n    values:\n      n: 1\n"
+  },
+  {
+   "name": "w-on-error-id-and-continue",
+   "flow": {
+    "name": "err",
+    "title": "err",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "c1",
+       "type": "action.command",
+       "config": {
+        "command": "run {{ vars.a }}"
+       }
+      },
+      {
+       "id": "c2",
+       "type": "action.command",
+       "config": {
+        "command": "run {{ vars.b }}"
+       },
+       "policy": {
+        "onError": "continue"
+       }
+      },
+      {
+       "id": "ok",
+       "type": "control.end",
+       "config": {}
+      },
+      {
+       "id": "handler",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "c1",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "c1",
+       "to": "c2",
+       "port": "out"
+      },
+      {
+       "id": "e3",
+       "from": "c1",
+       "to": "handler",
+       "port": "error"
+      },
+      {
+       "id": "e4",
+       "from": "c2",
+       "to": "ok",
+       "port": "out"
+      }
+     ],
+     "permissions": [
+      "commands:execute"
+     ]
+    }
+   },
+   "yaml": "name: err\ntitle: err\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: c1\n    type: command\n    command: run {{ vars.a }}\n    on_error: handler\n  - id: c2\n    type: command\n    command: run {{ vars.b }}\n    on_error: continue\n  - id: ok\n    type: end\n  - id: handler\n    type: end\n"
+  },
+  {
+   "name": "w-retry-block-and-timeout-only-when-present",
+   "flow": {
+    "name": "retries",
+    "title": "retries",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "a",
+       "type": "action.command",
+       "config": {
+        "command": "run {{ vars.a }}"
+       },
+       "policy": {
+        "retries": 3,
+        "retryDelay": "1m",
+        "retryStrategy": "exponential",
+        "timeout": "10m"
+       }
+      },
+      {
+       "id": "b",
+       "type": "action.command",
+       "config": {
+        "command": "run {{ vars.b }}"
+       },
+       "policy": {
+        "retries": 2
+       }
+      },
+      {
+       "id": "c",
+       "type": "action.command",
+       "config": {
+        "command": "run {{ vars.c }}"
+       },
+       "policy": {
+        "timeout": "1h"
+       }
+      },
+      {
+       "id": "d",
+       "type": "action.http",
+       "config": {
+        "url": "https://example.com"
+       },
+       "policy": {
+        "timeout": "5m",
+        "retries": 1,
+        "retryStrategy": "linear"
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "a",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "a",
+       "to": "b",
+       "port": "out"
+      },
+      {
+       "id": "e3",
+       "from": "b",
+       "to": "c",
+       "port": "out"
+      },
+      {
+       "id": "e4",
+       "from": "c",
+       "to": "d",
+       "port": "out"
+      },
+      {
+       "id": "e5",
+       "from": "d",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "permissions": [
+      "commands:execute",
+      "http:request"
+     ]
+    }
+   },
+   "yaml": "name: retries\ntitle: retries\npermissions: [commands:execute, http:request]\ntrigger:\n  type: manual\nsteps:\n  - id: a\n    type: command\n    command: run {{ vars.a }}\n    retry:\n      times: 3\n      delay: 1m\n      strategy: exponential\n    timeout: 10m\n  - id: b\n    type: command\n    command: run {{ vars.b }}\n    retry:\n      times: 2\n  - id: c\n    type: command\n    command: run {{ vars.c }}\n    timeout: 1h\n  - id: d\n    type: http\n    url: https://example.com\n    retry:\n      times: 1\n      strategy: linear\n    timeout: 5m\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-step-key-order-full",
+   "flow": {
+    "name": "order",
+    "title": "order",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "c1",
+       "type": "action.command",
+       "name": "Run it",
+       "config": {
+        "command": "echo {{ vars.x }}"
+       },
+       "policy": {
+        "retries": 2,
+        "timeout": "1m"
+       }
+      },
+      {
+       "id": "skip",
+       "type": "control.end",
+       "config": {}
+      },
+      {
+       "id": "ok",
+       "type": "control.end",
+       "config": {}
+      },
+      {
+       "id": "handler",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "c1",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "c1",
+       "to": "ok",
+       "port": "out"
+      },
+      {
+       "id": "e3",
+       "from": "c1",
+       "to": "handler",
+       "port": "error"
+      }
+     ],
+     "permissions": [
+      "commands:execute"
+     ]
+    }
+   },
+   "yaml": "name: order\ntitle: order\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: c1\n    name: Run it\n    type: command\n    command: echo {{ vars.x }}\n    next: ok\n    retry:\n      times: 2\n    timeout: 1m\n    on_error: handler\n  - id: skip\n    type: end\n  - id: ok\n    type: end\n  - id: handler\n    type: end\n"
+  },
+  {
+   "name": "w-plugin-step-with-schema-order-then-alphabetical",
+   "flow": {
+    "name": "plugins",
+    "title": "plugins",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "mail",
+       "type": "messaging.send",
+       "name": "Mail",
+       "config": {
+        "to": "a@b.c",
+        "zeta": 1,
+        "channel": "email",
+        "alpha": [
+         1,
+         2
+        ],
+        "subject": "Hi",
+        "body": "x"
+       }
+      },
+      {
+       "id": "roll",
+       "type": "demo.roll_dice",
+       "config": {
+        "sides": 20
+       },
+       "policy": {
+        "retries": 1
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "mail",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "mail",
+       "to": "roll",
+       "port": "out"
+      },
+      {
+       "id": "e3",
+       "from": "roll",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "permissions": [
+      "messaging:send"
+     ]
+    }
+   },
+   "yaml": "name: plugins\ntitle: plugins\npermissions: [messaging:send]\ntrigger:\n  type: manual\nsteps:\n  - id: mail\n    name: Mail\n    type: messaging.send\n    with:\n      channel: email\n      to: a@b.c\n      subject: Hi\n      body: x\n      alpha: [1, 2]\n      zeta: 1\n  - id: roll\n    type: demo.roll_dice\n    with:\n      sides: 20\n    retry:\n      times: 1\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-block-lists-of-maps-and-nested-scalar-lists",
+   "flow": {
+    "name": "lists",
+    "title": "lists",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "s",
+       "type": "control.set",
+       "config": {
+        "values": {
+         "rows": [
+          {
+           "id": 1,
+           "tags": [
+            "x",
+            "y"
+           ]
+          },
+          {
+           "id": 2,
+           "tags": []
+          }
+         ],
+         "pairs": [
+          [
+           1,
+           2
+          ],
+          [
+           3,
+           4
+          ]
+         ],
+         "mixed": [
+          1,
+          {
+           "k": "v"
+          },
+          "a, b",
+          {},
+          []
+         ]
+        }
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "s",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "s",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: lists\ntitle: lists\ntrigger:\n  type: manual\nsteps:\n  - id: s\n    type: set\n    values:\n      rows:\n        - id: 1\n          tags: [x, y]\n        - id: 2\n          tags: []\n      pairs:\n        - [1, 2]\n        - [3, 4]\n      mixed:\n        - 1\n        - k: v\n        - a, b\n        - {}\n        - []\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-null-booleans-numbers",
+   "flow": {
+    "name": "scalars",
+    "title": "scalars",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "s",
+       "type": "control.set",
+       "config": {
+        "values": {
+         "n": null,
+         "t": true,
+         "f": false,
+         "zero": 0,
+         "neg": -1,
+         "frac": 1.5,
+         "big": 1e+21,
+         "small": 1e-7,
+         "tenth": 0.1,
+         "huge": 123456789012345680000
+        }
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "s",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "s",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: scalars\ntitle: scalars\ntrigger:\n  type: manual\nsteps:\n  - id: s\n    type: set\n    values:\n      n: null\n      t: true\n      f: false\n      zero: 0\n      neg: -1\n      frac: 1.5\n      big: 1e+21\n      small: 1e-7\n      tenth: 0.1\n      huge: 123456789012345680000\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-quoting-rule-5-special-starts-and-contents",
+   "flow": {
+    "name": "quote1",
+    "title": "quote1",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "variables": {
+      "s01": "",
+      "s02": " lead",
+      "s03": "trail ",
+      "s04": "-a",
+      "s05": "?a",
+      "s06": ":a",
+      "s07": ",a",
+      "s08": "[a",
+      "s09": "]a",
+      "s10": "{a",
+      "s11": "}a",
+      "s12": "#a",
+      "s13": "&a",
+      "s14": "*a",
+      "s15": "!a",
+      "s16": "|a",
+      "s17": ">a",
+      "s18": "'a",
+      "s19": "\"a",
+      "s20": "%a",
+      "s21": "@a",
+      "s22": "`a",
+      "s23": "a: b",
+      "s24": "a #b",
+      "s25": "abc:",
+      "s26": "a\u0001b",
+      "s27": "a\tb",
+      "s28": "a\u0007b",
+      "s29": "say \"hi\": now",
+      "s30": "back\\slash: x",
+      "s31": "-"
+     }
+    }
+   },
+   "yaml": "name: quote1\ntitle: quote1\nvariables:\n  s01: \"\"\n  s02: \" lead\"\n  s03: \"trail \"\n  s04: \"-a\"\n  s05: \"?a\"\n  s06: \":a\"\n  s07: \",a\"\n  s08: \"[a\"\n  s09: \"]a\"\n  s10: \"{a\"\n  s11: \"}a\"\n  s12: \"#a\"\n  s13: \"&a\"\n  s14: \"*a\"\n  s15: \"!a\"\n  s16: \"|a\"\n  s17: \">a\"\n  s18: \"'a\"\n  s19: \"\\\"a\"\n  s20: \"%a\"\n  s21: \"@a\"\n  s22: \"`a\"\n  s23: \"a: b\"\n  s24: \"a #b\"\n  s25: \"abc:\"\n  s26: \"a\\u0001b\"\n  s27: \"a\\tb\"\n  s28: \"a\\u0007b\"\n  s29: \"say \\\"hi\\\": now\"\n  s30: \"back\\\\slash: x\"\n  s31: \"-\"\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-quoting-rule-5-keyword-and-number-lookalikes",
+   "flow": {
+    "name": "quote2",
+    "title": "quote2",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "variables": {
+      "s01": "null",
+      "s02": "Null",
+      "s03": "NULL",
+      "s04": "nULL",
+      "s05": "~",
+      "s06": "true",
+      "s07": "True",
+      "s08": "TRUE",
+      "s09": "tRuE",
+      "s10": "false",
+      "s11": "False",
+      "s12": "yes",
+      "s13": "Yes",
+      "s14": "YES",
+      "s15": "no",
+      "s16": "No",
+      "s17": "on",
+      "s18": "On",
+      "s19": "ON",
+      "s20": "off",
+      "s21": "Off",
+      "s22": "oFf",
+      "s23": "1",
+      "s24": "-1",
+      "s25": "+1",
+      "s26": "1.",
+      "s27": "1.5",
+      "s28": ".5",
+      "s29": "1e5",
+      "s30": "1E+5",
+      "s31": "-2.5e-3",
+      "s32": "007",
+      "s33": "0x1F",
+      "s34": "0o17",
+      "s35": ".inf",
+      "s36": "-.Inf",
+      "s37": "+.NaN",
+      "s38": ".nan",
+      "s39": ".INF"
+     }
+    }
+   },
+   "yaml": "name: quote2\ntitle: quote2\nvariables:\n  s01: \"null\"\n  s02: \"Null\"\n  s03: \"NULL\"\n  s04: \"nULL\"\n  s05: \"~\"\n  s06: \"true\"\n  s07: \"True\"\n  s08: \"TRUE\"\n  s09: \"tRuE\"\n  s10: \"false\"\n  s11: \"False\"\n  s12: \"yes\"\n  s13: \"Yes\"\n  s14: \"YES\"\n  s15: \"no\"\n  s16: \"No\"\n  s17: \"on\"\n  s18: \"On\"\n  s19: \"ON\"\n  s20: \"off\"\n  s21: \"Off\"\n  s22: \"oFf\"\n  s23: \"1\"\n  s24: \"-1\"\n  s25: \"+1\"\n  s26: \"1.\"\n  s27: \"1.5\"\n  s28: \".5\"\n  s29: \"1e5\"\n  s30: \"1E+5\"\n  s31: \"-2.5e-3\"\n  s32: \"007\"\n  s33: \"0x1F\"\n  s34: \"0o17\"\n  s35: \".inf\"\n  s36: \"-.Inf\"\n  s37: \"+.NaN\"\n  s38: \".nan\"\n  s39: \".INF\"\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-quoting-rule-5-plain-strings",
+   "flow": {
+    "name": "plain1",
+    "title": "plain1",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "variables": {
+      "s01": "y",
+      "s02": "n",
+      "s03": "0b11",
+      "s04": "1_000",
+      "s05": "1e",
+      "s06": "1.2.3",
+      "s07": "2026-12-24",
+      "s08": "2026-12-24T10:00:00Z",
+      "s09": "12:30",
+      "s10": "NaN",
+      "s11": "Infinity",
+      "s12": "nullx",
+      "s13": "truee",
+      "s14": "a1",
+      "s15": "e5",
+      "s16": "1-2",
+      "s17": "12abc",
+      "s18": "store:order.created",
+      "s19": "{{ trigger.data.id }}",
+      "s20": "Big order {{ trigger.data.id }}",
+      "s21": "a#b",
+      "s22": "http://x.y/z?q=1&r=2",
+      "s23": "a:b",
+      "s24": "back\\slash",
+      "s25": "say \"hi\"",
+      "s26": "it's",
+      "s27": "ünï ☃ 😀",
+      "s28": "a=b",
+      "s29": "50%",
+      "s30": "a@b",
+      "s31": "a*b",
+      "s32": "a!b",
+      "s33": "a|b",
+      "s34": "a>b",
+      "s35": "a?b",
+      "s36": "a`b",
+      "s37": "a, b [c] {d}",
+      "s38": "two  spaces"
+     }
+    }
+   },
+   "yaml": "name: plain1\ntitle: plain1\nvariables:\n  s01: y\n  s02: n\n  s03: 0b11\n  s04: 1_000\n  s05: 1e\n  s06: 1.2.3\n  s07: 2026-12-24\n  s08: 2026-12-24T10:00:00Z\n  s09: 12:30\n  s10: NaN\n  s11: Infinity\n  s12: nullx\n  s13: truee\n  s14: a1\n  s15: e5\n  s16: 1-2\n  s17: 12abc\n  s18: store:order.created\n  s19: \"{{ trigger.data.id }}\"\n  s20: Big order {{ trigger.data.id }}\n  s21: a#b\n  s22: http://x.y/z?q=1&r=2\n  s23: a:b\n  s24: back\\slash\n  s25: say \"hi\"\n  s26: it's\n  s27: ünï ☃ 😀\n  s28: a=b\n  s29: 50%\n  s30: a@b\n  s31: a*b\n  s32: a!b\n  s33: a|b\n  s34: a>b\n  s35: a?b\n  s36: a`b\n  s37: a, b [c] {d}\n  s38: two  spaces\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-quoting-in-flow-lists",
+   "flow": {
+    "name": "flowq",
+    "title": "flowq",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "variables": {
+      "l": [
+       "a",
+       "b c",
+       "x,y",
+       "[z]",
+       "{k}",
+       "p}",
+       "",
+       "true",
+       "1",
+       "store:order.created",
+       "a:b",
+       "{{ a }}",
+       "a: b",
+       "-x",
+       "it's",
+       "multi\nline",
+       "ünï",
+       "null",
+       "1e5",
+       "a#b",
+       "a #b",
+       "0x1F"
+      ]
+     }
+    }
+   },
+   "yaml": "name: flowq\ntitle: flowq\nvariables:\n  l: [a, b c, \"x,y\", \"[z]\", \"{k}\", \"p}\", \"\", \"true\", \"1\", store:order.created, a:b, \"{{ a }}\", \"a: b\", \"-x\", it's, \"multi\\nline\", ünï, \"null\", \"1e5\", a#b, \"a #b\", \"0x1F\"]\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-multiline-strings",
+   "flow": {
+    "name": "multi",
+    "title": "multi",
+    "description": "Line one\nLine two",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "s",
+       "type": "control.set",
+       "config": {
+        "values": {
+         "a": "one\ntwo",
+         "b": "one\ntwo\n",
+         "c": "one\n two",
+         "d": "one \ntwo",
+         "e": "one\n\ntwo",
+         "f": "tab\there\nx",
+         "g": "x\ny\u0001",
+         "h": "cr\r\nlf",
+         "i": " lead\nx",
+         "j": "x\n ",
+         "m": {
+          "n": "p\nq"
+         },
+         "l": [
+          "p\nq"
+         ],
+         "items": [
+          {
+           "t": "a\nb"
+          }
+         ]
+        }
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "s",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "s",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: multi\ntitle: multi\ndescription: |-\n  Line one\n  Line two\ntrigger:\n  type: manual\nsteps:\n  - id: s\n    type: set\n    values:\n      a: |-\n        one\n        two\n      b: |\n        one\n        two\n      c: \"one\\n two\"\n      d: \"one \\ntwo\"\n      e: |-\n        one\n\n        two\n      f: \"tab\\there\\nx\"\n      g: \"x\\ny\\u0001\"\n      h: \"cr\\r\\nlf\"\n      i: \" lead\\nx\"\n      j: \"x\\n \"\n      m:\n        n: |-\n          p\n          q\n      l: [\"p\\nq\"]\n      items:\n        - t: |-\n            a\n            b\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-several-flows-as-documents",
+   "flows": [
+    {
+     "name": "first",
+     "title": "first",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    },
+    {
+     "name": "second",
+     "title": "Second flow",
+     "enabled": false,
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.schedule",
+        "config": {
+         "cron": "0 * * * *"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ],
+   "yaml": "name: first\ntitle: first\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n---\nname: second\ntitle: Second flow\nenabled: false\ntrigger:\n  type: schedule\n  cron: 0 * * * *\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-layout-only-for-nodes-with-a-position",
+   "flow": {
+    "name": "placed",
+    "title": "placed",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {},
+       "position": {
+        "x": 0,
+        "y": 0
+       }
+      },
+      {
+       "id": "a",
+       "type": "control.set",
+       "config": {
+        "values": {
+         "n": 1
+        }
+       },
+       "position": {
+        "x": 100,
+        "y": -20.5
+       }
+      },
+      {
+       "id": "b",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "a",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "a",
+       "to": "b",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: placed\ntitle: placed\ntrigger:\n  type: manual\nsteps:\n  - id: a\n    type: set\n    values:\n      n: 1\n  - id: b\n    type: end\nlayout:\n  trigger: [0, 0]\n  a: [100, -20.5]\n"
+  },
+  {
+   "name": "w-layout-position-on-the-last-node-only",
+   "flow": {
+    "name": "placed2",
+    "title": "placed2",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "b",
+       "type": "control.end",
+       "config": {},
+       "position": {
+        "x": 1,
+        "y": 2
+       }
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "b",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: placed2\ntitle: placed2\ntrigger:\n  type: manual\nsteps:\n  - id: b\n    type: end\nlayout:\n  b: [1, 2]\n"
+  },
+  {
+   "name": "w-document-key-order-and-limits",
+   "flow": {
+    "name": "everything",
+    "title": "Every key",
+    "description": "A: b",
+    "enabled": false,
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "variables": {
+      "z": 1,
+      "a": 2,
+      "m": {
+       "y": 1,
+       "b": 2
+      }
+     },
+     "permissions": [
+      "commands:execute",
+      "http:request"
+     ],
+     "limits": {
+      "maxConcurrentRuns": 5,
+      "overlap": "skip"
+     }
+    }
+   },
+   "yaml": "name: everything\ntitle: Every key\ndescription: \"A: b\"\nenabled: false\npermissions: [commands:execute, http:request]\nvariables:\n  z: 1\n  a: 2\n  m:\n    y: 1\n    b: 2\nlimits:\n  max_concurrent_runs: 5\n  overlap: skip\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-limits-only-overlap",
+   "flow": {
+    "name": "lim",
+    "title": "lim",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "limits": {
+      "overlap": "skip"
+     }
+    }
+   },
+   "yaml": "name: lim\ntitle: lim\nlimits:\n  overlap: skip\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-title-and-description-quoting",
+   "flow": {
+    "name": "titles",
+    "title": "Tell: sales #1",
+    "description": "a #b",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: titles\ntitle: \"Tell: sales #1\"\ndescription: \"a #b\"\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-title-yes-is-quoted",
+   "flow": {
+    "name": "titles2",
+    "title": "yes",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: titles2\ntitle: \"yes\"\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-trigger-only-flow-writes-empty-steps",
+   "flow": {
+    "name": "trigger-only",
+    "title": "trigger-only",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      }
+     ],
+     "edges": []
+    }
+   },
+   "yaml": "name: trigger-only\ntitle: trigger-only\ntrigger:\n  type: manual\nsteps: []\n"
+  },
+  {
+   "name": "w-empty-description-is-left-out",
+   "flow": {
+    "name": "nodesc",
+    "title": "nodesc",
+    "description": "",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: nodesc\ntitle: nodesc\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "noReadBack": true
+  },
+  {
+   "name": "w-enabled-true-is-written",
+   "flow": {
+    "name": "en",
+    "title": "en",
+    "enabled": true,
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: en\ntitle: en\nenabled: true\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-limits-max-queued",
+   "flow": {
+    "name": "lq",
+    "title": "lq",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "limits": {
+      "maxConcurrentRuns": 3,
+      "overlap": "skip",
+      "maxQueued": 50
+     }
+    }
+   },
+   "yaml": "name: lq\ntitle: lq\nlimits:\n  max_concurrent_runs: 3\n  overlap: skip\n  max_queued: 50\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-switch-case-without-edge-and-no-default-edge",
+   "flow": {
+    "name": "sw",
+    "title": "sw",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "route",
+       "type": "control.switch",
+       "config": {
+        "value": "vars.k",
+        "cases": [
+         "a",
+         "b"
+        ]
+       }
+      },
+      {
+       "id": "x",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "route",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "route",
+       "to": "x",
+       "port": "case:a"
+      }
+     ]
+    }
+   },
+   "yaml": "name: sw\ntitle: sw\ntrigger:\n  type: manual\nsteps:\n  - id: route\n    type: switch\n    value: vars.k\n    cases:\n      a: x\n      b: end\n    default: end\n  - id: x\n    type: end\n"
+  },
+  {
+   "name": "w-retry-with-only-delay",
+   "flow": {
+    "name": "rd",
+    "title": "rd",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "c",
+       "type": "action.command",
+       "config": {
+        "command": "run {{ vars.a }}"
+       },
+       "policy": {
+        "retryDelay": "1m"
+       }
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "c",
+       "port": "out"
+      }
+     ],
+     "permissions": [
+      "commands:execute"
+     ]
+    }
+   },
+   "yaml": "name: rd\ntitle: rd\npermissions: [commands:execute]\ntrigger:\n  type: manual\nsteps:\n  - id: c\n    type: command\n    command: run {{ vars.a }}\n    retry:\n      delay: 1m\n"
+  },
+  {
+   "name": "w-plugin-step-with-empty-config-has-no-with",
+   "flow": {
+    "name": "pe",
+    "title": "pe",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "roll",
+       "type": "demo.roll_dice",
+       "config": {},
+       "policy": {
+        "retries": 1
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "roll",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "roll",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: pe\ntitle: pe\ntrigger:\n  type: manual\nsteps:\n  - id: roll\n    type: demo.roll_dice\n    retry:\n      times: 1\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-plugin-with-additional-properties-code-unit-order",
+   "flow": {
+    "name": "pf",
+    "title": "pf",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "f",
+       "type": "demo.free",
+       "config": {
+        "zeta": 1,
+        "name": "n",
+        "Beta": 2,
+        "alpha": {
+         "b_c": 1
+        },
+        "_x": 3
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "f",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "f",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: pf\ntitle: pf\ntrigger:\n  type: manual\nsteps:\n  - id: f\n    type: demo.free\n    with:\n      name: n\n      Beta: 2\n      _x: 3\n      alpha:\n        b_c: 1\n      zeta: 1\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-map-keys-are-quoted-by-the-same-rule",
+   "flow": {
+    "name": "keys",
+    "title": "keys",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "variables": {
+      "a b": 1,
+      "-x": 2,
+      "true": 3,
+      "a: b": 4,
+      "#x": 5,
+      "1.5": 6,
+      "null": 7,
+      "": 8,
+      "plain_key": 9
+     }
+    }
+   },
+   "yaml": "name: keys\ntitle: keys\nvariables:\n  a b: 1\n  \"-x\": 2\n  \"true\": 3\n  \"a: b\": 4\n  \"#x\": 5\n  \"1.5\": 6\n  \"null\": 7\n  \"\": 8\n  plain_key: 9\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-control-characters-escape-in-lower-case-hex",
+   "flow": {
+    "name": "ctl",
+    "title": "ctl",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "variables": {
+      "s1": "a\u007fb",
+      "s2": "a\u0085b",
+      "s3": "a\u2028b",
+      "s4": "a\u001fb",
+      "s5": "a\u009fb",
+      "s6": "a\ufeffb",
+      "s7": "a\u2029b"
+     }
+    }
+   },
+   "yaml": "name: ctl\ntitle: ctl\nvariables:\n  s1: \"a\\u007fb\"\n  s2: \"a\\u0085b\"\n  s3: \"a\\u2028b\"\n  s4: \"a\\u001fb\"\n  s5: \"a\\u009fb\"\n  s6: \"a\\ufeffb\"\n  s7: \"a\\u2029b\"\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-quoting-uppercase-number-prefixes-and-signed-inf",
+   "flow": {
+    "name": "nums",
+    "title": "nums",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "variables": {
+      "a": "0X1F",
+      "b": "0O17",
+      "c": "+.INF",
+      "d": "-.nan",
+      "e": ".NaN",
+      "f": "1_0",
+      "g": "0xZ",
+      "h": "0o8"
+     }
+    }
+   },
+   "yaml": "name: nums\ntitle: nums\nvariables:\n  a: \"0X1F\"\n  b: \"0O17\"\n  c: \"+.INF\"\n  d: \"-.nan\"\n  e: \".NaN\"\n  f: 1_0\n  g: 0xZ\n  h: 0o8\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-multiline-edge-cases-in-double-quotes-and-literal-blocks",
+   "flow": {
+    "name": "ml",
+    "title": "ml",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "s",
+       "type": "control.set",
+       "config": {
+        "values": {
+         "two_newlines": "a\n\n",
+         "starts_newline": "\nabc",
+         "hash_first": "# note\nx",
+         "dash_first": "- item\ny",
+         "listed": [
+          {
+           "k": 1
+          },
+          "p\nq"
+         ]
+        }
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "s",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "s",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: ml\ntitle: ml\ntrigger:\n  type: manual\nsteps:\n  - id: s\n    type: set\n    values:\n      two_newlines: \"a\\n\\n\"\n      starts_newline: \"\\nabc\"\n      hash_first: |-\n        # note\n        x\n      dash_first: |-\n        - item\n        y\n      listed:\n        - k: 1\n        - \"p\\nq\"\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-trigger-next-written-when-not-the-first-step",
+   "flow": {
+    "name": "tn",
+    "title": "tn",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "a",
+       "type": "control.end",
+       "config": {}
+      },
+      {
+       "id": "b",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "b",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: tn\ntitle: tn\ntrigger:\n  type: manual\n  next: b\nsteps:\n  - id: a\n    type: end\n  - id: b\n    type: end\n"
+  },
+  {
+   "name": "w-trigger-next-end-when-no-edge-but-steps-exist",
+   "flow": {
+    "name": "tne",
+    "title": "tne",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.event",
+       "config": {
+        "event": "a:b"
+       }
+      },
+      {
+       "id": "a",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": []
+    }
+   },
+   "yaml": "name: tne\ntitle: tne\ntrigger:\n  type: event\n  event: a:b\n  next: end\nsteps:\n  - id: a\n    type: end\n"
+  }
+ ]
+}
