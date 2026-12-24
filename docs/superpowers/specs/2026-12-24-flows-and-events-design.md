@@ -1406,6 +1406,27 @@ enable the directory sources on them; the docs site reads them at build time. Th
 | a flow added in code in each demo's entry (`hello-from-code`) | flows from code |
 | `prune-flow-runs.job.yaml`, `ping-site.job.yaml`, `daily-hello.job.yaml` | a command job, an HTTP job, a job that starts a flow |
 
+**Larger examples** (added with sections 7a to 7d; same rules: canonical files in `flows-examples/`, copied into
+the three demos, each with a test that runs it end to end, and each explained step by step in the docs). They
+exist to show a real process, so each uses lanes, parameters, people and error handling together:
+
+- `order-fulfilment.flow.yaml`: a webhook starts it with an order; a check refuses an empty order; a loop goes
+  over the lines and totals them; a switch on the total sends orders over a limit to a task for the group
+  `finance` (approve, reject, with a note and a 2-day due that escalates to `admin`); approved orders trigger a
+  job and send a message; every failure lands on one notify step. Lanes: System, Finance, Warehouse. About 15
+  steps.
+- `incident-response.flow.yaml`: starts on `job:failed`; waits up to ten minutes for a `job:completed` of the same
+  job (the job recovered by itself: log and end); otherwise asks the group `admin` what to do (retry the job,
+  ignore, escalate); retry triggers the job and waits for it, with two retries and an error branch; escalate
+  runs the flow `refund-approval`-style subflow `notify-on-call` and publishes `incident:escalated`. Lanes:
+  Monitoring, Operations.
+- `employee-onboarding.flow.yaml`: started by hand with parameters (name, email, team, start date, manager); a
+  task for the manager named in the input (an actor from the run) to confirm the equipment; a loop over a
+  checklist variable that creates one task per item for the group `it`, one after the other; a custom action
+  `create_account` (shipped by the demo with `addAction`); a wait until the start date; a welcome notification.
+  Lanes: HR, Manager, IT.
+- `notify-on-call.flow.yaml`: the small flow the incident example runs as a subflow.
+
 ## 19. Documentation
 
 - Docs site (web-cli `apps/docs`): a "Flows" section (overview, quick start, definitions, YAML, files and code,
