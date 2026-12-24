@@ -176,7 +176,8 @@ published versions. The definition (schema 1):
 }
 ```
 
-- `name` of a flow: `^[a-z][a-z0-9-]{0,59}$`, unique. Node `id`: `^[a-z][a-z0-9_]{0,39}$`, unique in the flow.
+- `name` of a flow: `^[a-z][a-z0-9-]{0,59}$`, unique, and not one of the route words `steps`, `runs`, `schema`,
+  `yaml`, `import`, `sources`. Node `id`: `^[a-z][a-z0-9_]{0,39}$`, unique in the flow.
 - **Exactly one trigger node**, and its id is `trigger`. No other node may have that id.
 - `name` on a node is its display name (optional, at most 80 characters). `position` is optional.
 - An edge leaves `from` through `port` and enters `to`. At most one edge per (`from`, `port`). No edge enters the
@@ -799,7 +800,7 @@ Prefix `/api/v1/qcli/flows`. Lists take `page` (from 1) and `size` (1 to 100, de
 
 | Method and path | Permission | Notes |
 |---|---|---|
-| `GET /` | `flows:read` | `q` (name, title), `enabled`, `origin` (`ui`, `code` or a source id). Item: `id, name, title, description, enabled, publishedVersion, hasDraftChanges, trigger: { type, event?, cron?, timeZone? } (of the published version, else of the draft; kept as columns on write), origin, originSource?, originTitle?, originDetail?, missing?, lastRun?: { id, status, startedAt }, updatedAt` |
+| `GET /` | `flows:read` | `q` (name, title), `enabled`, `origin` (`ui`, `code` or a source id). Item: `id, name, title, description, enabled, publishedVersion, hasDraftChanges, trigger: { type, event?, cron?, timeZone? } (`type` is the step type, `trigger.event`; of the published version, else of the draft; kept as columns on write), origin, originSource?, originTitle?, originDetail?, missing?, lastRun?: { id, status, startedAt }, updatedAt` |
 | `POST /` | `flows:edit` | `{ name, title?, description?, definition? }`; without a definition, a manual trigger alone. 409 `name_taken` |
 | `GET /{id}` | `flows:read` | by id or name: the item, the draft `definition`, `draftRevision`, `issues` of the draft |
 | `PUT /{id}` | `flows:edit` | `{ title?, description?, definition?, expectedRevision }`; 409 `conflict` (answers the current `draftRevision`); 409 `code_flow` |
@@ -811,7 +812,7 @@ Prefix `/api/v1/qcli/flows`. Lists take `page` (from 1) and `size` (1 to 100, de
 | `GET /{id}/versions` | `flows:read` | paged, newest first: `version, note, publishedAt, publishedBy` |
 | `GET /{id}/versions/{n}` | `flows:read` | with `definition` |
 | `POST /{id}/versions/{n}/restore` | `flows:edit` | copies that version into the draft (a new revision) |
-| `POST /{id}/run` | `flows:run` | `{ input?, version?: number \| 'draft' }` (default: the published version; `'draft'` also needs `flows:edit`) → `{ runId }`; 400 `not_published`, `invalid_input`; 409 `flow_busy` |
+| `POST /{id}/run` | `flows:run` | `{ input?, version?: number \| 'draft' }` (default: the published version; `'draft'` also needs `flows:edit`) → 202 `{ runId }`; 400 `not_published`, `invalid_input`; 409 `flow_busy` |
 | `GET /runs` | `flows:read` | `flow` (id or name), `status`, `from`, `to` (ISO, on `createdAt`); newest first |
 | `GET /runs/{id}` | `flows:read` | the run and the `definition` it runs |
 | `GET /runs/{id}/steps` | `flows:read` | paged, by `seq` |
