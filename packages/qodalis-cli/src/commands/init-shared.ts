@@ -28,3 +28,23 @@ export async function askScope(ctx: Context): Promise<string | undefined> {
 }
 
 const isNoScope = (value: string): boolean => ['', '-', 'none'].includes(value.trim().toLowerCase());
+
+/** The package manager a generated project uses: pnpm when it answers `--version`, else npm. */
+export async function pickPackageManager(ctx: Context): Promise<'pnpm' | 'npm'> {
+    return (await ctx.deps.spawn('pnpm', ['--version'])).code === 0 ? 'pnpm' : 'npm';
+}
+
+/** How the package manager runs a package.json script: `pnpm build`, `npm run build`. */
+export const runScript = (pm: 'pnpm' | 'npm', script: string): string => (pm === 'npm' ? `npm run ${script}` : `pnpm ${script}`);
+
+/**
+ * Installs the dependencies of a freshly generated project. The project exists whatever happens, so a failed install is
+ * a warning that names the command to run, never a failed init. Returns whether the install succeeded.
+ */
+export async function installDependencies(ctx: Context, pm: 'pnpm' | 'npm', dir: string): Promise<boolean> {
+    ctx.info(`\nInstalling dependencies with ${pm}...\n`);
+    const install = await ctx.deps.spawn(pm, ['install'], { cwd: dir, inherit: !ctx.json && !ctx.quiet });
+    if (install.code === 0) return true;
+    ctx.warn(`${pm} install failed (exit ${install.code}); the project was created. Run it yourself: cd ${dir} && ${pm} install`);
+    return false;
+}

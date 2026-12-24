@@ -1,7 +1,7 @@
 import { CommandSpec } from '../command';
 import { QdError } from '../errors';
 import { PluginKind } from '../scaffold/names';
-import { PUBLISHING_GUIDE_URL, askScope } from './init-shared';
+import { PUBLISHING_GUIDE_URL, askScope, installDependencies, pickPackageManager, runScript } from './init-shared';
 import { initProject } from './init-project';
 import { PluginAnswers, derivePackageName, detectMonorepo, normalizeScope, npmUserScope, promptForPluginInfo, scaffoldPlugin, toPascalCase, validateFullPackageName, validatePluginName, validateProcessorName } from '../scaffold';
 
@@ -124,33 +124,26 @@ export const initCommand: CommandSpec = {
         for (const file of result.files) ctx.info(`  created ${file}`);
         for (const file of result.updated) ctx.info(`  updated ${file}`);
 
-        let pm = 'npm';
+        let pm: 'pnpm' | 'npm' = 'npm';
+        let installed = false;
         if (!monorepo) {
-            pm = (await ctx.deps.spawn('pnpm', ['--version'])).code === 0 ? 'pnpm' : 'npm';
-            if (!flags['no-install']) {
-                ctx.info(`\nInstalling dependencies with ${pm}...\n`);
-                const install = await ctx.deps.spawn(pm, ['install'], { cwd: result.dir, inherit: !ctx.json && !ctx.quiet });
-                if (install.code !== 0) {
-                    throw new QdError('EINSTALL', `${pm} install failed (exit ${install.code}) in ${result.dir}`, {
-                        hint: `Run it yourself: cd ${result.dir} && ${pm} install`,
-                    });
-                }
-            }
+            pm = await pickPackageManager(ctx);
+            if (!flags['no-install']) installed = await installDependencies(ctx, pm, result.dir);
         }
 
         const folder = monorepo ? result.dir : `qodalis-cli-${answers.name}`;
         const steps = [`cd ${folder}`];
-        if (!monorepo && flags['no-install']) steps.push(`${pm} install`);
+        if (!monorepo && !installed) steps.push(`${pm} install`);
         steps.push('Implement your command in src/lib/processors/');
         if (monorepo) {
             steps.push(`pnpm nx build ${answers.name}`, `pnpm nx test ${answers.name}`);
         } else {
-            steps.push(`${pm === 'npm' ? 'npx' : pm} tsup`, `${ctx.prog} login  (once: sign in to the plugin store)`, `${ctx.prog} publish  (publishes to npm and submits it to the plugin store)`);
+            steps.push(runScript(pm, 'build'), `${ctx.prog} login  (once: sign in to the plugin store)`, `${ctx.prog} publish  (publishes to npm and submits it to the plugin store)`);
         }
         ctx.info('\nDone!\n\nNext steps:');
         steps.forEach((step, i) => ctx.info(`  ${i + 1}. ${step}`));
         ctx.info(`\nPublishing to the plugin store: ${PUBLISHING_GUIDE_URL}`);
 
-        ctx.emit({ dir: result.dir, name: answers.name, scope: scopeOut, package: packageName, monorepo: monorepo !== null, files: result.files });
+        ctx.emit({ dir: result.dir, name: answers.name, scope: scopeOut, package: packageName, monorepo: monorepo !== null, installed, files: result.files });
     },
 };

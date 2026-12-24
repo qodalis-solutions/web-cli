@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { withHarness } from './helpers';
+import { defaultSpawn } from '../src/deps';
 
 // Builds one generated project of each kind for real (npm install, build, test). It needs the registry and a few
 // hundred MB, so it runs only with QD_TEST_BUILD=1 and skips otherwise; the syntax and manifest checks of
@@ -36,6 +37,24 @@ for (const kind of ['console', 'server'] as const) {
             }
             fs.rmSync(path.join(dir, 'node_modules'), { recursive: true, force: true });
             assert.ok(os.tmpdir());
+        });
+    });
+}
+
+// The install `init` itself runs (its own package manager choice and `installDependencies`), with the real spawn: it
+// must install cleanly with whatever pnpm is on this machine (pnpm 11+ refuses ignored build scripts), and init exits 0.
+for (const kind of ['console', 'server', 'web'] as const) {
+    test(`init installs a ${kind} project itself (no --no-install) and its build works`, { skip: enabled ? false : 'set QD_TEST_BUILD=1 to build generated projects (network)' }, async () => {
+        await withHarness({}, async (h) => {
+            const r = await h.exec(['init', 'selfinstall', '--kind', kind, '--scope', 'acme', '--json'], { spawn: defaultSpawn });
+            assert.equal(r.code, 0, r.err);
+            const data = JSON.parse(r.out);
+            assert.equal(data.installed, true, `the install must succeed: ${r.err}`);
+            assert.ok(fs.existsSync(path.join(data.dir, 'node_modules')));
+            const pnpm = has('pnpm', ['--version']);
+            if (pnpm) run('pnpm', ['build'], data.dir);
+            else run('npm', ['run', 'build'], data.dir);
+            fs.rmSync(path.join(data.dir, 'node_modules'), { recursive: true, force: true });
         });
     });
 }

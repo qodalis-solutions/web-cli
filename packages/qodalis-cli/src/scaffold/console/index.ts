@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { QdError } from '../../errors';
+import { pnpmWorkspaceTemplate } from '../templates/pnpm-workspace';
 import type { ConsoleAnswers } from '../names';
 import type { ScaffoldResult } from '../index';
 import {
@@ -42,6 +43,7 @@ export function scaffoldConsolePlugin(
     };
 
     write('package.json', packageJsonTemplate(answers));
+    write('pnpm-workspace.yaml', pnpmWorkspaceTemplate());
     write('vite.config.ts', viteConfigTemplate());
     write('tailwind.config.js', tailwindConfigTemplate());
     write('postcss.config.js', postcssConfigTemplate());

@@ -33,8 +33,8 @@
 <p>Tokens cannot create or revoke tokens, or release a claim (claiming and listing claims work with a token). <code ngNonBindable>qd token</code> prints the page to use; <code ngNonBindable>--open</code> opens it.</p>
 <h3 id="network">ENETWORK and ETIMEOUT</h3>
 <p><code ngNonBindable>ENETWORK</code>: the store was not reached. Check your connection, proxy, and <code ngNonBindable>qd config get registry</code>. <code ngNonBindable>ETIMEOUT</code>: the browser sign-in was not completed in time. Run <code ngNonBindable>qd login</code> again; over SSH use <code ngNonBindable>qd login --no-browser</code> and paste the address of the page that fails to load, or a token.</p>
-<h3 id="exists">EEXIST and EINSTALL</h3>
-<p><code ngNonBindable>qd init</code> does not overwrite a folder: pick another name. When installing the new plugin's dependencies fails, the project is already written; run the package manager in the folder (or use <code ngNonBindable>--no-install</code> and do it later). <code ngNonBindable>qd ci github</code> reports <code ngNonBindable>EEXIST</code> when the workflow file exists; <code ngNonBindable>--force</code> overwrites it.</p>
+<h3 id="exists">EEXIST, and a failed install</h3>
+<p><code ngNonBindable>qd init</code> does not overwrite a folder: pick another name. When installing the new plugin's dependencies fails, the project is already written: <code ngNonBindable>qd init</code> prints a warning with the command to run (<code ngNonBindable>cd &lt;folder&gt; &amp;&amp; pnpm install</code>) and exits 0. Run it, or use <code ngNonBindable>--no-install</code> and do it later. <code ngNonBindable>qd ci github</code> reports <code ngNonBindable>EEXIST</code> when the workflow file exists; <code ngNonBindable>--force</code> overwrites it.</p>
 <h3 id="config">ECONFIG</h3>
 <p><code ngNonBindable>~/.qodalisrc</code> is JSON. Fix it, or delete it and sign in again; it only holds the registry and saved tokens.</p>
 <p>Still stuck? Open an issue on <a href="https://github.com/qodalis-solutions/web-cli/issues" target="_blank" rel="noopener">GitHub</a> with the output of <code ngNonBindable>qd doctor</code> (it prints no tokens).</p>

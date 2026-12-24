@@ -3,6 +3,15 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v2.14.1
+
+### `qd` fixes
+
+- `qd init --kind console` no longer ends with an error on pnpm 11 and newer: the generated project's own `pnpm install` stopped with `ERR_PNPM_IGNORED_BUILDS` (esbuild). Console and server projects now ship a `pnpm-workspace.yaml` that allows esbuild's build script, as web projects already did; the folder is its own workspace root, and npm is unaffected.
+- A failed dependency install after `qd init` is a warning that names the command to run (`cd <dir> && pnpm install`), with exit code 0: the project exists. `--json` output has `installed`.
+- The printed next steps use the package manager and the build script the generated project really has, for every kind: `pnpm build` or `npm run build` (web projects printed `pnpm tsup`).
+- The opt-in real-build test (`QD_TEST_BUILD=1`) now also runs the install through `init` itself.
+
 ## v2.14.0
 
 ### `qd`, the Qodalis command-line tool

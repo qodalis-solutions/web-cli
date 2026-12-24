@@ -133,7 +133,6 @@ Exit codes: `0` success, `1` failure, `2` usage error. A failure prints `qd erro
 | `EUSAGE` | Wrong command, flag or argument (exit code 2) | `qd help <command>` |
 | `ECONFIG` | `~/.qodalisrc` cannot be read or is not valid JSON | Fix or delete `~/.qodalisrc` |
 | `EEXIST` | The folder to create (or the workflow file) already exists | Pick another name or remove it; `--force` for `qd ci github` |
-| `EINSTALL` | Installing the new plugin's dependencies failed | Run the package manager in the folder yourself |
 | `EFORBIDDEN` | The token may not do this (it needs a browser sign-in) | Use the store's site, signed in with GitHub, to manage tokens and release claims |
 | `EREMOTE` | The Plugin store answered with an error | Read the message; if it says internal error, retry later |
 | `ENPM` | `npm publish` failed | Read npm's output; if the version is already on npm, `qd publish --skip-npm` |

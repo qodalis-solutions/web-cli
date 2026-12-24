@@ -220,3 +220,18 @@ test('PyPI names are checked after PEP 503 normalisation', async () => {
         assert.deepEqual(fs.readdirSync(h.cwd), []);
     });
 });
+
+test('a failed install of a console or server project is a warning and exit 0, with the install step listed', async () => {
+    await withHarness({}, async (h) => {
+        const failing = { spawn: async (_c: string, args: string[]) => ({ code: args[0] === 'install' ? 1 : 0, stdout: '', stderr: '' }) };
+        for (const kind of ['console', 'server']) {
+            const r = await h.exec(['init', 'f' + kind, '--kind', kind, '--json'], failing);
+            assert.equal(r.code, 0, kind);
+            assert.equal(JSON.parse(r.out).installed, false);
+            const human = await h.exec(['init', 'g' + kind, '--kind', kind], failing);
+            assert.equal(human.code, 0, kind);
+            assert.match(human.err, /warn.*pnpm install failed|warn.*npm install failed/);
+            assert.match(human.out, /\d\. (npm|pnpm) install/);
+        }
+    });
+});

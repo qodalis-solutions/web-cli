@@ -37,7 +37,6 @@ export const errorCodes: ErrorCodeSpec[] = [
     { code: 'EUSAGE', meaning: 'Wrong command, flag or argument (exit code 2)', whatToDo: 'Run: {prog} help <command>' },
     { code: 'ECONFIG', meaning: '~/.qodalisrc cannot be read or is not valid JSON', whatToDo: 'Fix or delete ~/.qodalisrc' },
     { code: 'EEXIST', meaning: 'The folder to create already exists', whatToDo: 'Pick another name or remove the folder' },
-    { code: 'EINSTALL', meaning: 'Installing the new plugin\'s dependencies failed', whatToDo: 'Run the package manager in the folder yourself' },
     { code: 'EFORBIDDEN', meaning: 'The token may not do this (missing permission, or the action needs a browser sign-in)', whatToDo: 'Use the store\'s site, signed in with GitHub, to manage tokens and release claims' },
     { code: 'EREMOTE', meaning: 'The plugin store answered with an error', whatToDo: 'Read the message; if it says internal error, retry later' },
     { code: 'ENPM', meaning: '"npm publish" failed', whatToDo: 'Read npm\'s output above; if the version is already on npm, run: {prog} publish --skip-npm' },
