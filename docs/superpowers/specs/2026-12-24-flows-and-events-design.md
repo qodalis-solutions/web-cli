@@ -575,6 +575,82 @@ Everything a person can start takes parameters, described the same way and fille
   trigger's settings); starting a job, a flow or an action test that has parameters opens the same generated
   form.
 
+## 7c. People in a flow: tasks, actors and roles
+
+A flow can stop and wait for a person. This is what makes it a process and not only an automation.
+
+**Actors.** An actor is who may act: `users` (ids or names), `groups` (the roles of the users plugin) and
+`permission` (anyone who holds it), in any combination; each text is a template, so an actor can come from the
+run (`{{ trigger.input.manager }}`). The shared type is `FlowActors { users?: string[]; groups?: string[];
+permission?: string }` in the abstractions, with one function that answers whether a caller matches. Without the
+users plugin only `permission` can match.
+
+**The step `human.task`** (group "People", title "Ask a person", ports: one per outcome, `timeout` when `due` is
+set, and `error`):
+
+```yaml
+- id: approve
+  type: task
+  title: "Approve the refund of {{ trigger.input.amount }}"
+  description: "Order {{ trigger.input.order }}, asked by {{ trigger.input.customer }}."
+  actors: { groups: [finance] }
+  form:                        # a parameter list (section 7b): what the person fills in
+    - { name: note, type: text }
+  outcomes:                    # default: approve, reject
+    - { name: approve, title: Approve }
+    - { name: reject, title: Reject, style: danger }
+  due: 2d                      # optional; when it passes the task expires and the run leaves by `timeout`
+  remind: 1d                   # optional; a reminder notification to the actors
+  approve: refund              # wiring: one key per outcome, and `timeout`
+  reject: tell_customer
+  timeout: escalate
+```
+
+- When the step runs, a **task** is created and the run waits (status `waiting`). The output, when a person
+  completes it: `{ outcome, values, comment, completedBy: { id, name }, completedAt }`; the run continues by the
+  port of the outcome. The task is created once per visit (the idempotency key), so a resumed run does not ask
+  twice.
+- **Who may act:** a person who matches the actors may claim, release and complete the task; a claimed task is
+  completed only by its claimer; `flows:admin` may reassign (replace the actors) and cancel. Completing checks the
+  form values (section 7b) and that the outcome exists. Two people completing at once: one wins, the other gets
+  409 `conflict`.
+- **Engine:** a step may return `{ wait: { until?, signal } }`; `FlowsService.signal(runId, nodeId, visit, result)`
+  stores the result and makes the run due at once; the engine then resumes that node with the result. Cancelling
+  the run cancels its open tasks; a run that fails or ends elsewhere cancels them too.
+- **Storage:** `QcliFlowTasks` (Id, RunId, FlowId, FlowName, NodeId, Visit, Title, Description, FormJson,
+  OutcomesJson, ActorsJson, Status `open | completed | cancelled | expired`, ClaimedBy, ClaimedAt, CompletedBy,
+  CompletedAt, Outcome, ValuesJson, Comment, DueAt, RemindAt, CreatedAt; indexes (Status, DueAt), (RunId)) and
+  `QcliFlowTaskActors` (TaskId, Kind `user | group | permission`, Value; index (Kind, Value)), so "my tasks" is
+  one indexed query and never reads every task.
+- **API** under `/api/v1/qcli/flows/tasks` (permission `flows:tasks`, in the catalog group Flows: "Work on the
+  tasks of flows"): `GET /` (mine: open tasks whose actors match me, plus those I claimed; `status`, `flow`,
+  paged; `scope=all` needs `flows:admin`), `GET /count` (`{ open, claimedByMe }`, for the badge), `GET /{id}`,
+  `POST /{id}/claim`, `POST /{id}/release`, `POST /{id}/complete` (`{ outcome, values?, comment? }`),
+  `POST /{id}/reassign` (`{ actors }`), `POST /{id}/cancel`. `tasks` is a reserved flow name.
+- **Telling people:** a notification per task for its actors (key `flows:task:<id>`, link to the task, resolved
+  when the task closes) through the notifications service's audience as far as it can address users, groups or a
+  permission; the events `flow:task-created`, `flow:task-claimed`, `flow:task-completed`, `flow:task-expired`,
+  `flow:task-cancelled` (audience `flows:tasks`), so a flow can react to them or send a message with
+  `messaging.send`. Audit: `flows.task.claim | release | complete | reassign | cancel`.
+- **Terminal:** `flows tasks [--all] | show <id> | claim <id> | release <id> | complete <id> --outcome <name>
+  [--values <json>] [--comment <text>]`. **MCP:** `flows_tasks`, `flows_task_get`, `flows_task_complete`.
+
+**Who may start a flow.** A flow may carry `runners` (actors). Empty: anyone with `flows:run`, as before. Set: a
+person needs `flows:run` and must match, or hold `flows:admin`; triggers are not people and are not checked.
+The list and the Run button follow it.
+
+**Lanes.** A node may carry `lane` (a short text: the role that does it), kept with the layout and with no
+effect on a run. The builder draws the steps of a lane on one band and a task's actors on its card.
+
+**Console:** a "My tasks" page in the flows module (open and claimed tasks, the task with its description, form,
+outcome buttons, claim and release; all tasks for admins), a badge with the open count in the menu, a tile on
+the overview, the waiting task with its actors and a link on the run detail, and in the builder the step's
+settings (actor pickers for users and groups from the users plugin, the form with the parameter list editor, the
+outcomes editor, due and remind).
+
+R2: a task that every actor must complete or a quorum, delegation and absence, a form with files, reminders by
+message as a setting, service level reports, BPMN import and export.
+
 ## 8. Flows as YAML
 
 Flows are stored as JSON; **YAML is how they are written by hand, shown as code and travel**. The server owns the
