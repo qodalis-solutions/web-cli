@@ -1,0 +1,45 @@
+<h1>Tokens and CI</h1>
+<p>To publish without a person at the keyboard, give CI an <strong>API token</strong>. The token publishes and submits packages for the account that made it; it claims scopes and names as part of <code ngNonBindable>qd publish</code>, but it cannot create tokens or release claims (those need a browser sign-in).</p>
+<h2 id="create-a-token">Create a token</h2>
+<p>The store creates, lists and revokes tokens only for a browser sign-in with GitHub (a token cannot manage tokens). So <code ngNonBindable>qd token</code> makes no request: it prints where to go and what to do, and <code ngNonBindable>--open</code> opens the page.</p>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd token create --name github-actions --open
+qd token ls --open
+qd token revoke 42 --open</code></pre>
+</div>
+<p>On the tokens page (<code ngNonBindable>&lt;store&gt;/account/tokens</code>, signed in with GitHub) type a name (1 to 64 characters: letters, digits, <code ngNonBindable>. _ -</code> and space) and an expiry (1 to 365 days; the page proposes 90), then copy the secret: it is shown once. <code ngNonBindable>--name</code> and <code ngNonBindable>--expires</code> only appear in the printed instructions; the page does not read them from the link. Revoking a token there makes anything still using it fail with <code ngNonBindable>ENEEDAUTH</code>.</p>
+<p><code ngNonBindable>qd logout</code> only forgets the token saved on this machine; the token stays valid until it expires or you revoke it on the site.</p>
+<h2 id="using-the-token">Use the token</h2>
+<p>In CI store it as the secret <code ngNonBindable>QODALIS_TOKEN</code>. <code ngNonBindable>qd</code> reads it from the environment; no <code ngNonBindable>qd login</code> is needed. The order is <code ngNonBindable>--token</code>, then <code ngNonBindable>QODALIS_TOKEN</code>, then the token saved by <code ngNonBindable>qd login</code>.</p>
+<p><strong>The token is sent to whatever registry is selected</strong> (<code ngNonBindable>--registry</code>, <code ngNonBindable>QODALIS_REGISTRY</code> or <code ngNonBindable>~/.qodalisrc</code>), also when it comes from <code ngNonBindable>QODALIS_TOKEN</code>. Only select a store you trust. A plain <code ngNonBindable>http://</code> registry is refused unless its host is <code ngNonBindable>localhost</code>, <code ngNonBindable>127.0.0.1</code> or <code ngNonBindable>::1</code>, and <code ngNonBindable>qd</code> does not follow redirects, so the token is never forwarded to another address.</p>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>QODALIS_TOKEN=qcli_pat_... qd whoami
+qd login --token qcli_pat_...    # or save it on this machine</code></pre>
+</div>
+<p>When the environment variable <code ngNonBindable>CI</code> is set, <code ngNonBindable>qd</code> never prompts and never opens a browser.</p>
+<h2 id="github-actions">GitHub Actions</h2>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd ci github</code></pre>
+</div>
+<p>writes <code ngNonBindable>.github/workflows/publish.yml</code>: on a version tag (<code ngNonBindable>v*</code>) it installs (npm, pnpm or Yarn, detected from the lockfile), builds, runs <code ngNonBindable>npm publish</code>, then <code ngNonBindable>npx qodalis@&lt;major&gt; publish --skip-npm</code> (pinned to the major version of the <code ngNonBindable>qd</code> that wrote the file) with <code ngNonBindable>QODALIS_TOKEN</code>. An existing file is never overwritten without <code ngNonBindable>--force</code>. Add two repository secrets:</p>
+<table>
+    <thead>
+        <tr><th>Secret</th><th>What</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>NPM_TOKEN</code></td><td>An npm automation token that may publish the package</td></tr>
+        <tr><td><code ngNonBindable>QODALIS_TOKEN</code></td><td>The store token from above</td></tr>
+    </tbody>
+</table>
+<p>To publish to npm without an <code ngNonBindable>NPM_TOKEN</code>, use npm trusted publishing (OIDC) with provenance: <code ngNonBindable>qd ci github --trusted-publishing</code>. It needs the package to trust this repository's workflow on npm, and a new enough npm, which the workflow installs. Then release by tagging:</p>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>npm version patch      # raises the version and creates the tag v1.0.1
+git push --follow-tags</code></pre>
+</div>
+<p>The first publish of a new scope claims it too, with the token: commit your claim code in <code ngNonBindable>package.json</code> (<code ngNonBindable>qd owner code</code> prints it; <code ngNonBindable>qd publish --yes</code> on your machine adds it), and the CI step <code ngNonBindable>qodalis publish --skip-npm</code> claims and submits. See <a routerLink="/docs/qd/claiming">Claiming a package</a>. Other systems: run <code ngNonBindable>npm publish</code>, then <code ngNonBindable>npx qodalis publish --skip-npm</code> with <code ngNonBindable>QODALIS_TOKEN</code> set.</p>
+<h2 id="scripts">Scripts</h2>
+<p><code ngNonBindable>--json</code> prints one JSON document on stdout and nothing else; errors become <code ngNonBindable>&#123;"error":&#123;"code","message","hint"&#125;&#125;</code>. Exit codes: 0 success, 1 failure, 2 usage error. See the <a routerLink="/docs/qd/reference">reference</a>.</p>

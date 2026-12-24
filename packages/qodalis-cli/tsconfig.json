@@ -1,0 +1,15 @@
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "outDir": "../../dist/qodalis",
+        "declaration": true,
+        "declarationMap": true,
+        "noPropertyAccessFromIndexSignature": false,
+        "rootDir": "src",
+        "module": "node16",
+        "moduleResolution": "node16",
+        "types": ["node"]
+    },
+    "include": ["src/**/*"],
+    "exclude": ["**/*.spec.ts"]
+}

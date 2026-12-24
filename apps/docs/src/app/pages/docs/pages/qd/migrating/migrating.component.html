@@ -1,0 +1,18 @@
+<h1>Migrating from &#64;qodalis/create-cli-plugin</h1>
+<p><code ngNonBindable>qd init</code> replaces <code ngNonBindable>&#64;qodalis/create-cli-plugin</code>. The scaffolding code moved into the <code ngNonBindable>qodalis</code> package, and the old package is now a thin wrapper: it depends on <code ngNonBindable>qodalis</code>, hands every argument to <code ngNonBindable>qd init</code> and prints one notice on stderr. It keeps working, and will be deprecated on npm after a release or two.</p>
+<table>
+    <thead>
+        <tr><th>Before</th><th>Now</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>npx &#64;qodalis/create-cli-plugin</code></td><td><code ngNonBindable>npx qodalis init</code> (or <code ngNonBindable>qd init</code> after <code ngNonBindable>npm i -g qodalis</code>)</td></tr>
+        <tr><td><code ngNonBindable>npm create &#64;qodalis/cli-plugin</code></td><td><code ngNonBindable>npx qodalis init</code></td></tr>
+        <tr><td><code ngNonBindable>npm i -g &#64;qodalis/create-cli-plugin</code> then <code ngNonBindable>create-cli-plugin</code></td><td><code ngNonBindable>npm i -g qodalis</code> then <code ngNonBindable>qd init</code></td></tr>
+        <tr><td><code ngNonBindable>... --name weather -d "..." -p Weather</code></td><td><code ngNonBindable>qd init weather -d "..." -p Weather</code></td></tr>
+        <tr><td><code ngNonBindable>pnpm run create-plugin -- --name &lt;name&gt;</code> (inside the web-cli monorepo)</td><td>unchanged: it builds and runs the wrapper, which calls <code ngNonBindable>qd init</code></td></tr>
+    </tbody>
+</table>
+<p>The flags are the same, because the wrapper passes them on: <code ngNonBindable>--name</code>, <code ngNonBindable>-d</code> / <code ngNonBindable>--description</code>, <code ngNonBindable>-p</code> / <code ngNonBindable>--processor-name</code>. The generated plugin is the same too, standalone or inside the monorepo. The package name changed outside the monorepo: it is no longer <code ngNonBindable>@qodalis/cli-&lt;name&gt;</code> (that scope is reserved); pass <code ngNonBindable>--scope acme</code> or <code ngNonBindable>--package @acme/cli-weather</code>, else it is <code ngNonBindable>&lt;name&gt;-qodalis-plugin</code>. New: <code ngNonBindable>--scope</code>, <code ngNonBindable>--package</code>, <code ngNonBindable>--no-install</code> (skip the dependency install) and a positional name (<code ngNonBindable>qd init weather</code>).</p>
+<h2 id="what-is-new">What you get beyond scaffolding</h2>
+<p>Publishing and account tasks that used to be done by hand or in a browser: <code ngNonBindable>qd login</code>, <code ngNonBindable>qd publish</code>, <code ngNonBindable>qd ls</code>, <code ngNonBindable>qd owner</code> and <code ngNonBindable>qd ci github</code>. Start with the <a routerLink="/docs/qd/quick-start">Quick start</a>.</p>
+<p>Scripts that read the old package's exit codes keep working: 0 for success, non-zero for a failure.</p>

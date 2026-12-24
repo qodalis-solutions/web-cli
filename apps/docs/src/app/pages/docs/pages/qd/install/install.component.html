@@ -1,0 +1,43 @@
+<h1>The qd command-line tool</h1>
+<p><code ngNonBindable>qd</code> (also <code ngNonBindable>qodalis</code>) is the Qodalis command-line tool for plugin authors: it scaffolds a plugin, signs you in to the <a href="https://plugins.qodalis.com" target="_blank" rel="noopener">Plugin store</a>, publishes the package to npm and submits it to the store, and shows the status of your plugins. It works in a terminal and in CI, and it feels like npm: short verbs, one line per result, <code ngNonBindable>--json</code> for scripts, and a non-zero exit code on failure.</p>
+<h2 id="install">Install</h2>
+<p>You need Node.js 20.17 or newer (older versions stop with a message; <code ngNonBindable>qd doctor</code> checks it). The package is called <code ngNonBindable>qodalis</code>; it installs two commands that are the same program, <code ngNonBindable>qd</code> and <code ngNonBindable>qodalis</code>.</p>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>npm i -g qodalis
+qd --version</code></pre>
+</div>
+<p>To run one command without installing, use the package name with <code ngNonBindable>npx</code>:</p>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>npx qodalis init weather --scope acme
+npx qodalis publish --dry-run</code></pre>
+</div>
+<p>The pages of this section write <code ngNonBindable>qd</code> in their examples. Both names work everywhere, and <code ngNonBindable>npx qd</code> does <strong>not</strong>: <code ngNonBindable>qd</code> is only the command that the <code ngNonBindable>qodalis</code> package installs, so <code ngNonBindable>npx</code> needs the package name.</p>
+<h2 id="shell-completion">Shell completion</h2>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd completion zsh    # also bash and fish; without a shell it prints how to install it
+source &lt;(qd completion bash)</code></pre>
+</div>
+<h2 id="what-needs-the-browser">What needs the browser</h2>
+<p>Almost everything runs in the terminal, with the API token that <code ngNonBindable>qd login</code> saves (claiming a package included). A few things need a browser sign-in with GitHub on the store's site, because the store accepts a browser session only for them:</p>
+<table>
+    <thead>
+        <tr><th>Task</th><th>What <code ngNonBindable>qd</code> does</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Sign in</td><td><code ngNonBindable>qd login</code> opens the browser once and saves an API token (or <code ngNonBindable>--no-browser</code> / <code ngNonBindable>--token</code>)</td></tr>
+        <tr><td>Create, list and revoke API tokens</td><td><code ngNonBindable>qd token</code> makes no request: it prints the store's tokens page (<code ngNonBindable>--open</code> opens it) and how to use the token. See <a routerLink="/docs/qd/tokens">Tokens and CI</a></td></tr>
+        <tr><td>Release a claim</td><td>Done on the store's account page. Claiming itself works from the terminal: <code ngNonBindable>qd publish</code> or <code ngNonBindable>qd owner claim</code>, see <a routerLink="/docs/qd/claiming">Claiming a package</a></td></tr>
+    </tbody>
+</table>
+<p>Everything else works from the terminal with the saved token: <code ngNonBindable>owner claim</code>, <code ngNonBindable>owner code</code>, <code ngNonBindable>owner ls</code>, <code ngNonBindable>whoami</code>, <code ngNonBindable>ls</code>, <code ngNonBindable>search</code>, <code ngNonBindable>view</code>, <code ngNonBindable>publish</code>, <code ngNonBindable>ci github</code> and <code ngNonBindable>doctor</code>.</p>
+<h2 id="registry">Registry and token safety</h2>
+<p>The saved token, <code ngNonBindable>--token</code> and <code ngNonBindable>QODALIS_TOKEN</code> are all sent to whatever registry is selected (<code ngNonBindable>--registry</code>, <code ngNonBindable>QODALIS_REGISTRY</code>, <code ngNonBindable>qd config set registry</code>). A plain <code ngNonBindable>http://</code> registry is refused (<code ngNonBindable>EUSAGE</code>) unless its host is <code ngNonBindable>localhost</code>, <code ngNonBindable>127.0.0.1</code> or <code ngNonBindable>::1</code>. Redirects are never followed.</p>
+<h2 id="next">Next</h2>
+<ul>
+    <li><a routerLink="/docs/qd/quick-start">Quick start</a>: sign in, scaffold and publish in three commands.</li>
+    <li><a routerLink="/docs/qd/reference">Command reference</a>: every command, flag, error code and environment variable.</li>
+    <li><a routerLink="/docs/qd/migrating">Migrating from <code ngNonBindable>&#64;qodalis/create-cli-plugin</code></a>.</li>
+</ul>

@@ -2,22 +2,22 @@
 
 ### Scaffolding a web plugin with create-cli-plugin
 
-`@qodalis/create-cli-plugin` generates a ready-to-build web plugin, either standalone (its own npm project) or inside the web-cli monorepo.
+`qd init` (the `qodalis` package; `@qodalis/create-cli-plugin` is a wrapper around it) generates a ready-to-build web plugin, either standalone (its own npm project) or inside the web-cli monorepo.
 
 ```bash
-# Standalone, interactive
-npx @qodalis/create-cli-plugin
+# Standalone, interactive (npm i -g qodalis; or: npx qodalis init)
+qd init
 
-# Standalone, non-interactive (all flags optional except --name)
-npx @qodalis/create-cli-plugin --name weather --description "Weather forecasts" --processor-name Weather
+# Standalone, non-interactive (the name is the first argument or --name)
+qd init weather --description "Weather forecasts" --processor-name Weather
 
 # Inside the web-cli monorepo (builds the scaffolder first)
 pnpm run create-plugin -- --name weather --description "Weather forecasts" --processor-name Weather
 ```
 
-- Flags: `-n, --name <name>` (lowercase; becomes the command and `@qodalis/cli-<name>`), `-d, --description <description>` (default `CLI extension for <name>`), `-p, --processor-name <name>` (PascalCase; default: PascalCase of the name; the class is `Cli<ProcessorName>CommandProcessor`). Without `--name` it prompts.
+- Flags: `-n, --name <name>` (lowercase; becomes the command; the package is `@qodalis/cli-<name>` in the monorepo, `<scope>/cli-<name>` elsewhere), `-d, --description <description>` (default `CLI extension for <name>`), `-p, --processor-name <name>` (PascalCase; default: PascalCase of the name; the class is `Cli<ProcessorName>CommandProcessor`). Without `--name` it prompts.
 - Monorepo mode is detected by walking up to a directory with a `pnpm-workspace.yaml` mentioning `packages/plugins`; the plugin is created in `packages/plugins/<name>/` with `project.json`, `tsconfig.spec.json`, a `tsconfig.base.json` path alias `@qodalis/cli-<name>` -> `./dist/<name>` and an `angular.json` Karma test entry. Build with `pnpm nx build <name>`, test with `pnpm nx test <name>`.
-- Standalone mode creates `./qodalis-cli-<name>/`, runs `pnpm install` (or `npm install`), and also writes `.gitignore`, `pnpm-workspace.yaml` and `AGENTS.md`. Build with `npx tsup` (or `npm run build`), publish with `npm publish --access public`.
+- Standalone mode never uses the reserved `@qodalis` scope: `--scope acme` gives `@acme/cli-<name>`, `--package @acme/foo` sets the whole name, and without either the package is `<name>-qodalis-plugin` (interactive runs without a name ask for the scope, defaulting to the `npm whoami` user). Standalone mode creates `./qodalis-cli-<name>/`, runs `pnpm install` (or `npm install`), and also writes `.gitignore`, `pnpm-workspace.yaml` and `AGENTS.md`. Build with `npx tsup` (or `npm run build`), publish with `qd publish` (or `npm publish --access public`; see "qd: publishing and claiming a package"). `--no-install` skips the dependency install.
 
 Generated layout (both modes):
 
@@ -31,7 +31,7 @@ src/
     processors/cli-<name>-command-processor.ts
   tests/index.spec.ts                  # Jasmine-style describe/it/expect
 tsup.config.ts                         # CJS + ESM + d.ts, plus IIFE bundle in dist/umd
-package.json                           # name @qodalis/cli-<name>, dependency @qodalis/cli-core
+package.json                           # name @qodalis/cli-<name> (monorepo) or your own, dependency @qodalis/cli-core
 ```
 
 ### ICliModule
@@ -741,7 +741,7 @@ pkg info weather                 # publisher, versions and which fit this CLI, s
 pkg add weather                  # short names resolve through the plugin store
 ```
 
-- The keyword `qodalis-cli-plugin` is how the indexer finds the package; `@qodalis/create-cli-plugin` writes it and the `qodalis` block.
+- The keyword `qodalis-cli-plugin` is how the indexer finds the package; `qd init` writes it and the `qodalis` block; `qd publish` checks them and submits the package (see "qd: publishing and claiming a package").
 - `qodalis.apiVersion` is the module API the bundle needs (falls back to the major of the `@qodalis/cli-core` peer range, then 2). The `@qodalis/cli-core` peer range decides which CLIs a version runs on: set it to the oldest core you built against (`^2.8.0`), never `*`. `category`: `tools`, `data`, `games`, `language`, `server` or `other`. `icon` / `screenshots` are package paths or URLs.
 - `pkg add` installs the newest listed version whose API matches the CLI and whose core peer range accepts the running `@qodalis/cli-core`, refuses one that does not (`needs CLI 2.9.0 or newer`) or was flagged/unlisted (naming the newest that works), and refuses a bundle whose SHA-384 differs from the recorded one. The hash is saved (`Package.integrity`) and the bundle is loaded with the `integrity` attribute at every start.
 - A package the plugin store does not list installs by full name with a warning, unless the host set `packageSources.marketplaceOnly: true`. `packageSources.marketplace` takes the base URL of any server implementing the plugin store HTTP API (public endpoints under `<base>api/v1/qcli/marketplace`: `GET /plugins`, `/plugins/{name}`, `/plugins/{name}/versions/{version}`, `/resolve?name=`, `/categories`, `/stats`, `POST /submissions`; documented on the Publishing a plugin page) or `false` (off). When the plugin store does not answer within 4 s, `pkg` prints `Plugin store unreachable, searching npm` and uses npm and the CDNs.
@@ -791,7 +791,7 @@ Web plugins build with tsup into CJS, ESM, type declarations and an IIFE bundle 
 ```bash
 # standalone plugin
 npx tsup                       # or npm run build -> dist/public-api.{js,mjs,d.ts}, dist/umd/index.global.js
-npm publish --access public    # files: ["dist"]
+qd publish                     # checks, npm publish --access public (files: ["dist"]), then submits to the plugin store
 
 # monorepo plugin
 pnpm nx build <name>           # -> dist/<name>/

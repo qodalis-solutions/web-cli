@@ -1,0 +1,927 @@
+{
+  "program": "qd",
+  "docs": "https://cli.qodalis.com/docs/qd",
+  "globalFlags": [
+    {
+      "name": "json",
+      "type": "boolean",
+      "description": "Print one JSON document and nothing else"
+    },
+    {
+      "name": "registry",
+      "type": "string",
+      "valueName": "url",
+      "description": "Plugin store to use (default: https://plugins.qodalis.com)"
+    },
+    {
+      "name": "token",
+      "type": "string",
+      "valueName": "t",
+      "description": "API token for this run (wins over QODALIS_TOKEN and the saved token)"
+    },
+    {
+      "name": "yes",
+      "short": "y",
+      "type": "boolean",
+      "description": "Answer yes to confirmations"
+    },
+    {
+      "name": "quiet",
+      "short": "q",
+      "type": "boolean",
+      "description": "Only errors and results"
+    },
+    {
+      "name": "verbose",
+      "type": "boolean",
+      "description": "Also print debug lines (requests) on stderr"
+    },
+    {
+      "name": "help",
+      "short": "h",
+      "type": "boolean",
+      "description": "Show help for the command"
+    },
+    {
+      "name": "version",
+      "short": "v",
+      "type": "boolean",
+      "description": "Print the version"
+    }
+  ],
+  "envVars": [
+    {
+      "name": "QODALIS_TOKEN",
+      "description": "API token (wins over the saved token; for CI)"
+    },
+    {
+      "name": "QODALIS_REGISTRY",
+      "description": "Plugin store URL (wins over ~/.qodalisrc)"
+    },
+    {
+      "name": "NO_COLOR",
+      "description": "Set to turn colours off"
+    },
+    {
+      "name": "CI",
+      "description": "Set to turn prompts and spinners off"
+    }
+  ],
+  "errorCodes": [
+    {
+      "code": "ENEEDAUTH",
+      "meaning": "Not signed in, or the token was rejected",
+      "whatToDo": "Run: qd login (or pass --token / set QODALIS_TOKEN)"
+    },
+    {
+      "code": "EOWNER",
+      "meaning": "The package is not claimed by this account, or the name is reserved",
+      "whatToDo": "Run: qd publish (it claims the package), or qd owner claim <package>"
+    },
+    {
+      "code": "ECLAIM",
+      "meaning": "The claim failed: the published package lacks your claim code, or another account holds the scope or name",
+      "whatToDo": "Add the code shown by \"qd owner code\" to package.json, bump the version, run qd publish again; if another account holds the name, use another scope"
+    },
+    {
+      "code": "EMANIFEST",
+      "meaning": "package.json fails the store checks (keywords, qodalis block, bundle)",
+      "whatToDo": "Read the message, fix package.json, run: qd publish --dry-run"
+    },
+    {
+      "code": "ENOTFOUND",
+      "meaning": "The plugin, package or token does not exist in the store",
+      "whatToDo": "Check the name; run: qd search <text>"
+    },
+    {
+      "code": "ERATE",
+      "meaning": "Too many requests",
+      "whatToDo": "Wait a little and retry"
+    },
+    {
+      "code": "ENETWORK",
+      "meaning": "The plugin store could not be reached",
+      "whatToDo": "Check your connection and --registry; run: qd doctor"
+    },
+    {
+      "code": "EUSAGE",
+      "meaning": "Wrong command, flag or argument (exit code 2)",
+      "whatToDo": "Run: qd help <command>"
+    },
+    {
+      "code": "ECONFIG",
+      "meaning": "~/.qodalisrc cannot be read or is not valid JSON",
+      "whatToDo": "Fix or delete ~/.qodalisrc"
+    },
+    {
+      "code": "EEXIST",
+      "meaning": "The folder to create already exists",
+      "whatToDo": "Pick another name or remove the folder"
+    },
+    {
+      "code": "EINSTALL",
+      "meaning": "Installing the new plugin's dependencies failed",
+      "whatToDo": "Run the package manager in the folder yourself"
+    },
+    {
+      "code": "EFORBIDDEN",
+      "meaning": "The token may not do this (missing permission, or the action needs a browser sign-in)",
+      "whatToDo": "Use the store's site, signed in with GitHub, to manage tokens and release claims"
+    },
+    {
+      "code": "EREMOTE",
+      "meaning": "The plugin store answered with an error",
+      "whatToDo": "Read the message; if it says internal error, retry later"
+    },
+    {
+      "code": "ENPM",
+      "meaning": "\"npm publish\" failed",
+      "whatToDo": "Read npm's output above; if the version is already on npm, run: qd publish --skip-npm"
+    },
+    {
+      "code": "ETIMEOUT",
+      "meaning": "The browser sign-in was not completed in time",
+      "whatToDo": "Run: qd login again, or qd login --token <token>"
+    }
+  ],
+  "exitCodes": [
+    {
+      "code": 0,
+      "meaning": "Success"
+    },
+    {
+      "code": 1,
+      "meaning": "Failure (see the error code)"
+    },
+    {
+      "code": 2,
+      "meaning": "Usage error (EUSAGE)"
+    }
+  ],
+  "commands": [
+    {
+      "name": "init",
+      "path": "init",
+      "aliases": [
+        "create"
+      ],
+      "group": "Start",
+      "summary": "Create a new plugin project (web command, Console page or server plugin)",
+      "usage": "qd init [name] [--kind web|console|server] [--scope <scope>] [--package <name>] [--platform <list>] [--description <text>] [--no-install]",
+      "description": "Scaffolds a Qodalis plugin of one of three kinds (--kind): \"web\" (default), a CLI command with its module, a browser bundle for \"pkg add\" and the build setup;\n\"console\", a page for the Qodalis Console built with @qodalis/console-kit (dist/extension.js + extension.css); \"server\", a plugin for the CLI servers: a Node.js package (always, the plugin store lists a server plugin through it) and, with --platform, a Python and a .NET one in python/ and dotnet/ next to it.\nWithout --kind and without a name (in a terminal) it asks which kind first. Console pages are @<scope>/console-<name> (unscoped: <name>-qodalis-console), server plugins @<scope>/server-plugin-<name> (unscoped: <name>-qodalis-server-plugin), PyPI <scope>-qodalis-<name>, NuGet <Scope>.Qodalis.<Name>; reserved names (@qodalis/*, qodalis-cli*, Qodalis.Cli*) are never produced.\nInside the web-cli monorepo the plugin goes under packages/plugins as @qodalis/cli-<name>; anywhere else into ./qodalis-cli-<name>.\nOutside the monorepo the package never uses the reserved @qodalis scope: it is @<scope>/cli-<name> with --scope (or the scope you give when asked), --package sets the whole name, and without either it is <name>-qodalis-plugin.\nWithout a name (and in a terminal) it asks for the name, description, processor class and npm scope (default: your npm user from \"npm whoami\"; \"-\" for none). Runs with a name, in CI or without a terminal never ask and never call npm.",
+      "flags": [
+        {
+          "name": "kind",
+          "type": "string",
+          "valueName": "kind",
+          "description": "web (a CLI command, the default), console (a Console page) or server (a server plugin)",
+          "default": "web",
+          "choices": [
+            "web",
+            "console",
+            "server"
+          ]
+        },
+        {
+          "name": "name",
+          "short": "n",
+          "type": "string",
+          "valueName": "name",
+          "description": "Plugin name, lowercase (web: the command, package <scope>/cli-<name>; console: the page id; server: the plugin id)"
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "valueName": "scope",
+          "description": "npm scope of the package, with or without @ (not @qodalis, which is reserved); not valid inside the web-cli monorepo"
+        },
+        {
+          "name": "package",
+          "type": "string",
+          "valueName": "name",
+          "description": "The full npm package name (e.g. @acme/cli-weather); wins over --scope; not valid inside the web-cli monorepo"
+        },
+        {
+          "name": "description",
+          "short": "d",
+          "type": "string",
+          "valueName": "text",
+          "description": "Package description"
+        },
+        {
+          "name": "processor-name",
+          "short": "p",
+          "type": "string",
+          "valueName": "Name",
+          "description": "Processor class name in PascalCase (Cli<Name>CommandProcessor); web plugins only"
+        },
+        {
+          "name": "platform",
+          "type": "string",
+          "valueName": "list",
+          "repeatable": true,
+          "description": "Server plugins: the platforms to generate, node, python, dotnet (repeat the flag or comma-separate; node is always generated, default node)"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "valueName": "text",
+          "description": "Console pages and server plugins: the title shown in the Console and the store (default: the name)"
+        },
+        {
+          "name": "icon",
+          "type": "string",
+          "valueName": "emoji",
+          "description": "Console pages and server plugins: one emoji for the Console menu and the store"
+        },
+        {
+          "name": "no-install",
+          "type": "boolean",
+          "description": "Do not install dependencies after scaffolding (standalone projects)"
+        }
+      ],
+      "args": [
+        {
+          "name": "name",
+          "description": "Plugin name (same as --name)"
+        }
+      ],
+      "examples": [
+        "qd init weather",
+        "qd init weather --scope acme",
+        "qd init weather --package @acme/cli-weather --no-install",
+        "qd init --name weather --description \"Weather forecasts\" --processor-name Weather",
+        "qd init weather --no-install --json",
+        "qd init kanban --kind console --scope acme",
+        "qd init kanban --kind server --platform node,python,dotnet --scope acme"
+      ],
+      "npmEquivalent": "npm init",
+      "docs": "https://cli.qodalis.com/docs/qd/quick-start",
+      "subcommands": []
+    },
+    {
+      "name": "search",
+      "path": "search",
+      "aliases": [],
+      "group": "Start",
+      "summary": "Search the plugin store",
+      "usage": "qd search <text> [--category <c>] [--kind <k>] [--page <n>] [--limit <n>]",
+      "description": "Lists the store's plugins matching the text (web, Console and server plugins). No account needed.",
+      "flags": [
+        {
+          "name": "category",
+          "type": "string",
+          "valueName": "category",
+          "description": "Only this category (tools, data, games, language, server, other)",
+          "choices": [
+            "tools",
+            "data",
+            "games",
+            "language",
+            "server",
+            "other"
+          ]
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "valueName": "kind",
+          "description": "Only this kind of plugin (default: all kinds)",
+          "choices": [
+            "web",
+            "console",
+            "server"
+          ]
+        },
+        {
+          "name": "page",
+          "type": "string",
+          "valueName": "n",
+          "description": "Page of the results (default 1)"
+        },
+        {
+          "name": "limit",
+          "type": "string",
+          "valueName": "n",
+          "description": "Results per page, 1 to 100 (default 20)"
+        }
+      ],
+      "args": [
+        {
+          "name": "text",
+          "required": true,
+          "variadic": true,
+          "description": "Words to search for"
+        }
+      ],
+      "examples": [
+        "qd search kanban",
+        "qd search weather --kind server --json"
+      ],
+      "npmEquivalent": "npm search <text>",
+      "docs": "https://cli.qodalis.com/docs/qd/reference",
+      "subcommands": []
+    },
+    {
+      "name": "view",
+      "path": "view",
+      "aliases": [
+        "info"
+      ],
+      "group": "Start",
+      "summary": "Show a plugin of the store",
+      "usage": "qd view <name>",
+      "description": "Prints a listed plugin's details: kind, versions, publisher, downloads, links and how to install it. No account needed.",
+      "flags": [],
+      "args": [
+        {
+          "name": "name",
+          "required": true,
+          "description": "Plugin name, e.g. @acme/cli-kanban or kanban"
+        }
+      ],
+      "examples": [
+        "qd view @qodalis/cli-guid",
+        "qd view kanban --json"
+      ],
+      "npmEquivalent": "npm view <name>",
+      "docs": "https://cli.qodalis.com/docs/qd/reference",
+      "subcommands": []
+    },
+    {
+      "name": "publish",
+      "path": "publish",
+      "aliases": [],
+      "group": "Publish",
+      "summary": "Publish the plugin to npm and submit it to the store",
+      "usage": "qd publish [dir] [--dry-run] [--skip-npm] [--yes] [--tag <t>] [--access <a>] [--otp <code>]",
+      "description": "Checks package.json (keywords, qodalis block, built bundle; for a Console page the dist/extension.js and its qodalis block, for a server plugin the runtime entry, platforms and dependencies), runs \"npm publish\", then submits the package to the plugin store and\nprints the review status and the plugin's page. The store only accepts a package whose scope (or name) you have claimed. The first\ntime, publish does that too, in one step: it adds your claim code to package.json (\"qodalis.publisher\"; asks first, or --yes), runs\nnpm publish, claims the scope or name (the store reads the code from the published version), then submits.\nWeb plugins, Console pages (--kind console) and server plugins (--kind server) are all npm packages published this way. A server plugin's Python and .NET packages are not: publish them with twine and dotnet nuget push; the store finds them through qodalis.platforms.",
+      "flags": [
+        {
+          "name": "dry-run",
+          "type": "boolean",
+          "description": "Run the checks and print what would happen; publish nothing"
+        },
+        {
+          "name": "skip-npm",
+          "type": "boolean",
+          "description": "Do not run npm publish (the version is already on npm); only claim (if needed) and submit to the store"
+        },
+        {
+          "name": "tag",
+          "type": "string",
+          "valueName": "tag",
+          "description": "npm dist-tag to publish under (npm publish --tag). The store claims from npm's `latest` tag, so a package published only under another tag cannot prove a claim"
+        },
+        {
+          "name": "access",
+          "type": "string",
+          "valueName": "access",
+          "description": "npm access level (default public)",
+          "choices": [
+            "public",
+            "restricted"
+          ],
+          "default": "public"
+        },
+        {
+          "name": "otp",
+          "type": "string",
+          "valueName": "code",
+          "description": "npm one-time password (npm publish --otp)"
+        }
+      ],
+      "args": [
+        {
+          "name": "dir",
+          "description": "The plugin's folder (default: the current folder)"
+        }
+      ],
+      "examples": [
+        "qd publish --dry-run",
+        "qd publish",
+        "qd publish --yes",
+        "qd publish --skip-npm"
+      ],
+      "npmEquivalent": "npm publish",
+      "docs": "https://cli.qodalis.com/docs/qd/publish",
+      "subcommands": []
+    },
+    {
+      "name": "ls",
+      "path": "ls",
+      "aliases": [
+        "plugins"
+      ],
+      "group": "Publish",
+      "summary": "List your plugins and their status",
+      "usage": "qd ls [--status <s>]",
+      "description": "Lists your plugins: name, latest version and status (listed, pending, rejected, unlisted, flagged). For rejected, flagged and\nunlisted ones it prints the moderator's note. Needs a token (qd login).",
+      "flags": [
+        {
+          "name": "status",
+          "type": "string",
+          "valueName": "status",
+          "description": "Only plugins with this status (listed, pending, rejected, unlisted, flagged)",
+          "choices": [
+            "listed",
+            "pending",
+            "rejected",
+            "unlisted",
+            "flagged"
+          ]
+        }
+      ],
+      "args": [],
+      "examples": [
+        "qd ls",
+        "qd ls --status rejected --json"
+      ],
+      "npmEquivalent": "npm ls",
+      "docs": "https://cli.qodalis.com/docs/qd/publish",
+      "subcommands": []
+    },
+    {
+      "name": "owner",
+      "path": "owner",
+      "aliases": [],
+      "group": "Publish",
+      "summary": "Claim packages, show your claim code, list your claims",
+      "usage": "qd owner <claim|code|ls>",
+      "description": "Links npm packages to your store account so only you can submit them to the store. Releasing a claim is done on the store's account page.",
+      "flags": [],
+      "args": [],
+      "examples": [
+        "qd owner claim @acme/cli-kanban",
+        "qd owner code",
+        "qd owner ls"
+      ],
+      "npmEquivalent": "npm owner",
+      "docs": "https://cli.qodalis.com/docs/qd/claiming",
+      "subcommands": [
+        {
+          "name": "claim",
+          "path": "owner claim",
+          "aliases": [],
+          "group": "Publish",
+          "summary": "Claim a scope or package for your account",
+          "usage": "qd owner claim [package]",
+          "description": "A claim links a scope (@acme) or an unscoped package to your account, so only you can submit it to the store.\nThe store proves it by reading the package's latest version on npm: it must carry your claim code in package.json\n(\"qodalis\": { \"publisher\": \"<code>\" }). Publish a version with the code, then run this; claiming again just refreshes the claim.\nWithout a package it prints your claim code and the line to add (same as \"owner code\"). \"publish\" does all of this in one step.",
+          "flags": [],
+          "args": [
+            {
+              "name": "package",
+              "description": "npm package name, e.g. @acme/cli-kanban (omit to print your claim code)"
+            }
+          ],
+          "examples": [
+            "qd owner claim @acme/cli-kanban",
+            "qd owner claim cli-kanban --json",
+            "qd owner claim"
+          ],
+          "npmEquivalent": "npm owner add",
+          "docs": "https://cli.qodalis.com/docs/qd/claiming",
+          "subcommands": []
+        },
+        {
+          "name": "code",
+          "path": "owner code",
+          "aliases": [],
+          "group": "Publish",
+          "summary": "Show your claim code and the package.json line",
+          "usage": "qd owner code [--open]",
+          "description": "Prints the account's claim code and the exact \"qodalis\": { \"publisher\": \"<code>\" } line that proves you own a package.",
+          "flags": [
+            {
+              "name": "open",
+              "type": "boolean",
+              "description": "Open the store's account page in the browser"
+            }
+          ],
+          "args": [],
+          "examples": [
+            "qd owner code",
+            "qd owner code --json"
+          ],
+          "npmEquivalent": "npm owner ls",
+          "docs": "https://cli.qodalis.com/docs/qd/claiming",
+          "subcommands": []
+        },
+        {
+          "name": "ls",
+          "path": "owner ls",
+          "aliases": [],
+          "group": "Publish",
+          "summary": "List the owner keys you have claimed",
+          "usage": "qd owner ls",
+          "description": "Lists what your account has claimed: owner key (scope or package), the package that carried the claim code, its version and the date.",
+          "flags": [],
+          "args": [],
+          "examples": [
+            "qd owner ls",
+            "qd owner ls --json"
+          ],
+          "npmEquivalent": "npm owner ls",
+          "docs": "https://cli.qodalis.com/docs/qd/claiming",
+          "subcommands": []
+        }
+      ]
+    },
+    {
+      "name": "ci",
+      "path": "ci",
+      "aliases": [],
+      "group": "Publish",
+      "summary": "Set up publishing from CI",
+      "usage": "qd ci <github>",
+      "description": "Helpers for publishing from a CI system.",
+      "flags": [],
+      "args": [],
+      "examples": [
+        "qd ci github",
+        "qd ci github --force"
+      ],
+      "npmEquivalent": null,
+      "docs": "https://cli.qodalis.com/docs/qd/tokens",
+      "subcommands": [
+        {
+          "name": "github",
+          "path": "ci github",
+          "aliases": [],
+          "group": "Publish",
+          "summary": "Write a GitHub Actions workflow that publishes on a tag",
+          "usage": "qd ci github [--dir <dir>] [--force] [--trusted-publishing]",
+          "description": "Writes .github/workflows/publish.yml: on a version tag (v*) it builds, runs \"npm publish\" (with the secret NPM_TOKEN, or with npm trusted\npublishing and provenance when --trusted-publishing is given) and then \"qodalis publish --skip-npm\" with the secret QODALIS_TOKEN.\npnpm and Yarn projects are detected from their lockfile. An existing file is never overwritten without --force.",
+          "flags": [
+            {
+              "name": "dir",
+              "type": "string",
+              "valueName": "dir",
+              "description": "The plugin's folder (default: the current folder)"
+            },
+            {
+              "name": "force",
+              "type": "boolean",
+              "description": "Overwrite an existing workflow file"
+            },
+            {
+              "name": "trusted-publishing",
+              "type": "boolean",
+              "description": "Publish to npm with trusted publishing (OIDC) and provenance instead of NPM_TOKEN"
+            }
+          ],
+          "args": [],
+          "examples": [
+            "qd ci github",
+            "qd ci github --trusted-publishing --force"
+          ],
+          "npmEquivalent": null,
+          "docs": "https://cli.qodalis.com/docs/qd/tokens",
+          "subcommands": []
+        }
+      ]
+    },
+    {
+      "name": "login",
+      "path": "login",
+      "aliases": [],
+      "group": "Account",
+      "summary": "Sign in to the plugin store",
+      "usage": "qd login [--no-browser] [--token <t>]",
+      "description": "Opens the browser to sign in with GitHub and saves an API token for the registry in ~/.qodalisrc (mode 0600).\nWith --no-browser (or when no browser can be opened, as over SSH) it prints the URL; paste the address of the page that\nfails to load, or the token, back into the terminal. --token <t> saves a token you already have (CI, scripts).",
+      "flags": [
+        {
+          "name": "no-browser",
+          "type": "boolean",
+          "description": "Print the sign-in URL instead of opening the browser"
+        },
+        {
+          "name": "token",
+          "type": "string",
+          "valueName": "t",
+          "description": "Save this API token instead of signing in through the browser"
+        }
+      ],
+      "args": [],
+      "examples": [
+        "qd login",
+        "qd login --no-browser",
+        "qd login --token qcli_pat_..."
+      ],
+      "npmEquivalent": "npm login",
+      "docs": "https://cli.qodalis.com/docs/qd/quick-start",
+      "subcommands": []
+    },
+    {
+      "name": "logout",
+      "path": "logout",
+      "aliases": [],
+      "group": "Account",
+      "summary": "Forget the saved token",
+      "usage": "qd logout",
+      "description": "Removes the token saved for the registry from ~/.qodalisrc. The token itself stays valid on the store until it expires\nor you revoke it on the store's site (Account > Tokens): the command-line tool cannot revoke it.",
+      "flags": [],
+      "args": [],
+      "examples": [
+        "qd logout",
+        "qd logout --registry https://plugins.example.com"
+      ],
+      "npmEquivalent": "npm logout",
+      "docs": "https://cli.qodalis.com/docs/qd/quick-start",
+      "subcommands": []
+    },
+    {
+      "name": "whoami",
+      "path": "whoami",
+      "aliases": [],
+      "group": "Account",
+      "summary": "Show the signed-in account",
+      "usage": "qd whoami",
+      "description": "Asks the store which account the current token belongs to and how many owner keys (scopes or packages) it has claimed.",
+      "flags": [],
+      "args": [],
+      "examples": [
+        "qd whoami",
+        "qd whoami --json"
+      ],
+      "npmEquivalent": "npm whoami",
+      "docs": "https://cli.qodalis.com/docs/qd/quick-start",
+      "subcommands": []
+    },
+    {
+      "name": "token",
+      "path": "token",
+      "aliases": [],
+      "group": "Account",
+      "summary": "Create, list and revoke API tokens (on the store's site)",
+      "usage": "qd token <create|ls|revoke>",
+      "description": "API tokens let CI publish without a browser sign-in: store one as the secret QODALIS_TOKEN. They are managed on the store's site,\nsigned in with GitHub; these commands print where to go (--open opens it) and how to use the token.",
+      "flags": [],
+      "args": [],
+      "examples": [
+        "qd token create --name github-actions --open",
+        "qd token ls"
+      ],
+      "npmEquivalent": "npm token",
+      "docs": "https://cli.qodalis.com/docs/qd/tokens",
+      "subcommands": [
+        {
+          "name": "create",
+          "path": "token create",
+          "aliases": [],
+          "group": "Account",
+          "summary": "Create a token for CI (on the store's site)",
+          "usage": "qd token create [--name <name>] [--expires <days>] [--open]",
+          "description": "Tokens are created on the store's site, signed in with GitHub; the secret is shown once there. This command prints where to go and how to\nuse the token. --name and --expires are only shown in the instructions: you set them on the page (the page does not read them from the link).",
+          "flags": [
+            {
+              "name": "open",
+              "type": "boolean",
+              "description": "Open the store's tokens page in the browser"
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "valueName": "name",
+              "description": "The label to type on the page (1-64 characters: letters, digits, . _ - space)"
+            },
+            {
+              "name": "expires",
+              "type": "string",
+              "valueName": "days",
+              "description": "The expiry to choose on the page (1-365 days; the page defaults to 90)"
+            }
+          ],
+          "args": [],
+          "examples": [
+            "qd token create --name github-actions --open",
+            "qd token create --name ci --expires 90 --json"
+          ],
+          "npmEquivalent": "npm token create",
+          "docs": "https://cli.qodalis.com/docs/qd/tokens",
+          "subcommands": []
+        },
+        {
+          "name": "ls",
+          "path": "token ls",
+          "aliases": [
+            "list"
+          ],
+          "group": "Account",
+          "summary": "List your API tokens (on the store's site)",
+          "usage": "qd token ls [--open]",
+          "description": "Your tokens (name, last use, expiry) are listed on the store's site; secrets are never shown again.",
+          "flags": [
+            {
+              "name": "open",
+              "type": "boolean",
+              "description": "Open the store's tokens page in the browser"
+            }
+          ],
+          "args": [],
+          "examples": [
+            "qd token ls --open",
+            "qd token ls --json"
+          ],
+          "npmEquivalent": "npm token list",
+          "docs": "https://cli.qodalis.com/docs/qd/tokens",
+          "subcommands": []
+        },
+        {
+          "name": "revoke",
+          "path": "token revoke",
+          "aliases": [],
+          "group": "Account",
+          "summary": "Revoke an API token (on the store's site)",
+          "usage": "qd token revoke <id> [--open]",
+          "description": "Revoking is done on the store's tokens page; anything still using the token then gets ENEEDAUTH.",
+          "flags": [
+            {
+              "name": "open",
+              "type": "boolean",
+              "description": "Open the store's tokens page in the browser"
+            }
+          ],
+          "args": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Token id (or name) from the tokens page"
+            }
+          ],
+          "examples": [
+            "qd token revoke 42 --open",
+            "qd token revoke ci-token --json"
+          ],
+          "npmEquivalent": "npm token revoke <id>",
+          "docs": "https://cli.qodalis.com/docs/qd/tokens",
+          "subcommands": []
+        }
+      ]
+    },
+    {
+      "name": "config",
+      "path": "config",
+      "aliases": [],
+      "group": "Tools",
+      "summary": "Read and change settings",
+      "usage": "qd config <get|set|ls>",
+      "description": "Settings live in ~/.qodalisrc (JSON, mode 0600): the registry (default https://plugins.qodalis.com) and the tokens saved by \"login\".",
+      "flags": [],
+      "args": [],
+      "examples": [
+        "qd config ls",
+        "qd config set registry https://plugins.example.com"
+      ],
+      "npmEquivalent": "npm config",
+      "docs": "https://cli.qodalis.com/docs/qd/reference",
+      "subcommands": [
+        {
+          "name": "get",
+          "path": "config get",
+          "aliases": [],
+          "group": "Tools",
+          "summary": "Print one setting",
+          "usage": "qd config get <key>",
+          "description": "Prints the effective value of a setting. Saved tokens are never printed, only masked.",
+          "flags": [],
+          "args": [
+            {
+              "name": "key",
+              "required": true,
+              "description": "Setting name (registry)"
+            }
+          ],
+          "examples": [
+            "qd config get registry",
+            "qd config get registry --json"
+          ],
+          "npmEquivalent": "npm config get <key>",
+          "docs": "https://cli.qodalis.com/docs/qd/reference",
+          "subcommands": []
+        },
+        {
+          "name": "set",
+          "path": "config set",
+          "aliases": [],
+          "group": "Tools",
+          "summary": "Change a setting",
+          "usage": "qd config set <key> <value>",
+          "description": "Saves a setting in ~/.qodalisrc (mode 0600). \"registry\" must be an http(s) URL; the default is https://plugins.qodalis.com. Tokens are written by \"login\", not here.",
+          "flags": [],
+          "args": [
+            {
+              "name": "key",
+              "required": true,
+              "description": "Setting name (registry)"
+            },
+            {
+              "name": "value",
+              "required": true,
+              "description": "New value"
+            }
+          ],
+          "examples": [
+            "qd config set registry https://plugins.example.com",
+            "qd config set registry https://plugins.qodalis.com"
+          ],
+          "npmEquivalent": "npm config set <key> <value>",
+          "docs": "https://cli.qodalis.com/docs/qd/reference",
+          "subcommands": []
+        },
+        {
+          "name": "ls",
+          "path": "config ls",
+          "aliases": [
+            "list"
+          ],
+          "group": "Tools",
+          "summary": "List every setting",
+          "usage": "qd config ls",
+          "description": "Prints the effective settings and the registries a token is saved for. Token values are masked.",
+          "flags": [],
+          "args": [],
+          "examples": [
+            "qd config ls",
+            "qd config ls --json"
+          ],
+          "npmEquivalent": "npm config ls",
+          "docs": "https://cli.qodalis.com/docs/qd/reference",
+          "subcommands": []
+        }
+      ]
+    },
+    {
+      "name": "completion",
+      "path": "completion",
+      "aliases": [],
+      "group": "Tools",
+      "summary": "Print a shell completion script",
+      "usage": "qd completion [bash|zsh|fish]",
+      "description": "Prints the completion script for a shell, generated from the command table. Without a shell it prints how to install it for yours.",
+      "flags": [],
+      "args": [
+        {
+          "name": "shell",
+          "description": "Shell to complete for",
+          "choices": [
+            "bash",
+            "zsh",
+            "fish"
+          ]
+        }
+      ],
+      "examples": [
+        "qd completion zsh",
+        "source <(qd completion bash)",
+        "qd completion"
+      ],
+      "npmEquivalent": "npm completion",
+      "docs": "https://cli.qodalis.com/docs/qd/reference",
+      "subcommands": []
+    },
+    {
+      "name": "doctor",
+      "path": "doctor",
+      "aliases": [],
+      "group": "Tools",
+      "summary": "Check Node, npm, the store and the package",
+      "usage": "qd doctor",
+      "description": "Checks Node, npm and its sign-in, the store (reachable, signed in, where the token comes from) and, when the current folder has a\npackage.json, its manifest and whether its scope is claimed. Exits 1 when a check fails; warnings do not fail.",
+      "flags": [],
+      "args": [],
+      "examples": [
+        "qd doctor",
+        "qd doctor --json"
+      ],
+      "npmEquivalent": "npm doctor",
+      "docs": "https://cli.qodalis.com/docs/qd/troubleshooting",
+      "subcommands": []
+    },
+    {
+      "name": "help",
+      "path": "help",
+      "aliases": [],
+      "group": "Tools",
+      "summary": "Show help for the tool or one command",
+      "usage": "qd help [command] [subcommand]",
+      "description": "Show help for the tool or one command",
+      "flags": [],
+      "args": [
+        {
+          "name": "command",
+          "variadic": true,
+          "description": "Command (and sub-command) to describe"
+        }
+      ],
+      "examples": [
+        "qd help",
+        "qd help publish",
+        "qd help owner claim"
+      ],
+      "npmEquivalent": "npm help <command>",
+      "docs": "https://cli.qodalis.com/docs/qd",
+      "subcommands": []
+    }
+  ]
+}

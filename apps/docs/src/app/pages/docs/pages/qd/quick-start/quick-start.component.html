@@ -1,0 +1,57 @@
+<h1>Quick start</h1>
+<p>Three commands take a plugin from nothing to the Plugin store. <code ngNonBindable>qd</code> (also <code ngNonBindable>qodalis</code>) comes from <code ngNonBindable>npm i -g qodalis</code>; see <a routerLink="/docs/qd">Install</a>.</p>
+<h2 id="login">1. Sign in</h2>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd login</code></pre>
+</div>
+<p>This opens the store in your browser. Sign in with GitHub and press <em>Allow</em>; the terminal receives an API token and saves it for that store in <code ngNonBindable>~/.qodalisrc</code> (mode 0600). Check it with <code ngNonBindable>qd whoami</code>.</p>
+<ul>
+    <li>No browser on the machine (SSH, a container): <code ngNonBindable>qd login --no-browser</code> prints the address. Open it on another machine; when the page after <em>Allow</em> cannot load, paste its address (or a token) back into the terminal.</li>
+    <li>You already have a token (CI, a script): <code ngNonBindable>qd login --token qcli_pat_...</code>, or set <code ngNonBindable>QODALIS_TOKEN</code>.</li>
+    <li>A different store: <code ngNonBindable>--registry &lt;url&gt;</code> or <code ngNonBindable>qd config set registry &lt;url&gt;</code>.</li>
+</ul>
+<h2 id="init">2. Create a plugin</h2>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd init weather --scope acme
+cd qodalis-cli-weather
+npm run build</code></pre>
+</div>
+<p><code ngNonBindable>qd init</code> scaffolds a <em>web</em> plugin: a command processor, its module, the browser bundle that <code ngNonBindable>pkg add</code> loads, the build setup and tests. The package is <code ngNonBindable>@acme/cli-weather</code>: outside the web-cli monorepo <code ngNonBindable>qd init</code> never uses the reserved <code ngNonBindable>@qodalis</code> scope. <code ngNonBindable>--scope</code> takes your own npm scope (with or without <code ngNonBindable>@</code>), <code ngNonBindable>--package</code> the whole package name, and without either the name is <code ngNonBindable>weather-qodalis-plugin</code>. Without a name, in a terminal, it asks for the name, description, processor class and npm scope (the default is your npm user from <code ngNonBindable>npm whoami</code>; <code ngNonBindable>-</code> means no scope). Runs with a name, in CI or without a terminal never ask. For scripts:</p>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd init --name weather --scope acme --description "Weather forecasts" --processor-name Weather --no-install</code></pre>
+</div>
+<p>Inside the web-cli monorepo the plugin goes to <code ngNonBindable>packages/plugins/&lt;name&gt;</code> as <code ngNonBindable>@qodalis/cli-&lt;name&gt;</code> instead (<code ngNonBindable>--scope</code> and <code ngNonBindable>--package</code> are refused there).</p>
+<h3 id="kinds">Three kinds of plugin</h3>
+<p><code ngNonBindable>--kind</code> picks what is scaffolded. In a terminal, <code ngNonBindable>qd init</code> without a name or a kind asks first: <em>Web terminal command</em> (a command for the CLI in the browser), <em>Console page</em> (a page for the Qodalis Console, the servers' admin UI) or <em>Server plugin</em> (commands that run on a CLI server). Non-interactive runs use <code ngNonBindable>web</code> unless <code ngNonBindable>--kind</code> says otherwise.</p>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd init weather                        # web command (the default)
+qd init kanban --kind console --scope acme
+qd init kanban --kind server --scope acme --platform node,python,dotnet</code></pre>
+</div>
+<table class="docs-table">
+    <thead><tr><th>Kind</th><th>Folder</th><th>Package names (with <code ngNonBindable>--scope acme</code> / without)</th><th>What you get</th></tr></thead>
+    <tbody>
+        <tr><td><code ngNonBindable>web</code></td><td><code ngNonBindable>qodalis-cli-&lt;name&gt;</code></td><td><code ngNonBindable>@acme/cli-&lt;name&gt;</code> / <code ngNonBindable>&lt;name&gt;-qodalis-plugin</code></td><td>Command processor, module, browser bundle for <code ngNonBindable>pkg add</code></td></tr>
+        <tr><td><code ngNonBindable>console</code></td><td><code ngNonBindable>qodalis-console-&lt;name&gt;</code></td><td><code ngNonBindable>@acme/console-&lt;name&gt;</code> / <code ngNonBindable>&lt;name&gt;-qodalis-console</code></td><td>A page built with <code ngNonBindable>@qodalis/console-kit</code>, shipped as <code ngNonBindable>dist/extension.js</code> and <code ngNonBindable>dist/extension.css</code>; <code ngNonBindable>package.json</code> has the <code ngNonBindable>qodalis</code> block with <code ngNonBindable>"kind": "console"</code>, <code ngNonBindable>extension</code>, <code ngNonBindable>consoleApi</code>, <code ngNonBindable>title</code>, <code ngNonBindable>icon</code></td></tr>
+        <tr><td><code ngNonBindable>server</code></td><td><code ngNonBindable>qodalis-server-plugin-&lt;name&gt;</code></td><td>npm <code ngNonBindable>@acme/server-plugin-&lt;name&gt;</code> / <code ngNonBindable>&lt;name&gt;-qodalis-server-plugin</code>; PyPI <code ngNonBindable>acme-qodalis-&lt;name&gt;</code> / <code ngNonBindable>&lt;name&gt;-qodalis-server-plugin</code>; NuGet <code ngNonBindable>Acme.Qodalis.&lt;Name&gt;</code> / <code ngNonBindable>&lt;Name&gt;.Qodalis</code></td><td>A Node.js package at the folder's root (always) and, with <code ngNonBindable>--platform</code>, a Python package in <code ngNonBindable>python/</code> and a .NET one in <code ngNonBindable>dotnet/</code>; a sample command in each; <code ngNonBindable>package.json</code> has the <code ngNonBindable>qodalis</code> block with <code ngNonBindable>"kind": "server"</code>, <code ngNonBindable>plugin</code>, <code ngNonBindable>title</code>, <code ngNonBindable>icon</code>, <code ngNonBindable>platforms</code>, <code ngNonBindable>entry</code>, <code ngNonBindable>autoInstall</code></td></tr>
+    </tbody>
+</table>
+<p>The names never collide with the official ones: <code ngNonBindable>@qodalis/*</code>, <code ngNonBindable>qodalis-cli*</code> and <code ngNonBindable>Qodalis.Cli*</code> are never produced (<code ngNonBindable>@qodalis</code> is refused as a scope). <code ngNonBindable>--platform</code> takes <code ngNonBindable>node</code>, <code ngNonBindable>python</code> and <code ngNonBindable>dotnet</code>, repeated or comma-separated; <code ngNonBindable>node</code> is always generated because the store lists a server plugin through its npm package, which names the other platforms in <code ngNonBindable>qodalis.platforms</code>. <code ngNonBindable>--title</code> and <code ngNonBindable>--icon</code> (one emoji) set what the Console menu and the store show; <code ngNonBindable>--package</code> sets the npm name (its scope also names the PyPI and NuGet packages). Each generated project has a README on how to run, test and publish it. Guides: <a routerLink="/docs/server-plugin-commands">Server plugin commands</a> and the <a routerLink="/docs/console">Console</a> page.</p>
+<h2 id="publish">3. Publish</h2>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd publish --dry-run   # the checks only
+qd publish</code></pre>
+</div>
+<p><code ngNonBindable>qd publish</code> checks <code ngNonBindable>package.json</code>, runs <code ngNonBindable>npm publish</code> and submits the package to the store, then prints the review status and the plugin's page. A moderator reviews new plugins before they are listed; follow the status with <code ngNonBindable>qd ls</code>.</p>
+<p>The store accepts a package only from the account that <strong>claimed</strong> its scope (<code ngNonBindable>&#64;acme</code>) or name. The first time you publish under a new scope or name, <code ngNonBindable>qd publish</code> does the claim too, in the same command: it asks <em>Add qodalis.publisher &lt;code&gt; to package.json?</em> (or pass <code ngNonBindable>--yes</code>), publishes, claims and submits. See <a routerLink="/docs/qd/claiming">Claiming a package</a>.</p>
+<h2 id="then">Then</h2>
+<ul>
+    <li>Publish from CI on a version tag: <a routerLink="/docs/qd/tokens">Tokens and CI</a>.</li>
+    <li>Every detail of publishing: <a routerLink="/docs/qd/publish">Publishing</a>.</li>
+    <li>Something failed? <a routerLink="/docs/qd/troubleshooting">Troubleshooting</a> lists each error code and what to run.</li>
+</ul>

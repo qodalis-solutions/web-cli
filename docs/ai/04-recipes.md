@@ -5,7 +5,7 @@
 Build, test and register a `dice` web plugin (`dice roll --sides 20 --count 2`) from scaffold to host app.
 
 ```bash
-npx @qodalis/create-cli-plugin --name dice --description "Roll dice" --processor-name Dice
+qd init --name dice --description "Roll dice" --processor-name Dice
 cd qodalis-cli-dice
 ```
 

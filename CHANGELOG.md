@@ -3,6 +3,21 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+(Rename this heading to `## v<version>` when the release is cut; `tools/release-notes.js` and `tools/release.sh` read only `## v<version>` sections.)
+
+### `qd`, the Qodalis command-line tool
+
+- New npm package **`qodalis`** (`packages/qodalis-cli`) with two commands that are one program: `qd` and `qodalis`. Install with `npm i -g qodalis` (Node 20.17 or newer; older versions stop with a clear message); run once with `npx qodalis <command>`.
+- It is the plugin author's tool, in a terminal and in CI, with npm's vocabulary: `init` (alias `create`) scaffolds a web plugin, `login` / `logout` / `whoami` handle the sign-in to the plugin store, `publish` checks the package, runs `npm publish`, claims the scope or name when it is new and submits it to the store (one step), `search` / `view` browse the store, `ls` shows your plugins and their review status, `owner claim` / `owner code` / `owner ls` handle package claims, `ci github` writes a GitHub Actions workflow that publishes on a tag, `doctor` checks the setup, `config` reads and changes settings, and `completion` prints a shell completion script. Every command takes `--json`.
+- `token create|ls|revoke` make no request: the store accepts a browser sign-in only for tokens, so they print the store's tokens page (`--open` opens it) and how to use the token as the CI secret `QODALIS_TOKEN`. Claims work with the same token: `qd publish` adds your claim code to `package.json` (asks first, or `--yes`), publishes, claims and submits; `owner claim <package>` claims by hand, `owner claim` without a package and `owner code` print your claim code, `owner ls` lists your claims. Only releasing a claim needs the browser.
+- `init --kind console|server` is not available yet (it fails with `EUSAGE` that links the Console and server plugin guides). Outside the web-cli monorepo `init` never uses the reserved `@qodalis` scope: `--scope`, `--package` or the scope question (default: your `npm whoami` user) name the package, else it is `<name>-qodalis-plugin`.
+- New docs section **Command-line tool (qd)** (`/docs/qd`): install, quick start, publishing, claiming a package, tokens and CI, a command reference generated from the tool's own command table (`pnpm run qd:reference`; a test fails when it is out of date), troubleshooting for each error code, and migration from `@qodalis/create-cli-plugin`. The create-plugin, publishing, plugins, home and AI pages lead with `qd init` and `qd publish`.
+- The AI guide (`llms.txt`, `llms-full.txt`, read by `@qodalis/mcp-cli`) has `qd` topics; existing topic headings are unchanged.
+- `qd init --kind console` and `--kind server` scaffold a Console page (`@scope/console-<name>`, built with `@qodalis/console-kit`, ships `dist/extension.js` and `extension.css`) and a server plugin (`@scope/server-plugin-<name>` for Node.js, always; `--platform node,python,dotnet`, repeated or comma-separated, adds a PyPI package `<scope>-qodalis-<name>` in `python/` and a NuGet package `<Scope>.Qodalis.<Name>` in `dotnet/`). Without a name and kind, in a terminal, `qd init` asks which kind first; `--kind` defaults to `web`. New flags `--platform`, `--title` and `--icon`. Names never collide with the reserved `@qodalis/*`, `qodalis-cli*` and `Qodalis.Cli*`. `qd publish` and `--dry-run` now check the `qodalis` block of both kinds against the store's rules (Console: `consoleApi`, `title`, `icon`, `serverPackages`, `config`, the built extension; server: `plugin`, `platforms`, `entry` built, `autoInstall`, `requires`, `optional`, `provides`, `config`) and, for a server plugin, say that the PyPI and NuGet packages are published with their own tools and found by the store through `qodalis.platforms`.
+- `@qodalis/create-cli-plugin` becomes a thin wrapper that forwards its arguments to `qd init` and prints one notice; it will be deprecated on npm after a release or two. `pnpm run create-plugin` inside the monorepo is unchanged.
+
 ## v2.13.0
 
 ### Reports documentation

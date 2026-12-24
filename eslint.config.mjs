@@ -18,6 +18,7 @@ export default defineConfig([
         '**/out/**',
         '**/.nx/**',
         '**/coverage/**',
+        '**/.test-out/**',
         'packages/cli/wasm/pkg/**',
         'packages/cli/wasm/target/**',
         'tools/templates/**',

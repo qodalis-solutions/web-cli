@@ -1,5 +1,16 @@
 # @qodalis/create-cli-plugin
 
+> **Deprecated.** This package is now a thin wrapper around [`qd init`](https://cli.qodalis.com/docs/qd) from the [`qodalis`](https://www.npmjs.com/package/qodalis) package. It depends on `qodalis`, forwards every argument to `qd init` and prints one notice on stderr. Use `qd init` directly.
+
+| Before | Now |
+| --- | --- |
+| `npx @qodalis/create-cli-plugin` | `npx qodalis init` (or `qd init` after `npm i -g qodalis`) |
+| `npm create @qodalis/cli-plugin` | `npx qodalis init` |
+| `... --name weather -d "..." -p Weather` | `qd init weather -d "..." -p Weather` (`--name`, `-d`, `-p` work the same) |
+| `pnpm run create-plugin -- --name <name>` (monorepo) | unchanged; it builds and runs this wrapper |
+
+The flags are identical, because the wrapper hands them to `init`. Full reference: https://cli.qodalis.com/docs/qd
+
 Scaffolds a [Qodalis CLI](https://github.com/qodalis-solutions/web-cli) plugin: a command processor, its `ICliModule`, a browser bundle for `pkg add`, and the build setup.
 
 [![npm](https://img.shields.io/npm/v/@qodalis/create-cli-plugin.svg)](https://www.npmjs.com/package/@qodalis/create-cli-plugin)
@@ -20,7 +31,8 @@ npx @qodalis/create-cli-plugin --name weather --description "Weather forecasts" 
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `-n, --name <name>` | prompted | Lowercase plugin name; the package becomes `@qodalis/cli-<name>` |
+| `-n, --name <name>` | prompted | Lowercase plugin name; the package is `@qodalis/cli-<name>` in the monorepo, `<scope>/cli-<name>` with `--scope`, else `<name>-qodalis-plugin` |
+| `--scope <scope>`, `--package <name>` | none | Standalone only: the npm scope (never `@qodalis`) or the full package name |
 | `-d, --description <text>` | `CLI extension for <name>` | Package description |
 | `-p, --processor-name <Name>` | PascalCase of the name | Class name, as in `Cli<Name>CommandProcessor` |
 

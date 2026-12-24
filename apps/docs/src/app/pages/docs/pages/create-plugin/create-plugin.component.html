@@ -2,12 +2,14 @@
 <p>{{ 'docs.create-plugin.intro' | translate }}</p>
 <p>{{ 'docs.create-plugin.ai-link' | translate }} <a routerLink="/docs/ai-plugin-development">{{ 'sidebar.ai-plugin-development' | translate }}</a></p>
 
+<p>{{ 'docs.create-plugin.qd-note' | translate }} <a routerLink="/docs/qd">qd</a></p>
+
 <!-- Install -->
 <h2>{{ 'docs.create-plugin.install-title' | translate }}</h2>
 <p>{{ 'docs.create-plugin.install-desc' | translate }}</p>
 <div class="code-block">
     <span class="code-label">shell</span>
-    <pre><code>npm install -g &#64;qodalis/create-cli-plugin</code></pre>
+    <pre><code>npm i -g qodalis</code></pre>
 </div>
 
 <!-- Scaffold -->
@@ -15,18 +17,18 @@
 <p>{{ 'docs.create-plugin.scaffold-interactive' | translate }}</p>
 <div class="code-block">
     <span class="code-label">shell</span>
-    <pre><code>create-cli-plugin</code></pre>
+    <pre><code>qd init</code></pre>
 </div>
 <p>{{ 'docs.create-plugin.scaffold-npx' | translate }}</p>
 <div class="code-block">
     <span class="code-label">shell</span>
-    <pre><code>npx &#64;qodalis/create-cli-plugin</code></pre>
+    <pre><code>npx qodalis init</code></pre>
 </div>
 
 <p>{{ 'docs.create-plugin.scaffold-non-interactive' | translate }}</p>
 <div class="code-block">
     <span class="code-label">shell</span>
-    <pre><code>npx &#64;qodalis/create-cli-plugin --name weather --description "Weather forecasts" --processor-name WeatherProcessor</code></pre>
+    <pre><code>qd init --name weather --scope acme --description "Weather forecasts" --processor-name WeatherProcessor</code></pre>
 </div>
 
 <!-- Plugin Structure -->
@@ -214,6 +216,7 @@ export class WeatherProcessor implements ICliCommandProcessor &#123;
     <span class="code-label">shell</span>
     <pre><code>npm publish --access public</code></pre>
 </div>
+<p>{{ 'docs.create-plugin.qd-publish-note' | translate }} <a routerLink="/docs/qd/publish">qd publish</a></p>
 
 <!-- Runtime Installation -->
 <h2>{{ 'docs.create-plugin.runtime-title' | translate }}</h2>

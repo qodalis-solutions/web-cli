@@ -81,6 +81,11 @@ const routes: Routes = [
                     ).then((m) => m.PublishingPluginsModule),
             },
             {
+                path: 'qd',
+                loadChildren: () =>
+                    import('./pages/qd/qd.module').then((m) => m.QdModule),
+            },
+            {
                 path: 'ai-plugin-development',
                 loadChildren: () =>
                     import('./pages/ai-plugin-development/ai-plugin-development.module').then(

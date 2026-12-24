@@ -1,0 +1,120 @@
+<h1>Command reference</h1>
+<p>Every command of <code ngNonBindable>qd</code> (also <code ngNonBindable>qodalis</code>), with its arguments, flags, examples and the npm command that does the same. This page is generated from the tool's own command table, so it always matches the installed version. In a terminal, <code ngNonBindable>qd help &lt;command&gt;</code> prints the same.</p>
+@if (view$ | async; as view) {
+  <h2 id="commands">Commands</h2>
+  <table>
+    <thead>
+      <tr><th>Command</th><th>What it does</th><th>npm equivalent</th></tr>
+    </thead>
+    <tbody>
+      @for (command of view.all; track command.path) {
+        <tr>
+          <td><a [href]="'#' + anchor(command)"><code>{{ view.reference.program }} {{ command.path }}</code></a></td>
+          <td>{{ command.summary }}</td>
+          <td>@if (command.npmEquivalent) {<code>{{ command.npmEquivalent }}</code>}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <h2 id="global-flags">Global flags</h2>
+  <p>Every command accepts these.</p>
+  <table>
+    <thead>
+      <tr><th>Flag</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+      @for (flag of view.reference.globalFlags; track flag.name) {
+        <tr><td><code>{{ flagLabel(flag) }}</code></td><td>{{ flag.description }}</td></tr>
+      }
+    </tbody>
+  </table>
+  <h2 id="environment-variables">Environment variables</h2>
+  <table>
+    <thead>
+      <tr><th>Variable</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+      @for (env of view.reference.envVars; track env.name) {
+        <tr><td><code>{{ env.name }}</code></td><td>{{ env.description }}</td></tr>
+      }
+    </tbody>
+  </table>
+  <h2 id="exit-codes">Exit codes</h2>
+  <table>
+    <thead>
+      <tr><th>Code</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+      @for (exit of view.reference.exitCodes; track exit.code) {
+        <tr><td><code>{{ exit.code }}</code></td><td>{{ exit.meaning }}</td></tr>
+      }
+    </tbody>
+  </table>
+  <h2 id="error-codes">Error codes</h2>
+  <p>A failure prints <code ngNonBindable>qd error &lt;CODE&gt;: &lt;message&gt;</code> and a hint line (with <code ngNonBindable>--json</code>: <code ngNonBindable>error.code</code>, <code ngNonBindable>error.message</code> and <code ngNonBindable>error.hint</code>). See <a routerLink="/docs/qd/troubleshooting">Troubleshooting</a> for each code.</p>
+  <table>
+    <thead>
+      <tr><th>Code</th><th>Meaning</th><th>What to do</th></tr>
+    </thead>
+    <tbody>
+      @for (error of view.reference.errorCodes; track error.code) {
+        <tr><td><code>{{ error.code }}</code></td><td>{{ error.meaning }}</td><td>{{ error.whatToDo }}</td></tr>
+      }
+    </tbody>
+  </table>
+  <h2 id="each-command">Each command</h2>
+  @for (command of view.all; track command.path) {
+    <h3 [id]="anchor(command)">{{ command.path }}</h3>
+    <p>{{ command.summary }}</p>
+    <div class="code-block">
+      <span class="code-label">usage</span>
+      <pre><code>{{ command.usage }}</code></pre>
+    </div>
+    @if (command.description !== command.summary) {
+      <p>{{ command.description }}</p>
+    }
+    @if (command.aliases.length) {
+      <p>Alias: <code>{{ command.aliases.join(', ') }}</code></p>
+    }
+    @if (command.args.length) {
+      <table>
+        <thead>
+          <tr><th>Argument</th><th>Meaning</th></tr>
+        </thead>
+        <tbody>
+          @for (arg of command.args; track arg.name) {
+            <tr>
+              <td><code>{{ argLabel(arg) }}</code></td>
+              <td>{{ arg.description }}@if (arg.choices) { (one of {{ arg.choices.join(', ') }})}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+    @if (command.flags.length) {
+      <table>
+        <thead>
+          <tr><th>Flag</th><th>Meaning</th></tr>
+        </thead>
+        <tbody>
+          @for (flag of command.flags; track flag.name) {
+            <tr>
+              <td><code>{{ flagLabel(flag) }}</code></td>
+              <td>{{ flag.description }}@if (flag.choices) { (one of {{ flag.choices.join(', ') }})}@if (flag.default !== undefined) { (default: {{ flag.default }})}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+    <div class="code-block">
+      <span class="code-label">examples</span>
+      <pre><code>{{ command.examples.join('\n') }}</code></pre>
+    </div>
+    @if (command.npmEquivalent) {
+      <p>npm equivalent: <code>{{ command.npmEquivalent }}</code></p>
+    }
+  }
+}
+@if (failed) {
+  <p>The reference could not be loaded. Run <code ngNonBindable>qd help</code> in a terminal, or see the <a href="https://www.npmjs.com/package/qodalis" target="_blank" rel="noopener">package page</a>.</p>
+}

@@ -2,13 +2,14 @@
 
 > Qodalis CLI is a web terminal framework (xterm.js) for Angular, React, Vue and plain TypeScript, extended with plugins: web plugins (TypeScript `ICliModule`s from `@qodalis/cli-core` running in the browser) and server plugins (command processors for the Node.js, .NET and Python CLI servers).
 
-Commands are registered through modules: a web plugin exports an `ICliModule` whose `processors` implement `ICliCommandProcessor`. Scaffold plugins with `npx @qodalis/create-cli-plugin`. AI assistants can use the `@qodalis/mcp-cli` MCP server (`claude mcp add qcli -- npx -y @qodalis/mcp-cli`) for docs search, API lookup and plugin scaffolding.
+Commands are registered through modules: a web plugin exports an `ICliModule` whose `processors` implement `ICliCommandProcessor`. Scaffold and publish plugins with `qd` (`npm i -g qodalis`, then `qd init` and `qd publish`). AI assistants can use the `@qodalis/mcp-cli` MCP server (`claude mcp add qcli -- npx -y @qodalis/mcp-cli`) for docs search, API lookup and plugin scaffolding.
 
 ## Plugin development
 
 - [llms-full.txt](https://cli.qodalis.com/llms-full.txt): Complete plugin development reference in one Markdown file (web plugins, server plugins, recipes)
 - [Build plugins with AI](https://cli.qodalis.com/docs/ai-plugin-development): MCP developer tools, setup for Claude Code, example prompts
 - [Create a plugin](https://cli.qodalis.com/docs/plugins/create-your-own): Scaffolding, structure, building and publishing a web plugin
+- [The qd command-line tool](https://cli.qodalis.com/docs/qd): Install, sign in, `qd init`, `qd publish`, claiming a package, tokens and CI, command reference, troubleshooting
 - [Publishing a plugin](https://cli.qodalis.com/docs/publishing-plugins): The plugin store: keyword, `qodalis` block, `pkg publish`, review, versions and integrity
 - [Command processors](https://cli.qodalis.com/docs/core-concepts/command-processors): The `ICliCommandProcessor` interface
 - [Execution context](https://cli.qodalis.com/docs/core-concepts/execution-context): What a command can access while it runs

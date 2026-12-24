@@ -1,0 +1,70 @@
+<h1>Publishing</h1>
+<p><code ngNonBindable>qd publish</code> does what you would otherwise do by hand: check the package, <code ngNonBindable>npm publish</code> it, then submit it to the Plugin store so a moderator can list it. The store never hosts code; it indexes the npm package. See <a routerLink="/docs/publishing-plugins">Publishing a plugin</a> for what the store records and how users install a plugin.</p>
+<h2 id="what-publish-does">What it does</h2>
+<ol>
+    <li><strong>Checks</strong> <code ngNonBindable>package.json</code> (see below). Errors stop the command with <code ngNonBindable>EMANIFEST</code>; warnings are printed.</li>
+    <li><strong>Looks up your account</strong> and whether the package's scope or name is claimed (needs the token from <code ngNonBindable>qd login</code>; without one the command stops with <code ngNonBindable>ENEEDAUTH</code> before npm is touched). If it is not claimed yet, see the first-publish case below.</li>
+    <li><strong>Runs <code ngNonBindable>npm publish</code></strong> in the plugin's folder (<code ngNonBindable>--access public</code> by default). A failure is <code ngNonBindable>ENPM</code>.</li>
+    <li><strong>Claims</strong> the scope or name, when it was not yours yet.</li>
+    <li><strong>Submits</strong> the package version to the store and prints the review status and the plugin's page.</li>
+</ol>
+<h2 id="checks">What is checked</h2>
+<ul>
+    <li>The package carries a Qodalis plugin keyword: <code ngNonBindable>qodalis-cli-plugin</code> (web), <code ngNonBindable>qodalis-console-plugin</code> (Console) or <code ngNonBindable>qodalis-server-plugin</code> (server).</li>
+    <li>A web plugin has a browser bundle (<code ngNonBindable>unpkg</code>, <code ngNonBindable>umd</code> or <code ngNonBindable>main</code>, a <code ngNonBindable>.js</code> file) and the file exists: build first.</li>
+    <li>The <code ngNonBindable>qodalis</code> block, when present, is well formed (for a Console plugin, <code ngNonBindable>consoleApi</code>, <code ngNonBindable>title</code>, <code ngNonBindable>icon</code>, <code ngNonBindable>serverPackages</code> and <code ngNonBindable>config</code> are valid and its <code ngNonBindable>extension</code> file exists after the build; for a server plugin, <code ngNonBindable>plugin</code>, <code ngNonBindable>platforms</code>, <code ngNonBindable>entry</code> (the built file the server loads, which must exist), <code ngNonBindable>autoInstall</code>, <code ngNonBindable>requires</code>, <code ngNonBindable>optional</code>, <code ngNonBindable>provides</code> and <code ngNonBindable>config</code> are valid).</li>
+    <li>Names starting with <code ngNonBindable>&#64;qodalis/</code> are reserved for the official packages.</li>
+    <li>A missing <code ngNonBindable>&#64;qodalis/cli-core</code> peer dependency is a warning: the store uses its range to check compatibility.</li>
+</ul>
+<p>Plugins from <code ngNonBindable>qd init</code> pass all of this.</p>
+<h3 id="kinds">Console pages and server plugins</h3>
+<p>All three kinds are npm packages and are published the same way. A <strong>Console page</strong> (<code ngNonBindable>qd init --kind console</code>) must be built first: <code ngNonBindable>qd publish</code> fails with <code ngNonBindable>EMANIFEST</code> when <code ngNonBindable>dist/extension.js</code> (or the path in <code ngNonBindable>qodalis.extension</code>) does not exist. A <strong>server plugin</strong> (<code ngNonBindable>qd init --kind server</code>) publishes its npm package, which is the <code ngNonBindable>node</code> platform and the entry the store lists it by. Its Python and .NET packages are <strong>not</strong> published by <code ngNonBindable>qd</code>: publish them with <code ngNonBindable>twine upload</code> and <code ngNonBindable>dotnet nuget push</code>; the store finds them through <code ngNonBindable>qodalis.platforms</code> in the npm package's <code ngNonBindable>package.json</code> (<code ngNonBindable>&#123; "python": "acme-qodalis-kanban", "dotnet": "Acme.Qodalis.Kanban" &#125;</code>). <code ngNonBindable>qd publish</code> prints this reminder with the package names it found.</p>
+<h2 id="dry-run">Try it first</h2>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd publish --dry-run</code></pre>
+</div>
+<p>Runs the checks and prints what would happen; nothing is published or submitted.</p>
+<h2 id="options">Options</h2>
+<table>
+    <thead>
+        <tr><th>Flag</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>[dir]</code></td><td>The plugin's folder (default: the current folder)</td></tr>
+        <tr><td><code ngNonBindable>--dry-run</code></td><td>Checks only: prints what would run, add and claim; writes and publishes nothing</td></tr>
+        <tr><td><code ngNonBindable>--skip-npm</code></td><td>The version is already on npm (for example published by CI); only claim (if needed) and submit it to the store</td></tr>
+        <tr><td><code ngNonBindable>--yes</code></td><td>Add your claim code to <code ngNonBindable>package.json</code> without asking (first publish of a scope or name)</td></tr>
+        <tr><td><code ngNonBindable>--tag &lt;t&gt;</code></td><td>npm dist-tag (<code ngNonBindable>npm publish --tag</code>); claiming reads npm's <code ngNonBindable>latest</code> tag, see below</td></tr>
+        <tr><td><code ngNonBindable>--access &lt;a&gt;</code></td><td><code ngNonBindable>public</code> (default) or <code ngNonBindable>restricted</code></td></tr>
+        <tr><td><code ngNonBindable>--otp &lt;code&gt;</code></td><td>npm one-time password, when your npm account asks for one</td></tr>
+        <tr><td><code ngNonBindable>--json</code></td><td>One JSON document: name, version, kind, npmPublished, claimed (<code ngNonBindable>true</code>, or <code ngNonBindable>"already"</code>), claimWritten, status, review, page</td></tr>
+    </tbody>
+</table>
+<h2 id="first-publish">The first publish under a new scope or name</h2>
+<p>The store submits only packages whose owner key (the scope, or the name of an unscoped package) your account has claimed. For a key that is not claimed yet, <code ngNonBindable>qd publish</code> claims it for you, in one step:</p>
+<ol>
+    <li>It makes sure <code ngNonBindable>package.json</code> carries your claim code (<code ngNonBindable>qodalis.publisher</code>). If it is missing or another account's, it asks <em>Add qodalis.publisher &lt;code&gt; to package.json?</em> (default no); <code ngNonBindable>--yes</code> writes it without asking. Without a terminal or in CI, and without <code ngNonBindable>--yes</code>, it stops with <code ngNonBindable>ECLAIM</code> and prints the line to add. The file keeps its indentation, trailing newline and other <code ngNonBindable>qodalis</code> fields.</li>
+    <li>It runs <code ngNonBindable>npm publish</code>.</li>
+    <li>It claims the key (<code ngNonBindable>claimed &#64;acme (proven by &#64;acme/cli-kanban&#64;1.0.0)</code>); the store reads the code from the version just published, and the command retries a few times while npm's metadata catches up.</li>
+    <li>It submits the package. If the claim failed, nothing is submitted.</li>
+</ol>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd publish              # asks once to add the claim code, then publishes, claims and submits
+qd publish --yes        # the same without the question (scripts)</code></pre>
+</div>
+<p>Claiming reads the version npm serves as <code ngNonBindable>latest</code>. A version published with <code ngNonBindable>--tag next</code> (or any other tag) cannot prove a claim: publish once without <code ngNonBindable>--tag</code>, or move the tag with <code ngNonBindable>npm dist-tag add &lt;package&gt;@&lt;version&gt; latest</code>, then run <code ngNonBindable>qd owner claim &lt;package&gt;</code> or <code ngNonBindable>qd publish --skip-npm</code>.</p>
+<p>If the claim says the published latest version lacks the claim code (it was published before the code was added), raise <code ngNonBindable>version</code> in <code ngNonBindable>package.json</code> and run <code ngNonBindable>qd publish</code> again. With <code ngNonBindable>--skip-npm</code> the code must already be in the published version: <code ngNonBindable>qd publish --skip-npm</code> then claims and submits without touching <code ngNonBindable>package.json</code>. Every later publish under the same scope or name is a plain <code ngNonBindable>qd publish</code>. Details: <a routerLink="/docs/qd/claiming">Claiming a package</a>.</p>
+<h2 id="new-versions">New versions and status</h2>
+<p>To release a new version, raise <code ngNonBindable>version</code> in <code ngNonBindable>package.json</code> (as for any npm package) and run <code ngNonBindable>qd publish</code> again. See where your plugins stand:</p>
+<div class="code-block">
+    <span class="code-label">shell</span>
+    <pre ngNonBindable><code>qd ls                      # name, latest version, status
+qd ls --status rejected    # listed, pending, rejected, unlisted or flagged
+qd view &#64;acme/cli-kanban     # how a plugin looks in the store
+qd search kanban           # find plugins (no account needed)</code></pre>
+</div>
+<p>For rejected, flagged and unlisted plugins <code ngNonBindable>qd ls</code> prints the moderator's note.</p>
+<h2 id="from-ci">From CI</h2>
+<p>Publish on a version tag with <code ngNonBindable>qd ci github</code>; see <a routerLink="/docs/qd/tokens">Tokens and CI</a>.</p>

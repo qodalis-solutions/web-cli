@@ -21,6 +21,16 @@
             "outputs": [
                 "{workspaceRoot}/dist/create-cli-plugin"
             ]
+        },
+        "test": {
+            "executor": "nx:run-commands",
+            "options": {
+                "command": "node scripts/test.mjs",
+                "cwd": "packages/create-cli-plugin"
+            },
+            "inputs": [
+                "default"
+            ]
         }
     }
 }

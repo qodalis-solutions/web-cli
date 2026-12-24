@@ -61,6 +61,19 @@ export const DOCS_NAV: NavItem[] = [
     { label: 'sidebar.playground', path: '/docs/playground' },
     { label: 'sidebar.create-a-plugin', path: '/docs/plugins/create-your-own' },
     { label: 'sidebar.publishing-plugins', path: '/docs/publishing-plugins' },
+    {
+        label: 'sidebar.qd',
+        path: '/docs/qd',
+        children: [
+            { label: 'sidebar.qd-quick-start', path: '/docs/qd/quick-start' },
+            { label: 'sidebar.qd-publish', path: '/docs/qd/publish' },
+            { label: 'sidebar.qd-claiming', path: '/docs/qd/claiming' },
+            { label: 'sidebar.qd-tokens', path: '/docs/qd/tokens' },
+            { label: 'sidebar.qd-reference', path: '/docs/qd/reference' },
+            { label: 'sidebar.qd-troubleshooting', path: '/docs/qd/troubleshooting' },
+            { label: 'sidebar.qd-migrating', path: '/docs/qd/migrating' },
+        ],
+    },
     { label: 'sidebar.ai-plugin-development', path: '/docs/ai-plugin-development' },
     {
         label: 'sidebar.language-packs',
