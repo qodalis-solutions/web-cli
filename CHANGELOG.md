@@ -3,9 +3,7 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## Unreleased
-
-(Rename this heading to `## v<version>` when the release is cut; `tools/release-notes.js` and `tools/release.sh` read only `## v<version>` sections.)
+## v2.14.0
 
 ### `qd`, the Qodalis command-line tool
 
