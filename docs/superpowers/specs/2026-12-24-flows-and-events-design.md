@@ -1236,6 +1236,13 @@ Decisions from the Node reference (these win over the names in the bullets above
   file job has `revision` 1 with `originSource` and `originDetail`; a version row may carry `note`; `POST /import`
   answers 201 `{ definitions: [...] }`; `GET /{id}` takes the name or `def:<name>`; a single `expect_status` value
   is read as a list of one.
+- **A job can run any action.** With the flows plugin installed, the kinds of a job are `command`, `http`, `flow`
+  and every available step type that is an action: the built-in `action.notify` and `action.publishEvent`
+  (`action.command` and `action.http` are the kinds `command` and `http`), every plugin step, host step and custom
+  action whose ports are `out` or `out` and `error`. Control steps and triggers are not kinds. The settings are
+  written under `with`; templates in them see `{ job: { id, name }, run: { id }, secrets }`. The job's permissions
+  must cover the type's required permissions (`permission_denied` at save, as issue `invalid_field` on
+  `permissions`, and again at run). A failure of the action fails the job run with its code and message.
 - The YAML reading and writing core is shared in the abstractions (`definitions/definition-yaml`); the YAML
   library is passed in by each plugin, so the abstractions keep no dependency.
 
