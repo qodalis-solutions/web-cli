@@ -352,9 +352,9 @@ expression; an error inside a placeholder has its position counted in the whole 
 | Root | Content |
 |---|---|
 | `trigger` | `{ kind: 'manual', input, data: input, by: { userId, userName } }`, `{ kind: 'event', event, data, id, timestamp, source }` or `{ kind: 'schedule', scheduledAt }` |
-| `steps` | `steps.<nodeId>.output` of every node that ran, and `steps.<nodeId>.error` (`{ code, message }`) when it failed |
+| `steps` | `steps.<nodeId>.output` of every node that ran, and `steps.<nodeId>.error` (`{ code, message }`) when it failed; a failure that carries an output (the answer of an HTTP call with an unexpected status, the output of a command that exited non-zero) leaves it in `steps.<nodeId>.output` too, so an error branch can read it |
 | `vars` | the flow's variables and what `control.set` wrote |
-| `run` | `{ id, correlationId, startedAt }` |
+| `run` | `{ id, correlationId, hops, startedAt }` |
 | `flow` | `{ id, name, version }` |
 | `secrets` | section 10; only while a step's config is rendered |
 
@@ -408,7 +408,10 @@ type FlowStepResult = { port: string; output?: unknown; vars?: object }
                     | { end: 'completed' | 'failed'; output?: unknown; error?: { code: string; message: string } };
 ```
 
-A step fails by throwing `FlowStepError { code, message, output? }`; any other exception is `step_error`.
+A step fails by throwing `FlowStepError { code, message, output? }`; any other exception is `step_error`. Before a
+step's config is rendered the engine checks the type's `requiredPermissions` against the flow's permissions
+(`permission_denied`). A step context also carries `timeoutMs`, the node's policy timeout. A type whose dependency
+is missing (no notifications service, no jobs plugin) is listed with `available: false` and `unavailableReason`.
 
 **`configSchema`** is a JSON Schema subset: `type: object` with `properties` whose types are `string`, `number`,
 `integer`, `boolean`, `array` (items `string`), `object` (free JSON); `enum`, `required`, `default`, `title`,
