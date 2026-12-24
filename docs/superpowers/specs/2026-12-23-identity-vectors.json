@@ -1,0 +1,823 @@
+{
+  "description": "Shared vectors of the identity plugin (2026-12-23 identity-providers design, A10). Every server runs all of them. returnTo: valid when `valid`. query: the return address after the flow adds `params` (values percent-encoded, parameters named exactly identityError, provider, identity, code removed first). names: `taken` is the set of lower-case names and emails of the existing users; `hookName` is the name the onSignUp hook returned; `name` is the chosen user name (null: none free after 50 tries); provider defaults to github.",
+  "returnTo": [
+    {
+      "value": "/",
+      "allowedOrigins": [],
+      "valid": true
+    },
+    {
+      "value": "/x",
+      "allowedOrigins": [],
+      "valid": true
+    },
+    {
+      "value": "/qcli/admin/",
+      "allowedOrigins": [],
+      "valid": true
+    },
+    {
+      "value": "/qcli/admin/x/users?tab=groups",
+      "allowedOrigins": [],
+      "valid": true
+    },
+    {
+      "value": "/a/b%20c",
+      "allowedOrigins": [],
+      "valid": true
+    },
+    {
+      "value": "/apix",
+      "allowedOrigins": [],
+      "valid": true
+    },
+    {
+      "value": "/api-docs",
+      "allowedOrigins": [],
+      "valid": true
+    },
+    {
+      "value": "/a?b=/api/x",
+      "allowedOrigins": [],
+      "valid": true
+    },
+    {
+      "value": "/x#/api/y",
+      "allowedOrigins": [],
+      "valid": true
+    },
+    {
+      "value": "/x.y/z",
+      "allowedOrigins": [],
+      "valid": true
+    },
+    {
+      "value": "/..foo",
+      "allowedOrigins": [],
+      "valid": true
+    },
+    {
+      "value": "/x/.hidden",
+      "allowedOrigins": [],
+      "valid": true
+    },
+    {
+      "value": "https://plugins.qodalis.com/",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": true
+    },
+    {
+      "value": "https://plugins.qodalis.com",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": true
+    },
+    {
+      "value": "https://plugins.qodalis.com?x=1",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": true
+    },
+    {
+      "value": "https://plugins.qodalis.com/a?b=1#c",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": true
+    },
+    {
+      "value": "HTTPS://Plugins.Qodalis.com/x",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": true
+    },
+    {
+      "value": "https://plugins.qodalis.com:443/x",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": true
+    },
+    {
+      "value": "http://localhost:4200/x",
+      "allowedOrigins": [
+        "http://localhost:4200"
+      ],
+      "valid": true
+    },
+    {
+      "value": "http://localhost:4200",
+      "allowedOrigins": [
+        "http://localhost:4200/"
+      ],
+      "valid": true
+    },
+    {
+      "value": "https://plugins.qodalis.com/x",
+      "allowedOrigins": [
+        "HTTPS://PLUGINS.QODALIS.COM:443/"
+      ],
+      "valid": true
+    },
+    {
+      "value": "",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "//evil.com",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "//evil.com/x",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "///evil.com",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/\\evil",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/x\\y",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "https://evil.com/",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "https://evil.com/",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "https://plugins.qodalis.com/x",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "http://plugins.qodalis.com/",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "https://plugins.qodalis.com:8443/",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "https://plugins.qodalis.com.evil.com/",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "https://user:pw@plugins.qodalis.com/",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "https://plugins.qodalis.com@evil.com/",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "https://evil.com/https://plugins.qodalis.com/",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "javascript:alert(1)",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "data:text/html,x",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "ftp://plugins.qodalis.com/",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "evil.com",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "x",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/a b",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/x\r\nSet-Cookie: a=b",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/x\ty",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/api",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/API",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/api/v1/qcli/x",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/Api/x",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/api?x=1",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/api#x",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "https://plugins.qodalis.com/api/x",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "https://plugins.qodalis.com/API",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "/x/../api/y",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/x/./y",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/x/%2e%2e/y",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/x/%2E/y",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/x/.%2e/y",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "/..",
+      "allowedOrigins": [],
+      "valid": false
+    },
+    {
+      "value": "https://plugins.qodalis.com:0/",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "https://plugins.qodalis.com:99999/",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "https://plugins.qodalis.com:/x",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "http://",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "https:///x",
+      "allowedOrigins": [
+        "https://plugins.qodalis.com"
+      ],
+      "valid": false
+    },
+    {
+      "value": "/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "allowedOrigins": [],
+      "valid": true
+    },
+    {
+      "value": "/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "allowedOrigins": [],
+      "valid": false
+    }
+  ],
+  "query": [
+    {
+      "returnTo": "/x",
+      "params": {
+        "identityError": "access_denied",
+        "provider": "github"
+      },
+      "result": "/x?identityError=access_denied&provider=github"
+    },
+    {
+      "returnTo": "/x?a=1",
+      "params": {
+        "identityError": "access_denied",
+        "provider": "github"
+      },
+      "result": "/x?a=1&identityError=access_denied&provider=github"
+    },
+    {
+      "returnTo": "/x?a=1&identityError=old#frag",
+      "params": {
+        "identityError": "access_denied",
+        "provider": "github"
+      },
+      "result": "/x?a=1&identityError=access_denied&provider=github#frag"
+    },
+    {
+      "returnTo": "/x?identity=linked&provider=old&code=abc&keep=1",
+      "params": {
+        "identity": "confirm",
+        "provider": "github",
+        "code": "NEW"
+      },
+      "result": "/x?keep=1&identity=confirm&provider=github&code=NEW"
+    },
+    {
+      "returnTo": "/x?constructor=1&toString=2&__proto__=3&hasOwnProperty=4&valueOf=5",
+      "params": {
+        "identityError": "provider_error",
+        "provider": "github"
+      },
+      "result": "/x?constructor=1&toString=2&__proto__=3&hasOwnProperty=4&valueOf=5&identityError=provider_error&provider=github"
+    },
+    {
+      "returnTo": "/x?constructor&__proto__&toString",
+      "params": {
+        "identity": "confirm",
+        "provider": "github",
+        "code": "c"
+      },
+      "result": "/x?constructor&__proto__&toString&identity=confirm&provider=github&code=c"
+    },
+    {
+      "returnTo": "/x?",
+      "params": {
+        "identityError": "invalid_state"
+      },
+      "result": "/x?identityError=invalid_state"
+    },
+    {
+      "returnTo": "/x?a=1&&b=2",
+      "params": {
+        "provider": "github"
+      },
+      "result": "/x?a=1&b=2&provider=github"
+    },
+    {
+      "returnTo": "/x?IdentityError=1&Provider=2&CODE=3",
+      "params": {
+        "identityError": "x"
+      },
+      "result": "/x?IdentityError=1&Provider=2&CODE=3&identityError=x"
+    },
+    {
+      "returnTo": "/x?identityError=1&identityError=2&a=3",
+      "params": {
+        "identityError": "x"
+      },
+      "result": "/x?a=3&identityError=x"
+    },
+    {
+      "returnTo": "/x?code=1&a=2",
+      "params": {
+        "identity": "linked",
+        "provider": "github"
+      },
+      "result": "/x?a=2&identity=linked&provider=github"
+    },
+    {
+      "returnTo": "/x?a=1",
+      "params": {
+        "code": "a b&c=d"
+      },
+      "result": "/x?a=1&code=a%20b%26c%3Dd"
+    },
+    {
+      "returnTo": "https://plugins.qodalis.com/after?x=1#old",
+      "params": {
+        "identityError": "not_allowed",
+        "provider": "github"
+      },
+      "result": "https://plugins.qodalis.com/after?x=1&identityError=not_allowed&provider=github#old"
+    },
+    {
+      "returnTo": "/x#frag?identityError=1",
+      "params": {
+        "identityError": "x"
+      },
+      "result": "/x?identityError=x#frag?identityError=1"
+    },
+    {
+      "returnTo": "/",
+      "params": {
+        "identityError": "rate_limited"
+      },
+      "result": "/?identityError=rate_limited"
+    },
+    {
+      "returnTo": "/qcli/admin/?q=café",
+      "params": {
+        "identityError": "access_denied",
+        "provider": "github"
+      },
+      "result": "/qcli/admin/?q=caf%C3%A9&identityError=access_denied&provider=github"
+    },
+    {
+      "returnTo": "/café?a=1",
+      "params": {
+        "identityError": "access_denied",
+        "provider": "github"
+      },
+      "result": "/caf%C3%A9?a=1&identityError=access_denied&provider=github"
+    },
+    {
+      "returnTo": "/x?q=caf%C3%A9é",
+      "params": {
+        "identityError": "access_denied",
+        "provider": "github"
+      },
+      "result": "/x?q=caf%C3%A9%C3%A9&identityError=access_denied&provider=github"
+    },
+    {
+      "returnTo": "/x?e=😀",
+      "params": {
+        "identityError": "x"
+      },
+      "result": "/x?e=%F0%9F%98%80&identityError=x"
+    },
+    {
+      "returnTo": "/x?a=1#é",
+      "params": {
+        "identityError": "x"
+      },
+      "result": "/x?a=1&identityError=x#%C3%A9"
+    },
+    {
+      "returnTo": "/x?%E4%B8%AD=1&ü=2",
+      "params": {
+        "provider": "github"
+      },
+      "result": "/x?%E4%B8%AD=1&%C3%BC=2&provider=github"
+    },
+    {
+      "returnTo": "/x?a=1",
+      "params": {
+        "identityError": "café"
+      },
+      "result": "/x?a=1&identityError=caf%C3%A9"
+    }
+  ],
+  "names": [
+    {
+      "login": "octocat",
+      "taken": [],
+      "name": "octocat"
+    },
+    {
+      "login": "OctoCat",
+      "taken": [
+        "octocat"
+      ],
+      "name": "octocat-2"
+    },
+    {
+      "login": "octocat",
+      "taken": [
+        "octocat",
+        "octocat-2"
+      ],
+      "name": "octocat-3"
+    },
+    {
+      "login": "octocat",
+      "taken": [
+        "octocat@x.io"
+      ],
+      "name": "octocat"
+    },
+    {
+      "login": "octocat",
+      "taken": [
+        "octocat",
+        "octocat-2@x.io"
+      ],
+      "name": "octocat-2"
+    },
+    {
+      "login": "octocat",
+      "taken": [
+        "octocat@github.users.invalid"
+      ],
+      "name": "octocat-2"
+    },
+    {
+      "login": "octocat",
+      "taken": [
+        "octocat@other.users.invalid"
+      ],
+      "name": "octocat"
+    },
+    {
+      "login": "Mona_Lisa+x y",
+      "taken": [],
+      "name": "mona_lisa-x-y"
+    },
+    {
+      "login": "---",
+      "taken": [],
+      "name": "user"
+    },
+    {
+      "login": "---",
+      "taken": [
+        "user"
+      ],
+      "name": "user-2"
+    },
+    {
+      "login": ".hidden",
+      "taken": [],
+      "name": "hidden"
+    },
+    {
+      "login": "_x",
+      "taken": [],
+      "name": "x"
+    },
+    {
+      "login": "ÄÖ",
+      "taken": [],
+      "name": "user"
+    },
+    {
+      "login": "a.b-c_d",
+      "taken": [],
+      "name": "a.b-c_d"
+    },
+    {
+      "login": "MiXeD123",
+      "taken": [],
+      "name": "mixed123"
+    },
+    {
+      "email": "Mona.Lisa@example.com",
+      "taken": [],
+      "name": "mona.lisa"
+    },
+    {
+      "email": "mona@example.com",
+      "login": "octocat",
+      "taken": [],
+      "name": "octocat"
+    },
+    {
+      "hookName": "Maker One",
+      "login": "maker",
+      "taken": [],
+      "name": "maker-one"
+    },
+    {
+      "hookName": "",
+      "login": "maker",
+      "taken": [],
+      "name": "maker"
+    },
+    {
+      "login": "  ",
+      "email": "zed@example.com",
+      "taken": [],
+      "name": "zed"
+    },
+    {
+      "login": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "taken": [],
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "login": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "taken": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-2"
+    },
+    {
+      "login": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "taken": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-2"
+      ],
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-3"
+    },
+    {
+      "taken": [],
+      "name": "user"
+    },
+    {
+      "login": "",
+      "taken": [],
+      "name": "user"
+    },
+    {
+      "login": "x",
+      "provider": "my-sso",
+      "taken": [
+        "x@my-sso.users.invalid"
+      ],
+      "name": "x-2"
+    },
+    {
+      "login": "x",
+      "taken": [
+        "x",
+        "x-2",
+        "x-3",
+        "x-4",
+        "x-5",
+        "x-6",
+        "x-7",
+        "x-8",
+        "x-9",
+        "x-10",
+        "x-11",
+        "x-12",
+        "x-13",
+        "x-14",
+        "x-15",
+        "x-16",
+        "x-17",
+        "x-18",
+        "x-19",
+        "x-20",
+        "x-21",
+        "x-22",
+        "x-23",
+        "x-24",
+        "x-25",
+        "x-26",
+        "x-27",
+        "x-28",
+        "x-29",
+        "x-30",
+        "x-31",
+        "x-32",
+        "x-33",
+        "x-34",
+        "x-35",
+        "x-36",
+        "x-37",
+        "x-38",
+        "x-39",
+        "x-40",
+        "x-41",
+        "x-42",
+        "x-43",
+        "x-44",
+        "x-45",
+        "x-46",
+        "x-47",
+        "x-48",
+        "x-49",
+        "x-50"
+      ],
+      "name": null
+    },
+    {
+      "login": "x",
+      "taken": [
+        "x",
+        "x-2",
+        "x-3",
+        "x-4",
+        "x-5",
+        "x-6",
+        "x-7",
+        "x-8",
+        "x-9",
+        "x-10",
+        "x-11",
+        "x-12",
+        "x-13",
+        "x-14",
+        "x-15",
+        "x-16",
+        "x-17",
+        "x-18",
+        "x-19",
+        "x-20",
+        "x-21",
+        "x-22",
+        "x-23",
+        "x-24",
+        "x-25",
+        "x-26",
+        "x-27",
+        "x-28",
+        "x-29",
+        "x-30",
+        "x-31",
+        "x-32",
+        "x-33",
+        "x-34",
+        "x-35",
+        "x-36",
+        "x-37",
+        "x-38",
+        "x-39",
+        "x-40",
+        "x-41",
+        "x-42",
+        "x-43",
+        "x-44",
+        "x-45",
+        "x-46",
+        "x-47",
+        "x-48",
+        "x-49"
+      ],
+      "name": "x-50"
+    }
+  ]
+}
