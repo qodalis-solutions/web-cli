@@ -799,7 +799,7 @@ Prefix `/api/v1/qcli/flows`. Lists take `page` (from 1) and `size` (1 to 100, de
 | `POST /{id}/duplicate` | `flows:edit` | `{ name, title? }` → a new UI flow with the same draft |
 | `POST /{id}/validate` | `flows:read` | `{ definition? }` (the draft when absent) → `{ valid, issues }` |
 | `POST /{id}/publish` | `flows:publish` | `{ note? }` → `{ version }`; 400 `invalid_definition` with `issues`; 403 `permission_escalation`; 409 `code_flow`; publishing an unchanged draft answers 400 `nothing_to_publish` |
-| `POST /{id}/enable`, `POST /{id}/disable` | `flows:publish` | 400 `not_published`; 409 `code_flow` when a file sets `enabled` |
+| `POST /{id}/enable`, `POST /{id}/disable` | `flows:publish` | enabling an unpublished flow is 400 `not_published` (disabling always works); 409 `code_flow` when a file sets `enabled` |
 | `GET /{id}/versions` | `flows:read` | paged, newest first: `version, note, publishedAt, publishedBy` |
 | `GET /{id}/versions/{n}` | `flows:read` | with `definition` |
 | `POST /{id}/versions/{n}/restore` | `flows:edit` | copies that version into the draft (a new revision) |
@@ -816,6 +816,15 @@ Prefix `/api/v1/qcli/flows`. Lists take `page` (from 1) and `size` (1 to 100, de
 | `POST /import` | `flows:edit` | `{ yaml, overwrite? }` → `{ flows: [{ id, name, created }] }`. All or none: any reader error is 400 `invalid_yaml` with `errors`; an existing name is 409 `name_taken` naming it, unless `overwrite` (its draft is replaced); a code flow is never overwritten (409 `code_flow`) |
 | `GET /sources` | `flows:admin` | `[{ id, title, kind, mode, flows, lastLoadedAt, error? }]` |
 | `POST /sources/{id}/reload` | `flows:admin` | reloads one source now |
+
+A draft may be saved with validation issues (they come back as `issues`); only a definition that is not usable at
+all (not schema 1, no node and edge lists, over a size limit) is 400 `invalid_field` on `definition`. Title at most
+200 characters, description 2000, a publish note 500. Publishing checks, in this order: the permission, `code_flow`,
+`invalid_definition`, `nothing_to_publish`, `permission_escalation`. While a version is published the list's
+trigger is that version's; saving a draft does not change it. A new run starts with one token on the trigger node
+(`visit` 1, `attempt` 1) and `vars` copied from the definition's variables; a retried run's token is on the failed
+node with `attempt` 1 and that node's error removed from `steps`. Deleting with `force` requests a cancel for the
+active runs and deletes the flow with its runs.
 
 `draftRevision` starts at 1 and grows with every save. `hasDraftChanges` is true when the canonical draft differs
 from the published definition (or nothing is published).
