@@ -1057,6 +1057,17 @@ tags: [flows]
   outside the schedule, and answers the finished run with its log; at most the job's timeout), `GET
   /{id}/versions`, `POST /{id}/versions/{n}/restore`, `GET /schema`, `POST /yaml/check`, `POST /yaml`, `POST
   /import`. Errors as section 11, plus `flows_required` and `code_job` (409 on a file job).
+- **Answers** (camelCase; the Console's jobs module is built against these): a definition is answered as
+  `{ id: 'def:<name>', name, origin: 'ui' | 'file', kind, revision, enabled, definition, originSource?, originDetail? }`;
+  `POST /` takes `{ definition }`, `PUT /{id}` takes `{ definition, expectedRevision }` and a 409 `conflict` carries
+  the current `revision`; versions are `{ items: [{ version, savedAt, savedBy }], total }` and `GET
+  /{id}/versions/{n}` adds `definition`; `POST /yaml/check` answers `{ jobs: [{ name, definition, line, issues }],
+  errors }` with the error shape of section 8; `POST /yaml` takes `{ definition }` or `{ ids }` and answers
+  `{ yaml }`; `POST /{id}/test` answers `{ status, duration, error?, logs: [{ timestamp, level, message }] }`
+  (`duration` in milliseconds); `GET /schema` answers the JSON Schema of one document and, beside it, `kinds:
+  [{ type, title, configSchema, available }]`: the kinds a job may run on this server, with `configSchema`
+  property names equal to the keys of `run` (of `run.with` for a flows step type). A job in the jobs list carries
+  `origin` (`code` when it is not a runtime job), `kind` and `definitionVersion`.
 - **Files:** `addJobFiles`, `addJobDirectory` and the settings; names `*.job.yaml`, `*.job.yml`, `*.job.json`; the
   rules of section 12 (a file job is read-only; a broken file keeps the last good one; a removed file unregisters
   the job and keeps its history).
