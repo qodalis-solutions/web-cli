@@ -1,0 +1,110 @@
+# A job failed. Give it ten minutes to recover by itself (a job:completed of the same job); if it does not, ask the group
+# admin what to do: retry the job, ignore the failure or escalate (the outcome is called rerun: retry is a key of a step). The retry waits for the job and tries twice; when it
+# still fails, or nobody answers in a day, the flow calls notify-on-call and publishes incident:escalated.
+name: incident-response
+title: Respond to a failed job
+description: Starts on job:failed, waits for a recovery, asks people, retries a job with an error branch and escalates through a subflow.
+permissions: [jobs:manage, flows:run, events:publish]
+trigger:
+  type: event
+  event: job:failed
+  filter: data.jobId != 'sample-flaky'
+steps:
+  - id: note_failure
+    name: Note the failure
+    lane: Monitoring
+    type: log
+    level: warning
+    message: "Job {{ trigger.data.jobId }} failed: {{ coalesce(trigger.data.error, 'no reason given') }}"
+  - id: recovered
+    name: Wait for it to recover
+    lane: Monitoring
+    type: wait_for_event
+    event: job:completed
+    filter: "event.data.jobId == '{{ trigger.data.jobId }}'"
+    timeout: 10m
+    next: fine
+    on_timeout: ask
+  - id: ask
+    name: Ask what to do
+    lane: Operations
+    type: task
+    title: "Job {{ trigger.data.jobId }} is still failing"
+    description: "{{ coalesce(trigger.data.error, 'No reason given.') }}"
+    actors:
+      groups: [admin]
+    outcomes:
+      - name: rerun
+        title: Retry the job
+      - name: ignore
+        title: Ignore it
+      - name: escalate
+        title: Escalate
+        style: danger
+    form:
+      - name: note
+        title: Note
+        type: text
+    due: 1d
+    rerun: retry_job
+    ignore: ignored
+    escalate: call_on_call
+    timeout: call_on_call
+  - id: retry_job
+    name: Run the job again
+    lane: Operations
+    type: jobs.trigger
+    with:
+      job: "{{ trigger.data.jobId }}"
+      wait: true
+    retry:
+      times: 2
+      delay: 30s
+    next: fixed
+    on_error: call_on_call
+  - id: call_on_call
+    name: Call whoever is on call
+    lane: Operations
+    type: run_flow
+    flow: notify-on-call
+    input:
+      message: "Job {{ trigger.data.jobId }} is down and nobody fixed it."
+      source: incident-response
+  - id: announce
+    lane: Operations
+    type: publish_event
+    event: incident:escalated
+    data:
+      job: "{{ trigger.data.jobId }}"
+    next: escalated
+  - id: fine
+    lane: Monitoring
+    type: log
+    message: "Job {{ trigger.data.jobId }} recovered by itself."
+    next: recovered_end
+  - id: fixed
+    lane: Operations
+    type: log
+    message: "Job {{ trigger.data.jobId }} ran again and succeeded."
+    next: fixed_end
+  - id: ignored
+    lane: Operations
+    type: log
+    message: "{{ steps.ask.output.completedBy.name }} ignored the failure of {{ trigger.data.jobId }}."
+    next: ignored_end
+  - id: recovered_end
+    type: end
+    output:
+      result: recovered
+  - id: fixed_end
+    type: end
+    output:
+      result: retried
+  - id: ignored_end
+    type: end
+    output:
+      result: ignored
+  - id: escalated
+    type: end
+    output:
+      result: escalated

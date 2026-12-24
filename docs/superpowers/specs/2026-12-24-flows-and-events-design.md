@@ -742,6 +742,21 @@ Decisions from the Node reference and its review (they win over the tables above
   with `format_unavailable` unless the reports plugin can queue the run and tell when it ends, in which case the
   step waits for it.
 
+Changes made after writing the larger examples (what was awkward to express):
+
+- **Which step failed.** On an error branch the context has `run.error`: `{ step, code, message }` of the failure
+  that led there (the last one), so one shared handler can say what went wrong without knowing which step sent
+  it.
+- **A task's outcomes carry their own wiring**: `outcomes: [{ name: retry, title: Retry, next: rerun }]`. The
+  writer always writes `next` there; the reader also accepts the outcome name as a key of the step when it does
+  not collide with a step key. So an outcome may have any name.
+- **`wait_for_event` takes `match`**, a map from a path in the event to a value (a template, rendered when the
+  wait starts): `match: { data.jobId: "{{ trigger.data.jobId }}" }`. It is compared by equality with no
+  expression at event time; `filter` stays for anything else and may be used with it.
+- **`switch` cases** may be written with the YAML keys `true`, `false` or a number; the reader takes them as
+  their text.
+- (Already above: a run's time limit does not count waiting; a run may take 10,000 steps.)
+
 ## 8. Flows as YAML
 
 Flows are stored as JSON; **YAML is how they are written by hand, shown as code and travel**. The server owns the

@@ -1,0 +1,29 @@
+# The flow other flows call (run_flow) to reach whoever is on call: one notification for everyone who may see jobs,
+# marked as an error, and an output that says it was sent.
+name: notify-on-call
+title: Tell whoever is on call
+description: Started by another flow with a message; it raises the notification and answers when it was sent.
+trigger:
+  type: manual
+  params:
+    - name: message
+      title: Message
+      type: text
+      required: true
+    - name: source
+      title: Who asks
+      type: string
+      default: a flow
+steps:
+  - id: page
+    lane: Operations
+    type: notify
+    severity: error
+    title: "On call: {{ trigger.input.source }}"
+    message: "{{ trigger.input.message }}"
+    required_permission: jobs:read
+  - id: sent
+    type: end
+    output:
+      sent: true
+      source: "{{ trigger.input.source }}"

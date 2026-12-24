@@ -1,0 +1,84 @@
+# A person decides. The run waits at the task until someone of the group admin approves or rejects it
+# (Console: Tasks, terminal: flows tasks, API: /flows/tasks). Nobody answers in two days: the task expires and the run
+# leaves by the timeout branch. A flow that waits two days needs maxRunSeconds above the default of one day.
+name: refund-approval
+title: Approve a refund
+description: A manual flow with parameters, a task for a group with a form, a due time and a branch for every outcome.
+trigger:
+  type: manual
+  params:
+    - name: amount
+      title: Amount
+      type: number
+      required: true
+    - name: order
+      title: Order
+      type: string
+      required: true
+    - name: customer
+      title: Customer
+      type: string
+      default: a customer
+steps:
+  - id: decide
+    name: Decide on the refund
+    lane: Finance
+    type: task
+    title: "Refund {{ trigger.input.amount }} for order {{ trigger.input.order }}?"
+    description: "{{ trigger.input.customer }} asks for a refund. Approve it to pay it back, or reject it with a note."
+    actors:
+      groups: [admin]
+    form:
+      - name: note
+        title: Note
+        type: text
+    due: 2d
+    remind: 1d
+    approve: approved
+    reject: rejected
+    timeout: expired
+  - id: approved
+    lane: System
+    type: notify
+    title: "Refund approved: order {{ trigger.input.order }}"
+    message: "{{ trigger.input.amount }} goes back to {{ trigger.input.customer }}. {{ steps.decide.output.values.note }}"
+    next: paid
+  - id: rejected
+    lane: System
+    type: notify
+    severity: warning
+    title: "Refund rejected: order {{ trigger.input.order }}"
+    message: "{{ steps.decide.output.completedBy.name }} says: {{ steps.decide.output.values.note }}"
+    next: refused
+  - id: expired
+    lane: System
+    type: notify
+    severity: error
+    title: "Nobody answered the refund of order {{ trigger.input.order }}"
+    message: The task expired after two days. Decide by hand.
+    next: unanswered
+  - id: paid
+    type: end
+    output:
+      result: approved
+      order: "{{ trigger.input.order }}"
+      by: "{{ steps.decide.output.completedBy.name }}"
+  - id: refused
+    type: end
+    output:
+      result: rejected
+      order: "{{ trigger.input.order }}"
+  - id: unanswered
+    type: end
+    output:
+      result: expired
+      order: "{{ trigger.input.order }}"
+layout:
+  trigger: [0, 0]
+  decide: [0, 120]
+  approved: [-240, 260]
+  rejected: [0, 260]
+  expired: [240, 260]
+  paid: [-240, 400]
+  refused: [0, 400]
+  unanswered: [240, 400]

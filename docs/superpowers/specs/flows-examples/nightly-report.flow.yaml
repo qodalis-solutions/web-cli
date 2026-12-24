@@ -1,0 +1,41 @@
+# Goes through a short list with a loop, logs each name, starts the hello flow for each one and checks at the end.
+# The schedule is 02:00 at night; run it by hand to see it work (flows run nightly-report).
+name: nightly-report
+title: Greet the team every night
+description: A schedule trigger, a loop over a list, a log line, a flow started for each item and a final check.
+permissions: [flows:run]
+variables:
+  names: [Ana, Mihai, Elena]
+  greeted: 0
+trigger:
+  type: schedule
+  cron: "0 2 * * *"
+  time_zone: Europe/Chisinau
+steps:
+  - id: each_name
+    type: loop
+    items: vars.names
+    as: person
+    each: say
+    done: verify
+  - id: say
+    type: log
+    message: "Greeting {{ vars.person }} ({{ vars.person_index }})"
+  - id: greet
+    type: run_flow
+    flow: hello
+    input:
+      name: "{{ vars.person }}"
+  - id: count
+    type: set
+    values:
+      greeted: "{{ vars.greeted + 1 }}"
+    next: each_name
+  - id: verify
+    type: check
+    condition: vars.greeted == len(vars.names)
+    message: Not everyone was greeted
+  - id: done
+    type: end
+    output:
+      greeted: "{{ vars.greeted }}"

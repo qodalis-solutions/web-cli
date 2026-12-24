@@ -1,0 +1,123 @@
+# An order arrives by webhook (POST /api/qcli/flows/hooks/<token>; the token is shown by GET /flows/order-fulfilment/webhook):
+# {"id": "A-17", "customer": "Dana", "email": "dana@example.com", "lines": [{"sku": "mug", "qty": 2, "price": 8}]}.
+# A check refuses an empty order, a loop totals the lines, and a switch sends orders over 1000 to the group finance (two days to
+# answer, then the group admin gets one day). Approved orders start the warehouse job pack-order and send the customer an email.
+# Every failure lands on the one notify step `alert`. Two days plus one day of waiting need maxRunSeconds above the default.
+name: order-fulfilment
+title: Fulfil an order
+description: A webhook, a check, a loop, a switch, tasks with an escalation, a job, a message and one place where every failure ends.
+permissions: [jobs:manage, messaging:send]
+variables:
+  total: 0
+trigger:
+  type: webhook
+steps:
+  - id: has_lines
+    name: The order has lines
+    lane: System
+    type: check
+    condition: len(trigger.data.lines) > 0
+    message: The order has no lines
+    on_error: alert
+  - id: each_line
+    name: For each line
+    lane: System
+    type: loop
+    items: trigger.data.lines
+    as: line
+    each: add_line
+    done: over_limit
+  - id: add_line
+    lane: System
+    type: set
+    values:
+      total: "{{ vars.total + vars.line.qty * vars.line.price }}"
+    next: each_line
+  - id: over_limit
+    name: Over the limit?
+    lane: System
+    type: switch
+    value: vars.total > 1000
+    cases:
+      "true": review
+    default: pack
+  - id: review
+    name: Finance reviews the order
+    lane: Finance
+    type: task
+    title: "Order {{ trigger.data.id }} is {{ vars.total }}: approve it?"
+    description: "{{ trigger.data.customer }} ordered {{ len(trigger.data.lines) }} line(s)."
+    actors:
+      groups: [finance]
+    form:
+      - name: note
+        title: Note
+        type: text
+    due: 2d
+    approve: pack
+    reject: rejected
+    timeout: escalate
+  - id: escalate
+    name: Finance did not answer
+    lane: Finance
+    type: task
+    title: "Finance did not answer for order {{ trigger.data.id }} ({{ vars.total }})"
+    actors:
+      groups: [admin]
+    due: 1d
+    approve: pack
+    reject: rejected
+    timeout: abandoned
+  - id: pack
+    name: Pack the order
+    lane: Warehouse
+    type: jobs.trigger
+    with:
+      job: pack-order
+      params:
+        order: "{{ trigger.data.id }}"
+      wait: true
+    on_error: alert
+  - id: tell_customer
+    name: Tell the customer
+    lane: System
+    type: messaging.send
+    with:
+      channel: email
+      to: "{{ trigger.data.email }}"
+      subject: "Order {{ trigger.data.id }} is on its way"
+      body: "Hello {{ trigger.data.customer }}, your order of {{ vars.total }} is packed."
+    on_error: alert
+    next: shipped
+  - id: rejected
+    lane: Finance
+    type: notify
+    severity: warning
+    title: "Order {{ trigger.data.id }} was rejected"
+    message: "{{ coalesce(steps.review.output.values.note, steps.escalate.output.comment, 'No reason given.') }}"
+    next: refused
+  - id: alert
+    name: Something failed
+    lane: System
+    type: notify
+    severity: error
+    title: "Order {{ coalesce(trigger.data.id, '?') }} could not be fulfilled"
+    message: "Open run {{ run.id }} of order-fulfilment to see the step that failed."
+    next: failed
+  - id: shipped
+    type: end
+    output:
+      result: shipped
+      order: "{{ trigger.data.id }}"
+      total: "{{ vars.total }}"
+  - id: refused
+    type: end
+    output:
+      result: rejected
+      order: "{{ trigger.data.id }}"
+  - id: abandoned
+    type: fail
+    message: Nobody decided on the order
+  - id: failed
+    type: fail
+    message: The order failed
