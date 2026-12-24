@@ -705,6 +705,11 @@ keeps a copy of the draft in the run row); publishing never changes a run in fli
 **Pruning:** once a day (a job `flows:prune-runs` when the jobs plugin is there, else a timer) finished runs older
 than `runRetentionDays` and their steps are deleted. `flows runs prune --older <duration>` does it on demand.
 
+A retried run keeps its `createdAt`; its `startedAt` and `completedAt` are cleared when it is queued again and
+set by the new execution, which announces `flow:run-started` again. `POST /runs/{id}/retry` answers 200
+`{ runId }`. The flag for a draft that differs from the published version is `hasDraftChanges` (detail, list
+items and the answer of a save); it compares definitions only.
+
 ## 9a. Performance (binding on the three servers)
 
 Flows sits on the event bus of every server it is installed on, so its cost when nothing matches must be close to
