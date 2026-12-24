@@ -1,0 +1,14 @@
+# A job with a parameter: trigger it with a name (jobs trigger greet --params '{"name":"Ana"}'); a scheduled run uses the default.
+name: greet
+title: Say hello to someone
+permissions: [commands:execute]
+params:
+  - name: name
+    title: Name
+    description: Who to greet
+    type: string
+    default: world
+run:
+  type: command
+  commands: ["echo Hello, {{ params.name }}"]
+group: demo

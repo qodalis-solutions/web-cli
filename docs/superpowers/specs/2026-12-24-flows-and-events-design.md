@@ -578,6 +578,17 @@ Everything a person can start takes parameters, described the same way and fille
   custom actions are unchanged (their inputs are their settings).
 - **A code job** (one written in the host's code) may declare `params` the same way through the jobs
   abstractions and receives them in its execution context; a job that declares none takes none, as today.
+- Decisions from the Node reference: the flow detail answers `inputSchema` (built from the manual trigger's
+  `params` or its own schema); a manual run refuses input names that are not parameters (`invalid_input` with
+  `field`); a schedule run gets `trigger.input = { ...input, scheduledAt }`; YAML key order: manual `params`,
+  `input_schema`; schedule `cron`, `time_zone`, `input`; a job writes `params` after `permissions`. A job's
+  `filter` uses the shared language and needs no flows plugin; only `secrets` does (`flows_required`), and secret
+  values are masked in the run log and in errors. `action.publishEvent` run by a job publishes with source `jobs`,
+  the job run's id as correlation id and one hop; `action.notify` run by a job uses the key
+  `flows:job:<name>:action.notify`. Job kinds: every available step type that is not a trigger or a control, not
+  `action.command` or `action.http`, with ports within `out` and `error`; each `kinds` entry carries `group` and
+  `requiredPermissions`. Terminal: `jobs trigger <id|name> --params <json>`; `jobs definitions test` and the MCP
+  trigger and test tools take `params`.
 - **Console:** one kit component edits a parameter list (used by the action editor, the job editor and the manual
   trigger's settings); starting a job, a flow or an action test that has parameters opens the same generated
   form.
