@@ -64,9 +64,9 @@ Settings (shown in the Console, `sync:plugin-config` writes them into the manife
 | `definitionDirectory` | path | empty | Section 12. |
 | `definitionMode` | `code` \| `seed` | `code` | For the two settings above. |
 | `httpAllowedHosts` | list of host names | empty | Empty: any public host. Entries may start with `*.`. |
-| `maxRunSeconds` | integer | 86400 | A run older than this ends `timed_out`. |
-| `runRetentionDays` | integer | 30 | Finished runs older than this are pruned once a day. |
-| `workerIntervalMs` | integer | 2000 | Section 9. Minimum 200. |
+| `maxRunSeconds` | integer | 86400 | A run older than this ends `timed_out`. 1 to 31536000. |
+| `runRetentionDays` | integer | 30 | Finished runs older than this are pruned once a day. 1 to 3650. |
+| `workerIntervalMs` | integer | 2000 | Section 9. 200 to 60000. |
 | `maxParallelRuns` | integer | 10 | Runs one instance advances at a time (section 9a). 1 to 100. |
 
 Jobs defined at runtime live in the existing jobs plugin (section 17), which gains the settings `database`,
@@ -221,6 +221,12 @@ a set (their order is not part of the contract). A definition is valid when it h
 - Cycles: a node with an edge to itself is a cycle; edges from `error` ports count; an edge to or from an unknown
   node is ignored.
 - A definition over a size limit gets `too_large` and nothing else (the other checks do not run).
+- Also `invalid_field`: a `policy` on a trigger (field `policy`); a literal `control.wait` duration over 30 days; a
+  node `name` that is not text or is over 80 characters (field `name`); `permissions`, `variables` or `limits` of the
+  wrong type. Each unknown permission is its own `unknown_permission` issue.
+- A config string that holds a `{{ }}` is not checked for its format (cron, duration, time zone) here; it is
+  checked after rendering, when the step runs. The `inputSchema` of a manual trigger is not validated as a schema.
+- A cycle is reported once per group of nodes that reach each other without passing a wait.
 
 | Code | Severity | When |
 |---|---|---|
@@ -247,6 +253,11 @@ One language on the three servers, hand-written (recursive descent; no `eval`, n
 `2026-12-24-flows-expression-vectors.json`. Evaluating never fails: only parsing does.
 
 **Values:** null, boolean, number (IEEE 754 double), string, array, object.
+
+**Key order.** Wherever this contract speaks of the stored order of an object's keys (compact JSON, `len`, the YAML
+writer's free maps), it is ECMAScript's: keys that are canonical array indexes (`"0"`, `"7"`, `"200"`; not `"07"`,
+not `"-1"`) first, in ascending numeric order, then the other keys in the order they were added. Python and .NET
+sort that way when they write; nothing else depends on key order.
 
 **Grammar** (precedence from lowest to highest):
 
@@ -314,17 +325,19 @@ that token.
 | `exists(x)` | `x` is not null |
 | `now()` | the engine clock as `YYYY-MM-DDTHH:mm:ss.sssZ` |
 | `json(x)` | compact JSON of `x` (null → `null`) |
-| `parseJson(s)` | the parsed value of a JSON string (RFC 8259, white space around it allowed); null when it is not a string or does not parse |
+| `parseJson(s)` | the parsed value of a JSON string (RFC 8259, white space around it allowed); null when it is not a string, does not parse, or holds a number that is not finite (`1e999`) |
 
 **Errors:** `expression_syntax` and `expression_limit`, each with `position`: the 1-based index of the first
 character of the offending token (length + 1 at the end of the input). An unknown function or a wrong number of
-arguments points at the function's name; an unterminated string at its opening quote.
+arguments points at the function's name; an unterminated string at its opening quote. Positions and the length
+limit count UTF-16 code units.
 
 **Limits** (`expression_limit`, position 1): an expression over 2000 characters; nesting deeper than 32, where the
 depth grows by one for every open `(` or `[` (grouping, call, array literal, index), every prefix operator in a
 chain (`!!x` is two) and every ternary inside a branch of another (the outermost ternary is not counted, so a
 chain of 33 is depth 32). 32 levels are accepted, 33 are not. The length is checked first; the depth limit is
-raised where it is reached, before any syntax error further on. Parsers
+raised where it is reached, before any syntax error further on. A ternary inside a parenthesised group inside a
+branch counts twice (the group and the ternary). Parsers
 must not recurse for the left-associative operators, so `1+1+…` up to the length limit is fine.
 
 **Templates.** A string with `{{ expr }}` placeholders. Each is replaced by its value turned into a string. A string

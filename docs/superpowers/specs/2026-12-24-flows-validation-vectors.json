@@ -1,5 +1,5 @@
 {
-  "description": "Shared vectors of flow definition validation (contract 2026-12-24-flows-and-events-design.md section 4). `steps` are extra step types registered for the cases besides the built-in ones; `permissions` are the permission names the catalog knows; `commandPermissions` maps a command's first word to the permissions requiredPermissions() answers for it (commands:execute is always added). Each case's `issues` is compared with the validator's issues as a set of { code, nodeId?, edgeId?, field?, severity? } (only the members given are compared).",
+  "description": "Shared vectors of flow definition validation (contract 2026-12-24-flows-and-events-design.md section 4). `steps` are extra step types registered for the cases besides the built-in ones; `permissions` are the permission names the catalog knows; `commandPermissions` maps a command's first word to the permissions requiredPermissions() answers for it (commands:execute is always added). Each case's `issues` is compared with the validator's issues as a set of { code, nodeId?, edgeId?, field?, severity? } (only the members given are compared). A step's `available: false` in `steps` means its `available()` answers false.",
   "version": 1,
   "steps": [
     {
