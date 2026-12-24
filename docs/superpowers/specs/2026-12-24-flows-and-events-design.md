@@ -85,7 +85,8 @@ and `hops` (integer, default 0). Publishing takes them as options:
 - .NET: the overload `PublishAsync(type, data, audience, CliEventPublishOptions? options, ct)`.
 
 The flat WebSocket message (`{ ...data, type, timestamp }`) does **not** change: envelope fields are not added to
-it, because `data` fields such as `id` would collide. Subscribers in the process see the full envelope.
+it, because `data` fields such as `id` would collide. Subscribers in the process see the full envelope. The bus reference a plugin receives
+stamps the plugin's id as `source` when the publisher gives none, so plugins need no change to be identified.
 
 ### 3.2 Event catalog
 
@@ -98,7 +99,8 @@ Declaring one type from two sources is a mount error naming both. The catalog is
 - `GET /api/v1/qcli/events/catalog` (permission `events:read`; `page`, `size`, `q` matching type and description)
   answers `{ items: [{ type, description, group, source, permission?, schema?, sample? }], total }`, sorted by type.
 - Core command processor `events`: `events catalog [--q] [--page] [--size]`, `events publish <type> [--data <json>]`
-  (permission `events:publish`; the event's source is `core`, audience everyone unless the catalog entry has a
+  (permission `events:publish`; the event's source is `manual`, so a hand-published event can be told from a real
+  one; audience everyone unless the catalog entry has a
   `permission`, then that permission).
 - New core permissions, group "Events": `events:read`, `events:publish`.
 - Every existing plugin declares the events of its README table. `reports.schedules.changed` and `session-kicked`
