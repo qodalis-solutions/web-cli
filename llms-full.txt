@@ -24,7 +24,8 @@ The npm, NuGet and PyPI packages a plugin author uses, by role.
 | `@qodalis/angular-cli` | Angular wrapper: `CliModule`, `<cli>`, `<cli-panel>`, `resolveCliModuleProvider`. |
 | `@qodalis/react-cli` | React wrapper: `Cli`, `CliPanel`, `CliProvider`, `CliConfigProvider`. |
 | `@qodalis/vue-cli` | Vue 3 wrapper: `Cli`, `CliPanel`, `CliConfigProvider`. |
-| `@qodalis/create-cli-plugin` | Scaffolder (`npx @qodalis/create-cli-plugin`). |
+| `qodalis` | The `qd` / `qodalis` command-line tool: scaffold (`qd init`), sign in, publish to npm and the plugin store (`npm i -g qodalis`). |
+| `@qodalis/create-cli-plugin` | Deprecated wrapper around `qd init`. |
 | `@qodalis/cli-<name>` | Published web plugins (`@qodalis/cli-guid`, `@qodalis/cli-todo`, ...). Each exports `<name>Module`. |
 | `@qodalis/cli-server-abstractions` (npm) | Node server plugin API. Server: `@qodalis/cli-server-node`. |
 | `Qodalis.Cli.Abstractions` (NuGet) | .NET server plugin API. Server: `Qodalis.Cli`. |
@@ -88,22 +89,22 @@ An app with its own bottom bar docks the panel above it with a CSS variable, nev
 
 ### Scaffolding a web plugin with create-cli-plugin
 
-`@qodalis/create-cli-plugin` generates a ready-to-build web plugin, either standalone (its own npm project) or inside the web-cli monorepo.
+`qd init` (the `qodalis` package; `@qodalis/create-cli-plugin` is a wrapper around it) generates a ready-to-build web plugin, either standalone (its own npm project) or inside the web-cli monorepo.
 
 ```bash
-# Standalone, interactive
-npx @qodalis/create-cli-plugin
+# Standalone, interactive (npm i -g qodalis; or: npx qodalis init)
+qd init
 
-# Standalone, non-interactive (all flags optional except --name)
-npx @qodalis/create-cli-plugin --name weather --description "Weather forecasts" --processor-name Weather
+# Standalone, non-interactive (the name is the first argument or --name)
+qd init weather --description "Weather forecasts" --processor-name Weather
 
 # Inside the web-cli monorepo (builds the scaffolder first)
 pnpm run create-plugin -- --name weather --description "Weather forecasts" --processor-name Weather
 ```
 
-- Flags: `-n, --name <name>` (lowercase; becomes the command and `@qodalis/cli-<name>`), `-d, --description <description>` (default `CLI extension for <name>`), `-p, --processor-name <name>` (PascalCase; default: PascalCase of the name; the class is `Cli<ProcessorName>CommandProcessor`). Without `--name` it prompts.
+- Flags: `-n, --name <name>` (lowercase; becomes the command; the package is `@qodalis/cli-<name>` in the monorepo, `<scope>/cli-<name>` elsewhere), `-d, --description <description>` (default `CLI extension for <name>`), `-p, --processor-name <name>` (PascalCase; default: PascalCase of the name; the class is `Cli<ProcessorName>CommandProcessor`). Without `--name` it prompts.
 - Monorepo mode is detected by walking up to a directory with a `pnpm-workspace.yaml` mentioning `packages/plugins`; the plugin is created in `packages/plugins/<name>/` with `project.json`, `tsconfig.spec.json`, a `tsconfig.base.json` path alias `@qodalis/cli-<name>` -> `./dist/<name>` and an `angular.json` Karma test entry. Build with `pnpm nx build <name>`, test with `pnpm nx test <name>`.
-- Standalone mode creates `./qodalis-cli-<name>/`, runs `pnpm install` (or `npm install`), and also writes `.gitignore`, `pnpm-workspace.yaml` and `AGENTS.md`. Build with `npx tsup` (or `npm run build`), publish with `npm publish --access public`.
+- Standalone mode never uses the reserved `@qodalis` scope: `--scope acme` gives `@acme/cli-<name>`, `--package @acme/foo` sets the whole name, and without either the package is `<name>-qodalis-plugin` (interactive runs without a name ask for the scope, defaulting to the `npm whoami` user). Standalone mode creates `./qodalis-cli-<name>/`, runs `pnpm install` (or `npm install`), and also writes `.gitignore`, `pnpm-workspace.yaml` and `AGENTS.md`. Build with `npx tsup` (or `npm run build`), publish with `qd publish` (or `npm publish --access public`; see "qd: publishing and claiming a package"). `--no-install` skips the dependency install.
 
 Generated layout (both modes):
 
@@ -117,7 +118,7 @@ src/
     processors/cli-<name>-command-processor.ts
   tests/index.spec.ts                  # Jasmine-style describe/it/expect
 tsup.config.ts                         # CJS + ESM + d.ts, plus IIFE bundle in dist/umd
-package.json                           # name @qodalis/cli-<name>, dependency @qodalis/cli-core
+package.json                           # name @qodalis/cli-<name> (monorepo) or your own, dependency @qodalis/cli-core
 ```
 
 ### ICliModule
@@ -827,7 +828,7 @@ pkg info weather                 # publisher, versions and which fit this CLI, s
 pkg add weather                  # short names resolve through the plugin store
 ```
 
-- The keyword `qodalis-cli-plugin` is how the indexer finds the package; `@qodalis/create-cli-plugin` writes it and the `qodalis` block.
+- The keyword `qodalis-cli-plugin` is how the indexer finds the package; `qd init` writes it and the `qodalis` block; `qd publish` checks them and submits the package (see "qd: publishing and claiming a package").
 - `qodalis.apiVersion` is the module API the bundle needs (falls back to the major of the `@qodalis/cli-core` peer range, then 2). The `@qodalis/cli-core` peer range decides which CLIs a version runs on: set it to the oldest core you built against (`^2.8.0`), never `*`. `category`: `tools`, `data`, `games`, `language`, `server` or `other`. `icon` / `screenshots` are package paths or URLs.
 - `pkg add` installs the newest listed version whose API matches the CLI and whose core peer range accepts the running `@qodalis/cli-core`, refuses one that does not (`needs CLI 2.9.0 or newer`) or was flagged/unlisted (naming the newest that works), and refuses a bundle whose SHA-384 differs from the recorded one. The hash is saved (`Package.integrity`) and the bundle is loaded with the `integrity` attribute at every start.
 - A package the plugin store does not list installs by full name with a warning, unless the host set `packageSources.marketplaceOnly: true`. `packageSources.marketplace` takes the base URL of any server implementing the plugin store HTTP API (public endpoints under `<base>api/v1/qcli/marketplace`: `GET /plugins`, `/plugins/{name}`, `/plugins/{name}/versions/{version}`, `/resolve?name=`, `/categories`, `/stats`, `POST /submissions`; documented on the Publishing a plugin page) or `false` (off). When the plugin store does not answer within 4 s, `pkg` prints `Plugin store unreachable, searching npm` and uses npm and the CDNs.
@@ -877,7 +878,7 @@ Web plugins build with tsup into CJS, ESM, type declarations and an IIFE bundle 
 ```bash
 # standalone plugin
 npx tsup                       # or npm run build -> dist/public-api.{js,mjs,d.ts}, dist/umd/index.global.js
-npm publish --access public    # files: ["dist"]
+qd publish                     # checks, npm publish --access public (files: ["dist"]), then submits to the plugin store
 
 # monorepo plugin
 pnpm nx build <name>           # -> dist/<name>/
@@ -2065,7 +2066,7 @@ The data explorer providers, the filesystem storage providers and `users-postgre
 Build, test and register a `dice` web plugin (`dice roll --sides 20 --count 2`) from scaffold to host app.
 
 ```bash
-npx @qodalis/create-cli-plugin --name dice --description "Roll dice" --processor-name Dice
+qd init --name dice --description "Roll dice" --processor-name Dice
 cd qodalis-cli-dice
 ```
 
@@ -2591,3 +2592,130 @@ Dataset flags: `--provider --source`, then `--query` / `--query-file`, or `--tab
 
 - MCP tools (when the server enables MCP at `/api/qcli/mcp`): read `reports_list`, `reports_get`, `reports_run` (summary and the first 50 rows per dataset), `reports_export` (a signed link), `reports_providers`, `reports_sources`, `reports_schema` (these three need `reports:write`); write, hidden in read-only mode: `reports_create` (`definition`), `reports_update` (`id`, `definition` with its `version`), `reports_delete`, `reports_preview` (`definition`, `params`, `timeZone`, `maxRows`), `reports_compile` (`provider`, `source`, `model`), `reports_schedule_create|update|delete`. A failed call is an error result `path: message` with `{ error, code, path? }` so the client can fix the definition and retry.
 - Recommended order for an AI client building a report: `reports_sources` (pick a source and its dialect), `reports_schema` (real table and column names), `reports_compile` (check a visual model), `reports_preview` (check the whole definition with sample parameters), `reports_create`, then `reports_run`.
+
+## The qd command-line tool
+
+### qd: install, sign in and quick start
+
+`qd` (also `qodalis`) is the Qodalis command-line tool: it scaffolds a plugin, signs you in to the plugin store, publishes the package to npm and submits it to the store.
+
+The npm package is `qodalis` (Node 20.17 or newer); it installs two commands that are one program, `qd` and `qodalis`. Examples use `qd`. For a one-off run use the package name: `npx qodalis <command>` (never `npx qd`).
+
+```bash
+npm i -g qodalis
+qd login                     # browser sign-in with GitHub, saves an API token in ~/.qodalisrc (mode 0600)
+qd init weather --scope acme # scaffold a web plugin (./qodalis-cli-weather, package @acme/cli-weather)
+cd qodalis-cli-weather && npm run build
+qd publish --dry-run         # the checks only
+qd publish                   # checks, npm publish, claims the scope if new, submits to the plugin store
+qd ls                        # your plugins and their review status
+```
+
+- `qd login --no-browser` prints the sign-in URL (SSH, containers); paste the address of the page that fails to load, or a token, back into the terminal. `qd login --token <t>` saves a token you already have. `qd whoami` shows the account.
+- Everything except sign-in and token management works from the terminal, claiming a package included. Needs the browser: `qd login` (once), creating/listing/revoking API tokens, and releasing a claim. A token can claim packages but cannot manage tokens or release claims.
+- Settings are in `~/.qodalisrc` (JSON): the store URL (default `https://plugins.qodalis.com`; `qd config set registry <url>`, `--registry`, or `QODALIS_REGISTRY`) and the saved tokens. `qd doctor` checks Node, npm, the store and the current package.
+- Global flags on every command: `--json` (one JSON document on stdout and nothing else), `--registry <url>`, `--token <t>`, `-y/--yes`, `-q/--quiet`, `--verbose`, `-h/--help`, `-v/--version`.
+- Docs: https://cli.qodalis.com/docs/qd. `qd help <command>` prints usage, flags and examples.
+
+### qd: commands and flags
+
+Every command of `qd` with its npm equivalent; the same data is on https://cli.qodalis.com/docs/qd/reference (generated from the tool's command table).
+
+| Command | What | npm equivalent |
+|---|---|---|
+| `qd init [name] [--kind web\|console\|server] [--scope s] [--package full-name] [--platform list] [--title t] [--icon emoji] [--name n] [-d text] [-p Name] [--no-install]` (alias `create`) | Scaffold a plugin of one of three kinds. `web` (default): a CLI command; inside the web-cli monorepo it goes to `packages/plugins/<name>` as `@qodalis/cli-<name>`, elsewhere to `./qodalis-cli-<name>` with package `@<scope>/cli-<name>`, else `<name>-qodalis-plugin`. `console`: a Console page built with `@qodalis/console-kit` (`./qodalis-console-<name>`, package `@<scope>/console-<name>` or `<name>-qodalis-console`, ships `dist/extension.js` + `extension.css`, `qodalis.kind: "console"`). `server`: a server plugin (`./qodalis-server-plugin-<name>`): the Node.js package at the root (always, the store lists the plugin through it; `@<scope>/server-plugin-<name>` or `<name>-qodalis-server-plugin`) and with `--platform node,python,dotnet` (repeatable or comma list) a PyPI package in `python/` (`<scope>-qodalis-<name>`, unscoped `<name>-qodalis-server-plugin`) and a NuGet one in `dotnet/` (`<Scope>.Qodalis.<Name>`, unscoped `<Name>.Qodalis`); the npm `qodalis.platforms` names them. Reserved names (`@qodalis/*`, `qodalis-cli*`, `Qodalis.Cli*`) are never produced. Without a name and kind, in a terminal, it asks the kind first; `--kind` defaults to `web` otherwise. `--scope`/`--package` are refused in the monorepo | `npm init` |
+| `qd search <text> [--category c] [--kind k] [--page n] [--limit n]` | Search the store (no account needed); categories `tools`, `data`, `games`, `language`, `server`, `other`; kinds `web`, `console`, `server` | `npm search` |
+| `qd view <name>` | Show a listed plugin: kind, versions, publisher, downloads, install command | `npm view` |
+| `qd publish [dir] [--dry-run] [--skip-npm] [--yes] [--tag t] [--access public\|restricted] [--otp code]` | Check package.json, add the claim code if the scope is new, `npm publish`, claim, submit to the store, print review status | `npm publish` |
+| `qd ls [--status s]` | Your plugins: name, latest version, status (`listed`, `pending`, `rejected`, `unlisted`, `flagged`) and the moderator's note | `npm ls` |
+| `qd owner claim [package]` | Claim the scope or name (the store reads the claim code from the published package); without a package print the claim code | `npm owner add` |
+| `qd owner code [--open]` | Print your claim code and the `package.json` line | |
+| `qd owner ls` | The owner keys (scopes or packages) you have claimed | `npm owner ls` |
+| `qd ci github [--dir d] [--force] [--trusted-publishing]` | Write `.github/workflows/publish.yml` | none |
+| `qd login [--no-browser] [--token t]` | Sign in, save a token | `npm login` |
+| `qd logout` | Forget the saved token (does not revoke it) | `npm logout` |
+| `qd whoami` | The signed-in account and how many owner keys it has claimed | `npm whoami` |
+| `qd token create [--name n] [--expires days] [--open]`, `qd token ls [--open]`, `qd token revoke <id> [--open]` | Make no request: print the store's tokens page (`<store>/account/tokens`) and how to use the token | `npm token` |
+| `qd config get <key>`, `qd config set <key> <value>`, `qd config ls` | Read and change settings (`registry`); tokens are masked | `npm config` |
+| `qd completion [bash\|zsh\|fish]` | Shell completion script | `npm completion` |
+| `qd doctor` | Check Node, npm, the store and the package; exit 1 when a check fails | `npm doctor` |
+| `qd help [command] [subcommand]` | Help | `npm help` |
+
+```bash
+qd init --name weather --scope acme --description "Weather forecasts" --processor-name Weather --no-install
+qd search weather --kind server --json
+qd ls --status rejected
+QODALIS_TOKEN=qcli_pat_... qd whoami
+```
+
+### qd: scaffolding Console pages and server plugins
+
+`qd init --kind console` and `qd init --kind server` generate a ready-to-build Console page or server plugin project, with a README on how to run, test and publish it.
+
+```bash
+qd init kanban --kind console --scope acme --title "Kanban" --icon 📋
+qd init kanban --kind server --scope acme --platform node,python,dotnet
+```
+
+- **Console page** (`./qodalis-console-<name>`): a Vite project using `@qodalis/console-kit` that builds `dist/extension.js` (and `dist/extension.css`); the `qodalis` block of `package.json` has `kind: "console"`, `extension`, `consoleApi`, `title` and `icon`, the keyword is `qodalis-console-plugin`. Package `@<scope>/console-<name>`, unscoped `<name>-qodalis-console`.
+- **Server plugin** (`./qodalis-server-plugin-<name>`): the Node.js package is at the folder's root (always generated: the store lists a server plugin through its npm package) with the keyword `qodalis-server-plugin` and a `qodalis` block (`kind: "server"`, `plugin` = the name, `title`, `icon`, `entry` = the built module the server loads, `autoInstall`, and `platforms` naming the PyPI and NuGet packages); `--platform python` adds `python/`, `--platform dotnet` adds `dotnet/`. Packages: npm `@<scope>/server-plugin-<name>` (unscoped `<name>-qodalis-server-plugin`), PyPI `<scope>-qodalis-<name>` (unscoped `<name>-qodalis-server-plugin`), NuGet `<Scope>.Qodalis.<Name>` (unscoped `<Name>.Qodalis`).
+- The names never use the reserved `@qodalis/*`, `qodalis-cli*` or `Qodalis.Cli*`; the scope of `--package` is reused for the PyPI and NuGet names.
+- Publish: `qd publish` in the folder handles the npm package of both kinds (a Console page must be built first). The Python and .NET packages are published with `twine upload` and `dotnet nuget push`; the store finds them through `qodalis.platforms`.
+
+### qd: publishing and claiming a package
+
+`qd publish` checks the package, runs `npm publish`, claims the scope or name when it is new, and submits the version to the plugin store; the store accepts a package only from the account that claimed its scope or name.
+
+- Checks: the package has a Qodalis keyword (`qodalis-cli-plugin` web, `qodalis-console-plugin` Console, `qodalis-server-plugin` server); a web plugin has an existing browser bundle (`unpkg`, `umd` or `main`: build first); a Console page has its `dist/extension.js` (or `qodalis.extension`) after the build and a valid `consoleApi`, `title`, `icon`, `serverPackages`, `config`; a server plugin has a valid `plugin` id, `platforms`, `entry` (an existing built `.js`/`.cjs`/`.mjs`), `autoInstall`, `requires`/`optional`/`provides` and `config`; the `qodalis` block is well formed; names under `@qodalis/` are reserved; a missing `@qodalis/cli-core` peer dependency is a warning. A failure is `EMANIFEST`. `qd init` output passes.
+- A server plugin's Python and .NET packages are not published by `qd`: use `twine upload` and `dotnet nuget push`; the store finds them through `qodalis.platforms` in the npm package, and `qd publish` says so.
+- New versions: raise `version` in `package.json`, run `qd publish` again. If the version is already on npm (CI published it), `qd publish --skip-npm` only claims (if needed) and submits it.
+- A **claim** links a scope (`@acme`, covering `@acme/*`) or an unscoped package name to your account. Once per owner key.
+
+```bash
+qd publish                         # one step: adds "qodalis": { "publisher": "<code>" } to package.json (asks "Add qodalis.publisher <code> to package.json?"; --yes skips the question),
+                                   # runs npm publish, claims the scope (POST /me/claims, works with the token), then submits
+qd owner ls                        # the claim is listed
+```
+
+- The store proves a claim by reading `qodalis.publisher` from the package's version tagged `latest` on npm: a version published with `--tag next` cannot prove a claim (publish without `--tag`, or `npm dist-tag add <package>@<version> latest`, then `qd owner claim <package>`). By hand: `qd owner code` prints the code and the line; publish a version that carries it; `qd owner claim <package>` claims; `qd publish --skip-npm` submits.
+- Without a terminal (CI) and without `--yes`, `qd publish` fails with `ECLAIM` before npm and says what to add. With `--skip-npm` it never edits `package.json`: the code must already be in the published version.
+- Every later publish under the same owner key is a single `qd publish`.
+- `EOWNER`: not claimed by this account (or the name is reserved), run `qd publish` or `qd owner claim <package>`. `ECLAIM`: the published latest version lacks your code (put the line in `package.json`, bump the version, run `qd publish` again; right after `npm publish` npm may still show the old version, so first run `qd publish --skip-npm` in a minute: any failure after `npm publish` means the version is already on npm), or another account already holds the scope or name.
+
+### qd: tokens and CI
+
+CI publishes with an API token stored as the secret `QODALIS_TOKEN`; the token is created on the store's site, signed in with GitHub, because a token cannot create tokens.
+
+- `qd token create --name github-actions --open` prints where to go (`<store>/account/tokens`) and opens it; there type a name (1 to 64 characters: letters, digits, `. _ -` and space) and an expiry (1 to 365 days; the page proposes 90) and copy the secret (shown once). `qd token ls` and `qd token revoke <id>` point to the same page. Revoked tokens give `ENEEDAUTH`. `qd logout` does not revoke a token.
+- The token is read from `--token`, then `QODALIS_TOKEN`, then the one saved by `qd login`. It is sent to whatever registry is selected (`--registry`, `QODALIS_REGISTRY`, `~/.qodalisrc`), also when it comes from `QODALIS_TOKEN`. A plain `http://` registry is refused (`EUSAGE`) unless the host is `localhost`, `127.0.0.1` or `::1`; redirects are never followed (`ENETWORK`: set the registry to the final URL). With `CI` set, `qd` never prompts or opens a browser.
+- `qd ci github` writes `.github/workflows/publish.yml`: on a `v*` tag it installs (npm, pnpm or Yarn by lockfile), builds, runs `npm publish` with the secret `NPM_TOKEN`, then `npx qodalis@<major> publish --skip-npm` (pinned to the major of the `qd` that wrote it) with `QODALIS_TOKEN`. `--trusted-publishing` uses npm trusted publishing (OIDC, provenance) instead of `NPM_TOKEN`; `--force` overwrites an existing file (`EEXIST` otherwise).
+- The first publish of a new scope claims it too, with the token: commit the claim code in `package.json` (`qd owner code` prints it) so the CI step `qodalis publish --skip-npm` can claim and submit.
+
+```bash
+qd ci github
+npm version patch && git push --follow-tags   # the tag v1.0.1 triggers the workflow
+```
+
+### qd: errors, exit codes and migration from create-cli-plugin
+
+A failure prints `qd error <CODE>: <message>` and a hint line (with `--json`: `{"error":{"code","message","hint"}}`); exit codes are 0 success, 1 failure, 2 usage error (`EUSAGE`).
+
+| Code | Meaning | What to do |
+|---|---|---|
+| `ENEEDAUTH` | Not signed in, or the token was rejected | `qd login`, or pass `--token` / set `QODALIS_TOKEN` |
+| `EOWNER` | The package is not claimed by this account, or the name is reserved | `qd publish`, or `qd owner claim <package>` |
+| `ECLAIM` | The claim failed: the published package lacks your claim code, or another account holds the name | Add the code from `qd owner code` to package.json, bump the version, `qd publish` again |
+| `EMANIFEST` | package.json fails the store checks | Fix it, run `qd publish --dry-run` |
+| `ENOTFOUND` | The plugin, package or token does not exist in the store | Check the name; `qd search <text>` |
+| `ERATE` | Too many requests | Wait and retry |
+| `ENETWORK` | The store could not be reached | Check the connection and `--registry`; `qd doctor` |
+| `EUSAGE` | Wrong command, flag or argument (exit 2) | `qd help <command>` |
+| `ECONFIG` | `~/.qodalisrc` is unreadable or not JSON | Fix or delete it |
+| `EEXIST` | The folder (or workflow file) already exists | Another name, remove it, or `--force` for `ci github` |
+| `EINSTALL` | Installing the new plugin's dependencies failed | Run the package manager in the folder |
+| `EFORBIDDEN` | The token may not do this (needs a browser sign-in) | Use the store's site to manage tokens and release claims |
+| `EREMOTE` | The store answered with an error | Read the message; retry later on internal error |
+| `ENPM` | `npm publish` failed | Read npm's output; if already published, `qd publish --skip-npm` |
+| `ETIMEOUT` | The browser sign-in was not completed in time | `qd login` again, or `qd login --token <t>` |
+
+`@qodalis/create-cli-plugin` is now a thin wrapper that forwards its arguments to `qd init` and prints a notice; it will be deprecated after a release or two. `npx @qodalis/create-cli-plugin --name x` is `npx qodalis init x` (`--name`, `-d`, `-p` work the same). Inside the web-cli monorepo `pnpm run create-plugin -- --name <name>` is unchanged.
