@@ -1,7 +1,7 @@
 # Started by hand with the new employee's details. The manager named in the input confirms the equipment (a task for one
 # user, taken from the run), an account is created by the custom action create_account, then one task per item of the
 # checklist goes to the group it, one after the other, and the flow waits for the first day before it welcomes the person.
-# A flow that waits for a date weeks away needs maxRunSeconds above that time (a run counts from its start).
+# Waiting does not use up maxRunSeconds; only maxRunDays (30 by default) bounds how far away the start date may be.
 name: employee-onboarding
 title: Onboard an employee
 description: Parameters, a task for a person taken from the input, a custom action, a loop that creates one task per item, a wait until a date and a notification.
@@ -44,10 +44,10 @@ steps:
     outcomes:
       - name: ready
         title: It is ready
+        next: account
       - name: skip
         title: No equipment needed
-    ready: account
-    skip: account
+        next: account
   - id: account
     name: Create the account
     lane: HR
@@ -74,15 +74,15 @@ steps:
     outcomes:
       - name: done
         title: Done
+        next: each_item
       - name: blocked
         title: I cannot
         style: danger
+        next: stuck
     form:
       - name: note
         title: Note
         type: text
-    done: each_item
-    blocked: stuck
   - id: stuck
     lane: IT
     type: notify

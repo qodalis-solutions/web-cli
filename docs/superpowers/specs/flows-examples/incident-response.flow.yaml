@@ -1,5 +1,5 @@
 # A job failed. Give it ten minutes to recover by itself (a job:completed of the same job); if it does not, ask the group
-# admin what to do: retry the job, ignore the failure or escalate (the outcome is called rerun: retry is a key of a step). The retry waits for the job and tries twice; when it
+# admin what to do: retry the job, ignore the failure or escalate. The retry waits for the job and tries twice; when it
 # still fails, or nobody answers in a day, the flow calls notify-on-call and publishes incident:escalated.
 name: incident-response
 title: Respond to a failed job
@@ -21,7 +21,8 @@ steps:
     lane: Monitoring
     type: wait_for_event
     event: job:completed
-    filter: "event.data.jobId == '{{ trigger.data.jobId }}'"
+    match:
+      data.jobId: "{{ trigger.data.jobId }}"
     timeout: 10m
     next: fine
     on_timeout: ask
@@ -34,21 +35,21 @@ steps:
     actors:
       groups: [admin]
     outcomes:
-      - name: rerun
+      - name: retry
         title: Retry the job
+        next: retry_job
       - name: ignore
         title: Ignore it
+        next: ignored
       - name: escalate
         title: Escalate
         style: danger
+        next: call_on_call
     form:
       - name: note
         title: Note
         type: text
     due: 1d
-    rerun: retry_job
-    ignore: ignored
-    escalate: call_on_call
     timeout: call_on_call
   - id: retry_job
     name: Run the job again
