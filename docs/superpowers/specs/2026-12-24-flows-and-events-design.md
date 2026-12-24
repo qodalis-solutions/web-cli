@@ -651,6 +651,43 @@ outcomes editor, due and remind).
 R2: a task that every actor must complete or a quorum, delegation and absence, a form with files, reminders by
 message as a setting, service level reports, BPMN import and export.
 
+## 7d. More blocks
+
+Added to R1 on top of the first set (section 7). Each follows the step contract; the YAML short name is in
+brackets.
+
+**Built in**
+
+| Type | Title | What it does |
+|---|---|---|
+| `trigger.webhook` [`webhook`] | Webhook | Starts the flow when `POST /api/v1/qcli/flows/hooks/<token>` is called. The token (32 random bytes, shown once more on request to `flows:edit`) is the only credential; `secret` (optional) asks for an `X-Signature: sha256=<hmac of the body>` header. The body (JSON, at most 256 KB) is `trigger.data`, the headers `trigger.headers` (lower case, without `authorization` and `cookie`). Answers 202 `{ runId }`; 404 for an unknown or disabled flow; limited to 60 calls a minute per token (429). |
+| `control.loop` [`loop`] | For each | Ports `each`, `done`, `error`. `items` (an expression giving a list, at most 1,000 items), `as` (a variable name, default `item`). Leaves by `each` once per item with `vars.<as>` and `vars.<as>_index` set; the body leads back to the loop node, which is the one cycle validation allows without a wait; after the last item it leaves by `done` with output `{ count }`. One item at a time. |
+| `control.waitForEvent` [`wait_for_event`] | Wait for an event | Ports `out`, `timeout`, `error`. `event` (a type or `ns:*`), `filter` (an expression over `event`), `timeout` (a duration, at most 30 days). The run waits; the first matching event resumes it with output `{ event }` (through the signal of section 7c). Waiting runs are indexed by event type in memory, rebuilt at start; no store read per event. |
+| `control.subflow` [`run_flow`] | Run a flow | Ports `out`, `error`. `flow` (a name; format `flow` so the Console offers a list), `input` (an object), `wait` (default true: ends with the other run's output, fails with `subflow_failed` and its error when it fails; cancelled with it). Needs `flows:run` in the flow's permissions; counts against `hops`. |
+| `action.log` [`log`] | Write to the log | `level` (`info` default, `debug`, `warning`, `error`), `message` (a template), `data` (an object). Writes to the server log (source `flows`) and the run's step row. Inline. |
+| `control.assert` [`check`] | Check | `condition` (an expression), `message`. Continues by `out` when true; fails the step with `check_failed` otherwise, so `on_error` or the `error` port decide. Inline. |
+| `human.task` [`task`] | Ask a person | Section 7c. |
+
+Several branches at once (`parallel` with a join) stay in R2: the engine moves one token per run.
+
+**From plugins** (each in its plugin, through the abstractions; listed when the plugin is installed)
+
+| Type | Title | Settings → output | Needs |
+|---|---|---|---|
+| `jobs.trigger` | Trigger a job | `job`, `params`, `wait` → `{ runId, status }` | `jobs:manage` |
+| `messaging.send` | Send a message | section 7 → `{ messageId }` | `messaging:send` |
+| `reports.generate` | Generate a report | `report` (format `report`), `parameters` (an object), `format` (`pdf`, `xlsx`, `csv` as the server offers), `wait` (default true) → `{ runId, status, fileId?, url? }` | the reports plugin's permission to run a report |
+| `databases.query` | Query a database | `connection` (format `database-connection`), `sql`, `parameters` (an object, bound, never spliced into the text), `maxRows` (default 100, at most 1,000) → `{ rows, rowCount, truncated }`; read-only statements only unless `write: true`, which needs the plugin's write permission | the databases plugin's query permission |
+| `filesystem.read` | Read a file | `path`, `encoding` (`utf8` default, `base64`), at most 1 MB → `{ content, size }` | the filesystem plugin's read permission; the plugin's own path rules apply |
+| `filesystem.write` | Write a file | `path`, `content`, `encoding`, `overwrite` (default false) → `{ size }` | its write permission |
+| `docker.container` | Start, stop or restart a container | `container` (format `docker-container`), `action` (`start`, `stop`, `restart`) → `{ state }` | the docker plugin's permission for that action |
+| `users.notify` | Notify a user or a group | `actors` (section 7c), `title`, `message`, `link` → `{ count }` | `users:read` |
+
+Each plugin step uses the permission names its plugin already has (the implementer reads them from the plugin
+and reports them), calls the plugin's own service as the flow's identity, and passes the idempotency key where
+the service takes one. The formats `flow`, `report`, `database-connection` and `docker-container` are choices
+the Console loads from the plugin's list route, as `job` is.
+
 ## 8. Flows as YAML
 
 Flows are stored as JSON; **YAML is how they are written by hand, shown as code and travel**. The server owns the
