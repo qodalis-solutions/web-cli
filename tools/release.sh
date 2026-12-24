@@ -8,6 +8,12 @@
 # (.github/workflows/deploy.yml). Needs admin rights on the repository: the
 # "main changes" ruleset lets admins push to main without a PR; force pushes
 # stay blocked, so main can only move forward.
+#
+# When git's stored credential is not the account with those rights, name the
+# gh account to push as (it must be signed in: gh auth status):
+#
+#   git config release.ghUser <login>     # once per clone, or
+#   RELEASE_GH_USER=<login> pnpm run release
 set -euo pipefail
 
 DRY_RUN=false
@@ -46,5 +52,19 @@ if $DRY_RUN; then
     echo "Dry run: not pushing."
     exit 0
 fi
+# The account to push as: RELEASE_GH_USER, else git config release.ghUser, else git's own credential.
+# The token is read by the credential helper when git asks for it, so it is never on a command line.
+PUSH_USER="${RELEASE_GH_USER:-$(git config --get release.ghUser || true)}"
+PUSH=(git)
+if [[ -n "$PUSH_USER" ]]; then
+    [[ "$PUSH_USER" =~ ^[A-Za-z0-9-]+$ ]] || fail "'$PUSH_USER' is not a GitHub login."
+    command -v gh > /dev/null || fail "pushing as $PUSH_USER needs the gh CLI."
+    gh auth token --user "$PUSH_USER" > /dev/null 2>&1 \
+        || fail "gh has no token for $PUSH_USER. Run: gh auth login (then gh auth status)."
+    PUSH+=(-c credential.helper= -c "credential.helper=!f() { echo username=$PUSH_USER; echo \"password=\$(gh auth token --user $PUSH_USER)\"; }; f")
+    echo "Pushing as $PUSH_USER."
+fi
+
 # Fast-forward only: the "main history" ruleset rejects anything else
-git push origin "$DEVELOP:refs/heads/main"
+"${PUSH[@]}" push origin "$DEVELOP:refs/heads/main" \
+    || fail "the push to main was refused. If git's stored credential cannot push to main, set the account: git config release.ghUser <login> (see the top of tools/release.sh)."
