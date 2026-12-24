@@ -683,6 +683,13 @@ Decisions from the Node reference and its review:
   notification for a user or a group is seen only by them). Where a server cannot address users or groups yet,
   the notification goes to `flows:tasks` holders.
 - "My tasks" costs two statements and the badge one, with no table scan.
+- **Task errors:** `forbidden` 403, `not_found` 404, `not_actor` 403 (the caller does not match the actors),
+  `task_closed` 409 (`details.status`: the task is no longer open; this is what a second person completing it
+  gets), `conflict` 409 (`details.claimedBy`: claimed by someone else), `invalid_input` 400 (`field`),
+  `not_runner` 403 (starting a flow whose runners the caller does not match), `permission_escalation` 403.
+- A task notification links to `/x/flows/tasks/<id>`.
+- `run.error` is the last failure that was routed to an error branch or continued past.
+- `match` compares by equality, a number being equal to its text.
 
 R2: a task that every actor must complete or a quorum, delegation and absence, a form with files, reminders by
 message as a setting, service level reports, BPMN import and export.

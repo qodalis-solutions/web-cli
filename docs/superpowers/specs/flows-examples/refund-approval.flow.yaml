@@ -1,6 +1,6 @@
 # A person decides. The run waits at the task until someone of the group admin approves or rejects it
 # (Console: Tasks, terminal: flows tasks, API: /flows/tasks). Nobody answers in two days: the task expires and the run
-# leaves by the timeout branch. A flow that waits two days needs maxRunSeconds above the default of one day.
+# leaves by the timeout branch. Waiting does not use up maxRunSeconds (only maxRunDays, 30 by default, bounds the run).
 name: refund-approval
 title: Approve a refund
 description: A manual flow with parameters, a task for a group with a form, a due time and a branch for every outcome.

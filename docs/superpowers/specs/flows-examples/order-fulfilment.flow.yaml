@@ -2,7 +2,7 @@
 # {"id": "A-17", "customer": "Dana", "email": "dana@example.com", "lines": [{"sku": "mug", "qty": 2, "price": 8}]}.
 # A check refuses an empty order, a loop totals the lines, and a switch sends orders over 1000 to the group finance (two days to
 # answer, then the group admin gets one day). Approved orders start the warehouse job pack-order and send the customer an email.
-# Every failure lands on the one notify step `alert`. Two days plus one day of waiting need maxRunSeconds above the default.
+# Every failure lands on the one notify step `alert`.
 name: order-fulfilment
 title: Fulfil an order
 description: A webhook, a check, a loop, a switch, tasks with an escalation, a job, a message and one place where every failure ends.
@@ -53,9 +53,12 @@ steps:
       - name: note
         title: Note
         type: text
+    outcomes:
+      - name: approve
+        next: pack
+      - name: reject
+        next: rejected
     due: 2d
-    approve: pack
-    reject: rejected
     timeout: escalate
   - id: escalate
     name: Finance did not answer
@@ -102,7 +105,7 @@ steps:
     type: notify
     severity: error
     title: "Order {{ coalesce(trigger.data.id, '?') }} could not be fulfilled"
-    message: "Open run {{ run.id }} of order-fulfilment to see the step that failed."
+    message: "The step {{ run.error.step }} failed ({{ run.error.code }}): {{ run.error.message }}"
     next: failed
   - id: shipped
     type: end
