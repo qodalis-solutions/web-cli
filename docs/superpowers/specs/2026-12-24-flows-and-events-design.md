@@ -1116,6 +1116,30 @@ tags: [flows]
   showing the log and result, a Versions tab with Restore, origin and kind badges; the flow kind lists the server's
   flows and is hidden without the flows plugin. Save disabled while invalid; a 409 keeps what was typed.
 
+Decisions from the Node reference (these win over the names in the bullets above):
+
+- **Terminal:** `jobs definitions list | show <name> [--yaml] | create --definition <yaml|json> | update <name>
+  --definition | delete <name> --yes | test <name> | versions <name> | restore <name> <n> | check --definition |
+  import --definition [--overwrite] | export <name>`, each with `--json`. **MCP:** `jobs_definitions_list`, `_get`,
+  `_schema`, `_check_yaml`, `_save`, `_delete`, `_test`. **Audit:** `jobs.definition.create | update | delete |
+  restore | import | test`. **Events:** `job:created`, `job:updated`, `job:deleted`, `job:source-error`.
+- `POST /yaml/check` and `POST /yaml` change nothing and need only `jobs:read`.
+- A job cannot be renamed (`invalid_field` on `name`). `retry.times` defaults to 0. A disabled job is registered
+  as stopped. Deleting a job keeps its history as far as the scheduler keeps it.
+- `notify_on_failure` raises after the last attempt, not after each.
+- A test run is not in the history and has no retries and no overlap rule. Its status is one of `completed`,
+  `failed`, `timed_out`, `cancelled`.
+- An `on_event` job ignores events that carry its own job id.
+- A job of kind `flow` that waits follows the run with an implicit `flows:read`.
+- `GET /schema` `kinds` lists `command`, `http`, `flow` and the flows step types whose only port is `out`;
+  `configSchema` property names are the camelCase keys of `run`.
+- Answers also carry: `definitionVersion` on a definition and on list rows; `description`, `group` when set; a
+  file job has `revision` 1 with `originSource` and `originDetail`; a version row may carry `note`; `POST /import`
+  answers 201 `{ definitions: [...] }`; `GET /{id}` takes the name or `def:<name>`; a single `expect_status` value
+  is read as a list of one.
+- The YAML reading and writing core is shared in the abstractions (`definitions/definition-yaml`); the YAML
+  library is passed in by each plugin, so the abstractions keep no dependency.
+
 ## 18. Examples
 
 The canonical files are in `docs/superpowers/specs/flows-examples/`; the three demos hold byte-equal copies and
