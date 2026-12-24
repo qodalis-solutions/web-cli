@@ -1,0 +1,112 @@
+# Started by hand with the new employee's details. The manager named in the input confirms the equipment (a task for one
+# user, taken from the run), an account is created by the custom action create_account, then one task per item of the
+# checklist goes to the group it, one after the other, and the flow waits for the first day before it welcomes the person.
+# A flow that waits for a date weeks away needs maxRunSeconds above that time (a run counts from its start).
+name: employee-onboarding
+title: Onboard an employee
+description: Parameters, a task for a person taken from the input, a custom action, a loop that creates one task per item, a wait until a date and a notification.
+permissions: [commands:execute]
+variables:
+  checklist: [laptop, email, badge]
+trigger:
+  type: manual
+  params:
+    - name: name
+      title: Name
+      type: string
+      required: true
+    - name: email
+      title: Email
+      type: string
+      required: true
+    - name: team
+      title: Team
+      type: string
+      default: general
+    - name: startDate
+      title: Start date
+      type: string
+      description: An ISO date and time; a date in the past starts the welcome at once
+      required: true
+    - name: manager
+      title: Manager
+      type: string
+      required: true
+steps:
+  - id: equipment
+    name: Confirm the equipment
+    lane: Manager
+    type: task
+    title: "Is the equipment ready for {{ trigger.input.name }}?"
+    description: "{{ trigger.input.name }} joins {{ trigger.input.team }} on {{ trigger.input.startDate }}."
+    actors:
+      users: ["{{ trigger.input.manager }}"]
+    outcomes:
+      - name: ready
+        title: It is ready
+      - name: skip
+        title: No equipment needed
+    ready: account
+    skip: account
+  - id: account
+    name: Create the account
+    lane: HR
+    type: custom.create_account
+    with:
+      name: "{{ trigger.input.name }}"
+      email: "{{ trigger.input.email }}"
+      team: "{{ trigger.input.team }}"
+  - id: each_item
+    name: For each checklist item
+    lane: IT
+    type: loop
+    items: vars.checklist
+    as: item
+    each: prepare
+    done: first_day
+  - id: prepare
+    name: Prepare the item
+    lane: IT
+    type: task
+    title: "Prepare the {{ vars.item }} for {{ trigger.input.name }}"
+    actors:
+      groups: [it]
+    outcomes:
+      - name: done
+        title: Done
+      - name: blocked
+        title: I cannot
+        style: danger
+    form:
+      - name: note
+        title: Note
+        type: text
+    done: each_item
+    blocked: stuck
+  - id: stuck
+    lane: IT
+    type: notify
+    severity: warning
+    title: "Onboarding of {{ trigger.input.name }} is stuck"
+    message: "The {{ vars.item }} could not be prepared: {{ steps.prepare.output.values.note }}"
+    next: stopped
+  - id: first_day
+    name: Wait for the first day
+    lane: HR
+    type: wait
+    until: "{{ trigger.input.startDate }}"
+  - id: welcome
+    lane: HR
+    type: notify
+    title: "Welcome, {{ trigger.input.name }}!"
+    message: "{{ trigger.input.name }} starts in {{ trigger.input.team }} today. The account {{ steps.account.output.account }} is ready."
+    next: finished
+  - id: finished
+    type: end
+    output:
+      result: onboarded
+      account: "{{ steps.account.output.account }}"
+  - id: stopped
+    type: end
+    output:
+      result: stuck

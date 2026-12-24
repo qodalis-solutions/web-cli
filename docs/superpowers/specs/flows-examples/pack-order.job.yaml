@@ -1,0 +1,14 @@
+# The warehouse's job: order-fulfilment starts it for each approved order (jobs trigger pack-order --params '{"order":"A-17"}').
+name: pack-order
+title: Pack an order
+permissions: [commands:execute]
+params:
+  - name: order
+    title: Order
+    description: The order to pack
+    type: string
+    required: true
+run:
+  type: command
+  commands: ["echo Packing order {{ params.order }}"]
+group: demo
