@@ -1096,7 +1096,7 @@ column types per dialect as the messaging store does.
 - `QcliFlowVersions`: FlowId + Version (key), DefinitionJson, Note, PublishedAt, PublishedBy.
 - `QcliFlowRuns`: Id (key), FlowId, FlowName, FlowVersion, Status, TriggerJson, InputJson, StateJson, OutputJson,
   ErrorJson, DraftDefinitionJson, CorrelationId, Hops, DedupKey (unique, nullable), CancelRequested, StartedBy,
-  CreatedAt, StartedAt, CompletedAt, WakeAt, ClaimToken, LeaseUntil. Indexes: (Status, WakeAt), (FlowId, CreatedAt), (CreatedAt), (CompletedAt).
+  CreatedAt, StartedAt, CompletedAt, WakeAt, ClaimToken, LeaseUntil. Indexes: (Status, WakeAt), (Status, CreatedAt), (Status, FlowId), (FlowId, CreatedAt), (CreatedAt), (CompletedAt).
 - `QcliFlowRunSteps`: RunId + Seq (key), NodeId, Type, Status, Visit, Attempt, Port, InputJson, OutputJson,
   ErrorJson, StartedAt, CompletedAt.
 
@@ -1108,6 +1108,25 @@ resumed after a crash writes its pure steps again); `claimRuns` reads candidates
 limit, so a flow at its limit cannot starve the others), counts active runs with one grouped query for the flows
 that have a queued candidate, and claims with one update that repeats the due condition. Both stores pass one test suite; the SQL store also with two store
 instances on one database (one claim wins).
+
+Binding points from the Node performance check (the measurement: 200 flows on one event, 2,000 events, 400,000
+runs on a SQLite file: 834 runs a second, 9.6 statements a run, no drop, flat heap):
+
+- **The worker does not wait for the poll while there is work.** A claim that came back full with free slots, or a
+  slot freed after a full claim, makes it claim again at once.
+- **Claim candidates** are read by one statement made of three indexed branches joined with UNION ALL, each cut at
+  the cap: queued runs by `CreatedAt`, waiting runs whose `WakeAt` is due, running runs whose lease expired. No
+  branch looks at `CancelRequested`.
+- **Cancelling a waiting run** sets its `WakeAt` to the epoch with the flag, so the run is due at once.
+- **The per-flow count of active runs** is grouped by status over (Status, FlowId), not filtered by a list of flow
+  ids.
+- **Step rows** of a checkpoint are written with multi-row inserts of at most 100 rows; a batch of trigger starts
+  with multi-row inserts of 50 and one last-run update per flow and batch.
+- **A runs list filtered by several statuses** is a UNION of one query per status over (Status, CreatedAt), so it
+  never walks the whole table.
+- `GET /steps` builds its catalog once per registry signature, not per request.
+- Each server keeps a measurement script outside its test suite (Node: `npm run smoke:flows`) and reports the same
+  two scenarios before a release.
 
 ## 17. Jobs defined at runtime (jobs plugin)
 
