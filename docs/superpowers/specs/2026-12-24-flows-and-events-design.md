@@ -415,7 +415,8 @@ step's config is rendered the engine checks the type's `requiredPermissions` aga
 is missing (no notifications service, no jobs plugin) is listed with `available: false` and `unavailableReason`.
 
 **`configSchema`** is a JSON Schema subset: `type: object` with `properties` whose types are `string`, `number`,
-`integer`, `boolean`, `array` (items `string`), `object` (free JSON); `enum`, `required`, `default`, `title`,
+`integer`, `boolean`, `array` (items `string`; a number in such a list is accepted and stays as written), `object`
+(free JSON); `enum`, `required`, `default`, `title`,
 `description`, `minimum`, `maximum`; and `format` on strings: `template` (the default for strings), `expression`,
 `multiline`, `cron`, `duration`, `command`, `event-type`, `time-zone`, `permission`, `json`. The Console builds the
 settings form from it; the YAML schema (section 8) and validation use it too.
@@ -586,6 +587,14 @@ Where an error points (line and column of the first character of):
   contract.
 - Lines count from the start of the whole text, whichever document the fault is in; comments and blank lines
   count. A field under `with` points at its key under `with`.
+
+Further rules from the Node reference: a validation issue on the trigger whose key is not written points at the
+first key under `trigger`; an issue on a nested field (`headers.Accept`, `values.text`) points at its top-level
+key; a `switch` without `default` has no default edge; `name`, `title` and `description` must be text and `enabled`
+a boolean (`invalid_type`); a flow name that breaks the pattern or is a route word is `invalid_field` on the `name`
+value; a camelCase spelling of a built-in setting (`expectStatus`) is `unknown_key`; several syntax faults in one
+document give one `yaml_syntax`, the first; an empty text or an empty document gives no flow and no error. An
+export always writes `enabled`.
 
 One fault gives one error. A document whose structure is wrong (any `yaml_*` error, `unknown_key`, `invalid_type`,
 a structural `missing_field`, `unknown_node`, `invalid_id`) is not validated further; section 4's validation runs
@@ -822,7 +831,7 @@ Prefix `/api/v1/qcli/flows`. Lists take `page` (from 1) and `size` (1 to 100, de
 | `GET /schema` | `flows:read` | section 8 |
 | `POST /yaml/check` | `flows:read` | `{ yaml }` → the reader's result; never writes |
 | `POST /yaml` | `flows:read` | `{ name?, title?, description?, enabled?, definition }` or `{ ids: [...] }` → `{ yaml }` |
-| `POST /import` | `flows:edit` | `{ yaml, overwrite? }` → `{ flows: [{ id, name, created }] }`. All or none: any reader error is 400 `invalid_yaml` with `errors`; an existing name is 409 `name_taken` naming it, unless `overwrite` (its draft is replaced); a code flow is never overwritten (409 `code_flow`) |
+| `POST /import` | `flows:edit` | `{ yaml, overwrite? }` → `{ flows: [{ id, name, created }] }`. A document with `enabled: true` is published and enabled, which also needs `flows:publish` and every permission the flow lists (403 `permission_escalation`, checked before anything is written). A name twice in the text is `name_taken`. A body over 256 KB is 413 `too_large`. All or none: any reader error is 400 `invalid_yaml` with `errors`; an existing name is 409 `name_taken` naming it, unless `overwrite` (its draft is replaced); a code flow is never overwritten (409 `code_flow`) |
 | `GET /sources` | `flows:admin` | `[{ id, title, kind, mode, flows, lastLoadedAt, error? }]` |
 | `POST /sources/{id}/reload` | `flows:admin` | reloads one source now |
 
