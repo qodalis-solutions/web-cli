@@ -1,6 +1,6 @@
-<h1 align="center">Qodalis CLI</h1>
+<h1 align="center">Qodalis</h1>
 
-<p align="center">A web terminal for Angular, React, Vue and plain TypeScript, extended through command modules.</p>
+<p align="center">A server you extend with plugins, a web Console to operate it, and a terminal for everything the Console does.</p>
 
 <div align="center">
 
@@ -20,7 +20,15 @@
 
 ![Help command](https://raw.githubusercontent.com/qodalis-solutions/web-cli/main/assets/help_command.gif)
 
-Qodalis CLI renders an [xterm.js](https://xtermjs.org/) terminal in your app with a shell-like command line, built-in commands, themes and a runtime package manager. You add commands as **modules** (`ICliModule`): the 40 official plugins (34 here, 6 games in [cli-games](https://github.com/qodalis-solutions/cli-games)), your own commands, or packages installed at runtime with `pkg add`. It can also connect to a Node.js, .NET or Python backend to run server-side commands.
+**Qodalis** is a platform for building and running the back office of an application or a site. It has three parts:
+
+- **The server** (Node.js, .NET or Python, the same API on all three) runs inside your application or on its own. Plugins add what a back office needs: users and sign-in, jobs, flows (automation with a visual builder), content, reports, messaging, files, databases, Docker, a public API, and your own.
+- **Qodalis Console** is the web interface of a server: pages for every plugin, permissions per person and group, 11 languages, light and dark themes.
+- **Qodalis CLI** is the terminal: a web terminal you embed in Angular, React, Vue or plain TypeScript, where every server feature is also a command. It also works with no server at all, as a terminal with its own plugins.
+
+Qodalis runs on your own machines: on premise, in your cloud account, or in a container next to your app. A hosted service with a private instance per organization is planned and is not available yet. Read more in [What is Qodalis](https://cli.qodalis.com/docs/what-is-qodalis).
+
+**This repository is the terminal**: the engine, the Angular, React and Vue components, the plugins and the docs site. Qodalis CLI renders an [xterm.js](https://xtermjs.org/) terminal in your app with a shell-like command line, built-in commands, themes and a runtime package manager. You add commands as **modules** (`ICliModule`): the 40 official plugins (34 here, 6 games in [cli-games](https://github.com/qodalis-solutions/cli-games)), your own commands, or packages installed at runtime with `pkg add`. It can also connect to a Qodalis server (Node.js, .NET or Python) to run server-side commands.
 
 ## Try it online
 
@@ -218,13 +226,15 @@ Details and examples for each plugin: [Plugins](https://cli.qodalis.com/docs/plu
 
 ## Ecosystem
 
+The other parts of Qodalis live in their own repositories:
+
 | Repository | What it is |
 | --- | --- |
 | [cli-games](https://github.com/qodalis-solutions/cli-games) | The six game plugins (`@qodalis/cli-2048`, `-minesweeper`, `-snake`, `-sudoku`, `-tetris`, `-wordle`) |
-| [cli-server-node](https://github.com/qodalis-solutions/cli-server-node) | Node.js server (`@qodalis/cli-server-node`): server commands, shell, filesystem, data explorer, jobs, MCP |
-| [cli-server-dotnet](https://github.com/qodalis-solutions/cli-server-dotnet) | The same server for ASP.NET Core (NuGet `Qodalis.Cli`) |
-| [cli-server-python](https://github.com/qodalis-solutions/cli-server-python) | The same server for FastAPI (PyPI `qodalis-cli-server`) |
-| [qodalis-console](https://github.com/qodalis-solutions/qodalis-console) | Qodalis Console, the admin UI the servers serve at `/qcli/admin` |
+| [cli-server-node](https://github.com/qodalis-solutions/cli-server-node) | Qodalis server for Node.js (`@qodalis/cli-server-node`): server commands, shell, filesystem, data explorer, jobs, MCP |
+| [cli-server-dotnet](https://github.com/qodalis-solutions/cli-server-dotnet) | The Qodalis server for ASP.NET Core (NuGet `Qodalis.Cli`) |
+| [cli-server-python](https://github.com/qodalis-solutions/cli-server-python) | The Qodalis server for FastAPI (PyPI `qodalis-cli-server`) |
+| [qodalis-console](https://github.com/qodalis-solutions/qodalis-console) | Qodalis Console, the web interface of a server, served at `/qcli/admin` |
 | [mcp-cli](https://github.com/qodalis-solutions/mcp-cli) | `@qodalis/mcp-cli`: MCP server for Claude Code and other AI clients |
 | [pwa-cli](https://github.com/qodalis-solutions/pwa-cli) | The terminal as an installable PWA and an [Android app](https://play.google.com/store/apps/details?id=com.qodalis.cli) |
 | [Angular](https://github.com/qodalis-solutions/qodalis-cli-angular-example), [React](https://github.com/qodalis-solutions/qodalis-cli-react-example), [Vue](https://github.com/qodalis-solutions/qodalis-cli-vue-example) and [vanilla](https://github.com/qodalis-solutions/qodalis-cli-vanilla-example) examples | Starter apps using the npm packages ([try them online](#try-it-online)) |
