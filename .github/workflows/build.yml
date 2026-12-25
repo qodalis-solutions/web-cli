@@ -50,6 +50,9 @@ jobs:
       - name: Docs code blocks
         run: node tools/check-docs-code-blocks.js
 
+      - name: Docs flows examples are the canonical files
+        run: node --test tools/check-docs-flows-examples.test.js
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
