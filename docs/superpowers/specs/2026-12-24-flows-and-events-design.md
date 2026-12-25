@@ -70,7 +70,8 @@ Settings (shown in the Console, `sync:plugin-config` writes them into the manife
 | `maxParallelRuns` | integer | 10 | Runs one instance advances at a time (section 9a). 1 to 100. |
 
 Jobs defined at runtime live in the existing jobs plugin (section 17), which gains the settings `database`,
-`definitionFiles`, `definitionDirectory`, `definitionMode` and `httpAllowedHosts` with the same meaning.
+`definitionFiles`, `definitionDirectory` and `httpAllowedHosts` with the same meaning; it has no `definitionMode`:
+a job from a file is always read-only.
 
 ## 3. Core prerequisites (each server)
 
@@ -177,7 +178,8 @@ published versions. The definition (schema 1):
 ```
 
 - `name` of a flow: `^[a-z][a-z0-9-]{0,59}$`, unique, and not one of the route words `steps`, `runs`, `schema`,
-  `yaml`, `import`, `sources`. Node `id`: `^[a-z][a-z0-9_]{0,39}$`, unique in the flow.
+  `yaml`, `import`, `sources`, `actions`, `tasks`, `hooks`, `validate` (one list, used by the service and by the
+  YAML reader alike). Node `id`: `^[a-z][a-z0-9_]{0,39}$`, unique in the flow.
 - **Exactly one trigger node**, and its id is `trigger`. No other node may have that id.
 - `name` on a node is its display name (optional, at most 80 characters). `position` is optional.
 - An edge leaves `from` through `port` and enters `to`. At most one edge per (`from`, `port`). No edge enters the
@@ -1075,8 +1077,9 @@ timed smoke test per server, outside the default run: 10,000 unmatched events wi
 ## 10. Permissions, run identity, secrets, audit, events
 
 **Permissions** (catalog group "Flows"): `flows:read`, `flows:edit` (create, edit drafts, delete, import, restore),
-`flows:publish` (publish, enable, disable), `flows:run` (run, cancel, retry), `flows:admin` (definition sources,
-pruning). Route permissions: `/api/v1/qcli/flows` read `flows:read`, the finer ones are checked by the service.
+`flows:publish` (publish, enable, disable), `flows:run` (run, cancel, retry), `flows:tasks` (work on the tasks of flows, section 7c), `flows:admin`
+(definition sources, pruning, all tasks, reassigning). The audit and event lists of this section also hold the
+task and action entries named in sections 7a and 7c. Route permissions: `/api/v1/qcli/flows` read `flows:read`, the finer ones are checked by the service.
 
 **Run identity.** A run executes as the caller `{ userId: 'flow:<name>', userName: 'flow:<name>', permissions:
 definition.permissions }`. Publishing checks that the publisher holds every permission in `definition.permissions`
