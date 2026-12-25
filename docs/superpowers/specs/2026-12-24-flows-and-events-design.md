@@ -1595,3 +1595,94 @@ Shared vectors next to this file, copied into each server's fixtures:
 - The files of `flows-examples/` must read without errors on every server.
 
 Each server also tests what the plan's tasks name; the five review focus items of the plan have a named test each.
+
+## 22. Rules added by the code review of 2026-12-25
+
+These rules close defects an independent review found. They bind the three servers and, where named, the Console.
+Where a rule changes an earlier section, this section wins.
+
+### 22.1 Permissions and identity
+
+- **Running a draft** (`POST /{id}/run` with `version: "draft"`, `flows run --draft`, the builder's Run draft, the MCP
+  tool) checks the caller against the draft's `permissions` exactly as publishing does: 403 `permission_escalation`
+  naming the missing ones. A code or file flow has no draft.
+- **Runners are those of the latest published version**, whatever version is run, and **retry** checks them as a
+  manual start does (403 `not_runner`). `POST /actions/{id}/test` of an action of kind `flow` checks the tester
+  against the target's runners and permissions as a manual start would.
+- **A templated flow name** (`run_flow` step, action of kind `flow`, job of kind `flow` whose `flow` contains `{{`)
+  cannot be checked when saved. At run time such a step only starts a flow whose runners are empty; otherwise it
+  fails with `permission_denied` ("<name> limits who may start it; name it without a template").
+- **Custom actions have their own permission list.** A custom action gains `permissions` (list of strings, default
+  empty; YAML key `permissions`). Creating, updating, restoring or importing an action checks that the person holds
+  every one of them (403 `permission_escalation`). Inside the action a permission is held only when **both** the flow
+  or job that uses it and the action's own list hold it; so an action with an empty list can run nothing that needs a
+  permission, and editing an action can never do more than its editor may. The Console's action editor has the same
+  permissions field as the flow settings. `GET /actions` and the step catalog entry return the list.
+- **`events publish` and the `publish_event` step cannot forge another plugin's events.** `CliEventDeclaration` gains
+  `publishable?: boolean` (default false). A type the catalog declares without it is refused: the command answers an
+  error, the HTTP path 403 `reserved_event_type`, a literal type in a `publish_event` step is the validation issue
+  `reserved_event_type`, and a templated one fails the step with `config_error`. A type the catalog does not know is
+  allowed as before. No existing declaration is publishable; the demo's own example events are.
+- The route gate reads `jobs:edit` for `PUT` and `DELETE` of a job whatever its name (a job named `test` is not the
+  `/test` route).
+
+### 22.2 Secrets
+
+- **Only a bare reference.** An expression that reads `secrets` is exactly `secrets.<name>` or `secrets["<name>"]`,
+  alone inside its `{{ }}`: no function, operator, filter or index around it. Anything else is the validation issue
+  `secret_expression`, and the evaluator refuses it at run time as well.
+- **Only where a step type allows it.** `FlowStepType` gains `secrets?: boolean`. The root `secrets` exists only while
+  the settings of such a step are rendered: `action.http`, `action.command`, `messaging.send`, `databases.query`
+  (parameters), the `run` of a custom action, and the HTTP and command kinds of runtime jobs. In every other step
+  (`control.*`, `set`, `log`, `check`, `notify`, tasks, `publish_event`, `wait_for_event`, loops, flow `output`)
+  a reference is the validation issue `secret_not_allowed` and the root is absent at run time.
+- **A webhook's `secret` is a reference**: exactly `{{ secrets.<name> }}`. A literal is the validation issue
+  `secret_literal`. The server secret that protects tokens missing answers 503 `not_configured` with no detail.
+
+### 22.3 Text that becomes a command or SQL
+
+- **Command lines** (`action.command`, a custom action of kind `command`, a job of kind `command`): the line is split
+  into words before templates are rendered, and each word is rendered on its own, so a value never adds a word.
+  A word that consists of one expression only and renders to text starting with `-` that is not a number fails the
+  step with `config_error` ("a value cannot be a flag"); write the flag in the line itself.
+- **`databases.query`**: `sql` is not a template (`{{` in it is the validation issue `sql_template`; values go in
+  `parameters`). The read-only check knows each dialect's quoting: PostgreSQL dollar-quoted strings (`$$`, `$tag$`)
+  and `E''` strings with backslash escapes, MySQL backslash escapes; a statement it cannot read with certainty is
+  refused. A read on PostgreSQL is sent with the extended protocol (one statement by construction). On SQL Server,
+  where the keyword check is the only guard, `openquery`, `openrowset`, `opendatasource` and `xp_`/`sp_` names are
+  refused too.
+
+### 22.4 Webhook
+
+Rate-limit entries exist only for known tokens (an unknown token answers 404 without an entry) and the map is swept
+of expired entries; the body is read only after the token and the flow checks passed, and never more than 256 KB.
+
+### 22.5 Engine and stores
+
+- **A cancel is never lost.** A run saved as `waiting` while its row has a cancel requested is due at once (wake time
+  the epoch) on every store. The claim query and the conditional update agree on what is due.
+- **`maxRunDays` bounds every wait.** A wait without a deadline is parked until `startedAt + maxRunDays`; a wait with
+  one until the earlier of the two. When that time comes the run ends `timed_out`.
+- **`maxRunSeconds` counts across claims**: the active time a run has used is kept in its state, so a run reclaimed
+  after a crash does not get a new budget.
+- **Ending a run is repeatable.** Closing its tasks, cancelling its children and signalling its parent happen before
+  the final save and are idempotent, so a crash in between repeats them when the run is reclaimed. A parent that waits
+  on a child also looks at the child every 5 minutes and leaves by the child's result if it ended unseen.
+- **A subflow is started once.** The child of a `run_flow` step is started with the key `<parent run>:<step>:<visit>`;
+  starting again with the same key answers the existing child.
+- **`maxConcurrentRuns` holds across replicas.** On PostgreSQL, MySQL and SQL Server the claim counts the slots and
+  takes the queued runs in one transaction that locks the flows concerned; SQLite has one writer already.
+- **A flow's row is not written at every checkpoint**: its last-run fields are written when a run starts and ends.
+- **Nothing reads "the first 100 step rows"**: cancelling children and rebuilding event waits read the waiting steps
+  of a run, all of them.
+- **Loops:** entering a loop from outside (not from its own body) starts it over with the newly rendered items.
+- **Steps closed with their run** include a step waiting for a retry.
+- **An `inline` plugin step** has the step timeout and the abort signal like any other; only its checkpoint is shared.
+- **Tasks go with their runs.** Pruning runs and deleting a flow delete the tasks and task actors of those runs;
+  deleting a flow with `force` closes its open tasks first (their notifications too).
+- A later wake-up never replaces a nearer one in a worker, and a worker tracks its claims by claim token.
+- Closing the tasks of a run reads and updates them in one statement or one locked transaction, and creating a task
+  for a run that ended meanwhile closes it at once.
+
+Event waits are kept in the memory of one instance until the event transport of the next contract; that contract
+moves them into the store.
