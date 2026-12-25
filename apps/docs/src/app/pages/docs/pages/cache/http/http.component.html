@@ -50,4 +50,20 @@ cli.app.get('/v1/rates', publicApi.guard('rates:read'), publicApi.cached(&#123; 
 </ul>
 <h2 id="invalidate">Invalidation</h2>
 <p>Tag the entries and delete the tag when the data changes: <code ngNonBindable>cache.deleteByTag('content:articles')</code>, or let an event do it with <code ngNonBindable>invalidateOn</code>. The content plugin tags its public endpoints with <code ngNonBindable>content:articles</code> and <code ngNonBindable>content:article:&lt;slug&gt;</code> and drops them on every change to content.</p>
-<p class="note">Python and .NET samples: to be added when the ports are done. The cache keys and the rules above are checked by shared test vectors on all three servers.</p>
+<h2 id="python">Python sample</h2>
+<div class="code-block">
+    <span class="code-label">python</span>
+    <pre ngNonBindable><code>from qodalis_cli_server_abstractions import CliCacheControl, CliResponseCacheMiddleware, cli_etag, cli_send_cached
+
+@app.get("/rates")
+async def rates(request: Request, response: Response):
+    body = load_rates()
+    if await cli_send_cached(request, response, etag=cli_etag(json.dumps(body)), cache_control=CliCacheControl.REVALIDATE, send=lambda: None):
+        return Response(status_code=304, headers=dict(response.headers))   # nothing changed: no body
+    return body
+
+# The response cache is an ASGI middleware: it stores the GET answers its match function accepts
+app.add_middleware(CliResponseCacheMiddleware, cache=cache, ttl=60, tags=["content:articles"], match=lambda r: r["path"].startswith("/articles"))</code></pre>
+</div>
+<p>The same rules hold: it never stores a request with <code ngNonBindable>Authorization</code>, <code ngNonBindable>Cookie</code> or <code ngNonBindable>X-Api-Key</code>, and it answers <code ngNonBindable>X-Cache: HIT</code> or <code ngNonBindable>MISS</code>. The Python public API plugin has no cache option on its guard yet.</p>
+<p class="note">.NET samples: to be added when that port is done. The cache keys and the rules above are checked by shared test vectors on all three servers.</p>

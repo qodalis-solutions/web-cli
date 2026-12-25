@@ -59,4 +59,16 @@
     <li>A group does <strong>not</strong> promise order across events: several deliveries run in parallel.</li>
     <li>The memory transport promises none of this across a restart.</li>
 </ul>
-<p class="note">Python and .NET samples: to be added when the ports are done. Both servers will offer the memory and database transports, and RabbitMQ with the same signed messages, so a mixed deployment can share a broker.</p>
+<h2 id="python">Python</h2>
+<p>The Python server has the same three transports, as the packages <code ngNonBindable>qodalis-cli-server-plugin-events-database</code> and <code ngNonBindable>qodalis-cli-server-plugin-events-rabbitmq</code>. The messages are the same signed CloudEvents, so a Node and a Python server can share one broker.</p>
+<div class="code-block">
+    <span class="code-label">python</span>
+    <pre ngNonBindable><code>builder.add_plugin(databases_plugin_entry, &#123;"configure": lambda b: b.add_database("main", connection=connection)&#125;)
+builder.add_plugin(events_database_plugin_entry, &#123;"database": "main"&#125;)
+
+# or RabbitMQ (QCLI_RABBITMQ_URL and QCLI_EVENTS_SECRET are read when the settings are empty)
+builder.add_plugin(events_rabbitmq_plugin_entry, &#123;"url": "amqp://localhost", "secret": secret&#125;)
+
+# QCLI_EVENTS_TRANSPORT=memory|database|rabbitmq makes the server fail the start without the plugin</code></pre>
+</div>
+<p class="note">.NET samples: to be added when that port is done. The .NET server will offer the memory and database transports, and RabbitMQ with the same signed messages.</p>

@@ -48,4 +48,24 @@ await eventBus.publish('invoice:paid', &#123; invoiceId: 'inv-42' &#125;, &#123;
 <p><code ngNonBindable>publish</code> does not reject. If the transport refuses the event, the service <code ngNonBindable>events</code> is reported failing, and the event still reaches this copy's broadcast subscribers. Events published before the server has finished starting are held (at most 10,000) and sent in order when it starts. Inside a handler, an event you publish continues the chain by itself. From a plugin you get a bus that stamps your plugin as <code ngNonBindable>source</code>. See <a routerLink="/docs/events/declaring" fragment="ownership">declaring events</a>.</p>
 <h2 id="cache">Reacting to cache changes</h2>
 <p><code ngNonBindable>cache.invalidateOn(pattern, tags)</code> is a broadcast subscriber that deletes cache tags when an event arrives. See <a routerLink="/docs/cache/api">the cache API</a>.</p>
-<p class="note">Python and .NET samples: to be added when the ports are done. The delivery rules, the retry delays and the group names are the same; the shared test file <code ngNonBindable>events-cache-vectors.json</code> checks them.</p>
+<h2 id="python">Python sample</h2>
+<div class="code-block">
+    <span class="code-label">python</span>
+    <pre ngNonBindable><code>from qodalis_cli_server_abstractions import CliEventSubscribeOptions
+
+# Broadcast: "*", "job:*" or an exact type
+event_bus.subscribe("job:failed", lambda event: alerts.send(f"Job &#123;event.data['jobId']&#125; failed"))
+
+# Group: of all copies that subscribe with this name, one handles each event
+async def record(event):
+    await ledger.record(event.id, event.data)
+
+event_bus.subscribe("invoice:paid", record, CliEventSubscribeOptions(group="billing.ledger", max_attempts=5))
+
+# Batch group: a list, 1 to 200 events (default 50)
+event_bus.subscribe_batch("order:*", store.insert_many, CliEventSubscribeOptions(group="billing.orders", max_batch=100))
+
+# Publishing; name the user for a &#123;"user": True&#125; audience
+await event_bus.publish("invoice:paid", &#123;"invoiceId": "inv-42"&#125;, CliEventAudience(user_id="ann"))</code></pre>
+</div>
+<p class="note">.NET samples: to be added when that port is done. The delivery rules, the retry delays and the group names are the same; the shared test file <code ngNonBindable>events-cache-vectors.json</code> checks them.</p>
