@@ -1558,6 +1558,15 @@ A webhook's body: the signature is the HMAC of the raw request bytes, whatever t
 as JSON whatever the content type; an empty body is an empty `trigger.data`; a body that is not JSON answers 400
 `invalid_json` and starts nothing.
 
+**A signal that arrives before its step is parked is kept.** `signalRun(run, node, visit, result)` runs in one
+store transaction that locks the run row and answers `delivered` (the run waits, parked on a signal at that node
+and visit: the result goes into the token and the run is due at once), `recorded` (the run is unfinished and its
+token is on that node and visit but not parked yet: the result is kept with the run, at most one per node and
+visit) or `not_waiting` (anything else). The checkpoint that parks a step on a signal locks the same row and, if a
+kept signal exists for that node and visit, takes it in that write and makes the run due at once, so one of the
+two orders always sees the other. Kept signals go with the run when it ends. SQL: column `PendingJson` on
+`QcliFlowRuns`. No producer retries or waits for the park.
+
 A step that waits when its run ends is closed with it: `cancelled` when the run was cancelled, `timed_out`
 when a run limit ended it.
 
