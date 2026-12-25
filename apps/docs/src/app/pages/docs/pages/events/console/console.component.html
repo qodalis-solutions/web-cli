@@ -1,0 +1,33 @@
+<h1>The Events page</h1>
+<p>The <strong>Events</strong> page of the <a routerLink="/docs/console">Qodalis Console</a> shows what the server announces. It needs <code ngNonBindable>events:read</code>. The tab and the filters are kept in the address, so you can send a link. A server that is older than protocol v2 gets the old page.</p>
+<h2 id="live">Live</h2>
+<p>Choose what to watch: type patterns as chips (<code ngNonBindable>job:*</code>), or types picked from the catalog, grouped by plugin. <strong>Nothing is watched until you choose.</strong> The Console remembers your last choice in the browser. The server does the filtering, so the page never receives what you did not ask for. A row has the time, the type, the source and a summary. Open it for the envelope, the data, <strong>Copy as JSON</strong> and <strong>Related</strong>: the events with the same correlation id, drawn as the chain by cause. When the chain is a flow run or a job run, there is a link to it. You can pause, clear, and see a counter of events dropped because the browser was too slow.</p>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/events-live-picker.webp" alt="Picking the types to watch from the catalog" loading="lazy" />
+    <figcaption>Live: choose patterns or pick types from the catalog</figcaption>
+</figure>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/events-detail.webp" alt="The detail of an event" loading="lazy" />
+    <figcaption>An event: the envelope, the data and the related events</figcaption>
+</figure>
+<h2 id="history">History</h2>
+<p>The last 1,000 events <strong>of this copy of the server</strong>, with filters for the type pattern, text and correlation id, paged. The detail is the same. It is a view for people, not a log: it is kept in memory and cut by your audience.</p>
+<h2 id="catalog">Catalog</h2>
+<p>Every type, grouped by plugin and searchable: the description, who may see it in words ("Signed-in users", "People with jobs:read", "Only the user concerned", "Server only"), badges (local, publishable, does not start flows or jobs, custom), the fields, a sample, and <strong>who reacts to it</strong> (the delivery groups whose pattern matches, with their plugin). With <code ngNonBindable>events:publish</code>, a publishable type has <strong>Publish a test event</strong>: a form built from its fields; the result shows in Live. With <code ngNonBindable>events:admin</code> there is <strong>New event type</strong>, and edit and delete for custom types.</p>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/events-catalog.webp" alt="The catalog of event types" loading="lazy" />
+    <figcaption>The catalog: types, audience in words, and badges</figcaption>
+</figure>
+<h2 id="delivery">Delivery</h2>
+<p>The transport (its name, whether it is durable, this copy's id and the number of copies when known) and the table of groups: group, pattern, plugin, pending, in flight, dead letters and last delivery. A group with dead letters opens them (<code ngNonBindable>events:admin</code>): paged, with type, time, attempts, error and data, and <strong>Replay</strong> and <strong>Discard</strong> for the selection or for the whole group, each behind a confirmation. On a transport that is not durable, a note says that groups and dead letters are lost at restart.</p>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/events-dead-letters.webp" alt="The dead letters of a group" loading="lazy" />
+    <figcaption>Dead letters of a group, with Replay and Discard</figcaption>
+</figure>
+<h2 id="connections">Connections</h2>
+<p>Who is connected (<code ngNonBindable>events:admin</code>): user, since when, address, protocol, subscriptions, sent and dropped, paged.</p>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/events-connections.webp" alt="The connections tab" loading="lazy" />
+    <figcaption>Connections: every open socket</figcaption>
+</figure>
+<p>The page is in the Console's eleven languages, its lists are paged, and each tab has its own error boundary.</p>

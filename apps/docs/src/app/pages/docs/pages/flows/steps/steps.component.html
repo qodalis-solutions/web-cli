@@ -99,7 +99,7 @@
         <tr><td><a routerLink="/docs/flows/steps" fragment="step-control-subflow"><code ngNonBindable>control.subflow</code></a></td><td><code ngNonBindable>run_flow</code></td><td>Starts another flow with this input.</td><td><code ngNonBindable>out</code>, <code ngNonBindable>error</code></td><td><code ngNonBindable>flows:run</code></td></tr>
         <tr><td><a routerLink="/docs/flows/steps" fragment="step-control-switch"><code ngNonBindable>control.switch</code></a></td><td><code ngNonBindable>switch</code></td><td>Follows the case equal to the value's text, else <code ngNonBindable>default</code>.</td><td><code ngNonBindable>case:&lt;text&gt;</code> for each case, and <code ngNonBindable>default</code>. Plus <code ngNonBindable>error</code>.</td><td></td></tr>
         <tr><td><a routerLink="/docs/flows/steps" fragment="step-control-wait"><code ngNonBindable>control.wait</code></a></td><td><code ngNonBindable>wait</code></td><td>Waits for a duration, or until a time (at most 30 days); exactly one of the two.</td><td><code ngNonBindable>out</code>, <code ngNonBindable>error</code></td><td></td></tr>
-        <tr><td><a routerLink="/docs/flows/steps" fragment="step-control-wait-for-event"><code ngNonBindable>control.waitForEvent</code></a></td><td><code ngNonBindable>wait_for_event</code></td><td>Waits until an event matches (a type or <code ngNonBindable>ns:*</code>, the <code ngNonBindable>match</code> values and the filter, an expression over <code ngNonBindable>event</code>), at most <code ngNonBindable>timeout</code> (30 days at most); then leaves by <code ngNonBindable>out</code> with <code ngNonBindable>&#123; event &#125;</code>, or by <code ngNonBindable>timeout</code>.</td><td><code ngNonBindable>out</code>, <code ngNonBindable>timeout</code>, <code ngNonBindable>error</code></td><td></td></tr>
+        <tr><td><a routerLink="/docs/flows/steps" fragment="step-control-wait-for-event"><code ngNonBindable>control.waitForEvent</code></a></td><td><code ngNonBindable>wait_for_event</code></td><td>Waits until an event matches (one exact type, the <code ngNonBindable>match</code> values and the filter, an expression over <code ngNonBindable>event</code>), at most <code ngNonBindable>timeout</code> (30 days at most); then leaves by <code ngNonBindable>out</code> with <code ngNonBindable>&#123; event &#125;</code>, or by <code ngNonBindable>timeout</code>.</td><td><code ngNonBindable>out</code>, <code ngNonBindable>timeout</code>, <code ngNonBindable>error</code></td><td></td></tr>
     </tbody>
 </table>
 <h3 id="step-control-assert"><code ngNonBindable>control.assert</code></h3>
@@ -243,7 +243,7 @@
         <tr><th>Setting</th><th>Type</th><th>Default</th><th>Required</th><th>Notes</th></tr>
     </thead>
     <tbody>
-        <tr><td><code ngNonBindable>event</code></td><td>string (event-type)</td><td></td><td>yes</td><td>An exact type or a namespace <code ngNonBindable>ns:*</code>.</td></tr>
+        <tr><td><code ngNonBindable>event</code></td><td>string (event-type)</td><td></td><td>yes</td><td>One exact event type. A pattern such as <code ngNonBindable>ns:*</code> is refused (<code ngNonBindable>invalid_field</code>). The type must be one a flow may see and that may trigger (see <a routerLink="/docs/flows/triggers" fragment="event-permissions">which events may start a flow</a>).</td></tr>
         <tr><td><code ngNonBindable>match</code></td><td>object</td><td></td><td></td><td>Event paths and the values they must equal, such as <code ngNonBindable>data.jobId</code>. The values are templates rendered when the wait starts and compared by equality.</td></tr>
         <tr><td><code ngNonBindable>filter</code></td><td>string (event-filter)</td><td></td><td></td><td>An expression written without braces. It reads <code ngNonBindable>event</code> as an object (<code ngNonBindable>event.type</code>, <code ngNonBindable>event.id</code>, <code ngNonBindable>event.data</code>, <code ngNonBindable>event.timestamp</code>, <code ngNonBindable>event.source</code>) and <code ngNonBindable>data</code>.</td></tr>
         <tr><td><code ngNonBindable>timeout</code></td><td>string (duration)</td><td></td><td>yes</td><td>How long to wait, for example <code ngNonBindable>10m</code> or <code ngNonBindable>2d</code>; at most 30 days. When it passes the run leaves by <code ngNonBindable>timeout</code>.</td></tr>
@@ -274,7 +274,7 @@
         <tr><th>Setting</th><th>Type</th><th>Default</th><th>Required</th><th>Notes</th></tr>
     </thead>
     <tbody>
-        <tr><td><code ngNonBindable>command</code></td><td>string (command)</td><td></td><td>yes</td><td>A terminal command, rendered as a template. The flow must grant <code ngNonBindable>commands:execute</code> and whatever the command itself needs.</td></tr>
+        <tr><td><code ngNonBindable>command</code></td><td>string (command)</td><td></td><td>yes</td><td>A terminal command, rendered as a template. The line is split into words before values go in, and each value stays inside its word: a word that is one value and starts with <code ngNonBindable>-</code> fails the step (<code ngNonBindable>config_error</code>, "a value cannot be a flag"). The flow must grant <code ngNonBindable>commands:execute</code> and whatever the command itself needs.</td></tr>
     </tbody>
 </table>
 <p><strong>Ports:</strong> <code ngNonBindable>out</code>, <code ngNonBindable>error</code></p>
@@ -399,7 +399,7 @@
     </thead>
     <tbody>
         <tr><td><code ngNonBindable>connection</code></td><td>string (database-connection)</td><td></td><td>yes</td><td>The name of a database of the databases plugin.</td></tr>
-        <tr><td><code ngNonBindable>sql</code></td><td>string</td><td></td><td>yes</td><td>One statement, <code ngNonBindable>&#64;name</code> marks a parameter. Without <code ngNonBindable>write</code> it must be one SELECT, WITH, SHOW, DESCRIBE, EXPLAIN or VALUES statement with no writing keyword.</td></tr>
+        <tr><td><code ngNonBindable>sql</code></td><td>string</td><td></td><td>yes</td><td>One statement, written as text: it is <strong>never a template</strong> (braces in it are <code ngNonBindable>sql_template</code>). <code ngNonBindable>&#64;name</code> marks a parameter. Without <code ngNonBindable>write</code> it must be one SELECT, WITH, SHOW, DESCRIBE, EXPLAIN or VALUES statement with no writing keyword.</td></tr>
         <tr><td><code ngNonBindable>parameters</code></td><td>object</td><td></td><td></td><td>Values by name, bound to <code ngNonBindable>&#64;name</code>. They are bound, never pasted into the text.</td></tr>
         <tr><td><code ngNonBindable>maxRows</code></td><td>integer</td><td><code ngNonBindable>100</code></td><td></td><td>YAML <code ngNonBindable>max_rows</code>. Rows kept, from 1 to 1,000. More rows are cut and <code ngNonBindable>truncated</code> is true.</td></tr>
         <tr><td><code ngNonBindable>write</code></td><td>boolean</td><td><code ngNonBindable>false</code></td><td></td><td>Allows one statement of any kind. Also needs <code ngNonBindable>databases:migrate</code>.</td></tr>

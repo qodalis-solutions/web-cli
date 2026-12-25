@@ -81,6 +81,14 @@
 <h3 id="loop-protection">Loop protection: hops</h3>
 <p>Two flows can start each other: A publishes an event that starts B, and B publishes one that starts A. Every event carries a number, <code ngNonBindable>hops</code>: how many events in a chain caused it (0 for a first event). A run started by an event keeps that number, and the <code ngNonBindable>publish_event</code> step publishes with the run's <code ngNonBindable>hops</code> plus one, so a chain counts up. <strong>An event with `hops` of 8 or more starts no flow.</strong> The refusal is written to the audit log as <code ngNonBindable>flows.trigger.refused</code> (at most once a minute per flow).</p>
 <p>The <code ngNonBindable>run_flow</code> step counts too: a flow may start flows to a depth of 7 levels, then the step fails with <code ngNonBindable>too_deep</code>. A run's own number is <code ngNonBindable>run.hops</code> in expressions.</p>
+<h3 id="event-permissions">Which events may start a flow</h3>
+<p>A flow starts only from an event it is allowed to <strong>see</strong>, and only from an event that is meant to start things.</p>
+<ul>
+    <li>A type declared with <code ngNonBindable>triggers: false</code>, and a type whose audience is one user, <strong>cannot start a flow</strong>. Saving such a flow is refused with <code ngNonBindable>event_not_triggerable</code>, and a run that meets one is skipped.</li>
+    <li>A type whose audience is a <strong>permission</strong> (for example <code ngNonBindable>job:failed</code> needs <code ngNonBindable>jobs:read</code>) starts only a flow that holds that permission in its <strong>Who the flow runs as</strong> list. Otherwise saving is refused with <code ngNonBindable>event_permission</code>, and a start is skipped.</li>
+    <li>The wait of a <code ngNonBindable>wait_for_event</code> step follows the same rules, and names <strong>one event type</strong>, not a pattern.</li>
+</ul>
+<p>The declaration of each type says which it is: see <a routerLink="/docs/events/declaring" fragment="triggers">declaring events</a>.</p>
 <h2 id="schedule">Schedule</h2>
 <p>Runs on the clock. The plugin registers one job per flow on the jobs plugin's scheduler (id <code ngNonBindable>flows:&lt;flowId&gt;</code>, named <code ngNonBindable>Flows: &lt;name&gt;</code>, group <code ngNonBindable>flows</code>, no retries, overlapping occurrences skipped) and re-registers it when the flow is published, enabled, disabled or deleted. <strong>Without the jobs plugin the schedule trigger is unavailable</strong>: the step is listed as not available and a flow that uses it shows "its schedule trigger is not running" in the "needs attention" list.</p>
 <docs-flow-example file="nightly-report.flow.yaml" part="trigger"></docs-flow-example>

@@ -1,0 +1,44 @@
+<h1>Cache configuration, API and the Console</h1>
+<h2 id="config">Configuration</h2>
+<table>
+    <thead>
+        <tr><th>Option / variable</th><th>Default</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>QCLI_CACHE_BACKEND</code></td><td>the mounted plugin, else <code ngNonBindable>memory</code></td><td><code ngNonBindable>memory</code>, <code ngNonBindable>redis</code> or <code ngNonBindable>hybrid</code></td></tr>
+        <tr><td><code ngNonBindable>QCLI_CACHE_MAX_ENTRIES</code></td><td>10,000</td><td>memory store: most entries</td></tr>
+        <tr><td><code ngNonBindable>QCLI_CACHE_MAX_BYTES</code></td><td>67,108,864</td><td>memory store: most bytes of values</td></tr>
+        <tr><td><code ngNonBindable>QCLI_CACHE_DEFAULT_TTL</code></td><td>300</td><td>Seconds, when a call gives no <code ngNonBindable>ttl</code></td></tr>
+        <tr><td><code ngNonBindable>cache.maxEntryBytes</code> (option)</td><td>1,048,576</td><td>The biggest entry</td></tr>
+        <tr><td><code ngNonBindable>QCLI_CACHE_REDIS_URL</code></td><td>none</td><td>Default of the <code ngNonBindable>cache-redis</code> setting <code ngNonBindable>url</code></td></tr>
+        <tr><td><code ngNonBindable>QCLI_DEPLOYMENT_ID</code></td><td>none</td><td>Keeps deployments that share a Redis or a broker apart</td></tr>
+        <tr><td><code ngNonBindable>principalCacheSeconds</code> (users plugin)</td><td>10</td><td>0 to 60. How long who a session or token is stays cached; 0 turns it off</td></tr>
+    </tbody>
+</table>
+<p>See <a routerLink="/docs/security-and-deployment" fragment="env">security and deployment</a> for every variable of the server in one table.</p>
+<h2 id="api">API</h2>
+<p>Routes under <code ngNonBindable>/api/v1/qcli/cache</code>:</p>
+<table>
+    <thead>
+        <tr><th>Route</th><th>Permission</th><th>Answer</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>GET /stats</code></td><td><code ngNonBindable>cache:read</code></td><td><code ngNonBindable>backend</code>, <code ngNonBindable>shared</code>, <code ngNonBindable>lists</code>, <code ngNonBindable>entries</code>, <code ngNonBindable>bytes</code>, the limits, <code ngNonBindable>defaultTtl</code> and the counters of every namespace</td></tr>
+        <tr><td><code ngNonBindable>GET /keys?namespace&amp;q&amp;page&amp;size</code></td><td><code ngNonBindable>cache:read</code></td><td><code ngNonBindable>&#123; items: [&#123; key, bytes, expiresAt, tags &#125;], total &#125;</code> sorted by key. Empty when the store cannot list</td></tr>
+        <tr><td><code ngNonBindable>GET /entry?key</code></td><td><code ngNonBindable>cache:manage</code></td><td>The entry with its value, cut at 4,096 characters (<code ngNonBindable>truncated</code>)</td></tr>
+        <tr><td><code ngNonBindable>POST /clear</code></td><td><code ngNonBindable>cache:manage</code></td><td>Body: exactly one of <code ngNonBindable>&#123; key &#125;</code>, <code ngNonBindable>&#123; tag &#125;</code>, <code ngNonBindable>&#123; namespace &#125;</code>, <code ngNonBindable>&#123; all: true &#125;</code>. Answers <code ngNonBindable>&#123; deleted &#125;</code>; audited as <code ngNonBindable>cache.clear</code></td></tr>
+    </tbody>
+</table>
+<p><code ngNonBindable>cache.local</code> is never listed or read: only its counters show, as <code ngNonBindable>&lt;name&gt; (local)</code>.</p>
+<h2 id="commands">Commands</h2>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>cache stats [--namespace &lt;n&gt;]
+cache keys [--namespace &lt;n&gt;] [--q &lt;text&gt;] [--page &lt;n&gt;] [--size &lt;n&gt;]
+cache get &lt;key&gt;
+cache clear (--key &lt;k&gt; | --tag &lt;t&gt; | --namespace &lt;n&gt; | --all) --yes</code></pre>
+</div>
+<p>The commands are also MCP tools through the commands provider, with the same permissions.</p>
+<h2 id="console">The Cache page</h2>
+<p>The Console has a <strong>Cache</strong> page in the system group, for <code ngNonBindable>cache:read</code>. It shows the backend and whether it is shared, tiles for entries, size and hit rate, and a table of namespaces with entries, size, hits, misses, hit rate and evictions. <strong>Clear</strong> per namespace, a list of keys (filter by namespace, search, paged) where a row opens the entry and can delete it (<code ngNonBindable>cache:manage</code>), and <strong>Clear by tag</strong> and <strong>Clear everything</strong>, each behind a confirmation. The page is in the Console's eleven languages.</p>
+<p class="note">This page has no screenshot yet: the Cache page was not part of the captured set.</p>

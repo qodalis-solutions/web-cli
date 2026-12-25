@@ -1,0 +1,37 @@
+<h1>Cache overview</h1>
+<p>The server has <strong>one cache</strong>. Plugins, your own code and the HTTP layer use it to avoid repeating slow work: a call to another service, a long query, a rendered answer. It has a small API, tags to delete groups of entries, protection against many callers doing the same work at once, and it can live in memory or in Redis so that several copies of the server share it.</p>
+<h2 id="shape">The shape of the cache</h2>
+<ul>
+    <li>Values are <strong>JSON</strong>. They are serialized when written and parsed on every read, so two readers never share an object.</li>
+    <li>A key is 1 to 512 characters without control characters. Its <strong>namespace</strong> is the text before the first <code ngNonBindable>:</code> (<code ngNonBindable>default</code> when there is none).</li>
+    <li>Every entry has a time to live. The default is 300 seconds (<code ngNonBindable>QCLI_CACHE_DEFAULT_TTL</code>).</li>
+    <li>An entry over 1 MB is not stored (and counted as <code ngNonBindable>rejected</code>).</li>
+    <li><code ngNonBindable>undefined</code> means "not there". <code ngNonBindable>null</code> is a value.</li>
+    <li>A failing store makes the cache answer "not there" and reports the service <code ngNonBindable>cache</code> failing. The cache never throws because the backend failed.</li>
+</ul>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>const cache = context.cache;   // in a plugin: keys are "&lt;plugin id&gt;:..." underneath
+await cache.set('rates:EUR', rates, &#123; ttl: 600, tags: ['rates'] &#125;);
+const hit = await cache.get&lt;Rates&gt;('rates:EUR');
+const value = await cache.getOrCreate('rates:EUR', () =&gt; fetchRates(), &#123; ttl: 600 &#125;);
+await cache.deleteByTag('rates');</code></pre>
+</div>
+<p>The next pages: <a routerLink="/docs/cache/api">the API</a>, <a routerLink="/docs/cache/stores">stores</a>, <a routerLink="/docs/cache/http">HTTP caching</a>, <a routerLink="/docs/cache/configuration">configuration, API and commands</a>.</p>
+<h2 id="safe">What is safe to cache, and what is not</h2>
+<p>Cache what is the same for everyone who may ask, and cheap to get wrong by a few seconds: exchange rates, a list of plugins from the Plugin store, the schema of a data source, a public page. Do <strong>not</strong> cache:</p>
+<ul>
+    <li><strong>Who someone is.</strong> Never put a session, an API token or the permissions of a caller in a <strong>shared</strong> store (Redis). A Redis that several deployments share, or that someone can write to, must not be able to sign a caller in. The users plugin keeps this on <code ngNonBindable>cache.local</code> (below), in the memory of the process.</li>
+    <li><strong>Answers that depend on who asks</strong>, unless the key says who asks. The <a routerLink="/docs/cache/http" fragment="response">response cache</a> refuses a request with <code ngNonBindable>Authorization</code>, <code ngNonBindable>Cookie</code> or <code ngNonBindable>X-Api-Key</code>, or from a signed-in caller.</li>
+    <li><strong>Anything you cannot lose by a delay</strong>: a balance, a stock count, the result of a payment.</li>
+    <li><strong>Secrets.</strong> A shared store is data at rest somewhere else.</li>
+</ul>
+<h2 id="local"><code ngNonBindable>cache.local</code></h2>
+<p><code ngNonBindable>cache.local</code> is a second cache that every server has. It is <strong>always the memory of this process</strong>, whatever store is mounted, with 5,000 entries and 16 MB. It is never listed or read through the API, the command or MCP (only its counters show, as <code ngNonBindable>&lt;name&gt; (local)</code>). Put there what must not come from a shared store. The users plugin uses it for the <strong>principal</strong>: who a session or token is and what they may do, under <code ngNonBindable>users:principal:&lt;token hash&gt;</code>. It holds what request handlers have always received (the user with its public fields, the effective permissions, the session or token row), never a password hash, a token hash or a secret. Setting <code ngNonBindable>principalCacheSeconds</code> (0 to 60, default 10) controls how long. A change that ends or alters access (a signed-out or kicked session, a deleted token, a changed user, group, password or permission) drops the cached principals <strong>at once on the copy that made it</strong>. On other copies it arrives through the <code ngNonBindable>user:*</code>, <code ngNonBindable>group:*</code>, <code ngNonBindable>session:*</code> and <code ngNonBindable>token:*</code> events. With several copies and the memory transport, another copy can keep honouring a revoked session for up to <code ngNonBindable>principalCacheSeconds</code>; use a database or RabbitMQ transport, or set it to 0. See <a routerLink="/docs/security-and-deployment" fragment="copies">security and deployment</a>.</p>
+<h2 id="used">Where the server uses it</h2>
+<ul>
+    <li>the <strong>Plugin store</strong> lists and details in the admin plugin (300 seconds; <code ngNonBindable>?refresh=1</code> asks the store again, at most once every 10 seconds for each list or detail)</li>
+    <li>the <strong>schema of a data source</strong> (600 seconds; the key has a hash of the allowed objects and dropped columns; <code ngNonBindable>?refresh=1</code> at most once every 10 seconds per source)</li>
+    <li>the <strong>weather</strong> answers (10 minutes)</li>
+    <li>the Console's static files and the schema routes of flows and jobs (HTTP caching), and the public content API (response cache)</li>
+</ul>

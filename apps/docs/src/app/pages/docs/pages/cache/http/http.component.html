@@ -1,0 +1,53 @@
+<h1>HTTP caching and the response cache</h1>
+<p>Two things speed up answers over HTTP. <strong>Helpers</strong> make a route say "this has not changed" with an ETag and <code ngNonBindable>Cache-Control</code>. The <strong>response cache</strong> stores whole answers of public GET routes on the server.</p>
+<h2 id="helpers">HTTP helpers</h2>
+<p>In <code ngNonBindable>@qodalis/cli-server-abstractions</code>:</p>
+<table>
+    <thead>
+        <tr><th>Helper</th><th>Does</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>cliEtag(body)</code></td><td>A strong ETag: the first 16 bytes of the SHA-256 of the body, in base64url, in quotes</td></tr>
+        <tr><td><code ngNonBindable>cliWeakEtag(version)</code></td><td><code ngNonBindable>W/"&lt;version&gt;"</code></td></tr>
+        <tr><td><code ngNonBindable>CliCacheControl</code></td><td>Ready headers: <code ngNonBindable>publicShort</code> (<code ngNonBindable>public, max-age=60, stale-while-revalidate=300</code>), <code ngNonBindable>revalidate</code> (<code ngNonBindable>private, max-age=0, must-revalidate</code>), <code ngNonBindable>noStore</code> (<code ngNonBindable>private, no-store</code>), <code ngNonBindable>immutable</code> (<code ngNonBindable>public, max-age=31536000, immutable</code>)</td></tr>
+        <tr><td><code ngNonBindable>cliNotModified(headers, &#123; etag?, lastModified? &#125;)</code></td><td>True when <code ngNonBindable>If-None-Match</code> matches (weak comparison, a list or <code ngNonBindable>*</code>). <code ngNonBindable>If-Modified-Since</code> is read only when there is no <code ngNonBindable>If-None-Match</code></td></tr>
+        <tr><td><code ngNonBindable>cliSendCached(req, res, &#123; etag?, lastModified?, cacheControl, vary? &#125;, send)</code></td><td>Sets the headers, answers <code ngNonBindable>304</code> with no body when nothing changed (GET and HEAD), else calls <code ngNonBindable>send</code></td></tr>
+    </tbody>
+</table>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>cliSendCached(req, res, &#123; etag: cliEtag(body), cacheControl: CliCacheControl.revalidate &#125;, () =&gt; res.json(data));</code></pre>
+</div>
+<p>The Console's static files, the flows and jobs schema routes and the public content API use them. Files under <code ngNonBindable>/qcli/admin/assets/</code> (hashed names) and a Console module requested with its <code ngNonBindable>?v=</code> hash are <code ngNonBindable>immutable</code>; <code ngNonBindable>index.html</code> is not cached without revalidation.</p>
+<h2 id="response">The response cache</h2>
+<p><code ngNonBindable>cliResponseCache(&#123; cache, ttl, tags &#125;)</code> stores the whole answer of a <strong>GET</strong> or HEAD route and serves it again until it expires or a tag is deleted.</p>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>router.get('/articles', cliResponseCache(&#123; cache, ttl: 60, tags: ['content:articles'] &#125;), handler);</code></pre>
+</div>
+<p>A hit answers with the stored status, type, body, <code ngNonBindable>ETag</code>, <code ngNonBindable>Cache-Control</code>, <code ngNonBindable>Vary</code>, <code ngNonBindable>Age</code> and <code ngNonBindable>X-Cache: HIT</code>, and <code ngNonBindable>304</code> to a matching conditional request. A miss answers <code ngNonBindable>X-Cache: MISS</code>. The key is <code ngNonBindable>http:GET:&lt;path&gt;?&lt;query sorted by name then value&gt;|&lt;values of the vary headers&gt;</code>. <code ngNonBindable>Accept-Language</code> varies the key; <code ngNonBindable>Accept-Encoding</code> never does (the body is stored uncompressed).</p>
+<h2 id="never">What it never caches</h2>
+<p>This is the rule that keeps one person's answer from reaching another.</p>
+<ul>
+    <li>A request with <code ngNonBindable>Authorization</code>, <code ngNonBindable>Cookie</code> or <code ngNonBindable>X-Api-Key</code>, or from a signed-in caller, is <strong>not stored and not served</strong> from the cache. It passes through, and has no <code ngNonBindable>X-Cache</code> header.</li>
+    <li>A method other than GET and HEAD.</li>
+    <li>An answer that is not <code ngNonBindable>200</code>, that sets a cookie, that is <code ngNonBindable>private</code>, <code ngNonBindable>no-store</code> or <code ngNonBindable>no-cache</code>, or that is bigger than the entry limit (1 MB).</li>
+</ul>
+<h2 id="public">Public API routes</h2>
+<p>Callers of the public API carry a host token, so the rule above would never allow caching there. The public API plugin has its own option, placed <strong>after</strong> the guard has checked the token and counted the request:</p>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>// the guard's own option: the entry belongs to the token
+cli.app.get('/v1/rates', publicApi.guard('rates:read', &#123; cache: &#123; ttl: 60 &#125; &#125;), handler);
+// or, after every guard of the route
+cli.app.get('/v1/rates', publicApi.guard('rates:read'), publicApi.cached(&#123; ttl: 60, tags: ['rates'] &#125;), handler);</code></pre>
+</div>
+<ul>
+    <li>By default the entry belongs to <strong>the token</strong> (its id is part of the key), so one caller never receives another's answer.</li>
+    <li><code ngNonBindable>shared: true</code> uses one entry for every token of the route. It is you saying the answer does not depend on who asks.</li>
+    <li>A request with a <code ngNonBindable>Cookie</code> is never cached, and a request without a token id is never cached.</li>
+    <li>A guard that runs after the cache stops it from storing.</li>
+</ul>
+<h2 id="invalidate">Invalidation</h2>
+<p>Tag the entries and delete the tag when the data changes: <code ngNonBindable>cache.deleteByTag('content:articles')</code>, or let an event do it with <code ngNonBindable>invalidateOn</code>. The content plugin tags its public endpoints with <code ngNonBindable>content:articles</code> and <code ngNonBindable>content:article:&lt;slug&gt;</code> and drops them on every change to content.</p>
+<p class="note">Python and .NET samples: to be added when the ports are done. The cache keys and the rules above are checked by shared test vectors on all three servers.</p>

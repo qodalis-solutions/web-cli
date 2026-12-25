@@ -1,0 +1,67 @@
+<h1>Events overview</h1>
+<p>The server has one <strong>event bus</strong>. Everything that changes something announces it there: a job ran, a user was created, a flow run failed, a plugin changed its settings. Other parts listen: the <strong>events socket</strong> sends events to the Console and to your own pages, a <strong>flow</strong> or a <strong>job</strong> can start from an event, and your code can react in a few lines. This section explains how events work, who gets which event, how to listen and publish in code, what runs underneath (the transport), and how to see it all in the Console.</p>
+<h2 id="pieces">The pieces</h2>
+<table>
+    <thead>
+        <tr><th>Piece</th><th>What it is</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Event</td><td>A type (<code ngNonBindable>job:failed</code>), some data, and an envelope: <code ngNonBindable>id</code>, <code ngNonBindable>time</code>, <code ngNonBindable>source</code>, and the chain fields below</td></tr>
+        <tr><td>Declaration</td><td>The plugin says: this type exists, here is who may see it and which fields leave the server</td></tr>
+        <tr><td>Bus</td><td>Takes every event, checks it, and hands it to the subscribers and to the transport</td></tr>
+        <tr><td>Subscribers</td><td>Code that listens: a <strong>broadcast</strong> subscriber sees every event of this copy; a <strong>group</strong> subscriber gets each event once across all copies</td></tr>
+        <tr><td>Transport</td><td>What carries events between copies of the server: memory, a database, or RabbitMQ</td></tr>
+        <tr><td>Sockets</td><td>WebSocket connections that send the events a person may see</td></tr>
+        <tr><td>Catalog</td><td>The list of all declared types, with their audience and fields</td></tr>
+    </tbody>
+</table>
+<h2 id="envelope">The envelope</h2>
+<p>Every event has:</p>
+<ul>
+    <li><code ngNonBindable>id</code>: a UUID</li>
+    <li><code ngNonBindable>type</code>: for example <code ngNonBindable>invoice:paid</code>, at most 200 characters</li>
+    <li><code ngNonBindable>time</code>: when it happened, from the server's clock</li>
+    <li><code ngNonBindable>source</code>: who published it: <code ngNonBindable>core</code> for the server itself, the plugin's package name for a plugin, <code ngNonBindable>manual</code> for a person who used <code ngNonBindable>events publish</code></li>
+    <li><code ngNonBindable>data</code>: a JSON object, at most 256 KB</li>
+    <li><code ngNonBindable>correlationId</code>, <code ngNonBindable>causationId</code> and <code ngNonBindable>hops</code>: the chain (below)</li>
+</ul>
+<h2 id="chains">Chains and the hop limit</h2>
+<p>When a handler publishes an event while it handles another, the new event takes the first as its cause: the same <code ngNonBindable>correlationId</code>, <code ngNonBindable>causationId</code> set to the first event's id, and <code ngNonBindable>hops</code> one higher. The Console uses these to draw what led to what. A chain more than <strong>16 events</strong> long is dropped, and logged once per type per minute. This stops two flows or two jobs that start each other from running for ever. A job that starts on <code ngNonBindable>job:completed</code> of another job, and that one on this one, stops after 16 turns.</p>
+<h2 id="quick">A first event</h2>
+<p>The Node server, in a few lines. First declare the type, then react, then publish.</p>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>import &#123; createCliServer, eventFields &#125; from '@qodalis/cli-server-node';
+
+const &#123; eventBus, builder &#125; = createCliServer(&#123; /* ... */ &#125;);
+
+// 1. Declare the type: who may see it, and which fields of its data leave the server
+builder.pluginServices.get('events.catalog').add('billing', [
+    &#123;
+        type: 'invoice:paid',
+        description: 'An invoice was paid',
+        group: 'Billing',
+        audience: &#123; permission: 'billing:read' &#125;,
+        schema: eventFields('invoiceId', 'actor'),
+    &#125;,
+]);
+
+// 2. React: a broadcast subscriber of this copy
+eventBus.subscribe('invoice:paid', async (event) =&gt; &#123;
+    console.log('paid', event.data.invoiceId);
+&#125;);
+
+// 3. Publish
+await eventBus.publish('invoice:paid', &#123; invoiceId: 'inv-42', actor: 'alice' &#125;);</code></pre>
+</div>
+<p class="note">Python and .NET samples: to be added when the ports are done. Both servers publish and declare the same events and have the same API; only the code that you write against the bus differs.</p>
+<h2 id="next">Where to read next</h2>
+<ul>
+    <li><a routerLink="/docs/events/declaring">Declaring events</a>: audiences, fields, ownership, custom types</li>
+    <li><a routerLink="/docs/events/sockets">Sockets</a>: protocol v2 frame by frame, v1, tickets, origin, limits</li>
+    <li><a routerLink="/docs/events/subscribing">Subscribing in code</a>: broadcast, groups, batch groups, retries, dead letters</li>
+    <li><a routerLink="/docs/events/transports">Transports</a>: memory, database, RabbitMQ and what each guarantees</li>
+    <li><a routerLink="/docs/events/outbox">The outbox</a>: write an event in the same transaction as the change</li>
+    <li><a routerLink="/docs/events/api-and-commands">API and commands</a> and <a routerLink="/docs/events/console">the Events page</a></li>
+    <li><a routerLink="/docs/security-and-deployment">Security and deployment</a>: several copies, hosts, tickets</li>
+</ul>
