@@ -724,9 +724,11 @@ rule. Where a rule changes an earlier section, this section wins. Binds the thre
   `POST /clear { all: true }` or by namespace.
 - **The principal cache uses `cache.local`.** A Redis that several deployments share, or that someone can write to,
   must never be able to sign a caller in or decide a permission. Other copies learn of changes through the events.
-- The cached principal holds only what a request needs: user id and name, group ids, effective permissions, the
-  session's or token's id, kind and expiry, and the must-change-password flag. No token hash, email, address, user
-  agent or profile data. Its tags are the user and the session or token (a group change drops every principal).
+- The cached principal is what request handlers have always received (`auth.user` with its public fields, the
+  groups, the effective permissions, the session or token), so host code sees no difference between a cached and an
+  uncached request. It never holds a password hash, a token hash or a token secret, and since `cache.local` cannot
+  be read from outside, nothing of it is shown to anyone. Its tags are the user and the session or token (a group
+  change drops every principal).
 - `principalCacheSeconds` is 0 to 60 (default 10). The README says what it means with several copies: with the
   memory event transport another copy honours a kicked session, a deleted token or a removed permission for up to
   that long; with a shared transport, until the event arrives.
