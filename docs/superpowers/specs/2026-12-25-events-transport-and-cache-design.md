@@ -515,7 +515,7 @@ interface ICliCacheStore {
     start?(host: { instanceId: string; bus: ICliEventBus }): Promise<void>;
     stop?(): Promise<void>;
 }
-interface CliCacheStored { value: string; writtenAt: number; expiresAt: number; staleUntil: number; slidingMs?: number; tags: string[] }
+interface CliCacheStored { value: string; writtenAt: number; expiresAt: number; staleUntil: number; slidingMs?: number; maxExpiresAt?: number; tags: string[] }
 interface CliCacheKeyInfo { key: string; bytes: number; expiresAt: string; tags: string[] }
 ```
 
@@ -581,8 +581,12 @@ dependency/wrapper, .NET: an endpoint filter and `[CliResponseCache]`).
   `X-Cache: HIT`, and answers 304 to a matching conditional request; a miss sends `X-Cache: MISS`.
 - `tags` is a list or a function of the request; entries are tagged with them and with `http`.
 - **First use:** the content plugin's public endpoints (tags `content:articles`, `content:article:<slug>`,
-  invalidated on the plugin's change events with `invalidateOn`), and the public-api plugin's route option
-  `cache: { ttl, tags? }` for host routes.
+  invalidated on the plugin's change event `content:changed`, internal, with `invalidateOn`).
+- **Public API routes** are different: their callers carry a host token, so the rule above would never cache them.
+  The public-api plugin's route option `guard(permission, { cache: { ttl, tags?, shared? } })` caches **after** the
+  guard authenticated and counted the request. By default the entry is the token's own (the token id is part of the
+  key), so one caller never receives another's answer. `shared: true` uses one entry for every token of that route:
+  the host states that the answer does not depend on who asks. A request with a `Cookie` is never cached.
 
 ## 13. First adopters
 
