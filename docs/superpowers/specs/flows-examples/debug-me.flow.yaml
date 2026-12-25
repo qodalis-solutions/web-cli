@@ -1,0 +1,40 @@
+# A flow to debug. Start it as a debug run and it stops before its first step:
+#   flows run debug-me --debug --pause first --input '{"amount": 1500}'
+#   flows run debug <run id> step          (runs one step, stops before the next)
+#   flows run trace <run id>               (what each step saw and decided)
+#   flows run debug <run id> continue      (to the end, or to the next breakpoint)
+# Skip a step with a mock: --mock 'quote=out:{"fee":0}'. In the Console: the flow's builder, Debug.
+name: debug-me
+title: Debug me
+description: "A small flow to try the debugger on: templates, a branch, a variable and a wait."
+trigger:
+  type: manual
+  params:
+    - name: amount
+      title: Amount
+      type: number
+      default: 1500
+steps:
+  - id: quote
+    type: set
+    values:
+      fee: "{{ trigger.input.amount * 0.02 }}"
+      label: "Order of {{ trigger.input.amount }}"
+  - id: big
+    type: if
+    condition: trigger.input.amount > 1000
+    then: pause
+    else: small
+  - id: pause
+    type: wait
+    duration: 1m
+    next: done
+  - id: small
+    type: notify
+    title: Debug me
+    message: "{{ vars.label }}: no review needed"
+    next: done
+  - id: done
+    type: notify
+    title: Debug me
+    message: "{{ vars.label }}: fee {{ vars.fee }}"
