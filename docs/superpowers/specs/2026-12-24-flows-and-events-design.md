@@ -1813,3 +1813,21 @@ an `if`, a retry, a wait; nothing recorded for an ordinary run; pause first, eac
 stop; a pause survives a restart of the engine; mocks (port and output used, the step not executed, a bad port
 refused); `fromRun`; the permission rules; `debug_timeout`. Shared vectors: engine vectors gain debug cases (start
 options → the sequence of pauses, step rows and traces).
+
+## 24. A faulty file is its own fault (2026-12-25)
+
+Found when a new validation rule made three demo files invalid and no flow ran on the server. Changes section 12;
+binds flow sources and job sources on the three servers.
+
+- A file (or item) of a source that cannot be read, fails validation or repeats a name is **that item's** fault. The
+  other items of the source load, and the worker and the triggers start. An item that was good at the last load keeps
+  that good definition while its file is faulty.
+- The fault is reported, never silent: the source's `error` (the first message, plus "(and N more faulty items)"),
+  the list `faults: [{ item, message }]` on the source's state and in `GET /sources`, the notification and the
+  attention item of the source, the events `flow:source-error` / `job:source-error`, and the log.
+- Startup, reload and the file watcher behave the same.
+- `failOnError` covers only a source that cannot be loaded at all (a named file that does not exist, a directory
+  that cannot be read, a package that is not installed).
+- A failure that does stop the flows plugin from starting is logged as an error whatever logger the host set.
+- Each server has a test that starts its demo from the demo's own entry, requires that no source reports an error,
+  and runs one flow to completion.

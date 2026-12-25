@@ -3,7 +3,7 @@
 name: welcome-user
 title: Welcome a new user
 description: Starts when a user is created, waits a minute, runs a command and publishes an event.
-permissions: [commands:execute, events:publish]
+permissions: [commands:execute, events:publish, users:read]
 trigger:
   type: event
   event: user:created
