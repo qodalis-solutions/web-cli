@@ -1567,6 +1567,12 @@ kept signal exists for that node and visit, takes it in that write and makes the
 two orders always sees the other. Kept signals go with the run when it ends. SQL: column `PendingJson` on
 `QcliFlowRuns`. No producer retries or waits for the park.
 
+**A task past its due time.** Reads never write. An open task whose due time has passed reads as `expired` (the
+open filter is `Status = 'open' AND (DueAt IS NULL OR DueAt > now)` in the same statement, and a past-due task
+asked for with `status=expired`, with no status filter, or by id is returned with status `expired`), while the
+stored task stays open until the worker's sweep or one of claim, release, complete, reassign or cancel expires it;
+such an action answers 409 `task_closed` with status `expired`, and the run leaves by `timeout` exactly once.
+
 A step that waits when its run ends is closed with it: `cancelled` when the run was cancelled, `timed_out`
 when a run limit ended it.
 
