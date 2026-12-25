@@ -24,12 +24,13 @@
   "docs.not-found.description": "Nu exist\u0103 nicio pagin\u0103 la aceast\u0103 adres\u0103. Poate a fost mutat\u0103: alege\u021bi un punct de pornire mai jos sau folosi\u021bi bara lateral\u0103.",
   "docs.not-found.home": "Pagina principal\u0103",
 
-  "home.hero.badge": "Open Source · Angular · React · Vue",
-  "home.hero.title": "Un framework de terminal web",
-  "home.hero.title-accent": "pentru orice frontend.",
-  "home.hero.subtitle": "Adaugă un CLI complet în orice aplicație. Tab-uri, panouri divizate, ecosistem de plugin-uri, teme, autocompletare — tot ce ai nevoie, nimic în plus.",
+  "home.hero.badge": "Server · Console · CLI",
+  "home.hero.title": "Un server, o Console web și un terminal",
+  "home.hero.title-accent": "pentru back office-ul aplicației tale.",
+  "home.hero.subtitle": "Qodalis este un server pe care îl extinzi cu plugin-uri, o Console web pentru a-l folosi și un terminal pentru tot ce face Console. Rulează pe mașinile tale. Acest site documentează terminalul: motorul, componentele Angular, React și Vue și plugin-urile.",
   "home.hero.try-it": "Încearcă live",
   "home.hero.read-docs": "Citește documentația",
+  "home.hero.what-is": "Ce este Qodalis",
   "home.hero.copied": "Copiat!",
   "home.hero.copy": "Copiază",
 
@@ -101,6 +102,7 @@
   "home.cta.github": "Vezi pe GitHub",
 
   "sidebar.getting-started": "Primii Pași",
+  "sidebar.what-is-qodalis": "Ce este Qodalis",
   "sidebar.built-in-commands": "Comenzi Integrate",
   "sidebar.configuration": "Configurare",
   "sidebar.core-concepts": "Concepte Fundamentale",
@@ -163,7 +165,9 @@
   "sidebar.flows-examples": "Exemple",
 
   "docs.getting-started.title": "Primii Pași",
+  "docs.what-is-qodalis.title": "Ce este Qodalis",
   "docs.getting-started.intro": "Qodalis CLI este o componentă de terminal multi-framework pentru web. Oferă un terminal complet interactiv bazat pe xterm.js cu o arhitectură de plugin-uri, comenzi integrate și wrapper-uri native pentru Angular, React și Vue.",
+  "docs.getting-started.platform-hint": "Qodalis CLI este terminalul, una dintre cele trei părți ale Qodalis (serverul, Console și terminalul). Cum se leagă între ele, citești la",
   "docs.getting-started.installation": "Instalare",
   "docs.getting-started.installation-desc": "Alege framework-ul tău și instalează pachetul corespunzător:",
   "docs.getting-started.quick-start-angular": "Start Rapid: Angular",

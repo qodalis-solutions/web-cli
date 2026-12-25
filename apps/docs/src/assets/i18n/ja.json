@@ -24,12 +24,13 @@
   "docs.not-found.description": "\u3053\u306e\u30a2\u30c9\u30ec\u30b9\u306b\u306f\u30da\u30fc\u30b8\u304c\u3042\u308a\u307e\u305b\u3093\u3002\u79fb\u52d5\u3057\u305f\u53ef\u80fd\u6027\u304c\u3042\u308a\u307e\u3059\u3002\u4e0b\u304b\u3089\u958b\u59cb\u5730\u70b9\u3092\u9078\u3076\u304b\u3001\u30b5\u30a4\u30c9\u30d0\u30fc\u3092\u4f7f\u3063\u3066\u304f\u3060\u3055\u3044\u3002",
   "docs.not-found.home": "\u30db\u30fc\u30e0\u30da\u30fc\u30b8",
 
-  "home.hero.badge": "Open Source · Angular · React · Vue",
-  "home.hero.title": "Webターミナルフレームワーク",
-  "home.hero.title-accent": "あらゆるフロントエンドに。",
-  "home.hero.subtitle": "フル機能のCLIをあらゆるアプリに追加。タブ、分割ペイン、プラグインエコシステム、テーマ、オートコンプリート — 必要なものはすべて揃い、不要なものはありません。",
+  "home.hero.badge": "サーバー · Console · CLI",
+  "home.hero.title": "サーバー、Web Console、ターミナル。",
+  "home.hero.title-accent": "アプリのバックオフィスのために。",
+  "home.hero.subtitle": "Qodalis は、プラグインで拡張するサーバー、それを操作する Web Console、Console の機能をすべて使えるターミナルです。自分のマシンで動きます。このサイトではターミナル（エンジン、Angular・React・Vue のコンポーネント、プラグイン）を説明します。",
   "home.hero.try-it": "ライブで試す",
   "home.hero.read-docs": "ドキュメントを読む",
+  "home.hero.what-is": "Qodalis とは",
   "home.hero.copied": "コピーしました！",
   "home.hero.copy": "コピー",
 
@@ -101,6 +102,7 @@
   "home.cta.github": "GitHub で見る",
 
   "sidebar.getting-started": "はじめに",
+  "sidebar.what-is-qodalis": "Qodalis とは",
   "sidebar.built-in-commands": "組み込みコマンド",
   "sidebar.configuration": "設定",
   "sidebar.core-concepts": "コアコンセプト",
@@ -163,7 +165,9 @@
   "sidebar.flows-examples": "例",
 
   "docs.getting-started.title": "はじめに",
+  "docs.what-is-qodalis.title": "Qodalis とは",
   "docs.getting-started.intro": "Qodalis CLI は Web 向けのマルチフレームワークターミナルコンポーネントです。プラグインアーキテクチャ、組み込みコマンド、Angular、React、Vue 向けのネイティブラッパーを備えた完全にインタラクティブな xterm.js ベースのターミナルを提供します。",
+  "docs.getting-started.platform-hint": "Qodalis CLI はターミナルで、Qodalis の 3 つの部分（サーバー、Console、ターミナル）の 1 つです。全体の関係は次を参照してください：",
   "docs.getting-started.installation": "インストール",
   "docs.getting-started.installation-desc": "フレームワークを選択し、対応するパッケージをインストールしてください：",
   "docs.getting-started.quick-start-angular": "クイックスタート: Angular",

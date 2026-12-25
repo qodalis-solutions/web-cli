@@ -1,0 +1,73 @@
+<h1>{{ 'docs.what-is-qodalis.title' | translate }}</h1>
+<p>{{ 'docs.what-is-qodalis.intro' | translate }}</p>
+
+<h2 id="parts">The three parts</h2>
+<div class="parts">
+    <div class="part">
+        <h3>The server</h3>
+        <p>
+            Node.js, .NET or Python, with the same API on all three. It runs inside your application or on its own.
+            Plugins add what a back office needs: users and sign-in, jobs, flows (automation with a visual builder),
+            content, reports, messaging, files, databases, Docker, a public API, and your own.
+        </p>
+        <p><a routerLink="/docs/server-integration">Connect a server</a> · <a routerLink="/docs/server-plugin-commands">Server plugin commands</a></p>
+    </div>
+    <div class="part">
+        <h3>Qodalis Console</h3>
+        <p>
+            The web interface of a server: pages for every plugin, permissions per person and group, 11 languages,
+            light and dark themes.
+        </p>
+        <p><a routerLink="/docs/console">The Console</a> · <a routerLink="/docs/reports">Reports</a> · <a routerLink="/docs/flows">Flows</a></p>
+    </div>
+    <div class="part">
+        <h3>Qodalis CLI</h3>
+        <p>
+            The terminal: a web terminal you embed in Angular, React, Vue or plain TypeScript, where every server
+            feature is also a command. It also works with no server at all, as a terminal with its own plugins.
+        </p>
+        <p><a routerLink="/docs/getting-started">Getting started</a> · <a routerLink="/docs/plugins">Plugins</a></p>
+    </div>
+</div>
+
+<h2 id="how-they-fit">How they fit</h2>
+<p>
+    The server is the center. The Console and the terminal are two ways to use it: the Console for pages and forms,
+    the terminal for commands and scripts. Both sign in to the same server and follow the same permissions. A plugin
+    you add to the server shows up in both.
+</p>
+<div class="diagram" role="img" aria-label="The Console and the terminal both connect to the server, which runs your plugins">
+    <div class="row">
+        <div class="box"><strong>Qodalis Console</strong><br />web pages</div>
+        <div class="box"><strong>Qodalis CLI</strong><br />terminal and commands</div>
+    </div>
+    <div class="arrow">REST and WebSocket</div>
+    <div class="box"><strong>Server</strong><br />Node.js, .NET or Python</div>
+    <div class="arrow">plugins</div>
+    <div class="row">
+        <div class="box">users</div>
+        <div class="box">jobs</div>
+        <div class="box">flows</div>
+        <div class="box">reports</div>
+        <div class="box">your own</div>
+    </div>
+</div>
+<p>
+    You can start with any part. The terminal runs alone in a web page with
+    <a routerLink="/docs/getting-started">its own plugins</a>. A server with plugins and the Console needs no
+    terminal. Plugins can be shared through the <a routerLink="/docs/publishing-plugins">Plugin store</a>.
+</p>
+
+<h2 id="where-it-runs">Where it runs</h2>
+<p>
+    On your own machines: on premise, in your cloud account, or in a container next to your app. You install the
+    server, and it serves the Console itself. A hosted service with a private instance per organization is planned. It
+    is not available yet.
+</p>
+
+<h2 id="this-site">What this site covers</h2>
+<p>
+    These docs are the home of the terminal: the engine, the Angular, React and Vue components, the plugins and the
+    plugin tooling (<a routerLink="/docs/qd">qd</a>). They also describe how to connect a server and what the Console
+    and its main plugins do.
+</p>

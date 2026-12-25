@@ -24,12 +24,13 @@
   "docs.not-found.description": "\uc774 \uc8fc\uc18c\uc5d0\ub294 \ud398\uc774\uc9c0\uac00 \uc5c6\uc2b5\ub2c8\ub2e4. \uc774\ub3d9\ub418\uc5c8\uc744 \uc218 \uc788\uc2b5\ub2c8\ub2e4. \uc544\ub798\uc5d0\uc11c \uc2dc\uc791 \uc9c0\uc810\uc744 \uace0\ub974\uac70\ub098 \uc0ac\uc774\ub4dc\ubc14\ub97c \uc774\uc6a9\ud558\uc138\uc694.",
   "docs.not-found.home": "\ud648\ud398\uc774\uc9c0",
 
-  "home.hero.badge": "Open Source · Angular · React · Vue",
-  "home.hero.title": "웹 터미널 프레임워크",
-  "home.hero.title-accent": "모든 프론트엔드를 위한.",
-  "home.hero.subtitle": "완전한 기능의 CLI를 모든 앱에 추가하세요. 탭, 분할 패널, 플러그인 에코시스템, 테마, 자동완성 — 필요한 모든 것을 갖추고, 불필요한 것은 없습니다.",
+  "home.hero.badge": "서버 · Console · CLI",
+  "home.hero.title": "서버, 웹 Console, 터미널.",
+  "home.hero.title-accent": "앱의 백오피스를 위해.",
+  "home.hero.subtitle": "Qodalis는 플러그인으로 확장하는 서버, 이를 운영하는 웹 Console, Console이 하는 모든 일을 할 수 있는 터미널입니다. 사용자의 자체 머신에서 실행됩니다. 이 사이트는 터미널(엔진, Angular·React·Vue 컴포넌트, 플러그인)을 설명합니다.",
   "home.hero.try-it": "라이브로 체험",
   "home.hero.read-docs": "문서 읽기",
+  "home.hero.what-is": "Qodalis란",
   "home.hero.copied": "복사됨!",
   "home.hero.copy": "복사",
 
@@ -101,6 +102,7 @@
   "home.cta.github": "GitHub에서 보기",
 
   "sidebar.getting-started": "시작하기",
+  "sidebar.what-is-qodalis": "Qodalis란",
   "sidebar.built-in-commands": "기본 제공 명령",
   "sidebar.configuration": "설정",
   "sidebar.core-concepts": "핵심 개념",
@@ -163,7 +165,9 @@
   "sidebar.flows-examples": "예제",
 
   "docs.getting-started.title": "시작하기",
+  "docs.what-is-qodalis.title": "Qodalis란",
   "docs.getting-started.intro": "Qodalis CLI는 웹을 위한 멀티 프레임워크 터미널 컴포넌트입니다. 플러그인 아키텍처, 기본 제공 명령, Angular, React, Vue용 네이티브 래퍼를 갖춘 완전히 인터랙티브한 xterm.js 기반 터미널을 제공합니다.",
+  "docs.getting-started.platform-hint": "Qodalis CLI는 터미널이며 Qodalis의 세 부분(서버, Console, 터미널) 중 하나입니다. 각 부분의 관계는 다음을 참고하세요:",
   "docs.getting-started.installation": "설치",
   "docs.getting-started.installation-desc": "프레임워크를 선택하고 해당 패키지를 설치하세요:",
   "docs.getting-started.quick-start-angular": "빠른 시작: Angular",

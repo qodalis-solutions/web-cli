@@ -24,12 +24,13 @@
   "docs.not-found.description": "\u6b64\u5730\u5740\u6ca1\u6709\u9875\u9762\uff0c\u5b83\u53ef\u80fd\u5df2\u88ab\u79fb\u52a8\uff1a\u8bf7\u4ece\u4e0b\u9762\u9009\u62e9\u4e00\u4e2a\u8d77\u70b9\uff0c\u6216\u4f7f\u7528\u4fa7\u8fb9\u680f\u3002",
   "docs.not-found.home": "\u9996\u9875",
 
-  "home.hero.badge": "开源 · Angular · React · Vue",
-  "home.hero.title": "一个 Web 终端框架",
-  "home.hero.title-accent": "适用于任何前端。",
-  "home.hero.subtitle": "在任何应用中嵌入功能完备的 CLI。标签页、分屏面板、插件生态、主题、自动补全——你需要的一切，没有多余的。",
+  "home.hero.badge": "服务器 · Console · CLI",
+  "home.hero.title": "一个服务器、一个 Web Console 和一个终端",
+  "home.hero.title-accent": "用于你应用的后台管理。",
+  "home.hero.subtitle": "Qodalis 是一个可用插件扩展的服务器，一个用来操作它的 Web Console，以及一个能执行 Console 全部功能的终端。它运行在你自己的机器上。本站介绍终端：引擎、Angular、React 和 Vue 组件以及插件。",
   "home.hero.try-it": "在线体验",
   "home.hero.read-docs": "阅读文档",
+  "home.hero.what-is": "什么是 Qodalis",
   "home.hero.copied": "已复制！",
   "home.hero.copy": "复制",
 
@@ -101,6 +102,7 @@
   "home.cta.github": "在 GitHub 上查看",
 
   "sidebar.getting-started": "快速入门",
+  "sidebar.what-is-qodalis": "什么是 Qodalis",
   "sidebar.built-in-commands": "内置命令",
   "sidebar.configuration": "配置",
   "sidebar.core-concepts": "核心概念",
@@ -163,7 +165,9 @@
   "sidebar.flows-examples": "示例",
 
   "docs.getting-started.title": "快速入门",
+  "docs.what-is-qodalis.title": "什么是 Qodalis",
   "docs.getting-started.intro": "Qodalis CLI 是一个面向 Web 的多框架终端组件。它提供基于 xterm.js 的全交互式终端，具有插件架构、内置命令以及 Angular、React 和 Vue 的原生封装。",
+  "docs.getting-started.platform-hint": "Qodalis CLI 是终端，是 Qodalis 三个部分（服务器、Console 和终端）之一。了解它们如何配合，请阅读",
   "docs.getting-started.installation": "安装",
   "docs.getting-started.installation-desc": "选择你的框架并安装对应的包：",
   "docs.getting-started.quick-start-angular": "快速开始：Angular",
