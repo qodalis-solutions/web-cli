@@ -1116,9 +1116,16 @@ Numbers are this copy's. With several copies the answer says so (`instanceId`, `
 - `GET /events/types/<type>/stats` and `GET /events/subscribers/<key>/stats`: the numbers of one, with its
   history's last hour, also when it is not among the busiest (counters only, no points, then).
 - `GET /events/subscribers` items carry `key`, so a subscriber can be opened.
-- Recent events of one type are the history route that exists (`GET /events/history?type=`); what one subscriber
-  received is the same route with `subscriber=<key>` when the transport records deliveries (the database
-  transport), else the page says that this transport does not record deliveries.
+- Recent events of one type are the history route that exists (`GET /events/history?type=`). **No transport
+  records what each subscriber received** (the database transport deletes a delivery once it is handled), so a
+  subscriber's page shows its counters, its dead letters and the recent events of the types its patterns match,
+  and says that these are the events it was offered, not a delivery log. `GET /events/history?subscriber=<key>`
+  answers `{ items: [], total: 0, recorded: false }`; a transport may record deliveries later (`deliveredTo`).
+- Counting details: a type's `delivered` counts broadcast handlers and successful group deliveries, not socket
+  frames (those are `totals.socketsSent` and `socketsDropped`); `published`, `delivered` and `failed` of a history
+  point count what happened in the interval that ends at `t`, the rest are gauges; `retried` and `deadLettered` are
+  on every subscriber row; a flow's or job's numbers are shown only to a caller who may read it; the single routes
+  answer 404 `unknown_type` / `unknown_subscriber`.
 
 `events stats [--type <type>] [--subscriber <key>]` prints the same.
 
@@ -1137,7 +1144,7 @@ Numbers are this copy's. With several copies the answer says so (`instanceId`, `
 - **A page per subscriber** (`/events/subscribers/<key>`): what it is (kind, title, source, group, the link to its
   flow or job), the patterns it listens to and the declared types they match, its numbers and charts (delivered,
   failed, backlog), the last error, its dead letters with replay and discard (what the Delivery tab offers, for
-  this subscriber), and what it received when the transport records it.
+  this subscriber), and the recent events of the types it matches (offered to it, not a delivery log).
 - The Delivery tab's rows and the Map's nodes open these pages. Every list on them is paged in the URL.
 - On a server without the stats routes (404) or with `enabled: false` the Overview shows the tiles the transport
   route can fill and says that numbers are off; the pages per type and subscriber show everything but numbers.
