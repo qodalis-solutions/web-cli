@@ -895,3 +895,25 @@ servers. Where a rule changes an earlier section, this section wins.
   flight ran, late joiners start a new one.
 - A `publish_event` step's time is the server's; a refused event fails the step with `invalid_event`.
 - `PrincipalCacheSeconds` is a setting of the users plugin in the Console on all three servers.
+
+## 23. Rules added by the review of the Python port (2026-12-25)
+
+Report `review3-python.md` (30 findings, 2 high). Rules that bind all three servers:
+
+- **The origin rule and the ticket rule of 3A.4 hold for every socket the server opens** (events, logs, shell and
+  any a plugin adds through the server), not only the events socket.
+- **The host guard checks the `Host` the connection carries.** With `trustProxy`, a forwarded host is honoured for
+  building URLs, and for the guard BOTH the forwarded host and the `Host` must be allowed.
+- **A transport's poll never depends on silence.** Broadcasts, retries and lease expiries are taken on a timer of
+  their own, however busy the copy is with its own publishes.
+- **A cache store that cannot be reached is not a held lock:** `getOrCreate` runs the factory at once and serves the
+  caller uncached; store clients have connect and command timeouts (2 seconds by default).
+- **A background loop never ends silently:** relay, poll and reload loops log a failure, back off and try again; a
+  failed one-time setup is tried again, never remembered.
+- **A message that cannot be parsed is always settled** (acknowledged to the dead queue or dropped and counted),
+  never left unacknowledged.
+- **What stamping is and is not.** A plugin runs in the server's process and is trusted code: the source stamp and
+  cache namespaces protect against mistakes and say who published, they are not a boundary against a hostile
+  plugin, and the docs say so. Still, the handles a plugin is given are its own: a relay, outbox and cache view
+  bound to the identity the LOADER assigned (never one the plugin states), and the server's own namespaces
+  (`users`, `http`) refused to every plugin.
