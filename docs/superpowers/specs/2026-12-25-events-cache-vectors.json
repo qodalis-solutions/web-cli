@@ -1,0 +1,2160 @@
+{
+  "description": "Shared vectors of the events transport and the event model (2026-12-25 events-transport-and-cache design, section 16). Every server runs all of them. routingKeys: type -> routing key, pattern -> binding key. retryDelays: attempt (the number of failed deliveries so far) -> seconds before the next delivery. cloudEvents: toDocument (event -> CloudEvents 1.0 structured document), toEvent (document -> event) and refused (documents that are not accepted: error `not a CloudEvents message`); `local` is never sent; absent optional fields are absent. groupNames: valid and not. audiences: the declaration (absent = undeclared), the audience the publisher passed (`userId` only), the principal (null = anonymous; `permissions` may use `*` wildcards) and whether the server requires sign-in (a server with an auth provider) -> delivered. wireData: a schema and the data -> the data on the wire (only top-level properties the schema names; over 16 KB -> {truncated:true}); a value {\"$repeat\":[text,n]} stands for the text repeated n times. socketFrames: protocol v2 steps for one socket: `send` (an object, or a string sent as it is) -> `replies` (server frames, in order); `match` (an event type) -> `subs` (the ids of the subscriptions it matches, in subscription order). customTypes: an input -> valid, or the names of the fields with a problem (as a sorted list).",
+  "routingKeys": {
+    "types": [
+      {
+        "type": "job:completed",
+        "key": "job.completed"
+      },
+      {
+        "type": "flow:run-failed",
+        "key": "flow.run-failed"
+      },
+      {
+        "type": "app:order.paid",
+        "key": "app.order.paid"
+      },
+      {
+        "type": "session-kicked",
+        "key": "session-kicked"
+      },
+      {
+        "type": "log:entry",
+        "key": "log.entry"
+      },
+      {
+        "type": "a:b:c",
+        "key": "a.b.c"
+      }
+    ],
+    "patterns": [
+      {
+        "pattern": "*",
+        "binding": "#"
+      },
+      {
+        "pattern": "job:*",
+        "binding": "job.#"
+      },
+      {
+        "pattern": "job:completed",
+        "binding": "job.completed"
+      },
+      {
+        "pattern": "app:order.paid",
+        "binding": "app.order.paid"
+      },
+      {
+        "pattern": "session-kicked",
+        "binding": "session-kicked"
+      },
+      {
+        "pattern": "flow:*",
+        "binding": "flow.#"
+      }
+    ]
+  },
+  "retryDelays": [
+    {
+      "attempt": 1,
+      "seconds": 5
+    },
+    {
+      "attempt": 2,
+      "seconds": 30
+    },
+    {
+      "attempt": 3,
+      "seconds": 180
+    },
+    {
+      "attempt": 4,
+      "seconds": 1080
+    },
+    {
+      "attempt": 5,
+      "seconds": 1080
+    },
+    {
+      "attempt": 6,
+      "seconds": 1080
+    },
+    {
+      "attempt": 9,
+      "seconds": 1080
+    }
+  ],
+  "cloudEvents": {
+    "toDocument": [
+      {
+        "event": {
+          "id": "e1",
+          "type": "job:completed",
+          "timestamp": "2026-12-25T10:00:00.000Z",
+          "data": {
+            "jobId": "j1",
+            "n": 2
+          },
+          "audience": {
+            "permission": "jobs:read"
+          },
+          "source": "@qodalis/cli-server-plugin-jobs",
+          "hops": 0
+        },
+        "document": {
+          "specversion": "1.0",
+          "id": "e1",
+          "type": "job:completed",
+          "source": "qcli/@qodalis/cli-server-plugin-jobs",
+          "time": "2026-12-25T10:00:00.000Z",
+          "datacontenttype": "application/json",
+          "data": {
+            "jobId": "j1",
+            "n": 2
+          },
+          "qcliaudience": {
+            "permission": "jobs:read"
+          },
+          "qclihops": 0
+        }
+      },
+      {
+        "event": {
+          "id": "e2",
+          "type": "app:order.paid",
+          "timestamp": "2026-12-25T10:01:00.000Z",
+          "data": {},
+          "audience": {
+            "authenticated": true
+          },
+          "source": "manual",
+          "correlationId": "c1",
+          "causationId": "e1",
+          "hops": 3
+        },
+        "document": {
+          "specversion": "1.0",
+          "id": "e2",
+          "type": "app:order.paid",
+          "source": "qcli/manual",
+          "time": "2026-12-25T10:01:00.000Z",
+          "datacontenttype": "application/json",
+          "data": {},
+          "qcliaudience": {
+            "authenticated": true
+          },
+          "qclicorrelationid": "c1",
+          "qclicausationid": "e1",
+          "qclihops": 3
+        }
+      },
+      {
+        "event": {
+          "id": "e3",
+          "type": "user:created",
+          "timestamp": "2026-12-25T10:02:00.000Z",
+          "data": {
+            "userId": "u1"
+          },
+          "audience": {
+            "userId": "u1"
+          },
+          "source": "core",
+          "hops": 0
+        },
+        "document": {
+          "specversion": "1.0",
+          "id": "e3",
+          "type": "user:created",
+          "source": "qcli/core",
+          "time": "2026-12-25T10:02:00.000Z",
+          "datacontenttype": "application/json",
+          "data": {
+            "userId": "u1"
+          },
+          "qcliaudience": {
+            "userId": "u1"
+          },
+          "qclihops": 0
+        }
+      }
+    ],
+    "toEvent": [
+      {
+        "document": {
+          "specversion": "1.0",
+          "id": "e1",
+          "type": "job:completed",
+          "source": "qcli/@qodalis/cli-server-plugin-jobs",
+          "time": "2026-12-25T10:00:00.000Z",
+          "datacontenttype": "application/json",
+          "data": {
+            "jobId": "j1",
+            "n": 2
+          },
+          "qcliaudience": {
+            "permission": "jobs:read"
+          },
+          "qclihops": 0
+        },
+        "event": {
+          "id": "e1",
+          "type": "job:completed",
+          "timestamp": "2026-12-25T10:00:00.000Z",
+          "data": {
+            "jobId": "j1",
+            "n": 2
+          },
+          "audience": {
+            "permission": "jobs:read"
+          },
+          "source": "@qodalis/cli-server-plugin-jobs",
+          "hops": 0
+        }
+      },
+      {
+        "document": {
+          "specversion": "1.0",
+          "id": "e2",
+          "type": "app:order.paid",
+          "source": "qcli/manual",
+          "time": "2026-12-25T10:01:00.000Z",
+          "datacontenttype": "application/json",
+          "data": {},
+          "qcliaudience": {
+            "authenticated": true
+          },
+          "qclicorrelationid": "c1",
+          "qclicausationid": "e1",
+          "qclihops": 3
+        },
+        "event": {
+          "id": "e2",
+          "type": "app:order.paid",
+          "timestamp": "2026-12-25T10:01:00.000Z",
+          "data": {},
+          "audience": {
+            "authenticated": true
+          },
+          "source": "manual",
+          "correlationId": "c1",
+          "causationId": "e1",
+          "hops": 3
+        }
+      },
+      {
+        "document": {
+          "specversion": "1.0",
+          "id": "e3",
+          "type": "user:created",
+          "source": "qcli/core",
+          "time": "2026-12-25T10:02:00.000Z",
+          "datacontenttype": "application/json",
+          "data": {
+            "userId": "u1"
+          },
+          "qcliaudience": {
+            "userId": "u1"
+          },
+          "qclihops": 0
+        },
+        "event": {
+          "id": "e3",
+          "type": "user:created",
+          "timestamp": "2026-12-25T10:02:00.000Z",
+          "data": {
+            "userId": "u1"
+          },
+          "audience": {
+            "userId": "u1"
+          },
+          "source": "core",
+          "hops": 0
+        }
+      },
+      {
+        "document": {
+          "specversion": "1.0",
+          "id": "m1",
+          "type": "a:b",
+          "source": "qcli/x",
+          "time": "2026-12-25T10:03:00.000Z"
+        },
+        "event": {
+          "id": "m1",
+          "type": "a:b",
+          "timestamp": "2026-12-25T10:03:00.000Z",
+          "data": {},
+          "audience": {},
+          "source": "x",
+          "hops": 0
+        }
+      }
+    ],
+    "refused": [
+      "not an object",
+      null,
+      [],
+      {},
+      {
+        "specversion": "0.3",
+        "id": "m1",
+        "type": "a:b",
+        "source": "qcli/x",
+        "time": "2026-12-25T10:03:00.000Z"
+      },
+      {
+        "id": "m1",
+        "type": "a:b",
+        "source": "qcli/x",
+        "time": "2026-12-25T10:03:00.000Z"
+      },
+      {
+        "specversion": "1.0",
+        "type": "a:b",
+        "source": "qcli/x",
+        "time": "2026-12-25T10:03:00.000Z"
+      },
+      {
+        "specversion": "1.0",
+        "id": "",
+        "type": "a:b",
+        "source": "qcli/x",
+        "time": "2026-12-25T10:03:00.000Z"
+      },
+      {
+        "specversion": "1.0",
+        "id": 5,
+        "type": "a:b",
+        "source": "qcli/x",
+        "time": "2026-12-25T10:03:00.000Z"
+      },
+      {
+        "specversion": "1.0",
+        "id": "m1",
+        "source": "qcli/x",
+        "time": "2026-12-25T10:03:00.000Z"
+      },
+      {
+        "specversion": "1.0",
+        "id": "m1",
+        "type": "a:b",
+        "source": "qcli/x"
+      },
+      {
+        "specversion": "1.0",
+        "id": "m1",
+        "type": "a:b",
+        "time": "2026-12-25T10:03:00.000Z"
+      },
+      {
+        "specversion": "1.0",
+        "id": "m1",
+        "type": "a:b",
+        "source": "other/x",
+        "time": "2026-12-25T10:03:00.000Z"
+      },
+      {
+        "specversion": "1.0",
+        "id": "m1",
+        "type": "a:b",
+        "source": "qcli/",
+        "time": "2026-12-25T10:03:00.000Z"
+      },
+      {
+        "specversion": "1.0",
+        "id": "m1",
+        "type": "a:b",
+        "source": "qcli/x",
+        "time": "2026-12-25T10:03:00.000Z",
+        "data": [
+          1
+        ]
+      },
+      {
+        "specversion": "1.0",
+        "id": "m1",
+        "type": "a:b",
+        "source": "qcli/x",
+        "time": "2026-12-25T10:03:00.000Z",
+        "data": "x"
+      },
+      {
+        "specversion": "1.0",
+        "id": "m1",
+        "type": "a:b",
+        "source": "qcli/x",
+        "time": "2026-12-25T10:03:00.000Z",
+        "qcliaudience": "all"
+      },
+      {
+        "specversion": "1.0",
+        "id": "m1",
+        "type": "a:b",
+        "source": "qcli/x",
+        "time": "2026-12-25T10:03:00.000Z",
+        "qclicorrelationid": 3
+      },
+      {
+        "specversion": "1.0",
+        "id": "m1",
+        "type": "a:b",
+        "source": "qcli/x",
+        "time": "2026-12-25T10:03:00.000Z",
+        "qclicausationid": ""
+      },
+      {
+        "specversion": "1.0",
+        "id": "m1",
+        "type": "a:b",
+        "source": "qcli/x",
+        "time": "2026-12-25T10:03:00.000Z",
+        "qclihops": -1
+      },
+      {
+        "specversion": "1.0",
+        "id": "m1",
+        "type": "a:b",
+        "source": "qcli/x",
+        "time": "2026-12-25T10:03:00.000Z",
+        "qclihops": 1.5
+      },
+      {
+        "specversion": "1.0",
+        "id": "m1",
+        "type": "a:b",
+        "source": "qcli/x",
+        "time": "2026-12-25T10:03:00.000Z",
+        "qclihops": "2"
+      }
+    ]
+  },
+  "groupNames": {
+    "valid": [
+      "flows.triggers",
+      "flows.waits",
+      "jobs.events",
+      "identity.links",
+      "my-plugin.do-it",
+      "a.b",
+      "a1.b2.c3",
+      "reports.schedule-runner"
+    ],
+    "invalid": [
+      "",
+      "flows",
+      "Flows.triggers",
+      "flows.Triggers",
+      "flows..triggers",
+      ".triggers",
+      "flows.",
+      "flows.trig_gers",
+      "1flows.triggers",
+      "flows.-x",
+      "flows triggers",
+      "-a.b",
+      "a.b!",
+      "a:b"
+    ]
+  },
+  "audiences": [
+    {
+      "name": "undeclared reaches nobody",
+      "declaration": null,
+      "publish": null,
+      "principal": {
+        "userId": "a",
+        "permissions": [
+          "*"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "undeclared reaches nobody, also without sign-in",
+      "declaration": null,
+      "publish": null,
+      "principal": null,
+      "signInRequired": false,
+      "delivered": false
+    },
+    {
+      "name": "internal reaches nobody",
+      "declaration": "internal",
+      "publish": null,
+      "principal": {
+        "userId": "a",
+        "permissions": [
+          "*"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "internal reaches nobody, also without sign-in",
+      "declaration": "internal",
+      "publish": null,
+      "principal": null,
+      "signInRequired": false,
+      "delivered": false
+    },
+    {
+      "name": "authenticated: a signed-in principal",
+      "declaration": "authenticated",
+      "publish": null,
+      "principal": {
+        "userId": "u2",
+        "permissions": []
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "authenticated: anonymous on a server with sign-in",
+      "declaration": "authenticated",
+      "publish": null,
+      "principal": null,
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "authenticated: anyone on a server without sign-in",
+      "declaration": "authenticated",
+      "publish": null,
+      "principal": null,
+      "signInRequired": false,
+      "delivered": true
+    },
+    {
+      "name": "permission held",
+      "declaration": {
+        "permission": "jobs:read"
+      },
+      "publish": null,
+      "principal": {
+        "userId": "u1",
+        "permissions": [
+          "jobs:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "permission not held",
+      "declaration": {
+        "permission": "jobs:read"
+      },
+      "publish": null,
+      "principal": {
+        "userId": "u2",
+        "permissions": []
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "permission through a wildcard",
+      "declaration": {
+        "permission": "jobs:read"
+      },
+      "publish": null,
+      "principal": {
+        "userId": "a",
+        "permissions": [
+          "*"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "permission through a namespace wildcard",
+      "declaration": {
+        "permission": "jobs:read"
+      },
+      "publish": null,
+      "principal": {
+        "userId": "w",
+        "permissions": [
+          "jobs:*"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "permission: anonymous on a server with sign-in",
+      "declaration": {
+        "permission": "jobs:read"
+      },
+      "publish": null,
+      "principal": null,
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "permission: anyone on a server without sign-in",
+      "declaration": {
+        "permission": "jobs:read"
+      },
+      "publish": null,
+      "principal": null,
+      "signInRequired": false,
+      "delivered": true
+    },
+    {
+      "name": "user: the named user",
+      "declaration": {
+        "user": true
+      },
+      "publish": {
+        "userId": "u1"
+      },
+      "principal": {
+        "userId": "u1",
+        "permissions": [
+          "jobs:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "user: another user",
+      "declaration": {
+        "user": true
+      },
+      "publish": {
+        "userId": "u1"
+      },
+      "principal": {
+        "userId": "u2",
+        "permissions": []
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "user: an administrator is not the user",
+      "declaration": {
+        "user": true
+      },
+      "publish": {
+        "userId": "u1"
+      },
+      "principal": {
+        "userId": "a",
+        "permissions": [
+          "*"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "user without a user id in the publish reaches nobody",
+      "declaration": {
+        "user": true
+      },
+      "publish": null,
+      "principal": {
+        "userId": "u1",
+        "permissions": [
+          "jobs:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "permission or user: the user without the permission",
+      "declaration": {
+        "permission": "jobs:read",
+        "user": true
+      },
+      "publish": {
+        "userId": "u2"
+      },
+      "principal": {
+        "userId": "u2",
+        "permissions": []
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "permission or user: a holder who is not the user",
+      "declaration": {
+        "permission": "jobs:read",
+        "user": true
+      },
+      "publish": {
+        "userId": "u2"
+      },
+      "principal": {
+        "userId": "u1",
+        "permissions": [
+          "jobs:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "permission or user: neither",
+      "declaration": {
+        "permission": "jobs:read",
+        "user": true
+      },
+      "publish": {
+        "userId": "u1"
+      },
+      "principal": {
+        "userId": "u2",
+        "permissions": []
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "a permission given by the publisher is ignored: the declaration decides",
+      "declaration": {
+        "permission": "jobs:read"
+      },
+      "publish": {
+        "permission": "users:read",
+        "userId": "u2"
+      },
+      "principal": {
+        "userId": "u2",
+        "permissions": []
+      },
+      "signInRequired": true,
+      "delivered": false
+    }
+  ],
+  "wireData": [
+    {
+      "name": "only the named properties",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {},
+          "b": {}
+        }
+      },
+      "data": {
+        "a": 1,
+        "b": "x",
+        "secret": "s"
+      },
+      "wire": {
+        "a": 1,
+        "b": "x"
+      }
+    },
+    {
+      "name": "a property that is absent stays absent",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {},
+          "b": {}
+        }
+      },
+      "data": {
+        "a": 1
+      },
+      "wire": {
+        "a": 1
+      }
+    },
+    {
+      "name": "without a schema nothing leaves",
+      "schema": null,
+      "data": {
+        "a": 1
+      },
+      "wire": {}
+    },
+    {
+      "name": "a schema without properties lets nothing leave",
+      "schema": {
+        "type": "object"
+      },
+      "data": {
+        "a": 1
+      },
+      "wire": {}
+    },
+    {
+      "name": "nested values travel whole",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "item": {}
+        }
+      },
+      "data": {
+        "item": {
+          "id": 1,
+          "secret": "x"
+        }
+      },
+      "wire": {
+        "item": {
+          "id": 1,
+          "secret": "x"
+        }
+      }
+    },
+    {
+      "name": "over 16 KB is truncated",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {}
+        }
+      },
+      "data": {
+        "a": {
+          "$repeat": [
+            "x",
+            17000
+          ]
+        }
+      },
+      "wire": {
+        "truncated": true
+      }
+    },
+    {
+      "name": "just under 16 KB passes",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {}
+        }
+      },
+      "data": {
+        "a": {
+          "$repeat": [
+            "x",
+            16000
+          ]
+        }
+      },
+      "wireBytesAtMost": 16384
+    }
+  ],
+  "socketFrames": [
+    {
+      "name": "subscribe, match, unsubscribe, ping",
+      "steps": [
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "a",
+            "patterns": [
+              "demo:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "a",
+              "patterns": [
+                "demo:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "b",
+            "patterns": [
+              "demo:one",
+              "other:two",
+              "demo:one"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "b",
+              "patterns": [
+                "demo:one",
+                "other:two"
+              ]
+            }
+          ]
+        },
+        {
+          "match": "demo:one",
+          "subs": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "match": "demo:two",
+          "subs": [
+            "a"
+          ]
+        },
+        {
+          "match": "other:two",
+          "subs": [
+            "b"
+          ]
+        },
+        {
+          "match": "nothing:here",
+          "subs": []
+        },
+        {
+          "send": {
+            "op": "unsubscribe",
+            "id": "a"
+          },
+          "replies": [
+            {
+              "op": "unsubscribed",
+              "id": "a"
+            }
+          ]
+        },
+        {
+          "match": "demo:one",
+          "subs": [
+            "b"
+          ]
+        },
+        {
+          "send": {
+            "op": "ping"
+          },
+          "replies": [
+            {
+              "op": "pong"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "* matches every type",
+      "steps": [
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "all",
+            "patterns": [
+              "*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "all",
+              "patterns": [
+                "*"
+              ]
+            }
+          ]
+        },
+        {
+          "match": "session-kicked",
+          "subs": [
+            "all"
+          ]
+        },
+        {
+          "match": "a:b",
+          "subs": [
+            "all"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a second subscribe with the same id replaces the first",
+      "steps": [
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "a",
+            "patterns": [
+              "x:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "a",
+              "patterns": [
+                "x:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "a",
+            "patterns": [
+              "y:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "a",
+              "patterns": [
+                "y:*"
+              ]
+            }
+          ]
+        },
+        {
+          "match": "x:1",
+          "subs": []
+        },
+        {
+          "match": "y:1",
+          "subs": [
+            "a"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bad frames",
+      "steps": [
+        {
+          "send": "not json",
+          "replies": [
+            {
+              "op": "error",
+              "code": "bad_frame",
+              "message": "a frame is a JSON object"
+            }
+          ]
+        },
+        {
+          "send": "[1]",
+          "replies": [
+            {
+              "op": "error",
+              "code": "bad_frame",
+              "message": "a frame is a JSON object"
+            }
+          ]
+        },
+        {
+          "send": "null",
+          "replies": [
+            {
+              "op": "error",
+              "code": "bad_frame",
+              "message": "a frame is a JSON object"
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "dance"
+          },
+          "replies": [
+            {
+              "op": "error",
+              "code": "bad_frame",
+              "message": "unknown op"
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "error",
+              "code": "bad_frame",
+              "message": "id is 1 to 64 characters"
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "error",
+              "code": "bad_frame",
+              "message": "id is 1 to 64 characters"
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "error",
+              "code": "bad_frame",
+              "message": "id is 1 to 64 characters"
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "unsubscribe"
+          },
+          "replies": [
+            {
+              "op": "error",
+              "code": "bad_frame",
+              "message": "id is 1 to 64 characters"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bad patterns",
+      "steps": [
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "p",
+            "patterns": []
+          },
+          "replies": [
+            {
+              "op": "error",
+              "code": "bad_pattern",
+              "message": "patterns is a list of 1 to 16",
+              "id": "p"
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "p"
+          },
+          "replies": [
+            {
+              "op": "error",
+              "code": "bad_pattern",
+              "message": "patterns is a list of 1 to 16",
+              "id": "p"
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "p",
+            "patterns": [
+              "bad pattern"
+            ]
+          },
+          "replies": [
+            {
+              "op": "error",
+              "code": "bad_pattern",
+              "message": "a pattern is an event type, `namespace:*` or `*`",
+              "id": "p"
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "p",
+            "patterns": [
+              "a:*",
+              5
+            ]
+          },
+          "replies": [
+            {
+              "op": "error",
+              "code": "bad_pattern",
+              "message": "a pattern is an event type, `namespace:*` or `*`",
+              "id": "p"
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "p",
+            "patterns": [
+              "*:x"
+            ]
+          },
+          "replies": [
+            {
+              "op": "error",
+              "code": "bad_pattern",
+              "message": "a pattern is an event type, `namespace:*` or `*`",
+              "id": "p"
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "p",
+            "patterns": [
+              "a:*",
+              "b:0",
+              "b:1",
+              "b:2",
+              "b:3",
+              "b:4",
+              "b:5",
+              "b:6",
+              "b:7",
+              "b:8",
+              "b:9",
+              "b:10",
+              "b:11",
+              "b:12",
+              "b:13",
+              "b:14",
+              "b:15"
+            ]
+          },
+          "replies": [
+            {
+              "op": "error",
+              "code": "bad_pattern",
+              "message": "patterns is a list of 1 to 16",
+              "id": "p"
+            }
+          ]
+        },
+        {
+          "match": "a:1",
+          "subs": []
+        }
+      ]
+    },
+    {
+      "name": "at most 32 subscriptions (replacing one is not a new one)",
+      "steps": [
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s0",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s0",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s1",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s1",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s2",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s2",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s3",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s3",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s4",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s4",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s5",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s5",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s6",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s6",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s7",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s7",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s8",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s8",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s9",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s9",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s10",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s10",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s11",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s11",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s12",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s12",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s13",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s13",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s14",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s14",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s15",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s15",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s16",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s16",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s17",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s17",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s18",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s18",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s19",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s19",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s20",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s20",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s21",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s21",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s22",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s22",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s23",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s23",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s24",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s24",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s25",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s25",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s26",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s26",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s27",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s27",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s28",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s28",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s29",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s29",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s30",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s30",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s31",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s31",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s32",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "error",
+              "code": "too_many_subscriptions",
+              "message": "at most 32 subscriptions",
+              "id": "s32"
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s0",
+            "patterns": [
+              "b:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s0",
+              "patterns": [
+                "b:*"
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "unsubscribe",
+            "id": "s1"
+          },
+          "replies": [
+            {
+              "op": "unsubscribed",
+              "id": "s1"
+            }
+          ]
+        },
+        {
+          "send": {
+            "op": "subscribe",
+            "id": "s32",
+            "patterns": [
+              "a:*"
+            ]
+          },
+          "replies": [
+            {
+              "op": "subscribed",
+              "id": "s32",
+              "patterns": [
+                "a:*"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "customTypes": [
+    {
+      "name": "minimal",
+      "input": {
+        "type": "app:order.paid",
+        "description": "An order was paid",
+        "audience": "authenticated"
+      },
+      "valid": true
+    },
+    {
+      "name": "a permission as audience",
+      "input": {
+        "type": "app:order.paid",
+        "description": "An order was paid",
+        "audience": "orders:read"
+      },
+      "valid": true
+    },
+    {
+      "name": "internal",
+      "input": {
+        "type": "app:order.paid",
+        "description": "An order was paid",
+        "audience": "internal"
+      },
+      "valid": true
+    },
+    {
+      "name": "a nested name with dots and dashes",
+      "input": {
+        "type": "app:order-flow.paid.late",
+        "description": "An order was paid",
+        "audience": "authenticated"
+      },
+      "valid": true
+    },
+    {
+      "name": "with a schema and a sample",
+      "input": {
+        "type": "app:order.paid",
+        "description": "An order was paid",
+        "audience": "authenticated",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "order id"
+            }
+          }
+        },
+        "sample": {
+          "id": "o1"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "not an app type",
+      "input": {
+        "type": "order:paid",
+        "description": "An order was paid",
+        "audience": "authenticated"
+      },
+      "valid": false,
+      "fields": [
+        "type"
+      ]
+    },
+    {
+      "name": "upper case",
+      "input": {
+        "type": "app:Order",
+        "description": "An order was paid",
+        "audience": "authenticated"
+      },
+      "valid": false,
+      "fields": [
+        "type"
+      ]
+    },
+    {
+      "name": "a space",
+      "input": {
+        "type": "app:order paid",
+        "description": "An order was paid",
+        "audience": "authenticated"
+      },
+      "valid": false,
+      "fields": [
+        "type"
+      ]
+    },
+    {
+      "name": "empty name",
+      "input": {
+        "type": "app:",
+        "description": "An order was paid",
+        "audience": "authenticated"
+      },
+      "valid": false,
+      "fields": [
+        "type"
+      ]
+    },
+    {
+      "name": "a dot at the end",
+      "input": {
+        "type": "app:order.",
+        "description": "An order was paid",
+        "audience": "authenticated"
+      },
+      "valid": false,
+      "fields": [
+        "type"
+      ]
+    },
+    {
+      "name": "a digit first",
+      "input": {
+        "type": "app:1order",
+        "description": "An order was paid",
+        "audience": "authenticated"
+      },
+      "valid": false,
+      "fields": [
+        "type"
+      ]
+    },
+    {
+      "name": "missing everything",
+      "input": {},
+      "valid": false,
+      "fields": [
+        "audience",
+        "description",
+        "type"
+      ]
+    },
+    {
+      "name": "not an object",
+      "input": "app:x",
+      "valid": false,
+      "fields": [
+        "audience",
+        "description",
+        "type"
+      ]
+    },
+    {
+      "name": "empty description",
+      "input": {
+        "type": "app:order.paid",
+        "description": "  ",
+        "audience": "authenticated"
+      },
+      "valid": false,
+      "fields": [
+        "description"
+      ]
+    },
+    {
+      "name": "a description over 300 characters",
+      "input": {
+        "type": "app:order.paid",
+        "description": {
+          "$repeat": [
+            "d",
+            301
+          ]
+        },
+        "audience": "authenticated"
+      },
+      "valid": false,
+      "fields": [
+        "description"
+      ]
+    },
+    {
+      "name": "an audience that is nothing known",
+      "input": {
+        "type": "app:order.paid",
+        "description": "An order was paid",
+        "audience": "everyone"
+      },
+      "valid": false,
+      "fields": [
+        "audience"
+      ]
+    },
+    {
+      "name": "a schema that is not an object schema",
+      "input": {
+        "type": "app:order.paid",
+        "description": "An order was paid",
+        "audience": "authenticated",
+        "schema": "x"
+      },
+      "valid": false,
+      "fields": [
+        "schema"
+      ]
+    },
+    {
+      "name": "a schema without properties",
+      "input": {
+        "type": "app:order.paid",
+        "description": "An order was paid",
+        "audience": "authenticated",
+        "schema": {
+          "type": "object"
+        }
+      },
+      "valid": false,
+      "fields": [
+        "schema"
+      ]
+    },
+    {
+      "name": "a sample that is an array",
+      "input": {
+        "type": "app:order.paid",
+        "description": "An order was paid",
+        "audience": "authenticated",
+        "sample": [
+          1
+        ]
+      },
+      "valid": false,
+      "fields": [
+        "sample"
+      ]
+    },
+    {
+      "name": "several problems at once",
+      "input": {
+        "type": "x",
+        "description": "",
+        "audience": 3
+      },
+      "valid": false,
+      "fields": [
+        "audience",
+        "description",
+        "type"
+      ]
+    }
+  ]
+}
