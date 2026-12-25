@@ -986,7 +986,7 @@ must be able to see, per event type, exactly what reacts, and the whole picture 
 A **subscriber** is one thing that reacts to events:
 
 ```
-{ kind, pattern, source, id?, title?, link?, group?, count? }
+{ kind, pattern, source, id?, title?, link?, group?, count?, system? }
 ```
 
 - `kind`: `flow` (a flow an event starts), `flow-wait` (runs of a flow waiting for an event), `job` (a job an event
@@ -1009,8 +1009,15 @@ Where they come from:
     replace the groups `flows.triggers` and `flows.waits`.
   - jobs: one `job` per enabled job with an event trigger. They replace `jobs.events`.
 - **The bus lists the rest**: every subscription made through the bus that no provider replaced, as `handler` with
-  the subscriber's source and its group if any. The core's own plumbing is left out (the fan-out to sockets, the
-  cache invalidation listener, reloads of its own tables): what is listed is what a person would call a reaction.
+  the subscriber's source and its group if any. **Nothing is left out**: events are a system feature that other
+  system features are built on, and the map must show that. The server's own subscriptions are listed too, with
+  `system: true` and a `title` that says what the reaction does, for example the cache (`cache:invalidated`: "Drops
+  the entries another copy invalidated", source `cache` or `cache-redis`), the principal cache (`user:*`,
+  `group:*`, `token:*`, `session:*`: "Forgets cached sign-ins"), sockets re-checking who they belong to, custom
+  event types (`events:types-changed`: "Reloads custom event types"), the restart notice, reports schedules, the
+  identity plugin on `user:deleted`. A subscription takes its title from the new option `title` of
+  `subscribe(pattern, handler, { title })`; one made without it is listed with no title. Only the single fan-out
+  of every event to the sockets is not a `handler` entry, because the `socket` entries below are that fan-out.
 - **Sockets**: this copy's events sockets by pattern, `count` connections each, never who. Version-1 sockets, which
   receive everything they may see, are one entry with pattern `*`.
 
@@ -1039,7 +1046,9 @@ own read permission) is listed without `id`, `title` and `link`.
   - Pointing at or focusing a node highlights its lines and the nodes at their other end and dims the rest;
     selecting it keeps that. A type opens its Catalog entry, a flow or job opens its page.
   - Filters in the URL: search (`mq`), publisher (`msource`), subscriber kind (`mkind`), and "only types somebody
-    reacts to" (`mlive`, on by default when more than 40 types exist).
+    reacts to" (`mlive`, on by default when more than 40 types exist). System subscribers (`system: true`) and
+    internal event types (`cache:invalidated`, `events:types-changed`, ...) are part of the picture by default,
+    marked with a "System" badge; `msystem=0` hides them.
   - Types nobody reacts to and subscribers whose pattern matches no declared type are shown as such (a muted node),
     because both are what a person looks for.
   - It is a picture of at most 500 subscribers and 500 types; beyond that it says so and asks for a filter. It is
