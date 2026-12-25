@@ -1,0 +1,1747 @@
+{
+  "description": "Engine vectors added by the code review of 2026-12-25 (contract section 22), in the format of flows-engine-vectors-2.json (read it for the harness, the `actions`, `permissions`, `settings` and `timeline` members). Cases are appended here as each rule lands.",
+  "version": 1,
+  "cases": [
+    {
+      "name": "action permissions: an action with no permission list runs nothing that needs one, even when the flow grants it",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "actions": [
+        {
+          "name": "noperm",
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo x"
+            ]
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "act",
+            "type": "custom.noperm",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.act.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_act_out",
+            "from": "trigger",
+            "to": "act",
+            "port": "out"
+          },
+          {
+            "id": "e_act_done_out",
+            "from": "act",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "commands:execute"
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "permission_denied",
+          "nodeId": "act"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "act",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "action permissions: the action holds a permission the flow does not grant, so the command is refused",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "actions": [
+        {
+          "name": "hasperm",
+          "permissions": [
+            "commands:execute"
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo x"
+            ]
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "act",
+            "type": "custom.hasperm",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.act.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_act_out",
+            "from": "trigger",
+            "to": "act",
+            "port": "out"
+          },
+          {
+            "id": "e_act_done_out",
+            "from": "act",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "permission_denied",
+          "nodeId": "act"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "act",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "action permissions: the flow and the action both hold the permission, so the command runs",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "actions": [
+        {
+          "name": "both",
+          "permissions": [
+            "commands:execute"
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo ok"
+            ]
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "act",
+            "type": "custom.both",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.act.output.text }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_act_out",
+            "from": "trigger",
+            "to": "act",
+            "port": "out"
+          },
+          {
+            "id": "e_act_done_out",
+            "from": "act",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "commands:execute"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": "ok",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "act",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "maxRunDays bounds a signal wait that has no deadline: the run ends timed_out when the days are up and its waiting row is closed with it",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "settings": {
+        "maxRunDays": 10
+      },
+      "timeline": [
+        {
+          "advance": "11d"
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "p",
+            "type": "demo.park",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_p_out",
+            "from": "trigger",
+            "to": "p",
+            "port": "out"
+          },
+          {
+            "id": "e_p_done_out",
+            "from": "p",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "expect": {
+        "status": "timed_out",
+        "error": {
+          "code": "run_timeout",
+          "message": "the run is older than 10 days"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "p",
+            "status": "timed_out",
+            "attempt": 1,
+            "error": {
+              "code": "run_timeout"
+            }
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "secrets: the root does not exist in a control step of a draft run (a draft is not validated): the value is null and nothing is read",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "draft": true,
+      "secrets": {
+        "K": "sekret-value-1"
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "s",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "v": "{{ secrets.K }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ vars.v }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_s_out",
+            "from": "trigger",
+            "to": "s",
+            "port": "out"
+          },
+          {
+            "id": "e_s_done_out",
+            "from": "s",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "vars": {
+          "v": null
+        },
+        "steps": [
+          {
+            "nodeId": "s",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "leaked": false,
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "secrets: a function around a secret in an HTTP step of a draft run fails the step with config_error and sends nothing",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "draft": true,
+      "permissions": [
+        "http:request"
+      ],
+      "secrets": {
+        "K": "sekret-value-1"
+      },
+      "http": {
+        "/x": {
+          "status": 200,
+          "body": "ok"
+        }
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.http",
+            "config": {
+              "url": "http://stub.test/x",
+              "headers": {
+                "X": "{{ upper(secrets.K) }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "http:request"
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "config_error",
+          "nodeId": "n"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "n",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "requests": [],
+        "leaked": false,
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "command words: a value that would be a flag fails the step with config_error and nothing runs",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "trigger": {
+        "input": {
+          "v": "--all"
+        }
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.command",
+            "config": {
+              "command": "echo {{ trigger.input.v }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "commands:execute"
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "config_error",
+          "nodeId": "n"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "n",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "command words: a value with spaces is one word and the command runs",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "trigger": {
+        "input": {
+          "v": "a b"
+        }
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.command",
+            "config": {
+              "command": "echo {{ trigger.input.v }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.n.output.text }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "commands:execute"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": "a b",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "n",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "command words: a custom action of kind command refuses a value that would be a flag",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "trigger": {
+        "input": {
+          "v": "-rf"
+        }
+      },
+      "actions": [
+        {
+          "name": "say",
+          "permissions": [
+            "commands:execute"
+          ],
+          "inputs": [
+            {
+              "name": "what",
+              "type": "string"
+            }
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo {{ input.what }}"
+            ]
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "custom.say",
+            "config": {
+              "what": "{{ trigger.input.v }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "commands:execute"
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "config_error",
+          "nodeId": "n"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "n",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "events: a templated event type that another plugin declares fails the step with config_error and publishes nothing",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "draft": true,
+      "permissions": [
+        "events:publish"
+      ],
+      "trigger": {
+        "input": {
+          "e": "command:executed"
+        }
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.publishEvent",
+            "config": {
+              "event": "{{ trigger.input.e }}",
+              "data": {}
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "events:publish"
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "config_error",
+          "nodeId": "n"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "n",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "events: a type the catalog does not know is published",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "draft": true,
+      "permissions": [
+        "events:publish"
+      ],
+      "trigger": {
+        "input": {
+          "e": "mine:thing"
+        }
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.publishEvent",
+            "config": {
+              "event": "{{ trigger.input.e }}",
+              "data": {}
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "events:publish"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "n",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "templated flow name: a run_flow step whose flow name is a template cannot start a flow that names runners (permission_denied)",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "trigger": {
+        "input": {
+          "f": "gated"
+        }
+      },
+      "otherFlows": [
+        {
+          "name": "gated",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "s",
+                "type": "control.set",
+                "config": {
+                  "values": {
+                    "ok": true
+                  }
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_s_out",
+                "from": "trigger",
+                "to": "s",
+                "port": "out"
+              }
+            ],
+            "runners": {
+              "users": [
+                "bob"
+              ]
+            }
+          }
+        },
+        {
+          "name": "open",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "s",
+                "type": "control.set",
+                "config": {
+                  "values": {
+                    "ok": true
+                  }
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_s_out",
+                "from": "trigger",
+                "to": "s",
+                "port": "out"
+              }
+            ]
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "control.subflow",
+            "config": {
+              "flow": "{{ trigger.input.f }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "permission_denied",
+          "nodeId": "n"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "n",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "templated flow name: a run_flow step whose flow name is a template starts a flow that names no runners",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "trigger": {
+        "input": {
+          "f": "open"
+        }
+      },
+      "otherFlows": [
+        {
+          "name": "gated",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "s",
+                "type": "control.set",
+                "config": {
+                  "values": {
+                    "ok": true
+                  }
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_s_out",
+                "from": "trigger",
+                "to": "s",
+                "port": "out"
+              }
+            ],
+            "runners": {
+              "users": [
+                "bob"
+              ]
+            }
+          }
+        },
+        {
+          "name": "open",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "s",
+                "type": "control.set",
+                "config": {
+                  "values": {
+                    "ok": true
+                  }
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_s_out",
+                "from": "trigger",
+                "to": "s",
+                "port": "out"
+              }
+            ]
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "control.subflow",
+            "config": {
+              "flow": "{{ trigger.input.f }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "n",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [
+          {
+            "flow": "open",
+            "status": "completed",
+            "output": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "templated flow name: a run_flow step with the name written out is checked when saving, not when it runs",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "trigger": {
+        "input": {}
+      },
+      "otherFlows": [
+        {
+          "name": "open",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "s",
+                "type": "control.set",
+                "config": {
+                  "values": {
+                    "ok": true
+                  }
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_s_out",
+                "from": "trigger",
+                "to": "s",
+                "port": "out"
+              }
+            ]
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "control.subflow",
+            "config": {
+              "flow": "open"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "n",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [
+          {
+            "flow": "open",
+            "status": "completed",
+            "output": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "templated flow name: a custom action of kind flow with a template name cannot start a flow that names runners",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "trigger": {
+        "input": {
+          "f": "gated"
+        }
+      },
+      "otherFlows": [
+        {
+          "name": "gated",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "s",
+                "type": "control.set",
+                "config": {
+                  "values": {
+                    "ok": true
+                  }
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_s_out",
+                "from": "trigger",
+                "to": "s",
+                "port": "out"
+              }
+            ],
+            "runners": {
+              "users": [
+                "bob"
+              ]
+            }
+          }
+        },
+        {
+          "name": "open",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "s",
+                "type": "control.set",
+                "config": {
+                  "values": {
+                    "ok": true
+                  }
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_s_out",
+                "from": "trigger",
+                "to": "s",
+                "port": "out"
+              }
+            ]
+          }
+        }
+      ],
+      "actions": [
+        {
+          "name": "call",
+          "permissions": [
+            "flows:run"
+          ],
+          "inputs": [
+            {
+              "name": "f",
+              "type": "string"
+            }
+          ],
+          "run": {
+            "type": "flow",
+            "flow": "{{ input.f }}"
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "custom.call",
+            "config": {
+              "f": "{{ trigger.input.f }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "permission_denied",
+          "nodeId": "n"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "n",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "templated flow name: a custom action of kind flow with a template name starts a flow that names no runners",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "trigger": {
+        "input": {
+          "f": "open"
+        }
+      },
+      "otherFlows": [
+        {
+          "name": "gated",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "s",
+                "type": "control.set",
+                "config": {
+                  "values": {
+                    "ok": true
+                  }
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_s_out",
+                "from": "trigger",
+                "to": "s",
+                "port": "out"
+              }
+            ],
+            "runners": {
+              "users": [
+                "bob"
+              ]
+            }
+          }
+        },
+        {
+          "name": "open",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "s",
+                "type": "control.set",
+                "config": {
+                  "values": {
+                    "ok": true
+                  }
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_s_out",
+                "from": "trigger",
+                "to": "s",
+                "port": "out"
+              }
+            ]
+          }
+        }
+      ],
+      "actions": [
+        {
+          "name": "call",
+          "permissions": [
+            "flows:run"
+          ],
+          "inputs": [
+            {
+              "name": "f",
+              "type": "string"
+            }
+          ],
+          "run": {
+            "type": "flow",
+            "flow": "{{ input.f }}"
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "custom.call",
+            "config": {
+              "f": "{{ trigger.input.f }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "n",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [
+          {
+            "flow": "open",
+            "status": "completed",
+            "output": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "loops: a loop entered from outside starts over with its items, also when an earlier pass left its body by a branch (no stale cursor)",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "o",
+            "type": "control.loop",
+            "config": {
+              "items": "['x', 'y']",
+              "as": "outer"
+            }
+          },
+          {
+            "id": "i",
+            "type": "control.loop",
+            "config": {
+              "items": "[1, 2, 3]"
+            }
+          },
+          {
+            "id": "cnt",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "sum": "{{ coalesce(vars.sum, 0) * 10 + vars.item }}"
+              }
+            }
+          },
+          {
+            "id": "chk",
+            "type": "control.if",
+            "config": {
+              "condition": "vars.item == 2"
+            }
+          },
+          {
+            "id": "after",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "left": true
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ vars.sum }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_o_out",
+            "from": "trigger",
+            "to": "o",
+            "port": "out"
+          },
+          {
+            "id": "e_o_i_each",
+            "from": "o",
+            "to": "i",
+            "port": "each"
+          },
+          {
+            "id": "e_o_done_done",
+            "from": "o",
+            "to": "done",
+            "port": "done"
+          },
+          {
+            "id": "e_i_cnt_each",
+            "from": "i",
+            "to": "cnt",
+            "port": "each"
+          },
+          {
+            "id": "e_i_after_done",
+            "from": "i",
+            "to": "after",
+            "port": "done"
+          },
+          {
+            "id": "e_cnt_chk_out",
+            "from": "cnt",
+            "to": "chk",
+            "port": "out"
+          },
+          {
+            "id": "e_chk_after_true",
+            "from": "chk",
+            "to": "after",
+            "port": "true"
+          },
+          {
+            "id": "e_chk_i_false",
+            "from": "chk",
+            "to": "i",
+            "port": "false"
+          },
+          {
+            "id": "e_after_o_out",
+            "from": "after",
+            "to": "o",
+            "port": "out"
+          }
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": 1212,
+        "vars": {
+          "_loop_o": null,
+          "outer": "y",
+          "outer_index": 1,
+          "_loop_i": {
+            "items": [
+              1,
+              2,
+              3
+            ],
+            "index": 1
+          },
+          "item": 2,
+          "item_index": 1,
+          "sum": 1212,
+          "left": true
+        },
+        "steps": [
+          {
+            "nodeId": "o",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "i",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "cnt",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "chk",
+            "status": "completed",
+            "attempt": 1,
+            "port": "false"
+          },
+          {
+            "nodeId": "i",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "cnt",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "chk",
+            "status": "completed",
+            "attempt": 1,
+            "port": "true"
+          },
+          {
+            "nodeId": "after",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "o",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "i",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "cnt",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "chk",
+            "status": "completed",
+            "attempt": 1,
+            "port": "false"
+          },
+          {
+            "nodeId": "i",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "cnt",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "chk",
+            "status": "completed",
+            "attempt": 1,
+            "port": "true"
+          },
+          {
+            "nodeId": "after",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "o",
+            "status": "completed",
+            "attempt": 1,
+            "port": "done"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    }
+  ]
+}

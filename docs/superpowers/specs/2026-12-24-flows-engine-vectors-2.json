@@ -5956,7 +5956,10 @@
           "output": {
             "said": "{{ result.text }}",
             "word": "{{ input.word }}"
-          }
+          },
+          "permissions": [
+            "commands:execute"
+          ]
         }
       ],
       "definition": {
@@ -6043,7 +6046,10 @@
               "echo {{ input.word }}"
             ]
           },
-          "output": "len(result.text)"
+          "output": "len(result.text)",
+          "permissions": [
+            "commands:execute"
+          ]
         }
       ],
       "definition": {
@@ -6126,7 +6132,10 @@
               "n": "{{ input.n }}"
             }
           },
-          "output": "result.output"
+          "output": "result.output",
+          "permissions": [
+            "flows:run"
+          ]
         }
       ],
       "otherFlows": [
@@ -6268,7 +6277,10 @@
           "output": {
             "said": "{{ result.text }}",
             "word": "{{ input.word }}"
-          }
+          },
+          "permissions": [
+            "commands:execute"
+          ]
         }
       ],
       "definition": {
@@ -6480,7 +6492,10 @@
           "output": {
             "status": "{{ result.status }}",
             "customer": "{{ result.body.customer }}"
-          }
+          },
+          "permissions": [
+            "http:request"
+          ]
         }
       ],
       "http": {
@@ -6596,7 +6611,10 @@
           "output": {
             "status": "{{ result.status }}",
             "customer": "{{ result.body.customer }}"
-          }
+          },
+          "permissions": [
+            "http:request"
+          ]
         }
       ],
       "http": {
@@ -6728,7 +6746,10 @@
           "output": {
             "status": "{{ result.status }}",
             "customer": "{{ result.body.customer }}"
-          }
+          },
+          "permissions": [
+            "http:request"
+          ]
         }
       ],
       "http": {

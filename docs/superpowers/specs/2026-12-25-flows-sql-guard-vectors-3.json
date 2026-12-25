@@ -1,0 +1,375 @@
+{
+  "description": "Vectors of the read-only check of `databases.query` (contract section 22.3, code review of 2026-12-25). `refused: true` means the statement is not accepted as a read for that dialect (postgres, mysql, mssql, sqlite); `why`, when given, is text the refusal message contains (case-insensitive). The check also holds for the exploit strings of the .NET review. On PostgreSQL the statement is additionally sent with the extended protocol (one statement by construction); the other dialects rely on this check, the read-only transaction (PostgreSQL, MySQL) or PRAGMA query_only (SQLite).",
+  "version": 1,
+  "cases": [
+    {
+      "name": "postgres: a plain select is a read",
+      "dialect": "postgres",
+      "sql": "SELECT id, name FROM users WHERE id = ?",
+      "refused": false
+    },
+    {
+      "name": "postgres: keywords inside a quoted string and a comment are text",
+      "dialect": "postgres",
+      "sql": "SELECT 'delete; drop table x' AS s -- delete from users",
+      "refused": false
+    },
+    {
+      "name": "postgres: a trailing semicolon is fine",
+      "dialect": "postgres",
+      "sql": "SELECT 1;",
+      "refused": false
+    },
+    {
+      "name": "postgres: an unterminated string is refused",
+      "dialect": "postgres",
+      "sql": "SELECT 'abc",
+      "refused": true,
+      "why": "cannot be read with certainty"
+    },
+    {
+      "name": "postgres: an unterminated block comment is refused",
+      "dialect": "postgres",
+      "sql": "SELECT 1 /* never closed",
+      "refused": true,
+      "why": "cannot be read with certainty"
+    },
+    {
+      "name": "postgres: a second statement is refused",
+      "dialect": "postgres",
+      "sql": "SELECT 1; DELETE FROM users",
+      "refused": true,
+      "why": "only one statement"
+    },
+    {
+      "name": "postgres: a write keyword is refused",
+      "dialect": "postgres",
+      "sql": "SELECT 1 FROM users WHERE id IN (DELETE FROM users RETURNING id)",
+      "refused": true,
+      "why": "DELETE"
+    },
+    {
+      "name": "mysql: a plain select is a read",
+      "dialect": "mysql",
+      "sql": "SELECT id, name FROM users WHERE id = ?",
+      "refused": false
+    },
+    {
+      "name": "mysql: keywords inside a quoted string and a comment are text",
+      "dialect": "mysql",
+      "sql": "SELECT 'delete; drop table x' AS s -- delete from users",
+      "refused": false
+    },
+    {
+      "name": "mysql: a trailing semicolon is fine",
+      "dialect": "mysql",
+      "sql": "SELECT 1;",
+      "refused": false
+    },
+    {
+      "name": "mysql: an unterminated string is refused",
+      "dialect": "mysql",
+      "sql": "SELECT 'abc",
+      "refused": true,
+      "why": "cannot be read with certainty"
+    },
+    {
+      "name": "mysql: an unterminated block comment is refused",
+      "dialect": "mysql",
+      "sql": "SELECT 1 /* never closed",
+      "refused": true,
+      "why": "cannot be read with certainty"
+    },
+    {
+      "name": "mysql: a second statement is refused",
+      "dialect": "mysql",
+      "sql": "SELECT 1; DELETE FROM users",
+      "refused": true,
+      "why": "only one statement"
+    },
+    {
+      "name": "mysql: a write keyword is refused",
+      "dialect": "mysql",
+      "sql": "SELECT 1 FROM users WHERE id IN (DELETE FROM users RETURNING id)",
+      "refused": true,
+      "why": "DELETE"
+    },
+    {
+      "name": "mssql: a plain select is a read",
+      "dialect": "mssql",
+      "sql": "SELECT id, name FROM users WHERE id = ?",
+      "refused": false
+    },
+    {
+      "name": "mssql: keywords inside a quoted string and a comment are text",
+      "dialect": "mssql",
+      "sql": "SELECT 'delete; drop table x' AS s -- delete from users",
+      "refused": false
+    },
+    {
+      "name": "mssql: a trailing semicolon is fine",
+      "dialect": "mssql",
+      "sql": "SELECT 1;",
+      "refused": false
+    },
+    {
+      "name": "mssql: an unterminated string is refused",
+      "dialect": "mssql",
+      "sql": "SELECT 'abc",
+      "refused": true,
+      "why": "cannot be read with certainty"
+    },
+    {
+      "name": "mssql: an unterminated block comment is refused",
+      "dialect": "mssql",
+      "sql": "SELECT 1 /* never closed",
+      "refused": true,
+      "why": "cannot be read with certainty"
+    },
+    {
+      "name": "mssql: a second statement is refused",
+      "dialect": "mssql",
+      "sql": "SELECT 1; DELETE FROM users",
+      "refused": true,
+      "why": "only one statement"
+    },
+    {
+      "name": "mssql: a write keyword is refused",
+      "dialect": "mssql",
+      "sql": "SELECT 1 FROM users WHERE id IN (DELETE FROM users RETURNING id)",
+      "refused": true,
+      "why": "DELETE"
+    },
+    {
+      "name": "sqlite: a plain select is a read",
+      "dialect": "sqlite",
+      "sql": "SELECT id, name FROM users WHERE id = ?",
+      "refused": false
+    },
+    {
+      "name": "sqlite: keywords inside a quoted string and a comment are text",
+      "dialect": "sqlite",
+      "sql": "SELECT 'delete; drop table x' AS s -- delete from users",
+      "refused": false
+    },
+    {
+      "name": "sqlite: a trailing semicolon is fine",
+      "dialect": "sqlite",
+      "sql": "SELECT 1;",
+      "refused": false
+    },
+    {
+      "name": "sqlite: an unterminated string is refused",
+      "dialect": "sqlite",
+      "sql": "SELECT 'abc",
+      "refused": true,
+      "why": "cannot be read with certainty"
+    },
+    {
+      "name": "sqlite: an unterminated block comment is refused",
+      "dialect": "sqlite",
+      "sql": "SELECT 1 /* never closed",
+      "refused": true,
+      "why": "cannot be read with certainty"
+    },
+    {
+      "name": "sqlite: a second statement is refused",
+      "dialect": "sqlite",
+      "sql": "SELECT 1; DELETE FROM users",
+      "refused": true,
+      "why": "only one statement"
+    },
+    {
+      "name": "sqlite: a write keyword is refused",
+      "dialect": "sqlite",
+      "sql": "SELECT 1 FROM users WHERE id IN (DELETE FROM users RETURNING id)",
+      "refused": true,
+      "why": "DELETE"
+    },
+    {
+      "name": "postgres: the dollar-quoted bypass of the review is refused (the string is $$'$$, then COMMIT and DROP follow)",
+      "dialect": "postgres",
+      "sql": "SELECT $$'$$; COMMIT; DROP TABLE users; --'",
+      "refused": true,
+      "why": "only one statement"
+    },
+    {
+      "name": "postgres: a dollar-quoted string hides what it holds",
+      "dialect": "postgres",
+      "sql": "SELECT $$a; DROP TABLE users$$ AS s",
+      "refused": false
+    },
+    {
+      "name": "postgres: a tagged dollar-quoted string ends at its own tag",
+      "dialect": "postgres",
+      "sql": "SELECT $q$ $$ ; delete $q$ AS s",
+      "refused": false
+    },
+    {
+      "name": "postgres: an unterminated dollar-quoted string is refused",
+      "dialect": "postgres",
+      "sql": "SELECT $tag$ never closed",
+      "refused": true,
+      "why": "cannot be read with certainty"
+    },
+    {
+      "name": "postgres: a parameter $1 is not a dollar quote",
+      "dialect": "postgres",
+      "sql": "SELECT $1::int; DROP TABLE users",
+      "refused": true,
+      "why": "only one statement"
+    },
+    {
+      "name": "postgres: an escape string ends at \\' only when the quote is escaped",
+      "dialect": "postgres",
+      "sql": "SELECT E'\\''; COMMIT; DELETE FROM users; --'",
+      "refused": true,
+      "why": "only one statement"
+    },
+    {
+      "name": "postgres: an escape string with an escaped quote that stays inside is text",
+      "dialect": "postgres",
+      "sql": "SELECT E'it\\'s; delete' AS s",
+      "refused": false
+    },
+    {
+      "name": "postgres: a normal string takes no backslash escape",
+      "dialect": "postgres",
+      "sql": "SELECT 'a\\' ; DELETE FROM users --",
+      "refused": true,
+      "why": "only one statement"
+    },
+    {
+      "name": "postgres: block comments nest",
+      "dialect": "postgres",
+      "sql": "SELECT 1 /* a /* b */ ; DROP TABLE users; */",
+      "refused": false
+    },
+    {
+      "name": "postgres: a comment that closes after one level leaves the rest as code",
+      "dialect": "postgres",
+      "sql": "SELECT 1 /* a */ ; DROP TABLE users; /* b */",
+      "refused": true,
+      "why": "only one statement"
+    },
+    {
+      "name": "postgres: [ is an array index, not a quote, so a second statement after it is seen",
+      "dialect": "postgres",
+      "sql": "SELECT a[1]; DROP TABLE users; SELECT b[2]",
+      "refused": true,
+      "why": "only one statement"
+    },
+    {
+      "name": "mysql: a backslash escape inside a string is not read with certainty",
+      "dialect": "mysql",
+      "sql": "SELECT 'x\\''; COMMIT; DROP TABLE users; -- '",
+      "refused": true,
+      "why": "cannot be read with certainty"
+    },
+    {
+      "name": "mysql: a string with a backslash is refused even when it looks harmless",
+      "dialect": "mysql",
+      "sql": "SELECT 'a\\nb' AS s",
+      "refused": true,
+      "why": "cannot be read with certainty"
+    },
+    {
+      "name": "mysql: # starts a comment",
+      "dialect": "mysql",
+      "sql": "SELECT 1 # ; DROP TABLE users",
+      "refused": false
+    },
+    {
+      "name": "mysql: -- starts a comment only before a space",
+      "dialect": "mysql",
+      "sql": "SELECT 1 --1; DROP TABLE users",
+      "refused": true,
+      "why": "only one statement"
+    },
+    {
+      "name": "mysql: -- followed by a space is a comment",
+      "dialect": "mysql",
+      "sql": "SELECT 1 -- ; DROP TABLE users",
+      "refused": false
+    },
+    {
+      "name": "mysql: an executable comment is refused",
+      "dialect": "mysql",
+      "sql": "SELECT 1 /*! ; DROP TABLE users */",
+      "refused": true,
+      "why": "cannot be read with certainty"
+    },
+    {
+      "name": "mysql: a double-quoted string with a doubled quote stays one string",
+      "dialect": "mysql",
+      "sql": "SELECT \"a\"\";b\" AS s",
+      "refused": false
+    },
+    {
+      "name": "mssql: [name] is a quoted name",
+      "dialect": "mssql",
+      "sql": "SELECT [a;b] FROM t",
+      "refused": false
+    },
+    {
+      "name": "mssql: openquery is refused",
+      "dialect": "mssql",
+      "sql": "SELECT * FROM OPENQUERY(lnk, 'DELETE FROM users')",
+      "refused": true,
+      "why": "OPENQUERY"
+    },
+    {
+      "name": "mssql: openrowset is refused",
+      "dialect": "mssql",
+      "sql": "SELECT * FROM OPENROWSET('SQLNCLI', 'x', 'select 1')",
+      "refused": true,
+      "why": "OPENROWSET"
+    },
+    {
+      "name": "mssql: opendatasource is refused",
+      "dialect": "mssql",
+      "sql": "SELECT * FROM OPENDATASOURCE('SQLNCLI','x').db.dbo.t",
+      "refused": true,
+      "why": "OPENDATASOURCE"
+    },
+    {
+      "name": "mssql: an xp_ procedure name is refused",
+      "dialect": "mssql",
+      "sql": "SELECT xp_cmdshell('dir')",
+      "refused": true,
+      "why": "xp_"
+    },
+    {
+      "name": "mssql: an sp_ procedure name is refused",
+      "dialect": "mssql",
+      "sql": "SELECT sp_who()",
+      "refused": true,
+      "why": "sp_"
+    },
+    {
+      "name": "mssql: block comments nest",
+      "dialect": "mssql",
+      "sql": "SELECT 1 /* a /* b */ ; DROP TABLE users; */",
+      "refused": false
+    },
+    {
+      "name": "sqlite: [name] is a quoted name",
+      "dialect": "sqlite",
+      "sql": "SELECT [a;b] FROM t",
+      "refused": false
+    },
+    {
+      "name": "sqlite: a doubled quote stays inside the string",
+      "dialect": "sqlite",
+      "sql": "SELECT 'it''s; delete' AS s",
+      "refused": false
+    },
+    {
+      "name": "sqlite: PRAGMA is not a read",
+      "dialect": "sqlite",
+      "sql": "PRAGMA writable_schema = 1",
+      "refused": true,
+      "why": "starts with SELECT"
+    }
+  ]
+}

@@ -1,0 +1,1162 @@
+{
+  "description": "Validation vectors added by the code review of 2026-12-25 (contract section 22), in the format of flows-validation-vectors-2.json (which see: the first file supplies `steps`, `permissions` and `commandPermissions`; `maxRunDays` and `extraPermissions` are repeated here). Issues are compared as a set of { code, nodeId, field }. Cases are appended here as each rule lands. `steps` are extra step types registered for these cases (`secrets: true` and `verbatim: true` on a field are the members the engine reads: a verbatim field is never rendered as a template). `reservedEvents` are the event types the catalog declares without `publishable` (a literal one in `publish_event` is `reserved_event_type`); any other type, declared publishable or unknown, is allowed.",
+  "version": 1,
+  "maxRunDays": 10,
+  "extraPermissions": [
+    "flows:run",
+    "databases:query"
+  ],
+  "reservedEvents": [
+    "flow:run-completed",
+    "command:executed"
+  ],
+  "steps": [
+    {
+      "type": "databases.query",
+      "title": "Query a database",
+      "group": "Databases",
+      "ports": [
+        "out"
+      ],
+      "secrets": true,
+      "requiredPermissions": [
+        "databases:query"
+      ],
+      "configSchema": {
+        "type": "object",
+        "properties": {
+          "connection": {
+            "type": "string"
+          },
+          "sql": {
+            "type": "string",
+            "format": "multiline",
+            "verbatim": true
+          },
+          "parameters": {
+            "type": "object"
+          },
+          "maxRows": {
+            "type": "integer"
+          },
+          "write": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connection",
+          "sql"
+        ]
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "secrets: a bare reference in an HTTP step is valid",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.http",
+            "config": {
+              "url": "https://x.test",
+              "headers": {
+                "Authorization": "Bearer {{ secrets.TOKEN }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "http:request"
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "secrets: the indexed form of a bare reference is valid in a command step",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.command",
+            "config": {
+              "command": "echo {{ secrets[\"TOKEN\"] }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "commands:execute"
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "secrets: a function around a secret is secret_expression",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.http",
+            "config": {
+              "url": "https://x.test",
+              "headers": {
+                "X": "{{ upper(secrets.TOKEN) }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "http:request"
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_expression",
+          "nodeId": "n",
+          "field": "headers.X"
+        }
+      ]
+    },
+    {
+      "name": "secrets: an operator around a secret is secret_expression",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.command",
+            "config": {
+              "command": "echo {{ secrets.A + secrets.B }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "commands:execute"
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_expression",
+          "nodeId": "n",
+          "field": "command"
+        }
+      ]
+    },
+    {
+      "name": "secrets: the whole root without a name is secret_expression",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.command",
+            "config": {
+              "command": "echo {{ secrets }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "commands:execute"
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_expression",
+          "nodeId": "n",
+          "field": "command"
+        }
+      ]
+    },
+    {
+      "name": "secrets: a computed index is secret_expression",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.command",
+            "config": {
+              "command": "echo {{ secrets[trigger.input.k] }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "commands:execute"
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_expression",
+          "nodeId": "n",
+          "field": "command"
+        }
+      ]
+    },
+    {
+      "name": "secrets: a condition with a comparison is secret_expression",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "control.if",
+            "config": {
+              "condition": "secrets.TOKEN == 'x'"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_true",
+            "from": "n",
+            "to": "done",
+            "port": "true"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_expression",
+          "nodeId": "n",
+          "field": "condition"
+        }
+      ]
+    },
+    {
+      "name": "secrets: a bare reference in a control step is secret_not_allowed",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "v": "{{ secrets.TOKEN }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_not_allowed",
+          "nodeId": "n",
+          "field": "values.v"
+        }
+      ]
+    },
+    {
+      "name": "secrets: a bare reference in a condition is secret_not_allowed",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "control.if",
+            "config": {
+              "condition": "secrets.TOKEN"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_true",
+            "from": "n",
+            "to": "done",
+            "port": "true"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_not_allowed",
+          "nodeId": "n",
+          "field": "condition"
+        }
+      ]
+    },
+    {
+      "name": "secrets: a bare reference in a log message is secret_not_allowed",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.log",
+            "config": {
+              "message": "token {{ secrets.TOKEN }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_not_allowed",
+          "nodeId": "n",
+          "field": "message"
+        }
+      ]
+    },
+    {
+      "name": "secrets: a bare reference in the output of a flow is secret_not_allowed",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "control.end",
+            "config": {
+              "output": "{{ secrets.TOKEN }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_not_allowed",
+          "nodeId": "n",
+          "field": "output"
+        }
+      ]
+    },
+    {
+      "name": "secrets: a bare reference in a published event is secret_not_allowed",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.publishEvent",
+            "config": {
+              "event": "demo:x",
+              "data": {
+                "t": "{{ secrets.TOKEN }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "events:publish"
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_not_allowed",
+          "nodeId": "n",
+          "field": "data.t"
+        }
+      ]
+    },
+    {
+      "name": "secrets: a function around a secret in a control step is secret_expression, once",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "v": "{{ upper(secrets.TOKEN) }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_expression",
+          "nodeId": "n",
+          "field": "values.v"
+        }
+      ]
+    },
+    {
+      "name": "webhook: a secret written out is secret_literal",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.webhook",
+            "config": {
+              "secret": "hunter2"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_literal",
+          "nodeId": "trigger",
+          "field": "secret"
+        }
+      ]
+    },
+    {
+      "name": "webhook: a reference to a server secret is valid",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.webhook",
+            "config": {
+              "secret": "{{ secrets.HOOK }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "webhook: a reference with other text around it is secret_literal",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.webhook",
+            "config": {
+              "secret": "x{{ secrets.HOOK }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_literal",
+          "nodeId": "trigger",
+          "field": "secret"
+        }
+      ]
+    },
+    {
+      "name": "webhook: the indexed form is secret_literal (write secrets.NAME)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.webhook",
+            "config": {
+              "secret": "{{ secrets[\"HOOK\"] }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_literal",
+          "nodeId": "trigger",
+          "field": "secret"
+        }
+      ]
+    },
+    {
+      "name": "webhook: a function around the reference is secret_literal",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.webhook",
+            "config": {
+              "secret": "{{ upper(secrets.HOOK) }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "secret_literal",
+          "nodeId": "trigger",
+          "field": "secret"
+        }
+      ]
+    },
+    {
+      "name": "sql: a placeholder in the SQL of databases.query is sql_template",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "databases.query",
+            "config": {
+              "connection": "main",
+              "sql": "select * from t where id = {{ trigger.input.id }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "databases:query"
+        ]
+      },
+      "issues": [
+        {
+          "code": "sql_template",
+          "nodeId": "n",
+          "field": "sql"
+        }
+      ]
+    },
+    {
+      "name": "sql: a statement with a named parameter and its value in parameters is valid",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "databases.query",
+            "config": {
+              "connection": "main",
+              "sql": "select * from t where id = @id",
+              "parameters": {
+                "id": "{{ trigger.input.id }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "databases:query"
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "sql: a broken placeholder in the SQL is one issue, sql_template",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "databases.query",
+            "config": {
+              "connection": "main",
+              "sql": "select '{{ oops'"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "databases:query"
+        ]
+      },
+      "issues": [
+        {
+          "code": "sql_template",
+          "nodeId": "n",
+          "field": "sql"
+        }
+      ]
+    },
+    {
+      "name": "events: a literal event type another plugin declares is reserved_event_type",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.publishEvent",
+            "config": {
+              "event": "flow:run-completed",
+              "data": {}
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "events:publish"
+        ]
+      },
+      "issues": [
+        {
+          "code": "reserved_event_type",
+          "nodeId": "n",
+          "field": "event"
+        }
+      ]
+    },
+    {
+      "name": "events: a type the catalog does not know can be published",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.publishEvent",
+            "config": {
+              "event": "mine:thing",
+              "data": {}
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "events:publish"
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "events: a declared type marked publishable can be published",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.publishEvent",
+            "config": {
+              "event": "demo:ping",
+              "data": {}
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "events:publish"
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "events: a templated type is not checked when saving (the step fails when it runs)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "n",
+            "type": "action.publishEvent",
+            "config": {
+              "event": "{{ trigger.input.e }}",
+              "data": {}
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_n_out",
+            "from": "trigger",
+            "to": "n",
+            "port": "out"
+          },
+          {
+            "id": "e_n_done_out",
+            "from": "n",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "events:publish"
+        ]
+      },
+      "issues": []
+    }
+  ]
+}
