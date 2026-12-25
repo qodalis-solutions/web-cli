@@ -1141,3 +1141,111 @@ Numbers are this copy's. With several copies the answer says so (`instanceId`, `
 - The Delivery tab's rows and the Map's nodes open these pages. Every list on them is paged in the URL.
 - On a server without the stats routes (404) or with `enabled: false` the Overview shows the tiles the transport
   route can fill and says that numbers are off; the pages per type and subscriber show everything but numbers.
+
+## 28. Groups are the queues: delay, rate, pause, purge (2026-12-26)
+
+Decision: the server gets no separate queue feature. Jobs, flows and handlers in a consumer group already are three
+ways to run work in the background, and a group on a durable transport is a queue: one copy takes each event,
+failures are retried, dead letters can be replayed, the backlog survives a restart. What a queue has and a group
+lacks is added to groups, and the Console shows a group as what it is.
+
+```
+ publish(type, data, { delaySeconds })
+        │
+        ▼
+ ┌─────────────┐  one copy per event,     ┌───────────────────────────┐
+ │  transport  │  per group               │ group  mail.deliveries    │
+ │ memory / db │ ───────────────────────▶ │  pending ▸ in flight ▸ ✔  │──▶ handler
+ │ / RabbitMQ  │                          │     ▲         │ failed    │
+ └─────────────┘                          │     └─ retry ─┘ (5 s, 30 s, 3 min, 18 min)
+                                          │               ▼ after maxAttempts
+                                          │           dead letters ── replay / discard
+                                          └───────────────────────────┘
+```
+
+### 28.1 What is added
+
+- **Delayed delivery.** `publish(type, data, audience, { delaySeconds })` (1 second to 7 days; also `notBefore`, an
+  ISO time, at most 7 days ahead; both is 400 `invalid_event`): the event is stored now, gets its id and time now,
+  and is delivered to groups, broadcast subscribers, sockets and the history when the delay has passed. Until
+  then it is a **scheduled** event: counted per type, listed by `GET /events/scheduled?type=&page=&size=`
+  (`events:admin`), and cancellable with `DELETE /events/scheduled/<id>` (204; 404 when it already went out).
+  - memory transport: a timer; scheduled events are lost on a restart, like its backlog, at most 10,000 of them
+    (the next is refused, 429 `too_many_scheduled`).
+  - database transport: the row carries `visible_at`; any copy delivers it when due (the poll, on its own timer).
+  - RabbitMQ transport: a wait queue per deployment (`qcli.events.<id>.delayed`) with a per-message TTL that
+    dead-letters into the deployment's exchange; no broker plugin is needed. Because one wait queue delivers in
+    order, a delay is rounded up to one of the steps 1 s, 5 s, 30 s, 1 min, 5 min, 30 min, 1 h, 6 h, 24 h and the
+    rest is waited in the next smaller step (an event re-enters a wait queue until its time has come), so delivery
+    is never early and at most one second late per hop. Listing and cancelling scheduled events is not possible on
+    this transport: the routes answer 409 `not_supported_by_transport`, and the Console says so.
+  - The `publish_event` flow step, `events publish --delay <seconds>` and `POST /events/publish`
+    (`delaySeconds`, `notBefore`) take it. The outbox keeps the delay.
+- **A rate limit per group.** `subscribe(pattern, handler, { group, ratePerSecond })` (0.1 to 1,000; unset: no
+  limit), beside the existing `parallel`: a copy starts at most that many deliveries of the group per second
+  (token bucket, burst of one second). It is per copy; with several copies the group's rate is the sum, and the
+  docs say so. A person can lower or lift it while the server runs (28.2).
+- **Pause and resume.** A paused group takes no new deliveries; what is in flight finishes; its backlog grows and
+  nothing is lost. The state is the transport's, so every copy obeys within 5 seconds (memory: this copy;
+  database: a row in the groups table; RabbitMQ: announced with the internal event `events:group-changed` and
+  kept in the config store, re-read at start). A paused group is paused after a restart too.
+- **Purge.** Drops a group's pending events (not the in-flight ones, not its dead letters, not the events
+  themselves: other groups still get them). Answers how many were dropped. Dead letters keep their own two actions
+  (replay, discard), now also "replay all" and "discard all" for one group.
+
+### 28.2 API and command (`events:admin`; every change is audited with who, group and count)
+
+- `GET /events/groups?q=&page=&size=`: the groups as queues: `{ group, pattern, source, title?, system?, state:
+  running | paused, parallel, ratePerSecond?, maxAttempts, pending, inFlight, dead, scheduled?, consumers }`
+  (`consumers`: copies that subscribe to it now, when the transport knows).
+- `POST /events/groups/<group>/pause`, `/resume`; `PUT /events/groups/<group>/limits` `{ ratePerSecond?: number |
+  null, parallel?: number }` (kept in the config store, wins over the code's values until reset with `null`);
+  `POST /events/groups/<group>/purge` → `{ purged }`; `POST /events/groups/<group>/dead-letters/replay-all`,
+  `/discard-all` → `{ count }`.
+- A system group (26.1) can be paused and purged only with the `force=1` query parameter, and the Console asks
+  twice, naming what stops working (for `flows.triggers`: "no flow is started by an event while this is paused").
+- `events groups`, `events group pause|resume|purge <group>`, `events scheduled`, `events cancel <id>`.
+
+### 28.3 Console
+
+The Delivery tab is renamed **Queues** (`/events?tab=queues`; the old `tab=delivery` still opens it): the groups
+with state, depth (pending, in flight, dead), rates from 27 and their limits; a group's page is the subscriber page
+of 27.3 plus: Pause / Resume, Purge, the rate and parallel limits with Save disabled while invalid, Replay all and
+Discard all, the scheduled events of its types with Cancel. Every destructive action names the group and the
+count it will touch and needs a typed confirmation for a system group.
+
+## 29. Roles: a copy that only works (2026-12-26)
+
+Heavy background work slows the copy that also answers requests. Instead of a queue product, a copy can be told
+what it is for:
+
+```
+            browsers, API clients
+                    │
+        ┌───────────▼───────────┐          ┌────────────────────────┐
+        │  role: web            │          │  role: worker          │
+        │  HTTP API, Console,   │ events   │  jobs scheduler,       │
+        │  sockets, commands    │ ───────▶ │  flows engine, group   │
+        │  (publishes, never    │ transport│  handlers, outbox,     │
+        │   runs group work)    │ ◀─────── │  samplers              │
+        └───────────┬───────────┘          └───────────┬────────────┘
+                    └──────── shared stores ───────────┘
+              (database, durable event transport, cache)
+```
+
+- `role: all | web | worker` (environment `QCLI_ROLE`; default `all`, today's behaviour).
+- **web**: serves everything a browser or client uses and publishes events. It does not run: the jobs scheduler
+  and job executions, the flows engine (triggers, runs, waits, timers), handlers of consumer groups, the outbox
+  relay, plugins' background samplers that declare themselves background work. Broadcast subscribers still run
+  (cache invalidation, socket fan-out): they are this copy's own state. "Run now" of a job or a flow from the API
+  queues the run for a worker and answers as today (the run is `queued` until one takes it).
+- **worker**: runs all of that and serves only `GET /api/v1/qcli/status/live` and `/status/ready` (and nothing
+  else: every other route and socket is 404), so an orchestrator can probe it. It needs no port open to people.
+- **Refused combinations.** `web` or `worker` with the memory event transport, an in-memory jobs or flows store, or
+  SQLite files that are not shared fails at start with a message that names what to configure: a split server
+  only works on shared stores. A deployment with `web` copies and no live `worker` is reported: the health
+  page and `GET /status/services` show "No worker is running" (copies announce their role with their
+  heartbeat on the transport; absent for 60 seconds counts as none), and the Overview's "Needs attention" lists it.
+- Plugins learn the role from the host (`host.role`, `host.runsBackgroundWork`) and must not start background
+  work when it is false; the plugin guide says so, and the official plugins follow it.
+- The System page's Server tab shows this copy's role and the copies seen with their roles.
