@@ -937,3 +937,26 @@ tabs, the open tab in the URL (`/system/<tab>`). `/cache` redirects to `/system/
 A tab is shown only to a user who may read it; the menu item is shown when at least one tab is. Each tab sits in
 its own error boundary. All text in the 11 languages. No new server routes: the tabs use the status, capabilities,
 health, events transport and cache routes that exist; a field a server does not send is left out, not shown empty.
+
+### 24.1 Every cache the server holds can be seen, with the same actions
+
+The default cache is this process's memory, and it is shown and managed exactly like Redis. The Cache tab has a
+**store switch** listing what the server holds, from `GET /cache/stats` (new field `stores`):
+
+- `main`: the mounted store (memory by default; Redis when the plugin is mounted). Always present, the default.
+- `memory`: only in two-level mode: this copy's memory level in front of Redis.
+- `local`: the process-local cache of 20.1.
+
+Each has `{ id, kind: memory|redis|distributed, shared, lists, entries, bytes, maxEntries, maxBytes, hits, misses,
+evictions }`. Every cache route (`/cache/stats`, `/cache/keys`, `/cache/entry`, `/cache/clear`) and the `cache`
+command take `store` (`main` by default; an unknown one is 400 `unknown_store`), and do the same for each: stats per
+namespace, keys with filter and paging, an entry's value, delete an entry, clear by namespace, tag, prefix or
+everything. A store that cannot list keys (`lists: false`, the `IDistributedCache` store) says so and offers stats
+and clear only.
+
+This replaces the rule of 20.1 that the local cache is never listed: its keys, sizes and ages are listed and its
+entries can be deleted and cleared, and what stays is that **a private entry's value is never shown** in any store:
+every entry of the server's `users` namespace (principals), and per-token answers (22). The API answers
+`{ private: true, size }` for them. The ` (local)` suffix on namespace names is gone: the store says where an entry
+is. Clearing a memory or local store acts on this copy only, and the Console says so when the server has several
+copies; clearing `main` in two-level mode clears Redis and tells every copy to drop its memory level.
