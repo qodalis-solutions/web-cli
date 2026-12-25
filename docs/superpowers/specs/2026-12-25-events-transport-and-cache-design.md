@@ -792,3 +792,74 @@ variant bound and the `query` list; a flood of keys in one namespace does not ev
 hit carries the handler's headers; a large streamed answer; stacked guards on a public API route; the factory
 timeout; tag set pruning and batched tag deletes (10,000 members); a failed Redis delete (reads miss, retried,
 announced); no announcement for new keys; `cache:invalidated` absent from history and sockets.
+
+## 21. Rules added by the review of the events implementation (2026-12-25)
+
+An independent review of the first implementation (report `review2-events.md`, 16 findings) is the reason for each
+rule. Where a rule changes an earlier section, this section wins. Binds the three servers.
+
+### 21.1 Who receives
+
+- **The recipient's identity is captured when they subscribe, never read from the ambient context at delivery.**
+  A handler runs in the publisher's context (or the transport's): `events tail`, and anything else that filters for a
+  person, keeps that person's principal from the moment the command or socket started and checks against it.
+- **The declared audience is applied by the copy that delivers,** from its own catalog. Only the publisher's narrowing
+  travels with an event between copies. So changing or deleting a type takes effect on every copy.
+- **Custom types reach every copy:** a change publishes the broadcast event `events:types-changed` (internal,
+  `triggers: false`, `history: false`) and each copy reloads; every copy also reloads once a minute.
+- An empty `userId` or an empty `userIds` list narrows to nobody.
+- `GET /events/types` hides `schema` and `sample` by audience as the catalog does. `events list --json` never prints
+  an audience. History keeps no local event and no type with `history: false`.
+- **A socket whose principal cannot be resolved any more is closed at once** (4401): user disabled or deleted, token
+  revoked, session ended. The socket manager subscribes to the users plugin's events (a broadcast), so this happens
+  on every copy when the event arrives, not at the next sweep. Revalidations of one socket run one at a time; the
+  newest answer wins.
+
+### 21.2 Hosts and origins
+
+- "The server's own origin" is not whatever the `Host` header says (DNS rebinding makes any page same-origin).
+  A request or upgrade is from the server's own origin when its `Origin` equals the origin of the configured public
+  URL or one of `allowedOrigins`, or when the host is a loopback name (`localhost`, `*.localhost`) or an IP literal.
+- **Allowed hosts.** Option `allowedHosts` / `QCLI_ALLOWED_HOSTS`. On a server **without sign-in**, every HTTP request
+  and upgrade whose `Host` is a domain name must be in it (or be the public URL's host): otherwise 403
+  `host_not_allowed`. Loopback names and IP literals are always allowed. A protected server is not affected (a
+  rebinding page has no session). At start an unprotected server logs once how it may be reached.
+
+### 21.3 Publishing
+
+- **Limits, checked by the bus before a transport sees the event:** `type` at most 200 characters, `id` at most 64,
+  `source` at most 100, `data` at most 256 KB as JSON. An event beyond them is refused (logged; the route and the
+  command answer 400 `invalid_event`). A `timestamp` inside `data` is honoured only when it is an ISO 8601 time and
+  the publisher is server code; for `events publish`, the HTTP route, a `publish_event` step and custom types the
+  time is always the server's.
+- **One bad event never costs the others their delivery:** when a batch of publishes fails, the transport writes its
+  events one by one and refuses only those that fail.
+- **A plugin's `publishDurable` and the relay stamp the plugin's source** exactly as `publish` does; only the host's
+  own reference may name a source. The raw `broadcastMessage` of a plugin publishes as that plugin.
+
+### 21.4 Groups
+
+- **A group handler returns when its work is done.** The flows trigger handler returns after its runs are stored, the
+  jobs `on_event` handler after the job was handed to the scheduler; a failure throws and the event is delivered
+  again. Flow runs are idempotent by their dedup key. A job may start twice after a crash between its start and the
+  acknowledgement; the docs say so.
+- **Memory transport:** honours `parallel`; keeps at most 1,000 dead letters per group; when a group has no
+  subscriber in this process its pending events wait (at most 10,000, oldest dropped) without timers.
+- **Database transport:** a copy whose instance group was removed by another copy notices (its heartbeat updates no
+  row) and registers again at once; while it is not registered the health entry `events` is failing.
+- **RabbitMQ transport:** a channel that closes alone is opened again with its consumers; a message is decoded
+  strictly as section 6 says; a broadcast message older than 5 minutes (its signed `time`) is dropped; `stop` waits
+  up to 10 seconds.
+- Flows: a failed read of a flow's permissions is not remembered; a `wait_for_event` row is deleted by whichever
+  process ends or resumes the run (by run id, in the run's end work), and `type` of a wait is one event type, not a
+  pattern (validation issue `invalid_field`).
+
+### 21.5 Tests each server adds
+
+`events tail` by a user who lacks a type's permission while an administrator's request and a job publish it; a type
+narrowed on one copy is narrowed on the other; a socket closed when its user is disabled, on the copy that did it and
+on another; a domain `Host` on an unprotected server (HTTP and upgrade) refused, loopback and IP allowed; an oversize
+type and a bad timestamp refused without losing the other events of the batch; a trigger whose store fails is
+delivered again and starts the run once; the memory transport's `parallel` and dead letter cap; an instance group
+deleted under a live copy; a RabbitMQ channel closed and restored, an old broadcast dropped; a wait row gone after
+its run ended on another process.
