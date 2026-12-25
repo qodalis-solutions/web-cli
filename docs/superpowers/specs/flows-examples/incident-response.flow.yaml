@@ -4,7 +4,7 @@
 name: incident-response
 title: Respond to a failed job
 description: Starts on job:failed, waits for a recovery, asks people, retries a job with an error branch and escalates through a subflow.
-permissions: [jobs:manage, flows:run, events:publish]
+permissions: [jobs:manage, jobs:read, flows:run, events:publish]
 trigger:
   type: event
   event: job:failed

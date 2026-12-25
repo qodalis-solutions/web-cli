@@ -3,6 +3,8 @@
 name: failed-job-alert
 title: Tell me when a job fails
 description: An event trigger with a filter, a condition and a notification that links to the job.
+permissions:
+  - jobs:read   # job:failed carries data only jobs:read may read
 trigger:
   type: event
   event: job:failed
