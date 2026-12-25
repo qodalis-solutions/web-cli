@@ -1,0 +1,523 @@
+# Event transport and cache: design contract
+
+Date: 2026-12-25. Issues: events are part 1 of cli-server-node#103, cli-server-python#108, cli-server-dotnet#128
+(releases R3 and R4 of `2026-12-24-flows-and-events-design.md`); the cache is cli-server-node#104,
+cli-server-python#109, cli-server-dotnet#129.
+
+This contract binds the three servers (Node is the reference; Python and .NET port it) and the Console. Names are
+given for Node; Python uses the same names in snake_case and .NET in PascalCase with `Async` suffixes unless a
+section says otherwise. JSON on the wire is identical on the three servers. Shared vectors
+(`2026-12-25-events-cache-vectors.json`, written with the Node implementation) are the judge.
+
+## 1. Intent
+
+Today the event bus is in-process: an event reaches only the subscribers of the server copy that published it, and
+nothing survives a restart. Each plugin that caches rolls its own cache, per process, with no shared invalidation.
+
+After this work:
+
+- The bus keeps its API and gains a **transport** underneath. The default transport is in memory and behaves as
+  today. A database transport and a RabbitMQ transport are plugins: with one of them an event reaches every server
+  copy, a subscriber that must act once acts once, and a failed delivery is retried and then kept as a dead letter
+  that a person can replay.
+- The core has **one cache** every plugin uses: in memory by default, Redis or two-level through a plugin, with tags,
+  protection against stampedes, HTTP caching helpers, a response cache for public GETs, and a Console page.
+
+Out of scope: other transports (Redis Streams, NATS, Kafka, cloud queues), a database cache backend, ordered
+delivery, a distributed lock for the jobs scheduler (cron jobs still fire on every copy; a separate issue).
+
+## 2. Packaging
+
+| Piece | Node | Python | .NET |
+|---|---|---|---|
+| Transport and cache contracts | `@qodalis/cli-server-abstractions` (`events`, `cache`) | `qodalis-cli-server-abstractions` | `Qodalis.Cli.Abstractions` (`Events`, `Cache`) |
+| Memory transport, bus, cache, HTTP helpers, API, commands | core | core | `Qodalis.Cli` |
+| Database transport, plugin id `events-database` | `@qodalis/cli-server-plugin-events-database` (needs the `databases` plugin) | `qodalis-cli-server-plugin-events-database` | plugin id `events-efcore`, `Qodalis.Cli.Plugin.Events.EfCore` (the `*-efcore` pattern of `flows-efcore`) |
+| RabbitMQ transport, plugin id `events-rabbitmq` | `@qodalis/cli-server-plugin-events-rabbitmq` (`amqplib`) | `qodalis-cli-server-plugin-events-rabbitmq` (`aio-pika`) | `Qodalis.Cli.Plugin.Events.RabbitMq` (`RabbitMQ.Client` 7) |
+| Redis cache, plugin id `cache-redis` | `@qodalis/cli-server-plugin-cache-redis` (`ioredis`) | `qodalis-cli-server-plugin-cache-redis` (`redis.asyncio`) | `Qodalis.Cli.Plugin.Cache.Redis` (`StackExchange.Redis`) |
+
+All packages carry the servers' shared version. The Console changes are in the core app (`src/pages/events`,
+`src/pages/cache`), not in a module.
+
+## 3. Instance id
+
+Each server process has an `instanceId`: the option `instanceId`, else `QCLI_INSTANCE_ID`, else a random UUID made
+at start. It is in `CliServerResult` / the DI service `CliServerInstance`, in `GET /api/v1/qcli/status` as
+`instanceId`, and given to transports and the cache. It never goes into an event's envelope.
+
+## 4. The bus over a transport
+
+### 4.1 Subscribing
+
+`subscribe(pattern, handler, options?)` gains `CliEventSubscribeOptions { group?: string; maxAttempts?: number }`.
+
+- **Without `group`: broadcast.** Every server copy that subscribes receives every matching event, whichever copy
+  published it. Best effort: a copy that is down misses what was published meanwhile, a failing handler is logged
+  and not retried. This is what `subscribe(pattern, handler)` meant so far, extended across copies.
+- **With `group`: one handler acts.** Among all copies that subscribe with the same group name, one receives each
+  matching event. Delivery is at least once: an event is delivered again when its handler throws, exceeds 60 seconds,
+  or its copy dies. Handlers must be idempotent (`event.id` is stable across deliveries). After `maxAttempts`
+  failed deliveries (default 5, 1 to 10) the event becomes a **dead letter** of that group. Order is not kept.
+- A group name is `^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$` (`<plugin>.<purpose>`, e.g. `flows.triggers`), has one
+  pattern and one handler per process; a second subscription with the same group in one process throws. Two copies
+  subscribing one group with different patterns is a configuration error the transport logs once; each copy keeps
+  what it asked for.
+- `unsubscribe` of a group stops this copy consuming; the group and its pending events stay (another copy, or this
+  one after a restart, continues). Groups that no copy subscribed for 7 days are removed with their dead letters.
+
+The delays between deliveries of one event to one group are fixed: 5 s, 30 s, 3 min, 18 min, then 18 min each.
+
+### 4.2 Publishing
+
+`CliEventPublishOptions` gains `local?: boolean`. A local event never leaves the process: it reaches this copy's
+broadcast subscribers and nobody else (no groups, no transport). `log:entry`, `server:restart-required` and
+`server:plugins-changed` are published local. `CliEventDeclaration` gains `local?: boolean`, shown by the catalog; a
+declared local type is published local whatever the caller passes.
+
+`publish` still never rejects. It resolves when the transport accepted the event; on the memory transport that is,
+as today, after the first delivery to every subscriber of this process in subscription order. Code must not rely on
+handlers having finished when `publish` resolves on another transport. When the transport refuses an event (broker
+down, database down) the bus logs it, reports the service `events` as failing (`serviceHealth`), still delivers it to
+this copy's broadcast subscribers, and drops it for the rest. A publisher that must not lose an event uses the
+outbox (section 7).
+
+The audience travels with the event, so the sockets of every copy apply it.
+
+### 4.3 Start and stop
+
+Plugins subscribe while they mount, possibly before a transport plugin mounted. The bus therefore attaches to the
+transport when the server finished mounting (`bus.start()`, called by the server; .NET: a hosted service that starts
+before every other hosted service of the plugins). Events published before that are held (at most 10,000; then the
+oldest are dropped with one warning) and sent in order at start. A group subscribed after start (a plugin installed
+at runtime) is added to the running transport. At shutdown the bus stops consuming, waits up to 10 seconds for
+running handlers, and stops the transport; an event whose handler was cut is delivered again later.
+
+### 4.4 The transport contract
+
+```ts
+interface ICliEventTransport {
+    readonly name: string;                 // 'memory', 'database', 'rabbitmq'
+    readonly durable: boolean;             // groups and dead letters survive a restart
+    start(host: CliEventTransportHost): Promise<void>;
+    stop(): Promise<void>;
+    /** Accepts events for every group and every other copy. Rejects when it could not. */
+    publish(events: CliEvent[]): Promise<void>;
+    addGroup(group: CliEventGroup): Promise<void>;
+    removeGroup(name: string): Promise<void>;
+    stats(): Promise<CliEventTransportStats>;
+    deadLetters(group: string, page: number, size: number): Promise<{ items: CliEventDeadLetter[]; total: number }>;
+    replay(group: string, ids?: string[]): Promise<number>;    // ids omitted: all of the group
+    discard(group: string, ids?: string[]): Promise<number>;
+}
+interface CliEventTransportHost {
+    instanceId: string;
+    /** Delivers an event another copy published to this copy's broadcast subscribers. */
+    deliverBroadcast(event: CliEvent): Promise<void>;
+    log: { warn(message: string, error?: unknown): void; error(message: string, error?: unknown): void };
+    health: { ok(): void; failing(message: string): void };
+}
+interface CliEventGroup { name: string; pattern: string; maxAttempts: number; source: string; handler: CliEventHandler }
+interface CliEventGroupStats { group: string; pattern: string; source: string; pending: number; inFlight: number; dead: number; lastDeliveredAt?: string }
+interface CliEventTransportStats { name: string; durable: boolean; instances?: number; groups: CliEventGroupStats[] }
+interface CliEventDeadLetter { id: string; group: string; event: CliEvent; attempts: number; error: string; failedAt: string }
+```
+
+The bus delivers an event to the publishing copy's own broadcast subscribers itself; a transport delivers a published
+event to the **other** copies' broadcast subscribers and to groups. `error` of a dead letter is the last failure's
+message, at most 2,000 characters. A dead letter's `id` is unique within its group.
+
+A host or plugin sets the transport with `builder.setEventTransport(transport)` (Python `set_event_transport`, .NET
+`services.AddCliEventTransport<T>()`). Two plugins setting one is a mount error naming both. `QCLI_EVENTS_TRANSPORT`
+(or the option `events: { transport }`): unset, the mounted transport plugin wins, else memory; `memory` ignores
+transport plugins; `database` or `rabbitmq` fails the start when that plugin is not mounted.
+
+### 4.5 Memory transport (default)
+
+One process: broadcast to others is nothing; groups are queues in memory with the same retries, the same delays and
+dead letters (at most 1,000 per group, oldest dropped). `durable` is false: everything is lost at restart. First
+delivery to a group happens inside `publish` as today (so tests and single-copy servers see no change); retries run
+on timers.
+
+### 4.6 History
+
+Each copy keeps the last 1,000 non-local events it published or received (a ring in memory, whatever the transport)
+for `events list` and the Console. It is a view for people, not a log.
+
+## 5. Database transport
+
+Storage through the `databases` plugin (Node, Python: setting `database`, the name of one of its databases) or EF
+Core (.NET `events-efcore`, settings as `flows-efcore`). Migration source `qcli-events`. Providers: SQLite,
+PostgreSQL, MySQL, SQL Server (.NET: the EF providers the `*-efcore` plugins have).
+
+| Table | Columns |
+|---|---|
+| `QcliEvents` | `Id` (event id, key), `Type`, `Source`, `Timestamp`, `DataJson`, `AudienceJson`, `CorrelationId?`, `CausationId?`, `Hops`, `CreatedAt` |
+| `QcliEventGroups` | `Name` (key), `Pattern`, `Source`, `Kind` (`group` or `instance`), `MaxAttempts`, `SeenAt` |
+| `QcliEventDeliveries` | `Id` (key), `EventId`, `GroupName`, `Status` (`pending`, `dead`), `Attempts`, `AvailableAt`, `ClaimToken?`, `LeaseUntil?`, `Error?`, `FailedAt?`, `DeliveredAt?` |
+
+- **Publish:** one transaction inserts the event and one delivery per row of `QcliEventGroups` whose pattern matches
+  (the group list is read from the table and cached for 5 seconds). An event id that exists already is skipped
+  (publishing is idempotent by id). Publishes are written in batches: what arrives within 20 ms, at most 100 events,
+  is one transaction; `publish` resolves when its batch committed.
+- **Broadcast** uses the same rows: each copy registers the group `instance.<instanceId>` (`Kind = instance`,
+  pattern `*`, one attempt, no dead letters) and consumes it; a publisher writes no delivery for its own instance.
+  A copy refreshes `SeenAt` of its instance group every 20 seconds; instance groups not seen for 2 minutes are
+  deleted with their deliveries by any copy.
+- **Consume:** every copy polls each group it subscribes (setting `pollMs`, default 1,000; a publish in the same
+  process wakes its poll at once): the claim is the flows store's pattern (candidates by `AvailableAt <= now` and no
+  live lease, then one conditional `UPDATE` setting `ClaimToken` and `LeaseUntil = now + 120 s`, then read by token),
+  at most 50 per claim, handlers run with at most 10 in parallel per group. Success deletes the delivery and sets the
+  group's last delivery time; failure sets `Attempts`, `Error`, and `AvailableAt` by section 4.1, or `Status = dead`.
+- **Replay** sets a dead delivery back to `pending` with `Attempts = 0`; **discard** deletes it.
+- **Retention:** events older than `retentionHours` (default 72) that have no delivery left are deleted hourly, 1,000
+  per statement. A dead letter keeps its event.
+- **Stats** are counts by group and status (`inFlight`: a live lease); `instances`: live instance groups.
+- Settings: `database`, `pollMs`, `retentionHours`. Without the `databases` plugin (or without the named database)
+  the plugin reports `needs_configuration` and the server stays on memory.
+
+## 6. RabbitMQ transport
+
+Settings: `url` (secret; default `QCLI_RABBITMQ_URL`), `exchange` (default `qcli.events`), `prefetch` (default 10).
+
+- **Topology** (all durable unless said): topic exchange `<exchange>`. Routing key of an event: its type with `:`
+  replaced by `.`. Binding key of a pattern: `*` → `#`, `ns:*` → `ns.#`, else the type's routing key. A consumer
+  checks every message against its pattern with the bus's own rule and acknowledges and drops what does not match
+  (a binding can match more than the pattern).
+- **Group** `g`: queue `<exchange>.g`, bound by its pattern; retry queues `<exchange>.g.retry.5s`, `.30s`, `.3m`,
+  `.18m` with `x-message-ttl` and dead-lettering to the default exchange with the group queue as routing key; dead
+  queue `<exchange>.g.dead`. A failed delivery is acknowledged and republished (with confirm) to the retry queue of
+  its attempt, or to the dead queue, with headers `x-qcli-attempts`, `x-qcli-error`, `x-qcli-failed-at`.
+- **Broadcast:** each copy has an exclusive auto-delete queue `<exchange>.instance.<instanceId>` bound with `#`,
+  consumed with automatic acknowledgement; messages whose `app_id` is its own instance id are dropped.
+- **Messages:** persistent, `message_id` = event id, `app_id` = instance id, `content_type`
+  `application/cloudevents+json`, body CloudEvents 1.0 structured JSON: `specversion: "1.0"`, `id`, `type`,
+  `source: "qcli/<source>"`, `time`, `datacontenttype: "application/json"`, `data`, and the extension attributes
+  `qcliaudience` (object), `qclicorrelationid`, `qclicausationid`, `qclihops`. A message that is not such a document
+  goes to the group's dead queue with the error `not a CloudEvents message`.
+- **Publish** on a confirm channel; `publish` resolves on the broker's confirm and rejects on a nack or after 10
+  seconds. The connection reconnects with backoff 1 s to 30 s and declares its topology again; while it is down
+  `publish` rejects at once and the health entry `events` is failing.
+- **Dead letters:** `total` is the dead queue's message count. A page is read with `basic.get` and every message is
+  put back (nack with requeue); only the first 200 can be listed. Replay gets the messages, republishes the chosen
+  ones to the group queue with attempts 0 and acknowledges them; discard acknowledges them. A dead letter's `id` is
+  its event id.
+- **Stats:** `pending` is the group queue's message count plus its retry queues', `inFlight` this copy's
+  unacknowledged count, `dead` the dead queue's count, `instances` not given.
+
+## 7. Outbox
+
+For a change and its event that must not get out of step, the event is written in the same database transaction as
+the change and relayed afterwards.
+
+- Table `QcliEventOutbox` (`Id` event id, `Type`, `DataJson`, `AudienceJson`, `OptionsJson`, `CreatedAt`) in the
+  database of the change; migration source `qcli-events-outbox`, added by the helper the first time it is used on a
+  database.
+- Node, Python (`databases` plugin): `databases.outbox(name).enqueue(session, type, data?, audience?, options?)`
+  inserts the row in the caller's session (the caller owns the transaction). .NET (`databases-efcore`):
+  `modelBuilder.AddCliEventOutbox()` and `dbContext.EnqueueCliEvent(type, data, audience, options)`, saved with the
+  caller's `SaveChanges`; `services.AddCliEventOutbox<TContext>()` starts the relay.
+- **Relay:** per database, one copy at a time (the migration runner's lock primitive, key `qcli-outbox:<database>`,
+  held while relaying; SQLite needs none) reads up to 100 rows in `CreatedAt` order every second, publishes them to
+  the transport (not through `bus.publish`: a refusal must be seen), delivers them to this copy's broadcast
+  subscribers, and deletes them. Rows stay when the transport refuses; the event id makes a repeat harmless on the
+  database transport, and group handlers are idempotent by contract.
+
+## 8. Existing subscribers
+
+| Subscriber | Becomes |
+|---|---|
+| Events WebSocket (`*`) | broadcast |
+| Flows event triggers | group `flows.triggers` (runs keep their dedup key) |
+| Flows `wait_for_event` | group `flows.waits`, with waits in the store (below) |
+| Jobs defined at runtime, `on_event` | group `jobs.events` |
+| Identity, `user:deleted` | group `identity.links` |
+| Reports, `reports.schedules.changed`; flows `server:plugins-changed`; .NET update checker | broadcast (the two `server:` types are local) |
+
+**Event waits move into the flows store.** Table `FlowEventWaits` (`Id`, `RunId`, `StepId`, `TokenId`, `Type`,
+`MatchJson`, `CreatedAt`; index on `Type`; migration in `qcli-flows`). A `wait_for_event` step inserts its row in the
+checkpoint that parks it and the row is deleted when the step leaves (event, timeout, cancel, run end). The
+`flows.waits` handler collects the events it is given for up to 50 ms (at most 200), reads the waits whose `Type` is
+among theirs in one query, evaluates `match`, and signals each matching run (the durable signal of the flows
+contract); it resolves each event's delivery when its batch is done. Nothing is kept in memory and nothing is
+rebuilt at start. A wait can be satisfied by an event published shortly before it began (queue latency); the docs
+say so. This closes engine finding 12 of the review.
+
+## 9. Events API, commands, permissions
+
+New core permission `events:admin` (group "Events"): dead letters, replay, discard.
+
+| Route (`/api/v1/qcli/events`) | Permission | Answer |
+|---|---|---|
+| `GET /transport` | `events:read` | `{ name, durable, instanceId, instances?, groups: CliEventGroupStats[] }`, groups sorted by name |
+| `GET /history?page&size&type&q` | `events:read` | `{ items: [{ id, type, timestamp, source, correlationId?, causationId?, hops, data }], total }`, newest first; `type` is a bus pattern, `q` matches type and source; an event whose catalog entry has a `permission` is listed only to holders of it |
+| `GET /dead-letters?group&page&size` | `events:admin` | `{ items: CliEventDeadLetter[], total }`; `group` required (400 `group_required`), unknown group 404 `unknown_group` |
+| `POST /dead-letters/replay` | `events:admin` | body `{ group, ids? }` → `{ replayed }` |
+| `POST /dead-letters/discard` | `events:admin` | body `{ group, ids? }` → `{ discarded }` |
+
+`size` is 1 to 100, default 20. Replay and discard are audited (`events.replay`, `events.discard`, details: group
+and count). Commands of the core `events` processor: `events list [--type] [--q] [--page] [--size]`,
+`events tail [pattern]` (a stream command: a broadcast subscription until the caller stops it, audience applied to
+the caller), `events transport`, `events dead-letters --group <g> [--page] [--size]`,
+`events replay --group <g> [--id <id>...] [--all]`, `events discard --group <g> [--id <id>...] [--all] [--yes]`
+(one of `--id` and `--all` is required). They are MCP tools through the commands provider, as every command.
+
+## 10. Console: Events page
+
+The page gains tabs (the tab is in the URL, as are pagers):
+
+- **Live:** today's stream, unchanged.
+- **Catalog:** the event catalog, paged, searchable; a row opens the description, source, permission, schema and
+  sample; "local" is shown as a badge.
+- **Transport** (`events:read`): the transport's name, whether it is durable, this copy's instance id, the number of
+  copies when known, and the groups table (group, pattern, plugin, pending, in flight, dead letters, last delivery).
+  A group row with dead letters opens them (`events:admin`): paged list with event type, time, attempts, error and
+  the event's data; actions Replay and Discard for the selection and for all of the group, each behind a
+  confirmation. On a transport that is not durable a note says that groups and dead letters are lost at restart.
+
+Every text in the 11 languages; lists paged; error boundaries as on every page.
+
+## 11. Cache: the API
+
+```ts
+interface ICliCache {
+    get<T = unknown>(key: string): Promise<T | undefined>;                       // undefined: not there
+    set(key: string, value: unknown, options?: CliCacheOptions): Promise<void>;
+    delete(key: string): Promise<boolean>;
+    getOrCreate<T>(key: string, factory: () => Promise<T>, options?: CliCacheOptions): Promise<T>;
+    deleteByTag(tag: string): Promise<number>;
+    deleteByPrefix(prefix: string): Promise<number>;
+    /** A view whose keys, prefixes and tags are prefixed with `name:`. */
+    namespace(name: string): ICliCache;
+    /** Deletes tags when an event arrives (a broadcast subscription); returns the unsubscribe function. */
+    invalidateOn(pattern: string, tags: (event: CliEvent) => string[]): () => void;
+}
+interface CliCacheOptions {
+    ttl?: number;                    // seconds; default the server's defaultTtl (300); 0 or less: not stored
+    slidingTtl?: number;             // seconds; each read moves the expiry, never beyond `ttl` from the write
+    tags?: string[];
+    staleWhileRevalidate?: number;   // seconds after expiry in which getOrCreate answers the old value and refreshes once
+}
+```
+
+- Python: `get` returns the sentinel `CACHE_MISS` when not there (`None` is a value). .NET: `GetAsync<T>` returns
+  `CliCacheResult<T> { bool Found; T? Value }`.
+- **Values are JSON.** A value is serialized when written and parsed on every read, on every backend, so two readers
+  never share an object and every backend behaves alike. A value that cannot be serialized makes `set` throw. `null`
+  is a value: caching "not found" is `set(key, null, { ttl })`.
+- **Keys** are text of 1 to 512 characters without control characters. The **namespace** of a key is its text up to
+  the first `:` (a key without one is in the namespace `default`). **Tags** follow the key rule, at most 16 a key.
+  A plugin receives `context.cache`, already the namespace of its id; the whole cache is the plugin service `cache`
+  and `CliServerResult.cache` / the DI service `ICliCache`.
+- **Size:** an entry over `maxEntryBytes` (default 1 MB of JSON) is not stored: `set` resolves, the counter
+  `rejected` grows.
+- **`getOrCreate`** runs `factory` once for concurrent callers of one key in a process (single flight); with a shared
+  backend it also takes a lock in the backend for at most 10 seconds, and a caller that waited for a lock reads the
+  key again before running its own factory. A factory that throws caches nothing and every waiting caller gets the
+  error. With `staleWhileRevalidate`, a caller in that window gets the old value at once and one refresh runs in the
+  background; a failed refresh keeps the old value until the window ends.
+- **Counters** per namespace: `hits`, `misses`, `sets`, `evictions`, `rejected`, and the factory's count and total
+  time. Per process, reset at start.
+
+### 11.1 Stores
+
+The cache class of the core does serialization, namespaces, single flight, stale-while-revalidate and counters over
+a store:
+
+```ts
+interface ICliCacheStore {
+    readonly name: string;                       // 'memory', 'redis', 'hybrid', 'distributed'
+    readonly shared: boolean;                    // other server copies see the same entries
+    readonly lists: boolean;                     // keys() and sizes are supported
+    get(key: string): Promise<CliCacheStored | undefined>;
+    set(key: string, entry: CliCacheStored): Promise<void>;
+    delete(key: string): Promise<boolean>;
+    deleteByTag(tag: string): Promise<number>;
+    deleteByPrefix(prefix: string): Promise<number>;     // '' deletes everything
+    keys(prefix: string, q: string, page: number, size: number): Promise<{ items: CliCacheKeyInfo[]; total: number }>;
+    stats(): Promise<{ entries: number; bytes: number; namespaces: { name: string; entries: number; bytes: number }[] }>;
+    lock?(key: string, ms: number): Promise<(() => Promise<void>) | undefined>;   // undefined: someone else holds it
+    start?(host: { instanceId: string; bus: ICliEventBus }): Promise<void>;
+    stop?(): Promise<void>;
+}
+interface CliCacheStored { value: string; writtenAt: number; expiresAt: number; staleUntil: number; slidingMs?: number; tags: string[] }
+interface CliCacheKeyInfo { key: string; bytes: number; expiresAt: string; tags: string[] }
+```
+
+A plugin replaces the store with `builder.setCacheStore(store)` (Python `set_cache_store`, .NET
+`services.AddCliCacheStore<T>()`); two doing so is a mount error. `QCLI_CACHE_BACKEND` (or the option
+`cache: { backend }`): unset, a mounted store plugin wins, else memory; `memory` ignores store plugins; `redis` or
+`hybrid` fails the start when `cache-redis` is not mounted and sets its mode.
+
+- **Memory store (default):** least recently used first out, bounded by `maxEntries` (default 10,000;
+  `QCLI_CACHE_MAX_ENTRIES`) and `maxBytes` (default 64 MB of values; `QCLI_CACHE_MAX_BYTES`); expired entries are
+  removed on read and by a sweep every 30 seconds; a tag index. `QCLI_CACHE_DEFAULT_TTL` sets `defaultTtl`.
+- **Redis store** (`cache-redis`, mode `redis`): key `<keyPrefix><key>` (default prefix `qcli:cache:`) holding the
+  stored entry as JSON with `PX`; a tag is the set `<keyPrefix>~tag:<tag>` of keys, given the longest expiry of its
+  members; `deleteByTag` removes the members and the set in one script; `deleteByPrefix` and `keys` use `SCAN`;
+  `lock` is `SET NX PX` released by a compare-and-delete script. Settings: `url` (secret; default
+  `QCLI_CACHE_REDIS_URL`), `keyPrefix`, `mode` (`redis` or `hybrid`, default `hybrid`). .NET uses a host-registered
+  `IConnectionMultiplexer` when no `url` is set. `shared` true, `lists` true.
+- **Two-level store** (mode `hybrid`): a memory store in front (at most 2,000 entries, an entry lives there at most
+  30 seconds) and Redis behind. Reads try memory, then Redis (filling memory). Every write and delete goes to Redis,
+  then drops the key from this copy's memory and publishes the broadcast event `cache:invalidated`
+  `{ keys?: string[], tags?: string[], prefixes?: string[] }` (declared in the catalog, permission `cache:read`);
+  every other copy drops those from its memory. With the memory event transport other copies learn nothing, and
+  their memory is stale for at most the 30 seconds: the docs say to use a shared event transport with several
+  copies.
+- **.NET `IDistributedCache` store** (`services.AddCliCacheOverDistributedCache()`, name `distributed`): for hosts
+  that already configured a distributed cache. Tags and prefixes are kept by versions: each tag and each
+  `:`-terminated prefix of a key has a version entry; an entry records the versions it was written under and is a
+  miss when one changed; `deleteByTag` and `deleteByPrefix` (only prefixes that end with `:`, or empty) bump the
+  version and answer 0. `lists` false: `keys` answers empty and sizes are 0; the Console says the backend cannot
+  list. .NET only.
+
+## 12. HTTP caching
+
+In the abstractions (`http/cache`), used by the core and plugins:
+
+- `cliEtag(body: string | Buffer)`: `"` + base64url of the first 16 bytes of SHA-256 + `"`. `cliWeakEtag(version)`:
+  `W/"<version>"`.
+- `CliCacheControl`: `publicShort` = `public, max-age=60, stale-while-revalidate=300`; `revalidate` =
+  `private, max-age=0, must-revalidate`; `noStore` = `private, no-store`; `immutable` =
+  `public, max-age=31536000, immutable`.
+- `cliNotModified(requestHeaders, { etag?, lastModified? })`: true when `If-None-Match` matches (weak comparison, a
+  list, or `*`); `If-Modified-Since` is looked at only without `If-None-Match` (whole seconds).
+- `cliSendCached(req, res, { etag?, lastModified?, cacheControl, vary? }, send)`: sets the headers, answers 304
+  without a body when not modified (GET and HEAD only), else calls `send`.
+- The existing hand-written ETag answers (flows `/steps` and `/schema`, the jobs definition schema, the content
+  public API, Console module files) use these helpers and keep their header values.
+- **Static files:** files of the Console under `/qcli/admin/assets/` (hashed names) and a Console module entry
+  requested with its `?v=` hash are sent `immutable`; `index.html` and unversioned module files stay `no-cache`.
+
+### 12.1 Response cache
+
+`cliResponseCache({ ttl, tags?, vary?, cache })` is a middleware for public GET and HEAD routes (Python: a route
+dependency/wrapper, .NET: an endpoint filter and `[CliResponseCache]`).
+
+- **Never** for a request that carries `Authorization`, `Cookie`, `X-Api-Key` or a resolved principal, nor for a
+  method other than GET and HEAD. Such a request passes through untouched and gets no `X-Cache` header.
+- A response is stored only with status 200, no `Set-Cookie`, a `Cache-Control` without `private`, `no-store` or
+  `no-cache`, and a body within `maxEntryBytes`.
+- Key: `http:<METHOD of GET>:<path>?<query sorted by name then value>|<the values of the vary headers, lower case>`;
+  `vary` defaults to `accept-language` and `accept-encoding` is never part of it (the body is stored uncompressed).
+  HEAD is answered from GET's entry.
+- A hit sends the stored status, content type, body, `ETag` (of the body), `Cache-Control`, `Vary`, `Age` and
+  `X-Cache: HIT`, and answers 304 to a matching conditional request; a miss sends `X-Cache: MISS`.
+- `tags` is a list or a function of the request; entries are tagged with them and with `http`.
+- **First use:** the content plugin's public endpoints (tags `content:articles`, `content:article:<slug>`,
+  invalidated on the plugin's change events with `invalidateOn`), and the public-api plugin's route option
+  `cache: { ttl, tags? }` for host routes.
+
+## 13. First adopters
+
+- **Users plugin:** the principal of a session or API token (user, groups, effective permissions) is cached under
+  `users:principal:<session or token id>` for `principalCacheSeconds` (plugin setting, default 10, 0 turns it off),
+  tagged `users:user:<id>` and `users:group:<id>` for each group, and invalidated on the plugin's own `user:*`,
+  `group:*`, `session:*` and `token:*` events. The last-activity write of a session is throttled to once a minute,
+  as API tokens already are. Signing out, kicking a session, deleting a token and changing a password delete the
+  entry directly besides publishing.
+- **Admin plugin:** Plugin store lists and details (`admin:marketplace:*`, 300 seconds, tag `admin:marketplace`);
+  the Console's Refresh sends `refresh=1`, which deletes the tag first.
+- **Data explorer:** a source's schema (`data-explorer:schema:<source>`, 600 seconds); "refresh schema" deletes it.
+- **Weather:** its own cache class is replaced by the core cache (same 10 minutes, same single flight).
+
+## 14. Cache API, commands, permissions, Console
+
+Permissions (group "Cache"): `cache:read`, `cache:manage`.
+
+| Route (`/api/v1/qcli/cache`) | Permission | Answer |
+|---|---|---|
+| `GET /stats` | `cache:read` | `{ backend, shared, lists, entries, bytes, maxEntries?, maxBytes?, defaultTtl, namespaces: [{ name, entries, bytes, hits, misses, sets, evictions, rejected, factoryCount, factoryMs }] }`, namespaces sorted by name |
+| `GET /keys?namespace&q&page&size` | `cache:read` | `{ items: CliCacheKeyInfo[], total }` sorted by key; empty when the backend cannot list |
+| `GET /entry?key` | `cache:manage` | `{ key, bytes, expiresAt, tags, value }` (`value`: the JSON text, cut at 4,096 characters with `truncated: true`); 404 `not_found` |
+| `POST /clear` | `cache:manage` | body exactly one of `{ key }`, `{ tag }`, `{ namespace }`, `{ all: true }` → `{ deleted }`; else 400 `invalid_request`; audited `cache.clear` with what was cleared |
+
+Commands (core processor `cache`): `cache stats [--namespace <n>]`, `cache keys [--namespace] [--q] [--page]
+[--size]`, `cache get <key>`, `cache clear (--key <k> | --tag <t> | --namespace <n> | --all) [--yes]`; MCP tools
+through the commands provider.
+
+**Console page "Cache"** (`/cache`, group "system", permission `cache:read`): the backend and whether it is shared;
+tiles for entries, size, hit rate; the namespaces table (entries, size, hits, misses, hit rate, evictions) with
+"Clear" per namespace; the keys list (namespace filter, search, paged) where a row opens the entry (`cache:manage`)
+and can delete it; "Clear by tag" and "Clear everything", each behind a confirmation. 11 languages.
+
+Health: a store that cannot be reached reports the service `cache` failing; the cache then behaves as empty
+(`get` misses, `set` does nothing, `getOrCreate` runs the factory) and never throws for a backend failure.
+
+## 15. Configuration summary
+
+| Option / variable | Default | Meaning |
+|---|---|---|
+| `instanceId`, `QCLI_INSTANCE_ID` | random | this copy's id |
+| `events.transport`, `QCLI_EVENTS_TRANSPORT` | the mounted plugin, else `memory` | section 4.4 |
+| `QCLI_RABBITMQ_URL` | none | default of `events-rabbitmq`'s `url` |
+| `cache.backend`, `QCLI_CACHE_BACKEND` | the mounted plugin, else `memory` | section 11.1 |
+| `cache.maxEntries`, `QCLI_CACHE_MAX_ENTRIES` | 10,000 | memory store |
+| `cache.maxBytes`, `QCLI_CACHE_MAX_BYTES` | 67,108,864 | memory store |
+| `cache.defaultTtl`, `QCLI_CACHE_DEFAULT_TTL` | 300 | seconds |
+| `cache.maxEntryBytes` | 1,048,576 | per entry |
+| `QCLI_CACHE_REDIS_URL` | none | default of `cache-redis`'s `url` |
+
+Each server's README gets these in its environment variable table (Python's README gains the table).
+
+## 16. Shared vectors
+
+`2026-12-25-events-cache-vectors.json`, sections: `routingKeys` (type → key, pattern → binding key),
+`retryDelays` (attempt → seconds), `cloudEvents` (envelope ↔ document, both directions, and refused documents),
+`groupNames` (valid and not), `cacheKeys` (valid and not, namespace of a key), `etag` (body → ETag),
+`notModified` (request headers and validators → boolean), `responseCacheKeys` (method, path, query, headers, vary →
+key), `responseCacheable` (request and response → stored or not, with the reason). Each server runs all of them.
+
+## 17. Tests each server must have
+
+- Bus: broadcast and group semantics on the memory transport; held events before start; `local`; a second
+  subscription of one group throws; retries with the fixed delays (fake clock); dead letter after `maxAttempts`;
+  replay and discard; history filters and the catalog permission; `events:admin` on the routes.
+- Database transport, on SQLite and on PostgreSQL (`QCLI_TEST_POSTGRES`): two transports with different instance ids
+  on one database: a broadcast subscriber of each sees an event published by the other; a group of both delivers
+  each event once in total; a handler that fails is retried and dead-lettered; a claim whose copy "dies" (lease
+  expiry) is delivered again; publishing one id twice stores it once; retention; instance groups of dead copies
+  removed.
+- RabbitMQ transport (`QCLI_TEST_RABBITMQ`, skipped without it): the same two-copy tests, reconnect after the
+  connection is closed, dead letters listed, replayed, discarded, a message that is not CloudEvents.
+- Outbox: the event is published when the transaction commits and not when it rolls back; rows stay while the
+  transport refuses; one relay at a time.
+- Flows: a `wait_for_event` registered through one engine instance is resumed by an event consumed by another (two
+  services on one store and one database transport); no wait is left after timeout, cancel or run end.
+- Cache: ttl and sliding expiry (fake clock); eviction by entries and by bytes; single flight under 50 concurrent
+  callers; factory errors; stale-while-revalidate; tag and prefix deletes; namespaces and counters; an entry over
+  the size limit; a failing store behaves as empty.
+- Redis store and two-level (`QCLI_TEST_REDIS`, skipped without it): the store contract tests; two caches on one
+  Redis and one shared event transport stay consistent after a delete by key, tag and prefix; the lock.
+- HTTP: the vectors; 304 answers; the response cache never stores or serves for a request with `Authorization`,
+  `Cookie`, `X-Api-Key`; `Set-Cookie` and non-200 are not stored; invalidation by tag through an event.
+- Users plugin: a principal change (permission removed from a group, session kicked, token deleted) takes effect at
+  once on the copy that made it, and on another copy through the event.
+
+CI: `build.yml` of each server gains RabbitMQ (`rabbitmq:4`) and Redis (`redis:7`) service containers and the two
+variables, beside PostgreSQL.
+
+## 18. Documentation and demo
+
+- Docs site: "Events" gains pages "Transports" (memory, database, RabbitMQ; broadcast and groups; dead letters and
+  replay; the outbox) and the commands; a new section "Cache" (the API in the three languages, backends, HTTP
+  helpers and the response cache, invalidation by events, the Console page). AI guide: `docs/ai/08-events-cache.md`.
+- Each demo: `QCLI_DEMO_EVENTS=database` mounts the database transport on the demo database;
+  `QCLI_RABBITMQ_URL` / `QCLI_CACHE_REDIS_URL` mount the RabbitMQ transport and the Redis cache when set. A demo
+  command `demo fail-event` publishes an event a demo group always fails, so dead letters and replay can be tried.
+- Each server's CHANGELOG; each new plugin's README.
+
+## 19. Build order
+
+Each step is committed on `feature/flows` of its repository with its tests green before the next starts. Node does
+a step first; Python and .NET port it when Node's step and its vectors are accepted.
+
+1. Core events: instance id; transport contract; memory transport; the bus over it (sections 3, 4); history; API,
+   commands, permission (section 9); existing subscribers moved (section 8) including the flows event waits table.
+2. `events-database` / `events-efcore` (section 5) and the outbox (section 7).
+3. `events-rabbitmq` (section 6).
+4. Core cache: contracts, memory store, API, commands, permissions (sections 11, 14); HTTP helpers and the response
+   cache (section 12); first adopters (section 13).
+5. `cache-redis` with the two-level mode (section 11.1); .NET also the `IDistributedCache` store.
+6. Console: the Events page tabs (section 10) and the Cache page (section 14), against the Node demo.
+7. Docs, AI guide, demos, CI services (sections 17, 18).
