@@ -165,6 +165,10 @@ Rules for every server socket (events v1 and v2, shell, logs, plugin sockets):
 A socket receives nothing until it subscribes; the server filters by subscription and by audience. Subscribing to a
 pattern never fails for lack of permission: events the person may not see simply do not arrive.
 
+`GET /api/v1/qcli/capabilities` gains `sockets: { "events": [1, 2] }` (the protocol versions of the events socket).
+A client reads it before connecting: without the field (an older server) it uses v1 and never tries v2. An upgrade
+to a path the server does not serve under `/ws/v<n>/qcli/` or `/ws/qcli/` is refused at once with HTTP 404.
+
 **v1** (`/ws/v1/qcli/events`, `/ws/qcli/events`) stays for the web CLI's packages: the flat message
 `{ ...data, type, timestamp }`, an implicit subscription to `*`, the same audience, schema, origin and limit rules.
 Deprecated; not removed before servers 1.0. The Console moves to v2.
