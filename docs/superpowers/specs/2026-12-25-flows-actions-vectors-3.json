@@ -1,0 +1,121 @@
+{
+  "description": "Vectors of a custom action's definition text (contract section 7a and 22.1, code review of 2026-12-25): the text is YAML or JSON, `permissions` is the action's own permission list (list of permission names, default none). Each case: `text`, then `canonical` (the definition after reading and canonicalizing; absent when `issues` is not empty) and `issues` (list of { code, field } the validation reports, in any order). An empty `permissions` is left out of the canonical form.",
+  "version": 1,
+  "cases": [
+    {
+      "name": "permissions: a flow list written inline is kept",
+      "text": "name: web\npermissions: [http:request]\nrun:\n  type: http\n  url: https://example.test/x\n",
+      "canonical": {
+        "name": "web",
+        "permissions": [
+          "http:request"
+        ],
+        "run": {
+          "type": "http",
+          "url": "https://example.test/x"
+        }
+      },
+      "issues": []
+    },
+    {
+      "name": "permissions: a block list with several names keeps their order",
+      "text": "name: web\npermissions:\n  - http:request\n  - flows:run\nrun:\n  type: http\n  url: https://example.test/x\n",
+      "canonical": {
+        "name": "web",
+        "permissions": [
+          "http:request",
+          "flows:run"
+        ],
+        "run": {
+          "type": "http",
+          "url": "https://example.test/x"
+        }
+      },
+      "issues": []
+    },
+    {
+      "name": "permissions: JSON text with the key reads the same",
+      "text": "{\"name\":\"web\",\"permissions\":[\"http:request\"],\"run\":{\"type\":\"http\",\"url\":\"https://example.test/x\"}}",
+      "canonical": {
+        "name": "web",
+        "permissions": [
+          "http:request"
+        ],
+        "run": {
+          "type": "http",
+          "url": "https://example.test/x"
+        }
+      },
+      "issues": []
+    },
+    {
+      "name": "permissions: no key means none, and the canonical form has no key",
+      "text": "name: web\nrun:\n  type: http\n  url: https://example.test/x\n",
+      "canonical": {
+        "name": "web",
+        "run": {
+          "type": "http",
+          "url": "https://example.test/x"
+        }
+      },
+      "issues": []
+    },
+    {
+      "name": "permissions: an empty list is left out of the canonical form",
+      "text": "name: web\npermissions: []\nrun:\n  type: http\n  url: https://example.test/x\n",
+      "canonical": {
+        "name": "web",
+        "run": {
+          "type": "http",
+          "url": "https://example.test/x"
+        }
+      },
+      "issues": []
+    },
+    {
+      "name": "permissions: a wildcard name is a valid name",
+      "text": "name: web\npermissions: [\"users:*\"]\nrun:\n  type: http\n  url: https://example.test/x\n",
+      "canonical": {
+        "name": "web",
+        "permissions": [
+          "users:*"
+        ],
+        "run": {
+          "type": "http",
+          "url": "https://example.test/x"
+        }
+      },
+      "issues": []
+    },
+    {
+      "name": "permissions: text instead of a list is invalid",
+      "text": "name: web\npermissions: http:request\nrun:\n  type: http\n  url: https://example.test/x\n",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "permissions"
+        }
+      ]
+    },
+    {
+      "name": "permissions: a name with a space is invalid",
+      "text": "name: web\npermissions: [\"http request\"]\nrun:\n  type: http\n  url: https://example.test/x\n",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "permissions"
+        }
+      ]
+    },
+    {
+      "name": "permissions: a number in the list is invalid",
+      "text": "name: web\npermissions: [1]\nrun:\n  type: http\n  url: https://example.test/x\n",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "permissions"
+        }
+      ]
+    }
+  ]
+}
