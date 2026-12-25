@@ -1544,6 +1544,16 @@ actions incl. an HTTP stub), `2026-12-24-flows-validation-vectors-2.json`, `2026
 `2026-12-24-parameters-vectors.json`, `2026-12-24-jobs-definition-vectors.json`. Each file's `description`
 says how its cases are run and which behaviours are intended although they may look like faults.
 
+Cancelling a run whose step is executing: the worker looks for the cancel request every 2 seconds while a step
+that is not inline runs, aborts that step's signal, discards whatever it returns, and ends the step row and the
+run `cancelled`. A step that ignores its signal is left to finish; nothing it returns is used. Each server tests
+this itself (the vectors use a fake clock).
+
+A reload of a source reads the whole source again; the content hash only decides whether a flow is published
+again. A task's title, description and comment are cut at 200, 2,000 and 4,000 characters when the task is made,
+since they are rendered texts. An outcome's `style` is one of `default`, `primary`, `success`, `warning`,
+`danger`.
+
 A step that waits when its run ends is closed with it: `cancelled` when the run was cancelled, `timed_out`
 when a run limit ended it.
 

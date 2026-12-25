@@ -583,11 +583,11 @@
   },
   {
    "name": "r-a custom action and a plugin step keep their settings under with",
-   "yaml": "name: actions\ntitle: actions\npermissions: [messaging:send]\ntrigger:\n  type: manual\nsteps:\n  - id: account\n    type: custom.create_account\n    with:\n      name: Dana\n      email: dana@example.com\n      team: support\n  - id: tell\n    type: messaging.send\n    with:\n      channel: email\n      to: dana@example.com\n      subject: Welcome\n  - id: done\n    type: end\n",
+   "yaml": "name: new-account\ntitle: new-account\npermissions: [messaging:send]\ntrigger:\n  type: manual\nsteps:\n  - id: account\n    type: custom.create_account\n    with:\n      name: Dana\n      email: dana@example.com\n      team: support\n  - id: tell\n    type: messaging.send\n    with:\n      channel: email\n      to: dana@example.com\n      subject: Welcome\n  - id: done\n    type: end\n",
    "flows": [
     {
-     "name": "actions",
-     "title": "actions",
+     "name": "new-account",
+     "title": "new-account",
      "definition": {
       "schema": 1,
       "nodes": [
@@ -1008,6 +1008,50 @@
      "line": 8,
      "column": 5,
      "code": "unknown_key"
+    }
+   ]
+  },
+  {
+   "name": "err-reserved-flow-name-hooks",
+   "yaml": "name: hooks\ntitle: T\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 1,
+     "column": 7,
+     "code": "invalid_field"
+    }
+   ]
+  },
+  {
+   "name": "err-reserved-flow-name-validate",
+   "yaml": "name: validate\ntitle: T\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 1,
+     "column": 7,
+     "code": "invalid_field"
+    }
+   ]
+  },
+  {
+   "name": "err-reserved-flow-name-actions",
+   "yaml": "name: actions\ntitle: T\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 1,
+     "column": 7,
+     "code": "invalid_field"
+    }
+   ]
+  },
+  {
+   "name": "err-reserved-flow-name-tasks",
+   "yaml": "name: tasks\ntitle: T\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 1,
+     "column": 7,
+     "code": "invalid_field"
     }
    ]
   }
@@ -1546,8 +1590,8 @@
   {
    "name": "w-a custom action and a plugin step keep their settings under with",
    "flow": {
-    "name": "actions",
-    "title": "actions",
+    "name": "new-account",
+    "title": "new-account",
     "definition": {
      "schema": 1,
      "nodes": [
@@ -1605,7 +1649,7 @@
      ]
     }
    },
-   "yaml": "name: actions\ntitle: actions\npermissions: [messaging:send]\ntrigger:\n  type: manual\nsteps:\n  - id: account\n    type: custom.create_account\n    with:\n      name: Dana\n      email: dana@example.com\n      team: support\n  - id: tell\n    type: messaging.send\n    with:\n      channel: email\n      to: dana@example.com\n      subject: Welcome\n  - id: done\n    type: end\n"
+   "yaml": "name: new-account\ntitle: new-account\npermissions: [messaging:send]\ntrigger:\n  type: manual\nsteps:\n  - id: account\n    type: custom.create_account\n    with:\n      name: Dana\n      email: dana@example.com\n      team: support\n  - id: tell\n    type: messaging.send\n    with:\n      channel: email\n      to: dana@example.com\n      subject: Welcome\n  - id: done\n    type: end\n"
   },
   {
    "name": "w-runners and lanes",
