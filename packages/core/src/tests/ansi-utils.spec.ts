@@ -1,4 +1,4 @@
-import { truncateToWidth, visibleLength } from '../lib/utils/ansi-utils';
+import { stripControlChars, truncateToWidth, visibleLength } from '../lib/utils/ansi-utils';
 
 describe('truncateToWidth', () => {
     it('returns text that already fits unchanged', () => {
@@ -27,5 +27,32 @@ describe('truncateToWidth', () => {
 
     it('returns an empty string for a width below 1', () => {
         expect(truncateToWidth('abc', 0)).toBe('');
+    });
+});
+
+describe('stripControlChars', () => {
+    it('keeps plain text, including accents and emoji', () => {
+        expect(stripControlChars('Mașină ✓ 日本語')).toBe('Mașină ✓ 日本語');
+    });
+
+    it('removes colours, cursor moves, screen clears and title changes', () => {
+        expect(stripControlChars('\x1b[31mred\x1b[0m')).toBe('red');
+        expect(stripControlChars('a\x1b[2J\x1b[Hb')).toBe('ab');
+        expect(stripControlChars('x\x1b]0;a title\x07y')).toBe('xy');
+        expect(stripControlChars('x\x1b]8;;http://evil\x1b\\link\x1b]8;;\x1b\\')).toBe('xlink');
+    });
+
+    it('removes newlines, carriage returns, tabs, backspaces, bells and DEL', () => {
+        expect(stripControlChars('one\r\ntwo\tthree\bfour\x07five\x7f')).toBe('onetwothreefourfive');
+    });
+
+    it('removes the 8-bit control characters', () => {
+        expect(stripControlChars('a\x9b31mb\x85c')).toBe('abc');
+    });
+
+    it('turns null, undefined and numbers into text', () => {
+        expect(stripControlChars(null)).toBe('');
+        expect(stripControlChars(undefined)).toBe('');
+        expect(stripControlChars(42)).toBe('42');
     });
 });

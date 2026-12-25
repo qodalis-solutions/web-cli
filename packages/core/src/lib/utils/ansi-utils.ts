@@ -102,3 +102,21 @@ function isWideCharacter(cp: number): boolean {
     if (cp >= 0x2300 && cp <= 0x23ff) return true;
     return false;
 }
+
+/**
+ * Everything that can move the cursor, change the screen or the terminal itself: CSI sequences (`ESC [ ... final`),
+ * OSC and other string sequences (`ESC ] ... BEL|ST`, also DCS, SOS, PM, APC), two-character escapes, and every C0/C1 control
+ * character (newline and tab included) and DEL.
+ */
+const CONTROL_SEQUENCES = /\x1b\[[0-?]*[ -\/]*[@-~]|\x1b[\]PX^_][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-Z\\-_]|\x9b[0-?]*[ -\/]*[@-~]|[\x00-\x1f\x7f-\x9f]/g;
+
+/**
+ * Make text from a server safe to print on one line of the terminal: remove escape sequences (colors included) and control
+ * characters, so a server cannot move the cursor, clear the screen, change the title or fake output through the terminal.
+ * Use it for every text a server (or anything outside this page) provides, before it goes to the writer.
+ * @param text The text, or a value that is turned into text (null and undefined give an empty string)
+ */
+export function stripControlChars(text: unknown): string {
+    if (text === null || text === undefined) return '';
+    return String(text).replace(CONTROL_SEQUENCES, '');
+}
