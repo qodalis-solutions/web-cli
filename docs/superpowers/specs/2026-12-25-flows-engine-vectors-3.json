@@ -1742,6 +1742,749 @@
         "tasks": [],
         "runs": []
       }
+    },
+    {
+      "name": "debug: pause first, step, step, continue; the trace has the evaluations, the decision and the events",
+      "clock": "2026-12-25T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "prep",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "total": 1400,
+                "url": "https://api/{{ trigger.input.id }}"
+              }
+            }
+          },
+          {
+            "id": "big",
+            "type": "control.if",
+            "config": {
+              "condition": "vars.total > 1000"
+            }
+          },
+          {
+            "id": "mid",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "big": true
+              }
+            }
+          },
+          {
+            "id": "small",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "big": false
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_prep_out",
+            "from": "trigger",
+            "to": "prep",
+            "port": "out"
+          },
+          {
+            "id": "e_prep_big_out",
+            "from": "prep",
+            "to": "big",
+            "port": "out"
+          },
+          {
+            "id": "e_big_mid_true",
+            "from": "big",
+            "to": "mid",
+            "port": "true"
+          },
+          {
+            "id": "e_big_small_false",
+            "from": "big",
+            "to": "small",
+            "port": "false"
+          },
+          {
+            "id": "e_mid_done_out",
+            "from": "mid",
+            "to": "done",
+            "port": "out"
+          },
+          {
+            "id": "e_small_done_out",
+            "from": "small",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "trigger": {
+        "input": {
+          "id": 42
+        }
+      },
+      "debug": {
+        "pause": "first"
+      },
+      "timeline": [
+        {
+          "debugger": "step"
+        },
+        {
+          "debugger": "step"
+        },
+        {
+          "debugger": "continue"
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "vars": {
+          "total": 1400,
+          "url": "https://api/42",
+          "big": true
+        },
+        "steps": [
+          {
+            "nodeId": "prep",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "big",
+            "status": "completed",
+            "attempt": 1,
+            "port": "true"
+          },
+          {
+            "nodeId": "mid",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [],
+        "pauses": [
+          "prep",
+          "big",
+          "mid"
+        ],
+        "traces": [
+          {
+            "nodeId": "prep",
+            "evaluations": [
+              {
+                "path": "values.url",
+                "value": "https://api/42"
+              }
+            ],
+            "events": [
+              "started"
+            ]
+          },
+          {
+            "nodeId": "big",
+            "evaluations": [
+              {
+                "path": "condition",
+                "value": true
+              }
+            ],
+            "events": [
+              "started"
+            ],
+            "decision": {
+              "expression": "vars.total > 1000",
+              "value": true,
+              "port": "true"
+            }
+          },
+          {
+            "nodeId": "mid",
+            "evaluations": [],
+            "events": [
+              "started"
+            ]
+          },
+          {
+            "nodeId": "done",
+            "evaluations": [],
+            "events": [
+              "started"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "debug: a breakpoint pauses only before its step; a mock replaces a step (not executed, its port and output used)",
+      "clock": "2026-12-25T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "prep",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "total": 1400,
+                "url": "https://api/{{ trigger.input.id }}"
+              }
+            }
+          },
+          {
+            "id": "big",
+            "type": "control.if",
+            "config": {
+              "condition": "vars.total > 1000"
+            }
+          },
+          {
+            "id": "mid",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "big": true
+              }
+            }
+          },
+          {
+            "id": "small",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "big": false
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_prep_out",
+            "from": "trigger",
+            "to": "prep",
+            "port": "out"
+          },
+          {
+            "id": "e_prep_big_out",
+            "from": "prep",
+            "to": "big",
+            "port": "out"
+          },
+          {
+            "id": "e_big_mid_true",
+            "from": "big",
+            "to": "mid",
+            "port": "true"
+          },
+          {
+            "id": "e_big_small_false",
+            "from": "big",
+            "to": "small",
+            "port": "false"
+          },
+          {
+            "id": "e_mid_done_out",
+            "from": "mid",
+            "to": "done",
+            "port": "out"
+          },
+          {
+            "id": "e_small_done_out",
+            "from": "small",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "trigger": {
+        "input": {
+          "id": 42
+        }
+      },
+      "debug": {
+        "breakpoints": [
+          "mid"
+        ],
+        "mocks": {
+          "big": {
+            "port": "true",
+            "output": {
+              "result": true
+            }
+          }
+        }
+      },
+      "timeline": [
+        {
+          "debugger": "continue"
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "vars": {
+          "total": 1400,
+          "url": "https://api/42",
+          "big": true
+        },
+        "steps": [
+          {
+            "nodeId": "prep",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "big",
+            "status": "completed",
+            "attempt": 1,
+            "port": "true"
+          },
+          {
+            "nodeId": "mid",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [],
+        "pauses": [
+          "mid"
+        ],
+        "traces": [
+          {
+            "nodeId": "prep",
+            "evaluations": [
+              {
+                "path": "values.url",
+                "value": "https://api/42"
+              }
+            ],
+            "events": [
+              "started"
+            ]
+          },
+          {
+            "nodeId": "big",
+            "evaluations": [],
+            "events": [
+              "started",
+              "mocked"
+            ],
+            "mocked": true
+          },
+          {
+            "nodeId": "mid",
+            "evaluations": [],
+            "events": [
+              "started"
+            ]
+          },
+          {
+            "nodeId": "done",
+            "evaluations": [],
+            "events": [
+              "started"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "debug: pause each, then stop cancels the run",
+      "clock": "2026-12-25T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "prep",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "total": 1400,
+                "url": "https://api/{{ trigger.input.id }}"
+              }
+            }
+          },
+          {
+            "id": "big",
+            "type": "control.if",
+            "config": {
+              "condition": "vars.total > 1000"
+            }
+          },
+          {
+            "id": "mid",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "big": true
+              }
+            }
+          },
+          {
+            "id": "small",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "big": false
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_prep_out",
+            "from": "trigger",
+            "to": "prep",
+            "port": "out"
+          },
+          {
+            "id": "e_prep_big_out",
+            "from": "prep",
+            "to": "big",
+            "port": "out"
+          },
+          {
+            "id": "e_big_mid_true",
+            "from": "big",
+            "to": "mid",
+            "port": "true"
+          },
+          {
+            "id": "e_big_small_false",
+            "from": "big",
+            "to": "small",
+            "port": "false"
+          },
+          {
+            "id": "e_mid_done_out",
+            "from": "mid",
+            "to": "done",
+            "port": "out"
+          },
+          {
+            "id": "e_small_done_out",
+            "from": "small",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "trigger": {
+        "input": {
+          "id": 42
+        }
+      },
+      "debug": {
+        "pause": "each"
+      },
+      "timeline": [
+        {
+          "debugger": "step"
+        },
+        {
+          "debugger": "stop"
+        }
+      ],
+      "expect": {
+        "status": "cancelled",
+        "output": null,
+        "vars": {
+          "total": 1400,
+          "url": "https://api/42"
+        },
+        "steps": [
+          {
+            "nodeId": "prep",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          }
+        ],
+        "tasks": [],
+        "runs": [],
+        "pauses": [
+          "prep",
+          "big"
+        ],
+        "traces": [
+          {
+            "nodeId": "prep",
+            "evaluations": [
+              {
+                "path": "values.url",
+                "value": "https://api/42"
+              }
+            ],
+            "events": [
+              "started"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "debug: a wait records started, parked and resumed",
+      "clock": "2026-12-25T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "nap",
+            "type": "control.wait",
+            "config": {
+              "duration": "5m"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_nap_out",
+            "from": "trigger",
+            "to": "nap",
+            "port": "out"
+          },
+          {
+            "id": "e_nap_done_out",
+            "from": "nap",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "trigger": {
+        "input": {
+          "id": 42
+        }
+      },
+      "debug": {},
+      "timeline": [
+        {
+          "advance": "5m"
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "nap",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [],
+        "pauses": [],
+        "traces": [
+          {
+            "nodeId": "nap",
+            "evaluations": [],
+            "events": [
+              "started",
+              "parked",
+              "resumed"
+            ]
+          },
+          {
+            "nodeId": "done",
+            "evaluations": [],
+            "events": [
+              "started"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "debug: a pause nobody answers for an hour cancels the run with debug_timeout",
+      "clock": "2026-12-25T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "prep",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "total": 1400,
+                "url": "https://api/{{ trigger.input.id }}"
+              }
+            }
+          },
+          {
+            "id": "big",
+            "type": "control.if",
+            "config": {
+              "condition": "vars.total > 1000"
+            }
+          },
+          {
+            "id": "mid",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "big": true
+              }
+            }
+          },
+          {
+            "id": "small",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "big": false
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_prep_out",
+            "from": "trigger",
+            "to": "prep",
+            "port": "out"
+          },
+          {
+            "id": "e_prep_big_out",
+            "from": "prep",
+            "to": "big",
+            "port": "out"
+          },
+          {
+            "id": "e_big_mid_true",
+            "from": "big",
+            "to": "mid",
+            "port": "true"
+          },
+          {
+            "id": "e_big_small_false",
+            "from": "big",
+            "to": "small",
+            "port": "false"
+          },
+          {
+            "id": "e_mid_done_out",
+            "from": "mid",
+            "to": "done",
+            "port": "out"
+          },
+          {
+            "id": "e_small_done_out",
+            "from": "small",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "trigger": {
+        "input": {
+          "id": 42
+        }
+      },
+      "debug": {
+        "pause": "first"
+      },
+      "timeline": [
+        {
+          "advance": "61m"
+        }
+      ],
+      "expect": {
+        "status": "cancelled",
+        "error": {
+          "code": "debug_timeout",
+          "nodeId": "prep"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [],
+        "tasks": [],
+        "runs": [],
+        "pauses": [
+          "prep"
+        ],
+        "traces": []
+      }
     }
   ]
 }
