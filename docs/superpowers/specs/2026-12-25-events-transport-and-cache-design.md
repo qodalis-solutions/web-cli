@@ -71,8 +71,12 @@ triggers? }`.
   | `{ "user": true }` | the user the publisher names (`audience.userId` of the publish call); without one, nobody |
   | `{ "permission": "<p>", "user": true }` | that user, or a holder of the permission |
 
-  The declaration decides. The `audience` argument of `publish` only names the user (`userId`); a `permission` in it
-  is ignored (and logged once per type when it differs from the declaration).
+  The declaration is the outer limit. The `audience` argument of `publish` can only **narrow** it: an event reaches a
+  person when the declaration admits them **and**, if the publisher gave an audience, that audience admits them too
+  (its `userId` is that user, or they hold its `permission`; with both, either). So a type declared
+  `"authenticated"` can be published for one user, or for the holders of a permission chosen at run time
+  (`notification:changed` does both), and a publisher can never widen what the declaration allows. For
+  `{ "user": true }` the publisher's `userId` names the user.
 - **An undeclared type is internal.** It reaches in-process subscribers and groups and never a socket, the history
   API of someone without `events:admin`, or another system. Publishing one logs nothing; it is the normal case for
   events a flow invents.
@@ -84,7 +88,10 @@ triggers? }`.
   view, from `events publish`, from the HTTP route or from a `publish_event` step is refused (logged as an error,
   delivered to nobody; the command and route answer `reserved_event_type`) unless the declaration says
   `publishable: true`. The bus sets `source`: a plugin's view always stamps its own id (`options.source` is ignored
-  there); only the host's own bus reference may name a source. This replaces the per-command checks of the flows
+  there); only the host's own bus reference may name a source, and it is not bound by ownership. A host may let one
+  named plugin publish a type of the core (the admin plugin and `config:changed`); nothing else crosses ownership.
+  A declaration without a `schema` (an older plugin) gets one from the keys of its `sample`, with a warning; the
+  core and the plugins of the server repositories always declare a schema. This replaces the per-command checks of the flows
   contract's section 22.1, which stay as the early, readable refusal.
 - **`triggers`** (default true): whether the type may start or resume automation. `false` for `log:*`, `audit:*`,
   `command:*`, `cache:invalidated` and every `local` type: flows event triggers, `wait_for_event` and `on_event`
@@ -97,11 +104,13 @@ triggers? }`.
   `authenticated` ones are free.
 - **Chains.** While a handler runs, the bus keeps the event it is handling in the async context (Node
   `AsyncLocalStorage`, Python `contextvars`, .NET `AsyncLocal`); an event published from there without its own
-  `causationId` gets that event's id as `causationId`, its `correlationId`, and `hops + 1`. The bus drops an event
+  `causationId` gets that event's id as `causationId`, its `correlationId` (the event's own id when it has none),
+  and `hops + 1`. The bus drops an event
   with `hops` over 16 and logs it once per type per minute.
 - **Every existing publish is reviewed** against a declaration: each type gets its audience and schema in the
   catalog (the audiences of the README tables; `reports:source-error` and export events without a user become
-  permission-scoped as on .NET; `session-kicked` and `notification:changed` are `{ user: true }`). The catalog test
+  permission-scoped as on .NET; `session-kicked` is `{ user: true }`; `notification:changed` is `authenticated`, narrowed at each publish to the
+  notification's own user or permission). The catalog test
   of each server fails for a type published in its code and not declared.
 
 ### 3A.2 Custom event types
