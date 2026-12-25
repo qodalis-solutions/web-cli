@@ -2,7 +2,7 @@
 <p>A flow is a trigger and steps. Each step has a <strong>type</strong> (<code ngNonBindable>control.if</code>, <code ngNonBindable>action.http</code>), which the YAML writes as a short name (<code ngNonBindable>if</code>, <code ngNonBindable>http</code>), a few <strong>settings</strong>, and one or more <strong>ports</strong>: the exits a step can leave by. This page lists every step a server ships with and every step the plugins add. The server's own list is <code ngNonBindable>GET /api/v1/qcli/flows/steps</code> (and the Console's step picker); it also shows the steps of the plugins installed on that server.</p>
 <h2 id="how-a-step-runs">How a step runs</h2>
 <ul>
-    <li><strong>Settings are templates.</strong> Before a step runs, every text in its settings is rendered with <code ngNonBindable>&#123;&#123; ... &#125;&#125;</code> (see <a routerLink="/docs/flows/expressions">expressions</a>), except a setting that is an expression itself (<code ngNonBindable>condition</code>, <code ngNonBindable>items</code>, <code ngNonBindable>value</code>, <code ngNonBindable>filter</code>): those are written without braces. After rendering, the settings are checked against the step's schema again; a failure is the step error <code ngNonBindable>config_error</code>.</li>
+    <li><strong>Settings are templates.</strong> Before a step runs, every text in its settings is rendered with <code ngNonBindable>&#123;&#123; ... &#125;&#125;</code> (see <a routerLink="/docs/flows/expressions">expressions</a>), except a setting that is an expression itself (<code ngNonBindable>condition</code>, <code ngNonBindable>items</code>, <code ngNonBindable>value</code>, and the filter of an event trigger): those are written without braces. After rendering, the settings are checked against the step's schema again; a failure is the step error <code ngNonBindable>config_error</code>.</li>
     <li><strong>Ports.</strong> A step leaves by one port. Every step except triggers, <code ngNonBindable>end</code> and <code ngNonBindable>fail</code> also has the port <code ngNonBindable>error</code>: when the step fails and its <code ngNonBindable>on_error</code> names a step, the run goes there by this port, and <code ngNonBindable>run.error</code> holds <code ngNonBindable>&#123; step, code, message &#125;</code>. <code ngNonBindable>on_error: continue</code> goes on as if nothing happened; <code ngNonBindable>on_error: fail</code>, the default, ends the run.</li>
     <li><strong>Output.</strong> What a step produces is kept as <code ngNonBindable>steps.&lt;id&gt;.output</code>. A failed step keeps <code ngNonBindable>steps.&lt;id&gt;.error</code> (<code ngNonBindable>&#123; code, message &#125;</code>), and an output it carries (an HTTP answer with an unexpected status, a command that exited non-zero) stays in <code ngNonBindable>steps.&lt;id&gt;.output</code>.</li>
     <li><strong>Permissions.</strong> A step that needs a permission (the last column below) is refused when the flow's <code ngNonBindable>permissions</code> do not list it (<code ngNonBindable>missing_permission</code> when the flow is saved). The run uses the flow's identity, not the person who started it.</li>
@@ -172,7 +172,7 @@
     </tbody>
 </table>
 <p><strong>Ports:</strong> <code ngNonBindable>each</code>, <code ngNonBindable>done</code>, <code ngNonBindable>error</code></p>
-<p><strong>Output:</strong> <code ngNonBindable>&#123; index: integer, count: integer &#125;</code></p>
+<p><strong>Output</strong> of <code ngNonBindable>each</code>: <code ngNonBindable>&#123; index: integer, count: integer &#125;</code>; of <code ngNonBindable>done</code>: <code ngNonBindable>&#123; count: integer &#125;</code></p>
 <docs-flow-example file="nightly-report.flow.yaml" step="each_name"></docs-flow-example>
 <h3 id="step-control-set"><code ngNonBindable>control.set</code></h3>
 <p>Sets variables: the rendered values are merged into <code ngNonBindable>vars</code>.</p>
@@ -196,7 +196,7 @@
         <tr><th>Setting</th><th>Type</th><th>Default</th><th>Required</th><th>Notes</th></tr>
     </thead>
     <tbody>
-        <tr><td><code ngNonBindable>flow</code></td><td>string (flow)</td><td></td><td>yes</td><td>The name of the flow to start. It must grant <code ngNonBindable>flows:run</code> and the person who saved this flow must be allowed to start it.</td></tr>
+        <tr><td><code ngNonBindable>flow</code></td><td>string (flow)</td><td></td><td>yes</td><td>The name of the flow to start. This flow must list <code ngNonBindable>flows:run</code> in its permissions. When the name is written out (not a template), the person who saved this flow must be allowed to start the other flow.</td></tr>
         <tr><td><code ngNonBindable>input</code></td><td>object</td><td></td><td></td><td>The child's input. Strings are templates. Checked like a manual input of that flow.</td></tr>
         <tr><td><code ngNonBindable>wait</code></td><td>boolean</td><td><code ngNonBindable>true</code></td><td></td><td>With <code ngNonBindable>true</code> the step waits for the child and ends with its output, or fails with <code ngNonBindable>subflow_failed</code>. With <code ngNonBindable>false</code> it ends at once with <code ngNonBindable>&#123; runId &#125;</code>. Cancelling this run cancels the child.</td></tr>
     </tbody>

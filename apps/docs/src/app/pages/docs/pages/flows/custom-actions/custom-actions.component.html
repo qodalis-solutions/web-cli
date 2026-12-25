@@ -30,7 +30,7 @@
     </thead>
     <tbody>
         <tr><td><code ngNonBindable>name</code></td><td>Lower case letters, digits and underscores, starting with a letter, at most 40. Unique. It cannot change once saved. The step type is <code ngNonBindable>custom.&lt;name&gt;</code></td></tr>
-        <tr><td><code ngNonBindable>title</code>, <code ngNonBindable>description</code>, <code ngNonBindable>icon</code></td><td>What the palette shows. The icon is one emoji or character</td></tr>
+        <tr><td><code ngNonBindable>title</code>, <code ngNonBindable>description</code>, <code ngNonBindable>icon</code></td><td>What the palette shows. The icon is a short text (at most 16 characters), usually one emoji</td></tr>
         <tr><td><code ngNonBindable>group</code></td><td>The heading in the palette. <code ngNonBindable>Custom</code> by default; not <code ngNonBindable>trigger</code>, <code ngNonBindable>control</code> or <code ngNonBindable>action</code></td></tr>
         <tr><td><code ngNonBindable>inputs</code></td><td>The settings of the step (below)</td></tr>
         <tr><td><code ngNonBindable>run</code></td><td>What it does (below). Required</td></tr>
@@ -108,7 +108,7 @@ flows actions update create_ticket --definition '&lt;yaml or json&gt;'
 flows actions test create_ticket --input '&#123;"subject":"Printer is on fire"&#125;'
 flows actions delete create_ticket --yes [--force]</code></pre>
 </div>
-<p>Each takes <code ngNonBindable>--json</code>. MCP (when enabled) has <code ngNonBindable>flows_actions_list</code>, <code ngNonBindable>flows_action_get</code>, <code ngNonBindable>flows_action_save</code> (creates or replaces), <code ngNonBindable>flows_action_delete</code> and <code ngNonBindable>flows_action_test</code>. Changes publish <code ngNonBindable>flow:action-created</code>, <code ngNonBindable>flow:action-updated</code> and <code ngNonBindable>flow:action-deleted</code>, and the audit log records <code ngNonBindable>flows.action.create</code>, <code ngNonBindable>update</code>, <code ngNonBindable>delete</code> and <code ngNonBindable>test</code>.</p>
+<p>Each takes <code ngNonBindable>--json</code> except <code ngNonBindable>delete</code> (which takes <code ngNonBindable>--yes</code> and <code ngNonBindable>--force</code>). MCP (when enabled) has <code ngNonBindable>flows_actions_list</code>, <code ngNonBindable>flows_action_get</code>, <code ngNonBindable>flows_action_save</code> (creates or replaces), <code ngNonBindable>flows_action_delete</code> and <code ngNonBindable>flows_action_test</code>. Changes publish <code ngNonBindable>flow:action-created</code>, <code ngNonBindable>flow:action-updated</code> and <code ngNonBindable>flow:action-deleted</code>, and the audit log records <code ngNonBindable>flows.action.create</code>, <code ngNonBindable>update</code>, <code ngNonBindable>delete</code> and <code ngNonBindable>test</code>.</p>
 <h2 id="actions-in-code">Actions in code</h2>
 <p>A host adds an action from its own code with <code ngNonBindable>addAction</code>. It is listed and usable like a stored one, but it is <strong>read-only</strong> in the Console (origin <code ngNonBindable>code</code>): updating or deleting it answers 409 <code ngNonBindable>code_action</code>, and a stored action cannot take its name. Duplicate it in the Console to get an editable copy.</p>
 <div class="code-block">

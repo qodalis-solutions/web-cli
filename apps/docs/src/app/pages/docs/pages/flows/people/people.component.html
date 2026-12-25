@@ -20,8 +20,8 @@
         <tr><th>Setting</th><th>Meaning</th></tr>
     </thead>
     <tbody>
-        <tr><td><code ngNonBindable>title</code></td><td>What the person is asked. A template. Required, at most 200 characters</td></tr>
-        <tr><td><code ngNonBindable>description</code></td><td>Details. A template, at most 2000 characters</td></tr>
+        <tr><td><code ngNonBindable>title</code></td><td>What the person is asked. A template. Required. Text over 200 characters is cut</td></tr>
+        <tr><td><code ngNonBindable>description</code></td><td>Details. A template. Text over 2000 characters is cut</td></tr>
         <tr><td><code ngNonBindable>actors</code></td><td>Who may act (above). Required</td></tr>
         <tr><td><code ngNonBindable>form</code></td><td>What the person fills in: a list of <a routerLink="/docs/flows/parameters">parameters</a> (name, title, type, required, default, options). The values are checked when the task is completed</td></tr>
         <tr><td><code ngNonBindable>outcomes</code></td><td>The buttons. A list of 1 to 10 outcomes, each with a <code ngNonBindable>name</code>, an optional <code ngNonBindable>title</code> (at most 100 characters) and an optional <code ngNonBindable>style</code>: <code ngNonBindable>default</code>, <code ngNonBindable>primary</code> or <code ngNonBindable>danger</code>. Without a list the outcomes are <code ngNonBindable>approve</code> (primary) and <code ngNonBindable>reject</code> (danger)</td></tr>
@@ -29,7 +29,7 @@
         <tr><td><code ngNonBindable>remind</code></td><td>When to send a reminder to the actors. Used only when it is shorter than <code ngNonBindable>due</code></td></tr>
     </tbody>
 </table>
-<p>An outcome name starts with a lower case letter, then letters, digits or underscores (at most 40). The names <code ngNonBindable>timeout</code> and <code ngNonBindable>error</code> are taken. Each outcome is a port of the step. The step has the port <code ngNonBindable>timeout</code> only when <code ngNonBindable>due</code> is set. Like every step it also takes the common settings <code ngNonBindable>retry</code>, <code ngNonBindable>timeout</code> and <code ngNonBindable>on_error</code>; see <a routerLink="/docs/flows/steps">steps</a>.</p>
+<p>An outcome name starts with a lower case letter, then letters, digits or underscores (at most 40). The names <code ngNonBindable>timeout</code> and <code ngNonBindable>error</code> are taken. Each outcome is a port of the step. The step has the port <code ngNonBindable>timeout</code> only when <code ngNonBindable>due</code> is set. Like every step it also takes <code ngNonBindable>retry</code> and <code ngNonBindable>on_error</code> (in YAML the key <code ngNonBindable>timeout</code> of a task is the branch taken when <code ngNonBindable>due</code> passes, not a time limit of the step); see <a routerLink="/docs/flows/steps">steps</a>.</p>
 <docs-flow-example file="refund-approval.flow.yaml" step="decide"></docs-flow-example>
 <p>This step asks the group <code ngNonBindable>admin</code> to approve a refund. <code ngNonBindable>approve</code>, <code ngNonBindable>reject</code> and <code ngNonBindable>timeout</code> each name the step that follows. Nobody answers in two days: the task expires and the run leaves by <code ngNonBindable>timeout</code>. One day in, the group gets a reminder.</p>
 <h3 id="outcomes-and-wiring">Outcomes and wiring</h3>
@@ -88,7 +88,7 @@
     </tbody>
 </table>
 <h2 id="my-tasks-in-the-console">My tasks in the Console</h2>
-<p>The Flows page has a <strong>My tasks</strong> button with the number of tasks waiting for you. It opens the list of your tasks: the ones named for you (by user, by group or by permission) and the ones you claimed. The list can be filtered by state and flow, and a person with <code ngNonBindable>flows:admin</code> can switch from <em>Mine</em> to <em>All tasks</em>. The overview of the Flows page shows <em>Tasks for you</em> too.</p>
+<p>The Flows page has a <strong>My tasks</strong> button with the number of tasks waiting for you. It opens the list of your tasks: the ones named for you (by user, by group or by permission) and the ones you claimed. The list can be filtered by state and flow, and a person with <code ngNonBindable>flows:admin</code> can switch from <em>Mine</em> to <em>All tasks</em>. The Flows card on the Console's Overview page shows the tasks for you too.</p>
 <p>A task opens on its own page with the description, who may act, the due time, the form, a comment box and one button per outcome, styled by the outcome's <code ngNonBindable>style</code>. <strong>Claim</strong> and <strong>Release</strong> take or give up the task; when someone else claimed it, the buttons say so and only they can complete it. <strong>Reassign</strong> and <strong>Cancel the task</strong> appear for <code ngNonBindable>flows:admin</code>. The page links to the run, and the run's detail shows a <em>Waiting for a person</em> block with a link to the open task.</p>
 <h2 id="tasks-in-the-terminal">Tasks in the terminal</h2>
 <div class="code-block">
@@ -120,13 +120,13 @@ flows tasks complete &lt;id&gt; --outcome approve --values '&#123;"note":"ok"&#1
 <p>A new task sends a notification (key <code ngNonBindable>flows:task:&lt;id&gt;</code>, kind <code ngNonBindable>flows.task</code>) with the task's title and description and the link <code ngNonBindable>/x/flows/tasks/&lt;id&gt;</code>, which opens the task in the Console. Who sees it:</p>
 <ul>
     <li>The <strong>users</strong> named in <code ngNonBindable>actors</code> and the <strong>members of its groups</strong>, resolved when the task is made, see it. Nobody else does. A person who joins the group later is not notified (the task is still in their list).</li>
-    <li>When the actors name a <strong>permission</strong>, everyone who holds it gets a second notification.</li>
+    <li>When the actors name a <strong>permission</strong>, everyone who holds it is told; when users or groups are named too, the permission holders get a second notification of their own.</li>
     <li>If the server cannot look up people (no users plugin), the task notifies by permission only: the holders of its <code ngNonBindable>permission</code>, or else of <code ngNonBindable>flows:tasks</code>.</li>
     <li>When actors name people nobody can be found for, no notification is sent; the task is still in the lists.</li>
 </ul>
 <p><code ngNonBindable>remind</code> sends the same notification again with the severity <em>warning</em> and the title starting <em>Reminder:</em>. Completing, cancelling or expiring the task clears its notifications. A reassign notifies the new actors.</p>
 <h2 id="who-may-start-a-flow">Who may start a flow</h2>
-<p>Besides tasks, <code ngNonBindable>runners</code> uses the same actors shape (<code ngNonBindable>users</code>, <code ngNonBindable>groups</code>, <code ngNonBindable>permission</code>) to limit who may start a flow <strong>by hand</strong>: from the Run button, the API, the terminal or MCP. It is a key of the flow document (a sibling of <code ngNonBindable>permissions</code>). Without runners, anyone with <code ngNonBindable>flows:run</code> may start the flow. <code ngNonBindable>flows:admin</code> always may. Anyone else gets 403 <code ngNonBindable>not_runner</code>.</p>
+<p>Besides tasks, <code ngNonBindable>runners</code> uses the same actors shape (<code ngNonBindable>users</code>, <code ngNonBindable>groups</code>, <code ngNonBindable>permission</code>) to limit who may start a flow <strong>by hand</strong>: from the Run button, the API, the terminal or MCP. It is a key of the flow document (a sibling of <code ngNonBindable>permissions</code>). Without runners, anyone with <code ngNonBindable>flows:run</code> may start the flow. A person who holds <code ngNonBindable>flows:run</code> and <code ngNonBindable>flows:admin</code> always may. Anyone else gets 403 <code ngNonBindable>not_runner</code>.</p>
 <ul>
     <li><strong>Triggers are not checked.</strong> A schedule, an event or a webhook starts the flow whatever its runners say.</li>
     <li><code ngNonBindable>GET /flows</code> and <code ngNonBindable>GET /flows/&#123;id&#125;</code> answer <code ngNonBindable>canRun</code> for the caller, and the Console hides the Run button when it is false.</li>
