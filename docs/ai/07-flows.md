@@ -165,7 +165,7 @@ Trigger types:
 | `manual` | `params` (see Parameters) or `input_schema` | someone runs the flow (Console, terminal, API, MCP, a job of kind `flow`) |
 | `event` | `event` (a type or `ns:*`), `filter` | a matching event is published and the filter is truthy; never on the `flow:run-*` events of the same flow; refused at 8 hops |
 | `schedule` | `cron` (5 fields; `*`, lists, ranges, steps; no names or seconds), `time_zone` (IANA, default UTC), `input` | the time comes; needs the jobs plugin |
-| `webhook` | `secret` (optional) | `POST /api/qcli/flows/hooks/<token>` (public; the 64-hex token is the credential; body up to 256 KB is `trigger.data`; with a secret the header `X-Signature: sha256=<hmac of the raw body>`); answers 202 `{ runId }`, 404, 429 over 60 a minute |
+| `webhook` | `secret` (optional) | `POST /api/qcli/flows/hooks/<token>` (public; the 64-hex token is the credential; body up to 256 KB, read as JSON whatever the content type, is `trigger.data` (empty: `{}`; not JSON: 400 `invalid_json`); with a secret the header `X-Signature: sha256=<hmac of the raw bytes>`, checked first); answers 202 `{ runId }`, 401, 404, 429 over 60 a minute |
 
 Import and export: `POST /flows/import` with `{ yaml, overwrite? }` (all or none; new flows are drafts, disabled, unless the text says `enabled: true`, which publishes and enables them and needs `flows:publish` and every permission listed), `POST /flows/yaml` with `{ ids }` gives `{ yaml }`; terminal `flows export <name>`, `flows import --definition '<yaml|json>' [--overwrite]`, `flows show <name> --yaml`.
 
