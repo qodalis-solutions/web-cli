@@ -24,12 +24,13 @@
   "docs.not-found.description": "\u041f\u043e \u044d\u0442\u043e\u043c\u0443 \u0430\u0434\u0440\u0435\u0441\u0443 \u043d\u0435\u0442 \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u044b. \u0412\u043e\u0437\u043c\u043e\u0436\u043d\u043e, \u043e\u043d\u0430 \u043f\u0435\u0440\u0435\u043c\u0435\u0449\u0435\u043d\u0430: \u0432\u044b\u0431\u0435\u0440\u0438\u0442\u0435 \u043e\u0442\u043f\u0440\u0430\u0432\u043d\u0443\u044e \u0442\u043e\u0447\u043a\u0443 \u043d\u0438\u0436\u0435 \u0438\u043b\u0438 \u0432\u043e\u0441\u043f\u043e\u043b\u044c\u0437\u0443\u0439\u0442\u0435\u0441\u044c \u0431\u043e\u043a\u043e\u0432\u043e\u0439 \u043f\u0430\u043d\u0435\u043b\u044c\u044e.",
   "docs.not-found.home": "\u0413\u043b\u0430\u0432\u043d\u0430\u044f \u0441\u0442\u0440\u0430\u043d\u0438\u0446\u0430",
 
-  "home.hero.badge": "Открытый исходный код · Angular · React · Vue",
-  "home.hero.title": "Фреймворк веб-терминала",
-  "home.hero.title-accent": "для любого фронтенда.",
-  "home.hero.subtitle": "Добавьте полнофункциональный CLI в любое приложение. Вкладки, разделённые панели, экосистема плагинов, темы, автодополнение — всё что нужно, ничего лишнего.",
+  "home.hero.badge": "Сервер · Console · CLI",
+  "home.hero.title": "Сервер, веб-Console и терминал",
+  "home.hero.title-accent": "для бэк-офиса вашего приложения.",
+  "home.hero.subtitle": "Qodalis — это сервер, который вы расширяете плагинами, веб-Console для работы с ним и терминал для всего, что умеет Console. Он работает на ваших собственных машинах. Этот сайт описывает терминал: движок, компоненты для Angular, React и Vue и плагины.",
   "home.hero.try-it": "Попробовать вживую",
   "home.hero.read-docs": "Читать документацию",
+  "home.hero.what-is": "Что такое Qodalis",
   "home.hero.copied": "Скопировано!",
   "home.hero.copy": "Копировать",
 
@@ -101,6 +102,7 @@
   "home.cta.github": "Посмотреть на GitHub",
 
   "sidebar.getting-started": "Начало Работы",
+  "sidebar.what-is-qodalis": "Что такое Qodalis",
   "sidebar.built-in-commands": "Встроенные Команды",
   "sidebar.configuration": "Конфигурация",
   "sidebar.core-concepts": "Основные Концепции",
@@ -163,7 +165,9 @@
   "sidebar.flows-examples": "Примеры",
 
   "docs.getting-started.title": "Начало Работы",
+  "docs.what-is-qodalis.title": "Что такое Qodalis",
   "docs.getting-started.intro": "Qodalis CLI — это мультифреймворковый компонент терминала для веба. Он предоставляет полностью интерактивный терминал на базе xterm.js с архитектурой плагинов, встроенными командами и нативными обёртками для Angular, React и Vue.",
+  "docs.getting-started.platform-hint": "Qodalis CLI — это терминал, одна из трёх частей Qodalis (сервер, Console и терминал). Как они связаны, читайте в разделе",
   "docs.getting-started.installation": "Установка",
   "docs.getting-started.installation-desc": "Выберите ваш фреймворк и установите соответствующий пакет:",
   "docs.getting-started.quick-start-angular": "Быстрый Старт: Angular",

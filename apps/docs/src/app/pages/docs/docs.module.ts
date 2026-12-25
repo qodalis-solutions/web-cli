@@ -13,8 +13,15 @@ const routes: Routes = [
         children: [
             {
                 path: '',
-                redirectTo: 'getting-started',
+                redirectTo: 'what-is-qodalis',
                 pathMatch: 'full',
+            },
+            {
+                path: 'what-is-qodalis',
+                loadChildren: () =>
+                    import('./pages/what-is-qodalis/what-is-qodalis.module').then(
+                        (m) => m.WhatIsQodalisModule,
+                    ),
             },
             {
                 path: 'playground',

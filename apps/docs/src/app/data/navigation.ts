@@ -10,6 +10,7 @@ export interface NavItem {
 }
 
 export const DOCS_NAV: NavItem[] = [
+    { label: 'sidebar.what-is-qodalis', path: '/docs/what-is-qodalis' },
     { label: 'sidebar.getting-started', path: '/docs/getting-started' },
     {
         label: 'sidebar.android-app',
@@ -90,10 +91,10 @@ export const DOCS_NAV: NavItem[] = [
             { label: 'sidebar.dotnet-server', path: '/docs/server-integration/dotnet' },
             { label: 'sidebar.node-server', path: '/docs/server-integration/node' },
             { label: 'sidebar.python-server', path: '/docs/server-integration/python' },
-            { label: 'sidebar.console', path: '/docs/console' },
             { label: 'sidebar.server-plugin-commands', path: '/docs/server-plugin-commands' },
         ],
     },
+    { label: 'sidebar.console', path: '/docs/console' },
     {
         label: 'sidebar.reports',
         path: '/docs/reports',

@@ -80,7 +80,7 @@ function collectRoutes({ DOCS_NAV, PLUGINS }, en, defaultDescription) {
     const plugins = new Map(PLUGINS.map((p) => [`/docs/plugins/${p.id}`, p]));
     const label = (key) => (key.startsWith('sidebar.') ? (en[key] ?? key) : key);
     const routes = [
-        { path: '/', title: `${SITE_NAME} — Web Terminal Framework for Angular, React & Vue`, description: defaultDescription, priority: '1.0' },
+        { path: '/', title: 'Qodalis — a server, a web Console and a terminal for your back office', description: defaultDescription, priority: '1.0' },
     ];
     const seen = new Set(['/']);
     const add = (item) => {
@@ -141,7 +141,7 @@ async function main() {
     const template = readFileSync(indexFile, 'utf8').replace(/\s*<!-- seo -->[\s\S]*?<!-- \/seo -->/, '');
     const en = JSON.parse(readFileSync(join(appDir, 'src/assets/i18n/en.json'), 'utf8'));
     const defaultDescription =
-        template.match(/<meta\s+name="description"\s+content="([^"]*)"/)?.[1] ?? 'Web terminal framework for Angular, React and Vue.';
+        template.match(/<meta\s+name="description"\s+content="([^"]*)"/)?.[1] ?? 'Qodalis is a server you extend with plugins, a web Console to operate it, and a terminal for everything the Console does. It runs on your own machines.';
 
     const routes = collectRoutes(await loadData(), en, defaultDescription);
 
@@ -156,10 +156,10 @@ async function main() {
             write(join(distDir, route.path.slice(1), 'index.html'), html);
         }
     }
-    // /docs redirects to getting-started in the app; point crawlers at the real page
-    const gettingStarted = routes.find((r) => r.path === '/docs/getting-started');
-    if (gettingStarted) {
-        const html = renderPage(template, { ...gettingStarted, canonical: `${site}/docs/getting-started` });
+    // /docs redirects to what-is-qodalis in the app; point crawlers at the real page
+    const docsRoot = routes.find((r) => r.path === '/docs/what-is-qodalis');
+    if (docsRoot) {
+        const html = renderPage(template, { ...docsRoot, canonical: `${site}/docs/what-is-qodalis` });
         write(join(distDir, 'docs.html'), html);
         write(join(distDir, 'docs', 'index.html'), html);
     }

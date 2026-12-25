@@ -24,12 +24,13 @@
   "docs.not-found.description": "No hay ninguna p\u00e1gina en esta direcci\u00f3n. Puede que se haya movido: elige un punto de partida abajo o usa la barra lateral.",
   "docs.not-found.home": "P\u00e1gina de inicio",
 
-  "home.hero.badge": "Código Abierto · Angular · React · Vue",
-  "home.hero.title": "Un framework de terminal web",
-  "home.hero.title-accent": "para cualquier frontend.",
-  "home.hero.subtitle": "Integra un CLI completo en cualquier aplicación. Pestañas, paneles divididos, ecosistema de plugins, temas, autocompletado — todo lo que necesitas, nada que no.",
+  "home.hero.badge": "Servidor · Console · CLI",
+  "home.hero.title": "Un servidor, una Console web y un terminal",
+  "home.hero.title-accent": "para el back office de tu aplicación.",
+  "home.hero.subtitle": "Qodalis es un servidor que amplías con plugins, una Console web para operarlo y un terminal para todo lo que hace la Console. Funciona en tus propias máquinas. Este sitio documenta el terminal: el motor, los componentes de Angular, React y Vue y los plugins.",
   "home.hero.try-it": "Pruébalo en vivo",
   "home.hero.read-docs": "Leer la documentación",
+  "home.hero.what-is": "Qué es Qodalis",
   "home.hero.copied": "¡Copiado!",
   "home.hero.copy": "Copiar",
 
@@ -101,6 +102,7 @@
   "home.cta.github": "Ver en GitHub",
 
   "sidebar.getting-started": "Primeros Pasos",
+  "sidebar.what-is-qodalis": "Qué es Qodalis",
   "sidebar.built-in-commands": "Comandos Integrados",
   "sidebar.configuration": "Configuración",
   "sidebar.core-concepts": "Conceptos Fundamentales",
@@ -163,7 +165,9 @@
   "sidebar.flows-examples": "Ejemplos",
 
   "docs.getting-started.title": "Primeros Pasos",
+  "docs.what-is-qodalis.title": "Qué es Qodalis",
   "docs.getting-started.intro": "Qodalis CLI es un componente de terminal multi-framework para la web. Proporciona un terminal completamente interactivo basado en xterm.js con una arquitectura de plugins, comandos integrados y wrappers nativos para Angular, React y Vue.",
+  "docs.getting-started.platform-hint": "Qodalis CLI es el terminal, una de las tres partes de Qodalis (el servidor, la Console y el terminal). Para ver cómo encajan, lee",
   "docs.getting-started.installation": "Instalación",
   "docs.getting-started.installation-desc": "Elige tu framework e instala el paquete correspondiente:",
   "docs.getting-started.quick-start-angular": "Inicio Rápido: Angular",
