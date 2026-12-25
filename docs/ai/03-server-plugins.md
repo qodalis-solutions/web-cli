@@ -1068,7 +1068,8 @@ The admin plugin serves the Qodalis Console ("the Console", the servers' admin U
 
 | Page | Plugin | Permission |
 |---|---|---|
-| Jobs (`/x/jobs`) | jobs | `jobs:read` |
+| Jobs (`/x/jobs`; also jobs defined at runtime: New job, Code view, Test run, Versions) | jobs | `jobs:read` (`jobs:edit` to create and edit runtime jobs, `jobs:manage` to start and test) |
+| Flows (`/x/flows`, group Operations; tabs Flows, Runs, Tasks, Actions, Sources) | flows | `flows:read` (`flows:edit`, `flows:publish`, `flows:run`, `flows:tasks`, `flows:admin` for the actions of each tab) |
 | Audit (`/x/audit`) | audit (the users plugin adds it) | `audit:read` |
 | Filesystem (`/x/filesystem`) | core, with the filesystem enabled | `files:read` |
 | Data explorer (`/x/data-explorer`) | core, with data explorer sources | `data:query` |
