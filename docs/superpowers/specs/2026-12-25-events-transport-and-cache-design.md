@@ -1149,110 +1149,180 @@ Numbers are this copy's. With several copies the answer says so (`instanceId`, `
 - On a server without the stats routes (404) or with `enabled: false` the Overview shows the tiles the transport
   route can fill and says that numbers are off; the pages per type and subscriber show everything but numbers.
 
-## 28. Groups are the queues: delay, rate, pause, purge (2026-12-26)
+## 28. Groups are the queues: delay, rate, pause, purge (2026-12-26, revised after review)
 
 Decision: the server gets no separate queue feature. Jobs, flows and handlers in a consumer group already are three
 ways to run work in the background, and a group on a durable transport is a queue: one copy takes each event,
 failures are retried, dead letters can be replayed, the backlog survives a restart. What a queue has and a group
-lacks is added to groups, and the Console shows a group as what it is.
+lacks is added to groups, and the Console shows a group as what it is. (Review:
+`reports/review-queues-roles.md` of the session, 29 findings; this text is the design after it.)
 
 ```
- publish(type, data, { delaySeconds })
-        │
-        ▼
- ┌─────────────┐  one copy per event,     ┌───────────────────────────┐
- │  transport  │  per group               │ group  mail.deliveries    │
- │ memory / db │ ───────────────────────▶ │  pending ▸ in flight ▸ ✔  │──▶ handler
- │ / RabbitMQ  │                          │     ▲         │ failed    │
- └─────────────┘                          │     └─ retry ─┘ (5 s, 30 s, 3 min, 18 min)
-                                          │               ▼ after maxAttempts
-                                          │           dead letters ── replay / discard
-                                          └───────────────────────────┘
+ publish(type, data, { notBefore })            publish(type, data)
+        │ later                                        │ now
+        ▼                                              ▼
+ ┌──────────────────┐  due: any copy claims   ┌─────────────┐  one copy per event,  ┌─────────────────────────┐
+ │ scheduled events │  it and publishes it ─▶ │  transport  │  per group            │ group  mail.deliveries  │
+ │ (a table)        │  as an ordinary event   │ memory / db │ ────────────────────▶ │ pending ▸ in flight ▸ ✔ │─▶ handler
+ └──────────────────┘                         │ / RabbitMQ  │                       │    ▲        │ failed    │
+                                              └─────────────┘                       │    └ retry ─┘ 5 s, 30 s, 3 min, 18 min
+                                                                                    │             ▼ after maxAttempts
+                                                                                    │        dead letters ─ replay / discard
+                                                                                    └─────────────────────────┘
 ```
 
-### 28.1 What is added
+### 28.1 Delayed delivery
 
-- **Delayed delivery.** `publish(type, data, audience, { delaySeconds })` (1 second to 7 days; also `notBefore`, an
-  ISO time, at most 7 days ahead; both is 400 `invalid_event`): the event is stored now, gets its id and time now,
-  and is delivered to groups, broadcast subscribers, sockets and the history when the delay has passed. Until
-  then it is a **scheduled** event: counted per type, listed by `GET /events/scheduled?type=&page=&size=`
-  (`events:admin`), and cancellable with `DELETE /events/scheduled/<id>` (204; 404 when it already went out).
-  - memory transport: a timer; scheduled events are lost on a restart, like its backlog, at most 10,000 of them
-    (the next is refused, 429 `too_many_scheduled`).
-  - database transport: the row carries `visible_at`; any copy delivers it when due (the poll, on its own timer).
-  - RabbitMQ transport: a wait queue per deployment (`qcli.events.<id>.delayed`) with a per-message TTL that
-    dead-letters into the deployment's exchange; no broker plugin is needed. Because one wait queue delivers in
-    order, a delay is rounded up to one of the steps 1 s, 5 s, 30 s, 1 min, 5 min, 30 min, 1 h, 6 h, 24 h and the
-    rest is waited in the next smaller step (an event re-enters a wait queue until its time has come), so delivery
-    is never early and at most one second late per hop. Listing and cancelling scheduled events is not possible on
-    this transport: the routes answer 409 `not_supported_by_transport`, and the Console says so.
-  - The `publish_event` flow step, `events publish --delay <seconds>` and `POST /events/publish`
-    (`delaySeconds`, `notBefore`) take it. The outbox keeps the delay.
-- **A rate limit per group.** `subscribe(pattern, handler, { group, ratePerSecond })` (0.1 to 1,000; unset: no
-  limit), beside the existing `parallel`: a copy starts at most that many deliveries of the group per second
-  (token bucket, burst of one second). It is per copy; with several copies the group's rate is the sum, and the
-  docs say so. A person can lower or lift it while the server runs (28.2).
-- **Pause and resume.** A paused group takes no new deliveries; what is in flight finishes; its backlog grows and
-  nothing is lost. The state is the transport's, so every copy obeys within 5 seconds (memory: this copy;
-  database: a row in the groups table; RabbitMQ: announced with the internal event `events:group-changed` and
-  kept in the config store, re-read at start). A paused group is paused after a restart too.
-- **Purge.** Drops a group's pending events (not the in-flight ones, not its dead letters, not the events
-  themselves: other groups still get them). Answers how many were dropped. Dead letters keep their own two actions
-  (replay, discard), now also "replay all" and "discard all" for one group.
+- `publish(type, data, audience, { notBefore })`: an ISO time at most 7 days ahead (earlier than now: published
+  at once). The command and the flow step also take a delay and convert it (`events publish --delay <seconds>`,
+  `publish_event` with `delaySeconds`); the HTTP route takes `notBefore` or `delaySeconds`, both is 400
+  `invalid_event`. The outbox stores the absolute time.
+- A delayed event is **not on the transport until it is due**. It is a row of the **scheduled events store**
+  `{ id, type, data, audience, source, correlationId, causationId, hops, notBefore, requestedAt }`. When it is
+  due, one copy claims the row (a conditional update, like a flow run's claim) and publishes it as an ordinary
+  event: **the same id, `timestamp` = the time it is released, `requestedAt` = the time it was asked for**. So
+  nothing downstream sees an old event: the 5-minute rule for broadcasts (21), retention, history and sockets all
+  work on the release time, and the copy that asked gets it like every other copy. A row whose publish failed
+  stays and is retried by the next sweep (every 5 seconds, on its own timer); the claim expires after 60 seconds.
+  Delivery is never early and at most one sweep late.
+- The store: in memory by default (a timer; lost on a restart; at most 10,000 rows) and usable only with the
+  memory transport. A durable transport needs a durable store: the database transport brings one in its own
+  database; with RabbitMQ the `databases` plugin's connection is used when one is configured, otherwise a delayed
+  publish is refused with 409 `delay_needs_database` (and the Console says so). There is no broker-side delay
+  scheme. A durable store holds at most 100,000 scheduled events (429 `too_many_scheduled`).
+- `GET /events/scheduled?type=&page=&size=` lists them (the event's data is shown only to a caller inside its
+  audience, like the history), `DELETE /events/scheduled/<id>` cancels one (204; 404 when it already went out). They
+  work on every store. A scheduled event counts per type in 27's numbers as `scheduled`.
+- Idempotence is unchanged: a flow trigger keys on the event id, so a released event starts a run once; a wait
+  is satisfied by the waits that exist at release.
 
-### 28.2 API and command (`events:admin`; every change is audited with who, group and count)
+### 28.2 Rate, pause, purge
 
-- `GET /events/groups?q=&page=&size=`: the groups as queues: `{ group, pattern, source, title?, system?, state:
-  running | paused, parallel, ratePerSecond?, maxAttempts, pending, inFlight, dead, scheduled?, consumers }`
-  (`consumers`: copies that subscribe to it now, when the transport knows).
-- `POST /events/groups/<group>/pause`, `/resume`; `PUT /events/groups/<group>/limits` `{ ratePerSecond?: number |
-  null, parallel?: number }` (kept in the config store, wins over the code's values until reset with `null`);
-  `POST /events/groups/<group>/purge` → `{ purged }`; `POST /events/groups/<group>/dead-letters/replay-all`,
-  `/discard-all` → `{ count }`.
-- A system group (26.1) can be paused and purged only with the `force=1` query parameter, and the Console asks
-  twice, naming what stops working (for `flows.triggers`: "no flow is started by an event while this is paused").
-- `events groups`, `events group pause|resume|purge <group>`, `events scheduled`, `events cancel <id>`.
+- **Rate limit**: `subscribe(pattern, handler, { group, ratePerSecond })` (0.1 to 1,000; unset: none), in code
+  only: there is no runtime override in this version. A copy starts at most that many deliveries of the group per
+  second: a token bucket that holds at most `max(1, ratePerSecond)` tokens. It is per copy, like `parallel`; the
+  docs say that N copies give N times the rate. **A transport must not take what it cannot start**: the database
+  transport claims only as many deliveries as the bucket and `parallel` allow right now, so a low rate never lets
+  a lease run out and an attempt be counted for work that did not start.
+- **Pause and resume.** A paused group starts no new deliveries; what is in flight finishes; deliveries already
+  claimed but not started are released **without counting an attempt**. The state lives with the transport:
+  memory: this copy, lost on a restart (the page says so); database: a column of the groups table, read by every
+  copy with its poll (within 5 seconds); RabbitMQ: kept in the config store and announced with the internal
+  broadcast `events:group-changed`, applied by cancelling or restarting the group's consumer, and re-read at start
+  and every 60 seconds (so a copy that missed the announcement follows within a minute). When the config store
+  is in memory, a pause on RabbitMQ does not survive a restart and the answer says so (`durable: false`).
+  Pausing is not free of consequences and the API returns them for the Console to show: a group declares
+  `pauseEffect` (a sentence: "No flow is started by an event while this is paused"; for `flows.waits`: "Waiting
+  runs still reach their timeouts while this is paused, and the events they missed are not delivered again after
+  the timeout").
+- **Purge** drops a group's pending deliveries, never the in-flight ones, the dead letters or the events (other
+  groups still get them): database: the group's delivery rows that are not claimed; RabbitMQ: the group's queue
+  (`purge`), which includes its retry queues; memory: the group's in-memory queue. Answers `{ purged }`.
+  "Replay all" and "Discard all" act on a group's dead letters in batches of 500 and answer `{ count, more }`; the
+  Console repeats while `more`.
+- **What cannot be paused or purged.** A copy's own broadcast group (`instance.*`) is not a queue: it is never
+  listed and every action on it is 404. A group declares `purge: false` when dropping its events loses something
+  that cannot be recomputed (`identity.links`, which removes a deleted user's linked accounts): purge is 409
+  `not_purgeable`. A group is `system` when the server needs it (`flows.triggers`, `flows.waits`, `jobs.events`,
+  `jobs.run-requests`, `identity.links`, the cache's and the outbox's): the three servers flag the same list, the
+  shared vectors name it, and acting on one needs `confirm=<group name>` in the request (the Console makes the
+  person type it).
+- **Permission**: reading is `events:admin`; pause, resume, purge, replay all, discard all and cancelling a
+  scheduled event need the new permission `events:operate` (group Events; not part of any built-in group except
+  administrators), because they can stop every flow and job. Each is audited with who, group and count.
+- **A group is known where it is not consumed**: `subscribe` with a group on a copy that does not run background
+  work (29) registers the group and its declaration with the transport without consuming, so every copy can list
+  and operate it.
 
-### 28.3 Console
+### 28.3 API, command, Console
 
-The Delivery tab is renamed **Queues** (`/events?tab=queues`; the old `tab=delivery` still opens it): the groups
-with state, depth (pending, in flight, dead), rates from 27 and their limits; a group's page is the subscriber page
-of 27.3 plus: Pause / Resume, Purge, the rate and parallel limits with Save disabled while invalid, Replay all and
-Discard all, the scheduled events of its types with Cancel. Every destructive action names the group and the
-count it will touch and needs a typed confirmation for a system group.
+- `GET /events/groups?q=&page=&size=`: `{ group, pattern, source, title?, system?, purge, pauseEffect?, state:
+  running | paused, durable, parallel, ratePerSecond?, maxAttempts, pending, inFlight, dead, consumers }`
+  (`consumers`: the copies that consume it, from the heartbeat of 29).
+- `POST /events/groups/<group>/pause|resume|purge`, `POST /events/groups/<group>/dead-letters/replay-all|discard-all`,
+  `GET /events/scheduled`, `DELETE /events/scheduled/<id>`.
+- `events groups`, `events group pause|resume|purge <group> [--confirm <group>]`, `events scheduled`, `events cancel <id>`.
+- New internal event types are declared (`events:group-changed`: internal, `triggers: false`, `history: false`).
+- Console: the Delivery tab becomes **Queues** (`/events?tab=queues`; `tab=delivery` still opens it): groups with
+  state, depth, rates (27) and limits; a group's page is the subscriber page of 27.3 plus Pause / Resume (showing
+  `pauseEffect`), Purge, Replay all, Discard all, each naming the group and the count; a system group needs its
+  name typed. A **Scheduled** list (on the Overview and on a type's page) with Cancel. Actions are shown only with
+  `events:operate`.
 
-## 29. Roles: a copy that only works (2026-12-26)
+## 29. Copies and roles (2026-12-26, revised after review)
 
 Heavy background work slows the copy that also answers requests. Instead of a queue product, a copy can be told
-what it is for:
+not to do background work. The review showed that this is two steps of very different size, so it is two parts.
 
 ```
-            browsers, API clients
-                    │
-        ┌───────────▼───────────┐          ┌────────────────────────┐
-        │  role: web            │          │  role: worker          │
-        │  HTTP API, Console,   │ events   │  jobs scheduler,       │
-        │  sockets, commands    │ ───────▶ │  flows engine, group   │
-        │  (publishes, never    │ transport│  handlers, outbox,     │
-        │   runs group work)    │ ◀─────── │  samplers              │
-        └───────────┬───────────┘          └───────────┬────────────┘
-                    └──────── shared stores ───────────┘
-              (database, durable event transport, cache)
+            browsers, API clients                         administrators (optional)
+                    │                                               │
+        ┌───────────▼───────────┐   events transport    ┌───────────▼────────────┐
+        │  role: web            │ ────────────────────▶ │  role: worker          │
+        │  HTTP API, Console,   │                       │  the same server, plus │
+        │  sockets, commands    │ ◀──── heartbeats ──── │  jobs, flows, group    │
+        │  no background work   │   (who runs what,     │  handlers, outbox,     │
+        └───────────┬───────────┘    health, numbers)   │  sweeps, samplers      │
+                    └──────────── shared stores ────────┴────────────────────────┘
+                     (database, durable event transport, config, cache)
 ```
 
-- `role: all | web | worker` (environment `QCLI_ROLE`; default `all`, today's behaviour).
-- **web**: serves everything a browser or client uses and publishes events. It does not run: the jobs scheduler
-  and job executions, the flows engine (triggers, runs, waits, timers), handlers of consumer groups, the outbox
-  relay, plugins' background samplers that declare themselves background work. Broadcast subscribers still run
-  (cache invalidation, socket fan-out): they are this copy's own state. "Run now" of a job or a flow from the API
-  queues the run for a worker and answers as today (the run is `queued` until one takes it).
-- **worker**: runs all of that and serves only `GET /api/v1/qcli/status/live` and `/status/ready` (and nothing
-  else: every other route and socket is 404), so an orchestrator can probe it. It needs no port open to people.
-- **Refused combinations.** `web` or `worker` with the memory event transport, an in-memory jobs or flows store, or
-  SQLite files that are not shared fails at start with a message that names what to configure: a split server
-  only works on shared stores. A deployment with `web` copies and no live `worker` is reported: the health
-  page and `GET /status/services` show "No worker is running" (copies announce their role with their
-  heartbeat on the transport; absent for 60 seconds counts as none), and the Overview's "Needs attention" lists it.
-- Plugins learn the role from the host (`host.role`, `host.runsBackgroundWork`) and must not start background
-  work when it is false; the plugin guide says so, and the official plugins follow it.
-- The System page's Server tab shows this copy's role and the copies seen with their roles.
+### 29.1 Part one: every copy is visible (useful today, with or without roles)
+
+- **Heartbeat.** Every copy publishes the internal broadcast `server:heartbeat` every 15 seconds (declared:
+  internal, `triggers: false`, `history: false`): `{ instanceId, role, version, startedAt, host, plugins: [id@version],
+  runs: { jobs, flows, outbox, groups: [names it consumes] }, health: [failing entries], status: { cpu, memory },
+  events: { delivered, failed, retried, dead per group; published per type for the 50 busiest } }`. A copy keeps the
+  last heartbeat of every copy for 2 minutes. On the memory transport there is one copy and no heartbeat is sent.
+- `GET /api/v1/qcli/status/copies` (`admin:access`): the copies with their role, age of the last heartbeat and what
+  each runs. The System page's Server tab lists them; the Health tab shows every copy's failing entries; the
+  numbers of 27 are **summed over copies** (`GET /events/stats?copy=<instanceId>` for one) so a web copy shows
+  what the workers delivered and failed; `consumers` of a group comes from it.
+- **Problems it reports** (health entries and the Events Overview's "Needs attention"): no copy consumes a group
+  that has a backlog; no copy runs jobs, flows or the outbox while the plugin is mounted; copies run different
+  versions or different plugin sets. To avoid false alarms a problem is reported only after 60 seconds, and not
+  during the first 60 seconds after this copy started.
+- `GET /api/v1/qcli/status/live` (200 as soon as the process serves) and `/status/ready` (200 when the stores, the
+  transport and the plugins are started; 503 with no body otherwise): unauthenticated, no details, on every role.
+- A worker's warnings and errors reach the logs page: `log:entry` of level warn and above is forwarded as the
+  internal broadcast `log:remote` (rate limited to 20 per second per copy, `history: false`), and the logs page
+  shows the copy's name on each line.
+
+### 29.2 Part two: roles
+
+- `role: all | web | worker` (environment `QCLI_ROLE`; default `all`, today's behaviour). **The only rule in code
+  is that `web` does no background work**: `host.runsBackgroundWork` is false, and then the server and every
+  official plugin start no scheduler, engine, group consumer, relay, sweep or sampler. `worker` is the same server
+  as `all`: it serves the whole API too, and whether people can reach it is the deployment's choice (no public
+  route to it). `worker` exists as a name so a deployment and the copies list say what a copy is for.
+- **What "background work" is, by name** (the list the three servers implement and test; a plugin guide page
+  repeats it): the jobs scheduler and every job execution; the flows engine (triggers, runs, waits, timers,
+  prune); consumer-group handlers; the outbox relay; the scheduled-events sweep (28.1); retention and cleanup
+  sweeps (events history, audit, sessions, tokens, reports files, messaging); the reports generation worker;
+  messaging sends; the docker stats sampler; the admin update check; health checks of outside services (each copy
+  still reports its own process health). **Stays on every copy**: broadcast subscribers that keep this copy's own
+  state right (cache invalidation, the sign-in cache, socket fan-out and revalidation, custom types reload, the
+  restart notice), the events numbers of 27, the heartbeat, config reload.
+- **A request that needs a worker** is answered without doing the work in the request: "run now" of a job
+  publishes to the group `jobs.run-requests` and answers `{ queued: true, executionId }`; a flow's run is a row a
+  worker claims (as today), and "run and wait" keeps polling the store; "generate now" of a report uses its
+  existing hand-off; a person completing a flow task writes the store and a worker resumes the run. A job's test
+  run and the flow debugger run on the copy that answers, bounded by their existing timeouts: they are a person
+  trying something, not background work, and the docs say so.
+- **Jobs must be splittable first** (they are not today): a shared job storage provider (the `databases` plugin;
+  EF on .NET) for registrations, definitions and executions; every due occurrence is claimed by `(jobId, dueAt)`
+  with a unique key before it runs, so several workers run it once; a copy that does not run background work
+  registers jobs (they are listed) but starts no timer; plugins that fall back to their own timers when no
+  scheduler exists (content, messaging, flows, the admin update check) do not do so on a `web` copy.
+- **Refused at start** when `role` is not `all`, with a message that names the setting: the memory event
+  transport; an in-memory config store; in-memory or file stores of mounted plugins that are not shared (each
+  store reports `shared: true | false`; SQLite files and JSON files are `false` unless the operator marks the
+  data directory as shared with `sharedDataDir: true`); a jobs store that is not shared. The memory cache is
+  **not** refused (invalidation is a broadcast). Installing, updating or removing a server plugin from the Console
+  and a restart from the Console are refused when `role` is not `all` (409 `not_in_split_deployment`): such a
+  deployment changes plugins by deploying.
+- Deployment notes that go into the docs: several `web` copies need sticky sessions for WebSockets or a shared
+  ticket store (tickets are kept per process today); rate limits and `parallel` are per copy.
+
+Order of work: 28 on the reference server, then 29.1, then the Console for both, then the ports; 29.2 is its own
+project after that (the jobs storage and the occurrence claim are most of it).
