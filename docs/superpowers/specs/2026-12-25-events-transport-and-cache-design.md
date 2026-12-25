@@ -202,6 +202,13 @@ store does.
 - `unsubscribe` of a group stops this copy consuming; the group and its pending events stay (another copy, or this
   one after a restart, continues). Groups that no copy subscribed for 7 days are removed with their dead letters.
 
+- **`parallel`** (option, 1 to 100, default 10): how many deliveries of the group run at once in one copy.
+- **Batches.** `subscribeBatch(pattern, handler, { group, maxBatch?, maxAttempts? })` is a group whose handler
+  receives a list of events (at most `maxBatch`, 1 to 200, default 50; one call at a time per copy). It succeeds or
+  fails as a whole: when it throws, every event of the call is delivered again by the rules above, each counting an
+  attempt. A transport hands over what is ready, without waiting to fill a batch. For consumers that answer many
+  events with one query.
+
 The delays between deliveries of one event to one group are fixed: 5 s, 30 s, 3 min, 18 min, then 18 min each.
 
 ### 4.2 Publishing
@@ -291,13 +298,15 @@ PostgreSQL, MySQL, SQL Server (.NET: the EF providers the `*-efcore` plugins hav
 | Table | Columns |
 |---|---|
 | `QcliEvents` | `Id` (event id, key), `Type`, `Source`, `Timestamp`, `DataJson`, `AudienceJson`, `CorrelationId?`, `CausationId?`, `Hops`, `CreatedAt` |
-| `QcliEventGroups` | `Name` (key), `Pattern`, `Source`, `Kind` (`group` or `instance`), `MaxAttempts`, `SeenAt` |
-| `QcliEventDeliveries` | `Id` (key), `EventId`, `GroupName`, `Status` (`pending`, `dead`), `Attempts`, `AvailableAt`, `ClaimToken?`, `LeaseUntil?`, `Error?`, `FailedAt?`, `DeliveredAt?` |
+| `QcliEventGroups` | `Name` (key), `Pattern`, `Source`, `Kind` (`group` or `instance`), `MaxAttempts`, `SeenAt`, `DeliveredAt?` |
+| `QcliEventDeliveries` | `Id` (key), `EventId`, `GroupName`, `Status` (`pending`, `dead`), `Attempts`, `AvailableAt`, `ClaimToken?`, `LeaseUntil?`, `Error?`, `FailedAt?` |
 
 - **Publish:** one transaction inserts the event and one delivery per row of `QcliEventGroups` whose pattern matches
-  (the group list is read from the table and cached for 5 seconds). An event id that exists already is skipped
-  (publishing is idempotent by id). Publishes are written in batches: what arrives within 20 ms, at most 100 events,
-  is one transaction; `publish` resolves when its batch committed.
+  (the group list is read from the table and cached for 5 seconds). An event no group takes is not stored. An event
+  id that exists already is skipped (publishing is idempotent by id). Publishes are written in batches without a
+  timer: a batch is written after one turn of the event loop, and what arrives while it commits forms the next one
+  (at most 100 events each); `publish` resolves when its batch committed. (A fixed 20 ms window was measured to cut
+  flow throughput to 40%, since every flow step awaits its publishes.)
 - **Broadcast** uses the same rows: each copy registers the group `instance.<instanceId>` (`Kind = instance`,
   pattern `*`, one attempt, no dead letters) and consumes it; a publisher writes no delivery for its own instance.
   A copy refreshes `SeenAt` of its instance group every 20 seconds; instance groups not seen for 2 minutes are
@@ -305,8 +314,9 @@ PostgreSQL, MySQL, SQL Server (.NET: the EF providers the `*-efcore` plugins hav
 - **Consume:** every copy polls each group it subscribes (setting `pollMs`, default 1,000; a publish in the same
   process wakes its poll at once): the claim is the flows store's pattern (candidates by `AvailableAt <= now` and no
   live lease, then one conditional `UPDATE` setting `ClaimToken` and `LeaseUntil = now + 120 s`, then read by token),
-  at most 50 per claim, handlers run with at most 10 in parallel per group. Success deletes the delivery and sets the
-  group's last delivery time; failure sets `Attempts`, `Error`, and `AvailableAt` by section 4.1, or `Status = dead`.
+  at most 50 per claim (a batch group: its `maxBatch`), handlers run with the group's `parallel`. A claim counts as an
+  attempt, so an event whose copy dies in the handler every time ends as a dead letter. Success deletes the delivery
+  and sets the group's last delivery time (`QcliEventGroups.DeliveredAt`); failure sets `Attempts`, `Error`, and `AvailableAt` by section 4.1, or `Status = dead`.
 - **Replay** sets a dead delivery back to `pending` with `Attempts = 0`; **discard** deletes it.
 - **Retention:** events older than `retentionHours` (default 72) that have no delivery left are deleted hourly, 1,000
   per statement. A dead letter keeps its event.
@@ -356,9 +366,9 @@ the change and relayed afterwards.
   `modelBuilder.AddCliEventOutbox()` and `dbContext.EnqueueCliEvent(type, data, audience, options)`, saved with the
   caller's `SaveChanges`; `services.AddCliEventOutbox<TContext>()` starts the relay.
 - **Relay:** per database, one copy at a time (the migration runner's lock primitive, key `qcli-outbox:<database>`,
-  held while relaying; SQLite needs none) reads up to 100 rows in `CreatedAt` order every second, publishes them to
-  the transport (not through `bus.publish`: a refusal must be seen), delivers them to this copy's broadcast
-  subscribers, and deletes them. Rows stay when the transport refuses; the event id makes a repeat harmless on the
+  held while relaying; SQLite needs none) reads up to 100 rows in `CreatedAt` order every second, publishes them with
+  `bus.publishDurable` (the transport first, rejecting when it refuses; this copy's broadcast subscribers only after
+  it accepted), and deletes them. A row may name any `source`: who can write the database is trusted. Rows stay when the transport refuses; the event id makes a repeat harmless on the
   database transport, and group handlers are idempotent by contract.
 
 ## 8. Existing subscribers
@@ -374,10 +384,9 @@ the change and relayed afterwards.
 
 **Event waits move into the flows store.** Table `FlowEventWaits` (`Id`, `RunId`, `StepId`, `TokenId`, `Type`,
 `MatchJson`, `CreatedAt`; index on `Type`; migration in `qcli-flows`). A `wait_for_event` step inserts its row in the
-checkpoint that parks it and the row is deleted when the step leaves (event, timeout, cancel, run end). The
-`flows.waits` handler collects the events it is given for up to 50 ms (at most 200), reads the waits whose `Type` is
-among theirs in one query, evaluates `match`, and signals each matching run (the durable signal of the flows
-contract); it resolves each event's delivery when its batch is done. Nothing is kept in memory and nothing is
+checkpoint that parks it and the row is deleted when the step leaves (event, timeout, cancel, run end). `flows.waits` is a batch group (`maxBatch` 200): for each batch it reads the waits whose `Type` is among the
+events' types in one query, evaluates `match`, checks the run's permissions against the type (section 3A.1), and
+signals each matching run (the durable signal of the flows contract). No timer. Nothing is kept in memory and nothing is
 rebuilt at start. A wait can be satisfied by an event published shortly before it began (queue latency); the docs
 say so. This closes engine finding 12 of the review.
 
