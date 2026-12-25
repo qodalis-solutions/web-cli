@@ -1,5 +1,5 @@
 {
-  "description": "Shared vectors of the flow engine at the service level, for the blocks added after 2026-12-24-flows-engine-vectors.json (contract 2026-12-24-flows-and-events-design.md sections 7a-7d, 9). Each case publishes the flows `otherFlows` (each {name, definition}), the custom `actions` (definitions of section 7a) and then `definition` as the flow `subject` (not published when `draft` is true: the run is a draft run, so the definition is not validated), and starts a run of it with the `trigger.input` as the caller (the system caller, or `permissions` when given) at the fake clock `clock`. The clock moves only by `advance`. The harness provides: the command `echo <text>` (answers the text), the step `demo.park` (ports out; parks the run until a signal arrives, with no deadline), and a directory of people for tasks: `people` maps a user to the groups they belong to. After each step of `timeline` (and once before the first) the harness lets everything settle: every run is done or waiting, task expiry and reminders are swept, and due waits are resumed against the fake clock. A timeline step is one of: `{ advance: \"3d\" }` (move the clock; durations as 30s, 5m, 2h, 3d); `{ event: { type, data } }` (publish an event); `{ signal: { nodeId, result } }` (deliver a signal result `{ port?, output?, error?: { code, message } }` to the waiting step); `{ completeTask: { nodeId, by, outcome, values? } }` (the user `by` completes the task of that node); `{ cancelTask: { nodeId } }` (an administrator cancels it); `{ cancelRun: true }`. `settings` overrides maxRunSeconds, maxRunDays and maxRunSteps. `expect`: { status, error?: { code, nodeId?, message? }, output, vars, steps: [{ nodeId, status, attempt, port? }] (the step rows of the run in order; a failed row has no port; control.end has no port), tasks: [{ nodeId, status, outcome? }] (every task of the run), runs: [{ flow, status, output }] (the runs of the other flows, by flow name) }; all members are compared, `error.message` only where given. `http`: requests to `http://stub.test/<path>` are answered from this table by path ({ status?, headers?, body? }; a body that is not text is sent as JSON; a path not in the table answers 404); `secrets` are what `{{ secrets.NAME }}` reads; the harness allows the host stub.test. With `http` or `secrets`, `expect.requests` lists the requests the stub got ({ method, url, headers } without the Idempotency-Key header) and `expect.leaked` says whether a secret value appears anywhere in the stored step rows, the run state or the run output (it must not). A step row closed with its run: when a run ends while a step waits, that step's row ends `cancelled` (the run was cancelled) or `timed_out` with the run's error code (a run limit ended it) instead of staying `waiting`; its open task is cancelled. Behaviours that look odd but are intended, so a port does not \"fix\" them: `run.error` stays after a `continue` and is not set when the failure ends the run (the run's own `error` has it); the settle rule is time based because the Node worker runs on real timers: a port with a deterministic clock drives its worker by `advance` instead. Other doubts about behaviour are not encoded.",
+  "description": "Shared vectors of the flow engine at the service level, for the blocks added after 2026-12-24-flows-engine-vectors.json (contract 2026-12-24-flows-and-events-design.md sections 7a-7d, 9). Each case publishes the flows `otherFlows` (each {name, definition}), the custom `actions` (definitions of section 7a) and then `definition` as the flow `subject` (not published when `draft` is true: the run is a draft run, so the definition is not validated), and starts a run of it with the `trigger.input` as the caller (the system caller, or `permissions` when given) at the fake clock `clock`. The clock moves only by `advance`. The harness provides: the command `echo <text>` (answers the text), the step `demo.park` (ports out; parks the run until a signal arrives, with no deadline) and `demo.park_early` (the same, but the signal `{ port: out, output: { early: true } }` for this very visit arrives while the step still executes, before the run is parked: a signal that comes first is kept and the step takes it as it parks), and a directory of people for tasks: `people` maps a user to the groups they belong to. After each step of `timeline` (and once before the first) the harness lets everything settle: every run is done or waiting, task expiry and reminders are swept, and due waits are resumed against the fake clock. A timeline step is one of: `{ advance: \"3d\" }` (move the clock; durations as 30s, 5m, 2h, 3d); `{ event: { type, data } }` (publish an event); `{ signal: { nodeId, result } }` (deliver a signal result `{ port?, output?, error?: { code, message } }` to the waiting step); `{ completeTask: { nodeId, by, outcome, values? } }` (the user `by` completes the task of that node); `{ cancelTask: { nodeId } }` (an administrator cancels it); `{ cancelRun: true }`. `settings` overrides maxRunSeconds, maxRunDays and maxRunSteps. `expect`: { status, error?: { code, nodeId?, message? }, output, vars, steps: [{ nodeId, status, attempt, port? }] (the step rows of the run in order; a failed row has no port; control.end has no port), tasks: [{ nodeId, status, outcome? }] (every task of the run), runs: [{ flow, status, output }] (the runs of the other flows, by flow name) }; all members are compared, `error.message` only where given. `http`: requests to `http://stub.test/<path>` are answered from this table by path ({ status?, headers?, body? }; a body that is not text is sent as JSON; a path not in the table answers 404); `secrets` are what `{{ secrets.NAME }}` reads; the harness allows the host stub.test. With `http` or `secrets`, `expect.requests` lists the requests the stub got ({ method, url, headers } without the Idempotency-Key header) and `expect.leaked` says whether a secret value appears anywhere in the stored step rows, the run state or the run output (it must not). A step row closed with its run: when a run ends while a step waits, that step's row ends `cancelled` (the run was cancelled) or `timed_out` with the run's error code (a run limit ended it) instead of staying `waiting`; its open task is cancelled. Behaviours that look odd but are intended, so a port does not \"fix\" them: `run.error` stays after a `continue` and is not set when the failure ends the run (the run's own `error` has it); the settle rule is time based because the Node worker runs on real timers: a port with a deterministic clock drives its worker by `advance` instead. Other doubts about behaviour are not encoded.",
   "version": 1,
   "cases": [
     {
@@ -6808,6 +6808,68 @@
           }
         ],
         "leaked": false
+      }
+    },
+    {
+      "name": "signal: a signal that comes before the step is parked is kept and the step goes on by it",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "p",
+            "type": "demo.park_early",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.p.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_p_out",
+            "from": "trigger",
+            "to": "p",
+            "port": "out"
+          },
+          {
+            "id": "e_p_done_out",
+            "from": "p",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": {
+          "early": true
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "p",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
       }
     }
   ]
