@@ -1021,6 +1021,20 @@ Where they come from:
 - **Sockets**: this copy's events sockets by pattern, `count` connections each, never who. Version-1 sockets, which
   receive everything they may see, are one entry with pattern `*`.
 
+What the reference implementation settled (2026-12-26):
+
+- `key`: a stable, URL-safe name of the subscriber, its parts percent-encoded and joined by `~`: a handler is its
+  group, or without one `<source>~<pattern>`; `flow~<id>`, `flow-wait~<flowId>~<type>`, `job~<id>`,
+  `socket~<pattern>`. Subscriptions that share a key are one entry, with `count` how many they are and the first
+  title. An entry whose flow or job the caller may not read has no `key`.
+- `source` is the name the bus stamps on events (`core`, `cache`, a plugin's package name), not a short alias; the
+  Console shortens an official plugin's name for display.
+- `system` is set by the subscriber and honoured only for the core and the official plugins; another plugin's
+  claim is dropped, its title kept.
+- A provider's entry names the permission that lets a caller see its `id`, `title` and `link` (`flows:read`,
+  `jobs:read`); they are removed before filtering and ordering, so nobody can search or sort by what they cannot see.
+- The short-lived subscriptions of `events tail` are not listed: each is a client, like a socket.
+
 Flows and jobs come from the shared store, so every copy answers the same for them; handlers are the same code on
 every copy; `socket` entries are this copy's only, and the Console says so when the server has several copies.
 
