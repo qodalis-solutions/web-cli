@@ -116,6 +116,20 @@ const routes: Routes = [
             // Renamed from the admin dashboard: keep old links working
             { path: 'admin-dashboard', redirectTo: 'console', pathMatch: 'full' },
             {
+                path: 'flows',
+                loadChildren: () =>
+                    import('./pages/flows/flows.module').then(
+                        (m) => m.FlowsModule,
+                    ),
+            },
+            {
+                path: 'jobs',
+                loadChildren: () =>
+                    import('./pages/jobs/jobs.module').then(
+                        (m) => m.JobsModule,
+                    ),
+            },
+            {
                 path: 'reports',
                 loadChildren: () =>
                     import('./pages/reports/reports.module').then(

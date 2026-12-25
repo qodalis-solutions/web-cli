@@ -1,0 +1,154 @@
+<h1>Examples</h1>
+<p>These are the flows of the demo server, each one a real file that is tested with the plugin. They go from the smallest flow to a long process with people, jobs and messages. Read them in order, or jump to the one that looks like what you need. To try one, import it (the Console's <strong>Import</strong>, <code ngNonBindable>flows import --definition '&lt;yaml&gt;'</code>) or point a <a routerLink="/docs/flows/files-and-code">definition source</a> at the files; the demo server reads them from a folder.</p>
+<table>
+    <thead>
+        <tr><th>Flow</th><th>What it shows</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><a routerLink="/docs/flows/examples" fragment="hello">hello</a></td><td>a manual trigger with input, a <code ngNonBindable>set</code>, a notification and an output</td></tr>
+        <tr><td><a routerLink="/docs/flows/examples" fragment="roll-dice">roll-dice</a></td><td>a step the host adds in code, and an <code ngNonBindable>if</code></td></tr>
+        <tr><td><a routerLink="/docs/flows/examples" fragment="welcome-user">welcome-user</a></td><td>an event trigger, a <code ngNonBindable>wait</code>, a command and an event of its own</td></tr>
+        <tr><td><a routerLink="/docs/flows/examples" fragment="weather-check">weather-check</a></td><td>a schedule, an HTTP call with retries, an error branch and a <code ngNonBindable>switch</code></td></tr>
+        <tr><td><a routerLink="/docs/flows/examples" fragment="nightly-report">nightly-report</a></td><td>a loop, a log line, a flow started for each item and a final check</td></tr>
+        <tr><td><a routerLink="/docs/flows/examples" fragment="failed-job-alert">failed-job-alert</a></td><td>an event trigger with a filter, an <code ngNonBindable>if</code> and a notification that links to a job</td></tr>
+        <tr><td><a routerLink="/docs/flows/examples" fragment="notify-on-call">notify-on-call</a></td><td>the flow other flows call, with parameters and a lane</td></tr>
+        <tr><td><a routerLink="/docs/flows/examples" fragment="refund-approval">refund-approval</a></td><td>a task for a group with a form, a due time and a branch for every outcome</td></tr>
+        <tr><td><a routerLink="/docs/flows/examples" fragment="order-fulfilment">order-fulfilment</a></td><td>a webhook, a check, a loop, a switch, tasks with an escalation, a job, a message and one place where every failure ends</td></tr>
+        <tr><td><a routerLink="/docs/flows/examples" fragment="employee-onboarding">employee-onboarding</a></td><td>parameters, a task for a person from the input, a custom action, a loop of tasks, a wait until a date</td></tr>
+        <tr><td><a routerLink="/docs/flows/examples" fragment="incident-response">incident-response</a></td><td>a wait for an event, a task with three outcomes, a retried job and a subflow</td></tr>
+    </tbody>
+</table>
+<p>The words <strong>step</strong>, <strong>port</strong>, <strong>outcome</strong> and the expressions <code ngNonBindable>trigger.input</code>, <code ngNonBindable>steps.&lt;id&gt;.output</code> and <code ngNonBindable>vars.&lt;name&gt;</code> are explained in <a routerLink="/docs/flows/definitions">definitions</a> and <a routerLink="/docs/flows/expressions">expressions</a>. In YAML a step without <code ngNonBindable>next</code> goes to the step below it in the list; the last step ends the flow.</p>
+<h2 id="hello">hello</h2>
+<p>The smallest flow. It greets you with a notification.</p>
+<docs-flow-example file="hello.flow.yaml"></docs-flow-example>
+<ol>
+    <li><strong>Trigger</strong>: <code ngNonBindable>manual</code>. The flow starts when you run it. <code ngNonBindable>input_schema</code> says the input is an object with one text, <code ngNonBindable>name</code>, whose default is <code ngNonBindable>world</code>; the Console builds its Run form from it.</li>
+    <li><strong>greeting</strong> (<code ngNonBindable>set</code>): stores <code ngNonBindable>text</code> in the run's variables. <code ngNonBindable>coalesce(trigger.input.name, 'world')</code> takes the name you gave, or <code ngNonBindable>world</code> when there is none, so the text is <code ngNonBindable>Hello, Ana!</code> or <code ngNonBindable>Hello, world!</code>.</li>
+    <li><strong>tell</strong> (<code ngNonBindable>notify</code>): creates a notification in the Console with the title "Flows demo" and the text from <code ngNonBindable>vars.text</code>. A notification of a step has a key made of the flow and the step, so running the flow again updates it instead of adding a new one.</li>
+    <li><strong>done</strong> (<code ngNonBindable>end</code>): completes the run and gives it an output, <code ngNonBindable>&#123; "greeting": "Hello, Ana!" &#125;</code>.</li>
+</ol>
+<p>Try it from the terminal:</p>
+<div class="code-block">
+    <span class="code-label">Terminal</span>
+    <pre ngNonBindable><code>flows run hello --input '&#123;"name":"Ana"&#125;' --wait</code></pre>
+</div>
+<h2 id="roll-dice">roll-dice</h2>
+<p>A step that does not come with Flows: the demo host adds <code ngNonBindable>demo.roll_dice</code> in code (see <a routerLink="/docs/flows/your-own-steps">your own steps</a>). On a server that does not have the step it shows as not available and the flow cannot be published.</p>
+<docs-flow-example file="roll-dice.flow.yaml"></docs-flow-example>
+<ol>
+    <li><strong>Trigger</strong>: <code ngNonBindable>manual</code>, without input.</li>
+    <li><strong>roll</strong> (<code ngNonBindable>demo.roll_dice</code>): the host's step. Its <code ngNonBindable>with</code> block holds its settings: a die of 6 sides. It answers <code ngNonBindable>&#123; "value": &lt;1 to 6&gt; &#125;</code>.</li>
+    <li><strong>lucky</strong> (<code ngNonBindable>if</code>): the condition <code ngNonBindable>steps.roll.output.value &gt;= 4</code> reads the output of <code ngNonBindable>roll</code>. When it is true the flow goes to <code ngNonBindable>won</code>, otherwise to <code ngNonBindable>lost</code>.</li>
+    <li><strong>won</strong> (<code ngNonBindable>notify</code>): "You rolled 5: you win." Its <code ngNonBindable>next: end</code> ends the flow here instead of going on to the step below.</li>
+    <li><strong>lost</strong> (<code ngNonBindable>notify</code>): the last step, so the flow ends after it.</li>
+</ol>
+<h2 id="welcome-user">welcome-user</h2>
+<p>A flow that nobody starts: an event does. It also publishes an event of its own, which another flow could use as its trigger.</p>
+<docs-flow-example file="welcome-user.flow.yaml"></docs-flow-example>
+<ol>
+    <li><strong>Header</strong>: <code ngNonBindable>permissions</code> lists <code ngNonBindable>commands:execute</code> and <code ngNonBindable>events:publish</code>. The flow runs with exactly these (see <a routerLink="/docs/flows/permissions">permissions</a>). Whoever publishes the flow must hold them too.</li>
+    <li><strong>Trigger</strong>: <code ngNonBindable>event</code> <code ngNonBindable>user:created</code>. Each time a user is created a run starts; the event's data is <code ngNonBindable>trigger.data</code>. The flow must be <strong>published and enabled</strong> for events to start it.</li>
+    <li><strong>settle</strong> (<code ngNonBindable>wait</code>): waits one minute. A waiting run is just a row with a due time, so it costs nothing and survives a server restart.</li>
+    <li><strong>greet</strong> (<code ngNonBindable>command</code>): runs the terminal command <code ngNonBindable>echo Welcome, &lt;name&gt;</code>. The name comes from the event's <code ngNonBindable>userName</code>, else <code ngNonBindable>name</code>, else <code ngNonBindable>new user</code> (<code ngNonBindable>coalesce</code> takes the first one that exists). The command's output text is kept in <code ngNonBindable>steps.greet.output.text</code>.</li>
+    <li><strong>announce</strong> (<code ngNonBindable>publish_event</code>): publishes <code ngNonBindable>demo:welcome.sent</code> with the user and the text. The event is in the same chain as the one that started the run, one level deeper; a chain of events is cut at a depth limit, so flows cannot start each other forever.</li>
+</ol>
+<h2 id="weather-check">weather-check</h2>
+<p>A morning check that calls a public API and says what it found. If the call fails, the flow tells you instead of failing.</p>
+<docs-flow-example file="weather-check.flow.yaml"></docs-flow-example>
+<ol>
+    <li><strong>Header</strong>: <code ngNonBindable>permissions</code> lists <code ngNonBindable>http:request</code>. <code ngNonBindable>variables</code> holds values every run starts with, read as <code ngNonBindable>vars.city</code>, <code ngNonBindable>vars.latitude</code> and <code ngNonBindable>vars.longitude</code>.</li>
+    <li><strong>Trigger</strong>: <code ngNonBindable>schedule</code>, the cron <code ngNonBindable>0 7 * * *</code> in the time zone <code ngNonBindable>Europe/Chisinau</code>: every day at 07:00 local time. It needs the jobs plugin, and the flow must be published and enabled. (A schedule trigger takes an optional <code ngNonBindable>input</code>, passed to every run.)</li>
+    <li><strong>forecast</strong> (<code ngNonBindable>http</code>): calls the Open-Meteo API with the variables in the address. <code ngNonBindable>retry</code> tries again twice, 30 seconds after the first failure and 60 after the second (<code ngNonBindable>strategy: exponential</code> doubles the delay), and <code ngNonBindable>timeout</code> gives each try 20 seconds. If every try fails, <code ngNonBindable>on_error: unavailable</code> sends the run to the step <code ngNonBindable>unavailable</code> instead of failing it. If your server restricts hosts with <code ngNonBindable>httpAllowedHosts</code>, add <code ngNonBindable>api.open-meteo.com</code>.</li>
+    <li><strong>how_cold</strong> (<code ngNonBindable>switch</code>): computes <code ngNonBindable>freezing</code>, <code ngNonBindable>hot</code> or <code ngNonBindable>fine</code> from the temperature in the answer's body with a conditional expression, and goes by the matching case: <code ngNonBindable>freezing</code> to <code ngNonBindable>say_freezing</code>, <code ngNonBindable>hot</code> to <code ngNonBindable>say_hot</code>. Any other value takes <code ngNonBindable>default: end</code>: nothing to say, the flow ends.</li>
+    <li><strong>say_freezing</strong> and <strong>say_hot</strong> (<code ngNonBindable>notify</code>): a warning that names the city and the temperature. Each has <code ngNonBindable>next: end</code>.</li>
+    <li><strong>unavailable</strong> (<code ngNonBindable>notify</code>): reached only from the error branch. <code ngNonBindable>steps.forecast.error.message</code> holds why the call failed.</li>
+</ol>
+<h2 id="nightly-report">nightly-report</h2>
+<p>Goes through a short list, greets each person by starting another flow, and checks at the end that everyone was greeted.</p>
+<docs-flow-example file="nightly-report.flow.yaml"></docs-flow-example>
+<ol>
+    <li><strong>Header</strong>: <code ngNonBindable>permissions</code> lists <code ngNonBindable>flows:run</code> because the flow starts another flow. <code ngNonBindable>variables</code> holds the list <code ngNonBindable>names</code> and a counter <code ngNonBindable>greeted</code> that starts at 0.</li>
+    <li><strong>Trigger</strong>: <code ngNonBindable>schedule</code>, every day at 02:00 in <code ngNonBindable>Europe/Chisinau</code>. Run it by hand to see it work: <code ngNonBindable>flows run nightly-report</code>.</li>
+    <li><strong>each_name</strong> (<code ngNonBindable>loop</code>): <code ngNonBindable>items: vars.names</code> is the list (at most 1,000 items), <code ngNonBindable>as: person</code> names the variable. For each item the loop leaves by <code ngNonBindable>each</code> (to <code ngNonBindable>say</code>) with <code ngNonBindable>vars.person</code> and <code ngNonBindable>vars.person_index</code> set. After the last item it leaves by <code ngNonBindable>done</code> (to <code ngNonBindable>verify</code>).</li>
+    <li><strong>say</strong> (<code ngNonBindable>log</code>): writes <code ngNonBindable>Greeting Ana (0)</code> to the server log and the step row.</li>
+    <li><strong>greet</strong> (<code ngNonBindable>run_flow</code>): starts the flow <a routerLink="/docs/flows/examples" fragment="hello">hello</a> with the person's name as input and waits for it to finish (the default). If the child fails, this step fails with <code ngNonBindable>subflow_failed</code>.</li>
+    <li><strong>count</strong> (<code ngNonBindable>set</code>): adds 1 to <code ngNonBindable>vars.greeted</code>, and <code ngNonBindable>next: each_name</code> leads back to the loop. A loop is the one cycle the editor allows without a wait.</li>
+    <li><strong>verify</strong> (<code ngNonBindable>check</code>): <code ngNonBindable>vars.greeted == len(vars.names)</code> must be true, or the step fails with <code ngNonBindable>check_failed</code> and the message "Not everyone was greeted".</li>
+    <li><strong>done</strong> (<code ngNonBindable>end</code>): the output <code ngNonBindable>&#123; "greeted": 3 &#125;</code>.</li>
+</ol>
+<h2 id="failed-job-alert">failed-job-alert</h2>
+<p>Reacts to an event: every time a job fails, a notification with a link to the job.</p>
+<docs-flow-example file="failed-job-alert.flow.yaml"></docs-flow-example>
+<ol>
+    <li><strong>Trigger</strong>: <code ngNonBindable>event</code> <code ngNonBindable>job:failed</code> with a <code ngNonBindable>filter</code>. The filter is an expression over the event's <code ngNonBindable>data</code>: the demo's own <code ngNonBindable>sample-flaky</code> job, which fails on purpose now and then, is left out.</li>
+    <li><strong>has_reason</strong> (<code ngNonBindable>if</code>): <code ngNonBindable>exists(trigger.data.error) &amp;&amp; len(string(trigger.data.error)) &gt; 0</code> is true when the event carries a non-empty error. It goes to <code ngNonBindable>with_reason</code> or <code ngNonBindable>without_reason</code>.</li>
+    <li><strong>with_reason</strong> (<code ngNonBindable>notify</code>): an error notification titled "Job &lt;id&gt; failed", with the error as its message and a link to <code ngNonBindable>/x/jobs/&lt;id&gt;</code>. <code ngNonBindable>required_permission: jobs:read</code> means only people who hold <code ngNonBindable>jobs:read</code> see it. <code ngNonBindable>next: end</code> ends the flow.</li>
+    <li><strong>without_reason</strong> (<code ngNonBindable>notify</code>): the same, with a fixed message that tells the reader to open the job.</li>
+</ol>
+<p>The notification key is made of the flow and the step, so a second failure updates the same notification: the Console shows the latest failure, not a pile of them.</p>
+<h2 id="notify-on-call">notify-on-call</h2>
+<p>The flow other flows call (with <code ngNonBindable>run_flow</code>) to reach whoever is on call.</p>
+<docs-flow-example file="notify-on-call.flow.yaml"></docs-flow-example>
+<ol>
+    <li><strong>Trigger</strong>: <code ngNonBindable>manual</code> with <code ngNonBindable>params</code>, the shared list of parameters: <code ngNonBindable>message</code> (text, required) and <code ngNonBindable>source</code> (text, default <code ngNonBindable>a flow</code>). A run's input is checked against it, defaults are filled in, and a missing <code ngNonBindable>message</code> is 400 <code ngNonBindable>invalid_input</code>. The Console builds a form from it.</li>
+    <li><strong>page</strong> (<code ngNonBindable>notify</code>): an error notification "On call: &lt;source&gt;" with the message. <code ngNonBindable>lane: Operations</code> names the role that does the step; it only changes how the editor draws the flow. <code ngNonBindable>required_permission: jobs:read</code> limits who sees the notification.</li>
+    <li><strong>sent</strong> (<code ngNonBindable>end</code>): the output <code ngNonBindable>&#123; "sent": true, "source": "..." &#125;</code>, which the calling flow can read as <code ngNonBindable>steps.&lt;id&gt;.output</code>.</li>
+</ol>
+<p><a routerLink="/docs/flows/examples" fragment="incident-response">incident-response</a> calls this flow.</p>
+<h2 id="refund-approval">refund-approval</h2>
+<p>A person decides. The run waits at the task until someone of the group <code ngNonBindable>admin</code> approves or rejects, or two days pass.</p>
+<docs-flow-example file="refund-approval.flow.yaml"></docs-flow-example>
+<ol>
+    <li><strong>Trigger</strong>: <code ngNonBindable>manual</code> with three parameters: <code ngNonBindable>amount</code> (number, required), <code ngNonBindable>order</code> (text, required) and <code ngNonBindable>customer</code> (default <code ngNonBindable>a customer</code>).</li>
+    <li><strong>decide</strong> (<code ngNonBindable>task</code>): a step that waits for a person. Its <code ngNonBindable>title</code> and <code ngNonBindable>description</code> are templates. <code ngNonBindable>actors: &#123; groups: [admin] &#125;</code> says who may act: the members of the group <code ngNonBindable>admin</code>. <code ngNonBindable>form</code> asks for a note. The default outcomes are <code ngNonBindable>approve</code> and <code ngNonBindable>reject</code>; <code ngNonBindable>approve: approved</code> and <code ngNonBindable>reject: rejected</code> say which step each leads to. <code ngNonBindable>due: 2d</code> and <code ngNonBindable>timeout: expired</code> mean that when nobody answers within two days the task expires and the run leaves by <code ngNonBindable>timeout</code> to <code ngNonBindable>expired</code>. <code ngNonBindable>remind: 1d</code> sends a reminder after a day. <code ngNonBindable>lane: Finance</code> is only a label.</li>
+    <li><strong>approved</strong>, <strong>rejected</strong>, <strong>expired</strong> (<code ngNonBindable>notify</code>): one notification each. They read the answer: <code ngNonBindable>steps.decide.output.values.note</code> is what the person typed, <code ngNonBindable>steps.decide.output.completedBy.name</code> who decided. Each continues to its own <code ngNonBindable>end</code> with <code ngNonBindable>next</code>.</li>
+    <li><strong>paid</strong>, <strong>refused</strong>, <strong>unanswered</strong> (<code ngNonBindable>end</code>): three ends with the output <code ngNonBindable>&#123; result: approved | rejected | expired, ... &#125;</code>.</li>
+    <li><strong>layout</strong>: the positions of the steps in the editor's canvas. It has no effect on a run.</li>
+</ol>
+<p>While the run waits it is <code ngNonBindable>waiting</code>, and the run detail shows the box "Waiting for a person". A member of <code ngNonBindable>admin</code> finds the task under <strong>My tasks</strong> (or <code ngNonBindable>flows tasks</code>) and completes it. Waiting does not use up <code ngNonBindable>maxRunSeconds</code>; only <code ngNonBindable>maxRunDays</code> (30 by default) bounds how long a run may wait. See <a routerLink="/docs/flows/people">people</a>.</p>
+<h2 id="order-fulfilment">order-fulfilment</h2>
+<p>A longer flow, with most of the blocks together: an order arrives by webhook, a large one waits for finance, the warehouse job packs it and the customer gets an email. Every failure ends in one place.</p>
+<docs-flow-example file="order-fulfilment.flow.yaml"></docs-flow-example>
+<ol>
+    <li><strong>Header</strong>: <code ngNonBindable>permissions</code> lists <code ngNonBindable>jobs:manage</code> (to start the warehouse job) and <code ngNonBindable>messaging:send</code> (the email). <code ngNonBindable>variables</code> starts a running <code ngNonBindable>total</code> at 0.</li>
+    <li><strong>Trigger</strong>: <code ngNonBindable>webhook</code>. The server makes a secret address; a <code ngNonBindable>POST</code> of the order (<code ngNonBindable>&#123; "id": "A-17", "customer": "Dana", "email": "...", "lines": [ &#123; "sku", "qty", "price" &#125; ] &#125;</code>) to it starts a run, and the body is <code ngNonBindable>trigger.data</code>. Read the address with <code ngNonBindable>GET /flows/order-fulfilment/webhook</code> or in the editor.</li>
+    <li><strong>has_lines</strong> (<code ngNonBindable>check</code>): the order must have lines (<code ngNonBindable>len(trigger.data.lines) &gt; 0</code>); if not the step fails and <code ngNonBindable>on_error: alert</code> sends the run to <code ngNonBindable>alert</code>.</li>
+    <li><strong>each_line</strong>, <strong>add_line</strong> (<code ngNonBindable>loop</code> and <code ngNonBindable>set</code>): go through the lines and add <code ngNonBindable>qty * price</code> of each to <code ngNonBindable>vars.total</code>; <code ngNonBindable>next: each_line</code> returns to the loop, and <code ngNonBindable>done: over_limit</code> leaves it.</li>
+    <li><strong>over_limit</strong> (<code ngNonBindable>switch</code>): the value is the condition <code ngNonBindable>vars.total &gt; 1000</code>; the case <code ngNonBindable>"true"</code> goes to <code ngNonBindable>review</code>, every other value to <code ngNonBindable>pack</code> (<code ngNonBindable>default</code>).</li>
+    <li><strong>review</strong> (<code ngNonBindable>task</code>): an order over 1000 waits for the group <code ngNonBindable>finance</code>. The <code ngNonBindable>outcomes</code> list wires <code ngNonBindable>approve</code> to <code ngNonBindable>pack</code> and <code ngNonBindable>reject</code> to <code ngNonBindable>rejected</code>. <code ngNonBindable>due: 2d</code> with <code ngNonBindable>timeout: escalate</code> sends an unanswered task to <code ngNonBindable>escalate</code>.</li>
+    <li><strong>escalate</strong> (<code ngNonBindable>task</code>): a second task, for the group <code ngNonBindable>admin</code>, one day to answer (<code ngNonBindable>due: 1d</code>); with the default outcomes <code ngNonBindable>approve: pack</code>, <code ngNonBindable>reject: rejected</code>, and <code ngNonBindable>timeout: abandoned</code> ends in a failure.</li>
+    <li><strong>pack</strong> (<code ngNonBindable>jobs.trigger</code>): starts the job <a routerLink="/docs/jobs/runtime">pack-order</a> with the order id as its <code ngNonBindable>order</code> parameter and, with <code ngNonBindable>wait: true</code>, waits for it to finish. A failed job takes <code ngNonBindable>on_error: alert</code>. The step is the one the jobs plugin adds.</li>
+    <li><strong>tell_customer</strong> (<code ngNonBindable>messaging.send</code>): an email through the messaging plugin to <code ngNonBindable>trigger.data.email</code>. Its idempotency key is the message's, so a retry does not send it twice. A failure goes to <code ngNonBindable>alert</code>; success to <code ngNonBindable>shipped</code>.</li>
+    <li><strong>rejected</strong> (<code ngNonBindable>notify</code>): a warning with the reason (<code ngNonBindable>coalesce</code> takes the note of whichever task answered). It goes on to the end <code ngNonBindable>refused</code>.</li>
+    <li><strong>alert</strong> (<code ngNonBindable>notify</code>): the one place every failure ends. <code ngNonBindable>run.error</code> holds the failure that led here: <code ngNonBindable>run.error.step</code>, <code ngNonBindable>run.error.code</code> and <code ngNonBindable>run.error.message</code>. Then <code ngNonBindable>failed</code> (<code ngNonBindable>fail</code>) fails the run with a message.</li>
+    <li><strong>shipped</strong>, <strong>refused</strong> (<code ngNonBindable>end</code>): outputs of the two normal ends. <strong>abandoned</strong> (<code ngNonBindable>fail</code>): nobody decided.</li>
+</ol>
+<h2 id="employee-onboarding">employee-onboarding</h2>
+<p>A process run by hand with the new employee's details. It uses people, a custom action, a loop of tasks and a wait until a date.</p>
+<docs-flow-example file="employee-onboarding.flow.yaml"></docs-flow-example>
+<ol>
+    <li><strong>Trigger</strong>: <code ngNonBindable>manual</code> with five parameters (<code ngNonBindable>name</code>, <code ngNonBindable>email</code>, <code ngNonBindable>team</code>, <code ngNonBindable>startDate</code> and <code ngNonBindable>manager</code>). <code ngNonBindable>startDate</code> is an ISO date and time; a date in the past starts the welcome at once.</li>
+    <li><strong>equipment</strong> (<code ngNonBindable>task</code>): a task for <strong>one user</strong>, taken from the input: <code ngNonBindable>actors: &#123; users: ["&#123;&#123; trigger.input.manager &#125;&#125;"] &#125;</code> (templates are allowed in actors). Its <code ngNonBindable>outcomes</code> are <code ngNonBindable>ready</code> and <code ngNonBindable>skip</code>, with titles for the buttons, and both lead to <code ngNonBindable>account</code>.</li>
+    <li><strong>account</strong> (<code ngNonBindable>custom.create_account</code>): a <a routerLink="/docs/flows/custom-actions">custom action</a>, a step defined without code (the demo defines it with a command; a real one would call the company's directory). Its settings go under <code ngNonBindable>with</code>. Its output includes <code ngNonBindable>account</code>, read later as <code ngNonBindable>steps.account.output.account</code>.</li>
+    <li><strong>each_item</strong> (<code ngNonBindable>loop</code>): over the list <code ngNonBindable>vars.checklist</code> (laptop, email, badge). For each item, <code ngNonBindable>prepare</code> runs; when the list ends the flow goes to <code ngNonBindable>first_day</code>.</li>
+    <li><strong>prepare</strong> (<code ngNonBindable>task</code>): one task <strong>per item</strong>, for the group <code ngNonBindable>it</code>, one after the other: the loop does not start the next item until the task is done. Outcome <code ngNonBindable>done</code> returns to the loop; <code ngNonBindable>blocked</code> (drawn as a danger button) goes to <code ngNonBindable>stuck</code>. The form asks for a note.</li>
+    <li><strong>stuck</strong> (<code ngNonBindable>notify</code>): tells that the onboarding is stuck, with the note of the person, and goes to the end <code ngNonBindable>stopped</code>.</li>
+    <li><strong>first_day</strong> (<code ngNonBindable>wait</code> with <code ngNonBindable>until</code>): waits until the start date. Waiting does not use up <code ngNonBindable>maxRunSeconds</code>, and <code ngNonBindable>maxRunDays</code> (30 by default) bounds how far away the date may be.</li>
+    <li><strong>welcome</strong> (<code ngNonBindable>notify</code>) and <strong>finished</strong> (<code ngNonBindable>end</code>): the welcome notification and the output <code ngNonBindable>&#123; result: onboarded, account &#125;</code>.</li>
+</ol>
+<h2 id="incident-response">incident-response</h2>
+<p>A job failed. Give it ten minutes to recover; if it does not, ask people what to do; retry; and escalate when nothing works.</p>
+<docs-flow-example file="incident-response.flow.yaml"></docs-flow-example>
+<ol>
+    <li><strong>Header</strong>: <code ngNonBindable>permissions</code> lists <code ngNonBindable>jobs:manage</code> (to retry the job), <code ngNonBindable>flows:run</code> (for the subflow) and <code ngNonBindable>events:publish</code>.</li>
+    <li><strong>Trigger</strong>: <code ngNonBindable>event</code> <code ngNonBindable>job:failed</code>, without the demo's own flaky job.</li>
+    <li><strong>note_failure</strong> (<code ngNonBindable>log</code>): a warning in the log with the job and the reason.</li>
+    <li><strong>recovered</strong> (<code ngNonBindable>wait_for_event</code>): parks the run until a <code ngNonBindable>job:completed</code> arrives whose <code ngNonBindable>data.jobId</code> equals the failed job's id (<code ngNonBindable>match</code>; the template is rendered when the wait starts and compared by equality). <code ngNonBindable>timeout: 10m</code> and <code ngNonBindable>on_timeout: ask</code>: if it recovers the run goes on to <code ngNonBindable>fine</code> (<code ngNonBindable>next</code>), and after ten minutes without it to <code ngNonBindable>ask</code>.</li>
+    <li><strong>ask</strong> (<code ngNonBindable>task</code>): for the group <code ngNonBindable>admin</code>, with three outcomes: <code ngNonBindable>retry</code> to <code ngNonBindable>retry_job</code>, <code ngNonBindable>ignore</code> to <code ngNonBindable>ignored</code>, and <code ngNonBindable>escalate</code> (a danger button) to <code ngNonBindable>call_on_call</code>. <code ngNonBindable>due: 1d</code> with <code ngNonBindable>timeout: call_on_call</code> escalates when nobody answers for a day.</li>
+    <li><strong>retry_job</strong> (<code ngNonBindable>jobs.trigger</code>): runs the failed job again, waiting for it. <code ngNonBindable>retry</code> tries the step twice more, 30 seconds apart. If it still fails, <code ngNonBindable>on_error: call_on_call</code>. When it works the flow continues to <code ngNonBindable>fixed</code>.</li>
+    <li><strong>call_on_call</strong> (<code ngNonBindable>run_flow</code>): starts <a routerLink="/docs/flows/examples" fragment="notify-on-call">notify-on-call</a> with a message and a source, and waits for it. The step below it, <code ngNonBindable>announce</code>, publishes <code ngNonBindable>incident:escalated</code>, and the flow ends as <code ngNonBindable>escalated</code>.</li>
+    <li><strong>fine</strong>, <strong>fixed</strong>, <strong>ignored</strong> (<code ngNonBindable>log</code>): one line each, then an <code ngNonBindable>end</code> with the result <code ngNonBindable>recovered</code>, <code ngNonBindable>retried</code> or <code ngNonBindable>ignored</code>. <code ngNonBindable>ignored</code> reads who decided: <code ngNonBindable>steps.ask.output.completedBy.name</code>.</li>
+</ol>
+<h2 id="jobs">Job examples</h2>
+<p>Four more canonical files are jobs defined at runtime, not flows: <code ngNonBindable>daily-hello.job.yaml</code> (a job that starts the flow hello on a schedule), <code ngNonBindable>greet.job.yaml</code> (a command job with a parameter), <code ngNonBindable>ping-site.job.yaml</code> (an HTTP job that notifies on failure) and <code ngNonBindable>prune-flow-runs.job.yaml</code> (a command job that prunes old flow runs). They are shown and explained on the <a routerLink="/docs/jobs/runtime">runtime jobs page</a>, and <code ngNonBindable>pack-order.job.yaml</code>, the warehouse job of order-fulfilment, is the one named in the example above and on the same page.</p>

@@ -1,0 +1,177 @@
+<h1>Triggers</h1>
+<p>A trigger says what starts a run of a flow. Every flow has exactly one, the first node, and its id is always <code ngNonBindable>trigger</code>. There are four kinds: <strong>manual</strong>, <strong>event</strong>, <strong>schedule</strong> and <strong>webhook</strong>. Everything the trigger knows about the start (who ran it, which event, which time, which request) is read in the steps as <code ngNonBindable>trigger</code>, see <a routerLink="/docs/flows/expressions">expressions</a>.</p>
+<table>
+    <thead>
+        <tr><th>Kind</th><th>YAML <code ngNonBindable>type</code></th><th>Settings</th><th>Starts a run when</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Manual</td><td><code ngNonBindable>manual</code></td><td><code ngNonBindable>params</code> or <code ngNonBindable>input_schema</code></td><td>someone runs the flow: the Console, <code ngNonBindable>flows run</code>, the API, MCP, a job of kind <code ngNonBindable>flow</code>, or a <code ngNonBindable>run_flow</code> step of another flow</td></tr>
+        <tr><td>Event</td><td><code ngNonBindable>event</code></td><td><code ngNonBindable>event</code>, <code ngNonBindable>filter</code></td><td>an event of that type is published on the server and the filter is true</td></tr>
+        <tr><td>Schedule</td><td><code ngNonBindable>schedule</code></td><td><code ngNonBindable>cron</code>, <code ngNonBindable>time_zone</code>, <code ngNonBindable>input</code></td><td>the time comes (needs the jobs plugin)</td></tr>
+        <tr><td>Webhook</td><td><code ngNonBindable>webhook</code></td><td><code ngNonBindable>secret</code></td><td>something calls the flow's own address</td></tr>
+    </tbody>
+</table>
+<p>The full names are <code ngNonBindable>trigger.manual</code>, <code ngNonBindable>trigger.event</code>, <code ngNonBindable>trigger.schedule</code> and <code ngNonBindable>trigger.webhook</code>; the YAML reader takes both forms and the writer writes the short one.</p>
+<h2 id="when-a-trigger-acts">When a trigger acts</h2>
+<ul>
+    <li>The <strong>automatic</strong> triggers (event, schedule, webhook) act only for a flow that is <strong>enabled</strong> and has a <strong>published</strong> version. A draft that was never published, or a disabled flow, starts nothing: a webhook answers 404 and an event is ignored.</li>
+    <li>A <strong>manual run</strong> is always possible for a flow with a published version, whatever its trigger kind and whether it is enabled. That is how you test a flow that waits for an event or for the clock. Running the draft (<code ngNonBindable>flows run &lt;name&gt; --draft</code>) also needs <code ngNonBindable>flows:edit</code>.</li>
+    <li>A run uses the version that was published when the run started. Publishing again changes only later runs.</li>
+    <li>The flow's <code ngNonBindable>limits</code> (<code ngNonBindable>max_concurrent_runs</code>, <code ngNonBindable>overlap</code>, <code ngNonBindable>max_queued</code>; 10, <code ngNonBindable>queue</code>, 1000 by default) apply to every kind. With <code ngNonBindable>overlap: skip</code>, a start while <code ngNonBindable>max_concurrent_runs</code> runs are unfinished is refused; with <code ngNonBindable>queue</code> the run waits for a slot. A refused start is <strong>dropped</strong> by an event or a schedule (the flow shows a "needs attention" warning, "dropped N starts in the last hour"), answered 429 <code ngNonBindable>flow_busy</code> by a webhook and 409 <code ngNonBindable>flow_busy</code> by a manual run.</li>
+</ul>
+<h2 id="manual">Manual</h2>
+<p>Runs when a person or a program asks. The run gets an <strong>input</strong>: what the caller sends, checked and completed by the trigger's parameters.</p>
+<docs-flow-example file="refund-approval.flow.yaml" part="trigger"></docs-flow-example>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>params</code></td><td>The list of values a run is asked for, see <a routerLink="/docs/flows/parameters">parameters</a>. The Console builds the run dialog from it.</td></tr>
+        <tr><td><code ngNonBindable>input_schema</code> (<code ngNonBindable>inputSchema</code> in JSON)</td><td>A JSON Schema (a small subset) the input is checked against. Use it when you want a schema of your own instead of the list. A trigger takes <code ngNonBindable>params</code> or <code ngNonBindable>input_schema</code>, never both (an issue when the flow is saved).</td></tr>
+    </tbody>
+</table>
+<docs-flow-example file="hello.flow.yaml" part="trigger"></docs-flow-example>
+<p>With <code ngNonBindable>params</code> the input is checked and completed by the shared parameter rules: defaults are filled in, a value the list does not name is refused. With <code ngNonBindable>input_schema</code> the input is checked against the schema. A bad input answers 400 <code ngNonBindable>invalid_input</code> with the <code ngNonBindable>field</code>. A run without input has the input <code ngNonBindable>&#123;&#125;</code>.</p>
+<p>Ways to start a manual run:</p>
+<ul>
+    <li>Console: the flow's <strong>Run</strong> button (shown only when you may run it: <code ngNonBindable>flows:run</code>, and the flow's <code ngNonBindable>runners</code> when it has them).</li>
+    <li>Terminal: <code ngNonBindable>flows run &lt;name&gt; --input '&#123;"name":"Ana"&#125;' [--draft] [--wait]</code>.</li>
+    <li>API: <code ngNonBindable>POST /api/v1/qcli/flows/&#123;id&#125;/run</code> with <code ngNonBindable>&#123; "input": &#123; ... &#125; &#125;</code> (optionally <code ngNonBindable>version</code>, a number or <code ngNonBindable>"draft"</code>); it answers 202 <code ngNonBindable>&#123; "runId": ... &#125;</code>.</li>
+    <li>A job of kind <code ngNonBindable>flow</code> or a custom action of kind <code ngNonBindable>flow</code>, and the <code ngNonBindable>run_flow</code> step: they start the flow through the same input check. A flow started by <code ngNonBindable>run_flow</code> sees <code ngNonBindable>trigger.kind</code> equal to <code ngNonBindable>flow</code>.</li>
+</ul>
+<h2 id="event">Event</h2>
+<p>Runs when an event is published on the server's event bus and its type matches. Events are what the server and its plugins announce: <code ngNonBindable>job:failed</code>, <code ngNonBindable>job:completed</code>, <code ngNonBindable>user:created</code>, the <code ngNonBindable>flow:*</code> events of this plugin, and any event a flow publishes with the <code ngNonBindable>publish_event</code> step. The Console and the terminal (<code ngNonBindable>events catalog</code>) list the types a server declares.</p>
+<docs-flow-example file="failed-job-alert.flow.yaml" part="trigger"></docs-flow-example>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>event</code></td><td>Required. An exact type (<code ngNonBindable>job:failed</code>) or a whole namespace (<code ngNonBindable>job:*</code>: every type that starts with <code ngNonBindable>job:</code>). No other wildcard exists.</td></tr>
+        <tr><td><code ngNonBindable>filter</code></td><td>Optional expression, true or false. The run starts only when it is truthy. Written without braces.</td></tr>
+    </tbody>
+</table>
+<h3 id="event-filter">The filter</h3>
+<p>The filter reads these names. Note that <code ngNonBindable>event</code> is the <strong>type as text</strong> here, not an object:</p>
+<table>
+    <thead>
+        <tr><th>Name</th><th>Value</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>event</code></td><td>the event type, for example <code ngNonBindable>job:failed</code></td></tr>
+        <tr><td><code ngNonBindable>data</code></td><td>the event's data: an object with the publisher's fields</td></tr>
+        <tr><td><code ngNonBindable>id</code></td><td>the event's unique id</td></tr>
+        <tr><td><code ngNonBindable>timestamp</code></td><td>when it was published, ISO 8601 UTC</td></tr>
+        <tr><td><code ngNonBindable>source</code></td><td>who published it: a plugin id, <code ngNonBindable>flows</code>, <code ngNonBindable>jobs</code> or <code ngNonBindable>core</code></td></tr>
+    </tbody>
+</table>
+<p>An event whose filter is false starts nothing. A filter that cannot be parsed switches the trigger off until it is fixed and adds an error to the Console's "needs attention" list; saving the flow already refuses it.</p>
+<h3 id="event-input">What the steps see</h3>
+<p>The steps read the event as <code ngNonBindable>trigger</code>: <code ngNonBindable>trigger.kind</code> is <code ngNonBindable>event</code>, and <code ngNonBindable>trigger.event</code>, <code ngNonBindable>trigger.data</code>, <code ngNonBindable>trigger.id</code>, <code ngNonBindable>trigger.timestamp</code> and <code ngNonBindable>trigger.source</code> hold the event. An event trigger has no <code ngNonBindable>trigger.input</code>: use <code ngNonBindable>trigger.data</code>.</p>
+<docs-flow-example file="welcome-user.flow.yaml" part="trigger"></docs-flow-example>
+<h3 id="how-events-reach-flows">How events reach flows</h3>
+<ul>
+    <li>The flows plugin subscribes once to <strong>every</strong> event of the server's bus and keeps an in-memory index of the enabled, published event triggers, by exact type and by namespace. An event that matches nothing costs two lookups.</li>
+    <li>The index follows changes at once on the server that made them (publish, enable, disable, update, delete) and checks the store every 15 seconds for changes made by another instance; a full rebuild runs every 5 minutes.</li>
+    <li>A match never makes the publisher wait. The start goes on a queue (up to 10,000 waiting starts) and a background writer stores the runs in batches. A start the flow's limits refuse, or that finds the queue full, is dropped and counted.</li>
+    <li>The run gets the event's <code ngNonBindable>correlationId</code> (a new one when the event has none) and its <code ngNonBindable>hops</code>. Its dedup key is <code ngNonBindable>event:&lt;flowId&gt;:&lt;eventId&gt;</code>, so one event never starts the same flow twice.</li>
+    <li>A flow never starts from its own <code ngNonBindable>flow:run-*</code> events, so a trigger on <code ngNonBindable>flow:run-failed</code> does not loop on itself.</li>
+</ul>
+<h3 id="loop-protection">Loop protection: hops</h3>
+<p>Two flows can start each other: A publishes an event that starts B, and B publishes one that starts A. Every event carries a number, <code ngNonBindable>hops</code>: how many events in a chain caused it (0 for a first event). A run started by an event keeps that number, and the <code ngNonBindable>publish_event</code> step publishes with the run's <code ngNonBindable>hops</code> plus one, so a chain counts up. <strong>An event with `hops` of 8 or more starts no flow.</strong> The refusal is written to the audit log as <code ngNonBindable>flows.trigger.refused</code> (at most once a minute per flow).</p>
+<p>The <code ngNonBindable>run_flow</code> step counts too: a flow may start flows to a depth of 7 levels, then the step fails with <code ngNonBindable>too_deep</code>. A run's own number is <code ngNonBindable>run.hops</code> in expressions.</p>
+<h2 id="schedule">Schedule</h2>
+<p>Runs on the clock. The plugin registers one job per flow on the jobs plugin's scheduler (id <code ngNonBindable>flows:&lt;flowId&gt;</code>, named <code ngNonBindable>Flows: &lt;name&gt;</code>, group <code ngNonBindable>flows</code>, no retries, overlapping occurrences skipped) and re-registers it when the flow is published, enabled, disabled or deleted. <strong>Without the jobs plugin the schedule trigger is unavailable</strong>: the step is listed as not available and a flow that uses it shows "its schedule trigger is not running" in the "needs attention" list.</p>
+<docs-flow-example file="nightly-report.flow.yaml" part="trigger"></docs-flow-example>
+<docs-flow-example file="weather-check.flow.yaml" part="trigger"></docs-flow-example>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>cron</code></td><td>Required. Five fields: minute (0-59), hour (0-23), day of month (1-31), month (1-12), day of week (0-7). Each field is <code ngNonBindable>*</code>, a number, a range (<code ngNonBindable>1-5</code>), a list (<code ngNonBindable>1,15</code>) or a step (<code ngNonBindable>*/10</code>, <code ngNonBindable>0-30/5</code>); digits only. No month or day names, no seconds, no <code ngNonBindable>L</code>, <code ngNonBindable>W</code>, <code ngNonBindable>#</code> or <code ngNonBindable>?</code>. A bad expression is refused when the flow is saved.</td></tr>
+        <tr><td><code ngNonBindable>time_zone</code> (<code ngNonBindable>timeZone</code> in JSON)</td><td>An IANA time zone such as <code ngNonBindable>Europe/Chisinau</code>. UTC when left out. An unknown zone is refused when the flow is saved.</td></tr>
+        <tr><td><code ngNonBindable>input</code></td><td>An object of fixed values passed to every run.</td></tr>
+    </tbody>
+</table>
+<p>The run's trigger is <code ngNonBindable>&#123; kind: "schedule", scheduledAt, input &#125;</code>. <code ngNonBindable>scheduledAt</code> is the occurrence's time (ISO 8601, to the minute). <code ngNonBindable>trigger.input</code> is your fixed <code ngNonBindable>input</code> with <code ngNonBindable>scheduledAt</code> added, so <code ngNonBindable>trigger.input.scheduledAt</code> is always there. The dedup key is <code ngNonBindable>schedule:&lt;flowId&gt;:&lt;scheduledAt&gt;</code>: when two server instances fire the same occurrence, one run is made.</p>
+<h2 id="webhook">Webhook</h2>
+<p>Runs when another system calls the flow's address: a payment provider, a form, a build server, a script. The flow has its own address; the <strong>token</strong> in it is the credential.</p>
+<docs-flow-example file="order-fulfilment.flow.yaml" part="trigger"></docs-flow-example>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>secret</code></td><td>Optional. When set, every call must carry a signature of its body (below). Write the secret as <code ngNonBindable>&#123;&#123; secrets.NAME &#125;&#125;</code> to use a secret the server holds instead of keeping it in the flow.</td></tr>
+    </tbody>
+</table>
+<h3 id="webhook-address">The address and the token</h3>
+<p>A person with <code ngNonBindable>flows:edit</code> reads the address of a flow that has a webhook trigger. The token (64 hexadecimal characters) is made the first time it is asked for:</p>
+<div class="code-block">
+    <span class="code-label">http</span>
+    <pre ngNonBindable><code>GET /api/v1/qcli/flows/&#123;id&#125;/webhook
+
+&#123; "token": "9f2c...", "path": "/api/qcli/flows/hooks/9f2c...", "url": "https://example.com/api/qcli/flows/hooks/9f2c...", "signed": true &#125;</code></pre>
+</div>
+<p><code ngNonBindable>signed</code> tells whether the trigger has a <code ngNonBindable>secret</code>. The address of the hook is the <code ngNonBindable>path</code> on your server. It lives under <code ngNonBindable>/api/qcli</code>, not <code ngNonBindable>/api/v1/qcli</code>, and needs no sign-in: the server opens no public path under the versioned API. To replace a token that leaked, rotate it; the old one stops working at once:</p>
+<div class="code-block">
+    <span class="code-label">http</span>
+    <pre ngNonBindable><code>POST /api/v1/qcli/flows/&#123;id&#125;/webhook/rotate</code></pre>
+</div>
+<h3 id="webhook-call">Calling it</h3>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>curl -X POST "$SERVER/api/qcli/flows/hooks/$TOKEN" \
+  -H 'content-type: application/json' \
+  -d '&#123;"id":"A-17","customer":"Dana","lines":[&#123;"sku":"mug","qty":2,"price":8&#125;]&#125;'
+
+# 202 &#123; "runId": "..." &#125;</code></pre>
+</div>
+<ul>
+    <li>The JSON body (at most 256 KB) becomes <code ngNonBindable>trigger.data</code> and <code ngNonBindable>trigger.input</code>. A call without a body gives <code ngNonBindable>&#123;&#125;</code>.</li>
+    <li>The request headers become <code ngNonBindable>trigger.headers</code>, names in lower case, without <code ngNonBindable>authorization</code> and <code ngNonBindable>cookie</code>.</li>
+    <li>The answer is <code ngNonBindable>202 &#123; "runId": ... &#125;</code> as soon as the run is queued; the flow runs on its own.</li>
+</ul>
+<h3 id="webhook-signature">Checking a signature</h3>
+<p>With a <code ngNonBindable>secret</code>, the caller signs the <strong>raw body</strong> with HMAC-SHA256 and sends the hexadecimal result as <code ngNonBindable>X-Signature: sha256=&lt;hex&gt;</code>. The server compares it in constant time. A missing or wrong signature is 401 <code ngNonBindable>bad_signature</code> and starts nothing.</p>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>BODY='&#123;"id":"A-17","customer":"Dana"&#125;'
+SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$SECRET" | sed 's/^.* //')
+curl -X POST "$SERVER/api/qcli/flows/hooks/$TOKEN" \
+  -H 'content-type: application/json' \
+  -H "X-Signature: sha256=$SIG" \
+  -d "$BODY"</code></pre>
+</div>
+<p>If the secret is written as <code ngNonBindable>&#123;&#123; secrets.NAME &#125;&#125;</code> and the server has no secret of that name, the call fails with 500 <code ngNonBindable>secret_missing</code>.</p>
+<h3 id="webhook-answers">Answers</h3>
+<table>
+    <thead>
+        <tr><th>Status</th><th>Code</th><th>When</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>202</td><td></td><td>the run was queued: <code ngNonBindable>&#123; runId &#125;</code></td></tr>
+        <tr><td>401</td><td><code ngNonBindable>bad_signature</code></td><td>the trigger has a secret and <code ngNonBindable>X-Signature</code> does not match the body</td></tr>
+        <tr><td>404</td><td><code ngNonBindable>not_found</code></td><td>unknown token, a flow that is disabled or has no published version, or a flow whose trigger is not a webhook</td></tr>
+        <tr><td>413</td><td><code ngNonBindable>too_large</code></td><td>the body is over 256 KB</td></tr>
+        <tr><td>429</td><td><code ngNonBindable>rate_limited</code></td><td>more than 60 calls a minute with the same token</td></tr>
+        <tr><td>429</td><td><code ngNonBindable>flow_busy</code></td><td>the flow's limits refuse another run (<code ngNonBindable>overlap: skip</code> with runs unfinished, or <code ngNonBindable>max_queued</code> reached)</td></tr>
+    </tbody>
+</table>
+<h2 id="trigger-input">How a trigger's input reaches <code ngNonBindable>trigger.input</code></h2>
+<p>Whatever the kind, the steps read the start as <code ngNonBindable>trigger</code>. The kind decides which names it has:</p>
+<table>
+    <thead>
+        <tr><th>Kind</th><th><code ngNonBindable>trigger</code> holds</th><th><code ngNonBindable>trigger.input</code> is</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>manual</td><td><code ngNonBindable>kind: "manual"</code>, <code ngNonBindable>input</code>, <code ngNonBindable>data</code> (the same as <code ngNonBindable>input</code>), <code ngNonBindable>by: &#123; userId, userName &#125;</code></td><td>the input of the run, checked against <code ngNonBindable>params</code> or <code ngNonBindable>input_schema</code>, with defaults applied</td></tr>
+        <tr><td>event</td><td><code ngNonBindable>kind: "event"</code>, <code ngNonBindable>event</code>, <code ngNonBindable>data</code>, <code ngNonBindable>id</code>, <code ngNonBindable>timestamp</code>, <code ngNonBindable>source</code></td><td>not set: read <code ngNonBindable>trigger.data</code></td></tr>
+        <tr><td>schedule</td><td><code ngNonBindable>kind: "schedule"</code>, <code ngNonBindable>scheduledAt</code>, <code ngNonBindable>input</code></td><td>the trigger's <code ngNonBindable>input</code> plus <code ngNonBindable>scheduledAt</code></td></tr>
+        <tr><td>webhook</td><td><code ngNonBindable>kind: "webhook"</code>, <code ngNonBindable>data</code>, <code ngNonBindable>headers</code>, <code ngNonBindable>input</code></td><td>the JSON body (the same as <code ngNonBindable>trigger.data</code>)</td></tr>
+        <tr><td>started by <code ngNonBindable>run_flow</code></td><td><code ngNonBindable>kind: "flow"</code>, <code ngNonBindable>input</code>, <code ngNonBindable>data</code>, <code ngNonBindable>by</code>, <code ngNonBindable>parent</code>, <code ngNonBindable>wait</code></td><td>the step's <code ngNonBindable>input</code>, checked like a manual input</td></tr>
+    </tbody>
+</table>
+<p>A step reads them in a template such as <code ngNonBindable>&#123;&#123; coalesce(trigger.input.name, 'world') &#125;&#125;</code> or <code ngNonBindable>&#123;&#123; trigger.data.jobId &#125;&#125;</code>. The same value is kept with the run, so a run's page shows exactly what started it.</p>

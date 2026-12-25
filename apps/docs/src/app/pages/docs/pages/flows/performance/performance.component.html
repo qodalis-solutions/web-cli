@@ -1,0 +1,77 @@
+<h1>Performance and limits</h1>
+<p>Flows sits on the server's event bus, so its cost when nothing matches is close to nothing, and a busy flow must not slow the publishers of events, the database or the Console. This page says what the plugin does to keep that true, the numbers that were <strong>measured</strong>, the settings you can change and the hard limits.</p>
+<h2 id="measured">What was measured</h2>
+<p>These are the only numbers measured so far. They come from the plugin's changelog and its tests, on the Node server with a SQLite file store (checked against PostgreSQL 17 for correctness, not for speed).</p>
+<table>
+    <thead>
+        <tr><th>What</th><th>Result</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Runs one server instance finishes on SQLite when a backlog is waiting</td><td>about <strong>1,000 a second</strong>. Before the worker claimed again at once after a full batch it waited for the poll after every 10 runs, which capped it at 50 a second</td></tr>
+        <tr><td>SQL statements of a run of <strong>50 steps that have no side effect</strong></td><td><strong>16</strong>; it was 67 before step rows and runs of a trigger batch were written in multi-row statements</td></tr>
+        <tr><td>Transactions of a run of 50 steps that have no side effect (set, if, switch, end, fail)</td><td><strong>3</strong>: the start of the run, its claim, and one checkpoint at the end. The 50 steps cost no round trip of their own, and their rows are one insert</td></tr>
+        <tr><td>Transactions of a run of 10 steps with side effects</td><td>between 10 and 23: a checkpoint before each step and one when it finishes (the last two merge with the end)</td></tr>
+    </tbody>
+</table>
+<p>The statement counts are held by tests that count what a store receives (<code ngNonBindable>flows-performance.test.ts</code>, <code ngNonBindable>flows-store.test.ts</code>, <code ngNonBindable>flows-engine.test.ts</code>, <code ngNonBindable>flows-triggers.test.ts</code>), not by timing, so they do not depend on the machine. The plugin's repository also has a measuring script, <code ngNonBindable>npm run smoke:flows</code> (200 flows enabled on one event type with 2,000 events published, then one flow of 50 inline steps run 500 times). It prints the time to all runs completed, runs per second, statements per run, the largest start queue and memory. Run it on your own hardware: no events-per-second figure is published here, because none was recorded in the changelog or the documentation of the plugin.</p>
+<h2 id="how">How it stays cheap</h2>
+<ul>
+    <li><strong>Events cost no database call.</strong> The enabled event triggers are kept in memory as an index (event type to triggers, and namespace <code ngNonBindable>ns:*</code> to triggers, each filter parsed once). An event that matches no flow costs two dictionary lookups. The index is rebuilt at once on a local change and checked every 15 seconds against a change stamp, so another instance's publish is picked up without events crossing processes.</li>
+    <li><strong>Publishers are never delayed.</strong> A matching event is put on an in-memory queue of at most 10,000 pending starts, and a background writer inserts the runs in batches of up to 100. A full queue drops the start and counts it.</li>
+    <li><strong>Dropped starts are counted, not logged one by one.</strong> A start is dropped when the queue is full, when the flow already has <code ngNonBindable>maxQueued</code> runs waiting, or by <code ngNonBindable>overlap: skip</code>. They show as one item in the Console's "needs attention" ("big-orders dropped 1,240 starts in the last hour").</li>
+    <li><strong>Steps with no side effect run in memory.</strong> <code ngNonBindable>set</code>, <code ngNonBindable>if</code>, <code ngNonBindable>switch</code>, <code ngNonBindable>end</code> and <code ngNonBindable>fail</code> (and any plugin step that declares itself <code ngNonBindable>inline</code>) write their rows together with the next checkpoint. Running them again after a crash is harmless.</li>
+    <li><strong>Waiting costs nothing.</strong> A waiting run, a task or a wait for an event is a row with a due time: no thread, no timer and no slot of <code ngNonBindable>maxParallelRuns</code>. Waiting for an event looks up an in-memory index by event type, so an event costs a lookup and, for a match, one signal.</li>
+    <li><strong>The poll is cheap.</strong> Every <code ngNonBindable>workerIntervalMs</code> an instance runs one indexed query for what is due, claims as many runs as it has free slots (at most 10 a tick, and again at once while the last claim was full). When this instance creates a run or reaches a wait that is due within the interval, it wakes its worker directly instead of waiting for the poll.</li>
+    <li><strong>Compiled once.</strong> A published version never changes, so its parsed graph is cached by flow and version (the 200 most recently used).</li>
+    <li><strong>Lists read no documents.</strong> <code ngNonBindable>GET /flows</code> reads no draft, <code ngNonBindable>GET /runs</code> reads no state, input or output; step rows are paged. <code ngNonBindable>GET /steps</code> and <code ngNonBindable>GET /schema</code> are built once per registry change and sent with an <code ngNonBindable>ETag</code>, so the Console keeps them for the session.</li>
+    <li><strong>The Console</strong> pages its lists on the server, refreshes a run's detail at most once a second however many events arrive, and loads the builder (canvas and code editor) only when you open it.</li>
+</ul>
+<h2 id="settings">Settings</h2>
+<p>Edit them on the Console's <strong>Plugins</strong> page, on the Flows plugin's page. Only <code ngNonBindable>database</code> needs a restart.</p>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>Default</th><th>Range</th><th>What it does</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>database</code></td><td>empty</td><td></td><td>A database of the databases plugin that keeps flows and runs (tables <code ngNonBindable>QcliFlow*</code>). Empty: in memory, lost on a restart (the Console shows a notice)</td></tr>
+        <tr><td><code ngNonBindable>maxRunSeconds</code></td><td>86400 (one day)</td><td>1 to 31,536,000</td><td>A run that was <strong>active</strong> (since it started, or since it was last resumed after a wait, a task or an event wait) for longer than this ends <code ngNonBindable>timed_out</code>. Waiting does not use it up</td></tr>
+        <tr><td><code ngNonBindable>maxRunDays</code></td><td>30</td><td>1 to 365</td><td>A run older than this, waits and tasks included, ends <code ngNonBindable>timed_out</code>. A task <code ngNonBindable>due</code>, a wait or an event wait longer than this is an issue when the flow is published</td></tr>
+        <tr><td><code ngNonBindable>maxRunSteps</code></td><td>10000</td><td>10 to 100,000</td><td>The steps one run may enter (each pass of a loop counts). A run over it fails with <code ngNonBindable>step_limit</code></td></tr>
+        <tr><td><code ngNonBindable>runRetentionDays</code></td><td>30</td><td>1 to 3,650</td><td>Finished runs older than this are deleted once a day (by the job <code ngNonBindable>flows:prune-runs</code>, which needs the jobs plugin; <code ngNonBindable>flows runs prune</code> does it by hand)</td></tr>
+        <tr><td><code ngNonBindable>workerIntervalMs</code></td><td>2000</td><td>200 to 60,000</td><td>How often an instance looks for runs to advance (timers and runs other instances left; its own work wakes it at once)</td></tr>
+        <tr><td><code ngNonBindable>maxParallelRuns</code></td><td>10</td><td>1 to 100</td><td>Runs one server instance advances at a time</td></tr>
+        <tr><td><code ngNonBindable>httpAllowedHosts</code></td><td>empty</td><td>up to 100 entries</td><td>Hosts the HTTP step may call (an entry may start with <code ngNonBindable>*.</code>). Empty: any public host</td></tr>
+        <tr><td><code ngNonBindable>definitionFiles</code>, <code ngNonBindable>definitionDirectory</code>, <code ngNonBindable>definitionMode</code></td><td>empty, empty, <code ngNonBindable>code</code></td><td></td><td>Flows from <code ngNonBindable>*.flow.yaml</code> files; see <a routerLink="/docs/flows/files-and-code">files and code</a></td></tr>
+    </tbody>
+</table>
+<p>Raise <code ngNonBindable>maxParallelRuns</code> when many runs wait on slow steps (an HTTP call or a command) and the server has CPU to spare; lower it to protect a small machine or the database. Lower <code ngNonBindable>workerIntervalMs</code> only if timers (a <code ngNonBindable>wait</code>, a retry delay) must fire more precisely than two seconds. A flow's own limits (<code ngNonBindable>limits.maxConcurrentRuns</code> 10, <code ngNonBindable>limits.overlap</code> <code ngNonBindable>queue</code> or <code ngNonBindable>skip</code>, <code ngNonBindable>limits.maxQueued</code> 1000) protect one flow from an event storm; see <a routerLink="/docs/flows/definitions">definitions</a>.</p>
+<h2 id="limits">Size and count limits</h2>
+<table>
+    <thead>
+        <tr><th>What</th><th>Limit</th><th>When it is exceeded</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Steps in a flow</td><td>200</td><td>the save is refused (<code ngNonBindable>invalid_field</code> on <code ngNonBindable>definition</code>)</td></tr>
+        <tr><td>Connections in a flow</td><td>400</td><td>the same</td></tr>
+        <tr><td>A flow's definition</td><td>256 KB</td><td>the same</td></tr>
+        <tr><td>YAML text, an import body, a webhook body</td><td>256 KB each</td><td>413 <code ngNonBindable>too_large</code></td></tr>
+        <tr><td>Other API bodies</td><td>2 MB</td><td>413 <code ngNonBindable>too_large</code></td></tr>
+        <tr><td>Output of one step</td><td>1 MB</td><td>the step fails with <code ngNonBindable>step_error</code> ("the step output is larger than 1 MB")</td></tr>
+        <tr><td>The whole state of a run (<code ngNonBindable>vars</code> and the outputs of the steps)</td><td><strong>4 MB</strong></td><td>the run fails with <code ngNonBindable>state_too_large</code></td></tr>
+        <tr><td>Input or output kept in one step row</td><td>256 KB</td><td>the row keeps a preview of the value instead (the Console says the value was too large to keep in full)</td></tr>
+        <tr><td>Items of a <code ngNonBindable>loop</code></td><td>1,000</td><td>the loop fails (<code ngNonBindable>config_error</code>)</td></tr>
+        <tr><td>Steps one run may enter</td><td><code ngNonBindable>maxRunSteps</code> (10,000)</td><td><code ngNonBindable>step_limit</code>; every pass of a loop counts, so a body of three steps allows about 250 items of a 1,000-item loop when <code ngNonBindable>maxRunSteps</code> is 1,000</td></tr>
+        <tr><td>A <code ngNonBindable>wait</code>, an event wait or a task <code ngNonBindable>due</code></td><td>at most <strong>30 days</strong>, and not more than <code ngNonBindable>maxRunDays</code></td><td>an issue when the flow is published</td></tr>
+        <tr><td>Delay between retries</td><td>at most 1 hour</td><td>the step's <code ngNonBindable>retryDelay</code> is checked at save (1 second to 1 hour)</td></tr>
+        <tr><td>Step <code ngNonBindable>timeout</code></td><td>1 second to 1 hour (default 5 minutes; an HTTP step has its own default)</td><td>an issue at save</td></tr>
+        <tr><td>Levels of <code ngNonBindable>run_flow</code> inside <code ngNonBindable>run_flow</code></td><td>7</td><td>the step fails with <code ngNonBindable>too_deep</code></td></tr>
+        <tr><td>Outcomes of a task</td><td>10</td><td>an issue at save</td></tr>
+        <tr><td>Pending event starts</td><td>10,000</td><td>the start is dropped and counted</td></tr>
+        <tr><td>Runs one flow may have at the same time</td><td><code ngNonBindable>limits.maxConcurrentRuns</code>, 1 to 100 (default 10)</td><td>the next start waits, or is dropped with <code ngNonBindable>overlap: skip</code></td></tr>
+        <tr><td>Runs one flow may have waiting to start</td><td><code ngNonBindable>limits.maxQueued</code>, 1 to 100,000 (default 1000)</td><td>the start is dropped (a manual run is 409 <code ngNonBindable>flow_busy</code>)</td></tr>
+        <tr><td>Webhook calls</td><td>60 a minute per token</td><td>429 <code ngNonBindable>rate_limited</code></td></tr>
+        <tr><td>Finished runs kept in memory (no <code ngNonBindable>database</code>)</td><td>the newest 1,000</td><td>older ones are forgotten</td></tr>
+    </tbody>
+</table>
+<h2 id="unverified">Not measured</h2>
+<p>No figure is given here for events per second, for the time between an event and the start of a run, for the memory of a running server, or for the cost of the Console's builder at 200 steps: they have not been measured and published. The numbers on this page are the ones in the plugin's changelog and tests; measure your own load with <code ngNonBindable>npm run smoke:flows</code> before you plan capacity.</p>

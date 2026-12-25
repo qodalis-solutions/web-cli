@@ -1,0 +1,206 @@
+<h1>API reference</h1>
+<p>The admin API is at **<code ngNonBindable>/api/v1/qcli/flows</code>** on every server, with the same routes, bodies and errors. It uses the server's sign-in (a session, or an API token <code ngNonBindable>qcli_pat_...</code> for scripts and CI) and the permissions below. Bodies are JSON (up to 2 MB; the YAML routes take at most 256 KB). Lists are paged with <code ngNonBindable>page</code> (1-based) and <code ngNonBindable>size</code> (default 20, max 100) and answer <code ngNonBindable>&#123; "items": [...], "total": n &#125;</code>; a bad value is 400 <code ngNonBindable>invalid_field</code> with the <code ngNonBindable>field</code>. Errors are <code ngNonBindable>&#123; "error": "&lt;code&gt;", "message": "...", "field"?: "..." &#125;</code> plus the details of the code (see <a routerLink="/docs/flows/api" fragment="errors">errors</a>).</p>
+<p>The API gate asks for <code ngNonBindable>flows:read</code>; each route then needs the permission in the table (see <a routerLink="/docs/flows/permissions">permissions</a>). Routes that name a flow take its <strong>id or its name</strong>.</p>
+<h2 id="flows">Flows and versions</h2>
+<table>
+    <thead>
+        <tr><th>Method</th><th>Path</th><th>Permission</th><th>Query</th><th>Answers</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>GET</td><td><code ngNonBindable>/</code></td><td><code ngNonBindable>flows:read</code></td><td><code ngNonBindable>q</code> (name, title), <code ngNonBindable>enabled</code>, <code ngNonBindable>origin</code> (<code ngNonBindable>ui</code>, <code ngNonBindable>code</code> or a source id), <code ngNonBindable>page</code>, <code ngNonBindable>size</code></td><td>a page of flow rows (see below)</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/</code></td><td><code ngNonBindable>flows:edit</code></td><td></td><td>201, the flow. Body <code ngNonBindable>&#123; name, title?, description?, definition? &#125;</code>; without a definition, a manual trigger alone. 409 <code ngNonBindable>name_taken</code></td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;</code></td><td><code ngNonBindable>flows:read</code></td><td></td><td>the flow row plus the draft <code ngNonBindable>definition</code>, <code ngNonBindable>draftRevision</code>, <code ngNonBindable>issues</code> of the draft and <code ngNonBindable>inputSchema</code> when the manual trigger asks for input</td></tr>
+        <tr><td>PUT</td><td><code ngNonBindable>/&#123;id&#125;</code></td><td><code ngNonBindable>flows:edit</code></td><td></td><td>the flow. Body <code ngNonBindable>&#123; title?, description?, definition?, expectedRevision &#125;</code>. 409 <code ngNonBindable>conflict</code> (answers the current <code ngNonBindable>draftRevision</code>), 409 <code ngNonBindable>code_flow</code></td></tr>
+        <tr><td>DELETE</td><td><code ngNonBindable>/&#123;id&#125;</code></td><td><code ngNonBindable>flows:edit</code></td><td><code ngNonBindable>force=true</code></td><td>204. 409 <code ngNonBindable>has_active_runs</code> (with <code ngNonBindable>runs</code>) unless <code ngNonBindable>force</code>, which cancels them; 409 <code ngNonBindable>code_flow</code></td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/duplicate</code></td><td><code ngNonBindable>flows:edit</code></td><td></td><td>201, a new flow with the same draft. Body <code ngNonBindable>&#123; name, title? &#125;</code></td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/validate</code></td><td><code ngNonBindable>flows:read</code></td><td></td><td><code ngNonBindable>&#123; valid, issues &#125;</code>. Body <code ngNonBindable>&#123; definition? &#125;</code> (the draft when absent); nothing is saved</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/publish</code></td><td><code ngNonBindable>flows:publish</code></td><td></td><td><code ngNonBindable>&#123; version &#125;</code>. Body <code ngNonBindable>&#123; note? &#125;</code> (at most 500 characters)</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/enable</code>, <code ngNonBindable>/&#123;id&#125;/disable</code></td><td><code ngNonBindable>flows:publish</code></td><td></td><td>the flow row. Enabling an unpublished flow is 400 <code ngNonBindable>not_published</code>; 409 <code ngNonBindable>code_flow</code> when a file sets <code ngNonBindable>enabled</code></td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/versions</code></td><td><code ngNonBindable>flows:read</code></td><td><code ngNonBindable>page</code>, <code ngNonBindable>size</code></td><td>a page of versions, newest first: <code ngNonBindable>version</code>, <code ngNonBindable>note</code>, <code ngNonBindable>publishedAt</code>, <code ngNonBindable>publishedBy</code></td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/versions/&#123;n&#125;</code></td><td><code ngNonBindable>flows:read</code></td><td></td><td>the version with its <code ngNonBindable>definition</code>; 404 <code ngNonBindable>not_found</code> for an unknown number</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/versions/&#123;n&#125;/restore</code></td><td><code ngNonBindable>flows:edit</code></td><td></td><td>the flow, with that version copied into the draft (a new revision)</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/run</code></td><td><code ngNonBindable>flows:run</code></td><td></td><td>202 <code ngNonBindable>&#123; runId &#125;</code>. Body <code ngNonBindable>&#123; input?, version? &#125;</code> (see <a href="#runs-api">runs</a>)</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/webhook</code></td><td><code ngNonBindable>flows:edit</code></td><td></td><td><code ngNonBindable>&#123; token, path, url, signed &#125;</code> of the flow's webhook trigger; 400 <code ngNonBindable>invalid_field</code> when the flow has none</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/webhook/rotate</code></td><td><code ngNonBindable>flows:edit</code></td><td></td><td>the same, with a new token; the old one stops working</td></tr>
+    </tbody>
+</table>
+<p>A <strong>flow row</strong> has <code ngNonBindable>id</code>, <code ngNonBindable>name</code>, <code ngNonBindable>title</code>, <code ngNonBindable>description</code>, <code ngNonBindable>enabled</code>, <code ngNonBindable>publishedVersion</code> (null while nothing is published), <code ngNonBindable>hasDraftChanges</code>, <code ngNonBindable>trigger</code> (<code ngNonBindable>type</code>, and <code ngNonBindable>event</code>, <code ngNonBindable>filter</code>, <code ngNonBindable>cron</code>, <code ngNonBindable>timeZone</code> when the trigger has them: of the published version, else of the draft), <code ngNonBindable>limits</code> (<code ngNonBindable>maxConcurrentRuns</code>, <code ngNonBindable>overlap</code>, <code ngNonBindable>maxQueued</code>), <code ngNonBindable>runners</code>, <code ngNonBindable>origin</code> (<code ngNonBindable>ui</code> or <code ngNonBindable>code</code>), <code ngNonBindable>originSource</code>, <code ngNonBindable>originTitle</code>, <code ngNonBindable>originDetail</code>, <code ngNonBindable>missing</code>, <code ngNonBindable>lastRun</code> (<code ngNonBindable>id</code>, <code ngNonBindable>status</code>, <code ngNonBindable>startedAt</code>), <code ngNonBindable>canRun</code> for the caller, and the <code ngNonBindable>createdAt</code>, <code ngNonBindable>createdBy</code>, <code ngNonBindable>updatedAt</code>, <code ngNonBindable>updatedBy</code> fields. The list never loads documents, so it is cheap on a big server.</p>
+<h3 id="creating-and-saving">Create, save, publish</h3>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>BASE=https://server/api/v1/qcli/flows
+curl -X POST $BASE -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '&#123; "name": "hello", "title": "Say hello" &#125;'
+
+# save the draft: send the draftRevision you read
+curl -X PUT $BASE/hello -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '&#123; "title": "Say hello", "expectedRevision": 1, "definition": &#123; "schema": 1, "nodes": [ ... ], "edges": [ ... ] &#125; &#125;'
+
+curl -X POST $BASE/hello/publish -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '&#123; "note": "first version" &#125;'</code></pre>
+</div>
+<p><code ngNonBindable>draftRevision</code> starts at 1 and grows with every save. A draft may be saved with problems (they come back as <code ngNonBindable>issues</code>); only a definition that is not usable at all (not schema 1, no node and edge lists, over 200 nodes, 400 edges or 256 KB) is 400 <code ngNonBindable>invalid_field</code> on <code ngNonBindable>definition</code>. The title is at most 200 characters, the description 2000. YAML is usually easier to write: see <a routerLink="/docs/flows/yaml">YAML</a>.</p>
+<p>A definition error on publish is 400 <code ngNonBindable>invalid_definition</code> with the list of problems:</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "error": "invalid_definition", "message": "the definition has errors",
+  "issues": [ &#123; "severity": "error", "code": "missing_permission", "nodeId": "greet", "field": "permissions",
+                "message": "the flow must grant commands:execute for greet" &#125; ] &#125;</code></pre>
+</div>
+<h2 id="runs-api">Running and runs</h2>
+<table>
+    <thead>
+        <tr><th>Method</th><th>Path</th><th>Permission</th><th>Query</th><th>Answers</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/run</code></td><td><code ngNonBindable>flows:run</code></td><td></td><td>202 <code ngNonBindable>&#123; runId &#125;</code></td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/runs</code></td><td><code ngNonBindable>flows:read</code></td><td><code ngNonBindable>flow</code> (id or name), <code ngNonBindable>status</code> (one, or a comma list), <code ngNonBindable>from</code>, <code ngNonBindable>to</code> (ISO times on <code ngNonBindable>createdAt</code>), <code ngNonBindable>page</code>, <code ngNonBindable>size</code></td><td>a page of runs, newest first (no state, input or output)</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/runs/&#123;id&#125;</code></td><td><code ngNonBindable>flows:read</code></td><td></td><td>the run with its <code ngNonBindable>input</code>, <code ngNonBindable>output</code>, <code ngNonBindable>state</code>, <code ngNonBindable>error</code> and the <code ngNonBindable>definition</code> it runs</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/runs/&#123;id&#125;/steps</code></td><td><code ngNonBindable>flows:read</code></td><td><code ngNonBindable>page</code>, <code ngNonBindable>size</code></td><td>a page of step rows, by <code ngNonBindable>seq</code></td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/runs/&#123;id&#125;/cancel</code></td><td><code ngNonBindable>flows:run</code></td><td></td><td><code ngNonBindable>&#123; runId, cancelRequested: true &#125;</code>; 400 <code ngNonBindable>not_cancellable</code> for a finished run</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/runs/&#123;id&#125;/retry</code></td><td><code ngNonBindable>flows:run</code></td><td></td><td><code ngNonBindable>&#123; runId &#125;</code>; 400 <code ngNonBindable>not_retryable</code> unless the run is <code ngNonBindable>failed</code> or <code ngNonBindable>timed_out</code></td></tr>
+    </tbody>
+</table>
+<p><code ngNonBindable>POST /&#123;id&#125;/run</code> takes <code ngNonBindable>&#123; "input"?: &#123;...&#125;, "version"?: 3 | "draft" &#125;</code>. Without <code ngNonBindable>version</code> it runs the published version. <code ngNonBindable>"draft"</code> runs a copy of the draft and also needs <code ngNonBindable>flows:edit</code>. The input is checked against the manual trigger's <code ngNonBindable>params</code> (the defaults are filled in and a name the list does not have is refused): 400 <code ngNonBindable>invalid_input</code> with the <code ngNonBindable>field</code>. Other answers: 400 <code ngNonBindable>not_published</code>, 403 <code ngNonBindable>not_runner</code>, 409 <code ngNonBindable>flow_busy</code> (the flow's <code ngNonBindable>overlap: skip</code> or <code ngNonBindable>maxQueued</code> limit).</p>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>curl -X POST $BASE/hello/run -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '&#123; "input": &#123; "name": "Ana" &#125; &#125;'
+# &#123; "runId": "3f2c9d4e-0b1a-4c55-9a52-1f6d2e0f7a10" &#125;
+
+curl -H "Authorization: Bearer $TOKEN" $BASE/runs/3f2c9d4e-0b1a-4c55-9a52-1f6d2e0f7a10</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123;
+  "id": "3f2c9d4e-0b1a-4c55-9a52-1f6d2e0f7a10", "flowName": "hello", "flowVersion": 1, "status": "completed",
+  "error": null, "correlationId": "...", "hops": 0, "startedBy": &#123; "userId": "u1", "userName": "ana" &#125;,
+  "createdAt": "2026-12-25T09:00:00.000Z", "startedAt": "2026-12-25T09:00:00.120Z", "completedAt": "2026-12-25T09:00:00.310Z",
+  "input": &#123; "name": "Ana" &#125;, "output": &#123; "greeting": "Hello, Ana!" &#125;, "state": &#123; ... &#125;, "definition": &#123; ... &#125;
+&#125;</code></pre>
+</div>
+<p>The run <code ngNonBindable>status</code> is <code ngNonBindable>queued</code>, <code ngNonBindable>running</code>, <code ngNonBindable>waiting</code>, <code ngNonBindable>completed</code>, <code ngNonBindable>failed</code>, <code ngNonBindable>cancelled</code> or <code ngNonBindable>timed_out</code>; <code ngNonBindable>flowVersion</code> is 0 for a run of the draft. A <strong>step row</strong> has <code ngNonBindable>seq</code>, <code ngNonBindable>nodeId</code>, <code ngNonBindable>type</code>, <code ngNonBindable>status</code> (<code ngNonBindable>running</code>, <code ngNonBindable>waiting</code>, <code ngNonBindable>completed</code>, <code ngNonBindable>failed</code>, <code ngNonBindable>skipped</code>, <code ngNonBindable>cancelled</code>, <code ngNonBindable>timed_out</code>), <code ngNonBindable>visit</code>, <code ngNonBindable>attempt</code>, <code ngNonBindable>port</code>, <code ngNonBindable>input</code>, <code ngNonBindable>output</code>, <code ngNonBindable>error</code> (<code ngNonBindable>code</code>, <code ngNonBindable>message</code>), <code ngNonBindable>startedAt</code> and <code ngNonBindable>completedAt</code>. See <a routerLink="/docs/flows/runs">runs</a>.</p>
+<h2 id="catalog-and-yaml">Step catalog, schema and YAML</h2>
+<table>
+    <thead>
+        <tr><th>Method</th><th>Path</th><th>Permission</th><th>Answers</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>GET</td><td><code ngNonBindable>/steps</code></td><td><code ngNonBindable>flows:read</code></td><td>the step catalog (every step type with <code ngNonBindable>title</code>, <code ngNonBindable>group</code>, <code ngNonBindable>icon</code>, <code ngNonBindable>description</code>, <code ngNonBindable>ports</code>, <code ngNonBindable>configSchema</code>, <code ngNonBindable>outputSchema</code>, ports, <code ngNonBindable>requiredPermissions</code>, <code ngNonBindable>available</code>, <code ngNonBindable>unavailableReason</code>, <code ngNonBindable>plugin</code>); sent with an <code ngNonBindable>ETag</code>, 304 to <code ngNonBindable>If-None-Match</code></td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/schema</code></td><td><code ngNonBindable>flows:read</code></td><td>the JSON Schema of a flow written as YAML, built from the step types available now; <code ngNonBindable>ETag</code></td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/yaml/check</code></td><td><code ngNonBindable>flows:read</code></td><td><code ngNonBindable>&#123; flows, errors &#125;</code>; body <code ngNonBindable>&#123; yaml &#125;</code>; never writes. Every error has <code ngNonBindable>line</code>, <code ngNonBindable>column</code>, <code ngNonBindable>code</code> and <code ngNonBindable>message</code></td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/yaml</code></td><td><code ngNonBindable>flows:read</code></td><td><code ngNonBindable>&#123; yaml &#125;</code>; body <code ngNonBindable>&#123; ids: [...] &#125;</code> for stored flows, or <code ngNonBindable>&#123; name?, title?, description?, enabled?, definition &#125;</code> for a definition</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/import</code></td><td><code ngNonBindable>flows:edit</code></td><td>200 <code ngNonBindable>&#123; flows: [ &#123; id, name, created &#125; ] &#125;</code>; body <code ngNonBindable>&#123; yaml, overwrite? &#125;</code></td></tr>
+    </tbody>
+</table>
+<p>Import is <strong>all or none</strong>: any reader error is 400 <code ngNonBindable>invalid_yaml</code> with <code ngNonBindable>errors</code> and nothing is written; an existing name is 409 <code ngNonBindable>name_taken</code>, unless <code ngNonBindable>overwrite</code> replaces its draft; a flow from a file or code is never overwritten (409 <code ngNonBindable>code_flow</code>). A document with <code ngNonBindable>enabled: true</code> is published and enabled, which also needs <code ngNonBindable>flows:publish</code> and every permission the flow lists (403 <code ngNonBindable>permission_escalation</code>, checked before anything is written). A body over 256 KB is 413 <code ngNonBindable>too_large</code>.</p>
+<h2 id="tasks-api">Tasks for people</h2>
+<p>All task routes need <code ngNonBindable>flows:tasks</code>. A person sees the tasks that name them (by user id or name, by one of their groups, or by a permission they hold) or that they claimed; <code ngNonBindable>flows:admin</code> sees all.</p>
+<table>
+    <thead>
+        <tr><th>Method</th><th>Path</th><th>Permission</th><th>Query</th><th>Answers</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>GET</td><td><code ngNonBindable>/tasks</code></td><td><code ngNonBindable>flows:tasks</code></td><td><code ngNonBindable>status</code> (default <code ngNonBindable>open</code>; <code ngNonBindable>open</code>, <code ngNonBindable>completed</code>, <code ngNonBindable>cancelled</code>, <code ngNonBindable>expired</code>, a comma list), <code ngNonBindable>flow</code> (a flow name), <code ngNonBindable>run</code> (a run id), <code ngNonBindable>scope=all</code> (needs <code ngNonBindable>flows:admin</code>), <code ngNonBindable>page</code>, <code ngNonBindable>size</code></td><td>a page of task records</td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/tasks/count</code></td><td><code ngNonBindable>flows:tasks</code></td><td></td><td><code ngNonBindable>&#123; open, claimedByMe &#125;</code></td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/tasks/&#123;id&#125;</code></td><td><code ngNonBindable>flows:tasks</code></td><td></td><td>one task; 404 for a person who may not act on it and is not an administrator</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/tasks/&#123;id&#125;/claim</code></td><td><code ngNonBindable>flows:tasks</code></td><td></td><td>the task, claimed by you; 409 <code ngNonBindable>conflict</code> when someone else holds it</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/tasks/&#123;id&#125;/release</code></td><td><code ngNonBindable>flows:tasks</code></td><td></td><td>the task, released</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/tasks/&#123;id&#125;/complete</code></td><td><code ngNonBindable>flows:tasks</code></td><td></td><td>the task, completed. Body <code ngNonBindable>&#123; outcome, values?, comment? &#125;</code></td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/tasks/&#123;id&#125;/reassign</code></td><td><code ngNonBindable>flows:tasks</code> + <code ngNonBindable>flows:admin</code></td><td></td><td>the task. Body <code ngNonBindable>&#123; actors: &#123; users?, groups?, permission? &#125; &#125;</code></td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/tasks/&#123;id&#125;/cancel</code></td><td><code ngNonBindable>flows:tasks</code> + <code ngNonBindable>flows:admin</code></td><td></td><td>the task, cancelled; the waiting step fails with <code ngNonBindable>task_cancelled</code></td></tr>
+    </tbody>
+</table>
+<p>A <strong>task record</strong> has <code ngNonBindable>id</code>, <code ngNonBindable>runId</code>, <code ngNonBindable>flowId</code>, <code ngNonBindable>flowName</code>, <code ngNonBindable>nodeId</code>, <code ngNonBindable>title</code>, <code ngNonBindable>description</code>, <code ngNonBindable>form</code> (parameters), <code ngNonBindable>outcomes</code> (<code ngNonBindable>name</code>, <code ngNonBindable>title</code>, <code ngNonBindable>style</code>), <code ngNonBindable>actors</code>, <code ngNonBindable>status</code>, <code ngNonBindable>claimedBy</code>, <code ngNonBindable>claimedAt</code>, <code ngNonBindable>completedBy</code>, <code ngNonBindable>completedAt</code>, <code ngNonBindable>outcome</code>, <code ngNonBindable>values</code>, <code ngNonBindable>comment</code>, <code ngNonBindable>dueAt</code>, <code ngNonBindable>remindAt</code> and <code ngNonBindable>createdAt</code>. A closed task is 409 <code ngNonBindable>task_closed</code> (with <code ngNonBindable>status</code>); a person who may not act is 403 <code ngNonBindable>not_actor</code>; a bad outcome or form value is 400 <code ngNonBindable>invalid_input</code>.</p>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>curl -H "Authorization: Bearer $TOKEN" "$BASE/tasks?status=open,expired&amp;flow=refund-approval&amp;page=1&amp;size=20"
+curl -X POST $BASE/tasks/8a1d3c70/complete -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '&#123; "outcome": "approve", "values": &#123; "note": "Checked" &#125; &#125;'</code></pre>
+</div>
+<h2 id="actions-api">Custom actions</h2>
+<table>
+    <thead>
+        <tr><th>Method</th><th>Path</th><th>Permission</th><th>Answers</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>GET</td><td><code ngNonBindable>/actions</code></td><td><code ngNonBindable>flows:read</code></td><td>a page of actions (<code ngNonBindable>q</code>, <code ngNonBindable>page</code>, <code ngNonBindable>size</code>): <code ngNonBindable>name</code>, <code ngNonBindable>title</code>, <code ngNonBindable>group</code>, <code ngNonBindable>origin</code> (<code ngNonBindable>ui</code> or <code ngNonBindable>code</code>), <code ngNonBindable>revision</code>, <code ngNonBindable>type</code></td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/actions/&#123;idOrName&#125;</code></td><td><code ngNonBindable>flows:read</code></td><td>the action with its <code ngNonBindable>definition</code></td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/actions/validate</code></td><td><code ngNonBindable>flows:read</code></td><td><code ngNonBindable>&#123; issues &#125;</code>; body <code ngNonBindable>&#123; definition &#125;</code></td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/actions</code></td><td><code ngNonBindable>flows:edit</code></td><td>201, the action; body <code ngNonBindable>&#123; definition &#125;</code>; 409 <code ngNonBindable>name_taken</code></td></tr>
+        <tr><td>PUT</td><td><code ngNonBindable>/actions/&#123;id&#125;</code></td><td><code ngNonBindable>flows:edit</code></td><td>the action; body <code ngNonBindable>&#123; definition, expectedRevision &#125;</code>; 409 <code ngNonBindable>conflict</code> (answers the current <code ngNonBindable>revision</code>), 409 <code ngNonBindable>code_action</code></td></tr>
+        <tr><td>DELETE</td><td><code ngNonBindable>/actions/&#123;id&#125;</code></td><td><code ngNonBindable>flows:edit</code></td><td>204; 409 <code ngNonBindable>in_use</code> (with <code ngNonBindable>flows</code>) unless <code ngNonBindable>?force=true</code>; 409 <code ngNonBindable>code_action</code></td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/actions/&#123;id&#125;/test</code></td><td><code ngNonBindable>flows:run</code></td><td><code ngNonBindable>&#123; status, output?, error?, durationMs &#125;</code>; body <code ngNonBindable>&#123; input &#125;</code>; also needs the permission of the action's kind</td></tr>
+    </tbody>
+</table>
+<p>See <a routerLink="/docs/flows/custom-actions">custom actions</a>.</p>
+<h2 id="sources-api">Definition sources</h2>
+<table>
+    <thead>
+        <tr><th>Method</th><th>Path</th><th>Permission</th><th>Answers</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>GET</td><td><code ngNonBindable>/sources</code></td><td><code ngNonBindable>flows:admin</code></td><td><code ngNonBindable>[ &#123; id, title, kind, mode, flows, lastLoadedAt, error? &#125; ]</code></td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/sources/&#123;id&#125;/reload</code></td><td><code ngNonBindable>flows:admin</code></td><td>the source, reloaded; 422 <code ngNonBindable>source_error</code> when the load fails (the previous flows stay), 409 <code ngNonBindable>not_reloadable</code> for flows added in code</td></tr>
+    </tbody>
+</table>
+<h2 id="webhook-api">The webhook</h2>
+<table>
+    <thead>
+        <tr><th>Method</th><th>Path</th><th>Permission</th><th>Answers</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>POST</td><td><code ngNonBindable>/api/qcli/flows/hooks/&#123;token&#125;</code></td><td>none: the token is the credential</td><td>202 <code ngNonBindable>&#123; runId &#125;</code></td></tr>
+    </tbody>
+</table>
+<p>The path is outside <code ngNonBindable>/api/v1/qcli</code>. The JSON body (at most 256 KB) becomes <code ngNonBindable>trigger.data</code> and <code ngNonBindable>trigger.input</code>; the headers (lower case, without <code ngNonBindable>authorization</code> and <code ngNonBindable>cookie</code>) become <code ngNonBindable>trigger.headers</code>. When the trigger has a <code ngNonBindable>secret</code>, send <code ngNonBindable>X-Signature: sha256=&lt;hmac-sha256 of the raw body&gt;</code> (401 <code ngNonBindable>bad_signature</code> otherwise). Other answers: 404 <code ngNonBindable>not_found</code> for an unknown token or a flow that is disabled or unpublished, 413 <code ngNonBindable>too_large</code>, 429 <code ngNonBindable>rate_limited</code> over 60 calls a minute per token, and 429 <code ngNonBindable>flow_busy</code> when the flow's limits refuse a run. See <a routerLink="/docs/flows/triggers">triggers</a>.</p>
+<h2 id="events">Events</h2>
+<p>The plugin publishes these events on the server's event bus (source <code ngNonBindable>flows</code>). A client sees an event only if it holds the permission in the second column.</p>
+<table>
+    <thead>
+        <tr><th>Type</th><th>Audience</th><th>Data</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>flow:created</code>, <code ngNonBindable>flow:updated</code>, <code ngNonBindable>flow:deleted</code>, <code ngNonBindable>flow:enabled</code>, <code ngNonBindable>flow:disabled</code></td><td><code ngNonBindable>flows:read</code></td><td><code ngNonBindable>&#123; flowId, name &#125;</code></td></tr>
+        <tr><td><code ngNonBindable>flow:published</code></td><td><code ngNonBindable>flows:read</code></td><td><code ngNonBindable>&#123; flowId, name, version &#125;</code></td></tr>
+        <tr><td><code ngNonBindable>flow:run-started</code>, <code ngNonBindable>flow:run-waiting</code>, <code ngNonBindable>flow:run-completed</code>, <code ngNonBindable>flow:run-failed</code>, <code ngNonBindable>flow:run-cancelled</code></td><td><code ngNonBindable>flows:read</code></td><td><code ngNonBindable>&#123; flowId, name, runId, status, error? &#125;</code>; a timed out run is sent as <code ngNonBindable>flow:run-failed</code> with <code ngNonBindable>status: "timed_out"</code></td></tr>
+        <tr><td><code ngNonBindable>flow:task-created</code>, <code ngNonBindable>flow:task-claimed</code>, <code ngNonBindable>flow:task-completed</code>, <code ngNonBindable>flow:task-expired</code>, <code ngNonBindable>flow:task-cancelled</code></td><td><code ngNonBindable>flows:tasks</code></td><td><code ngNonBindable>&#123; taskId, runId, flowName, ... &#125;</code> (<code ngNonBindable>title</code> on created, <code ngNonBindable>claimedBy</code> on claimed, <code ngNonBindable>outcome</code> and <code ngNonBindable>completedBy</code> on completed)</td></tr>
+        <tr><td><code ngNonBindable>flow:action-created</code>, <code ngNonBindable>flow:action-updated</code>, <code ngNonBindable>flow:action-deleted</code></td><td><code ngNonBindable>flows:read</code></td><td><code ngNonBindable>&#123; name, type, revision? &#125;</code></td></tr>
+        <tr><td><code ngNonBindable>flow:source-error</code></td><td><code ngNonBindable>flows:admin</code></td><td><code ngNonBindable>&#123; source, detail, message &#125;</code></td></tr>
+    </tbody>
+</table>
+<h2 id="errors">Error codes</h2>
+<table>
+    <thead>
+        <tr><th>Status</th><th><code ngNonBindable>error</code></th><th>Meaning and extra members</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>400</td><td><code ngNonBindable>invalid_field</code></td><td>a value is wrong; <code ngNonBindable>field</code> names it (also a bad <code ngNonBindable>page</code> or <code ngNonBindable>size</code>, a status that does not exist, a reserved or badly formed name)</td></tr>
+        <tr><td>400</td><td><code ngNonBindable>invalid_json</code></td><td>the body is not valid JSON</td></tr>
+        <tr><td>400</td><td><code ngNonBindable>invalid_definition</code></td><td>the definition has errors; <code ngNonBindable>issues</code> lists them (each <code ngNonBindable>severity</code>, <code ngNonBindable>code</code>, <code ngNonBindable>nodeId</code>, <code ngNonBindable>field</code>, <code ngNonBindable>message</code>)</td></tr>
+        <tr><td>400</td><td><code ngNonBindable>invalid_yaml</code></td><td>the YAML has problems and nothing was imported; <code ngNonBindable>errors</code> lists <code ngNonBindable>line</code>, <code ngNonBindable>column</code>, <code ngNonBindable>code</code>, <code ngNonBindable>message</code></td></tr>
+        <tr><td>400</td><td><code ngNonBindable>invalid_input</code></td><td>the run's input or a task's values do not fit the parameters; <code ngNonBindable>field</code> names the value</td></tr>
+        <tr><td>400</td><td><code ngNonBindable>invalid_actors</code></td><td>a task's actors rendered to nobody</td></tr>
+        <tr><td>400</td><td><code ngNonBindable>nothing_to_publish</code></td><td>the draft is the published definition</td></tr>
+        <tr><td>400</td><td><code ngNonBindable>not_published</code></td><td>the flow has no published version (to run or enable)</td></tr>
+        <tr><td>400</td><td><code ngNonBindable>not_cancellable</code></td><td>the run is finished</td></tr>
+        <tr><td>400</td><td><code ngNonBindable>not_retryable</code></td><td>only a failed or timed out run can be retried</td></tr>
+        <tr><td>403</td><td><code ngNonBindable>forbidden</code></td><td>the caller lacks a permission; <code ngNonBindable>permission</code> names it</td></tr>
+        <tr><td>403</td><td><code ngNonBindable>permission_escalation</code></td><td>the flow lists permissions the publisher lacks (<code ngNonBindable>permissions</code>), or the saver may not start a flow that a job, action or <code ngNonBindable>run_flow</code> step starts (<code ngNonBindable>flow</code>)</td></tr>
+        <tr><td>403</td><td><code ngNonBindable>not_runner</code></td><td>the flow names runners and the caller is not one</td></tr>
+        <tr><td>403</td><td><code ngNonBindable>not_actor</code></td><td>the task is not for the caller</td></tr>
+        <tr><td>404</td><td><code ngNonBindable>not_found</code></td><td>no such flow, version, run, task, action or source</td></tr>
+        <tr><td>409</td><td><code ngNonBindable>name_taken</code></td><td>the flow or action name is in use</td></tr>
+        <tr><td>409</td><td><code ngNonBindable>conflict</code></td><td>the draft changed since you read it (<code ngNonBindable>draftRevision</code>), the action did (<code ngNonBindable>revision</code>), or the task is claimed by someone else (<code ngNonBindable>claimedBy</code>)</td></tr>
+        <tr><td>409</td><td><code ngNonBindable>code_flow</code>, <code ngNonBindable>code_action</code></td><td>it comes from a file or code and cannot be changed here</td></tr>
+        <tr><td>409</td><td><code ngNonBindable>has_active_runs</code></td><td>the flow has unfinished runs (<code ngNonBindable>runs</code>); use <code ngNonBindable>force</code></td></tr>
+        <tr><td>409</td><td><code ngNonBindable>in_use</code></td><td>the action is used by flows (<code ngNonBindable>flows</code>); use <code ngNonBindable>force</code></td></tr>
+        <tr><td>409</td><td><code ngNonBindable>flow_busy</code></td><td>the flow's <code ngNonBindable>overlap: skip</code> or <code ngNonBindable>maxQueued</code> limit refuses a run</td></tr>
+        <tr><td>409</td><td><code ngNonBindable>task_closed</code></td><td>the task is no longer open (<code ngNonBindable>status</code>)</td></tr>
+        <tr><td>409</td><td><code ngNonBindable>not_reloadable</code></td><td>the source cannot be reloaded</td></tr>
+        <tr><td>413</td><td><code ngNonBindable>too_large</code></td><td>the body is over its limit</td></tr>
+        <tr><td>422</td><td><code ngNonBindable>source_error</code></td><td>a definition source failed to load (<code ngNonBindable>source</code>)</td></tr>
+        <tr><td>429</td><td><code ngNonBindable>rate_limited</code>, <code ngNonBindable>flow_busy</code></td><td>the webhook limit of 60 calls a minute, or the flow's limits (webhook only)</td></tr>
+        <tr><td>503</td><td><code ngNonBindable>unavailable</code></td><td>the step registry is not available (the MCP tool <code ngNonBindable>flows_schema</code>)</td></tr>
+    </tbody>
+</table>
+<p>The codes a <strong>step</strong> fails with (<code ngNonBindable>command_failed</code>, <code ngNonBindable>http_status</code>, <code ngNonBindable>http_blocked</code>, <code ngNonBindable>http_error</code>, <code ngNonBindable>step_timeout</code>, <code ngNonBindable>step_unavailable</code>, <code ngNonBindable>config_error</code>, <code ngNonBindable>permission_denied</code>, <code ngNonBindable>step_error</code>, <code ngNonBindable>check_failed</code>, <code ngNonBindable>subflow_failed</code>, <code ngNonBindable>too_deep</code>, <code ngNonBindable>task_cancelled</code>) and the codes that end a <strong>run</strong> (<code ngNonBindable>step_limit</code>, <code ngNonBindable>run_timeout</code>, <code ngNonBindable>state_too_large</code>, <code ngNonBindable>definition_missing</code>, <code ngNonBindable>failed</code>) are in the run's and the step's <code ngNonBindable>error</code>, not in an HTTP answer; see <a routerLink="/docs/flows/runs">runs</a>.</p>
