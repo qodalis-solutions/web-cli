@@ -1,0 +1,22 @@
+<h1>The outbox</h1>
+<p>Sometimes you change data and announce it. If the change commits and the announcement is lost (the process died in between), other parts never learn about it. If you announce first and the change then fails, they learn about something that did not happen. The <strong>outbox</strong> fixes both: you write the event <strong>in the same transaction</strong> as the change, and the server publishes it afterwards.</p>
+<h2 id="how">How it works</h2>
+<p>1. In your database transaction, you call <code ngNonBindable>enqueue</code> on the outbox. It inserts a row in the same transaction. 2. If the transaction rolls back, the row goes with it. If it commits, the row stays. 3. A relay reads up to 100 rows every second in the order they were written, from <strong>one copy at a time</strong> per database, and gives each to the events transport. A row is deleted only after the transport took it, and stays while the transport refuses. If the server stops in between, the relay resumes at the next start. The event arrives <strong>at least once</strong>.</p>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>// in a plugin: context.outbox(databaseName); in your own server code: databases.outbox(databaseName)
+const outbox = context.outbox('main');
+
+await connection.session(async (db) =&gt; &#123;
+    await db.exec('BEGIN');
+    await db.query('INSERT INTO orders ...', [/* ... */]);
+    await outbox.enqueue(db, 'order:placed', &#123; id &#125;, &#123; permission: 'orders:read' &#125;);   // you own the transaction
+    await db.exec('COMMIT');   // ROLLBACK on an error: the row goes with the change
+&#125;);</code></pre>
+</div>
+<p><code ngNonBindable>enqueue(session, type, data?, audience?, options?)</code>: <code ngNonBindable>options</code> are the envelope fields (<code ngNonBindable>source</code>, <code ngNonBindable>id</code>, <code ngNonBindable>correlationId</code>, <code ngNonBindable>causationId</code>, <code ngNonBindable>hops</code>, <code ngNonBindable>local</code>).</p>
+<h2 id="source">Who the event comes from</h2>
+<p>The handle a plugin gets <strong>stamps that plugin's id</strong> in the row. A plugin cannot name another source, whatever it puts in <code ngNonBindable>options</code>. The host's own handle may name a source. The relay publishes each row with its stamped source and checks <strong>ownership</strong> like any publish. A row stamped <code ngNonBindable>store</code> with a type that <code ngNonBindable>store</code> declared goes out. A row stamped <code ngNonBindable>store</code> with <code ngNonBindable>user:deleted</code> (declared by the users plugin, not publishable) is <strong>refused</strong>: it is logged, removed so it does not block the relay, and counted. A plugin cannot use the outbox to publish another plugin's type.</p>
+<h2 id="when">When to use it</h2>
+<p>Use it when losing the announcement would be a bug: a payment was recorded and a flow must start, a user was created and a welcome message must go out. For events that are only a hint (a cache should refresh, a screen should reload), plain <code ngNonBindable>publish</code> is enough.</p>
+<p class="note">Python and .NET samples: to be added when the ports are done.</p>

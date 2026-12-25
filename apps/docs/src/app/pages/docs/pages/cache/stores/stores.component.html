@@ -1,0 +1,31 @@
+<h1>Cache stores</h1>
+<p>The cache class does the work that is the same everywhere: JSON, namespaces, single flight, stale-while-revalidate and counters. A <strong>store</strong> keeps the entries. You choose one.</p>
+<table>
+    <thead>
+        <tr><th>Store</th><th>Shared between copies</th><th>Needs</th><th>Use it for</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><strong>memory</strong> (default)</td><td>no</td><td>nothing</td><td>one copy, development</td></tr>
+        <tr><td><strong>redis</strong></td><td>yes</td><td>Redis, plugin <code ngNonBindable>cache-redis</code></td><td>several copies that must see one cache</td></tr>
+        <tr><td><strong>hybrid</strong> (two-level)</td><td>yes</td><td>Redis, plugin <code ngNonBindable>cache-redis</code></td><td>several copies, with fast reads from memory</td></tr>
+    </tbody>
+</table>
+<p>Choose with <code ngNonBindable>QCLI_CACHE_BACKEND</code>, with the plugin's setting <code ngNonBindable>mode</code>, or from code with <code ngNonBindable>builder.setCacheStore(store)</code>. If it is unset, a mounted store plugin wins, else memory. <code ngNonBindable>memory</code> ignores store plugins. <code ngNonBindable>redis</code> or <code ngNonBindable>hybrid</code> fails the start when the <code ngNonBindable>cache-redis</code> plugin is not mounted. Only one store plugin can be mounted: a second one fails the mount.</p>
+<h2 id="memory">Memory</h2>
+<p>Bounded. The entry that was used least recently goes first. Limits: <code ngNonBindable>maxEntries</code> (default 10,000, <code ngNonBindable>QCLI_CACHE_MAX_ENTRIES</code>) and <code ngNonBindable>maxBytes</code> (default 64 MB of values, <code ngNonBindable>QCLI_CACHE_MAX_BYTES</code>). Expired entries are removed when read and by a sweep every 30 seconds. It keeps an index of tags.</p>
+<h2 id="redis">Redis</h2>
+<p>Plugin <code ngNonBindable>@qodalis/cli-server-plugin-cache-redis</code>. Each entry is a key <code ngNonBindable>&lt;keyPrefix&gt;&lt;key&gt;</code> (default prefix <code ngNonBindable>qcli:cache:</code>) holding the entry as JSON with an expiry. A tag is a sorted set <code ngNonBindable>&lt;keyPrefix&gt;~tag:&lt;tag&gt;</code> of the keys, scored by the time their entry ends. Writes and deletes run as Lua scripts that keep the entry and the sets together. <code ngNonBindable>deleteByTag</code> removes members in batches of 500. Prefix delete and listing use <code ngNonBindable>SCAN</code>. The lock for single flight is <code ngNonBindable>SET NX PX</code>, released by a compare-and-delete script, so a late release never frees another holder's lock.</p>
+<ul>
+    <li>Keys that start with <code ngNonBindable>~</code> are refused by every operation: they would collide with the plugin's own keys.</li>
+    <li><strong>Redis Cluster is not supported.</strong> The scripts touch keys beyond their arguments. Use one Redis, or a primary with replicas.</li>
+    <li>Settings: <code ngNonBindable>url</code> (a secret; default <code ngNonBindable>QCLI_CACHE_REDIS_URL</code>), <code ngNonBindable>keyPrefix</code>, <code ngNonBindable>mode</code> (<code ngNonBindable>redis</code> or <code ngNonBindable>hybrid</code>, default <code ngNonBindable>hybrid</code>).</li>
+</ul>
+<h2 id="hybrid">Two-level</h2>
+<p>A small memory store in front (at most 2,000 entries, each at most 30 seconds) and Redis behind. A read tries memory, then Redis, and fills memory. Every write and delete goes to Redis, then drops the key from this copy's memory and publishes the event <code ngNonBindable>cache:invalidated</code> (<code ngNonBindable>keys</code>, <code ngNonBindable>tags</code> and <code ngNonBindable>prefixes</code>). Every other copy drops those from its memory. <strong>With several copies, use a shared events transport</strong> (<a routerLink="/docs/events/transports">transports</a>). With the memory transport, the other copies do not hear the event and their memory can be stale for up to 30 seconds. If Redis refuses a delete, the keys, tags or prefixes stay pending: reads of them miss until the delete succeeds.</p>
+<h2 id="deployment">The deployment id</h2>
+<p>Staging and production on one Redis would see each other's keys. Set <code ngNonBindable>QCLI_DEPLOYMENT_ID</code> (letters, digits, <code ngNonBindable>-</code> and <code ngNonBindable>_</code>, at most 32 characters) to a different value in each deployment. It becomes part of the default key prefix, and of the RabbitMQ exchange name. See <a routerLink="/docs/security-and-deployment" fragment="copies">security and deployment</a>.</p>
+<h2 id="local"><code ngNonBindable>cache.local</code></h2>
+<p>Whatever store is mounted, <code ngNonBindable>cache.local</code> is always the memory of this process. See <a routerLink="/docs/cache/overview" fragment="local">what is safe to cache</a>.</p>
+<h2 id="health">Health</h2>
+<p>A store that cannot be reached reports the service <code ngNonBindable>cache</code> failing. The cache then behaves as empty: <code ngNonBindable>get</code> misses, <code ngNonBindable>set</code> does nothing and <code ngNonBindable>getOrCreate</code> runs the factory. It never throws because of the backend.</p>
+<p class="note">Python and .NET: the stores follow the same contract. .NET can also wrap an <code ngNonBindable>IDistributedCache</code> (<code ngNonBindable>AddCliCacheOverDistributedCache</code>), which cannot list keys. Samples for both: to be added when the ports are done.</p>

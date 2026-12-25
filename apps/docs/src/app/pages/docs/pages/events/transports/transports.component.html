@@ -1,0 +1,62 @@
+<h1>Transports</h1>
+<p>The transport carries events between the copies of a server and keeps what a group has not finished. You choose it once. The code that publishes and subscribes does not change.</p>
+<h2 id="which">Which transport</h2>
+<table>
+    <thead>
+        <tr><th></th><th>Memory</th><th>Database</th><th>RabbitMQ</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Plugin</td><td>built in</td><td><code ngNonBindable>events-database</code></td><td><code ngNonBindable>events-rabbitmq</code></td></tr>
+        <tr><td>Needs</td><td>nothing</td><td>the databases plugin (SQLite, PostgreSQL, MySQL or SQL Server)</td><td>a RabbitMQ broker, a signing secret</td></tr>
+        <tr><td>Copies see each other</td><td>no (one process)</td><td>yes</td><td>yes</td></tr>
+        <tr><td>A group acts once across copies</td><td>no</td><td>yes</td><td>yes</td></tr>
+        <tr><td>Retries and dead letters survive a restart</td><td>no</td><td>yes</td><td>yes</td></tr>
+        <tr><td>Durable</td><td>no</td><td>yes</td><td>yes (persistent messages)</td></tr>
+    </tbody>
+</table>
+<p>Pick <strong>memory</strong> for one server and development. Pick <strong>database</strong> when you run several copies and already have a database: it needs nothing new. Pick <strong>RabbitMQ</strong> when you already run a broker, or when the event rate should not load your database. Set it with the plugin, or with <code ngNonBindable>QCLI_EVENTS_TRANSPORT</code>. The Console shows the active one on <strong>Events</strong>, <strong>Delivery</strong>.</p>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/events-delivery.webp" alt="The Delivery tab of the Events page" loading="lazy" />
+    <figcaption>The Delivery tab: the transport, this copy's id and the groups with pending, in flight and dead letters</figcaption>
+</figure>
+<h2 id="memory">Memory</h2>
+<p>One process. A broadcast subscriber gets every event of the process. A group handler runs in the same process. The transport finishes a synchronous handler before <code ngNonBindable>publish</code> resolves; an asynchronous one goes on in the background. Groups and dead letters (at most 1,000 per group) are lost when the server restarts. Use it when there is one copy.</p>
+<h2 id="database">The database transport</h2>
+<p>Events, groups and deliveries are rows in the database (the plugin <code ngNonBindable>events-database</code>). One transaction inserts the event and a delivery for every group whose pattern matches, and for every other live copy. A copy polls the groups it subscribes: it takes up to 200 deliveries under a <strong>lease of 120 seconds</strong>, and a claim counts as an attempt, so a copy that dies in the middle of a handler ends dead-lettered after <code ngNonBindable>maxAttempts</code> instead of repeating for ever.</p>
+<ul>
+    <li><strong>Copies</strong> show they are alive every 20 seconds. A copy not seen for 2 minutes is removed with its deliveries. A copy that was removed while it stalled notices at its next heartbeat and registers again.</li>
+    <li><strong>Failure and retry</strong> use the delays of <a routerLink="/docs/events/subscribing" fragment="delivery">subscribing</a>. A dead delivery is kept with its event until it is replayed or discarded.</li>
+    <li><strong>Batches</strong>: what arrives together is one transaction, at most 100 events. If a batch fails, its events are written one by one and only the ones that fail are refused.</li>
+</ul>
+<p>Needs the databases plugin; the tables are created by its migrations.</p>
+<h2 id="rabbit">RabbitMQ</h2>
+<p>One topic exchange, one queue per group with a retry queue and a dead queue, and for each copy an exclusive queue for broadcast. Messages are <strong>CloudEvents</strong> (<code ngNonBindable>application/cloudevents+json</code>), persistent, and <strong>signed</strong>: the header <code ngNonBindable>x-qcli-signature</code> is an HMAC-SHA256 with your secret (32 characters or more). A copy acts only on messages it can verify.</p>
+<ul>
+    <li>A message with a bad signature, or that is not a CloudEvents document, goes to the group's dead queue (<code ngNonBindable>bad signature</code>, <code ngNonBindable>not a CloudEvents message</code>). A <strong>broadcast</strong> message with a bad signature is dropped and counted.</li>
+    <li>A signed broadcast message older than <strong>5 minutes</strong> is dropped, so someone who captured one cannot replay it later.</li>
+    <li><code ngNonBindable>publish</code> waits for the broker's confirm (10 seconds at most). The connection reconnects with a backoff from 1 to 30 seconds and declares its queues again. While it is down, <code ngNonBindable>publish</code> rejects and the service <code ngNonBindable>events</code> is failing.</li>
+    <li>Settings: <code ngNonBindable>url</code> (also <code ngNonBindable>QCLI_RABBITMQ_URL</code>), <code ngNonBindable>secret</code> (also <code ngNonBindable>QCLI_EVENTS_SECRET</code>), the exchange (default <code ngNonBindable>qcli.events</code>, or <code ngNonBindable>qcli.events.&lt;id&gt;</code> with a deployment id) and a prefetch. Give <strong>every deployment its own</strong> <code ngNonBindable>QCLI_DEPLOYMENT_ID</code> if several share one broker.</li>
+    <li>Stopping a copy waits up to 10 seconds for running handlers.</li>
+</ul>
+<h2 id="measured">What it costs</h2>
+<p>A measurement, not a promise. It starts <strong>25,000 flow runs</strong> from events (50 flows, 500 events, 50 steps each) on a developer laptop with the demo server, with the flows store on SQLite and, for the database rows, the transport's tables in the database named. The throughput is flow runs finished per second, with everything between the event and the finished run counted.</p>
+<table>
+    <thead>
+        <tr><th>Transport</th><th>Time</th><th>Runs per second</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Memory</td><td>21 to 22 seconds</td><td>about 1,120 to 1,190</td></tr>
+        <tr><td>Database on SQLite</td><td>28 seconds</td><td>about 890</td></tr>
+        <tr><td>Database on PostgreSQL 17</td><td>34 seconds</td><td>about 740</td></tr>
+        <tr><td>RabbitMQ</td><td>27 seconds</td><td>about 930</td></tr>
+    </tbody>
+</table>
+<p>A durable transport costs about 10 to 25 percent against memory in this test. The backlog of waiting events stayed small (a peak of 60 to 70 deliveries) and never grew. Your numbers depend on your hardware, your database and your steps: measure with your own flows. The script is <code ngNonBindable>scripts/flows-smoke.ts</code> in the Node server.</p>
+<h2 id="guarantees">What each transport promises</h2>
+<ul>
+    <li>A publish is stored (database, RabbitMQ) or handed over (memory) <strong>before</strong> it is delivered. A publish never throws; a refused one marks the service failing.</li>
+    <li>A group gets each event <strong>at least once</strong>. Code for repeats (<a routerLink="/docs/events/subscribing" fragment="delivery">subscribing</a>).</li>
+    <li>A group does <strong>not</strong> promise order across events: several deliveries run in parallel.</li>
+    <li>The memory transport promises none of this across a restart.</li>
+</ul>
+<p class="note">Python and .NET samples: to be added when the ports are done. Both servers will offer the memory and database transports, and RabbitMQ with the same signed messages, so a mixed deployment can share a broker.</p>

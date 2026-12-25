@@ -1,0 +1,48 @@
+<h1>Events API and commands</h1>
+<h2 id="routes">Routes</h2>
+<p>All routes are under <code ngNonBindable>/api/v1/qcli/events</code>.</p>
+<table>
+    <thead>
+        <tr><th>Route</th><th>Permission</th><th>Answer</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>GET /catalog?q&amp;source&amp;page&amp;size</code></td><td><code ngNonBindable>events:read</code></td><td>The declarations. A type whose audience the caller is not in comes without <code ngNonBindable>schema</code> or <code ngNonBindable>sample</code></td></tr>
+        <tr><td><code ngNonBindable>POST /publish</code> <code ngNonBindable>&#123; type, data? &#125;</code></td><td><code ngNonBindable>events:publish</code></td><td><code ngNonBindable>201 &#123; id, type &#125;</code>. <code ngNonBindable>403 reserved_event_type</code> for a type another plugin owns; <code ngNonBindable>400 invalid_data</code>; <code ngNonBindable>400 invalid_event</code> over a limit</td></tr>
+        <tr><td><code ngNonBindable>GET /types</code>, <code ngNonBindable>POST /types</code>, <code ngNonBindable>PUT /types/&#123;type&#125;</code>, <code ngNonBindable>DELETE /types/&#123;type&#125;</code></td><td><code ngNonBindable>events:read</code> to list, <code ngNonBindable>events:admin</code> to change</td><td>Custom <code ngNonBindable>app:...</code> types (at most 200), kept in the config store</td></tr>
+        <tr><td><code ngNonBindable>GET /transport</code></td><td><code ngNonBindable>events:read</code></td><td><code ngNonBindable>&#123; name, durable, instanceId, groups &#125;</code></td></tr>
+        <tr><td><code ngNonBindable>GET /history?type&amp;q&amp;correlationId</code></td><td><code ngNonBindable>events:read</code></td><td>The last 1,000 events <strong>this copy</strong> saw, newest first, cut by the caller's audience and the schema. <code ngNonBindable>events:admin</code> sees all, with all data</td></tr>
+        <tr><td><code ngNonBindable>GET /connections</code></td><td><code ngNonBindable>events:admin</code></td><td>Open sockets: protocol, user, address, subscriptions, sent, dropped</td></tr>
+        <tr><td><code ngNonBindable>GET /dead-letters?group</code></td><td><code ngNonBindable>events:admin</code></td><td><code ngNonBindable>&#123; items, total &#125;</code></td></tr>
+        <tr><td><code ngNonBindable>POST /dead-letters/replay</code>, <code ngNonBindable>POST /dead-letters/discard</code></td><td><code ngNonBindable>events:admin</code></td><td><code ngNonBindable>&#123; replayed &#125;</code>, <code ngNonBindable>&#123; discarded &#125;</code></td></tr>
+    </tbody>
+</table>
+<p>An event published through <code ngNonBindable>POST /publish</code>, <code ngNonBindable>events publish</code> or a <code ngNonBindable>publish_event</code> step has the source <code ngNonBindable>manual</code>, and always gets the <strong>server's time</strong>: a <code ngNonBindable>data.timestamp</code> you send does not change the event's time. Who receives it is the declaration's audience.</p>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>curl -X POST https://server.example.com/api/v1/qcli/events/publish \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '&#123;"type":"app:deploy-finished","data":&#123;"service":"api","ok":true&#125;&#125;'</code></pre>
+</div>
+<h2 id="commands">Terminal commands</h2>
+<table>
+    <thead>
+        <tr><th>Command</th><th>Permission</th><th>Does</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>events catalog [--q text] [--page n] [--size n] [--json]</code></td><td><code ngNonBindable>events:read</code></td><td>Lists the declared types</td></tr>
+        <tr><td><code ngNonBindable>events publish &lt;type&gt; [--data '&lt;json&gt;']</code></td><td><code ngNonBindable>events:publish</code></td><td>Publishes with source <code ngNonBindable>manual</code> (put the JSON in single quotes)</td></tr>
+        <tr><td><code ngNonBindable>events list</code></td><td><code ngNonBindable>events:read</code></td><td>The history of this copy; <code ngNonBindable>--json</code> prints no audience</td></tr>
+        <tr><td><code ngNonBindable>events tail [pattern...]</code></td><td><code ngNonBindable>events:read</code></td><td>Follows events live. It uses the caller's audience <strong>from when it started</strong></td></tr>
+        <tr><td><code ngNonBindable>events transport</code></td><td><code ngNonBindable>events:read</code></td><td>The transport and its groups</td></tr>
+        <tr><td><code ngNonBindable>events connections</code></td><td><code ngNonBindable>events:admin</code></td><td>Open sockets</td></tr>
+        <tr><td><code ngNonBindable>events types [add|update|remove]</code></td><td><code ngNonBindable>events:read</code> / <code ngNonBindable>events:admin</code></td><td>Custom types</td></tr>
+        <tr><td><code ngNonBindable>events dead-letters --group &lt;g&gt;</code></td><td><code ngNonBindable>events:admin</code></td><td>Dead letters of a group</td></tr>
+        <tr><td><code ngNonBindable>events replay --group &lt;g&gt; (--id &lt;id&gt; | --all)</code></td><td><code ngNonBindable>events:admin</code></td><td>Put dead letters back</td></tr>
+        <tr><td><code ngNonBindable>events discard --group &lt;g&gt; (--id &lt;id&gt; | --all) --yes</code></td><td><code ngNonBindable>events:admin</code></td><td>Delete dead letters</td></tr>
+    </tbody>
+</table>
+<h2 id="permissions">Permissions</h2>
+<p><code ngNonBindable>events:read</code> (catalog, history, transport, custom types you may see), <code ngNonBindable>events:publish</code> (publish a <code ngNonBindable>publishable</code> type), <code ngNonBindable>events:admin</code> (custom types, connections, dead letters, all of the history). The page of the Console needs <code ngNonBindable>events:read</code>.</p>
+<h2 id="mcp">MCP</h2>
+<p>With MCP enabled, the commands above are tools through the commands provider, with the same permissions.</p>
+<p class="note">Python and .NET: the routes, the commands and the permissions are the same. A shared file of test vectors checks the wire formats.</p>

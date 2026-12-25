@@ -1,0 +1,64 @@
+<h1>The cache API</h1>
+<p>In a plugin the cache is <code ngNonBindable>context.cache</code>: it is already the namespace of the plugin's id. The host gets it from the server (<code ngNonBindable>createCliServer().cache</code>) and it is the plugin service <code ngNonBindable>cache</code>.</p>
+<h2 id="methods">Methods</h2>
+<table>
+    <thead>
+        <tr><th>Method</th><th>Does</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>get&lt;T&gt;(key)</code></td><td>The value, or <code ngNonBindable>undefined</code> when it is not there (<code ngNonBindable>null</code> is a value)</td></tr>
+        <tr><td><code ngNonBindable>set(key, value, options?)</code></td><td>Stores a value. A value that cannot be turned into JSON makes <code ngNonBindable>set</code> throw</td></tr>
+        <tr><td><code ngNonBindable>delete(key)</code></td><td>Deletes one key; answers whether it existed</td></tr>
+        <tr><td><code ngNonBindable>getOrCreate&lt;T&gt;(key, factory, options?)</code></td><td>The value, or runs <code ngNonBindable>factory</code>, stores the result and returns it</td></tr>
+        <tr><td><code ngNonBindable>deleteByTag(tag)</code></td><td>Deletes every entry with the tag; answers how many</td></tr>
+        <tr><td><code ngNonBindable>deleteByPrefix(prefix)</code></td><td>Deletes every key that starts with the prefix</td></tr>
+        <tr><td><code ngNonBindable>namespace(name)</code></td><td>A view whose keys, prefixes and tags are prefixed with <code ngNonBindable>name:</code></td></tr>
+        <tr><td><code ngNonBindable>invalidateOn(pattern, tags)</code></td><td>When a (broadcast) event matches, deletes the tags the function returns. Answers a function that stops it</td></tr>
+    </tbody>
+</table>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>const cache = context.cache;
+
+await cache.set('rates:EUR', rates, &#123; ttl: 600, tags: ['rates'] &#125;);
+const hit = await cache.get&lt;Rates&gt;('rates:EUR');                // undefined: not there
+await cache.deleteByTag('rates');                               // also deleteByPrefix('rates:'), delete(key)
+
+// Delete the 'rates' tag whenever a rates event arrives
+cache.invalidateOn('rates:*', (event) =&gt; ['rates']);</code></pre>
+</div>
+<h2 id="options">Options</h2>
+<table>
+    <thead>
+        <tr><th>Option</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>ttl</code></td><td>Seconds to live. Default: <code ngNonBindable>QCLI_CACHE_DEFAULT_TTL</code> (300). <code ngNonBindable>0</code> or less: not stored</td></tr>
+        <tr><td><code ngNonBindable>slidingTtl</code></td><td>Seconds. Each read moves the expiry, but never beyond <code ngNonBindable>ttl</code> from the write</td></tr>
+        <tr><td><code ngNonBindable>tags</code></td><td>Up to 16 tags (each follows the key rule). More than 16 makes <code ngNonBindable>set</code> throw: nothing is cut</td></tr>
+        <tr><td><code ngNonBindable>staleWhileRevalidate</code></td><td>Seconds after expiry in which <code ngNonBindable>getOrCreate</code> still answers the old value and refreshes once</td></tr>
+    </tbody>
+</table>
+<h2 id="flight"><code ngNonBindable>getOrCreate</code> and single flight</h2>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>const value = await cache.getOrCreate('rates:EUR', () =&gt; fetchRates(), &#123;
+    ttl: 600,
+    staleWhileRevalidate: 60,
+&#125;);</code></pre>
+</div>
+<p>When many callers ask for the same missing key at once, the factory runs <strong>once</strong> and all get the result. This is single flight, and it protects the slow thing behind it from a stampede. Details:</p>
+<ul>
+    <li>With a shared store (Redis) the first caller also takes a lock in the store, for at most 10 seconds. A caller that waited for the lock reads the key again before it runs its own factory.</li>
+    <li>A factory that throws caches <strong>nothing</strong>. Every waiting caller gets the error.</li>
+    <li>A factory that has not settled after <code ngNonBindable>factoryTimeout</code> (default 30 seconds) fails its callers with a timeout and frees the key.</li>
+    <li>Every caller of one flight gets <strong>its own copy</strong> of the value.</li>
+    <li>With <code ngNonBindable>staleWhileRevalidate</code>, a caller inside the window gets the old value at once while one refresh runs in the background. A failed refresh keeps the old value until the window ends, and is not tried again for 30 seconds.</li>
+</ul>
+<h2 id="stale">Do not store stale answers after a delete</h2>
+<p>A value read before an invalidation is not stored after it. Every cache counts deletes per namespace, and <code ngNonBindable>getOrCreate</code> checks the count before it stores. So a slow factory that started before <code ngNonBindable>deleteByTag</code> cannot put the old value back.</p>
+<h2 id="counters">Counters</h2>
+<p>Per namespace: <code ngNonBindable>hits</code>, <code ngNonBindable>misses</code>, <code ngNonBindable>sets</code>, <code ngNonBindable>evictions</code>, <code ngNonBindable>rejected</code>, and the factory's count and time. They are per process and reset at start.</p>
+<h2 id="contract">In Python and .NET</h2>
+<p>The contract is the same: JSON values, the same options, the same key and namespace rules. The names follow each language. In Python, <code ngNonBindable>get</code> returns the sentinel <code ngNonBindable>CACHE_MISS</code> when the key is not there, because <code ngNonBindable>None</code> is a value. In .NET, <code ngNonBindable>GetAsync&lt;T&gt;</code> returns <code ngNonBindable>CliCacheResult&lt;T&gt;</code> with <code ngNonBindable>Found</code> and <code ngNonBindable>Value</code>.</p>
+<p class="note">Python and .NET samples: to be added when the ports are done.</p>

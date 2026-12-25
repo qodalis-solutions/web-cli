@@ -1,0 +1,65 @@
+<h1>Sockets</h1>
+<p>The events socket sends the events a person may see to a browser, the Console or any WebSocket client. It uses the audience of each event type (<a routerLink="/docs/events/declaring">declaring events</a>) and the permissions of the signed-in user, checked again while the socket is open.</p>
+<h2 id="paths">Paths</h2>
+<table>
+    <thead>
+        <tr><th>Path</th><th>Protocol</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>/ws/v2/qcli/events</code></td><td><strong>v2</strong>: JSON frames. You subscribe to what you want</td></tr>
+        <tr><td><code ngNonBindable>/ws/v1/qcli/events</code>, <code ngNonBindable>/ws/qcli/events</code></td><td><strong>v1</strong>, deprecated, kept for the web CLI's packages: you get every event you may see, as a flat message</td></tr>
+    </tbody>
+</table>
+<p>Use v2 for anything new. The Console speaks v2: its pages call <code ngNonBindable>subscribe(patterns, handler)</code>, and the Console keeps one socket for all of them, joins their subscriptions and subscribes again after a reconnect.</p>
+<h2 id="connect">Connecting</h2>
+<p>1. <strong>A ticket.</strong> When the server has sign-in (the users plugin), a socket needs a single-use ticket. Ask for one with <code ngNonBindable>POST /api/v1/qcli/sessions/ws-ticket</code> (signed in, as a session) and open the socket with <code ngNonBindable>?ticket=&lt;ticket&gt;</code>. A ticket lives 30 seconds and works once. Without it the answer is <code ngNonBindable>401</code>. This holds even with <code ngNonBindable>protectServer: false</code>. 2. <strong>An origin.</strong> An upgrade whose <code ngNonBindable>Origin</code> is neither the server's own nor in <code ngNonBindable>allowedOrigins</code> gets <code ngNonBindable>403</code>, with or without sign-in. A page on another site cannot open a socket for your signed-in user. 3. <strong>A host.</strong> On a server <strong>without</strong> sign-in, a name other than <code ngNonBindable>localhost</code>, an IP address or a host in <code ngNonBindable>allowedHosts</code> gets <code ngNonBindable>403 host_not_allowed</code>. See <a routerLink="/docs/security-and-deployment" fragment="hosts">security and deployment</a>.</p>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>const ticket = (await fetch('/api/v1/qcli/sessions/ws-ticket', &#123; method: 'POST', headers: &#123; Authorization: `Bearer $&#123;token&#125;` &#125; &#125;).then((r) =&gt; r.json())).ticket;
+const ws = new WebSocket(`wss://server.example.com/ws/v2/qcli/events?ticket=$&#123;ticket&#125;`);</code></pre>
+</div>
+<h2 id="v2">Protocol v2, frame by frame</h2>
+<p>All frames are JSON objects with an <code ngNonBindable>op</code>.</p>
+<table>
+    <thead>
+        <tr><th>From</th><th>Frame</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>server</td><td><code ngNonBindable>&#123; op: 'hello', v: 2, instanceId, limits &#125;</code></td><td>Sent once when the socket opens. <code ngNonBindable>limits</code> has the numbers below</td></tr>
+        <tr><td>client</td><td><code ngNonBindable>&#123; op: 'subscribe', id, patterns: ['job:*', 'flow:run-failed'] &#125;</code></td><td>Ask for events. <code ngNonBindable>id</code> is yours, to tell subscriptions apart</td></tr>
+        <tr><td>server</td><td><code ngNonBindable>&#123; op: 'subscribed', id &#125;</code></td><td>The subscription is on</td></tr>
+        <tr><td>client</td><td><code ngNonBindable>&#123; op: 'unsubscribe', id &#125;</code></td><td>Turn it off</td></tr>
+        <tr><td>server</td><td><code ngNonBindable>&#123; op: 'event', subs: [id, ...], event: &#123; id, type, time, source, correlationId?, causationId?, data &#125; &#125;</code></td><td>An event. <code ngNonBindable>subs</code> lists your subscriptions it matched, so one frame serves them all</td></tr>
+        <tr><td>client / server</td><td><code ngNonBindable>&#123; op: 'ping' &#125;</code> / <code ngNonBindable>&#123; op: 'pong' &#125;</code></td><td>Keep alive</td></tr>
+        <tr><td>server</td><td><code ngNonBindable>&#123; op: 'lagged', dropped &#125;</code></td><td>The socket was too slow and <code ngNonBindable>dropped</code> events were skipped</td></tr>
+        <tr><td>server</td><td><code ngNonBindable>&#123; op: 'error', code &#125;</code></td><td><code ngNonBindable>bad_frame</code>, <code ngNonBindable>bad_pattern</code> or <code ngNonBindable>too_many_subscriptions</code></td></tr>
+    </tbody>
+</table>
+<p>A socket receives <strong>nothing</strong> until it subscribes. A pattern is an exact type (<code ngNonBindable>job:failed</code>), a namespace (<code ngNonBindable>job:*</code>) or <code ngNonBindable>*</code>. At most 32 subscriptions of 16 patterns each. The server filters: you only get events whose audience includes you, and only the fields of the schema.</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "op": "subscribe", "id": "s1", "patterns": ["job:*", "flow:run-failed"] &#125;
+&#123; "op": "subscribed", "id": "s1" &#125;
+&#123; "op": "event", "subs": ["s1"], "event": &#123; "id": "…", "type": "job:failed", "time": "2026-12-25T12:00:00Z", "source": "@qodalis/cli-server-plugin-jobs", "data": &#123; "jobId": "nightly" &#125; &#125; &#125;</code></pre>
+</div>
+<h2 id="v1">Protocol v1</h2>
+<p>v1 has no frames to send. The socket is subscribed to <code ngNonBindable>*</code> the moment it opens. Each message is flat: the event's data with <code ngNonBindable>type</code> and <code ngNonBindable>timestamp</code> added. The same audiences, schemas and limits apply. The control messages <code ngNonBindable>connected</code>, <code ngNonBindable>disconnect</code> and <code ngNonBindable>session-kicked</code> are as before.</p>
+<h2 id="limits">Limits</h2>
+<p>Set with the server option <code ngNonBindable>sockets</code>:</p>
+<table>
+    <thead>
+        <tr><th>Limit</th><th>Default</th><th>When it is reached</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>sockets per user</td><td>20</td><td><code ngNonBindable>429</code> on the upgrade</td></tr>
+        <tr><td>sockets in all</td><td>1,000</td><td><code ngNonBindable>429</code> on the upgrade</td></tr>
+        <tr><td>queued events per socket</td><td>1,000 or 4 MB</td><td>events are dropped and counted; v2 is told with <code ngNonBindable>lagged</code></td></tr>
+        <tr><td>a socket whose queue stays full</td><td>30 seconds</td><td>closed with code <code ngNonBindable>4409</code></td></tr>
+        <tr><td>an inbound frame</td><td>8 KB</td><td>closed with code <code ngNonBindable>1009</code></td></tr>
+        <tr><td>inbound frames</td><td>20 per 10 seconds</td><td>closed with code <code ngNonBindable>4408</code></td></tr>
+    </tbody>
+</table>
+<p>Sends never block the publisher or other sockets. A socket whose session ended is closed with <code ngNonBindable>4401</code> and the reason <code ngNonBindable>session ended</code>.</p>
+<h2 id="console">Console and <code ngNonBindable>/ws/clients</code></h2>
+<p>The list of connected sockets (user, address, protocol, subscriptions, sent, dropped) is <code ngNonBindable>GET /api/v1/qcli/events/connections</code> and the <strong>Connections</strong> tab of the Events page. It needs <code ngNonBindable>events:admin</code>, as does the admin plugin's <code ngNonBindable>/ws/clients</code>.</p>
+<p class="note">Python and .NET samples: to be added when the ports are done. The paths, frames and limits are the same on all three servers; a shared test file checks them.</p>

@@ -1,0 +1,70 @@
+<h1>Security and deployment</h1>
+<p>How to run a Qodalis server so that only the right people reach it: with sign-in, without sign-in under a domain name, and as several copies behind one address. The server is meant to run on your own machines or in your own cloud.</p>
+<h2 id="signin">Run with sign-in</h2>
+<p>Mount the users plugin. It protects the whole server: every route and every socket needs a signed-in user or a token, and permissions decide what each may do. A person who signs in gets a session; scripts and tools use API tokens (<code ngNonBindable>qcli_pat_...</code>) that carry only the permissions you give them. The plugin option <code ngNonBindable>serverAccessPermission</code> makes one permission the key to the server at all: an account without it gets <code ngNonBindable>403 server_access</code> everywhere except the self-service routes. With sign-in on:</p>
+<ul>
+    <li><strong>WebSockets need a ticket.</strong> <code ngNonBindable>POST /api/v1/qcli/sessions/ws-ticket</code>, then <code ngNonBindable>?ticket=</code> on the socket. A ticket works once and lasts 30 seconds. An anonymous socket gets <code ngNonBindable>401</code>, even with <code ngNonBindable>protectServer: false</code>.</li>
+    <li><strong>Cross-site sockets are refused.</strong> An upgrade whose <code ngNonBindable>Origin</code> is not the server's own, and not in <code ngNonBindable>allowedOrigins</code>, gets <code ngNonBindable>403</code>. Add the web app that hosts your terminal to <code ngNonBindable>allowedOrigins</code>.</li>
+    <li><strong><code ngNonBindable>/ws/clients</code></strong> (the list of connected sockets) needs <code ngNonBindable>events:admin</code>.</li>
+</ul>
+<h2 id="hosts">A server without sign-in: <code ngNonBindable>QCLI_ALLOWED_HOSTS</code></h2>
+<p>A server with no users plugin has nobody to check. If it listens only on <code ngNonBindable>localhost</code> or on an IP address, that is enough. If you reach it by a <strong>domain name</strong>, there is one more risk: <strong>DNS rebinding</strong>. A web page can make its own domain point at your machine, and then every call from that page looks "same origin". A <code ngNonBindable>Host</code> that equals the <code ngNonBindable>Origin</code> proves nothing. So a server without sign-in answers only these names: <code ngNonBindable>localhost</code>, <code ngNonBindable>*.localhost</code>, any IP address, and the names you list. Any other domain gets <code ngNonBindable>403 host_not_allowed</code> on HTTP and on socket upgrades.</p>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>QCLI_ALLOWED_HOSTS=cli.example.com,*.internal.example.com</code></pre>
+</div>
+<p>The option is <code ngNonBindable>allowedHosts</code> in code. <code ngNonBindable>*</code> accepts every name: only for a server that nothing can reach but you. Servers with sign-in are not affected. The start-up line tells you which names are accepted. Put the server behind your reverse proxy and let it forward the original <code ngNonBindable>Host</code>.</p>
+<h2 id="copies">Several copies</h2>
+<p>You can run the same server as several copies for capacity or to restart without downtime. Four things must be shared, or set:</p>
+<table>
+    <thead>
+        <tr><th>What</th><th>Why</th><th>How</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><strong>Event transport</strong></td><td>Copies must see each other's events, and a group handler must act <strong>once</strong> across copies</td><td><code ngNonBindable>events-database</code> or <code ngNonBindable>events-rabbitmq</code> (<a routerLink="/docs/events/transports">transports</a>)</td></tr>
+        <tr><td><strong>Cache</strong></td><td>Copies share entries and drop them together</td><td><code ngNonBindable>cache-redis</code> in <code ngNonBindable>redis</code> or <code ngNonBindable>hybrid</code> mode (<a routerLink="/docs/cache/stores">stores</a>)</td></tr>
+        <tr><td><strong><code ngNonBindable>principalCacheSeconds</code></strong></td><td>Who a session or token is stays cached this long (0 to 60 seconds, default 10). A change made on one copy takes effect there at once. The other copies learn through events</td><td>With the memory transport another copy can honour a revoked session or removed permission for up to this many seconds. Use a database or RabbitMQ transport, or set it to <strong>0</strong></td></tr>
+        <tr><td><strong>Deployment id</strong></td><td>Staging and production must not share keys or queues</td><td>A different <code ngNonBindable>QCLI_DEPLOYMENT_ID</code> for each deployment that shares a Redis or a broker</td></tr>
+    </tbody>
+</table>
+<p>Each copy has an id (<code ngNonBindable>QCLI_INSTANCE_ID</code>, a random one by default). It shows in <code ngNonBindable>GET /status</code>, in the socket's <code ngNonBindable>hello</code> and in the Events page. A flow wait, a job and a task live in the database, so any copy can resume them. Other things to set for a shared deployment: the same <code ngNonBindable>events</code> secret on every copy of RabbitMQ (<code ngNonBindable>QCLI_EVENTS_SECRET</code>, at least 32 characters), one database for the flows and jobs plugins, and a writable <code ngNonBindable>QCLI_DATA_DIR</code> on each copy.</p>
+<h2 id="events">What reaches a socket</h2>
+<p>An event reaches only the sockets its declaration allows (<a routerLink="/docs/events/declaring">declaring events</a>). A plugin has to <strong>declare the audience</strong> of each event it wants a browser to see: an undeclared event is internal and reaches no socket. Only the fields in the schema go out. Limits keep one client from using the server: 20 sockets per user, 1,000 in all, bounded queues and an inbound rate.</p>
+<h2 id="flows">Things to know when upgrading</h2>
+<p>Some rules are stricter than in the earlier beta. If you upgrade, check:</p>
+<ul>
+    <li>Groups and tokens that created jobs with <code ngNonBindable>jobs:manage</code> need <code ngNonBindable>jobs:edit</code> as well.</li>
+    <li>A flow that starts on a permission-scoped event (such as <code ngNonBindable>job:failed</code>) must hold that permission.</li>
+    <li>Secrets are read only as bare references (<code ngNonBindable>secrets.NAME</code>) in steps that send a value out.</li>
+    <li>The SQL of <code ngNonBindable>databases.query</code> is never a template.</li>
+    <li>A custom action needs its own <code ngNonBindable>permissions</code>.</li>
+    <li>A plugin that publishes events for sockets must declare their audience.</li>
+</ul>
+<h2 id="env">Environment variables</h2>
+<table>
+    <thead>
+        <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>PORT</code></td><td><code ngNonBindable>8047</code></td><td>Listening port</td></tr>
+        <tr><td><code ngNonBindable>QCLI_ALLOWED_ORIGINS</code></td><td>none</td><td>Comma-separated origins allowed for CORS and WebSockets</td></tr>
+        <tr><td><code ngNonBindable>QCLI_ALLOWED_HOSTS</code></td><td>none</td><td>Host names a server without sign-in answers besides <code ngNonBindable>localhost</code> and IP addresses (<code ngNonBindable>*.example.com</code>, <code ngNonBindable>*</code>)</td></tr>
+        <tr><td><code ngNonBindable>QCLI_SHELL_TOKEN</code></td><td>none</td><td>Enables the remote shell in token mode</td></tr>
+        <tr><td><code ngNonBindable>QCLI_INSTANCE_ID</code></td><td>a UUID made at start</td><td>This copy's id</td></tr>
+        <tr><td><code ngNonBindable>QCLI_EVENTS_TRANSPORT</code></td><td>the mounted transport plugin, else <code ngNonBindable>memory</code></td><td><code ngNonBindable>memory</code>, <code ngNonBindable>database</code> or <code ngNonBindable>rabbitmq</code></td></tr>
+        <tr><td><code ngNonBindable>QCLI_DEPLOYMENT_ID</code></td><td>none</td><td>This deployment's id (letters, digits, <code ngNonBindable>-</code>, <code ngNonBindable>_</code>, at most 32). Part of the Redis key prefix and the RabbitMQ exchange. <strong>Every deployment that shares a Redis or a broker needs its own</strong></td></tr>
+        <tr><td><code ngNonBindable>QCLI_CACHE_BACKEND</code></td><td>the mounted store plugin, else <code ngNonBindable>memory</code></td><td><code ngNonBindable>memory</code>, <code ngNonBindable>redis</code> or <code ngNonBindable>hybrid</code></td></tr>
+        <tr><td><code ngNonBindable>QCLI_CACHE_MAX_ENTRIES</code>, <code ngNonBindable>QCLI_CACHE_MAX_BYTES</code></td><td>10,000 and 64 MB</td><td>Bounds of the memory store</td></tr>
+        <tr><td><code ngNonBindable>QCLI_CACHE_DEFAULT_TTL</code></td><td>300</td><td>Seconds an entry lives when the caller gives no <code ngNonBindable>ttl</code></td></tr>
+        <tr><td><code ngNonBindable>QCLI_CACHE_REDIS_URL</code></td><td>none</td><td>Redis url of the <code ngNonBindable>cache-redis</code> plugin</td></tr>
+        <tr><td><code ngNonBindable>QCLI_RABBITMQ_URL</code></td><td>none</td><td>Broker url of the <code ngNonBindable>events-rabbitmq</code> plugin</td></tr>
+        <tr><td><code ngNonBindable>QCLI_EVENTS_SECRET</code></td><td>none</td><td>Signing secret of the <code ngNonBindable>events-rabbitmq</code> plugin (32 characters or more)</td></tr>
+        <tr><td><code ngNonBindable>QCLI_DATA_DIR</code></td><td><code ngNonBindable>./qcli-data</code></td><td>The server's data directory (installed plugins, settings). Must be writable</td></tr>
+        <tr><td><code ngNonBindable>QCLI_FLOW_SECRET_&lt;NAME&gt;</code></td><td>none</td><td>The secret <code ngNonBindable>NAME</code> for flows and jobs (<code ngNonBindable>secrets.NAME</code>)</td></tr>
+        <tr><td><code ngNonBindable>QCLI_ADMIN_USERNAME</code>, <code ngNonBindable>QCLI_ADMIN_PASSWORD</code>, <code ngNonBindable>QCLI_ADMIN_JWT_SECRET</code></td><td><code ngNonBindable>admin</code>, <code ngNonBindable>admin</code>, random</td><td>The standalone admin plugin (without the users plugin). Change them</td></tr>
+        <tr><td><code ngNonBindable>QCLI_IDENTITY_PUBLIC_URL</code>, <code ngNonBindable>QCLI_IDENTITY_SECRET</code>, <code ngNonBindable>QCLI_IDENTITY_RETURN_ORIGINS</code></td><td>none</td><td>The identity plugin: the server's public address, the secret that signs its state, and the origins a sign-in may return to</td></tr>
+        <tr><td><code ngNonBindable>QCLI_APP_VERSION</code>, <code ngNonBindable>QCLI_APP_BUILT_AT</code></td><td>none</td><td>The version and build time of the application the server runs in</td></tr>
+    </tbody>
+</table>
+<p>The Node server's README has the full table, with the variables of its demo.</p>
+<p class="note">Python and .NET: the table above is the Node server's. Each of the other two servers gets its own README table when its port lands.</p>

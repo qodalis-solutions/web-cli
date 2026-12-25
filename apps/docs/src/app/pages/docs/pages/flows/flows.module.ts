@@ -15,6 +15,7 @@ import { FlowsParametersComponent } from './parameters/parameters.component';
 import { FlowsYourOwnStepsComponent } from './your-own-steps/your-own-steps.component';
 import { FlowsExpressionsComponent } from './expressions/expressions.component';
 import { FlowsRunsComponent } from './runs/runs.component';
+import { FlowsTracingAndDebuggingComponent } from './tracing-and-debugging/tracing-and-debugging.component';
 import { FlowsConsoleComponent } from './console/console.component';
 import { FlowsTerminalAndMcpComponent } from './terminal-and-mcp/terminal-and-mcp.component';
 import { FlowsPermissionsComponent } from './permissions/permissions.component';
@@ -23,7 +24,7 @@ import { FlowsPerformanceComponent } from './performance/performance.component';
 import { FlowsExamplesComponent } from './examples/examples.component';
 
 @NgModule({
-    declarations: [FlowsOverviewComponent, FlowsQuickStartComponent, FlowsDefinitionsComponent, FlowsYamlComponent, FlowsFilesAndCodeComponent, FlowsTriggersComponent, FlowsStepsComponent, FlowsPeopleComponent, FlowsCustomActionsComponent, FlowsParametersComponent, FlowsYourOwnStepsComponent, FlowsExpressionsComponent, FlowsRunsComponent, FlowsConsoleComponent, FlowsTerminalAndMcpComponent, FlowsPermissionsComponent, FlowsApiComponent, FlowsPerformanceComponent, FlowsExamplesComponent],
+    declarations: [FlowsOverviewComponent, FlowsQuickStartComponent, FlowsDefinitionsComponent, FlowsYamlComponent, FlowsFilesAndCodeComponent, FlowsTriggersComponent, FlowsStepsComponent, FlowsPeopleComponent, FlowsCustomActionsComponent, FlowsParametersComponent, FlowsYourOwnStepsComponent, FlowsExpressionsComponent, FlowsRunsComponent, FlowsTracingAndDebuggingComponent, FlowsConsoleComponent, FlowsTerminalAndMcpComponent, FlowsPermissionsComponent, FlowsApiComponent, FlowsPerformanceComponent, FlowsExamplesComponent],
     imports: [
         CommonModule,
         SharedModule,
@@ -42,6 +43,7 @@ import { FlowsExamplesComponent } from './examples/examples.component';
             { path: 'your-own-steps', component: FlowsYourOwnStepsComponent },
             { path: 'expressions', component: FlowsExpressionsComponent },
             { path: 'runs', component: FlowsRunsComponent },
+            { path: 'tracing-and-debugging', component: FlowsTracingAndDebuggingComponent },
             { path: 'console', component: FlowsConsoleComponent },
             { path: 'terminal-and-mcp', component: FlowsTerminalAndMcpComponent },
             { path: 'permissions', component: FlowsPermissionsComponent },

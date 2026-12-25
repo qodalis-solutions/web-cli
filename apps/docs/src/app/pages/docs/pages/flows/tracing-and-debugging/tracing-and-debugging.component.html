@@ -1,0 +1,124 @@
+<h1>Tracing and debugging</h1>
+<p>A run that does not finish, or does the wrong thing, needs two answers: <strong>what is it waiting for</strong>, and <strong>what did each step see and decide</strong>. Every run answers the first. A <strong>debug run</strong> answers the second, and lets you stop before a step, go one step at a time, and skip a step with a made-up result.</p>
+<h2 id="waiting">What a run waits for</h2>
+<p>A run that is <code ngNonBindable>queued</code> or <code ngNonBindable>waiting</code> says why. The run carries <code ngNonBindable>waitingFor</code>: the kind, the step it is at, since when, until when (if it has an end), and a short detail.</p>
+<table>
+    <thead>
+        <tr><th>Kind</th><th>The run waits for</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>task</code></td><td>a person to complete a task (the detail names the task and who may take it)</td></tr>
+        <tr><td><code ngNonBindable>event</code></td><td>an event of the type a <code ngNonBindable>wait_for_event</code> step names</td></tr>
+        <tr><td><code ngNonBindable>timer</code></td><td>the end of a <code ngNonBindable>wait</code>, or a date</td></tr>
+        <tr><td><code ngNonBindable>retry</code></td><td>the next try of a failed step (the detail has the attempt and the error)</td></tr>
+        <tr><td><code ngNonBindable>subflow</code></td><td>a child run to end (the detail has the flow and the child run)</td></tr>
+        <tr><td><code ngNonBindable>debugger</code></td><td>a person, in a debug run that paused</td></tr>
+        <tr><td><code ngNonBindable>queue</code></td><td>a free place: the flow already has <code ngNonBindable>max_concurrent_runs</code> runs going</td></tr>
+        <tr><td><code ngNonBindable>worker</code></td><td>a worker: the run has been queued for more than 10 seconds for no other reason</td></tr>
+    </tbody>
+</table>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/flows-waiting-texts.webp" alt="The waiting column of the runs list" loading="lazy" />
+    <figcaption>The runs list says what each waiting run waits for, in words</figcaption>
+</figure>
+<p>The list of runs filters on it: <code ngNonBindable>waitingFor</code> takes one or more kinds, <code ngNonBindable>waitingOver</code> takes a time (<code ngNonBindable>1h</code>) and shows only runs that wait longer, and <code ngNonBindable>sort=waiting</code> puts the longest wait first. In the Console they are the filters <strong>Waiting for</strong> and <strong>Waiting longer than</strong> on <strong>All runs</strong>.</p>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/flows-runs-waiting-filter.webp" alt="The Waiting for filter open on the runs list" loading="lazy" />
+    <figcaption>Filter the runs by what they wait for</figcaption>
+</figure>
+<p>Use it to find the runs that are stuck: <code ngNonBindable>waitingOver=1h</code> with <code ngNonBindable>waitingFor=event</code> is a list of runs that wait for an event that never came.</p>
+<h2 id="debug-runs">Debug runs and the trace</h2>
+<p>A <strong>debug run</strong> is a normal run that records a <strong>trace</strong> for every step. Start one with <code ngNonBindable>debug: true</code> (API), <code ngNonBindable>--debug</code> (terminal) or <strong>Debug</strong> in the builder (Console). It needs <code ngNonBindable>flows:edit</code> as well as <code ngNonBindable>flows:run</code>, because a trace shows the data of the run. An ordinary run records no trace. The trace of a step holds:</p>
+<ul>
+    <li><strong>evaluations</strong>: every template and expression of the step's settings, with the value it gave (at most 50 per step)</li>
+    <li><strong>vars</strong>: the run's variables as the step left them</li>
+    <li><strong>decision</strong>: what an <code ngNonBindable>if</code>, a <code ngNonBindable>switch</code>, a <code ngNonBindable>loop</code> or a task decided</li>
+    <li><strong>mocked</strong>: whether the step was skipped with a mock (below)</li>
+    <li><strong>events</strong>: what the engine did: started, retry scheduled, parked, resumed, timed out, aborted, mocked</li>
+</ul>
+<p>Secret values are masked, and a trace is cut at 64 KB.</p>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/flows-debug-run-detail.webp" alt="The detail of a debug run with the trace" loading="lazy" />
+    <figcaption>A debug run: the steps and, for each, what it saw and what it decided</figcaption>
+</figure>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/flows-step-trace.webp" alt="The input and output of a step" loading="lazy" />
+    <figcaption>Open a step to see its input, its output and its trace</figcaption>
+</figure>
+<p>The flow used on this page is <code ngNonBindable>debug-me</code>, the example that comes with the Node demo. It sets two variables, branches on the amount and then waits or notifies.</p>
+<docs-flow-example file="debug-me.flow.yaml"></docs-flow-example>
+<h2 id="pause">Pause, step and breakpoints</h2>
+<p>A debug run can stop before a step. The start takes:</p>
+<ul>
+    <li><code ngNonBindable>pause</code>: <code ngNonBindable>first</code> stops before the first step, <code ngNonBindable>each</code> before every step</li>
+    <li><code ngNonBindable>breakpoints</code>: a list of step ids to stop before</li>
+</ul>
+<p>A paused run is <code ngNonBindable>waiting</code> with <code ngNonBindable>waitingFor.kind</code> of <code ngNonBindable>debugger</code>. <strong>Nothing of the step has run yet</strong>, so you can look at the variables and the trace so far. Then you answer with one of three actions:</p>
+<table>
+    <thead>
+        <tr><th>Action</th><th>What happens</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>step</code></td><td>runs the step, then pauses before the next one</td></tr>
+        <tr><td><code ngNonBindable>continue</code></td><td>runs to the next breakpoint, the next wait, or the end</td></tr>
+        <tr><td><code ngNonBindable>stop</code></td><td>cancels the run</td></tr>
+    </tbody>
+</table>
+<p>The pause is a wait like any other. It survives a server restart and works when the server runs in several copies. It ends by itself after <strong>one hour</strong>: the run is cancelled with the error <code ngNonBindable>debug_timeout</code>. You can change <code ngNonBindable>breakpoints</code> and <code ngNonBindable>mocks</code> in the same call that answers the pause.</p>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/flows-debug-paused-first.webp" alt="A debug run paused before its first step" loading="lazy" />
+    <figcaption>Paused before the first step: Step, Continue, Stop and Restart</figcaption>
+</figure>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/flows-debug-breakpoint.webp" alt="A debug run paused at a breakpoint" loading="lazy" />
+    <figcaption>A breakpoint on the step pause: the steps before it are done, the step itself has not run</figcaption>
+</figure>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/flows-debug-panel.webp" alt="The debug panel with a step selected" loading="lazy" />
+    <figcaption>The panel on the right shows the variables of the run and the step you select</figcaption>
+</figure>
+<h2 id="mocks">Mocks</h2>
+<p>A <strong>mock</strong> skips a step. The step is not executed. It ends by the port you name, with the output you give. Use it to get past a step that sends an email, calls a service that is down, or would wait for a day.</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "quote": &#123; "port": "out", "output": &#123; "fee": 0 &#125; &#125; &#125;</code></pre>
+</div>
+<p>A mock of a step id that does not exist, or of a port the step does not have, is a <code ngNonBindable>400 invalid_request</code>. A trigger, <code ngNonBindable>end</code> and <code ngNonBindable>fail</code> cannot be mocked. A mocked step is marked <code ngNonBindable>mocked</code> in the trace.</p>
+<h2 id="again">Run again with the same input</h2>
+<p>Two ways to try a flow again with the data of an earlier run:</p>
+<ul>
+    <li><code ngNonBindable>fromRun</code> on the start takes the input and the trigger data of another run. It works for ordinary runs too.</li>
+    <li><strong>Run again with this input</strong> on a run in the Console does the same, and asks whether to run the draft instead of the published version, and whether to make it a debug run.</li>
+</ul>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/flows-run-again.webp" alt="The dialog Run again with this input" loading="lazy" />
+    <figcaption>Run again with this input: the draft or the published version, with or without a trace</figcaption>
+</figure>
+<p>Running the draft needs every permission the draft declares, as publishing does.</p>
+<h2 id="console">In the Console</h2>
+<p>Open the flow's builder and press <strong>Debug</strong>. The builder shows the run on the canvas: done steps are green, the step that waits is outlined, the steps that did not run are faded. A bar above the canvas says what the run is doing and has <strong>Step</strong>, <strong>Continue</strong>, <strong>Stop</strong>, <strong>Restart</strong> and <strong>Close debugging</strong>. Click a step to see its input, output and trace on the right. Click the marker at the corner of a step to set or remove a breakpoint; it shows as a red dot. While a debug run of the flow is open, the flow is read-only. This keeps what you debug the same as what you see.</p>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/guide/flows-debug-dialog.webp" alt="The builder with the Debug button" loading="lazy" />
+    <figcaption>The Debug button is in the toolbar of the builder</figcaption>
+</figure>
+<h2 id="terminal">Terminal and MCP</h2>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>flows run debug-me --debug --pause first --input '&#123;"amount": 1500&#125;'
+flows run debug &lt;run id&gt; step
+flows run trace &lt;run id&gt;                  # what every step saw and decided
+flows run trace &lt;run id&gt; --step big       # one step
+flows run debug &lt;run id&gt; continue
+flows run debug &lt;run id&gt; stop
+flows run debug-me --debug --break big --mock 'quote=out:&#123;"fee":0&#125;'
+flows run debug-me --from-run &lt;run id&gt;    # same input as an earlier run
+flows runs --waiting-for event --waiting-over 1h</code></pre>
+</div>
+<p>Every command takes <code ngNonBindable>--json</code>. The MCP tool <code ngNonBindable>flows_run_explain</code> answers "why did this run fail, or where is it stuck": it reads the run, its steps, what it waits for and the error, and returns a short explanation an assistant can act on. <code ngNonBindable>flows_run_get</code> returns the run with its first 100 steps.</p>
+<h2 id="permissions">Who may do what</h2>
+<ul>
+    <li>Reading a run and what it waits for needs <code ngNonBindable>flows:read</code>.</li>
+    <li>Starting a debug run, answering a pause and reading a trace need <code ngNonBindable>flows:edit</code> and <code ngNonBindable>flows:run</code>.</li>
+    <li>Running a draft needs every permission the draft declares (<code ngNonBindable>403 permission_escalation</code> otherwise).</li>
+</ul>
+<p>See the <a routerLink="/docs/flows/permissions">permissions page</a> for the whole table and <a routerLink="/docs/flows/runs">Runs</a> for the statuses.</p>

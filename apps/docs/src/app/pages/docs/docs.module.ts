@@ -130,6 +130,27 @@ const routes: Routes = [
                     ),
             },
             {
+                path: 'events',
+                loadChildren: () =>
+                    import('./pages/events/events.module').then(
+                        (m) => m.EventsModule,
+                    ),
+            },
+            {
+                path: 'cache',
+                loadChildren: () =>
+                    import('./pages/cache/cache.module').then(
+                        (m) => m.CacheModule,
+                    ),
+            },
+            {
+                path: 'security-and-deployment',
+                loadChildren: () =>
+                    import(
+                        './pages/security-and-deployment/security-and-deployment.module'
+                    ).then((m) => m.SecurityAndDeploymentModule),
+            },
+            {
                 path: 'jobs',
                 loadChildren: () =>
                     import('./pages/jobs/jobs.module').then(

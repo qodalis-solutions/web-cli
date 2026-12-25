@@ -64,7 +64,10 @@
 <docs-flow-example file="employee-onboarding.flow.yaml" step="account"></docs-flow-example>
 <p>In a flow's YAML a custom action is written like a plugin step: <code ngNonBindable>type: custom.create_account</code> with its inputs under <code ngNonBindable>with</code>. In a runtime job the kind of the job may be <code ngNonBindable>custom.&lt;name&gt;</code> as well.</p>
 <h2 id="permissions">Permissions</h2>
-<p>An action has <strong>no identity of its own</strong>. It runs as the flow that uses it, with the permissions that flow lists in <code ngNonBindable>permissions</code>. So a custom action never gives a flow more than the flow already holds.</p>
+<p>An action has <strong>no identity of its own</strong>: it runs as the flow (or job) that uses it. But it has a <strong>permission list of its own</strong>, <code ngNonBindable>permissions</code> (empty by default; <code ngNonBindable>permissions: [http:request]</code> in YAML). Inside the action a permission is held only when the flow <strong>and</strong> the action's own list both hold it. So an action with an empty list runs nothing that needs a permission, and a custom action never does more than the flow, nor more than the person who wrote it, may.</p>
+<ul>
+    <li><strong>Creating or updating</strong> an action needs every permission it lists (<code ngNonBindable>403 permission_escalation</code> otherwise), so editing an action can never do more than its editor may.</li>
+</ul>
 <ul>
     <li>A step of an <code ngNonBindable>http</code> action needs <code ngNonBindable>http:request</code> in the flow's <code ngNonBindable>permissions</code>; a <code ngNonBindable>flow</code> action needs <code ngNonBindable>flows:run</code>. Publishing a flow that lacks it fails with the issue <code ngNonBindable>missing_permission</code>, and a run in flight fails the step with <code ngNonBindable>permission_denied</code>.</li>
     <li>A <code ngNonBindable>command</code> action is checked at run time: each command's own permissions must be in the flow's list.</li>

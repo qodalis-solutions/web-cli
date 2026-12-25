@@ -1,0 +1,51 @@
+<h1>Subscribing in code</h1>
+<p>Code in the server reacts to events with the bus. There are three kinds of subscriber, and the difference matters when the server runs in several copies.</p>
+<h2 id="kinds">Broadcast, group and batch group</h2>
+<table>
+    <thead>
+        <tr><th>Kind</th><th>You get</th><th>Use it for</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><strong>Broadcast</strong></td><td>every matching event published by <strong>this copy</strong></td><td>keeping a view up to date, logging, anything each copy must do itself</td></tr>
+        <tr><td><strong>Group</strong></td><td>each matching event on <strong>one</strong> copy, at least once, with retries</td><td>real work: send the email, write the record, call the service</td></tr>
+        <tr><td><strong>Batch group</strong></td><td>a list of what is ready, one call at a time per copy, succeeding or failing as a whole</td><td>work that is cheaper in bulk: the flows plugin uses it</td></tr>
+    </tbody>
+</table>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>// Broadcast: '*', 'job:*' or an exact type
+eventBus.subscribe('job:failed', async (event) =&gt; alerts.send(`Job $&#123;event.data.jobId&#125; failed`));
+
+// Group: of all copies that subscribe with this name, one handles each event
+eventBus.subscribe('invoice:paid', async (event) =&gt; ledger.record(event.id, event.data), &#123;
+    group: 'billing.ledger',
+    maxAttempts: 5,
+&#125;);
+
+// Batch group: a list, 1 to 200 events (default 50)
+eventBus.subscribeBatch('order:*', async (events) =&gt; store.insertMany(events), &#123; group: 'billing.orders', maxBatch: 100 &#125;);</code></pre>
+</div>
+<p>A group name is <code ngNonBindable>&lt;plugin&gt;.&lt;purpose&gt;</code>. There is one handler per group in each process.</p>
+<h2 id="delivery">When does a group handler succeed?</h2>
+<p>A handler <strong>returns</strong> when its work is done and <strong>throws</strong> when it failed. If it throws, runs longer than 60 seconds or its copy dies, the event is tried again after <strong>5 seconds, 30 seconds, 3 minutes, 18 minutes and 18 minutes</strong> again. After <code ngNonBindable>maxAttempts</code> (default 5) it becomes a <strong>dead letter</strong> of the group. Because delivery is *at least once*, make a handler safe to run twice: use the event's <code ngNonBindable>id</code> as a key (<code ngNonBindable>ledger.record(event.id, ...)</code>). The flows plugin does this: its runs carry a dedup key, so a repeat starts nothing twice. The jobs plugin hands the job to the scheduler and then confirms, so after a crash in between a job can start twice. A group's <code ngNonBindable>parallel</code> option (1 to 100, default 10) is how many of its deliveries one copy runs at the same time on a database or RabbitMQ transport.</p>
+<h2 id="dead">Dead letters</h2>
+<p>A dead letter keeps the event, the group, the attempts and the last error. List them, then replay or discard:</p>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>events dead-letters --group billing.ledger
+events replay --group billing.ledger --all
+events discard --group billing.ledger --id &lt;event id&gt; --yes</code></pre>
+</div>
+<p>Replay puts the event back with no attempts. Discard deletes it. In the Console this is <strong>Events</strong>, <strong>Delivery</strong>. See <a routerLink="/docs/events/transports">transports</a> for what each transport keeps over a restart.</p>
+<h2 id="publish">Publishing</h2>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>await eventBus.publish('invoice:paid', &#123; invoiceId: 'inv-42' &#125;);
+
+// Name the user for a &#123; user: true &#125; audience, or continue a chain
+await eventBus.publish('invoice:paid', &#123; invoiceId: 'inv-42' &#125;, &#123; userId: 'ann' &#125;);</code></pre>
+</div>
+<p><code ngNonBindable>publish</code> does not reject. If the transport refuses the event, the service <code ngNonBindable>events</code> is reported failing, and the event still reaches this copy's broadcast subscribers. Events published before the server has finished starting are held (at most 10,000) and sent in order when it starts. Inside a handler, an event you publish continues the chain by itself. From a plugin you get a bus that stamps your plugin as <code ngNonBindable>source</code>. See <a routerLink="/docs/events/declaring" fragment="ownership">declaring events</a>.</p>
+<h2 id="cache">Reacting to cache changes</h2>
+<p><code ngNonBindable>cache.invalidateOn(pattern, tags)</code> is a broadcast subscriber that deletes cache tags when an event arrives. See <a routerLink="/docs/cache/api">the cache API</a>.</p>
+<p class="note">Python and .NET samples: to be added when the ports are done. The delivery rules, the retry delays and the group names are the same; the shared test file <code ngNonBindable>events-cache-vectors.json</code> checks them.</p>
