@@ -39,9 +39,35 @@
   </div>
 </header>
 
+<!-- ===== THREE PARTS ===== -->
+<section class="parts-section">
+  <div class="section-inner">
+    <h2 class="section-heading">{{ "home.parts.heading" | translate }}</h2>
+    <div class="parts-grid">
+      <div class="feature-card">
+        <h3 class="feature-title">{{ "home.parts.server.title" | translate }}</h3>
+        <p class="feature-desc">{{ "home.parts.server.desc" | translate }}</p>
+        <a routerLink="/docs/server-integration" class="part-link">{{ "home.parts.server.link" | translate }}</a>
+      </div>
+      <div class="feature-card">
+        <h3 class="feature-title">{{ "home.parts.console.title" | translate }}</h3>
+        <p class="feature-desc">{{ "home.parts.console.desc" | translate }}</p>
+        <a routerLink="/docs/console" class="part-link">{{ "home.parts.console.link" | translate }}</a>
+      </div>
+      <div class="feature-card">
+        <h3 class="feature-title">{{ "home.parts.cli.title" | translate }}</h3>
+        <p class="feature-desc">{{ "home.parts.cli.desc" | translate }}</p>
+        <a routerLink="/docs/getting-started" class="part-link">{{ "home.parts.cli.link" | translate }}</a>
+      </div>
+    </div>
+    <p class="parts-where">{{ "home.parts.where" | translate }}</p>
+  </div>
+</section>
+
 <!-- ===== FRAMEWORK CODE EXAMPLES ===== -->
 <section class="frameworks-section">
   <div class="section-inner">
+    <p class="section-kicker">{{ "home.cli.heading" | translate }}</p>
     <h2 class="section-heading">{{ "home.frameworks.heading" | translate }}</h2>
     <p class="section-subheading">
       {{ "home.frameworks.subheading" | translate }}
