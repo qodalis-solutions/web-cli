@@ -964,6 +964,107 @@
       "principal": null,
       "signInRequired": false,
       "delivered": true
+    },
+    {
+      "name": "narrowing: authenticated + publish userIds: a listed user",
+      "declaration": "authenticated",
+      "publish": {
+        "userIds": [
+          "u2",
+          "u3"
+        ]
+      },
+      "principal": {
+        "userId": "u3",
+        "permissions": []
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "narrowing: authenticated + publish userIds: an unlisted user",
+      "declaration": "authenticated",
+      "publish": {
+        "userIds": [
+          "u2",
+          "u3"
+        ]
+      },
+      "principal": {
+        "userId": "u1",
+        "permissions": [
+          "jobs:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "narrowing: authenticated + publish userIds and permission: a listed user",
+      "declaration": "authenticated",
+      "publish": {
+        "userIds": [
+          "u2"
+        ],
+        "permission": "jobs:read"
+      },
+      "principal": {
+        "userId": "u2",
+        "permissions": []
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "narrowing: authenticated + publish userIds and permission: a holder",
+      "declaration": "authenticated",
+      "publish": {
+        "userIds": [
+          "u2"
+        ],
+        "permission": "jobs:read"
+      },
+      "principal": {
+        "userId": "u1",
+        "permissions": [
+          "jobs:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "narrowing: authenticated + publish userIds and permission: neither",
+      "declaration": "authenticated",
+      "publish": {
+        "userIds": [
+          "u2"
+        ],
+        "permission": "jobs:read"
+      },
+      "principal": {
+        "userId": "z",
+        "permissions": []
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "narrowing: internal with userIds still reaches nobody",
+      "declaration": "internal",
+      "publish": {
+        "userIds": [
+          "u1"
+        ]
+      },
+      "principal": {
+        "userId": "u1",
+        "permissions": [
+          "jobs:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": false
     }
   ],
   "wireData": [
