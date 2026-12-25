@@ -1326,3 +1326,57 @@ not to do background work. The review showed that this is two steps of very diff
 
 Order of work: 28 on the reference server, then 29.1, then the Console for both, then the ports; 29.2 is its own
 project after that (the jobs storage and the occurrence claim are most of it).
+
+## 30. Rules from the review of 26 to 28 (2026-12-26)
+
+Two reviews of the reference implementation (`review4-api.md`, `review4-transports.md`; 22 findings, 2 high).
+What they change:
+
+**Delayed events**
+- **A delayed event is small and rationed.** Its data is at most 16 KB (400 `invalid_event`). One signed-in
+  person or token holds at most 500 scheduled events (429 `too_many_scheduled`); code that schedules (a plugin,
+  a flow step) is limited by the store's cap only. The memory store also has a budget of 16 MB of data. Every cap
+  is enforced by the insert itself (a conditional insert or a counted transaction), never by count-then-insert.
+- **A scheduled event is seen like a stored one.** `GET /events/scheduled` and `events scheduled` leave out, like
+  the history, every row whose audience the caller is not in, and `total` counts what is left. Cancelling needs
+  `events:operate` and that the caller could see it.
+- **The audience is the catalog's at release.** A released event's audience is rebuilt from the releasing copy's
+  current declaration of the type (21.1); what was stored at scheduling is used only for a type that is not
+  declared.
+- **Release is prompt and once.** A sweep keeps claiming pages until one comes back short. A row is deleted
+  immediately after the transport accepted the event, before any local handler runs; a claim covers at most 20
+  rows; a row whose claim is close to expiring is left to the next sweep. The outbox treats "this id is already
+  scheduled" as done. Due time is judged by the store's clock when the store is a database (its current time),
+  so copies with different clocks agree.
+- `notBefore` must be a real calendar time in the ISO form with an offset or `Z` (`2026-02-30…` is 400).
+- New envelope field `requestedAt` (ISO; on RabbitMQ the header `qclirequestedat`): set only on released events.
+- The bus has `publishChecked(...)`, which rejects where `publish` stays silent (a refused delay, a limit); the
+  route, the command and the `publish_event` step use it.
+
+**Groups**
+- **A group's declaration travels with the group.** `system`, `purge` and `pauseEffect` are stored by the
+  transport (database: columns of the groups table) and, where the transport cannot store them or has not yet,
+  taken from the shared list of official groups. A group nobody on this copy declared and that is not in that
+  list is treated as `system` (acting on it needs `confirm`), because the copy cannot know what it protects.
+  Every way a plugin subscribes its group carries the declaration (the non-batch fallback of `flows.waits` too).
+- **A paused group stays paused.** A transport reads a group's state before its first delivery after start or
+  after the group is added, and a wake never delivers for a group whose state has not been read. On RabbitMQ the
+  paused set is one stored entry per group (no lost update between copies), an announcement is applied from its
+  own data (`{ group, state }`) whether or not a store exists, and the periodic re-read reconciles.
+- "Replay all" and "Discard all" answer `more: true` only when this call changed something and more is left.
+- The rate limiter uses a monotonic clock. A paused or rate-limited event never becomes a dead letter and never
+  counts an attempt for waiting; the memory transport's bound on waiting events drops nothing of a paused group
+  silently: when the bound is reached, publishes to that group fail and the group is reported.
+- The answer to a missing confirmation is 409 `confirm_required`.
+- On a server without sign-in, `events:operate` is one of the permissions an anonymous caller does not have.
+
+**What answers and commands reveal**
+- An event type may not contain control characters (400 `invalid_event`); every free-text cell the events
+  commands print goes through the same cleaning as titles.
+- A stats or history route asked about a flow or job the caller may not read answers exactly as for one that does
+  not exist (404 `unknown_subscriber`).
+- Every operate action is audited when it succeeds, when it is refused and when it fails, and so is a publish
+  made with the command.
+- A publisher cannot push real types out of the numbers: types that are not declared share the counters' space
+  for at most 200 distinct names, the rest are counted together as `(other undeclared)`, and a declared type is
+  never evicted in favour of an undeclared one.
