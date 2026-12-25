@@ -23,6 +23,7 @@ Commands are registered through modules: a web plugin exports an `ICliModule` wh
 - [Engine API](https://cli.qodalis.com/docs/engine-api): `CliEngine` for plain TypeScript
 - [Server integration](https://cli.qodalis.com/docs/server-integration): Node.js, .NET and Python servers
 - [Reports](https://cli.qodalis.com/docs/reports): Reports plugin: definitions, data providers, exports, schedules, terminal and MCP
+- [Flows](https://cli.qodalis.com/docs/flows): Flows plugin: triggers, steps in YAML, people and tasks, custom actions, parameters, jobs defined at runtime, your own steps, API and permissions
 - [Android app](https://cli.qodalis.com/docs/android-app): The terminal on Google Play (`com.qodalis.cli`) and as a PWA
 - [Connect your own server from the app](https://cli.qodalis.com/docs/android-app/connect-your-server): https address, allowed origins, `server add`, troubleshooting
 - [Migration to 2.0](https://cli.qodalis.com/docs/migration): Removed and renamed APIs
