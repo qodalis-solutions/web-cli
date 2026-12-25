@@ -710,3 +710,85 @@ a step first; Python and .NET port it when Node's step and its vectors are accep
 5. `cache-redis` with the two-level mode (section 11.1); .NET also the `IDistributedCache` store.
 6. Console: the Events page tabs (section 10) and the Cache page (section 14), against the Node demo.
 7. Docs, AI guide, demos, CI services (sections 17, 18).
+
+## 20. Rules added by the review of the cache (2026-12-25)
+
+An independent review of the first implementation (report `review2-cache.md`, 21 findings) is the reason for each
+rule. Where a rule changes an earlier section, this section wins. Binds the three servers.
+
+### 20.1 Who a caller is never comes from a shared store
+
+- **`cache.local`** is a second cache every server has: always this process's memory, whatever store is mounted
+  (limits: 5,000 entries, 16 MB; its own counters, namespace names shown with the suffix ` (local)` in stats). Its
+  entries are never listed or read through the API, the command or MCP (stats only), and it is cleared by
+  `POST /clear { all: true }` or by namespace.
+- **The principal cache uses `cache.local`.** A Redis that several deployments share, or that someone can write to,
+  must never be able to sign a caller in or decide a permission. Other copies learn of changes through the events.
+- The cached principal holds only what a request needs: user id and name, group ids, effective permissions, the
+  session's or token's id, kind and expiry, and the must-change-password flag. No token hash, email, address, user
+  agent or profile data. Its tags are the user and the session or token (a group change drops every principal).
+- `principalCacheSeconds` is 0 to 60 (default 10). The README says what it means with several copies: with the
+  memory event transport another copy honours a kicked session, a deleted token or a removed permission for up to
+  that long; with a shared transport, until the event arrives.
+- **A value read before an invalidation is not stored after it.** Each cache keeps a counter per namespace that every
+  delete, tag delete, prefix delete and clear raises; `getOrCreate` (and the two-level store's memory fill) notes it
+  when the read starts and does not store the result if it changed. So a request that was resolving while a session
+  was kicked cannot put the old principal back.
+- **Deployment id.** Option `deploymentId` / `QCLI_DEPLOYMENT_ID` (letters, digits, `-`, `_`; at most 32). When set it
+  is part of `cache-redis`'s default key prefix (`qcli:cache:<id>:`) and of `events-rabbitmq`'s default exchange
+  (`qcli.events.<id>`). The READMEs say: every deployment that shares a Redis or a broker with another needs its own,
+  and whoever can write to the Redis can change what the server answers from it.
+
+### 20.2 The response cache
+
+- **The key** is `http:GET:<host>:<path>?<query>|<vary values>[|<scope>]`: `host` is the request's host, lower case
+  (after `trustProxy`); each query name and value and each vary value is percent-encoded before joining (so `&`, `=`,
+  `|` and `?` inside a value cannot collide with the separators), parameters sorted by encoded name then value.
+- **Bounded.** The option `query` lists the parameters a route knows: a request with another parameter passes through
+  uncached. Without `query`, a path holds at most `maxVariants` entries (default 200 per path, counted per process);
+  beyond that answers are not stored. On the memory store no namespace holds more than half of `maxEntries` or
+  `maxBytes`: it evicts its own least recently used entries first.
+- Entries are not all tagged `http`; a namespace is cleared by prefix.
+- **A hit is the answer the handler gave:** all response headers are stored and sent again except `Set-Cookie`
+  (never stored), `Date`, `Connection`, `Keep-Alive`, `Transfer-Encoding` and `Content-Length` (recomputed); the
+  handler's own `ETag` is kept, one is computed only when it set none. A HEAD request never creates an entry.
+- **Streaming.** The middleware buffers at most `maxEntryBytes`; a larger answer is passed through as it comes, with
+  back-pressure, and is not stored.
+- **Public API routes:** the cache runs after every guard of the route, never between two; a request without a token
+  id is not cached.
+
+### 20.3 The core cache
+
+- More than 16 tags, or an invalid key or tag, makes `set` throw (nothing is cut silently).
+- `getOrCreate`: a factory that has not settled after `factoryTimeout` (option, default 30 seconds) fails its callers
+  with a timeout error and frees the key. Every caller of one flight gets its own copy of the value (the JSON rule
+  holds for concurrent callers too).
+- A failed stale-while-revalidate refresh is not tried again for 30 seconds (or the rest of the window, if shorter).
+- `refresh=1` on the Plugin store lists and the data explorer schema is honoured at most once every 10 seconds per
+  entry; in between the cached answer is served.
+- The data explorer schema's key includes a hash of the source's options, so hiding a table changes the key.
+- A Console module file is `immutable` only when `v` equals the file's current hash; otherwise `no-cache`.
+
+### 20.4 The Redis store and the two-level mode
+
+- **Tags are sorted sets** scored by their members' expiry. Each write removes the members whose score passed
+  (`ZREMRANGEBYSCORE`); `deleteByTag` removes members in batches of 500 and never runs one script over a whole set.
+- Keys that start with `~` are refused by every operation. Redis Cluster is not supported (the scripts touch keys
+  beyond their arguments); the README says so.
+- **Order of an invalidation in two-level mode:** this copy's memory first, then Redis, then the announcement. When
+  the Redis delete fails, the keys, tags or prefixes are kept as pending: reads of them miss, the delete is retried
+  with backoff until it succeeds, and the announcement goes out all the same.
+- **What is announced.** `cache:invalidated` is published for deletes and for a write that replaced an existing entry
+  (`SET ... GET` tells), never for a new key. A delete made by `invalidateOn` (every copy received the same event) is
+  not announced. The event is `internal`, `triggers: false`, and not kept in the history ring:
+  `CliEventDeclaration` gains `history?: boolean` (default true), false for `cache:invalidated`.
+
+### 20.5 Tests each server adds
+
+Two servers on one Redis with different deployment ids do not see each other's entries; a principal is never written
+to the shared store; a request resolving during a kick does not restore the principal (a controlled race); the cached
+principal's fields; a query value containing `&`, `=`, `|`; a `Host` that differs gives a different entry; the
+variant bound and the `query` list; a flood of keys in one namespace does not evict another namespace's entries; a
+hit carries the handler's headers; a large streamed answer; stacked guards on a public API route; the factory
+timeout; tag set pruning and batched tag deletes (10,000 members); a failed Redis delete (reads miss, retried,
+announced); no announcement for new keys; `cache:invalidated` absent from history and sockets.
