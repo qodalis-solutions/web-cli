@@ -16,6 +16,9 @@ nothing survives a restart. Each plugin that caches rolls its own cache, per pro
 
 After this work:
 
+- **Events are redesigned for security** (section 3A): every type declares who may see it and nothing else leaves
+  the server; sockets get a new protocol with server-side subscriptions, live permission checks and limits; the
+  Console's Events page is rebuilt on it.
 - The bus keeps its API and gains a **transport** underneath. The default transport is in memory and behaves as
   today. A database transport and a RabbitMQ transport are plugins: with one of them an event reaches every server
   copy, a subscriber that must act once acts once, and a failed delivery is retried and then kept as a dead letter
@@ -44,6 +47,126 @@ All packages carry the servers' shared version. The Console changes are in the c
 Each server process has an `instanceId`: the option `instanceId`, else `QCLI_INSTANCE_ID`, else a random UUID made
 at start. It is in `CliServerResult` / the DI service `CliServerInstance`, in `GET /api/v1/qcli/status` as
 `instanceId`, and given to transports and the cache. It never goes into an event's envelope.
+
+## 3A. Events redesigned: who may see what
+
+An independent security review of today's events (report `review-events.md`, 16 findings) is the reason for this
+section. Events were built for one trusted administrator: an event without an audience went to every socket, a socket
+kept the permissions it had when it opened, the browser received everything and filtered for display, any site could
+read an unprotected server's stream, and on two servers anyone allowed to publish could forge another plugin's
+events. The redesign's rule is **deny by default, decided once, in the bus, the same on the three servers**.
+
+### 3A.1 Declarations decide
+
+`CliEventDeclaration` becomes `{ type, description, group, audience, schema?, sample?, local?, publishable?,
+triggers? }`.
+
+- **`audience`** (required) is who may receive the event outside the server's own code:
+
+  | Value | Receivers |
+  |---|---|
+  | `"internal"` | nobody: in-process subscribers and groups only |
+  | `"authenticated"` | every signed-in user |
+  | `{ "permission": "<p>" }` | holders of the permission |
+  | `{ "user": true }` | the user the publisher names (`audience.userId` of the publish call); without one, nobody |
+  | `{ "permission": "<p>", "user": true }` | that user, or a holder of the permission |
+
+  The declaration decides. The `audience` argument of `publish` only names the user (`userId`); a `permission` in it
+  is ignored (and logged once per type when it differs from the declaration).
+- **An undeclared type is internal.** It reaches in-process subscribers and groups and never a socket, the history
+  API of someone without `events:admin`, or another system. Publishing one logs nothing; it is the normal case for
+  events a flow invents.
+- **`schema`** (JSON Schema of `data`, required unless internal): only the top-level properties it names leave the
+  server (sockets, history for people without `events:admin`). Other fields are dropped there, silently in
+  production and with a warning per type in development. Data on the wire is at most 16 KB as JSON; a larger one is
+  sent as `{ "truncated": true }`.
+- **Ownership.** A declared type belongs to the source that declared it. A publish of it from another plugin's bus
+  view, from `events publish`, from the HTTP route or from a `publish_event` step is refused (logged as an error,
+  delivered to nobody; the command and route answer `reserved_event_type`) unless the declaration says
+  `publishable: true`. The bus sets `source`: a plugin's view always stamps its own id (`options.source` is ignored
+  there); only the host's own bus reference may name a source. This replaces the per-command checks of the flows
+  contract's section 22.1, which stay as the early, readable refusal.
+- **`triggers`** (default true): whether the type may start or resume automation. `false` for `log:*`, `audit:*`,
+  `command:*`, `cache:invalidated` and every `local` type: flows event triggers, `wait_for_event` and `on_event`
+  jobs never receive them (a trigger that names one literally is the validation issue `event_not_triggerable`).
+- **What automation may read.** A flow or job triggered by an event stores its data, readable by `flows:read` or
+  `jobs:read`. So: a type whose audience has a permission triggers a flow or job only when that permission is in the
+  flow's or job's `permissions`; a type that is `internal` and declared only when they hold `events:admin`; a type
+  whose audience is only `{ user: true }` never. A literal type that fails this is the validation issue
+  `event_permission` naming what is missing; with a pattern, such events are skipped. Undeclared types and
+  `authenticated` ones are free.
+- **Chains.** While a handler runs, the bus keeps the event it is handling in the async context (Node
+  `AsyncLocalStorage`, Python `contextvars`, .NET `AsyncLocal`); an event published from there without its own
+  `causationId` gets that event's id as `causationId`, its `correlationId`, and `hops + 1`. The bus drops an event
+  with `hops` over 16 and logs it once per type per minute.
+- **Every existing publish is reviewed** against a declaration: each type gets its audience and schema in the
+  catalog (the audiences of the README tables; `reports:source-error` and export events without a user become
+  permission-scoped as on .NET; `session-kicked` and `notification:changed` are `{ user: true }`). The catalog test
+  of each server fails for a type published in its code and not declared.
+
+### 3A.2 Custom event types
+
+So a flow's own events can reach the Console, an administrator declares types at runtime: stored declarations
+(config store section `events.types`), type `^app:[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$`, `description`, `audience`
+(`internal`, `authenticated` or a permission), `schema` (written in the Console as a list of fields: name, type,
+description), `sample?`; always `publishable`, source `custom`, group "Custom". At most 200. API in section 9.
+
+### 3A.3 The raw paths end
+
+`broadcastMessage` (Node), `broadcast_message` and the `broadcast_fn` plugin parameter (Python),
+`BroadcastMessageAsync` and the private bus of the legacy `CliJobScheduler` constructor (.NET) and
+`cliEventBusFromBroadcast` publish through the bus (`type` from the message, the rest as data) and so follow the
+catalog. `NAMESPACE_PERMISSIONS` and the per-namespace defaults are removed. All are marked deprecated.
+
+### 3A.4 Sockets
+
+Rules for every server socket (events v1 and v2, shell, logs, plugin sockets):
+
+- **Origin.** An upgrade that carries an `Origin` header is refused (HTTP 403) unless the origin is the server's own
+  or listed in `allowedOrigins`. This holds on a server without sign-in too (it was only checked when
+  `allowedOrigins` was set). A client without the header (not a browser) is not affected.
+- **Sign-in.** When the server has an auth provider, an events upgrade needs a ticket, whether or not the provider
+  protects the HTTP routes. Without any auth provider (a development server) the connection is the local
+  administrator.
+- **Live permissions.** What a socket may receive is checked against the principal's permissions now, not at
+  connect: the auth provider tells the socket manager when a principal changed (`principalChanged(userId)`: user,
+  group, token and session changes of the users plugin), and each socket's principal is resolved again then and at
+  least every 30 seconds. A socket whose session ended is closed (as today).
+- **Limits** (options `sockets: { perUser, total, queueEvents, queueBytes }`): at most 20 events sockets per user
+  and 1,000 per server (HTTP 429 at the upgrade); inbound frames at most 8 KB and 20 a 10 seconds (close 4408);
+  per socket at most 1,000 queued events or 4 MB: beyond that events for it are dropped and counted, it is told
+  (v2) when it drains, and a socket that does not drain for 30 seconds is closed (4409). Sends never block the
+  publisher or other sockets, and one socket's events keep their order.
+- Personalizers (`notification:changed`) and log redaction are the same on the three servers (.NET gains Node's
+  redaction list for `log:entry` and the logs socket).
+
+**Protocol v2**, `/ws/v2/qcli/events` (text frames of JSON):
+
+| Direction | Frame |
+|---|---|
+| server | `{ "op": "hello", "v": 2, "instanceId": "…", "limits": { "subscriptions": 32, "patterns": 16 } }` on open |
+| client | `{ "op": "subscribe", "id": "<1 to 64 chars>", "patterns": ["job:*", "flow:run-failed"] }` |
+| server | `{ "op": "subscribed", "id": "…", "patterns": [...] }` (the patterns kept; a malformed one is an `error`) |
+| client | `{ "op": "unsubscribe", "id": "…" }` → `{ "op": "unsubscribed", "id": "…" }` |
+| server | `{ "op": "event", "subs": ["<ids that match>"], "event": { "id", "type", "time", "source", "correlationId"?, "causationId"?, "data" } }` |
+| server | `{ "op": "lagged", "dropped": <n> }` after drops, when the queue drained |
+| both | `{ "op": "ping" }` → `{ "op": "pong" }` |
+| server | `{ "op": "error", "code": "bad_frame" \| "too_many_subscriptions" \| "bad_pattern", "message": "…", "id"? }` |
+
+A socket receives nothing until it subscribes; the server filters by subscription and by audience. Subscribing to a
+pattern never fails for lack of permission: events the person may not see simply do not arrive.
+
+**v1** (`/ws/v1/qcli/events`, `/ws/qcli/events`) stays for the web CLI's packages: the flat message
+`{ ...data, type, timestamp }`, an implicit subscription to `*`, the same audience, schema, origin and limit rules.
+Deprecated; not removed before servers 1.0. The Console moves to v2.
+
+### 3A.5 Signed events between copies
+
+The RabbitMQ transport signs each message: setting `secret` (default `QCLI_EVENTS_SECRET`, at least 32 characters,
+required: without it the plugin reports `needs_configuration`), header `x-qcli-signature` = hex HMAC-SHA256 of the
+body. A message without a valid signature is never delivered: it goes to the group's dead queue with the error
+`bad signature` (a broadcast one is dropped and counted). The database transport trusts its database, as every
+store does.
 
 ## 4. The bus over a transport
 
@@ -244,37 +367,64 @@ say so. This closes engine finding 12 of the review.
 
 ## 9. Events API, commands, permissions
 
-New core permission `events:admin` (group "Events"): dead letters, replay, discard.
+Core permissions (group "Events"): `events:read` (the Events page, the catalog, history, transport),
+`events:publish`, `events:admin` (dead letters, replay, discard, connections, custom types, internal events in
+history).
 
 | Route (`/api/v1/qcli/events`) | Permission | Answer |
 |---|---|---|
+| `GET /catalog?page&size&q&source` | `events:read` | `{ items: [{ type, description, group, source, audience, schema?, sample?, local?, publishable?, triggers?, custom? }], total }` sorted by type; a type whose audience the caller is not in is listed without `schema` and `sample` |
+| `POST /publish` | `events:publish` | body `{ type, data? }`: a publishable or undeclared type (else 403 `reserved_event_type`); `data` must match a declared schema (400 `invalid_data` with the issues); source `manual`; audited `events.publish` |
+| `GET /types`, `POST /types`, `PUT /types/{type}`, `DELETE /types/{type}` | `events:read` to list, `events:admin` to change | custom types (section 3A.2); 400 `invalid_type` with issues, 409 `type_taken` (declared by a plugin or existing); audited |
 | `GET /transport` | `events:read` | `{ name, durable, instanceId, instances?, groups: CliEventGroupStats[] }`, groups sorted by name |
-| `GET /history?page&size&type&q` | `events:read` | `{ items: [{ id, type, timestamp, source, correlationId?, causationId?, hops, data }], total }`, newest first; `type` is a bus pattern, `q` matches type and source; an event whose catalog entry has a `permission` is listed only to holders of it |
+| `GET /history?page&size&type&q&correlationId` | `events:read` | `{ items: [{ id, type, timestamp, source, correlationId?, causationId?, hops, data }], total }`, newest first; `type` is a bus pattern, `q` matches type and source. Each event is shown by its audience and with its schema's fields only; `events:admin` sees every event with all of its data |
+| `GET /connections?page&size` | `events:admin` | `{ items: [{ id, connectedAt, protocol: 1 \| 2, userId?, userName?, address, subscriptions, sent, dropped }], total }`; `address` honours `trustProxy`. `GET /api/v1/qcli/ws/clients` answers the same under the same permission (deprecated) |
 | `GET /dead-letters?group&page&size` | `events:admin` | `{ items: CliEventDeadLetter[], total }`; `group` required (400 `group_required`), unknown group 404 `unknown_group` |
 | `POST /dead-letters/replay` | `events:admin` | body `{ group, ids? }` → `{ replayed }` |
 | `POST /dead-letters/discard` | `events:admin` | body `{ group, ids? }` → `{ discarded }` |
 
 `size` is 1 to 100, default 20. Replay and discard are audited (`events.replay`, `events.discard`, details: group
-and count). Commands of the core `events` processor: `events list [--type] [--q] [--page] [--size]`,
-`events tail [pattern]` (a stream command: a broadcast subscription until the caller stops it, audience applied to
-the caller), `events transport`, `events dead-letters --group <g> [--page] [--size]`,
+and count). Commands of the core `events` processor: `events catalog`, `events publish <type> [--data <json>]`,
+`events list [--type] [--q] [--correlation <id>] [--page] [--size]`, `events tail [pattern...]` (a stream command:
+subscriptions with the caller's audience until stopped), `events transport`, `events connections`,
+`events types [add|update|remove]`, `events dead-letters --group <g> [--page] [--size]`,
 `events replay --group <g> [--id <id>...] [--all]`, `events discard --group <g> [--id <id>...] [--all] [--yes]`
-(one of `--id` and `--all` is required). They are MCP tools through the commands provider, as every command.
+(one of `--id` and `--all` is required). They are MCP tools through the commands provider, as every command. Text
+of an event printed to a terminal has its control characters removed.
 
-## 10. Console: Events page
+## 10. Console: Events page, redesigned
 
-The page gains tabs (the tab is in the URL, as are pagers):
+The page needs `events:read` (it needed nothing). The Console's socket context speaks protocol v2: pages and
+extensions call `subscribe(patterns, handler)`, the context keeps one socket, merges subscriptions, re-subscribes
+after a reconnect, and surfaces `lagged`. Nothing subscribes to `*` except the Live tab when the person asks for it.
 
-- **Live:** today's stream, unchanged.
-- **Catalog:** the event catalog, paged, searchable; a row opens the description, source, permission, schema and
-  sample; "local" is shown as a badge.
-- **Transport** (`events:read`): the transport's name, whether it is durable, this copy's instance id, the number of
-  copies when known, and the groups table (group, pattern, plugin, pending, in flight, dead letters, last delivery).
-  A group row with dead letters opens them (`events:admin`): paged list with event type, time, attempts, error and
-  the event's data; actions Replay and Discard for the selection and for all of the group, each behind a
-  confirmation. On a transport that is not durable a note says that groups and dead letters are lost at restart.
+Tabs (the tab, filters and pagers are in the URL):
 
-Every text in the 11 languages; lists paged; error boundaries as on every page.
+- **Live.** The person chooses what to watch: patterns typed as chips, or types picked from the catalog grouped by
+  plugin (nothing is watched until they choose; the last choice is remembered in the browser). The server filters.
+  A row shows time, type, source and a one-line summary; opening it shows the envelope and the data, "Copy as
+  JSON", and "Related" (the events with the same correlation id, from history, drawn as the chain by causation;
+  when the correlation is a flow run or a job run, a link to it). Pause, clear, a counter of events dropped because
+  the browser was slow.
+- **History.** The server's recent events (the last 1,000 of this copy) with filters for type pattern, text and
+  correlation id, paged; the same detail view.
+- **Catalog.** Every type, grouped by plugin, searchable: description, who may see it in words ("Signed-in users",
+  "People with jobs:read", "Only the user concerned", "Server only"), badges (local, publishable, does not trigger
+  automation, custom), its schema as a field list, the sample, and **who reacts to it** (the delivery groups whose
+  pattern matches, with their plugin). For a publishable type and `events:publish`: "Publish a test event", a form
+  built from the schema (the kit's schema form), with the result shown in Live. With `events:admin`: "New event
+  type", edit and delete for custom types, a form with the field list editor and an audience choice.
+- **Delivery** (`events:read`): the transport (name, durable or not, this copy's id, copies when known) and the
+  groups table (group, pattern, plugin, pending, in flight, dead letters, last delivery). A group with dead letters
+  opens them (`events:admin`): paged, with type, time, attempts, error and data; Replay and Discard for the
+  selection and for all of the group, each behind a confirmation. On a transport that is not durable a note says
+  groups and dead letters are lost at restart.
+- **Connections** (`events:admin`): who is connected: user, since when, address, protocol, subscriptions, sent,
+  dropped; paged.
+
+A server that does not know protocol v2 (an older server) gets the old page. Every text in the 11 languages; lists
+paged; error boundaries as on every page. Console extensions receive events through the host's `subscribe`, with
+the signed-in person's audience.
 
 ## 11. Cache: the API
 
@@ -464,12 +614,19 @@ Each server's README gets these in its environment variable table (Python's READ
 
 `2026-12-25-events-cache-vectors.json`, sections: `routingKeys` (type → key, pattern → binding key),
 `retryDelays` (attempt → seconds), `cloudEvents` (envelope ↔ document, both directions, and refused documents),
-`groupNames` (valid and not), `cacheKeys` (valid and not, namespace of a key), `etag` (body → ETag),
+`groupNames` (valid and not), `audiences` (declaration, publish audience, principal → delivered or not), `wireData` (schema and data → data on the wire), `socketFrames` (client frames → server frames and errors), `customTypes` (valid and not), `cacheKeys` (valid and not, namespace of a key), `etag` (body → ETag),
 `notModified` (request headers and validators → boolean), `responseCacheKeys` (method, path, query, headers, vary →
 key), `responseCacheable` (request and response → stored or not, with the reason). Each server runs all of them.
 
 ## 17. Tests each server must have
 
+- Visibility (section 3A), on each server: an undeclared type reaches no socket; each audience kind reaches exactly
+  its receivers; undeclared data fields are not on the wire; a plugin's view cannot publish another's type or name
+  another source; chains inherit causation and stop at 16 hops; a non-triggering type starts no flow or job; a flow
+  without the event's permission is not triggered; the raw paths follow the catalog; a socket stops receiving a type
+  the moment its user loses the permission; cross-site upgrades are refused with and without sign-in; connection,
+  frame and queue limits; protocol v2 frame by frame (shared vectors `socketFrames`); v1 still serves the flat
+  message; a RabbitMQ message with a bad signature is not delivered; custom types (create, validate, publish, delete).
 - Bus: broadcast and group semantics on the memory transport; held events before start; `local`; a second
   subscription of one group throws; retries with the fixed delays (fake clock); dead letter after `maxAttempts`;
   replay and discard; history filters and the catalog permission; `events:admin` on the routes.
@@ -512,10 +669,12 @@ variables, beside PostgreSQL.
 Each step is committed on `feature/flows` of its repository with its tests green before the next starts. Node does
 a step first; Python and .NET port it when Node's step and its vectors are accepted.
 
-1. Core events: instance id; transport contract; memory transport; the bus over it (sections 3, 4); history; API,
-   commands, permission (section 9); existing subscribers moved (section 8) including the flows event waits table.
+1. Core events: declarations, audiences, ownership, chains and the review of every publish (section 3A.1 to
+   3A.3); sockets: origin, live permissions, limits, protocol v2 with v1 kept (3A.4); instance id; transport
+   contract; memory transport; the bus over it (sections 3, 4); history; API, commands, permissions (section 9);
+   custom types; existing subscribers moved (section 8) including the flows event waits table.
 2. `events-database` / `events-efcore` (section 5) and the outbox (section 7).
-3. `events-rabbitmq` (section 6).
+3. `events-rabbitmq` (section 6) with signed messages (3A.5).
 4. Core cache: contracts, memory store, API, commands, permissions (sections 11, 14); HTTP helpers and the response
    cache (section 12); first adopters (section 13).
 5. `cache-redis` with the two-level mode (section 11.1); .NET also the `IDistributedCache` store.
