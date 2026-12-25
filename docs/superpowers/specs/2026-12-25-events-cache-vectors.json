@@ -1,5 +1,5 @@
 {
-  "description": "Shared vectors of the events transport and the event model (2026-12-25 events-transport-and-cache design, section 16). Every server runs all of them. routingKeys: type -> routing key, pattern -> binding key. retryDelays: attempt (the number of failed deliveries so far) -> seconds before the next delivery. cloudEvents: toDocument (event -> CloudEvents 1.0 structured document), toEvent (document -> event) and refused (documents that are not accepted: error `not a CloudEvents message`); `local` is never sent; absent optional fields are absent. groupNames: valid and not. audiences: the declaration is the outer limit and the publish audience (`userId`, `permission`) can only narrow it (the person must be admitted by both; a narrowing with both fields admits either); the declaration (absent = undeclared), the audience the publisher passed (`userId` only), the principal (null = anonymous; `permissions` may use `*` wildcards) and whether the server requires sign-in (a server with an auth provider) -> delivered. wireData: a schema and the data -> the data on the wire (only top-level properties the schema names; over 16 KB -> {truncated:true}); a value {\"$repeat\":[text,n]} stands for the text repeated n times. socketFrames: protocol v2 steps for one socket: `send` (an object, or a string sent as it is) -> `replies` (server frames, in order); `match` (an event type) -> `subs` (the ids of the subscriptions it matches, in subscription order). customTypes: an input -> valid, or the names of the fields with a problem (as a sorted list).",
+  "description": "Shared vectors of the events transport and the event model (2026-12-25 events-transport-and-cache design, section 16). Every server runs all of them. routingKeys: type -> routing key, pattern -> binding key. retryDelays: attempt (the number of failed deliveries so far) -> seconds before the next delivery. cloudEvents: toDocument (event -> CloudEvents 1.0 structured document), toEvent (document -> event) and refused (documents that are not accepted: error `not a CloudEvents message`); `local` is never sent; absent optional fields are absent. groupNames: valid and not. audiences: the declaration is the outer limit and the publish audience (`userId`, `permission`) can only narrow it (the person must be admitted by both; a narrowing with both fields admits either); the declaration (absent = undeclared), the audience the publisher passed (`userId` only), the principal (null = anonymous; `permissions` may use `*` wildcards) and whether the server requires sign-in (a server with an auth provider) -> delivered. wireData: a schema and the data -> the data on the wire (only top-level properties the schema names; over 16 KB -> {truncated:true}); a value {\"$repeat\":[text,n]} stands for the text repeated n times. socketFrames: protocol v2 steps for one socket: `send` (an object, or a string sent as it is) -> `replies` (server frames, in order); `match` (an event type) -> `subs` (the ids of the subscriptions it matches, in subscription order). customTypes: an input -> valid, or the names of the fields with a problem (as a sorted list). cacheKeys: valid keys with their namespace (the text before the first `:`, `default` without one or when the colon is the first character), and invalid keys (empty, over 512 characters, control characters). etag: a UTF-8 body -> the strong ETag `\"` + base64url (no padding) of the first 16 bytes of its SHA-256 + `\"`. notModified: request headers (lower case names) and validators (etag, lastModified as an HTTP date, ISO text or epoch milliseconds) -> whether a conditional GET is answered 304 (If-None-Match wins over If-Modified-Since; weak comparison; a list; `*`; dates compared in whole seconds). responseCacheKeys: path, query text, request headers, vary header names (absent: accept-language; accept-encoding is never part of the key) -> `http:GET:<path>?<query pairs sorted by name then value, joined with &>|<vary header values lower-cased, joined with |>`; the query is decoded. responseCacheable: requests (method, headers, principal = a resolved caller, afterGuard = the route is behind a guard that already authenticated, so Authorization and X-Api-Key and a caller are allowed but a Cookie still is not) -> uncacheable; responses (status, headers, bytes, maxEntryBytes default 1048576) -> reason it is not stored (status, set-cookie, cache-control, size; checked in that order) or null when it is stored.",
   "routingKeys": {
     "types": [
       {
@@ -2487,5 +2487,557 @@
         "type"
       ]
     }
-  ]
+  ],
+  "cacheKeys": {
+    "valid": [
+      {
+        "key": "a",
+        "namespace": "default"
+      },
+      {
+        "key": "users:principal:abc",
+        "namespace": "users"
+      },
+      {
+        "key": "http:GET:/api/v1/qcli/content/articles?page=1|en",
+        "namespace": "http"
+      },
+      {
+        "key": ":leading-colon",
+        "namespace": "default"
+      },
+      {
+        "key": "weather:place:new%20york",
+        "namespace": "weather"
+      },
+      {
+        "key": "data-explorer:schema:main",
+        "namespace": "data-explorer"
+      },
+      {
+        "key": "with space and ünïcode",
+        "namespace": "default"
+      },
+      {
+        "key": {
+          "$repeat": [
+            "k",
+            512
+          ]
+        },
+        "namespace": "default"
+      }
+    ],
+    "invalid": [
+      "",
+      {
+        "$repeat": [
+          "k",
+          513
+        ]
+      },
+      "tab\there",
+      "line\nbreak",
+      "nul\u0000byte",
+      "delchar"
+    ]
+  },
+  "etag": [
+    {
+      "body": "",
+      "etag": "\"47DEQpj8HBSa-_TImW-5JA\""
+    },
+    {
+      "body": "hello",
+      "etag": "\"LPJNul-wow4m6Dsqxbning\""
+    },
+    {
+      "body": "{\"a\":1}",
+      "etag": "\"AVq9f1zFei3ZS3WQ8ErYCA\""
+    },
+    {
+      "body": "ünï",
+      "etag": "\"6XWlKZTYj8fHvxbFR3ecbQ\""
+    },
+    {
+      "body": {
+        "$repeat": [
+          "x",
+          100
+        ]
+      },
+      "etag": "\"Cey268i878cz9vLsRPeRqw\""
+    }
+  ],
+  "notModified": [
+    {
+      "headers": {
+        "if-none-match": "\"abc\""
+      },
+      "validators": {
+        "etag": "\"abc\""
+      },
+      "result": true
+    },
+    {
+      "headers": {
+        "if-none-match": "\"abc\""
+      },
+      "validators": {
+        "etag": "\"abd\""
+      },
+      "result": false
+    },
+    {
+      "headers": {
+        "if-none-match": "W/\"abc\""
+      },
+      "validators": {
+        "etag": "\"abc\""
+      },
+      "result": true
+    },
+    {
+      "headers": {
+        "if-none-match": "\"abc\""
+      },
+      "validators": {
+        "etag": "W/\"abc\""
+      },
+      "result": true
+    },
+    {
+      "headers": {
+        "if-none-match": "\"x\", \"abc\" , \"y\""
+      },
+      "validators": {
+        "etag": "\"abc\""
+      },
+      "result": true
+    },
+    {
+      "headers": {
+        "if-none-match": "\"x\",\"y\""
+      },
+      "validators": {
+        "etag": "\"abc\""
+      },
+      "result": false
+    },
+    {
+      "headers": {
+        "if-none-match": "*"
+      },
+      "validators": {
+        "etag": "\"abc\""
+      },
+      "result": true
+    },
+    {
+      "headers": {
+        "if-none-match": "*"
+      },
+      "validators": {},
+      "result": true
+    },
+    {
+      "headers": {
+        "if-none-match": "\"abc\""
+      },
+      "validators": {},
+      "result": false
+    },
+    {
+      "headers": {},
+      "validators": {
+        "etag": "\"abc\""
+      },
+      "result": false
+    },
+    {
+      "headers": {
+        "if-none-match": "\"nope\"",
+        "if-modified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+      },
+      "validators": {
+        "etag": "\"abc\"",
+        "lastModified": "Wed, 21 Oct 2015 07:28:00 GMT"
+      },
+      "result": false
+    },
+    {
+      "headers": {
+        "if-modified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+      },
+      "validators": {
+        "lastModified": "Wed, 21 Oct 2015 07:28:00 GMT"
+      },
+      "result": true
+    },
+    {
+      "headers": {
+        "if-modified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+      },
+      "validators": {
+        "lastModified": "Wed, 21 Oct 2015 07:28:01 GMT"
+      },
+      "result": false
+    },
+    {
+      "headers": {
+        "if-modified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+      },
+      "validators": {
+        "lastModified": "Wed, 21 Oct 2015 07:27:59 GMT"
+      },
+      "result": true
+    },
+    {
+      "headers": {
+        "if-modified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+      },
+      "validators": {
+        "lastModified": "2015-10-21T07:28:00.900Z"
+      },
+      "result": true
+    },
+    {
+      "headers": {
+        "if-modified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+      },
+      "validators": {
+        "lastModified": 1445412480000
+      },
+      "result": true
+    },
+    {
+      "headers": {
+        "if-modified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+      },
+      "validators": {
+        "lastModified": 1445412481000
+      },
+      "result": false
+    },
+    {
+      "headers": {
+        "if-modified-since": "not a date"
+      },
+      "validators": {
+        "lastModified": "Wed, 21 Oct 2015 07:28:00 GMT"
+      },
+      "result": false
+    },
+    {
+      "headers": {
+        "if-modified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+      },
+      "validators": {},
+      "result": false
+    },
+    {
+      "headers": {
+        "if-modified-since": "Wed, 21 Oct 2015 07:28:00 GMT"
+      },
+      "validators": {
+        "etag": "\"abc\""
+      },
+      "result": false
+    }
+  ],
+  "responseCacheKeys": [
+    {
+      "path": "/a",
+      "query": "",
+      "headers": {},
+      "key": "http:GET:/a?|"
+    },
+    {
+      "path": "/a",
+      "query": "b=2&a=1",
+      "headers": {},
+      "key": "http:GET:/a?a=1&b=2|"
+    },
+    {
+      "path": "/a",
+      "query": "a=2&a=1",
+      "headers": {},
+      "key": "http:GET:/a?a=1&a=2|"
+    },
+    {
+      "path": "/a",
+      "query": "a=1",
+      "headers": {
+        "accept-language": "EN-us"
+      },
+      "key": "http:GET:/a?a=1|en-us"
+    },
+    {
+      "path": "/a",
+      "query": "a=1",
+      "headers": {},
+      "vary": [
+        "accept-language",
+        "x-tenant"
+      ],
+      "key": "http:GET:/a?a=1||"
+    },
+    {
+      "path": "/a",
+      "query": "",
+      "headers": {
+        "accept-language": "de",
+        "x-tenant": "Acme"
+      },
+      "vary": [
+        "accept-language",
+        "x-tenant"
+      ],
+      "key": "http:GET:/a?|de|acme"
+    },
+    {
+      "path": "/a",
+      "query": "",
+      "headers": {
+        "accept-encoding": "gzip",
+        "accept-language": "de"
+      },
+      "vary": [
+        "accept-encoding",
+        "accept-language"
+      ],
+      "key": "http:GET:/a?|de"
+    },
+    {
+      "path": "/a",
+      "query": "",
+      "headers": {
+        "accept-language": "de"
+      },
+      "vary": [],
+      "key": "http:GET:/a?|"
+    },
+    {
+      "path": "/x/y",
+      "query": "q=a%20b&z=",
+      "headers": {},
+      "key": "http:GET:/x/y?q=a b&z=|"
+    }
+  ],
+  "responseCacheable": {
+    "requests": [
+      {
+        "method": "GET",
+        "headers": {},
+        "uncacheable": false
+      },
+      {
+        "method": "HEAD",
+        "headers": {},
+        "uncacheable": false
+      },
+      {
+        "method": "POST",
+        "headers": {},
+        "uncacheable": true
+      },
+      {
+        "method": "PUT",
+        "headers": {},
+        "uncacheable": true
+      },
+      {
+        "method": "DELETE",
+        "headers": {},
+        "uncacheable": true
+      },
+      {
+        "method": "GET",
+        "headers": {
+          "authorization": "Bearer x"
+        },
+        "uncacheable": true
+      },
+      {
+        "method": "GET",
+        "headers": {
+          "cookie": "a=b"
+        },
+        "uncacheable": true
+      },
+      {
+        "method": "GET",
+        "headers": {
+          "x-api-key": "k"
+        },
+        "uncacheable": true
+      },
+      {
+        "method": "GET",
+        "headers": {
+          "accept-language": "en"
+        },
+        "uncacheable": false
+      },
+      {
+        "method": "GET",
+        "headers": {},
+        "principal": true,
+        "uncacheable": true
+      },
+      {
+        "method": "GET",
+        "headers": {
+          "authorization": "Bearer x"
+        },
+        "afterGuard": true,
+        "uncacheable": false
+      },
+      {
+        "method": "GET",
+        "headers": {
+          "x-api-key": "k"
+        },
+        "afterGuard": true,
+        "uncacheable": false
+      },
+      {
+        "method": "GET",
+        "headers": {
+          "cookie": "a=b"
+        },
+        "afterGuard": true,
+        "uncacheable": true
+      },
+      {
+        "method": "GET",
+        "headers": {},
+        "principal": true,
+        "afterGuard": true,
+        "uncacheable": false
+      },
+      {
+        "method": "POST",
+        "headers": {},
+        "afterGuard": true,
+        "uncacheable": true
+      }
+    ],
+    "responses": [
+      {
+        "status": 200,
+        "headers": {},
+        "bytes": 10,
+        "reason": null
+      },
+      {
+        "status": 200,
+        "headers": {
+          "cache-control": "public, max-age=60"
+        },
+        "bytes": 10,
+        "reason": null
+      },
+      {
+        "status": 201,
+        "headers": {},
+        "bytes": 10,
+        "reason": "status"
+      },
+      {
+        "status": 304,
+        "headers": {},
+        "bytes": 0,
+        "reason": "status"
+      },
+      {
+        "status": 404,
+        "headers": {},
+        "bytes": 10,
+        "reason": "status"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "set-cookie": "a=b"
+        },
+        "bytes": 10,
+        "reason": "set-cookie"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "cache-control": "private"
+        },
+        "bytes": 10,
+        "reason": "cache-control"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "bytes": 10,
+        "reason": "cache-control"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "cache-control": "public, no-cache"
+        },
+        "bytes": 10,
+        "reason": "cache-control"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "cache-control": "PRIVATE, max-age=0"
+        },
+        "bytes": 10,
+        "reason": "cache-control"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "cache-control": "private-ish"
+        },
+        "bytes": 10,
+        "reason": null
+      },
+      {
+        "status": 200,
+        "headers": {},
+        "bytes": 1048576,
+        "reason": null
+      },
+      {
+        "status": 200,
+        "headers": {},
+        "bytes": 1048577,
+        "reason": "size"
+      },
+      {
+        "status": 200,
+        "headers": {},
+        "bytes": 101,
+        "maxEntryBytes": 100,
+        "reason": "size"
+      },
+      {
+        "status": 200,
+        "headers": {},
+        "bytes": 100,
+        "maxEntryBytes": 100,
+        "reason": null
+      },
+      {
+        "status": 500,
+        "headers": {
+          "cache-control": "private"
+        },
+        "bytes": 2000000,
+        "reason": "status"
+      }
+    ]
+  }
 }
