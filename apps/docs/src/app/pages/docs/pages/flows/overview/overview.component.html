@@ -1,0 +1,56 @@
+<h1>Flows</h1>
+<p>A <strong>flow</strong> is a small automation that you define once and the server runs for you: <em>when this happens, or at this time, do these things, depending on that</em>. A flow has one <strong>trigger</strong> (what starts it) and a list of <strong>steps</strong> (what it does). Steps run commands, call HTTP APIs, publish events, send notifications, wait for a time or an event, ask people to decide, and branch on conditions. Each time a flow starts, the server records a <strong>run</strong>: the state of that one execution and the history of every step.</p>
+<p>Flows come from the <strong>Qodalis Console</strong> (an administrator builds them, no deploy), from <strong>YAML files</strong> next to your app, or from <strong>code</strong> (a host app or another plugin). The Flows plugin is a server plugin, installed from the Plugin store like any other. The Node server is the reference implementation; the Python and .NET servers are being ported from it.</p>
+<h2 id="the-picture">The picture: trigger, steps, run</h2>
+<p>A flow is a graph. In words:</p>
+<ul>
+    <li>The <strong>trigger</strong> is the entry. It is a <code ngNonBindable>manual</code> start (someone presses Run, or a command or API call does), an <code ngNonBindable>event</code> (something happened on the server, for example <code ngNonBindable>job:failed</code> or <code ngNonBindable>user:created</code>), a <code ngNonBindable>schedule</code> (a cron time) or a <code ngNonBindable>webhook</code> (an HTTP call from outside).</li>
+    <li>The trigger leads to the first <strong>step</strong>. A step does one thing and ends by one of its <strong>ports</strong>. Most steps have one port, <code ngNonBindable>out</code>. A condition has two (<code ngNonBindable>true</code> and <code ngNonBindable>false</code>), a switch has one per case, and any step can also end by <code ngNonBindable>error</code>.</li>
+    <li>A <strong>wire</strong> (an edge) joins a port to the next step. A port with no wire ends the run there.</li>
+</ul>
+<p>When the trigger fires, the server creates a <strong>run</strong>. A run moves from step to step: <em>queued</em>, then <em>running</em>, sometimes <em>waiting</em> (for a delay, an event or a person), and finally <em>completed</em>, <em>failed</em>, <em>cancelled</em> or <em>timed out</em>. The run keeps the trigger's data, the variables and the output of every step, so later steps can use them with <code ngNonBindable>&#123;&#123; ... &#125;&#125;</code> templates (see <a routerLink="/docs/flows/expressions">expressions</a>). Runs are durable: retries, waits and history survive a server restart (when the flows are kept in a database; see <a routerLink="/docs/flows/quick-start">the quick start</a>).</p>
+<p>A flow is a <strong>draft</strong> you edit and <strong>published versions</strong> that run. Publishing freezes the draft as a numbered version; a run in flight keeps the version it started with. See <a routerLink="/docs/flows/definitions">definitions</a>.</p>
+<docs-flow-example file="hello.flow.yaml"></docs-flow-example>
+<p>That is a whole flow: a manual trigger, three steps (<code ngNonBindable>set</code>, <code ngNonBindable>notify</code>, <code ngNonBindable>end</code>) and no wiring, because each step goes to the next one in the list.</p>
+<h2 id="flow-job-or-command">A flow, a job or a command?</h2>
+<p>The server has three ways to make something happen. Pick the smallest one that does the work.</p>
+<table>
+    <thead>
+        <tr><th></th><th>Command</th><th>Job</th><th>Flow</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>What it is</td><td>One line a person types in the terminal (or an API or MCP client sends)</td><td>One action that the server runs on a schedule, on an interval, on an event or by hand</td><td>A graph of steps with a trigger, branches, waits and people</td></tr>
+        <tr><td>Starts</td><td>When you send it</td><td>Cron, interval, event, or on demand</td><td>Manual, event, schedule or webhook</td></tr>
+        <tr><td>Steps</td><td>One</td><td>One (a command, an HTTP call, or starting a flow)</td><td>Up to 200 nodes (the trigger and the steps), of any mix</td></tr>
+        <tr><td>Decides by what happened</td><td>No</td><td>Only a filter on the event that starts it</td><td>Yes: conditions, switches, error branches, loops</td></tr>
+        <tr><td>Waits</td><td>No</td><td>No</td><td>Yes: for a time, an event, or a person's decision, for days</td></tr>
+        <tr><td>History</td><td>The terminal scrollback</td><td>Runs of the job with their log</td><td>Every step of every run, with its input, output and error</td></tr>
+        <tr><td>Use it when</td><td>You do it once, now</td><td>One thing must happen at a time (prune old data at 03:00, ping a site every minute)</td><td>Several things depend on each other, or a person must decide</td></tr>
+    </tbody>
+</table>
+<p>The two work together. A job of kind <code ngNonBindable>flow</code> puts a flow that you run by hand on a schedule, and a flow can run a job with the <code ngNonBindable>jobs.trigger</code> step. A flow with a schedule trigger does the same without a job, and also gives you branches and a step history. Start with a job; move to a flow when you find yourself wanting a second step.</p>
+<h2 id="what-you-get">What you get</h2>
+<table>
+    <thead>
+        <tr><th>Where</th><th>What</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Console</td><td>A Flows page (group <em>Operations</em>): a list with search and origin badges, a visual builder, a code view, versions, runs with the path each run took, tasks for people, import and export, and the definition sources. See <a routerLink="/docs/flows/console">the Console</a>.</td></tr>
+        <tr><td>Terminal</td><td>The <code ngNonBindable>flows</code> command: list, show, check, import, export, publish, run, runs, tasks. See <a routerLink="/docs/flows/terminal-and-mcp">terminal and MCP</a>.</td></tr>
+        <tr><td>MCP</td><td>Tools an AI client uses to read, check, import, run and fix flows (<code ngNonBindable>flows_list</code>, <code ngNonBindable>flows_check_yaml</code>, <code ngNonBindable>flows_run</code>, and more).</td></tr>
+        <tr><td>API</td><td><code ngNonBindable>/api/v1/qcli/flows</code>. See <a routerLink="/docs/flows/api">the API reference</a>.</td></tr>
+        <tr><td>YAML</td><td>The format to write flows by hand, review them in a pull request and move them between servers. See <a routerLink="/docs/flows/yaml">flows as YAML</a>.</td></tr>
+        <tr><td>Files and code</td><td>Flows read from <code ngNonBindable>*.flow.yaml</code> files, a folder, a package or your own source, and flows added in code. See <a routerLink="/docs/flows/files-and-code">files and code</a>.</td></tr>
+        <tr><td>Events</td><td>Flows publish <code ngNonBindable>flow:created</code>, <code ngNonBindable>flow:published</code>, <code ngNonBindable>flow:run-started</code>, <code ngNonBindable>flow:run-completed</code>, <code ngNonBindable>flow:run-failed</code> and more, so other flows, jobs and Console pages can react. A flow never starts on the run events of its own flow.</td></tr>
+    </tbody>
+</table>
+<h2 id="install">Install</h2>
+<p>Flows is a server plugin. A server without it has no Flows page, no <code ngNonBindable>flows</code> command and no <code ngNonBindable>/flows</code> routes. Install it from the Plugin store (the Console's Plugins page, tab <em>Store</em>) or in code. The steps for Node, Python and .NET are on <a routerLink="/docs/flows/quick-start">the quick start</a>.</p>
+<h2 id="where-to-go-next">Where to go next</h2>
+<ul>
+    <li><a routerLink="/docs/flows/quick-start">Quick start</a>: install, build the first flow, run it.</li>
+    <li><a routerLink="/docs/flows/definitions">Definitions</a>: steps, ports, variables, permissions, limits, versions and validation.</li>
+    <li><a routerLink="/docs/flows/yaml">Flows as YAML</a>: the format, its rules and its errors.</li>
+    <li><a routerLink="/docs/flows/files-and-code">Files and code</a>: keep flows next to your app.</li>
+    <li><a routerLink="/docs/flows/examples">Examples</a>: complete flows to copy.</li>
+</ul>

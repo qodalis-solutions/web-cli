@@ -1,0 +1,128 @@
+<h1>Permissions and security</h1>
+<h2 id="the-permissions">The six permissions of Flows</h2>
+<p>The plugin adds six permissions to the server's permission catalog, in the group <strong>Flows</strong> (grant them to groups in the users plugin or the Console's Users page). A server without sign-in treats every caller as trusted code that may do everything.</p>
+<table>
+    <thead>
+        <tr><th>Permission</th><th>Allows</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>flows:read</code></td><td>The Flows page and the read API: list and open flows, their versions, runs and steps, the step catalog, the YAML schema, checking and exporting YAML, custom actions (read), and the events of the group. It is the gate of the whole API: without it nothing answers. Also validating a draft and receiving <code ngNonBindable>flow:*</code> events</td></tr>
+        <tr><td><code ngNonBindable>flows:edit</code></td><td>Create, edit the draft of, duplicate, restore, delete and import flows; create, change and delete custom actions; see and rotate a webhook token; run the <strong>draft</strong> of a flow</td></tr>
+        <tr><td><code ngNonBindable>flows:publish</code></td><td>Publish a version of a flow, and enable or disable a flow</td></tr>
+        <tr><td><code ngNonBindable>flows:run</code></td><td>Run a flow by hand, cancel and retry runs, test a custom action. Also the permission a flow needs to start another flow (<code ngNonBindable>run_flow</code>)</td></tr>
+        <tr><td><code ngNonBindable>flows:tasks</code></td><td>See and work on tasks for people: claim, release and complete the ones you may act on. Receive the <code ngNonBindable>flow:task-*</code> events</td></tr>
+        <tr><td><code ngNonBindable>flows:admin</code></td><td>Everything an administrator needs: definition sources (list and reload), pruning runs, see every task of every flow (<code ngNonBindable>scope=all</code>), reassign and cancel tasks, and start a flow whatever its runners say</td></tr>
+    </tbody>
+</table>
+<p>The API gate asks only for <code ngNonBindable>flows:read</code>; the service then checks the finer permission of each action. So a token with <code ngNonBindable>flows:run</code> and <code ngNonBindable>flows:read</code> can run flows but cannot edit them. The built-in group <code ngNonBindable>admin</code> holds every permission.</p>
+<table>
+    <thead>
+        <tr><th>Role</th><th>Permissions</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Viewer</td><td><code ngNonBindable>flows:read</code></td></tr>
+        <tr><td>Operator</td><td>viewer + <code ngNonBindable>flows:run</code></td></tr>
+        <tr><td>Author</td><td>operator + <code ngNonBindable>flows:edit</code> (and <code ngNonBindable>flows:publish</code> when they may put a flow into service)</td></tr>
+        <tr><td>Approver</td><td><code ngNonBindable>flows:tasks</code> (and <code ngNonBindable>flows:read</code>, to open the Flows page in the Console)</td></tr>
+        <tr><td>Administrator</td><td>everything, including <code ngNonBindable>flows:admin</code></td></tr>
+    </tbody>
+</table>
+<h2 id="what-a-flow-does">What a flow may do: its own permissions</h2>
+<p>A flow does not run with the permissions of the person who started it. Each flow lists the permissions it needs in its <code ngNonBindable>permissions</code>, and it runs with <strong>exactly that list</strong> and nothing else. This is the <strong>run identity</strong>: the user <code ngNonBindable>flow:&lt;name&gt;</code> (for example <code ngNonBindable>flow:welcome-user</code>) with the permissions of the definition. A run started by a person, an event, a schedule or a webhook always has the same identity.</p>
+<ul>
+    <li>A step checks its own requirements against that list when it runs. A command step also checks the permissions of the command it runs. A step that lacks a permission fails with <code ngNonBindable>permission_denied</code> and the message names what is missing.</li>
+    <li>The editor shows the problem before that: validation reports <code ngNonBindable>missing_permission</code> for a step whose needs the list does not cover (the message names the step and the permissions), and <code ngNonBindable>unknown_permission</code> for a name that is not in the permission catalog.</li>
+</ul>
+<h3 id="which-steps-need-which">Which step needs which permission</h3>
+<table>
+    <thead>
+        <tr><th>Step</th><th>Needs in the flow's <code ngNonBindable>permissions</code></th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>action.command</code> (<code ngNonBindable>command</code>)</td><td><code ngNonBindable>commands:execute</code>, plus whatever the command itself needs (checked when it runs)</td></tr>
+        <tr><td><code ngNonBindable>action.http</code> (<code ngNonBindable>http</code>)</td><td><code ngNonBindable>http:request</code></td></tr>
+        <tr><td><code ngNonBindable>action.publishEvent</code> (<code ngNonBindable>publish_event</code>)</td><td><code ngNonBindable>events:publish</code></td></tr>
+        <tr><td><code ngNonBindable>control.subflow</code> (<code ngNonBindable>run_flow</code>)</td><td><code ngNonBindable>flows:run</code></td></tr>
+        <tr><td><code ngNonBindable>databases.query</code></td><td><code ngNonBindable>databases:query</code>; with <code ngNonBindable>write: true</code> also <code ngNonBindable>databases:migrate</code></td></tr>
+        <tr><td><code ngNonBindable>filesystem.read</code></td><td><code ngNonBindable>files:read</code></td></tr>
+        <tr><td><code ngNonBindable>filesystem.write</code></td><td><code ngNonBindable>files:write</code></td></tr>
+        <tr><td><code ngNonBindable>docker.container</code></td><td><code ngNonBindable>docker:manage</code></td></tr>
+        <tr><td><code ngNonBindable>users.notify</code></td><td><code ngNonBindable>users:read</code></td></tr>
+        <tr><td><code ngNonBindable>reports.generate</code></td><td><code ngNonBindable>reports:run</code></td></tr>
+        <tr><td><code ngNonBindable>messaging.send</code></td><td><code ngNonBindable>messaging:send</code></td></tr>
+        <tr><td><code ngNonBindable>jobs.trigger</code></td><td><code ngNonBindable>jobs:manage</code></td></tr>
+        <tr><td><code ngNonBindable>custom.&lt;name&gt;</code>, kind <code ngNonBindable>http</code></td><td><code ngNonBindable>http:request</code></td></tr>
+        <tr><td><code ngNonBindable>custom.&lt;name&gt;</code>, kind <code ngNonBindable>flow</code></td><td><code ngNonBindable>flows:run</code></td></tr>
+        <tr><td><code ngNonBindable>custom.&lt;name&gt;</code>, kind <code ngNonBindable>command</code></td><td><code ngNonBindable>commands:execute</code> and the command's own permissions</td></tr>
+        <tr><td><code ngNonBindable>set</code>, <code ngNonBindable>if</code>, <code ngNonBindable>switch</code>, <code ngNonBindable>wait</code>, <code ngNonBindable>wait_for_event</code>, <code ngNonBindable>loop</code>, <code ngNonBindable>check</code>, <code ngNonBindable>log</code>, <code ngNonBindable>notify</code>, <code ngNonBindable>end</code>, <code ngNonBindable>fail</code>, <code ngNonBindable>task</code></td><td>nothing</td></tr>
+    </tbody>
+</table>
+<p><code ngNonBindable>flows steps</code> (or the Console's step palette) shows the permissions of every step of your server, including the ones plugins add. The step types of other plugins, such as <code ngNonBindable>databases.query</code>, are listed only when that plugin is installed; see <a routerLink="/docs/flows/steps">steps</a>.</p>
+<h3 id="the-example">An example</h3>
+<p>The <a routerLink="/docs/flows/examples" fragment="welcome-user">welcome-user</a> flow runs a command and publishes an event, so it lists <code ngNonBindable>commands:execute</code> and <code ngNonBindable>events:publish</code>. The <a routerLink="/docs/flows/examples" fragment="weather-check">weather-check</a> flow calls an HTTP API and lists <code ngNonBindable>http:request</code>. The <a routerLink="/docs/flows/examples" fragment="order-fulfilment">order-fulfilment</a> flow starts a job and sends an email: <code ngNonBindable>jobs:manage</code> and <code ngNonBindable>messaging:send</code>.</p>
+<h2 id="who-may-publish">Nobody can lend a permission they lack</h2>
+<p>A flow is a way to do things later and without a person. So a person cannot put a permission into a flow that they do not hold themselves.</p>
+<ul>
+    <li><strong>Publishing</strong> checks that the publisher holds every permission in the flow's <code ngNonBindable>permissions</code>; if not it is 403 <code ngNonBindable>permission_escalation</code> and the answer lists them (<code ngNonBindable>permissions</code>). The Console says "You do not hold every permission this flow grants" and names them.</li>
+    <li><strong>Importing</strong> a document with <code ngNonBindable>enabled: true</code> (which publishes and enables it) makes the same check, before anything is written, and also needs <code ngNonBindable>flows:publish</code>.</li>
+    <li>The check is at <strong>publish</strong>, not at save: a draft may list permissions you do not hold, but it cannot go into service. The publish order of checks is the permission <code ngNonBindable>flows:publish</code>, then <code ngNonBindable>code_flow</code>, <code ngNonBindable>invalid_definition</code>, <code ngNonBindable>nothing_to_publish</code>, then <code ngNonBindable>permission_escalation</code>.</li>
+    <li>Flows from <strong>files and code</strong> are the host's own configuration and are trusted: they are not checked.</li>
+    <li>Testing a custom action (<code ngNonBindable>POST /actions/&#123;id&#125;/test</code>) runs it <strong>as you</strong>, so you need <code ngNonBindable>flows:run</code> and the permission of the action's kind: a test cannot do what you may not.</li>
+</ul>
+<h2 id="who-may-start">Who may start a flow by hand: runners</h2>
+<p>A flow can name <strong>runners</strong> (users, groups or a permission) in its definition. Without runners anyone with <code ngNonBindable>flows:run</code> may start it; with runners only a matching person may, and <code ngNonBindable>flows:admin</code> always may. A person who does not match gets 403 <code ngNonBindable>not_runner</code>. The flow list and the flow itself answer <code ngNonBindable>canRun</code> for the caller, so the Console can hide the Run button.</p>
+<p>Runners are for people. Automatic triggers (schedule, event, webhook) are never checked against them. A **job of kind <code ngNonBindable>flow</code>, a custom action of kind <code ngNonBindable>flow</code> and a <code ngNonBindable>run_flow</code> step<strong> are not checked when they run either, so the check moves to the moment they are </strong>saved**: the person who saves the job or action, or publishes the flow, must be allowed to start the target flow (a name written out, not a template). If not it is 403 <code ngNonBindable>permission_escalation</code> with <code ngNonBindable>details.flow</code> naming the flow ("you may not start the flow X, so you cannot save something that starts it"). This keeps a runner restriction from being bypassed through a job.</p>
+<h2 id="jobs-permissions">Permissions of jobs defined at runtime</h2>
+<p>Flows and jobs defined at runtime are two features of the same server, and a flow can start a job and a job can start a flow. The job permissions are:</p>
+<table>
+    <thead>
+        <tr><th>Permission</th><th>Allows</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>jobs:read</code></td><td>See jobs, their runs and definitions; check and export definitions</td></tr>
+        <tr><td><code ngNonBindable>jobs:edit</code></td><td><strong>Create, change, delete, restore and import</strong> jobs defined at runtime (the definitions API, <code ngNonBindable>jobs definitions create|update|delete|restore|import</code> and the MCP tools <code ngNonBindable>jobs_definitions_save</code> and <code ngNonBindable>jobs_definitions_delete</code>)</td></tr>
+        <tr><td><code ngNonBindable>jobs:manage</code></td><td>Trigger, pause, resume, stop, cancel and schedule jobs, and <strong>test</strong> a job definition. The step <code ngNonBindable>jobs.trigger</code> of a flow needs it</td></tr>
+    </tbody>
+</table>
+<p>A job runs as <code ngNonBindable>job:&lt;name&gt;</code> with exactly the <code ngNonBindable>permissions</code> it lists, in the same way as a flow, and an editor cannot grant a job a permission they lack (403 <code ngNonBindable>permission_escalation</code>). See the <a routerLink="/docs/jobs/runtime">job definitions</a>.</p>
+<p><strong>Existing installations.</strong> Saving a runtime job needed <code ngNonBindable>jobs:manage</code> before; it now needs **<code ngNonBindable>jobs:edit</code>**, a new permission. The built-in group <code ngNonBindable>admin</code> holds <code ngNonBindable>*</code>, so administrators have it without doing anything. **Any other group or API token that saved jobs with <code ngNonBindable>jobs:manage</code> must be given <code ngNonBindable>jobs:edit</code>**, or its saves are refused with 403. <code ngNonBindable>jobs:manage</code> keeps triggering, pausing, resuming, stopping, cancelling and scheduling jobs, and testing a definition. Reads, the schema, the YAML check and export stay <code ngNonBindable>jobs:read</code>.</p>
+<p><code ngNonBindable>databases:query</code> is the permission of the databases plugin to run queries; a flow whose <code ngNonBindable>databases.query</code> step reads a database needs it in its <code ngNonBindable>permissions</code>, and a step with <code ngNonBindable>write: true</code> also needs <code ngNonBindable>databases:migrate</code>.</p>
+<h2 id="secrets">Secrets</h2>
+<p>A step reads a named secret with <code ngNonBindable>&#123;&#123; secrets.NAME &#125;&#125;</code> while its settings are rendered. Secrets come from, in order, the host's <code ngNonBindable>secrets</code> option (a map or a function), the environment variable <code ngNonBindable>QCLI_FLOW_SECRET_&lt;NAME&gt;</code>, and the plugin service <code ngNonBindable>flows.secrets</code> when another plugin provides one. A missing secret is empty.</p>
+<ul>
+    <li>Every secret value of 4 characters or more that was read during a run is replaced by <code ngNonBindable>***</code> in the step rows, the run's error, the logs, the run's state and its output.</li>
+    <li>Secrets are never part of <code ngNonBindable>steps</code>, <code ngNonBindable>vars</code> or a definition, so exporting or versioning a flow does not leak them. Put secrets in the setting that holds them, never in a flow's text.</li>
+    <li>A webhook trigger with a <code ngNonBindable>secret</code> (which may be <code ngNonBindable>&#123;&#123; secrets.NAME &#125;&#125;</code>) requires a call signed with <code ngNonBindable>X-Signature: sha256=&lt;hmac-sha256 of the raw body&gt;</code>; a bad signature is 401.</li>
+</ul>
+<h2 id="webhooks">The webhook is public</h2>
+<p><code ngNonBindable>POST /api/qcli/flows/hooks/&lt;token&gt;</code> needs no sign-in: the 64-hex-character token <strong>is the credential</strong>. It sits outside <code ngNonBindable>/api/v1/qcli</code> because the server opens no public prefix there. Anyone who can see the token (it is shown only to people with <code ngNonBindable>flows:edit</code>) can start the flow, so treat it like a password: add a <code ngNonBindable>secret</code> to the trigger, send it only over HTTPS, and rotate it when it leaks (<code ngNonBindable>POST /flows/&#123;id&#125;/webhook/rotate</code>, which invalidates the old one). The body is at most 256 KB, the headers <code ngNonBindable>authorization</code> and <code ngNonBindable>cookie</code> are not passed to the flow, and a token may call at most 60 times a minute (429 over that). An unknown token, or a flow that is disabled or unpublished, is 404.</p>
+<h2 id="other-limits">Other protections</h2>
+<ul>
+    <li><strong>HTTP step</strong>: only public hosts; an address that is not public is refused (<code ngNonBindable>http_blocked</code>). The setting <code ngNonBindable>httpAllowedHosts</code> narrows the allowed hosts further (entries may start with <code ngNonBindable>*.</code>); empty means any public host.</li>
+    <li><strong>Database step</strong>: a read is one SELECT, WITH, SHOW, DESCRIBE, EXPLAIN or VALUES statement with no writing keyword, run in a read-only transaction where the database has one. On SQL Server the keyword check is the only guard, so give that connection a read-only login. Values are bound as parameters, never spliced into the SQL.</li>
+    <li><strong>Files step</strong>: goes through the server's file storage, so its allowed folders and read-only rule apply.</li>
+    <li><strong>Run state</strong>: a run's data is limited (see <a routerLink="/docs/flows/performance">performance and limits</a>), so a flow cannot fill the database.</li>
+    <li><strong>Definitions are visible</strong> to everyone with <code ngNonBindable>flows:read</code>: write no secret in a definition.</li>
+    <li><strong>Tasks</strong>: a task's notification is seen only by the people named in its <code ngNonBindable>actors</code>; and a person who is not an actor and not an administrator gets 404 when opening it.</li>
+</ul>
+<h2 id="audit">Audit</h2>
+<p>When the audit plugin is present, every change and manual action is written to the audit log. The user is the person (or <code ngNonBindable>system</code>).</p>
+<table>
+    <thead>
+        <tr><th>Event</th><th>When</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>flows.create</code>, <code ngNonBindable>flows.update</code>, <code ngNonBindable>flows.delete</code></td><td>a flow is created or duplicated, a draft is saved, a flow is deleted (<code ngNonBindable>force</code> is recorded)</td></tr>
+        <tr><td><code ngNonBindable>flows.import</code>, <code ngNonBindable>flows.restore</code></td><td>YAML is imported, a version is restored into the draft</td></tr>
+        <tr><td><code ngNonBindable>flows.publish</code>, <code ngNonBindable>flows.enable</code>, <code ngNonBindable>flows.disable</code></td><td>a version is published, a flow is enabled or disabled</td></tr>
+        <tr><td><code ngNonBindable>flows.run</code></td><td>a run is started by hand (Console, API, terminal or MCP); runs started by triggers are not audited one by one</td></tr>
+        <tr><td><code ngNonBindable>flows.run.cancel</code>, <code ngNonBindable>flows.run.retry</code></td><td>a run is cancelled or retried</td></tr>
+        <tr><td><code ngNonBindable>flows.runs.prune</code></td><td>finished runs are pruned by hand</td></tr>
+        <tr><td><code ngNonBindable>flows.trigger.refused</code></td><td>an event trigger refused an event because it came from a chain of events too deep (a flow that publishes an event that starts a flow that publishes ...); at most one entry per flow a minute</td></tr>
+        <tr><td><code ngNonBindable>flows.source.reload</code></td><td>a definition source is reloaded by hand</td></tr>
+        <tr><td><code ngNonBindable>flows.action.create</code>, <code ngNonBindable>.update</code>, <code ngNonBindable>.delete</code>, <code ngNonBindable>.test</code></td><td>custom actions</td></tr>
+        <tr><td><code ngNonBindable>flows.task.claim</code>, <code ngNonBindable>.release</code>, <code ngNonBindable>.complete</code>, <code ngNonBindable>.reassign</code>, <code ngNonBindable>.cancel</code></td><td>tasks</td></tr>
+    </tbody>
+</table>
+<p>A job's own changes are audited as <code ngNonBindable>jobs.definition.create</code>, <code ngNonBindable>update</code>, <code ngNonBindable>delete</code>, <code ngNonBindable>restore</code>, <code ngNonBindable>import</code> and <code ngNonBindable>test</code>.</p>
+<p>The plugin also publishes events on the server's bus (source <code ngNonBindable>flows</code>): <code ngNonBindable>flow:created</code>, <code ngNonBindable>flow:updated</code>, <code ngNonBindable>flow:deleted</code>, <code ngNonBindable>flow:published</code>, <code ngNonBindable>flow:enabled</code>, <code ngNonBindable>flow:disabled</code>, <code ngNonBindable>flow:run-started</code>, <code ngNonBindable>flow:run-waiting</code>, <code ngNonBindable>flow:run-completed</code>, <code ngNonBindable>flow:run-failed</code> (a timed out run is sent as failed too), <code ngNonBindable>flow:run-cancelled</code>, the task events <code ngNonBindable>flow:task-created</code>, <code ngNonBindable>flow:task-claimed</code>, <code ngNonBindable>flow:task-completed</code>, <code ngNonBindable>flow:task-expired</code>, <code ngNonBindable>flow:task-cancelled</code>, the action events <code ngNonBindable>flow:action-created</code>, <code ngNonBindable>flow:action-updated</code>, <code ngNonBindable>flow:action-deleted</code>, and <code ngNonBindable>flow:source-error</code>. People see the ones whose permission they hold: <code ngNonBindable>flows:read</code> for flows, runs and actions, <code ngNonBindable>flows:tasks</code> for tasks, <code ngNonBindable>flows:admin</code> for source errors.</p>

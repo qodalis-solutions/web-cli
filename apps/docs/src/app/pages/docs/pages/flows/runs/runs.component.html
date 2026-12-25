@@ -1,0 +1,116 @@
+<h1>Runs</h1>
+<p>Every time a flow starts, by hand or by a trigger, it makes a <strong>run</strong>: one execution with its own input, state, step history and result. Runs are <strong>durable</strong>. After each step the engine saves where the run is, so a run survives a server restart, waits for days, and picks up where it stopped. This page covers the life of a run, what happens when a step fails, the limits, and how runs wait and resume.</p>
+<h2 id="statuses">Statuses</h2>
+<table>
+    <thead>
+        <tr><th>Run status</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>queued</code></td><td>started, waiting for a free slot (see <a href="#concurrency">concurrency</a>) and for a worker to pick it up</td></tr>
+        <tr><td><code ngNonBindable>running</code></td><td>a server instance is advancing it</td></tr>
+        <tr><td><code ngNonBindable>waiting</code></td><td>parked: for a retry delay, a <code ngNonBindable>wait</code>, an event, a task or a subflow</td></tr>
+        <tr><td><code ngNonBindable>completed</code></td><td>finished; <code ngNonBindable>output</code> holds the result</td></tr>
+        <tr><td><code ngNonBindable>failed</code></td><td>a step failed and nothing handled it, a flow limit was passed, or <code ngNonBindable>fail</code> was reached; <code ngNonBindable>error</code> says why</td></tr>
+        <tr><td><code ngNonBindable>cancelled</code></td><td>someone cancelled it</td></tr>
+        <tr><td><code ngNonBindable>timed_out</code></td><td>it hit a run limit (<code ngNonBindable>run_timeout</code>)</td></tr>
+    </tbody>
+</table>
+<p>A run goes <code ngNonBindable>queued</code>, <code ngNonBindable>running</code> (and back and forth with <code ngNonBindable>waiting</code>), then to one of the four final statuses. <code ngNonBindable>timed_out</code> is announced on the event bus as <code ngNonBindable>flow:run-failed</code>.</p>
+<p>Each visit of a step writes a <strong>step row</strong>: its type, the rendered settings, the port it left by, its output or error, the attempt and the times. A step that runs again in a loop makes a new row. A retry updates the same row.</p>
+<table>
+    <thead>
+        <tr><th>Step row status</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>running</code></td><td>the step is executing</td></tr>
+        <tr><td><code ngNonBindable>waiting</code></td><td>the step is parked, or waits for its next retry</td></tr>
+        <tr><td><code ngNonBindable>completed</code></td><td>the step finished; <code ngNonBindable>port</code> says which way</td></tr>
+        <tr><td><code ngNonBindable>failed</code></td><td>the step failed after its retries; the error is on the row</td></tr>
+        <tr><td><code ngNonBindable>cancelled</code></td><td>the run was cancelled while the step waited. The row is closed with the run</td></tr>
+        <tr><td><code ngNonBindable>timed_out</code></td><td>the run hit a limit while the step waited. The row is closed with the run and carries the run's error</td></tr>
+    </tbody>
+</table>
+<p>The run's <code ngNonBindable>error</code> is <code ngNonBindable>&#123; code, message, nodeId? &#125;</code>: the code of the step that ended it, or <code ngNonBindable>run_timeout</code>, <code ngNonBindable>step_limit</code>, and so on. Secret values never appear in it.</p>
+<h2 id="retries">Retries, timeouts and error branches</h2>
+<p>Every step takes three settings that decide what a failure does. In YAML they are keys of the step.</p>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>retry.times</code></td><td>How many more tries after the first failure: 0 (the default) to 10</td></tr>
+        <tr><td><code ngNonBindable>retry.delay</code></td><td>The base wait between tries, 1 second to 1 hour. Default <code ngNonBindable>30s</code></td></tr>
+        <tr><td><code ngNonBindable>retry.strategy</code></td><td><code ngNonBindable>fixed</code> (default): always the delay. <code ngNonBindable>linear</code>: delay times the try number. <code ngNonBindable>exponential</code>: delay doubles each try. The wait is never longer than one hour</td></tr>
+        <tr><td><code ngNonBindable>timeout</code></td><td>How long one try may take, 1 second to 1 hour. Default <code ngNonBindable>5m</code>; <code ngNonBindable>30s</code> for an HTTP request. Over it, the step fails with <code ngNonBindable>step_timeout</code> and is retried like any failure</td></tr>
+        <tr><td><code ngNonBindable>on_error</code></td><td>What happens when the step has failed for good (below)</td></tr>
+    </tbody>
+</table>
+<p>While the run waits between tries it is <code ngNonBindable>waiting</code>; the step row stays <code ngNonBindable>waiting</code> and its <code ngNonBindable>attempt</code> grows. Three failures are never retried because trying again cannot change them: <code ngNonBindable>config_error</code> (the settings do not fit), <code ngNonBindable>permission_denied</code> and <code ngNonBindable>step_unavailable</code> (the step's plugin is gone).</p>
+<docs-flow-example file="weather-check.flow.yaml" step="forecast"></docs-flow-example>
+<p>This step tries up to three times in all, waiting 30 seconds, then 60, each try limited to 20 seconds, and when it still fails the run goes to the step <code ngNonBindable>unavailable</code>.</p>
+<h3 id="on-error">on_error</h3>
+<table>
+    <thead>
+        <tr><th>Value</th><th>Effect</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>a step id</td><td>the <strong>error branch</strong>: the run continues at that step</td></tr>
+        <tr><td><code ngNonBindable>continue</code></td><td>the run continues by the normal next step, as if the step had succeeded. The step row stays <code ngNonBindable>failed</code></td></tr>
+        <tr><td><code ngNonBindable>fail</code></td><td>the run ends <code ngNonBindable>failed</code> with the step's error and <code ngNonBindable>nodeId</code></td></tr>
+    </tbody>
+</table>
+<p>Without <code ngNonBindable>on_error</code>, a step with an error branch uses it, and a step without one fails the run. In an error branch (and after <code ngNonBindable>continue</code>) the failed step is readable as <code ngNonBindable>steps.&lt;id&gt;.error</code> with its <code ngNonBindable>code</code> and <code ngNonBindable>message</code>, and its <code ngNonBindable>output</code> when it had one: an HTTP answer, a command's text. The run also keeps <code ngNonBindable>run.error</code>, <code ngNonBindable>&#123; step, code, message &#125;</code> of the last failure that led to an error branch. It stays set until another step fails, and is absent before any. So one shared step can be the error branch of many, and tell the person which step failed:</p>
+<docs-flow-example file="incident-response.flow.yaml" step="retry_job"></docs-flow-example>
+<p>The step <code ngNonBindable>fail</code> and a failed step with <code ngNonBindable>on_error: fail</code> always end the run. A task cancelled by an admin fails its step with <code ngNonBindable>task_cancelled</code>, which <code ngNonBindable>on_error</code> handles like any other failure.</p>
+<h2 id="limits">Limits</h2>
+<p>These server settings of the Flows plugin keep a run from living or growing without end. They are set in the plugin's settings page in the Console.</p>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>Default (range)</th><th>What it limits</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>maxRunSeconds</code></td><td>86400 (1 to 31536000)</td><td>how long a run may be <strong>active</strong>, counted from when it started or was last picked up after a wait, a task or an event wait. <strong>Waiting does not use it up.</strong> A run over it ends <code ngNonBindable>timed_out</code> with <code ngNonBindable>run_timeout</code></td></tr>
+        <tr><td><code ngNonBindable>maxRunDays</code></td><td>30 (1 to 365)</td><td>the whole life of a run from its start, waits and tasks included. Over it the run ends <code ngNonBindable>timed_out</code>. Publishing a flow whose task <code ngNonBindable>due</code>, <code ngNonBindable>wait</code> or event wait is longer than this is refused with an issue</td></tr>
+        <tr><td><code ngNonBindable>maxRunSteps</code></td><td>10000 (10 to 100000)</td><td>the steps one run may enter. Every pass of a loop counts. Over it the run fails with <code ngNonBindable>step_limit</code></td></tr>
+    </tbody>
+</table>
+<p>Other limits are fixed. A <code ngNonBindable>loop</code> takes at most <strong>1000 items</strong>. A <code ngNonBindable>wait</code>, an event wait and a task are at most <strong>30 days</strong> each. Flows may start each other at most 7 levels deep (<code ngNonBindable>too_deep</code> beyond). A step's output over 1 MB fails the step, and a row's input or output over 256 KB is stored as a preview.</p>
+<p>A retried run starts its clocks again: <code ngNonBindable>startedAt</code> is set by the new execution.</p>
+<h2 id="cancel-and-retry">Cancel and retry</h2>
+<p>Both need <code ngNonBindable>flows:run</code>. In the Console they are buttons of the run's detail; in the terminal <code ngNonBindable>flows runs cancel &lt;id&gt;</code> and <code ngNonBindable>flows runs retry &lt;id&gt;</code>; in the API <code ngNonBindable>POST /api/v1/qcli/flows/runs/&#123;id&#125;/cancel</code> and <code ngNonBindable>/retry</code>.</p>
+<ul>
+    <li><strong>Cancel</strong> marks the run. A run that is queued or waiting ends <code ngNonBindable>cancelled</code> at once. A run that is running finishes the step it is in, then ends <code ngNonBindable>cancelled</code> before the next step. A finished run answers 400 <code ngNonBindable>not_cancellable</code>. Cancelling a run also cancels the subflows it started and the tasks it opened, and closes the step that waited as <code ngNonBindable>cancelled</code>.</li>
+    <li><strong>Retry</strong> works on a <code ngNonBindable>failed</code> or <code ngNonBindable>timed_out</code> run (anything else answers 400 <code ngNonBindable>not_retryable</code>). The <strong>same run</strong> is queued again, at the step that failed, with a fresh first attempt. The earlier rows stay as history. A retried run keeps its id and its creation time.</li>
+</ul>
+<h2 id="concurrency">Concurrency and overlap</h2>
+<p>Each flow has three limits, written under <code ngNonBindable>limits</code> in the flow (<code ngNonBindable>max_concurrent_runs</code>, <code ngNonBindable>overlap</code>, <code ngNonBindable>max_queued</code> in YAML). They belong to the published version.</p>
+<table>
+    <thead>
+        <tr><th>Limit</th><th>Default (range)</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>maxConcurrentRuns</code></td><td>10 (1 to 100)</td><td>how many runs of this flow may be <code ngNonBindable>running</code> or <code ngNonBindable>waiting</code> at once. More stay <code ngNonBindable>queued</code> until one finishes</td></tr>
+        <tr><td><code ngNonBindable>overlap</code></td><td><code ngNonBindable>queue</code></td><td>what to do with a start when the flow is full. <code ngNonBindable>queue</code>: keep it waiting. <code ngNonBindable>skip</code>: refuse it</td></tr>
+        <tr><td><code ngNonBindable>maxQueued</code></td><td>1000 (1 to 100000)</td><td>how many runs may wait in <code ngNonBindable>queued</code>. A start over this is refused</td></tr>
+    </tbody>
+</table>
+<p>A start that is refused answers 409 <code ngNonBindable>flow_busy</code> to a person. A trigger drops it quietly, and the Flows overview shows a warning that the flow dropped starts in the last hour. A schedule that must not pile up wants <code ngNonBindable>overlap: skip</code>. Two server settings bound the work of the whole server: <code ngNonBindable>maxParallelRuns</code> (default 10, 1 to 100) is how many runs one server instance advances at a time, and <code ngNonBindable>workerIntervalMs</code> (default 2000) is how often it looks for runs that are due.</p>
+<h2 id="waiting">Waiting and resuming</h2>
+<p>A step that cannot finish now parks the run. The run is saved as <code ngNonBindable>waiting</code>, no server is busy with it, and a worker resumes it when the reason ends. There are four reasons.</p>
+<table>
+    <thead>
+        <tr><th>Wait</th><th>Step</th><th>The run resumes when</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Time</td><td><code ngNonBindable>wait</code>: a <code ngNonBindable>duration</code> or an <code ngNonBindable>until</code> (an ISO time), at most 30 days. A time in the past goes on at once</td><td>the time comes. Output <code ngNonBindable>&#123; resumedAt &#125;</code></td></tr>
+        <tr><td>An event</td><td><code ngNonBindable>wait_for_event</code>: an <code ngNonBindable>event</code> type, a <code ngNonBindable>match</code> and a <code ngNonBindable>filter</code>, a <code ngNonBindable>timeout</code> (at most 30 days)</td><td>the first matching event arrives (leaves by <code ngNonBindable>out</code> with <code ngNonBindable>&#123; event &#125;</code>), or the timeout passes (leaves by <code ngNonBindable>timeout</code>)</td></tr>
+        <tr><td>A person</td><td><code ngNonBindable>task</code>, see <a routerLink="/docs/flows/people">people and tasks</a></td><td>someone completes the task (leaves by the outcome), or it expires (<code ngNonBindable>timeout</code>)</td></tr>
+        <tr><td>Another flow</td><td><code ngNonBindable>run_flow</code> with <code ngNonBindable>wait</code> (the default)</td><td>the started flow ends. The output is its output. If it did not complete, the step fails with <code ngNonBindable>subflow_failed</code>. A parent that ends first cancels the child</td></tr>
+    </tbody>
+</table>
+<p>A step of your own can park the run as well, with a result of the form <code ngNonBindable>&#123; wait: &#123; until &#125; &#125;</code> or <code ngNonBindable>&#123; wait: &#123; signal: true &#125; &#125;</code>; see <a routerLink="/docs/flows/your-own-steps">your own steps</a>. A <strong>signal</strong> is how the task step, the subflow step and plugin code wake a run that waits for them: the result names the port the step leaves by. Signals are internal; there is no API route to send one. A wake-up that arrives for a run that is no longer parked at that step (it ended, was cancelled, or already resumed) is ignored.</p>
+<docs-flow-example file="incident-response.flow.yaml" step="recovered"></docs-flow-example>
+<p>This step waits ten minutes for the job to complete again. When the event comes the run leaves by <code ngNonBindable>next</code>; when ten minutes pass it leaves by <code ngNonBindable>on_timeout</code>.</p>
+<p>Waiting runs survive restarts: events are matched through an index that is rebuilt at start from the waiting rows. If a server stops while it advances a run, the run's claim runs out after a minute and another instance (or the same one, restarted) takes it over. A step that ran but whose result was not saved runs again, with the same idempotency key.</p>
+<h2 id="how-long-runs-are-kept">How long runs are kept</h2>
+<p>Finished runs, with their step rows, are deleted once a day when they are older than <code ngNonBindable>runRetentionDays</code> (default 30, 1 to 3650). With the jobs plugin the cleanup is the job <code ngNonBindable>flows:prune-runs</code>; without it a timer does it. A person with <code ngNonBindable>flows:admin</code> can prune at once: <code ngNonBindable>flows runs prune --older 30d --yes</code> (at least one minute). Runs that are not finished are never pruned.</p>

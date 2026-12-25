@@ -1,0 +1,161 @@
+<h1>Your own steps</h1>
+<p>The built-in steps cover commands, HTTP calls, events, notifications, waits and branches. When a flow needs something of your own, such as calling an internal system or rolling a die, you add a <strong>step type</strong>: a small record that says what the step is called, which settings it takes and what it does when a run reaches it. It then appears in the builder's palette and in YAML like any other step.</p>
+<h2 id="where-steps-come-from">Where steps come from</h2>
+<table>
+    <thead>
+        <tr><th>Source</th><th>Type name</th><th>For</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Built in</td><td><code ngNonBindable>trigger.*</code>, <code ngNonBindable>control.*</code>, <code ngNonBindable>action.*</code></td><td>what the Flows plugin ships</td></tr>
+        <tr><td>A plugin</td><td><code ngNonBindable>&lt;pluginId&gt;.&lt;name&gt;</code></td><td>steps you ship from a plugin, with no dependency on the Flows package. <code ngNonBindable>messaging.send</code> and <code ngNonBindable>jobs.trigger</code> are made this way</td></tr>
+        <tr><td>The host</td><td><code ngNonBindable>&lt;prefix&gt;.&lt;name&gt;</code></td><td>your application's own code: <code ngNonBindable>addStep</code> on the builder</td></tr>
+        <tr><td>A custom action</td><td><code ngNonBindable>custom.&lt;name&gt;</code></td><td>a person defines it in the Console, with no code. See <a routerLink="/docs/flows/custom-actions">custom actions</a></td></tr>
+    </tbody>
+</table>
+<p>Try a <a routerLink="/docs/flows/custom-actions">custom action</a> first: if the step only runs a command, calls an HTTP API or starts a flow, it needs no code.</p>
+<h2 id="the-step-contract">The step contract</h2>
+<p>A step type has these members. The types <code ngNonBindable>FlowStepType</code>, <code ngNonBindable>FlowStepContext</code>, <code ngNonBindable>FlowStepResult</code> and <code ngNonBindable>FlowStepError</code> come from <code ngNonBindable>&#64;qodalis/cli-server-abstractions</code>.</p>
+<table>
+    <thead>
+        <tr><th>Member</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>type</code></td><td>The id, <code ngNonBindable>&lt;prefix&gt;.&lt;name&gt;</code>. The name starts with a letter, then letters, digits and underscores, at most 40. The prefixes <code ngNonBindable>trigger</code>, <code ngNonBindable>control</code> and <code ngNonBindable>action</code> are reserved (and <code ngNonBindable>custom</code> belongs to custom actions)</td></tr>
+        <tr><td><code ngNonBindable>title</code>, <code ngNonBindable>group</code>, <code ngNonBindable>icon</code>, <code ngNonBindable>description</code></td><td>What the palette shows. <code ngNonBindable>group</code> is the heading</td></tr>
+        <tr><td><code ngNonBindable>ports</code></td><td>The output ports, a list or a function of the step's settings. A normal step has <code ngNonBindable>['out']</code>. Each port is a branch the flow can wire. See <a routerLink="/docs/flows/steps">steps</a></td></tr>
+        <tr><td><code ngNonBindable>configSchema</code></td><td>The settings, a small JSON Schema: an <code ngNonBindable>object</code> with <code ngNonBindable>properties</code> of type <code ngNonBindable>string</code>, <code ngNonBindable>number</code>, <code ngNonBindable>integer</code>, <code ngNonBindable>boolean</code>, an array of strings, or a free <code ngNonBindable>object</code>; plus <code ngNonBindable>required</code>, <code ngNonBindable>enum</code>, <code ngNonBindable>default</code>, <code ngNonBindable>title</code>, <code ngNonBindable>description</code>, <code ngNonBindable>minimum</code>, <code ngNonBindable>maximum</code> and, on strings, a <code ngNonBindable>format</code> such as <code ngNonBindable>multiline</code>, <code ngNonBindable>duration</code> or <code ngNonBindable>permission</code>. The Console builds the settings form from it, and YAML and validation use it</td></tr>
+        <tr><td><code ngNonBindable>outputSchema</code></td><td>Optional. Describes the output, for the builder</td></tr>
+        <tr><td><code ngNonBindable>requiredPermissions</code></td><td>Permissions a flow must list in its <code ngNonBindable>permissions</code> to use the step (below)</td></tr>
+        <tr><td><code ngNonBindable>available</code></td><td>Optional function. Return false to hide the type from new flows</td></tr>
+        <tr><td><code ngNonBindable>inline</code></td><td><code ngNonBindable>true</code> marks a pure step: no side effect, safe to run again. The engine then runs it without a database write of its own</td></tr>
+        <tr><td><code ngNonBindable>execute(ctx)</code></td><td>What the step does</td></tr>
+    </tbody>
+</table>
+<h2 id="what-execute-receives-and-returns">What execute receives and returns</h2>
+<p>The context <code ngNonBindable>ctx</code> holds:</p>
+<table>
+    <thead>
+        <tr><th>Member</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>config</code></td><td>The step's settings, with the templates rendered and checked against <code ngNonBindable>configSchema</code>. A setting that does not fit fails the step with <code ngNonBindable>config_error</code> before <code ngNonBindable>execute</code> runs</td></tr>
+        <tr><td><code ngNonBindable>context</code></td><td>What expressions read: <code ngNonBindable>trigger</code>, <code ngNonBindable>steps</code>, <code ngNonBindable>vars</code>, <code ngNonBindable>run</code>, <code ngNonBindable>flow</code></td></tr>
+        <tr><td><code ngNonBindable>caller</code></td><td>The identity of the run: <code ngNonBindable>flow:&lt;name&gt;</code>, holding the permissions the flow lists. Use it when you call another service on the flow's behalf</td></tr>
+        <tr><td><code ngNonBindable>idempotencyKey</code></td><td><code ngNonBindable>&lt;runId&gt;:&lt;nodeId&gt;:&lt;visit&gt;</code>. The same on every retry and after a restart</td></tr>
+        <tr><td><code ngNonBindable>signal</code></td><td>An <code ngNonBindable>AbortSignal</code> (below)</td></tr>
+        <tr><td><code ngNonBindable>timeoutMs</code></td><td>The step's timeout in milliseconds, to pass on to a call you make</td></tr>
+        <tr><td><code ngNonBindable>secrets</code></td><td><code ngNonBindable>secrets.&lt;NAME&gt;</code> for a step that renders templates of its own. Reading a name resolves it</td></tr>
+        <tr><td><code ngNonBindable>logger</code>, <code ngNonBindable>now()</code>, <code ngNonBindable>flow</code>, <code ngNonBindable>runId</code>, <code ngNonBindable>nodeId</code>, <code ngNonBindable>visit</code></td><td>helpers and identity of this visit</td></tr>
+    </tbody>
+</table>
+<p>It returns one of three results:</p>
+<table>
+    <thead>
+        <tr><th>Result</th><th>Effect</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>&#123; port, output?, vars? &#125;</code></td><td>The step completes. The run leaves by <code ngNonBindable>port</code>. <code ngNonBindable>output</code> is what later steps read as <code ngNonBindable>steps.&lt;id&gt;.output</code>. <code ngNonBindable>vars</code> are merged into the run's <code ngNonBindable>vars</code></td></tr>
+        <tr><td><code ngNonBindable>&#123; wait: &#123; until?, signal?, note? &#125; &#125;</code></td><td>The run waits. With <code ngNonBindable>until</code> (an ISO time) it resumes then and the step completes by <code ngNonBindable>out</code>. With <code ngNonBindable>signal: true</code> it resumes when another part of the server signals it, and if <code ngNonBindable>until</code> passes first it leaves by the port <code ngNonBindable>timeout</code>. <code ngNonBindable>note</code> is shown as the output of the waiting row. Waiting does not use up <code ngNonBindable>maxRunSeconds</code>. See <a routerLink="/docs/flows/runs" fragment="waiting">waiting and resuming</a></td></tr>
+        <tr><td><code ngNonBindable>&#123; end: 'completed' | 'failed', output?, error? &#125;</code></td><td>Ends the whole run</td></tr>
+    </tbody>
+</table>
+<p>To fail, throw <code ngNonBindable>new FlowStepError(code, message, output?)</code>. Any other exception becomes the code <code ngNonBindable>step_error</code>. The optional <code ngNonBindable>output</code> stays readable on the error branch, as an HTTP answer does for <code ngNonBindable>action.http</code>. The codes <code ngNonBindable>config_error</code>, <code ngNonBindable>permission_denied</code> and <code ngNonBindable>step_unavailable</code> are never retried; any other failure follows the step's <code ngNonBindable>retry</code> and <code ngNonBindable>on_error</code>.</p>
+<h2 id="add-a-step-to-the-host">Add a step to your host</h2>
+<p>The host adds a step in code with <code ngNonBindable>addStep</code> on the Flows builder. Use any prefix except the reserved ones. The demo server uses <code ngNonBindable>demo.</code>.</p>
+<div class="code-block">
+    <span class="code-label">ts Node</span>
+    <pre ngNonBindable><code>import &#123; FlowStepError, type FlowStepType &#125; from '&#64;qodalis/cli-server-abstractions';
+
+export const rollDice: FlowStepType = &#123;
+    type: 'demo.roll_dice',
+    title: 'Roll the dice',
+    group: 'Demo',
+    ports: ['out'],
+    inline: true,                       // pure: no side effect
+    configSchema: &#123;
+        type: 'object',
+        properties: &#123; sides: &#123; type: 'integer', title: 'Sides', minimum: 2, maximum: 100 &#125; &#125;,
+    &#125;,
+    outputSchema: &#123; type: 'object', properties: &#123; value: &#123; type: 'integer' &#125; &#125; &#125;,
+    async execute(ctx) &#123;
+        const sides = typeof ctx.config.sides === 'number' ? ctx.config.sides : 6;
+        if (sides < 2) throw new FlowStepError('config_error', 'a die has at least two sides');
+        return &#123; port: 'out', output: &#123; value: 1 + Math.floor(Math.random() * sides) &#125; &#125;;
+    &#125;,
+&#125;;
+
+mountPlugin(
+    new CliFlowsBuilder()
+        .useMemory()
+        .addStep(rollDice)
+        .build(),
+);</code></pre>
+</div>
+<p>In a flow it is <code ngNonBindable>type: demo.roll_dice</code> with its settings under <code ngNonBindable>with</code>, and the next step reads <code ngNonBindable>steps.&lt;id&gt;.output.value</code>.</p>
+<docs-flow-example file="roll-dice.flow.yaml"></docs-flow-example>
+<p class="docs-pending"><em>Python and .NET: being ported from the Node reference; the snippets are written from the spec and not yet verified.</em></p>
+<div class="code-block">
+    <span class="code-label">python Python</span>
+    <pre ngNonBindable><code>class RollDice:
+    type = "demo.roll_dice"
+    title = "Roll the dice"
+    group = "Demo"
+    ports = ["out"]
+    inline = True
+    config_schema = &#123;"type": "object", "properties": &#123;"sides": &#123;"type": "integer"&#125;&#125;&#125;
+
+    async def execute(self, ctx):
+        sides = ctx.config.get("sides", 6)
+        return &#123;"port": "out", "output": &#123;"value": random.randint(1, sides)&#125;&#125;
+
+flows.add_step(RollDice())</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">csharp .NET</span>
+    <pre ngNonBindable><code>// a class that implements the step contract (type, title, ports, configSchema, execute)
+services.AddFlowStep&lt;RollDiceStep&gt;();   // constructed through DI</code></pre>
+</div>
+<h2 id="ship-steps-from-a-plugin">Ship steps from a plugin</h2>
+<p>A plugin shares its steps as the plugin service <code ngNonBindable>flows.steps:&lt;pluginId&gt;</code>, a list or a function that returns one. The plugin needs only the abstractions package, not the Flows package. Flows collects them when it mounts and again whenever plugins change (<code ngNonBindable>server:plugins-changed</code>), so a step appears when its plugin is installed.</p>
+<div class="code-block">
+    <span class="code-label">ts Node</span>
+    <pre ngNonBindable><code>// in a plugin entry
+context.services.set('flows.steps:acme', [shout]);
+
+// or when mounting a plugin yourself
+mountPlugin(&#123; /* ... */ flowSteps: &#123; plugin: 'acme', steps: [shout] &#125; &#125;);</code></pre>
+</div>
+<ul>
+    <li>Every type must start with the plugin's id: a plugin <code ngNonBindable>acme</code> may share <code ngNonBindable>acme.shout</code> and not <code ngNonBindable>other.shout</code>. A wrong name is an error at mount that names the plugin.</li>
+    <li>When the plugin is later removed, its steps stay in the catalog with <code ngNonBindable>available: false</code> and the reason (<em>the plugin acme is not installed</em>). Flows that use them still read; publishing one fails with <code ngNonBindable>unknown_type</code>; a run in flight fails the step with <code ngNonBindable>step_unavailable</code>.</li>
+    <li>A step that cannot work without a service (no notifications, no jobs plugin) can return false from <code ngNonBindable>available</code> and say why in <code ngNonBindable>unavailableReason</code>.</li>
+</ul>
+<p class="docs-pending"><em>Python and .NET: being ported from the Node reference; the snippets are written from the spec and not yet verified.</em></p>
+<div class="code-block">
+    <span class="code-label">python Python</span>
+    <pre ngNonBindable><code># a plugin shares its steps as the plugin service "flows.steps:acme"
+context.services.set("flows.steps:acme", [Shout()])</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">csharp .NET</span>
+    <pre ngNonBindable><code>// a plugin registers an IFlowStepProvider in DI
+services.AddSingleton&lt;IFlowStepProvider, AcmeFlowSteps&gt;();</code></pre>
+</div>
+<h2 id="permissions">Permissions</h2>
+<p>A run has no signed-in person. It runs as <code ngNonBindable>flow:&lt;name&gt;</code> with the permissions the flow lists in <code ngNonBindable>permissions</code>, which a person had to hold themselves to publish it. A step lists what it needs in <code ngNonBindable>requiredPermissions</code> (for example <code ngNonBindable>['acme:shout']</code>):</p>
+<ul>
+    <li>When a flow is <strong>published</strong>, a step whose permission the flow does not list is an issue, <code ngNonBindable>missing_permission</code>.</li>
+    <li>When a run reaches the step, the engine checks again, before it renders the settings. A missing permission fails the step with <code ngNonBindable>permission_denied</code>, and it is not retried.</li>
+    <li>Inside <code ngNonBindable>execute</code>, <code ngNonBindable>ctx.caller</code> carries the same permissions. If your step calls a command or another service, pass the caller on so that service applies its own checks.</li>
+</ul>
+<h2 id="secrets">Secrets</h2>
+<p>Settings may read named secrets with <code ngNonBindable>&#123;&#123; secrets.NAME &#125;&#125;</code> (from the host's <code ngNonBindable>secrets</code> option, from environment variables <code ngNonBindable>QCLI_FLOW_SECRET_&lt;NAME&gt;</code>, or from a secrets plugin). A step receives the rendered value in <code ngNonBindable>ctx.config</code>. Every secret value of four characters or more that a run read is replaced by <code ngNonBindable>***</code> in the step rows, errors, logs, state and output the run stores. The masking covers what the engine stores, not what your code writes elsewhere, so do not log a secret yourself. A step that renders templates of its own reads <code ngNonBindable>ctx.secrets.&lt;NAME&gt;</code>, which is masked the same way.</p>
+<h2 id="timeouts-retries-and-idempotency">Timeouts, retries and idempotency</h2>
+<ul>
+    <li><strong>Timeout.</strong> Each step has a timeout: 5 minutes by default (30 seconds for <code ngNonBindable>action.http</code>), settable from 1 second to 1 hour with the step's <code ngNonBindable>timeout</code>. If <code ngNonBindable>execute</code> does not finish in time, the step fails with <code ngNonBindable>step_timeout</code> and <code ngNonBindable>ctx.signal</code> aborts. A timeout is retried like any other failure.</li>
+    <li><strong>Retries and resumes.</strong> A step may run more than once: it is retried by the flow's <code ngNonBindable>retry</code> setting, and a step that ran but whose result was not saved (the server stopped) runs again. Steps are at-least-once.</li>
+    <li><strong>Idempotency.</strong> Pass <code ngNonBindable>ctx.idempotencyKey</code> to the service you call, so a second try does not do the work twice. <code ngNonBindable>messaging.send</code> does this. A step with no side effect should say <code ngNonBindable>inline: true</code>.</li>
+    <li><strong>Cancellation.</strong> <code ngNonBindable>ctx.signal</code> is aborted when the step times out, when the server shuts down and when this server lost the run. Pass it to your <code ngNonBindable>fetch</code> calls. Cancelling a run takes effect <strong>between steps</strong>: the step that is running finishes first, then the run ends as <code ngNonBindable>cancelled</code>.</li>
+</ul>
+<h2 id="see-your-step">See it in the catalog</h2>
+<p><code ngNonBindable>GET /api/v1/qcli/flows/steps</code> (and <code ngNonBindable>flows steps</code> in the terminal) lists every step type with its title, group, ports, <code ngNonBindable>configSchema</code>, <code ngNonBindable>requiredPermissions</code>, <code ngNonBindable>available</code> and the plugin that provides it. Check that yours is there, add it to a draft in the builder and run it; the run's step rows show the rendered settings and the output.</p>

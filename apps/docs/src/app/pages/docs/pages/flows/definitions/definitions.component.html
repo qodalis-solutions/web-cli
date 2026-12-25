@@ -1,0 +1,175 @@
+<h1>Flow definitions</h1>
+<p>One model for the Console, the API, YAML and code. A <strong>flow</strong> is a record (a name, a title, a description, whether it is enabled, where it comes from) that holds a <strong>draft definition</strong> you edit and <strong>published versions</strong> that run. The <strong>definition</strong> is the graph: the trigger, the steps, the wires between them, and the settings of the flow as a whole. The server stores it as JSON in one canonical form. <a routerLink="/docs/flows/yaml">YAML</a> is the way to write it by hand; it reads into this same shape and writes back from it.</p>
+<p>This page explains the parts. For the step types and their settings see <a routerLink="/docs/flows/steps">steps</a>, for triggers <a routerLink="/docs/flows/triggers">triggers</a>.</p>
+<h2 id="the-flow-record">The flow record</h2>
+<table>
+    <thead>
+        <tr><th>Field</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>name</code></td><td>The identity, unique. Lower case letters, digits and <code ngNonBindable>-</code>, starting with a letter, at most 60 characters: <code ngNonBindable>^[a-z][a-z0-9-]&#123;0,59&#125;$</code>. Not one of <code ngNonBindable>steps</code>, <code ngNonBindable>runs</code>, <code ngNonBindable>schema</code>, <code ngNonBindable>yaml</code>, <code ngNonBindable>import</code>, <code ngNonBindable>sources</code>, <code ngNonBindable>actions</code> or <code ngNonBindable>tasks</code>, which are routes of the API. The API takes the name wherever it takes an id.</td></tr>
+        <tr><td><code ngNonBindable>title</code>, <code ngNonBindable>description</code></td><td>Shown in lists. At most 200 and 2000 characters. They are not versioned: changing only the title leaves nothing to publish.</td></tr>
+        <tr><td><code ngNonBindable>enabled</code></td><td>Whether the <em>automatic</em> triggers (event, schedule, webhook) start runs. A flow needs a published version before it can be enabled. A manual run does not need it.</td></tr>
+        <tr><td><code ngNonBindable>origin</code></td><td><code ngNonBindable>ui</code> for a flow made in the Console, the API or by import; <code ngNonBindable>code</code> for a flow that a file, a folder, a package or code owns (read-only, see <a routerLink="/docs/flows/files-and-code">files and code</a>).</td></tr>
+        <tr><td><code ngNonBindable>draft</code>, <code ngNonBindable>draftRevision</code></td><td>The definition you are editing and a counter that grows with every save (see draft, versions and publish, below).</td></tr>
+        <tr><td><code ngNonBindable>publishedVersion</code></td><td>The number of the version that runs, or none.</td></tr>
+    </tbody>
+</table>
+<h2 id="the-shape">The shape of a definition</h2>
+<p>The stored form (schema 1). It is what the API sends and takes in <code ngNonBindable>definition</code>, what a version holds, and what you give code that builds a flow from an object:</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123;
+  "schema": 1,
+  "nodes": [
+    &#123; "id": "trigger", "type": "trigger.event", "name": "Order created",
+      "config": &#123; "event": "store:order.created", "filter": "data.total &gt; 100" &#125;,
+      "position": &#123; "x": 0, "y": 0 &#125; &#125;,
+    &#123; "id": "tell", "type": "action.command", "config": &#123; "command": "echo &#123;&#123; trigger.data.id &#125;&#125;" &#125;,
+      "policy": &#123; "retries": 2, "retryDelay": "30s", "retryStrategy": "exponential", "timeout": "1m", "onError": "fail" &#125; &#125;
+  ],
+  "edges": [ &#123; "id": "e1", "from": "trigger", "to": "tell", "port": "out" &#125; ],
+  "variables": &#123; "region": "eu" &#125;,
+  "permissions": ["commands:execute"],
+  "limits": &#123; "maxConcurrentRuns": 10, "overlap": "queue" &#125;
+&#125;</code></pre>
+</div>
+<table>
+    <thead>
+        <tr><th>Key</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>schema</code></td><td>Always <code ngNonBindable>1</code>.</td></tr>
+        <tr><td><code ngNonBindable>nodes</code></td><td>The trigger and the steps. Each node has an <code ngNonBindable>id</code>, a <code ngNonBindable>type</code> and a <code ngNonBindable>config</code> (always present, <code ngNonBindable>&#123;&#125;</code> when empty), and optionally a display <code ngNonBindable>name</code>, a <code ngNonBindable>position</code> for the canvas, a <code ngNonBindable>lane</code> and a <code ngNonBindable>policy</code>.</td></tr>
+        <tr><td><code ngNonBindable>edges</code></td><td>The wires (always present, <code ngNonBindable>[]</code> when empty): <code ngNonBindable>id</code>, <code ngNonBindable>from</code> (a node id), <code ngNonBindable>port</code> (a port of that node), <code ngNonBindable>to</code> (a node id).</td></tr>
+        <tr><td><code ngNonBindable>variables</code></td><td>An object: the starting value of <code ngNonBindable>vars</code> in every run.</td></tr>
+        <tr><td><code ngNonBindable>permissions</code></td><td>The permissions the flow runs with.</td></tr>
+        <tr><td><code ngNonBindable>runners</code></td><td>Who may start the flow by hand.</td></tr>
+        <tr><td><code ngNonBindable>limits</code></td><td>How many runs may overlap and queue.</td></tr>
+    </tbody>
+</table>
+<p>The server writes the <strong>canonical form</strong> on every save: the trigger node first and the other nodes in the order given; edges ordered by the position of their <code ngNonBindable>from</code> node, then by the order of its ports, with the ids <code ngNonBindable>e1</code>, <code ngNonBindable>e2</code> and so on; and no defaults (a policy member equal to its default, empty <code ngNonBindable>variables</code>, empty <code ngNonBindable>permissions</code>, and limits equal to the defaults are left out). Values inside a node's <code ngNonBindable>config</code> are kept as you wrote them. Saving a canonical definition changes nothing. The order of an object's keys is not part of the contract.</p>
+<h2 id="steps">Steps</h2>
+<p>A <strong>step</strong> is a node that is not the trigger. Its <code ngNonBindable>type</code> names what it does (<code ngNonBindable>control.if</code>, <code ngNonBindable>action.http</code>, <code ngNonBindable>human.task</code>, <code ngNonBindable>messaging.send</code>, ...), and its <code ngNonBindable>config</code> holds the settings of that type. Settings that are text may hold <code ngNonBindable>&#123;&#123; expressions &#125;&#125;</code> that the server fills in when the step runs. The list of types is a <strong>registry</strong> that plugins add to: the Console builds its palette and its forms from what the server answers (<code ngNonBindable>GET /steps</code>) at that moment. See <a routerLink="/docs/flows/steps">steps</a>.</p>
+<ul>
+    <li><strong>Node id.</strong> Unique in the flow, lower case letters, digits and <code ngNonBindable>_</code>, starting with a letter, at most 40 characters: <code ngNonBindable>^[a-z][a-z0-9_]&#123;0,39&#125;$</code>. The trigger's id is always <code ngNonBindable>trigger</code>, and no other node may use it. In the Console you can change a node's id until the flow is first saved.</li>
+    <li><strong>Name.</strong> An optional display name, at most 80 characters.</li>
+    <li><strong>Lane.</strong> An optional short text (1 to 40 characters) naming the role that does the step, such as <em>Finance</em>. The Console draws the nodes of one lane on one band. It has no effect on a run.</li>
+    <li><strong>Position.</strong> Optional <code ngNonBindable>&#123; x, y &#125;</code>. A definition without positions is laid out automatically in the builder.</li>
+    <li><strong>Exactly one trigger,</strong> a node whose type is in the group <code ngNonBindable>trigger</code>.</li>
+</ul>
+<h2 id="ports-and-wiring">Ports and wiring</h2>
+<p>A step ends through a <strong>port</strong>; an <strong>edge</strong> joins a port to the next node.</p>
+<ul>
+    <li>The ports are those of the type: <code ngNonBindable>out</code> for most steps, <code ngNonBindable>true</code> and <code ngNonBindable>false</code> for an <code ngNonBindable>if</code>, one <code ngNonBindable>case:&lt;key&gt;</code> per case plus <code ngNonBindable>default</code> for a <code ngNonBindable>switch</code>, <code ngNonBindable>each</code> and <code ngNonBindable>done</code> for a <code ngNonBindable>loop</code>, one per outcome for a task, and so on. Every step except <code ngNonBindable>control.end</code> and <code ngNonBindable>control.fail</code> also has the port <code ngNonBindable>error</code>.</li>
+    <li>At most <strong>one edge per port</strong>. No edge may enter the trigger. An edge may not name a node or port that does not exist.</li>
+    <li>A port <strong>with no edge ends the run there</strong> (a run completes when its last token has nowhere to go).</li>
+    <li>The <code ngNonBindable>error</code> port is where a failing step goes when its policy says <code ngNonBindable>branch</code>. See "Policy" below.</li>
+    <li>A <strong>cycle</strong> (a path that leads back to a step it already passed) is allowed only if it passes a wait, a task, an event wait or a loop. A loop is the one cycle allowed without a wait. Otherwise validation reports <code ngNonBindable>cycle_without_wait</code>, because such a flow would spin.</li>
+</ul>
+<p>In YAML the wires are not written as a list: they follow from <code ngNonBindable>next</code>, <code ngNonBindable>then</code>, <code ngNonBindable>else</code>, <code ngNonBindable>cases</code> and <code ngNonBindable>on_error</code>, and from the order of the steps. See <a routerLink="/docs/flows/yaml">wiring in YAML</a>.</p>
+<h2 id="policy">Policy: retries, timeout and errors</h2>
+<p>Every step except a trigger can carry a <code ngNonBindable>policy</code>. A trigger with a policy is an <code ngNonBindable>invalid_field</code> issue.</p>
+<table>
+    <thead>
+        <tr><th>Key (YAML)</th><th>Values</th><th>Default</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>retries</code> (<code ngNonBindable>retry.times</code>)</td><td>A whole number, 0 to 10</td><td>0</td></tr>
+        <tr><td><code ngNonBindable>retryDelay</code> (<code ngNonBindable>retry.delay</code>)</td><td>A duration, <code ngNonBindable>1s</code> to <code ngNonBindable>1h</code></td><td><code ngNonBindable>30s</code></td></tr>
+        <tr><td><code ngNonBindable>retryStrategy</code> (<code ngNonBindable>retry.strategy</code>)</td><td><code ngNonBindable>fixed</code>, <code ngNonBindable>linear</code>, <code ngNonBindable>exponential</code></td><td><code ngNonBindable>fixed</code></td></tr>
+        <tr><td><code ngNonBindable>timeout</code></td><td>A duration, <code ngNonBindable>1s</code> to <code ngNonBindable>1h</code>. A step that runs longer fails with <code ngNonBindable>step_timeout</code></td><td><code ngNonBindable>5m</code>; <code ngNonBindable>30s</code> for an HTTP step</td></tr>
+        <tr><td><code ngNonBindable>onError</code> (<code ngNonBindable>on_error</code>)</td><td><code ngNonBindable>fail</code>, <code ngNonBindable>continue</code>, <code ngNonBindable>branch</code></td><td><code ngNonBindable>branch</code> when an edge leaves the <code ngNonBindable>error</code> port, otherwise <code ngNonBindable>fail</code></td></tr>
+    </tbody>
+</table>
+<p>A <strong>duration</strong> is a number and a unit: <code ngNonBindable>ms</code>, <code ngNonBindable>s</code>, <code ngNonBindable>m</code>, <code ngNonBindable>h</code> or <code ngNonBindable>d</code> (<code ngNonBindable>90s</code>, <code ngNonBindable>5m</code>, <code ngNonBindable>1.5h</code>).</p>
+<p>When a step fails and it has retries left, the run waits and tries it again with the same <em>idempotency key</em> (so a step that calls a service twice can avoid doing the work twice). The wait is the delay <em>d</em> for <code ngNonBindable>fixed</code>, <em>d</em> times the attempt number for <code ngNonBindable>linear</code>, and <em>d</em> times 2 to the power of (attempt minus 1) for <code ngNonBindable>exponential</code>, never more than one hour. A step with a wrong configuration (<code ngNonBindable>config_error</code>), without permission (<code ngNonBindable>permission_denied</code>) or whose plugin is gone (<code ngNonBindable>step_unavailable</code>) is never retried. When the retries are used up, <code ngNonBindable>onError</code> decides: <code ngNonBindable>fail</code> ends the run <code ngNonBindable>failed</code> with the step's error, <code ngNonBindable>continue</code> goes on through <code ngNonBindable>out</code>, and <code ngNonBindable>branch</code> goes through <code ngNonBindable>error</code>. On an error branch the expression <code ngNonBindable>run.error</code> holds <code ngNonBindable>&#123; step, code, message &#125;</code> of the failure.</p>
+<h2 id="variables">Variables</h2>
+<p><code ngNonBindable>variables</code> is a JSON object. Every run starts with a copy of it as <code ngNonBindable>vars</code>; steps change it (the <code ngNonBindable>set</code> step, a loop's cursor) and later steps read it with <code ngNonBindable>&#123;&#123; vars.name &#125;&#125;</code>. A variable is local to the run. See <a routerLink="/docs/flows/expressions">expressions</a>.</p>
+<h2 id="permissions">The permissions a flow lists</h2>
+<p>A flow does not run as the person who started it. It runs as its own identity, <code ngNonBindable>flow:&lt;name&gt;</code>, which holds exactly the permissions in the definition's <code ngNonBindable>permissions</code> list and nothing else.</p>
+<ul>
+    <li>Each <strong>step type</strong> declares the permissions it needs (<code ngNonBindable>http:request</code> for an HTTP call, <code ngNonBindable>messaging:send</code> for <code ngNonBindable>messaging.send</code>, <code ngNonBindable>jobs:manage</code> for <code ngNonBindable>jobs.trigger</code>, ...). The flow must list them: a step whose permission is not covered gives a <code ngNonBindable>missing_permission</code> issue that names every permission missing.</li>
+    <li>A <strong>command</strong> step is checked against the list too: the command's own permissions are needed in addition to <code ngNonBindable>commands:execute</code> (known at validation time when the command text has no <code ngNonBindable>&#123;&#123; &#125;&#125;</code>, checked again when it runs).</li>
+    <li>Every name must exist in the server's permission catalog, or the issue is <code ngNonBindable>unknown_permission</code>.</li>
+    <li><strong>Publishing is guarded.</strong> You can publish (or import with <code ngNonBindable>enabled: true</code>) only a flow whose listed permissions <em>you</em> hold; otherwise 403 <code ngNonBindable>permission_escalation</code> names the ones you lack. You cannot give a flow more power than you have. A flow that comes from a file or code is the host's own configuration and is not checked.</li>
+</ul>
+<p>See <a routerLink="/docs/flows/permissions">permissions</a> for the <code ngNonBindable>flows:*</code> permissions of the people who use flows.</p>
+<h2 id="runners">Runners</h2>
+<p><code ngNonBindable>runners</code> limits who may start the flow <em>by hand</em>: an object with <code ngNonBindable>users</code>, <code ngNonBindable>groups</code> and/or a <code ngNonBindable>permission</code>. Empty means anyone with <code ngNonBindable>flows:run</code>, and <code ngNonBindable>flows:admin</code> may always start it. Triggers (events, schedules, webhooks) are not checked. A job of kind <code ngNonBindable>flow</code>, a custom action and a <code ngNonBindable>run_flow</code> step are checked <em>when they are saved</em> (the person saving must be allowed to start the target flow), not when they run. The API answers <code ngNonBindable>canRun</code> for the caller so a screen can hide the Run button.</p>
+<h2 id="limits">Limits</h2>
+<p><code ngNonBindable>limits</code> protects the server and the flow from a flood of starts, for example an event that fires a hundred times a second.</p>
+<table>
+    <thead>
+        <tr><th>Key (YAML)</th><th>Values</th><th>Default</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>maxConcurrentRuns</code> (<code ngNonBindable>max_concurrent_runs</code>)</td><td>1 to 100</td><td>10</td><td>How many runs of this flow go at the same time.</td></tr>
+        <tr><td><code ngNonBindable>overlap</code></td><td><code ngNonBindable>queue</code>, <code ngNonBindable>skip</code></td><td><code ngNonBindable>queue</code></td><td>What a start does when <code ngNonBindable>maxConcurrentRuns</code> runs are already going. <code ngNonBindable>queue</code>: the run waits in line (<code ngNonBindable>queued</code>) for a slot. <code ngNonBindable>skip</code>: the start is dropped; a manual run answers 409 <code ngNonBindable>flow_busy</code>.</td></tr>
+        <tr><td><code ngNonBindable>maxQueued</code> (<code ngNonBindable>max_queued</code>)</td><td>1 to 100000</td><td>1000</td><td>A start while this many runs of the flow wait is dropped (a manual run answers <code ngNonBindable>flow_busy</code>).</td></tr>
+    </tbody>
+</table>
+<p>Dropped starts are counted per flow and shown as one attention item in the Console (for example "big-orders dropped 1,240 starts in the last hour"), not one log line each. The count is exact in one process and best effort across several server instances.</p>
+<p>The server also has settings that bound every flow: <code ngNonBindable>maxRunSeconds</code> (a run that was <em>active</em> longer than this ends <code ngNonBindable>timed_out</code>; waiting does not use it up), <code ngNonBindable>maxRunDays</code> (a run older than this, waits included, ends <code ngNonBindable>timed_out</code>), <code ngNonBindable>maxRunSteps</code> and <code ngNonBindable>runRetentionDays</code>. See <a routerLink="/docs/flows/runs">runs</a>.</p>
+<h2 id="size-limits">Size limits</h2>
+<table>
+    <thead>
+        <tr><th>What</th><th>Limit</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Nodes in a definition (the trigger counts)</td><td>200</td></tr>
+        <tr><td>Edges in a definition</td><td>400</td></tr>
+        <tr><td>A definition as JSON</td><td>256 KB</td></tr>
+        <tr><td>A YAML text to check or import (the body of <code ngNonBindable>/yaml/check</code>, <code ngNonBindable>/yaml</code> and <code ngNonBindable>/import</code>)</td><td>256 KB</td></tr>
+        <tr><td>Title, description, publish note</td><td>200, 2000 and 500 characters</td></tr>
+        <tr><td>Node display name, lane</td><td>80 and 40 characters</td></tr>
+    </tbody>
+</table>
+<p>A definition over the first three limits gets one issue, <code ngNonBindable>too_large</code>, and no other check runs on it.</p>
+<h2 id="draft-and-publish">Draft, versions and publish</h2>
+<ul>
+    <li><strong>Draft.</strong> The definition you edit. Saving sends the <code ngNonBindable>expectedRevision</code> you loaded; if someone saved in between, the server answers 409 <code ngNonBindable>conflict</code> with the current revision, and the Console keeps your local copy and offers <em>Reload</em> or <em>Overwrite</em>. A draft may be saved with validation issues (they come back as <code ngNonBindable>issues</code>); it is refused only when it is not usable at all (not schema 1, no node and edge lists, over a size limit).</li>
+    <li><strong>Publish.</strong> Validates the draft, then copies it as the next numbered <strong>version</strong>, with an optional note. It is refused when the draft has an <em>error</em> issue (400 <code ngNonBindable>invalid_definition</code> with the issues), when it equals the published version (400 <code ngNonBindable>nothing_to_publish</code>), or when you lack a listed permission (403 <code ngNonBindable>permission_escalation</code>). It needs <code ngNonBindable>flows:publish</code>.</li>
+    <li><strong>Versions are pinned.</strong> A run executes the version it started with. Publishing never changes a run in flight. <em>Restore</em> copies an old version into the draft (a new revision); you then publish it as a new version.</li>
+    <li><strong>Run the draft.</strong> A manual run can use the draft (<code ngNonBindable>--draft</code>, <em>Run draft</em>, <code ngNonBindable>"version": "draft"</code>) to test a change before publishing; it needs <code ngNonBindable>flows:edit</code>. The run keeps a copy of the draft and is recorded as version 0.</li>
+    <li><strong><code ngNonBindable>hasDraftChanges</code>.</strong> True when the canonical draft differs from the published definition (or nothing is published).</li>
+    <li><strong>Enable and disable.</strong> Separate from publishing: a published flow is not started by its triggers until it is enabled. Enabling an unpublished flow is 400 <code ngNonBindable>not_published</code>.</li>
+</ul>
+<h2 id="validation">Validation</h2>
+<p>The server validates a definition when you press Validate, publish, import or send YAML to check. <code ngNonBindable>POST /flows/&#123;id&#125;/validate</code>, <code ngNonBindable>flows validate &lt;name&gt;</code> and the MCP tool <code ngNonBindable>flows_validate</code> answer <code ngNonBindable>&#123; valid, issues &#125;</code>. An <strong>issue</strong> is:</p>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123; "nodeId": "tell", "field": "policy.retries", "code": "invalid_field",
+  "message": "policy.retries must be a whole number from 0 to 10", "severity": "error" &#125;</code></pre>
+</div>
+<p><code ngNonBindable>nodeId</code> or <code ngNonBindable>edgeId</code> say where; <code ngNonBindable>field</code> names the setting at fault (a dotted path below the top level such as <code ngNonBindable>values.text</code> or <code ngNonBindable>headers.Accept</code>, or <code ngNonBindable>policy.retries</code>, <code ngNonBindable>policy.retryDelay</code>, <code ngNonBindable>policy.retryStrategy</code>, <code ngNonBindable>policy.timeout</code>, <code ngNonBindable>policy.onError</code>); an issue about the flow itself has no node and the field <code ngNonBindable>permissions</code>, <code ngNonBindable>variables</code>, <code ngNonBindable>limits.maxConcurrentRuns</code>, <code ngNonBindable>limits.overlap</code> or <code ngNonBindable>limits.maxQueued</code>. A definition is <strong>valid</strong> when it has no issue of severity <code ngNonBindable>error</code>; a <code ngNonBindable>warning</code> never blocks anything.</p>
+<table>
+    <thead>
+        <tr><th>Code</th><th>Severity</th><th>When</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>no_trigger</code></td><td>error</td><td>No node is a trigger.</td></tr>
+        <tr><td><code ngNonBindable>many_triggers</code></td><td>error</td><td>More than one trigger (reported on each extra one).</td></tr>
+        <tr><td><code ngNonBindable>invalid_id</code></td><td>error</td><td>A node id does not match the pattern; a trigger whose id is not <code ngNonBindable>trigger</code>; another node named <code ngNonBindable>trigger</code>.</td></tr>
+        <tr><td><code ngNonBindable>duplicate_id</code></td><td>error</td><td>A node or edge id is used twice (reported on the second).</td></tr>
+        <tr><td><code ngNonBindable>unknown_type</code></td><td>error</td><td>The step type is not in the registry, or its plugin is not installed or turned off.</td></tr>
+        <tr><td><code ngNonBindable>unknown_node</code></td><td>error</td><td>An edge leaves from or enters a node that does not exist.</td></tr>
+        <tr><td><code ngNonBindable>unknown_port</code></td><td>error</td><td>An edge leaves a port the node does not have, a second edge leaves one port, or an edge enters the trigger.</td></tr>
+        <tr><td><code ngNonBindable>missing_field</code></td><td>error</td><td>A required setting is absent, null or an empty string. A <code ngNonBindable>wait</code> with neither <code ngNonBindable>duration</code> nor <code ngNonBindable>until</code> is <code ngNonBindable>missing_field</code> on <code ngNonBindable>duration</code>.</td></tr>
+        <tr><td><code ngNonBindable>invalid_field</code></td><td>error</td><td>A setting or policy value of the wrong type, outside its list or range, or a bad duration, cron or time zone; a policy on a trigger; a wait over 30 days; a name over 80 characters; <code ngNonBindable>permissions</code>, <code ngNonBindable>variables</code> or <code ngNonBindable>limits</code> of the wrong type. A setting that holds a <code ngNonBindable>&#123;&#123; &#125;&#125;</code> is not checked for its format here, but after it is filled in when the step runs.</td></tr>
+        <tr><td><code ngNonBindable>invalid_expression</code></td><td>error</td><td>An expression field, or a <code ngNonBindable>&#123;&#123; &#125;&#125;</code> in any text, does not parse. The message gives the position.</td></tr>
+        <tr><td><code ngNonBindable>no_error_branch</code></td><td>error</td><td><code ngNonBindable>onError</code> is <code ngNonBindable>branch</code> but nothing leaves the <code ngNonBindable>error</code> port.</td></tr>
+        <tr><td><code ngNonBindable>cycle_without_wait</code></td><td>error</td><td>A cycle passes through no wait, task, event wait or loop (reported once per group, on its first node).</td></tr>
+        <tr><td><code ngNonBindable>unknown_permission</code></td><td>error</td><td>A <code ngNonBindable>permissions</code> entry is not in the permission catalog (one issue per name).</td></tr>
+        <tr><td><code ngNonBindable>missing_permission</code></td><td>error</td><td>A step needs a permission the flow does not list. One issue per node, naming every permission lacking.</td></tr>
+        <tr><td><code ngNonBindable>too_large</code></td><td>error</td><td>Over a size limit; nothing else is checked.</td></tr>
+        <tr><td><code ngNonBindable>unreachable</code></td><td>warning</td><td>No path from the trigger reaches the node.</td></tr>
+    </tbody>
+</table>
+<p>Steps of some types add checks of their own, reported under the same codes: a task's actors and form, a manual trigger that has both <code ngNonBindable>params</code> and <code ngNonBindable>inputSchema</code>, a loop's <code ngNonBindable>as</code>, a wait or task due time longer than <code ngNonBindable>maxRunDays</code>. When a definition comes from YAML, every error is shown with a line and a column. See <a routerLink="/docs/flows/yaml">errors in YAML</a>.</p>
+<h2 id="where-to-go-next">Where to go next</h2>
+<ul>
+    <li><a routerLink="/docs/flows/yaml">Flows as YAML</a>: the same definition, written by hand.</li>
+    <li><a routerLink="/docs/flows/steps">Steps</a> and <a routerLink="/docs/flows/triggers">triggers</a>: what goes in <code ngNonBindable>config</code>.</li>
+    <li><a routerLink="/docs/flows/runs">Runs</a>: what happens after a flow starts.</li>
+</ul>

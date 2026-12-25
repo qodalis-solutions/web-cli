@@ -1,0 +1,141 @@
+<h1>People and tasks</h1>
+<p>A flow can stop and ask a person. The step <code ngNonBindable>human.task</code> (<code ngNonBindable>type: task</code> in YAML) creates a <strong>task</strong>, a to-do item that people see in the Console, the terminal and their notifications. The run waits until one of them completes it with an <strong>outcome</strong> such as <em>approve</em> or <em>reject</em>, and then leaves the step by the port named after that outcome. While it waits the run does not use up <code ngNonBindable>maxRunSeconds</code>; only <code ngNonBindable>maxRunDays</code> (30 by default) limits how long it may wait. See <a routerLink="/docs/flows/runs" fragment="limits">runs</a>.</p>
+<h2 id="actors">Actors: who may act</h2>
+<p>A task names its <strong>actors</strong>, the people who may work on it. Actors are an object with three optional lists, and at least one must be set.</p>
+<table>
+    <thead>
+        <tr><th>Key</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>users</code></td><td>Users of the users plugin, by id or by name. Case does not matter</td></tr>
+        <tr><td><code ngNonBindable>groups</code></td><td>Groups (roles) of the users plugin. Everyone in the group is an actor. Case does not matter</td></tr>
+        <tr><td><code ngNonBindable>permission</code></td><td>One permission name. Everyone who holds it is an actor</td></tr>
+    </tbody>
+</table>
+<p>A person is an actor when they match any one of the three. Every text may be a template, so the actor can come from the run: <code ngNonBindable>users: ["&#123;&#123; trigger.input.manager &#125;&#125;"]</code>. Templates are rendered when the task is created. A task whose actors render to nothing fails the step.</p>
+<p>Every person who works on a task also needs the permission <code ngNonBindable>flows:tasks</code>. <code ngNonBindable>flows:admin</code> sees every task and may reassign or cancel it, but does not complete a task unless they are one of its actors.</p>
+<h2 id="the-task-step">The task step</h2>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>title</code></td><td>What the person is asked. A template. Required, at most 200 characters</td></tr>
+        <tr><td><code ngNonBindable>description</code></td><td>Details. A template, at most 2000 characters</td></tr>
+        <tr><td><code ngNonBindable>actors</code></td><td>Who may act (above). Required</td></tr>
+        <tr><td><code ngNonBindable>form</code></td><td>What the person fills in: a list of <a routerLink="/docs/flows/parameters">parameters</a> (name, title, type, required, default, options). The values are checked when the task is completed</td></tr>
+        <tr><td><code ngNonBindable>outcomes</code></td><td>The buttons. A list of 1 to 10 outcomes, each with a <code ngNonBindable>name</code>, an optional <code ngNonBindable>title</code> (at most 100 characters) and an optional <code ngNonBindable>style</code>: <code ngNonBindable>default</code>, <code ngNonBindable>primary</code> or <code ngNonBindable>danger</code>. Without a list the outcomes are <code ngNonBindable>approve</code> (primary) and <code ngNonBindable>reject</code> (danger)</td></tr>
+        <tr><td><code ngNonBindable>due</code></td><td>How long the task stays open, for example <code ngNonBindable>2d</code>. At most 30 days. When it passes the task expires and the run leaves by the port <code ngNonBindable>timeout</code></td></tr>
+        <tr><td><code ngNonBindable>remind</code></td><td>When to send a reminder to the actors. Used only when it is shorter than <code ngNonBindable>due</code></td></tr>
+    </tbody>
+</table>
+<p>An outcome name starts with a lower case letter, then letters, digits or underscores (at most 40). The names <code ngNonBindable>timeout</code> and <code ngNonBindable>error</code> are taken. Each outcome is a port of the step. The step has the port <code ngNonBindable>timeout</code> only when <code ngNonBindable>due</code> is set. Like every step it also takes the common settings <code ngNonBindable>retry</code>, <code ngNonBindable>timeout</code> and <code ngNonBindable>on_error</code>; see <a routerLink="/docs/flows/steps">steps</a>.</p>
+<docs-flow-example file="refund-approval.flow.yaml" step="decide"></docs-flow-example>
+<p>This step asks the group <code ngNonBindable>admin</code> to approve a refund. <code ngNonBindable>approve</code>, <code ngNonBindable>reject</code> and <code ngNonBindable>timeout</code> each name the step that follows. Nobody answers in two days: the task expires and the run leaves by <code ngNonBindable>timeout</code>. One day in, the group gets a reminder.</p>
+<h3 id="outcomes-and-wiring">Outcomes and wiring</h3>
+<p>With your own outcomes, each outcome carries the step it leads to in <code ngNonBindable>next</code> (a step id or <code ngNonBindable>end</code>). The <code ngNonBindable>timeout</code> branch stays a key of the step.</p>
+<docs-flow-example file="employee-onboarding.flow.yaml" step="equipment"></docs-flow-example>
+<p>Here the task is for one user, named in the input of the run. Both outcomes lead to the next step. The reader also accepts an outcome name as a key of the step (<code ngNonBindable>approve: pay</code>) when the name does not clash with another key of the step.</p>
+<h3 id="what-the-step-gives-back">What the step gives back</h3>
+<p>The output of a completed task is readable by the next steps as <code ngNonBindable>steps.&lt;id&gt;.output</code>:</p>
+<table>
+    <thead>
+        <tr><th>Field</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>outcome</code></td><td>the outcome chosen</td></tr>
+        <tr><td><code ngNonBindable>values</code></td><td>what the person filled in (the form), or <code ngNonBindable>null</code> when there was no form</td></tr>
+        <tr><td><code ngNonBindable>comment</code></td><td>the comment of the person, or <code ngNonBindable>null</code></td></tr>
+        <tr><td><code ngNonBindable>completedBy</code></td><td><code ngNonBindable>&#123; id, name &#125;</code> of the person</td></tr>
+        <tr><td><code ngNonBindable>completedAt</code></td><td>the time, as ISO text</td></tr>
+    </tbody>
+</table>
+<p>The refund example reads them in its messages: <code ngNonBindable>&#123;&#123; steps.decide.output.values.note &#125;&#125;</code> and <code ngNonBindable>&#123;&#123; steps.decide.output.completedBy.name &#125;&#125;</code>. When the task expires instead, the output is <code ngNonBindable>&#123; timedOut: true &#125;</code> and the run leaves by <code ngNonBindable>timeout</code>.</p>
+<h2 id="the-life-of-a-task">The life of a task</h2>
+<p>A task is <code ngNonBindable>open</code>, then ends as <code ngNonBindable>completed</code>, <code ngNonBindable>cancelled</code> or <code ngNonBindable>expired</code>. An open task may also be <em>claimed</em>.</p>
+<table>
+    <thead>
+        <tr><th>What happens</th><th>Who</th><th>Effect</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Created</td><td>the run reaches the step</td><td>the task opens, the actors are notified, the event <code ngNonBindable>flow:task-created</code> is published. A run that resumes finds the task it already made</td></tr>
+        <tr><td>Claim</td><td>an actor</td><td>the task is <em>yours</em>: nobody else can complete it until you release it. Claiming is optional; an actor may complete an unclaimed task</td></tr>
+        <tr><td>Release</td><td>the person who claimed it, or <code ngNonBindable>flows:admin</code></td><td>the claim is given up</td></tr>
+        <tr><td>Complete</td><td>an actor (the claimer, when it is claimed)</td><td>the outcome, the form values and the comment are stored, the notifications of the task are cleared, and the run resumes by the port of the outcome</td></tr>
+        <tr><td>Reassign</td><td><code ngNonBindable>flows:admin</code></td><td>the actors are replaced (at least one user, group or permission) and the new actors are notified</td></tr>
+        <tr><td>Cancel</td><td><code ngNonBindable>flows:admin</code></td><td>the task closes as <code ngNonBindable>cancelled</code> and the step fails with the code <code ngNonBindable>task_cancelled</code>, so its <code ngNonBindable>on_error</code> decides what follows</td></tr>
+        <tr><td>Expire</td><td>the clock</td><td>after <code ngNonBindable>due</code> the task closes as <code ngNonBindable>expired</code> and the run leaves by <code ngNonBindable>timeout</code>. Tasks are checked every 30 seconds, and a person who tries to complete a late task finds it expired</td></tr>
+        <tr><td>The run ends</td><td>the run</td><td>every open task of the run is cancelled (<code ngNonBindable>reason: run_ended</code>): a cancelled or timed out run does not leave tasks behind</td></tr>
+    </tbody>
+</table>
+<p>Completing needs a valid <code ngNonBindable>outcome</code> (one of the task's outcomes). If the task has a form, the values are checked against it: a missing required field or a wrong type is refused with the field named (<code ngNonBindable>values.&lt;name&gt;</code>). A comment is optional text of at most 4000 characters.</p>
+<p>Tasks also publish <code ngNonBindable>flow:task-claimed</code>, <code ngNonBindable>flow:task-completed</code>, <code ngNonBindable>flow:task-cancelled</code> and <code ngNonBindable>flow:task-expired</code> on the server's event bus (audience <code ngNonBindable>flows:tasks</code>), and the audit log records <code ngNonBindable>flows.task.claim</code>, <code ngNonBindable>release</code>, <code ngNonBindable>complete</code>, <code ngNonBindable>reassign</code> and <code ngNonBindable>cancel</code>.</p>
+<h2 id="errors">Errors</h2>
+<p>The task routes answer <code ngNonBindable>&#123; "error": "&lt;code&gt;", "message": "...", "field"?: "..." &#125;</code>.</p>
+<table>
+    <thead>
+        <tr><th>Status and code</th><th>When</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>403 <code ngNonBindable>forbidden</code></td><td>you lack <code ngNonBindable>flows:tasks</code>, or <code ngNonBindable>flows:admin</code> for <code ngNonBindable>scope=all</code>, reassign and cancel. The answer names the permission</td></tr>
+        <tr><td>404 <code ngNonBindable>not_found</code></td><td>no such task, or you open a task you are not an actor of and you are not <code ngNonBindable>flows:admin</code></td></tr>
+        <tr><td>403 <code ngNonBindable>not_actor</code></td><td>you claim or complete a task that is not for you (or release one nobody claimed, without being admin)</td></tr>
+        <tr><td>409 <code ngNonBindable>task_closed</code></td><td>the task is not open any more; <code ngNonBindable>status</code> says how it ended</td></tr>
+        <tr><td>409 <code ngNonBindable>conflict</code></td><td>someone else claimed it; <code ngNonBindable>claimedBy</code> names them. The Console reloads the task</td></tr>
+        <tr><td>400 <code ngNonBindable>invalid_input</code></td><td>the outcome is not one of the task's, the form values are wrong (<code ngNonBindable>field</code> is <code ngNonBindable>values.&lt;name&gt;</code>), the comment is not text, or the new actors of a reassign are empty or malformed</td></tr>
+        <tr><td>403 <code ngNonBindable>not_runner</code></td><td>you start a flow by hand that names runners and you are not one (see below)</td></tr>
+        <tr><td>403 <code ngNonBindable>permission_escalation</code></td><td>you save something that starts a flow you may not start (see below)</td></tr>
+    </tbody>
+</table>
+<h2 id="my-tasks-in-the-console">My tasks in the Console</h2>
+<p>The Flows page has a <strong>My tasks</strong> button with the number of tasks waiting for you. It opens the list of your tasks: the ones named for you (by user, by group or by permission) and the ones you claimed. The list can be filtered by state and flow, and a person with <code ngNonBindable>flows:admin</code> can switch from <em>Mine</em> to <em>All tasks</em>. The overview of the Flows page shows <em>Tasks for you</em> too.</p>
+<p>A task opens on its own page with the description, who may act, the due time, the form, a comment box and one button per outcome, styled by the outcome's <code ngNonBindable>style</code>. <strong>Claim</strong> and <strong>Release</strong> take or give up the task; when someone else claimed it, the buttons say so and only they can complete it. <strong>Reassign</strong> and <strong>Cancel the task</strong> appear for <code ngNonBindable>flows:admin</code>. The page links to the run, and the run's detail shows a <em>Waiting for a person</em> block with a link to the open task.</p>
+<h2 id="tasks-in-the-terminal">Tasks in the terminal</h2>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>flows tasks                          # your open tasks (add --all as flows:admin, --status completed)
+flows tasks show &lt;id&gt;                # description, form and outcomes
+flows tasks claim &lt;id&gt;
+flows tasks release &lt;id&gt;
+flows tasks complete &lt;id&gt; --outcome approve --values '&#123;"note":"ok"&#125;' --comment "Checked"</code></pre>
+</div>
+<p>All of them need <code ngNonBindable>flows:tasks</code>. <code ngNonBindable>--values</code> is a JSON object matching the form. Add <code ngNonBindable>--json</code> to see the answer of the API.</p>
+<h2 id="the-api">The API</h2>
+<p>Under <code ngNonBindable>/api/v1/qcli/flows/tasks</code>, all with <code ngNonBindable>flows:tasks</code>:</p>
+<table>
+    <thead>
+        <tr><th>Route</th><th>Does</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>GET /tasks</code></td><td>your tasks. Query: <code ngNonBindable>status</code> (<code ngNonBindable>open</code> by default; <code ngNonBindable>open</code>, <code ngNonBindable>completed</code>, <code ngNonBindable>cancelled</code>, <code ngNonBindable>expired</code>, comma separated), <code ngNonBindable>flow</code>, <code ngNonBindable>run</code>, paging. <code ngNonBindable>scope=all</code> lists every task and needs <code ngNonBindable>flows:admin</code>. The answer is <code ngNonBindable>&#123; items, total &#125;</code></td></tr>
+        <tr><td><code ngNonBindable>GET /tasks/count</code></td><td><code ngNonBindable>&#123; open, claimedByMe &#125;</code>, what the button shows</td></tr>
+        <tr><td><code ngNonBindable>GET /tasks/&#123;id&#125;</code></td><td>one task, with its form and outcomes</td></tr>
+        <tr><td><code ngNonBindable>POST /tasks/&#123;id&#125;/claim</code>, <code ngNonBindable>/release</code></td><td>take and give up</td></tr>
+        <tr><td><code ngNonBindable>POST /tasks/&#123;id&#125;/complete</code></td><td>body <code ngNonBindable>&#123; "outcome": "approve", "values": &#123;...&#125;, "comment": "..." &#125;</code></td></tr>
+        <tr><td><code ngNonBindable>POST /tasks/&#123;id&#125;/reassign</code></td><td><code ngNonBindable>flows:admin</code>; body <code ngNonBindable>&#123; "actors": &#123; "groups": ["finance"] &#125; &#125;</code></td></tr>
+        <tr><td><code ngNonBindable>POST /tasks/&#123;id&#125;/cancel</code></td><td><code ngNonBindable>flows:admin</code></td></tr>
+    </tbody>
+</table>
+<h2 id="notifications">Notifications</h2>
+<p>A new task sends a notification (key <code ngNonBindable>flows:task:&lt;id&gt;</code>, kind <code ngNonBindable>flows.task</code>) with the task's title and description and the link <code ngNonBindable>/x/flows/tasks/&lt;id&gt;</code>, which opens the task in the Console. Who sees it:</p>
+<ul>
+    <li>The <strong>users</strong> named in <code ngNonBindable>actors</code> and the <strong>members of its groups</strong>, resolved when the task is made, see it. Nobody else does. A person who joins the group later is not notified (the task is still in their list).</li>
+    <li>When the actors name a <strong>permission</strong>, everyone who holds it gets a second notification.</li>
+    <li>If the server cannot look up people (no users plugin), the task notifies by permission only: the holders of its <code ngNonBindable>permission</code>, or else of <code ngNonBindable>flows:tasks</code>.</li>
+    <li>When actors name people nobody can be found for, no notification is sent; the task is still in the lists.</li>
+</ul>
+<p><code ngNonBindable>remind</code> sends the same notification again with the severity <em>warning</em> and the title starting <em>Reminder:</em>. Completing, cancelling or expiring the task clears its notifications. A reassign notifies the new actors.</p>
+<h2 id="who-may-start-a-flow">Who may start a flow</h2>
+<p>Besides tasks, <code ngNonBindable>runners</code> uses the same actors shape (<code ngNonBindable>users</code>, <code ngNonBindable>groups</code>, <code ngNonBindable>permission</code>) to limit who may start a flow <strong>by hand</strong>: from the Run button, the API, the terminal or MCP. It is a key of the flow document (a sibling of <code ngNonBindable>permissions</code>). Without runners, anyone with <code ngNonBindable>flows:run</code> may start the flow. <code ngNonBindable>flows:admin</code> always may. Anyone else gets 403 <code ngNonBindable>not_runner</code>.</p>
+<ul>
+    <li><strong>Triggers are not checked.</strong> A schedule, an event or a webhook starts the flow whatever its runners say.</li>
+    <li><code ngNonBindable>GET /flows</code> and <code ngNonBindable>GET /flows/&#123;id&#125;</code> answer <code ngNonBindable>canRun</code> for the caller, and the Console hides the Run button when it is false.</li>
+    <li><strong>Runners are for people.</strong> A job of kind <code ngNonBindable>flow</code>, a custom action of kind <code ngNonBindable>flow</code> and a <code ngNonBindable>run_flow</code> step are not checked when they run. They are checked <strong>when they are saved</strong> (a job or action when it is created or updated, a flow when it is published or imported as published): the person saving must be allowed to start the target flow, with its name written out. If not, the save is refused with 403 <code ngNonBindable>permission_escalation</code> and <code ngNonBindable>details.flow</code> names the flow. Nobody can lend a start they do not have. A flow named by a template is only known at run time and is not checked.</li>
+</ul>
+<h2 id="lanes">Lanes</h2>
+<p>A step may carry a <code ngNonBindable>lane</code> (<code ngNonBindable>lane: Finance</code> in YAML), a short text naming the role or team that does the step. The Console keeps it with the layout of the flow. A lane is a label for the reader: it has no effect on a run, and who may act is decided by the task's actors.</p>
+<h2 id="examples">Examples</h2>
+<p>The refund flow asks one group with a form and a due time, and has a branch for each outcome and one for the expiry:</p>
+<docs-flow-example file="refund-approval.flow.yaml"></docs-flow-example>
+<p>The onboarding flow takes the actor from the input, creates one task per item of a checklist in a loop (the outcome <code ngNonBindable>blocked</code> leaves the loop) and waits until the first day before it welcomes the person:</p>
+<docs-flow-example file="employee-onboarding.flow.yaml"></docs-flow-example>
