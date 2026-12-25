@@ -865,3 +865,33 @@ type and a bad timestamp refused without losing the other events of the batch; a
 delivered again and starts the run once; the memory transport's `parallel` and dead letter cap; an instance group
 deleted under a live copy; a RabbitMQ channel closed and restored, an old broadcast dropped; a wait row gone after
 its run ended on another process.
+
+## 22. Rules added by the review of the .NET port (2026-12-25)
+
+The review of the .NET port (report `review3-dotnet.md`, 31 findings, none high) found points that bind all three
+servers. Where a rule changes an earlier section, this section wins.
+
+- **A narrowing to nobody survives every hop.** An empty `userIds` list is written on the wire, in the database
+  transport, in RabbitMQ messages and in outbox rows, and read back as "nobody", never as "no narrowing".
+- **Batch groups run one batch at a time per copy.** `parallel` does not apply to them.
+- **Broadcasts are not rationed.** A copy takes every pending broadcast at each poll (in pages), so a kick, a
+  revocation or a cache drop is never delayed by a backlog limit.
+- **The data limit is measured on the serialized JSON**, whatever in-memory form the data has.
+- **A publish that was not stored fails.** A transport that is stopping refuses the publish (the outbox keeps its
+  row); a writer that is cancelled fails its waiting publishers.
+- **A handler that is stopping throws**, so the event is delivered again; it never returns as if done.
+- **A response cache key or tag over the length limit is not an error:** the request is answered uncached.
+- **An answer that contains the request's scheme, host or port is cached only when the server has a public URL to
+  build it from.** The content feeds and sitemap are sent `no-store` without `publicBaseUrl`.
+- **The table of known paths (`maxVariants`) is bounded** (10,000 paths, least recently used dropped) and never
+  stops new paths from being cached.
+- **Never stored with an answer, besides those of 20.2:** every `Access-Control-*` header (set per request).
+- **A per-token answer is private:** `GET /cache/entry` and the keys list show that it exists and its size, never
+  its value.
+- **Cached public answers are dropped where the content changes** (in the store's write path), not where a change
+  is audited: imports and comments count.
+- **A plugin reaches only its own namespace of `cache.local` too.**
+- **A caller that joins a flight gets no value from before an invalidation:** when the counter changed while the
+  flight ran, late joiners start a new one.
+- A `publish_event` step's time is the server's; a refused event fails the step with `invalid_event`.
+- `PrincipalCacheSeconds` is a setting of the users plugin in the Console on all three servers.
