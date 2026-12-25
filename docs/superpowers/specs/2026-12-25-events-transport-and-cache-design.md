@@ -351,7 +351,8 @@ Settings: `url` (secret; default `QCLI_RABBITMQ_URL`), `exchange` (default `qcli
   ones to the group queue with attempts 0 and acknowledges them; discard acknowledges them. A dead letter's `id` is
   its event id.
 - **Stats:** `pending` is the group queue's message count plus its retry queues', `inFlight` this copy's
-  unacknowledged count, `dead` the dead queue's count, `instances` not given.
+  unacknowledged count, `dead` the dead queue's count, `instances` not given. Only the groups this copy
+  subscribes are listed (the broker cannot list the others without its management API); the Console says so.
 
 ## 7. Outbox
 
