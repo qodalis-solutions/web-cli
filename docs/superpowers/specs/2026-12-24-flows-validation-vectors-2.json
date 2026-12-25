@@ -4138,6 +4138,166 @@
           "severity": "error"
         }
       ]
+    },
+    {
+      "name": "task: an outcome styled success is accepted",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "users": [
+                  "ann"
+                ]
+              },
+              "outcomes": [
+                {
+                  "name": "ok",
+                  "style": "success"
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_ok",
+            "from": "ask",
+            "to": "done",
+            "port": "ok"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "task: an outcome styled warning is accepted",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "users": [
+                  "ann"
+                ]
+              },
+              "outcomes": [
+                {
+                  "name": "ok",
+                  "style": "warning"
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_ok",
+            "from": "ask",
+            "to": "done",
+            "port": "ok"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "task: an outcome style outside default, primary, success, warning, danger",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "users": [
+                  "ann"
+                ]
+              },
+              "outcomes": [
+                {
+                  "name": "ok",
+                  "style": "loud"
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_ok",
+            "from": "ask",
+            "to": "done",
+            "port": "ok"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "ask",
+          "field": "outcomes.0.style",
+          "severity": "error"
+        }
+      ]
     }
   ]
 }
