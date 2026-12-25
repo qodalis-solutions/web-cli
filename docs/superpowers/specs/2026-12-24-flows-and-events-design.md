@@ -1554,6 +1554,10 @@ again. A task's title, description and comment are cut at 200, 2,000 and 4,000 c
 since they are rendered texts. An outcome's `style` is one of `default`, `primary`, `success`, `warning`,
 `danger`.
 
+A webhook's body: the signature is the HMAC of the raw request bytes, whatever the content type. The body is read
+as JSON whatever the content type; an empty body is an empty `trigger.data`; a body that is not JSON answers 400
+`invalid_json` and starts nothing.
+
 A step that waits when its run ends is closed with it: `cancelled` when the run was cancelled, `timed_out`
 when a run limit ended it.
 
