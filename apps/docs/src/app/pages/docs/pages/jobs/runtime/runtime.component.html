@@ -1,1 +1,150 @@
 <h1>Jobs defined at runtime</h1>
+<p>A <strong>job</strong> is work the server runs by itself: on a cron, every few minutes, when an event happens, or when someone starts it. The jobs plugin has always run jobs written in code. It also keeps <strong>jobs defined at runtime</strong>: you create them in the Qodalis Console, through the API, from the terminal, over MCP, or as <code ngNonBindable>*.job.yaml</code> files. No deploy, no code. They use the same scheduler, run history, retries, events and Console page as jobs in code.</p>
+<p>Every runtime job is registered in the scheduler as <code ngNonBindable>def:&lt;name&gt;</code> and has an <strong>origin</strong>:</p>
+<table>
+    <thead>
+        <tr><th>Origin</th><th>Where it comes from</th><th>Can you edit it?</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>code</code></td><td>the host's code or another plugin</td><td>Only its schedule and options (from the job's page). It is not a runtime job.</td></tr>
+        <tr><td><code ngNonBindable>ui</code></td><td>the Console, the API, the terminal, MCP or an import</td><td>Yes, with the <code ngNonBindable>jobs:edit</code> permission</td></tr>
+        <tr><td><code ngNonBindable>file</code></td><td>a <code ngNonBindable>*.job.yaml</code> file</td><td>No. It is read-only and follows its file.</td></tr>
+    </tbody>
+</table>
+<p>Here is a complete job. It runs a command every night, retries twice and raises a notification when it fails.</p>
+<docs-flow-example file="prune-flow-runs.job.yaml"></docs-flow-example>
+<p>Keys are written in this order: <code ngNonBindable>name</code> (lower case letters, digits and hyphens, starting with a letter, at most 60; a saved job cannot be renamed), <code ngNonBindable>title</code>, <code ngNonBindable>description</code>, <code ngNonBindable>enabled</code> (default true), when it runs, <code ngNonBindable>permissions</code>, <code ngNonBindable>params</code>, <code ngNonBindable>run</code>, <code ngNonBindable>retry</code>, <code ngNonBindable>timeout</code>, <code ngNonBindable>overlap</code>, <code ngNonBindable>notify_on_failure</code>, <code ngNonBindable>group</code> and <code ngNonBindable>tags</code>. A disabled job is registered as stopped. YAML uses <code ngNonBindable>snake_case</code> keys (<code ngNonBindable>time_zone</code>); the JSON of the API uses camelCase (<code ngNonBindable>timeZone</code>).</p>
+<h2 id="kinds">Kinds: what a job does</h2>
+<p>The <code ngNonBindable>run.type</code> says what the job does.</p>
+<table>
+    <thead>
+        <tr><th>Kind</th><th>What it does</th><th>Settings</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>command</code></td><td>Runs server commands in order, as the terminal would.</td><td><code ngNonBindable>commands</code> (at least one), <code ngNonBindable>continue_on_error</code></td></tr>
+        <tr><td><code ngNonBindable>http</code></td><td>Sends an HTTP request and checks the answer. It refuses private addresses, and the <code ngNonBindable>httpAllowedHosts</code> setting can limit it to named hosts.</td><td><code ngNonBindable>method</code>, <code ngNonBindable>url</code>, <code ngNonBindable>headers</code>, <code ngNonBindable>body</code>, <code ngNonBindable>expect_status</code></td></tr>
+        <tr><td><code ngNonBindable>flow</code></td><td>Starts a published <a routerLink="/docs/flows/overview">flow</a> and waits for it to end. Cancelling the job run cancels the flow run. Needs the flows plugin.</td><td><code ngNonBindable>flow</code>, <code ngNonBindable>input</code>, <code ngNonBindable>wait</code></td></tr>
+        <tr><td>any action</td><td>With the flows plugin installed, a job can run any <a routerLink="/docs/flows/steps">action step</a> once: <code ngNonBindable>action.notify</code>, <code ngNonBindable>action.publishEvent</code>, and every plugin, host or <a routerLink="/docs/flows/custom-actions">custom action</a> such as <code ngNonBindable>messaging.send</code>, <code ngNonBindable>jobs.trigger</code> or <code ngNonBindable>custom.&lt;name&gt;</code>. Its settings go under <code ngNonBindable>with</code>.</td><td><code ngNonBindable>with</code></td></tr>
+    </tbody>
+</table>
+<p>A step is a kind only when its ports are <code ngNonBindable>out</code>, or <code ngNonBindable>out</code> and <code ngNonBindable>error</code>. Triggers and control steps (conditions, loops, waits) are not kinds. <code ngNonBindable>action.command</code> and <code ngNonBindable>action.http</code> are not listed separately because they are the kinds <code ngNonBindable>command</code> and <code ngNonBindable>http</code>. A failure of the action fails the job run, with its code and message. The permissions of the job must cover what the kind needs: <code ngNonBindable>commands:execute</code> for commands, <code ngNonBindable>http:request</code> for HTTP, <code ngNonBindable>flows:run</code> for a flow, and the step's own permissions for an action. Otherwise saving is refused, and the run is refused again at run time.</p>
+<p>A <code ngNonBindable>command</code> job is the one you saw above. An <code ngNonBindable>http</code> job looks like this: it calls a URL every 15 minutes and fails, and notifies, when the answer is not 2xx.</p>
+<docs-flow-example file="ping-site.job.yaml"></docs-flow-example>
+<p><code ngNonBindable>expect_status</code> takes codes or classes (<code ngNonBindable>200</code>, <code ngNonBindable>2xx</code>); one value is read as a list of one. A <code ngNonBindable>flow</code> job is the simplest way to put a flow that you start by hand on a schedule:</p>
+<docs-flow-example file="daily-hello.job.yaml"></docs-flow-example>
+<p>This job starts the flow <code ngNonBindable>hello</code> at 09:00 each day with an input, and ends with the flow run's status. With <code ngNonBindable>wait: false</code> it only starts the flow and does not follow it. A job that waits for a flow reads the run with an implicit <code ngNonBindable>flows:read</code>.</p>
+<h2 id="parameters">Parameters</h2>
+<p>A job can ask for values when someone starts it. <code ngNonBindable>params</code> is the same parameter list the flows use (see <a routerLink="/docs/flows/parameters">parameters</a>): each has a <code ngNonBindable>name</code>, <code ngNonBindable>title</code>, <code ngNonBindable>description</code>, a <code ngNonBindable>type</code> (<code ngNonBindable>string</code>, <code ngNonBindable>text</code>, <code ngNonBindable>number</code>, <code ngNonBindable>boolean</code>, <code ngNonBindable>select</code> or <code ngNonBindable>json</code>), <code ngNonBindable>required</code>, a <code ngNonBindable>default</code> and, for <code ngNonBindable>select</code>, <code ngNonBindable>options</code>.</p>
+<docs-flow-example file="greet.job.yaml"></docs-flow-example>
+<p>Every text inside <code ngNonBindable>run</code> (the values, not the keys) is a template. Here <code ngNonBindable>&#123;&#123; params.name &#125;&#125;</code> becomes the value given when the job starts. Start it with a value and it greets that person. A scheduled run has no one to ask, so it uses the default, <code ngNonBindable>world</code>.</p>
+<div class="code-block">
+    <span class="code-label">text</span>
+    <pre ngNonBindable><code>jobs trigger greet --params '&#123;"name":"Ana"&#125;'
+jobs definitions test greet --params '&#123;"name":"Ana"&#125;'</code></pre>
+</div>
+<p>The same <code ngNonBindable>&#123; "params": ... &#125;</code> body goes to <code ngNonBindable>POST /api/v1/qcli/jobs/&#123;id&#125;/trigger</code> and <code ngNonBindable>POST /api/v1/qcli/jobs/definitions/&#123;id&#125;/test</code>, and to the MCP tools <code ngNonBindable>jobs_trigger</code> and <code ngNonBindable>jobs_definitions_test</code>. A bad value is 400 <code ngNonBindable>invalid_input</code> with the field name; defaults fill the rest. The run's properties record the values it got.</p>
+<p>A required parameter works only when something gives it a value. A job that starts by itself (cron, interval or event) uses defaults only, so <strong>a required parameter without a default on such a job is a problem at save time</strong>. A job with no schedule, started by hand or by a flow, can have required parameters:</p>
+<docs-flow-example file="pack-order.job.yaml"></docs-flow-example>
+<p>This job has no schedule. The <code ngNonBindable>order-fulfilment</code> example flow starts it for each approved order and passes the order number, which the command prints. In the Console, the Start button opens a form built from the parameter list.</p>
+<p>The templates see <code ngNonBindable>params</code>, <code ngNonBindable>job</code> (<code ngNonBindable>id</code>, <code ngNonBindable>name</code>) and <code ngNonBindable>run</code> (<code ngNonBindable>id</code>). A job started by an event also sees <code ngNonBindable>event</code> (<code ngNonBindable>type</code>, <code ngNonBindable>data</code>, <code ngNonBindable>id</code>), and with the flows plugin <code ngNonBindable>secrets</code>, which the run log masks. Templates work without the flows plugin. A <code ngNonBindable>flow</code> job passes its templated <code ngNonBindable>input</code> to the flow, and the action <code ngNonBindable>jobs.trigger</code> takes <code ngNonBindable>params</code> for the job it starts. A job in code can declare <code ngNonBindable>params</code> too and reads the checked values from <code ngNonBindable>context.params</code>.</p>
+<h2 id="when-it-runs">When a job runs</h2>
+<p>Write at most one of these. With none, the job runs only when someone starts it.</p>
+<table>
+    <thead>
+        <tr><th>Key</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>schedule</code></td><td>A cron of five fields (minute, hour, day of month, month, day of week). <code ngNonBindable>time_zone</code> is an IANA name such as <code ngNonBindable>Europe/Bucharest</code>; the cron is evaluated in it across daylight saving changes. Without it the server's zone is used.</td></tr>
+        <tr><td><code ngNonBindable>interval</code></td><td>A duration such as <code ngNonBindable>30s</code>, <code ngNonBindable>15m</code> or <code ngNonBindable>1h</code>, at least <code ngNonBindable>10s</code>. The next run is the last run plus the interval.</td></tr>
+        <tr><td><code ngNonBindable>on_event</code></td><td>An event type, or a namespace such as <code ngNonBindable>store:*</code>. An optional <code ngNonBindable>filter</code> is an expression on the event (<code ngNonBindable>data.total &gt; 100</code>). Needs the flows plugin: without it, saving is 400 <code ngNonBindable>flows_required</code>. A job ignores events that carry its own job id.</td></tr>
+    </tbody>
+</table>
+<p>Other keys control the run itself:</p>
+<ul>
+    <li><code ngNonBindable>retry</code>: <code ngNonBindable>times</code> (default 0, so a runtime job does not retry unless you ask), <code ngNonBindable>delay</code> and <code ngNonBindable>strategy</code> (<code ngNonBindable>fixed</code>, <code ngNonBindable>linear</code> or <code ngNonBindable>exponential</code>).</li>
+    <li><code ngNonBindable>timeout</code>: a runtime job always has one. The default is <code ngNonBindable>5m</code> and the most is <code ngNonBindable>24h</code>.</li>
+    <li><code ngNonBindable>overlap</code>: what happens when a run is due while one is going. <code ngNonBindable>skip</code> (default) drops it, <code ngNonBindable>queue</code> keeps one waiting, <code ngNonBindable>cancel</code> cancels the running one.</li>
+    <li><code ngNonBindable>notify_on_failure</code>: after the <em>last</em> attempt fails, raises a system notification of severity error (key <code ngNonBindable>jobs:failed:&lt;name&gt;</code>). The next good run resolves it.</li>
+    <li><code ngNonBindable>group</code> and <code ngNonBindable>tags</code>: labels the Jobs page filters by.</li>
+</ul>
+<h2 id="identity-and-permissions">Identity and permissions</h2>
+<p>A runtime job does not run as the person who saved it. It runs as <code ngNonBindable>job:&lt;name&gt;</code> with exactly the permissions in its <code ngNonBindable>permissions</code> list, nothing more. A person who saves a job cannot give it a permission they do not hold: that is 403 <code ngNonBindable>permission_escalation</code>. Jobs read from files and the system are trusted and are not checked this way.</p>
+<table>
+    <thead>
+        <tr><th>Permission</th><th>Allows</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>jobs:read</code></td><td>See jobs, definitions, versions and the schema; check YAML; export YAML</td></tr>
+        <tr><td><code ngNonBindable>jobs:edit</code></td><td>Create, edit, delete and restore jobs defined at runtime, and import them (the API, the terminal, MCP and the Console's buttons)</td></tr>
+        <tr><td><code ngNonBindable>jobs:manage</code></td><td>Start, pause, resume, stop and cancel any job, change its schedule, and run a test of a definition</td></tr>
+    </tbody>
+</table>
+<p><strong>For an installation that already exists:</strong> <code ngNonBindable>jobs:edit</code> is new. A group or API token that had <code ngNonBindable>jobs:manage</code> before the upgrade does not gain it by itself, so those people can still start and stop jobs but can no longer create or change runtime jobs until you grant <code ngNonBindable>jobs:edit</code> to their group. On a server without sign-in every caller is trusted and nothing changes.</p>
+<h2 id="yaml">YAML</h2>
+<p>Every job can be seen and written as YAML. The Console has a <em>Code</em> view that checks the text as you type and shows each problem with its line and column. <code ngNonBindable>POST /yaml/check</code> does the same check without saving, and <code ngNonBindable>POST /yaml</code> turns a definition into YAML. Both need only <code ngNonBindable>jobs:read</code> and change nothing. The check reports every problem at once, each with a code, the field and a message.</p>
+<h2 id="files">Files</h2>
+<p>A file named <code ngNonBindable>*.job.yaml</code>, <code ngNonBindable>*.job.yml</code> or <code ngNonBindable>*.job.json</code> defines a job with origin <code ngNonBindable>file</code>. Keep these in your repository and deploy them with the server. All the examples on this page are such files. There are two settings of the jobs plugin (paths are relative to the server data directory):</p>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>definitionFiles</code></td><td>Paths or globs (<code ngNonBindable>*</code>, <code ngNonBindable>**</code>). The jobs reload when a file changes.</td></tr>
+        <tr><td><code ngNonBindable>definitionDirectory</code></td><td>A directory whose job files are loaded</td></tr>
+    </tbody>
+</table>
+<p>Code can add files with <code ngNonBindable>addJobFiles(globs)</code>, <code ngNonBindable>addJobDirectory(dir)</code> and <code ngNonBindable>addPackageJobs</code>. A job from a file is read-only: you edit the file, not the job. A broken file keeps the last good version of its job and raises the attention item <code ngNonBindable>jobs.source</code> and the notification <code ngNonBindable>jobs:source:&lt;id&gt;</code>. Removing a file unregisters its job and keeps its history. The flows plugin has a <code ngNonBindable>definitionMode</code> setting (<code ngNonBindable>code</code> or <code ngNonBindable>seed</code>) for its own files. The jobs plugin has no such setting: its files are always read-only.</p>
+<h2 id="test-runs">Test runs</h2>
+<p><strong>Test run</strong> runs the job once, right now, directly, and shows the result and the log. It needs <code ngNonBindable>jobs:manage</code>. A test run is not saved in the run history and has no retries and no overlap rule. It runs for at most the job's timeout and ends with the status <code ngNonBindable>completed</code>, <code ngNonBindable>failed</code>, <code ngNonBindable>timed_out</code> or <code ngNonBindable>cancelled</code>. Use it before you enable a job, especially one that sends something.</p>
+<h2 id="versions">Versions</h2>
+<p>Every save is a <strong>version</strong>, and each run records the <code ngNonBindable>definitionVersion</code> it ran. The Versions tab lists them with who saved each and when. <strong>Restore</strong> brings back an old version by saving it as a new one, so nothing is lost. Two people editing the same job do not overwrite each other: an update carries the <code ngNonBindable>expectedRevision</code> it was based on, and a stale one is 409 <code ngNonBindable>conflict</code> with the current <code ngNonBindable>revision</code>. The Console then keeps what you typed and offers to reload or to overwrite.</p>
+<p>Definitions are kept in <code ngNonBindable>&lt;dataDir&gt;/jobs/definitions.json</code> (written atomically). With the <code ngNonBindable>database</code> setting they are kept in the tables <code ngNonBindable>QcliJobDefinitions</code> and <code ngNonBindable>QcliJobDefinitionVersions</code> of that database. Deleting a job keeps its history as far as the scheduler keeps it, and on Node run history stays in memory unless you give the plugin a storage provider.</p>
+<h2 id="console">The Console Jobs page</h2>
+<p>The Jobs page lists all jobs with badges for the origin and the kind. <strong>New job</strong> opens the editor: pick what it does, when it runs, the settings of that kind (a form built from the server's schema), its permissions, parameters and options. The <em>Code</em> view shows the YAML with live checking. <strong>Test run</strong> shows the log and result. The <em>Versions</em> tab lists versions with <strong>Restore</strong>. Save is disabled while the form has problems. The flow kind lists the server's flows and is hidden without the flows plugin. People without <code ngNonBindable>jobs:edit</code> can view a job but not change it. A job in code or from a file shows a note instead of the editor.</p>
+<h2 id="api">API</h2>
+<p>All routes are under <code ngNonBindable>/api/v1/qcli/jobs/definitions</code>. <code ngNonBindable>&#123;id&#125;</code> is a name or <code ngNonBindable>def:&lt;name&gt;</code>.</p>
+<table>
+    <thead>
+        <tr><th>Method</th><th>Path</th><th>Permission</th><th>Answer</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>GET</td><td><code ngNonBindable>/schema</code></td><td><code ngNonBindable>jobs:read</code></td><td>The JSON Schema of a job and <code ngNonBindable>kinds</code> (type, title, <code ngNonBindable>configSchema</code>, <code ngNonBindable>available</code>), with an <code ngNonBindable>ETag</code></td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/yaml/check</code></td><td><code ngNonBindable>jobs:read</code></td><td><code ngNonBindable>&#123; jobs, errors &#125;</code> with line and column</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/yaml</code></td><td><code ngNonBindable>jobs:read</code></td><td><code ngNonBindable>&#123; yaml &#125;</code> for a <code ngNonBindable>definition</code> or <code ngNonBindable>ids</code></td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/import</code></td><td><code ngNonBindable>jobs:edit</code></td><td>201 <code ngNonBindable>&#123; definitions &#125;</code>; all or none; <code ngNonBindable>overwrite</code> replaces</td></tr>
+        <tr><td>GET, POST</td><td><code ngNonBindable>/</code></td><td>read, edit</td><td>A page <code ngNonBindable>&#123; items, total &#125;</code> (<code ngNonBindable>q</code>, <code ngNonBindable>origin</code>); 201 and the definition</td></tr>
+        <tr><td>GET, PUT, DELETE</td><td><code ngNonBindable>/&#123;id&#125;</code></td><td>read, edit, edit</td><td>The definition; an update needs <code ngNonBindable>expectedRevision</code>; 204</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/test</code></td><td><code ngNonBindable>jobs:manage</code></td><td><code ngNonBindable>&#123; status, duration, error?, logs &#125;</code></td></tr>
+        <tr><td>GET</td><td><code ngNonBindable>/&#123;id&#125;/versions[/&#123;n&#125;]</code></td><td><code ngNonBindable>jobs:read</code></td><td>The versions</td></tr>
+        <tr><td>POST</td><td><code ngNonBindable>/&#123;id&#125;/versions/&#123;n&#125;/restore</code></td><td><code ngNonBindable>jobs:edit</code></td><td>The definition</td></tr>
+    </tbody>
+</table>
+<p>A create is <code ngNonBindable>POST /</code> with <code ngNonBindable>&#123; "definition": &#123; ... &#125; &#125;</code>; an update is <code ngNonBindable>PUT /&#123;id&#125;</code> with <code ngNonBindable>&#123; "definition": ..., "expectedRevision": 3 &#125;</code>. A definition answers as <code ngNonBindable>id</code>, <code ngNonBindable>name</code>, <code ngNonBindable>origin</code>, <code ngNonBindable>kind</code>, <code ngNonBindable>revision</code>, <code ngNonBindable>enabled</code>, <code ngNonBindable>definitionVersion</code> and <code ngNonBindable>definition</code>. The jobs list and detail (<code ngNonBindable>GET /api/v1/qcli/jobs</code>) carry <code ngNonBindable>origin</code>, <code ngNonBindable>kind</code>, <code ngNonBindable>definitionVersion</code> and <code ngNonBindable>params</code>. Editing or deleting a job from code or from a file is 409 <code ngNonBindable>code_job</code>.</p>
+<p>Errors have a status and a <code ngNonBindable>code</code>:</p>
+<table>
+    <thead>
+        <tr><th>Code</th><th>Status</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>invalid_definition</code>, <code ngNonBindable>invalid_field</code>, <code ngNonBindable>invalid_input</code>, <code ngNonBindable>invalid_yaml</code></td><td>400</td><td>The definition, a field, the input of a run or the YAML has problems (the issues are listed)</td></tr>
+        <tr><td><code ngNonBindable>flows_required</code></td><td>400</td><td>The job needs the flows plugin</td></tr>
+        <tr><td><code ngNonBindable>forbidden</code>, <code ngNonBindable>permission_escalation</code></td><td>403</td><td>A permission is missing, or the job would hold one the editor does not</td></tr>
+        <tr><td><code ngNonBindable>not_found</code></td><td>404</td><td>No such job or version</td></tr>
+        <tr><td><code ngNonBindable>name_taken</code>, <code ngNonBindable>conflict</code>, <code ngNonBindable>code_job</code></td><td>409</td><td>The name exists, the revision is stale, or the job is not editable here</td></tr>
+    </tbody>
+</table>
+<p>Events <code ngNonBindable>job:created</code>, <code ngNonBindable>job:updated</code>, <code ngNonBindable>job:deleted</code> and <code ngNonBindable>job:source-error</code> go to everyone with <code ngNonBindable>jobs:read</code>. Saves, deletes, restores, imports and tests are audited as <code ngNonBindable>jobs.definition.create</code>, <code ngNonBindable>update</code>, <code ngNonBindable>delete</code>, <code ngNonBindable>restore</code>, <code ngNonBindable>import</code> and <code ngNonBindable>test</code>.</p>
+<h2 id="terminal-and-mcp">Terminal and MCP</h2>
+<p>The <code ngNonBindable>jobs definitions</code> command works with definitions. Every form takes <code ngNonBindable>--json</code>.</p>
+<table>
+    <thead>
+        <tr><th>Command</th><th>Permission</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>jobs definitions list</code>, <code ngNonBindable>show &lt;name&gt; [--yaml]</code>, <code ngNonBindable>versions &lt;name&gt;</code>, <code ngNonBindable>check</code>, <code ngNonBindable>export</code></td><td><code ngNonBindable>jobs:read</code></td></tr>
+        <tr><td><code ngNonBindable>create --definition &lt;yaml|json&gt;</code>, <code ngNonBindable>update &lt;name&gt; --definition</code>, <code ngNonBindable>delete &lt;name&gt; --yes</code>, <code ngNonBindable>restore &lt;name&gt; &lt;n&gt;</code>, <code ngNonBindable>import [--overwrite]</code></td><td><code ngNonBindable>jobs:edit</code></td></tr>
+        <tr><td><code ngNonBindable>test &lt;name&gt; [--params &lt;json&gt;]</code></td><td><code ngNonBindable>jobs:manage</code></td></tr>
+    </tbody>
+</table>
+<p>The MCP tools are <code ngNonBindable>jobs_definitions_list</code>, <code ngNonBindable>_get</code>, <code ngNonBindable>_schema</code>, <code ngNonBindable>_check_yaml</code>, <code ngNonBindable>_save</code>, <code ngNonBindable>_delete</code> and <code ngNonBindable>_test</code> (all prefixed <code ngNonBindable>jobs_definitions</code>). An AI client should read the schema first, then check its YAML, then save.</p>
+<p>See also: <a routerLink="/docs/flows/overview">Flows</a>, <a routerLink="/docs/flows/parameters">parameters</a> and <a routerLink="/docs/flows/permissions">flow permissions</a>.</p>
