@@ -1,6 +1,6 @@
-<h1 align="center">Qodalis</h1>
+<h1 align="center">Qodalis CLI</h1>
 
-<p align="center">A server you extend with plugins, a web Console to operate it, and a terminal for everything the Console does.</p>
+<p align="center">The terminal of Qodalis: a web terminal for Angular, React, Vue and plain TypeScript, and the command line of every Qodalis server.</p>
 
 <div align="center">
 
@@ -18,8 +18,6 @@
 
 </div>
 
-![Help command](https://raw.githubusercontent.com/qodalis-solutions/web-cli/main/assets/help_command.gif)
-
 **Qodalis** is a platform for building and running the back office of an application or a site. It has three parts:
 
 - **The server** (Node.js, .NET or Python, the same API on all three) runs inside your application or on its own. Plugins add what a back office needs: users and sign-in, jobs, flows (automation with a visual builder), content, reports, messaging, files, databases, Docker, a public API, and your own.
@@ -27,6 +25,8 @@
 - **Qodalis CLI** is the terminal: a web terminal you embed in Angular, React, Vue or plain TypeScript, where every server feature is also a command. It also works with no server at all, as a terminal with its own plugins.
 
 Qodalis runs on your own machines: on premise, in your cloud account, or in a container next to your app. A hosted service with a private instance per organization is planned and is not available yet. Read more in [What is Qodalis](https://cli.qodalis.com/docs/what-is-qodalis).
+
+![Help command](https://raw.githubusercontent.com/qodalis-solutions/web-cli/main/assets/help_command.gif)
 
 **This repository is the terminal**: the engine, the Angular, React and Vue components, the plugins and the docs site. Qodalis CLI renders an [xterm.js](https://xtermjs.org/) terminal in your app with a shell-like command line, built-in commands, themes and a runtime package manager. You add commands as **modules** (`ICliModule`): the 40 official plugins (34 here, 6 games in [cli-games](https://github.com/qodalis-solutions/cli-games)), your own commands, or packages installed at runtime with `pkg add`. It can also connect to a Qodalis server (Node.js, .NET or Python) to run server-side commands.
 
