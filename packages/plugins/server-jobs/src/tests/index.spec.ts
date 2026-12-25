@@ -955,6 +955,27 @@ describe('server jobs watch', () => {
         expect(out.info).toContain('Stopped watching job events.');
     });
 
+    it('prints no escape sequence or control character a server sends (error text, job id, type)', async () => {
+        const { context, out, onAbort } = createContext([servers[1]]);
+        const watching = run('watch', context);
+        await waitFor(() => FakeWebSocket.instances.length === 1);
+
+        FakeWebSocket.instances[0].emit({
+            type: 'job:failed',
+            jobId: 'job\x1b]0;owned\x07-1',
+            error: 'boom\x1b[2J\x1b[Hfake\r\nsecond line\x9b31m',
+        });
+        const line = out.lines.find((l) => l.includes('jobId=job'));
+        expect(line).toBeDefined();
+        expect(line).toContain('jobId=job-1');
+        expect(line).toContain('error="boomfakesecond line"');
+        // the only escape sequences left are the colours the command itself adds
+        expect(line!.replace(/\x1b\[[0-9;]*m/g, '')).not.toMatch(/[\x00-\x1f\x7f-\x9f]/);
+
+        onAbort.next();
+        await watching;
+    });
+
     it('stops when the abort signal fires', async () => {
         const { context, out, onAbort, abortController } = createContext([servers[1]]);
         const watching = run('watch', context);

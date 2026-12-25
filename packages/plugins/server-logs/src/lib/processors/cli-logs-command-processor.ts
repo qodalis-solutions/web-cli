@@ -12,6 +12,7 @@ import {
     resolveServerWebSocketUrl,
     cliDefaultServer,
     resolveServerHeaders,
+    stripControlChars,
 } from '@qodalis/cli-core';
 import { LIBRARY_VERSION } from '../version';
 
@@ -232,10 +233,10 @@ class ServerLogsSubProcessor implements ICliCommandProcessor {
                     }
 
                     if (data.type === 'log') {
-                        const timestamp = data.timestamp || '';
-                        const level = (data.level || '').toUpperCase();
-                        const category = data.category || '';
-                        const message = data.message || '';
+                        const timestamp = stripControlChars(data.timestamp);
+                        const level = stripControlChars(data.level).toUpperCase();
+                        const category = stripControlChars(data.category);
+                        const message = stripControlChars(data.message);
 
                         const logLine = `[${timestamp}] ${level} [${category}] ${message}`;
 

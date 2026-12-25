@@ -16,6 +16,7 @@ import {
     writeWrapped,
     joinShellWords,
     splitShellWords,
+    stripControlChars,
 } from '@qodalis/cli-core';
 import { CliJobsService, parseTagArgs } from '../services/cli-jobs-service';
 import { JobDto, JobExecutionDto, JobRunSummaryDto, UpdateJobRequest } from '../models';
@@ -108,7 +109,7 @@ async function findJobOnServers(
                 missing.push(name);
             }
         } catch (e: any) {
-            context.writer.writeError(`Error on server ${name}: ${e.message}`);
+            context.writer.writeError(`Error on server ${name}: ${stripControlChars(e.message)}`);
         }
     }
 
@@ -859,7 +860,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                 context.writer.writeTable(headers, rows);
             } catch (e: any) {
                 context.writer.writeError(
-                    `Failed to list jobs on ${name}: ${e.message}`,
+                    `Failed to list jobs on ${name}: ${stripControlChars(e.message)}`,
                 );
             }
         }
@@ -891,7 +892,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
 
             const lines: [string, string][] = [
                 ['ID', job.id],
-                ['Name', job.name],
+                ['Name', stripControlChars(job.name)],
                 ['Description', job.description],
                 ['Group', job.group ?? '-'],
                 ['Tags', formatTags(job.tags)],
@@ -989,11 +990,11 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                 const serverSuffix =
                     services.length > 1 ? ` on server ${name}` : '';
                 context.writer.writeSuccess(
-                    `Job "${job.name}" ${PAST_TENSE[action] ?? `${action}ed`}${serverSuffix}.`,
+                    `Job "${stripControlChars(job.name)}" ${PAST_TENSE[action] ?? `${action}ed`}${serverSuffix}.`,
                 );
             } catch (e: any) {
                 context.writer.writeError(
-                    `Failed to ${action} job on ${name}: ${e.message}`,
+                    `Failed to ${action} job on ${name}: ${stripControlChars(e.message)}`,
                 );
             }
         }
@@ -1049,13 +1050,13 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
 
                 if (history.items.length === 0) {
                     context.writer.writeInfo(
-                        `No execution history for "${job.name}".`,
+                        `No execution history for "${stripControlChars(job.name)}".`,
                     );
                     continue;
                 }
 
                 context.writer.writeln(
-                    `Showing ${history.items.length} of ${history.total} executions for "${job.name}":`,
+                    `Showing ${history.items.length} of ${history.total} executions for "${stripControlChars(job.name)}":`,
                 );
 
                 const headers = [
@@ -1078,7 +1079,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                 context.writer.writeTable(headers, rows);
             } catch (e: any) {
                 context.writer.writeError(
-                    `Error on server ${name}: ${e.message}`,
+                    `Error on server ${name}: ${stripControlChars(e.message)}`,
                 );
             }
         }
@@ -1122,7 +1123,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                     });
                     if (history.items.length === 0) {
                         context.writer.writeInfo(
-                            `No executions found for "${job.name}".`,
+                            `No executions found for "${stripControlChars(job.name)}".`,
                         );
                         continue;
                     }
@@ -1134,7 +1135,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                 }
 
                 context.writer.writeln(
-                    `Logs for "${job.name}" execution ${execution.id.substring(0, 8)} (${statusColor(execution.status, context.writer)}):`,
+                    `Logs for "${stripControlChars(job.name)}" execution ${execution.id.substring(0, 8)} (${statusColor(execution.status, context.writer)}):`,
                 );
 
                 if (!execution.logs || execution.logs.length === 0) {
@@ -1145,16 +1146,16 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                 for (const entry of execution.logs) {
                     const ts = new Date(entry.timestamp).toLocaleTimeString();
                     const level = logLevelColor(
-                        entry.level,
+                        stripControlChars(entry.level),
                         context.writer,
                     ).padEnd(12);
                     context.writer.writeln(
-                        `  ${context.writer.wrapInColor(ts, CliForegroundColor.White)} ${level} ${entry.message}`,
+                        `  ${context.writer.wrapInColor(ts, CliForegroundColor.White)} ${level} ${stripControlChars(entry.message)}`,
                     );
                 }
             } catch (e: any) {
                 context.writer.writeError(
-                    `Error on server ${name}: ${e.message}`,
+                    `Error on server ${name}: ${stripControlChars(e.message)}`,
                 );
             }
         }
@@ -1208,7 +1209,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
 
         try {
             context.writer.writeln(
-                `Editing job "${context.writer.wrapInColor(job.name, CliForegroundColor.Cyan)}" on server ${name}`,
+                `Editing job "${context.writer.wrapInColor(stripControlChars(job.name), CliForegroundColor.Cyan)}" on server ${name}`,
             );
             context.writer.writeln(
                 'Press Enter to keep current value, or type a new value. Ctrl+C cancels.',
@@ -1311,10 +1312,10 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
 
             await service.updateJob(job.id, update);
             context.writer.writeSuccess(
-                `Job "${job.name}" updated successfully.`,
+                `Job "${stripControlChars(job.name)}" updated successfully.`,
             );
         } catch (e: any) {
-            context.writer.writeError(`Error on server ${name}: ${e.message}`);
+            context.writer.writeError(`Error on server ${name}: ${stripControlChars(e.message)}`);
         }
     }
 
@@ -1362,18 +1363,18 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
         for (const { name, service, job } of matches) {
             const where = services.length > 1 ? ` on server ${name}` : '';
             const which = status ? `${status} runs` : 'finished runs';
-            if (!(await this.confirmDelete(cmd, context, `Delete the ${which} of job "${job.name}"${where}?`))) {
+            if (!(await this.confirmDelete(cmd, context, `Delete the ${which} of job "${stripControlChars(job.name)}"${where}?`))) {
                 return;
             }
             try {
                 const deleted = await service.clearHistory(job.id, status);
                 context.writer.writeSuccess(
                     deleted === 0
-                        ? `No ${which} of "${job.name}" to delete${where}.`
-                        : `Deleted ${deleted} ${deleted === 1 ? 'run' : 'runs'} of "${job.name}"${where}.`,
+                        ? `No ${which} of "${stripControlChars(job.name)}" to delete${where}.`
+                        : `Deleted ${deleted} ${deleted === 1 ? 'run' : 'runs'} of "${stripControlChars(job.name)}"${where}.`,
                 );
             } catch (e: any) {
-                context.writer.writeError(`Failed to clear history on ${name}: ${e.message}`);
+                context.writer.writeError(`Failed to clear history on ${name}: ${stripControlChars(e.message)}`);
             }
         }
     }
@@ -1403,17 +1404,17 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                 const execId = await resolveRunId(service, job.id, runId);
                 if (execId === null) {
                     context.writer.writeError(
-                        `Run ID "${runId}" matches several runs of "${job.name}"${where}; give more characters.`,
+                        `Run ID "${runId}" matches several runs of "${stripControlChars(job.name)}"${where}; give more characters.`,
                     );
                     continue;
                 }
-                if (!(await this.confirmDelete(cmd, context, `Delete run ${execId} of job "${job.name}"${where}?`))) {
+                if (!(await this.confirmDelete(cmd, context, `Delete run ${execId} of job "${stripControlChars(job.name)}"${where}?`))) {
                     return;
                 }
                 await service.deleteRun(job.id, execId);
-                context.writer.writeSuccess(`Deleted run ${execId} of "${job.name}"${where}.`);
+                context.writer.writeSuccess(`Deleted run ${execId} of "${stripControlChars(job.name)}"${where}.`);
             } catch (e: any) {
-                context.writer.writeError(`Failed to delete the run on ${name}: ${e.message}`);
+                context.writer.writeError(`Failed to delete the run on ${name}: ${stripControlChars(e.message)}`);
             }
         }
     }
@@ -1474,7 +1475,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                 context.writer.writeTable(
                     ['Job', 'ID', 'Status', 'Started', 'Duration', 'Retry', 'Error'],
                     result.items.map((exec) => [
-                        exec.jobName ?? exec.jobId,
+                        stripControlChars(exec.jobName ?? exec.jobId),
                         exec.id.substring(0, 8),
                         statusColor(exec.status, context.writer),
                         formatRelativeTime(exec.startedAt),
@@ -1484,7 +1485,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                     ]),
                 );
             } catch (e: any) {
-                context.writer.writeError(`Failed to list runs on ${name}: ${e.message}`);
+                context.writer.writeError(`Failed to list runs on ${name}: ${stripControlChars(e.message)}`);
             }
         }
     }
@@ -1534,11 +1535,11 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                     context.writer.writeln();
                     context.writer.writeTable(
                         ['Job', 'Runs', 'Succeeded', 'Failed', 'Cancelled', 'Success', 'Avg', 'P95'],
-                        jobs.map((j) => statsRow(j.jobName ?? j.jobId, j)),
+                        jobs.map((j) => statsRow(stripControlChars(j.jobName ?? j.jobId), j)),
                     );
                 }
             } catch (e: any) {
-                context.writer.writeError(`Failed to read statistics on ${name}: ${e.message}`);
+                context.writer.writeError(`Failed to read statistics on ${name}: ${stripControlChars(e.message)}`);
             }
         }
     }
@@ -1668,20 +1669,20 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
 
                         let detail = '';
                         if (data.jobId) {
-                            detail += ` jobId=${data.jobId}`;
+                            detail += ` jobId=${stripControlChars(data.jobId)}`;
                         }
                         if (data.executionId) {
-                            detail += ` execId=${data.executionId.substring(0, 8)}`;
+                            detail += ` execId=${stripControlChars(String(data.executionId).substring(0, 8))}`;
                         }
                         if (data.duration != null) {
                             detail += ` duration=${formatDuration(data.duration)}`;
                         }
                         if (data.error) {
-                            detail += ` error="${data.error}"`;
+                            detail += ` error="${stripControlChars(data.error)}"`;
                         }
 
                         const eventType = statusColor(
-                            data.type.replace('job:', ''),
+                            stripControlChars(String(data.type).replace('job:', '')),
                             context.writer,
                         );
 
@@ -1711,7 +1712,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                 };
             } catch (e: any) {
                 context.writer.writeError(
-                    `Failed to connect to ${serverName}: ${e.message}`,
+                    `Failed to connect to ${serverName}: ${stripControlChars(e.message)}`,
                 );
             }
         }
