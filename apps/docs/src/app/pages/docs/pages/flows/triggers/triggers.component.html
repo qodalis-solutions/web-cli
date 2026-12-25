@@ -135,7 +135,8 @@
     <li>The answer is <code ngNonBindable>202 &#123; "runId": ... &#125;</code> as soon as the run is queued; the flow runs on its own.</li>
 </ul>
 <h3 id="webhook-signature">Checking a signature</h3>
-<p>With a <code ngNonBindable>secret</code>, the caller signs the <strong>raw body</strong> with HMAC-SHA256 and sends the hexadecimal result as <code ngNonBindable>X-Signature: sha256=&lt;hex&gt;</code>. The server compares it in constant time. A missing or wrong signature is 401 <code ngNonBindable>bad_signature</code> and starts nothing.</p>
+<p>With a <code ngNonBindable>secret</code>, the caller signs the <strong>raw body</strong> with HMAC-SHA256 and sends the hexadecimal result as <code ngNonBindable>X-Signature: sha256=&lt;hex&gt;</code>. The server compares it in constant time. A missing or wrong signature is 401 <code ngNonBindable>bad_signature</code> and starts nothing. The signature covers the bytes exactly as you send them (spacing and key order included), whatever the content type.</p>
+<p>The body is read as JSON whatever the content type: <code ngNonBindable>text/plain</code> with a JSON text works. An empty body gives an empty <code ngNonBindable>trigger.data</code>. A body that is not JSON is 400 <code ngNonBindable>invalid_json</code> and starts nothing (the signature is checked first).</p>
 <div class="code-block">
     <span class="code-label">bash</span>
     <pre ngNonBindable><code>BODY='&#123;"id":"A-17","customer":"Dana"&#125;'
@@ -154,6 +155,7 @@ curl -X POST "$SERVER/api/qcli/flows/hooks/$TOKEN" \
     <tbody>
         <tr><td>202</td><td></td><td>the run was queued: <code ngNonBindable>&#123; runId &#125;</code></td></tr>
         <tr><td>401</td><td><code ngNonBindable>bad_signature</code></td><td>the trigger has a secret and <code ngNonBindable>X-Signature</code> does not match the body</td></tr>
+        <tr><td>400</td><td><code ngNonBindable>invalid_json</code></td><td>the body is not JSON (and has a valid signature, when the trigger has a secret)</td></tr>
         <tr><td>404</td><td><code ngNonBindable>not_found</code></td><td>unknown token, a flow that is disabled or has no published version, or a flow whose trigger is not a webhook</td></tr>
         <tr><td>413</td><td><code ngNonBindable>too_large</code></td><td>the body is over 256 KB</td></tr>
         <tr><td>429</td><td><code ngNonBindable>rate_limited</code></td><td>more than 60 calls a minute with the same token</td></tr>
