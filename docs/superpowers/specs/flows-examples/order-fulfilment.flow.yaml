@@ -2,10 +2,11 @@
 # {"id": "A-17", "customer": "Dana", "email": "dana@example.com", "lines": [{"sku": "mug", "qty": 2, "price": 8}]}.
 # A check refuses an empty order, a loop totals the lines, and a switch sends orders over 1000 to the group finance (two days to
 # answer, then the group admin gets one day). Approved orders start the warehouse job pack-order and send the customer an email.
-# Every failure lands on the one notify step `alert`.
+# A step that fails lands on the one notify step `alert` (every step but the tasks' answers has on_error: alert); an order that nobody
+# decides on, not even the group admin, ends the run failed by itself (`abandoned`).
 name: order-fulfilment
 title: Fulfil an order
-description: A webhook, a check, a loop, a switch, tasks with an escalation, a job, a message and one place where every failure ends.
+description: A webhook, a check, a loop, a switch, tasks with an escalation, a job, a message and one place where a failed step ends.
 permissions: [jobs:manage, messaging:send]
 variables:
   total: 0
@@ -27,11 +28,13 @@ steps:
     as: line
     each: add_line
     done: over_limit
+    on_error: alert
   - id: add_line
     lane: System
     type: set
     values:
       total: "{{ vars.total + vars.line.qty * vars.line.price }}"
+    on_error: alert
     next: each_line
   - id: over_limit
     name: Over the limit?
@@ -41,6 +44,7 @@ steps:
     cases:
       "true": review
     default: pack
+    on_error: alert
   - id: review
     name: Finance reviews the order
     lane: Finance
@@ -60,6 +64,7 @@ steps:
         next: rejected
     due: 2d
     timeout: escalate
+    on_error: alert
   - id: escalate
     name: Finance did not answer
     lane: Finance
@@ -71,6 +76,7 @@ steps:
     approve: pack
     reject: rejected
     timeout: abandoned
+    on_error: alert
   - id: pack
     name: Pack the order
     lane: Warehouse
