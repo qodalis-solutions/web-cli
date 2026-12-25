@@ -1713,6 +1713,12 @@ A run that is `queued` or `waiting` says what it waits for. `GET /runs/{id}` and
 | `queue` | queued because the flow has `maxConcurrentRuns` runs already | none; "<n> of <max> runs of this flow are active" |
 | `worker` | queued for more than 10 seconds for no other reason | none; "no worker picked it up" (flows disabled, worker stopped, or busy) |
 
+`waitingFor` also carries `data`, the facts of the wait as fields, so a client writes its own translated sentence and
+never reads `detail` (English, for terminals and logs): `task` `{ title, actors: { users, groups, permission? } }`;
+`event` `{ type, match }`; `retry` `{ attempt, maxAttempts, error }`; `subflow` `{ flow, status? }` (`status` only on
+`GET /runs/{id}`); `debugger` `{ step }` (the step's name); `queue` `{ active, max }`; `timer` and `worker` none.
+`data` is stored with the wait (column `WaitDataJson`, at most 2 KB) and is on list items too.
+
 `since` is when the wait began, `until` the time it ends by itself (a due time, a timeout, the next attempt, the end
 of `maxRunDays`), `nodeId` the step (absent for `queue` and `worker`). The kind, the step and `since` are columns of
 the run row (`WaitKind`, `WaitNodeId`, `WaitSince`; migration), written when the run parks and cleared when it
