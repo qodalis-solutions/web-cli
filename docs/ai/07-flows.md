@@ -691,3 +691,36 @@ MCP (when enabled): `flows_list`, `flows_get`, `flows_steps`, `flows_validate`, 
 | `jobs:read`, `jobs:edit`, `jobs:manage` | jobs: see; create, edit, delete runtime jobs; start, stop, test |
 
 The API gate needs `flows:read`; the service checks the finer permission per action, so a `flows:run`-only token can run but not edit. A flow runs as `flow:<name>` with exactly its `permissions` list; each step type has `requiredPermissions` (`commands:execute`, `http:request`, `events:publish`, `messaging:send`, `jobs:manage`, ...) that the list must hold, else `permission_denied`. `jobs:edit` is new: a group or token that had `jobs:manage` does not gain it by itself, so existing installations must grant it to whoever creates or edits runtime jobs. A server without sign-in treats every caller as trusted.
+
+## Trace and debug a flow run
+
+A run says what it waits for, and a debug run records a trace of every step, pauses before steps and can skip a step with a mock.
+
+- **Why a run waits:** `GET /flows/runs/{id}` and each item of `GET /flows/runs` carry `waitingFor` while the run is `queued` or `waiting`: `{ kind, nodeId?, since, until?, ref?, detail? }`, `kind` one of `task`, `event`, `timer`, `retry`, `subflow`, `debugger`, `queue` (the flow has `max_concurrent_runs` active runs), `worker` (queued for over 10 seconds for no other reason). `GET /runs` filters with `waitingFor=<kinds>`, `waitingOver=<duration>`, `debug=true|false` and sorts the longest wait first with `sort=waiting`.
+- **Debug run:** `POST /flows/{id}/run` with `debug: true` (needs `flows:edit` and `flows:run`) records a `trace` on each step row: `evaluations` (each template or expression with its value, at most 50), `vars`, `decision` (`if`, `switch`, loop turn, task outcome), `mocked` and `events` (started, retry scheduled, parked, resumed, timed out, aborted, mocked). Secrets are masked; a trace is cut at 64 KB. An ordinary run records none.
+- **Pause and step:** the start also takes `pause` (`first` or `each`), `breakpoints` (step ids) and `fromRun` (the input and trigger data of another run, also for ordinary runs). A paused run is `waiting` with `waitingFor.kind = "debugger"` and nothing of the step has run. `POST /flows/runs/{id}/debug` with `{ action: "step" | "continue" | "stop", breakpoints?, mocks? }` answers it (409 `not_paused`, 409 `not_debug`). The pause survives restarts and works across copies; after one hour the run is cancelled with `debug_timeout`.
+- **Mocks:** `mocks: { "<step>": { "port": "out", "output": {} } }` skips a step and ends it by that port with that output. An unknown step or port is 400 `invalid_request`; a trigger, `end` and `fail` cannot be mocked.
+
+```bash
+flows run debug-me --debug --pause first --input '{"amount": 1500}'
+flows run debug <run id> step
+flows run trace <run id> [--step <id>]
+flows run debug <run id> continue
+flows run debug-me --debug --break big --mock 'quote=out:{"fee":0}'
+flows run debug-me --from-run <run id>
+flows runs --waiting-for event --waiting-over 1h
+```
+
+MCP: `flows_run_explain` says why a run failed or where it is stuck; `flows_run_get` returns the run with its first 100 steps. The Console builder has a **Debug** button (Step, Continue, Stop, Restart, breakpoints, a panel with the run's variables and each step's input, output and trace). The example `debug-me` is in the Node demo.
+
+## Rules that keep a flow inside its author's permissions
+
+A flow, an action or a job can never do more than the person who saved it, and values never turn into code.
+
+- **Drafts and runners:** running a draft needs every permission the draft declares (403 `permission_escalation`), as publishing does. Runners are those of the latest published version; a retry checks them (403 `not_runner`). A flow named by a template cannot be checked when saved, so at run time it starts only a flow that names no runners.
+- **Custom actions** have their own `permissions` list (default none). Inside the action a permission is held only when the flow or job and the action both hold it; creating or updating an action needs every permission it lists.
+- **Secrets:** `secrets.NAME` is read only as a bare reference alone inside `{{ }}` (`secret_expression` otherwise) and only by steps that send a value out (`http`, `command`, `messaging.send`, `databases.query`, a custom action's `run`, the HTTP and command kinds of runtime jobs; `secret_not_allowed` elsewhere). A webhook's `secret` is exactly `{{ secrets.NAME }}` (`secret_literal`).
+- **Commands:** the line is split into words before values go in; a word that is one value and renders to text starting with `-` fails with `config_error` ("a value cannot be a flag").
+- **SQL:** the `sql` of `databases.query` is never a template (`sql_template`); use `@name` and `parameters`.
+- **Events:** a flow or job starts only from an event whose declaration allows triggers (`triggers: false` and single-user types never) and whose audience permission the flow holds (`event_not_triggerable`, `event_permission`). `wait_for_event` names one exact type. `events publish` and `publish_event` cannot publish another plugin's type unless it is `publishable` (`reserved_event_type`).
+- **Sources:** one bad definition file never stops the plugin: the other files load, the faulty file keeps its last good flows, and the fault is reported (source `error` and `faults`, an attention item, notification `flows:source:<id>`, event `flow:source-error`).
