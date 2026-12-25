@@ -960,3 +960,17 @@ every entry of the server's `users` namespace (principals), and per-token answer
 `{ private: true, size }` for them. The ` (local)` suffix on namespace names is gone: the store says where an entry
 is. Clearing a memory or local store acts on this copy only, and the Console says so when the server has several
 copies; clearing `main` in two-level mode clears Redis and tells every copy to drop its memory level.
+
+## 25. Three decisions after the ports (2026-12-25)
+
+- **A failed Redis delete is known to every copy.** The `cache:invalidated` announcement of a delete that Redis
+  refused carries `pending: true`; a copy that receives it treats those keys, tags or prefixes as missing (it does
+  not read them from Redis nor refill its memory from it) for 60 seconds or until an announcement without
+  `pending` for the same target arrives, which the retrying copy sends when the delete succeeded.
+- **The deployment id always exists.** Without the option it is `default`, so the Redis key prefix is always
+  `qcli:cache:<id>:` and the RabbitMQ exchange `qcli.events.<id>` (this replaces the bare defaults of 20.1): one
+  deployment's prefix is never the start of another's, and a clear never reaches a neighbour.
+- **The reference server has every fix a port has.** What a port's review fixed and Node lacks is fixed on Node:
+  a delay before a failed RabbitMQ republish is requeued, a retried resume of a flow wait after a store error,
+  `events tail` revalidating its principal (every 60 seconds and on the users events) and ending when it no longer
+  resolves, bounded broadcast and memory transport queues.
