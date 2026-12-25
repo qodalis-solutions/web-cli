@@ -53,7 +53,7 @@
     <li><strong>`false` and `0` are values</strong>, not absence.</li>
     <li><strong>No conversion.</strong> A <code ngNonBindable>number</code> given as <code ngNonBindable>"5"</code>, a <code ngNonBindable>boolean</code> given as <code ngNonBindable>"true"</code> and a <code ngNonBindable>string</code> given as <code ngNonBindable>5</code> are refused. A <code ngNonBindable>select</code> outside its options is refused.</li>
     <li><strong>`json`</strong> takes objects and lists, as they are.</li>
-    <li><strong>Without a list</strong>, only an empty input passes.</li>
+    <li><strong>Without a list</strong>, only an empty input passes this check. A manual flow whose trigger has neither <code ngNonBindable>params</code> nor <code ngNonBindable>inputSchema</code> takes any input unchecked.</li>
 </ul>
 <p>The cases below use this list, called <strong>list L</strong>:</p>
 <div class="code-block">
