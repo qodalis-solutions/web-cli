@@ -1,0 +1,2067 @@
+{
+  "description": "Shared vectors of runtime job definitions (contract 2026-12-24-flows-and-events-design.md section 17). `flows`: the flows plugin as the validator sees it when a case says context \"flows\": `steps` are the step kinds it knows (type, title, available, ports, requiredPermissions, configSchema; its step-config check answers no problems) and an expression containing \"((\" is an error (\"unexpected (\"); context \"none\" is no flows plugin at all, \"deferred\" is a file read at startup before the flows plugin has mounted (what needs it is not reported). `validate`: a `definition` (raw, canonicalized first) checked as `validateJob(definition, context)`; `issues` are { code, field, severity? } compared as a set (severity defaults to error; messages are not compared). `read`: a YAML text read with the context: the `definitions` it gives (canonical form, compared deeply; keys of objects in any order) or its `errors` ({ line, column, code }, compared as a set). `write`: `definitions` written as YAML must give exactly `yaml` (several definitions are several documents separated by ---), and every write case reads back to its definitions. Intended, so a port does not \"fix\" it: a command job needs no `commands:execute` in its permissions (each command checks its own permissions when it runs, as `action.command` does); http, flow and plugin-step jobs do list theirs. `examples`: the example job files (`yaml`, with their comments) read to `definition`; `writes` is what the writer makes of that definition (the comments are gone), and it reads back to the same definition.",
+  "version": 1,
+  "flows": {
+    "steps": [
+      {
+        "type": "messaging.send",
+        "title": "Send",
+        "available": true,
+        "ports": [
+          "out"
+        ],
+        "requiredPermissions": [
+          "messaging:send"
+        ],
+        "configSchema": {
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "type": "control.if",
+        "title": "If",
+        "available": true,
+        "ports": [
+          "true",
+          "false"
+        ],
+        "requiredPermissions": [],
+        "configSchema": {}
+      },
+      {
+        "type": "demo.gone",
+        "title": "Gone",
+        "available": false,
+        "ports": [
+          "out"
+        ],
+        "requiredPermissions": [],
+        "configSchema": {}
+      },
+      {
+        "type": "demo.branch",
+        "title": "Branches",
+        "available": true,
+        "ports": [
+          "out",
+          "other"
+        ],
+        "requiredPermissions": [],
+        "configSchema": {}
+      }
+    ],
+    "expressionError": "an expression that contains \"((\" is an error (text \"unexpected (\")"
+  },
+  "validate": [
+    {
+      "name": "a minimal command job",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        }
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "no name",
+      "definition": {
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo"
+          ]
+        },
+        "permissions": [
+          "commands:execute"
+        ]
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "missing_field",
+          "field": "name"
+        }
+      ]
+    },
+    {
+      "name": "a name with a capital",
+      "definition": {
+        "name": "Bad",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "name"
+        }
+      ]
+    },
+    {
+      "name": "a reserved name",
+      "definition": {
+        "name": "schema",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "name"
+        }
+      ]
+    },
+    {
+      "name": "a name of 61 characters",
+      "definition": {
+        "name": "abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "name"
+        }
+      ]
+    },
+    {
+      "name": "an unknown key",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "nope": 1
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "nope"
+        }
+      ]
+    },
+    {
+      "name": "title, description and group too long",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "title": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+        "description": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "group": "ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg"
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "title"
+        },
+        {
+          "code": "invalid_field",
+          "field": "description"
+        },
+        {
+          "code": "invalid_field",
+          "field": "group"
+        }
+      ]
+    },
+    {
+      "name": "enabled and notifyOnFailure that are not booleans",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "enabled": "yes",
+        "notifyOnFailure": 1
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "enabled"
+        },
+        {
+          "code": "invalid_field",
+          "field": "notifyOnFailure"
+        }
+      ]
+    },
+    {
+      "name": "a schedule with a time zone",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "schedule": "0 9 * * *",
+        "timeZone": "Europe/Bucharest"
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "a schedule that is not a cron expression",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "schedule": "every day"
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "schedule"
+        }
+      ]
+    },
+    {
+      "name": "a time zone without a schedule",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "interval": "1m",
+        "timeZone": "Europe/Bucharest"
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "timeZone"
+        }
+      ]
+    },
+    {
+      "name": "a time zone that does not exist",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "schedule": "0 9 * * *",
+        "timeZone": "Mars/Base"
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "timeZone"
+        }
+      ]
+    },
+    {
+      "name": "an interval of 10 seconds",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "interval": "10s"
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "an interval under 10 seconds",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "interval": "9s"
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "interval"
+        }
+      ]
+    },
+    {
+      "name": "an interval that is not a duration",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "interval": "often"
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "interval"
+        }
+      ]
+    },
+    {
+      "name": "schedule and interval together",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "schedule": "0 9 * * *",
+        "interval": "1m"
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "interval"
+        }
+      ]
+    },
+    {
+      "name": "interval and on_event together",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "interval": "1m",
+        "onEvent": "a:b"
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "onEvent"
+        }
+      ]
+    },
+    {
+      "name": "on_event with a filter, flows installed",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "onEvent": "job:failed",
+        "filter": "data.jobId != \"x\""
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "on_event with a filter that does not parse",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "onEvent": "job:failed",
+        "filter": "data.(("
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_expression",
+          "field": "filter"
+        }
+      ]
+    },
+    {
+      "name": "a filter without on_event",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "filter": "true"
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "filter"
+        }
+      ]
+    },
+    {
+      "name": "on_event with a filter, without the flows plugin (the filter needs it)",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "onEvent": "job:failed",
+        "filter": "data.x == 1"
+      },
+      "context": "none",
+      "issues": [
+        {
+          "code": "flows_required",
+          "field": "filter"
+        }
+      ]
+    },
+    {
+      "name": "on_event with a filter while flows may mount later: not reported",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "onEvent": "job:failed",
+        "filter": "data.x == 1"
+      },
+      "context": "deferred",
+      "issues": []
+    },
+    {
+      "name": "on_event that is not an event type",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "onEvent": "not an event"
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "onEvent"
+        }
+      ]
+    },
+    {
+      "name": "permissions that are not names",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "Bad Name"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "permissions"
+        }
+      ]
+    },
+    {
+      "name": "retry and timeout and overlap",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "retry": {
+          "times": 3,
+          "delay": "30s",
+          "strategy": "exponential"
+        },
+        "timeout": "10m",
+        "overlap": "queue"
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "retry times 11",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "retry": {
+          "times": 11
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "retry.times"
+        }
+      ]
+    },
+    {
+      "name": "retry strategy that does not exist",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "retry": {
+          "strategy": "random"
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "retry.strategy"
+        }
+      ]
+    },
+    {
+      "name": "retry with an unknown member",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "retry": {
+          "nope": 1
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "retry.nope"
+        }
+      ]
+    },
+    {
+      "name": "timeout of 25 hours",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "timeout": "25h"
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "timeout"
+        }
+      ]
+    },
+    {
+      "name": "overlap that does not exist",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "overlap": "both"
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "overlap"
+        }
+      ]
+    },
+    {
+      "name": "tags that are a list of names",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "tags": [
+          "a",
+          "b"
+        ]
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "tags that are not names",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "tags": [
+          1
+        ]
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "tags"
+        }
+      ]
+    },
+    {
+      "name": "no run",
+      "definition": {
+        "name": "j"
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "missing_field",
+          "field": "run"
+        }
+      ]
+    },
+    {
+      "name": "run that is not an object",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": "echo"
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "run"
+        }
+      ]
+    },
+    {
+      "name": "run without a type",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "commands": [
+            "echo"
+          ]
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "missing_field",
+          "field": "run.type"
+        }
+      ]
+    },
+    {
+      "name": "command job without commands",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command"
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "missing_field",
+          "field": "run.commands"
+        }
+      ]
+    },
+    {
+      "name": "command job needs commands:execute",
+      "definition": {
+        "name": "j",
+        "permissions": [],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        }
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "http job",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "http:request"
+        ],
+        "run": {
+          "type": "http",
+          "url": "https://example.com",
+          "expectStatus": [
+            "2xx"
+          ]
+        }
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "http job needs http:request",
+      "definition": {
+        "name": "j",
+        "run": {
+          "type": "http",
+          "url": "https://example.com"
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "missing_field",
+          "field": "permissions"
+        }
+      ]
+    },
+    {
+      "name": "http job with a method and body",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "http:request"
+        ],
+        "run": {
+          "type": "http",
+          "url": "https://example.com",
+          "method": "POST",
+          "body": "{}",
+          "headers": {
+            "a": "b"
+          }
+        }
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "http job with an unknown run member",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "http:request"
+        ],
+        "run": {
+          "type": "http",
+          "url": "https://example.com",
+          "nope": 1
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "run.nope"
+        }
+      ]
+    },
+    {
+      "name": "flow job",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "flows:run"
+        ],
+        "run": {
+          "type": "flow",
+          "flow": "hello",
+          "input": {
+            "a": 1
+          }
+        }
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "flow job without the flows plugin",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "flows:run"
+        ],
+        "run": {
+          "type": "flow",
+          "flow": "hello"
+        }
+      },
+      "context": "none",
+      "issues": [
+        {
+          "code": "flows_required",
+          "field": "run.type"
+        }
+      ]
+    },
+    {
+      "name": "flow job without the flow name",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "flows:run"
+        ],
+        "run": {
+          "type": "flow"
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "missing_field",
+          "field": "run.flow"
+        }
+      ]
+    },
+    {
+      "name": "flow job needs flows:run",
+      "definition": {
+        "name": "j",
+        "run": {
+          "type": "flow",
+          "flow": "hello"
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "missing_field",
+          "field": "permissions"
+        }
+      ]
+    },
+    {
+      "name": "any action: messaging.send under run.with",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "messaging:send"
+        ],
+        "run": {
+          "type": "messaging.send",
+          "with": {
+            "to": "a@b.c"
+          }
+        }
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "any action needs the permissions of the step",
+      "definition": {
+        "name": "j",
+        "run": {
+          "type": "messaging.send",
+          "with": {
+            "to": "a@b.c"
+          }
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "missing_field",
+          "field": "permissions"
+        }
+      ]
+    },
+    {
+      "name": "any action: a step type that does not exist",
+      "definition": {
+        "name": "j",
+        "run": {
+          "type": "demo.nope"
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "run.type"
+        }
+      ]
+    },
+    {
+      "name": "any action: a step that is not available",
+      "definition": {
+        "name": "j",
+        "run": {
+          "type": "demo.gone"
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "run.type"
+        }
+      ]
+    },
+    {
+      "name": "any action: a control step is not an action kind",
+      "definition": {
+        "name": "j",
+        "run": {
+          "type": "control.if"
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "run.type"
+        }
+      ]
+    },
+    {
+      "name": "any action: a step that branches on its ports",
+      "definition": {
+        "name": "j",
+        "run": {
+          "type": "demo.branch"
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "run.type"
+        }
+      ]
+    },
+    {
+      "name": "any action: action.command is the kind command",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "action.command"
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "run.type"
+        }
+      ]
+    },
+    {
+      "name": "any action: without the flows plugin",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "messaging:send"
+        ],
+        "run": {
+          "type": "messaging.send",
+          "with": {
+            "to": "x"
+          }
+        }
+      },
+      "context": "none",
+      "issues": [
+        {
+          "code": "flows_required",
+          "field": "run.type"
+        }
+      ]
+    },
+    {
+      "name": "any action: with is not an object",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "messaging:send"
+        ],
+        "run": {
+          "type": "messaging.send",
+          "with": "x"
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "run.with"
+        }
+      ]
+    },
+    {
+      "name": "params: a valid list on a job without a schedule",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "params": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "params: a list with a problem",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "params": [
+          {
+            "name": "Bad",
+            "type": "string"
+          }
+        ]
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.name"
+        }
+      ]
+    },
+    {
+      "name": "params: a required parameter without a default on a scheduled job",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "schedule": "0 9 * * *",
+        "params": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.required"
+        }
+      ]
+    },
+    {
+      "name": "params: the same on an interval job",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "interval": "1m",
+        "params": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.required"
+        }
+      ]
+    },
+    {
+      "name": "params: the same on an event job",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "onEvent": "a:b",
+        "params": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true
+          }
+        ]
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.required"
+        }
+      ]
+    },
+    {
+      "name": "params: a required parameter with a default on a scheduled job",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "schedule": "0 9 * * *",
+        "params": [
+          {
+            "name": "name",
+            "type": "string",
+            "required": true,
+            "default": "x"
+          }
+        ]
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "params: a parameter that is not required on a scheduled job",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo hi"
+          ]
+        },
+        "schedule": "0 9 * * *",
+        "params": [
+          {
+            "name": "name",
+            "type": "string"
+          }
+        ]
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "templates: a command that reads params",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo {{ params.name }}"
+          ]
+        },
+        "params": [
+          {
+            "name": "name",
+            "type": "string"
+          }
+        ]
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "templates: an expression that does not parse",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo {{ ((x }}"
+          ]
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_expression",
+          "field": "run.commands.0"
+        }
+      ]
+    },
+    {
+      "name": "templates: a root that is not available in a job",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo {{ trigger.input.x }}"
+          ]
+        }
+      },
+      "context": "flows",
+      "issues": [
+        {
+          "code": "invalid_expression",
+          "field": "run.commands.0"
+        }
+      ]
+    },
+    {
+      "name": "templates: event data in an event job",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo {{ event.data.x }}"
+          ]
+        },
+        "onEvent": "a:b"
+      },
+      "context": "flows",
+      "issues": []
+    },
+    {
+      "name": "templates: secrets without the flows plugin",
+      "definition": {
+        "name": "j",
+        "permissions": [
+          "commands:execute"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo {{ secrets.X }}"
+          ]
+        }
+      },
+      "context": "none",
+      "issues": [
+        {
+          "code": "flows_required",
+          "field": "run.commands.0"
+        }
+      ]
+    }
+  ],
+  "read": [
+    {
+      "name": "r-a command job with a schedule, a time zone and retry",
+      "yaml": "name: nightly\ntitle: Nightly\nschedule: 0 3 * * *\ntime_zone: Europe/Bucharest\npermissions: [commands:execute]\nrun:\n  type: command\n  commands: [echo one, echo two]\nretry:\n  times: 2\n  delay: 1m\n  strategy: exponential\ntimeout: 10m\noverlap: skip\nnotify_on_failure: true\ngroup: maintenance\ntags: [a, b]\n",
+      "context": "flows",
+      "definitions": [
+        {
+          "name": "nightly",
+          "title": "Nightly",
+          "schedule": "0 3 * * *",
+          "timeZone": "Europe/Bucharest",
+          "permissions": [
+            "commands:execute"
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo one",
+              "echo two"
+            ]
+          },
+          "retry": {
+            "times": 2,
+            "delay": "1m",
+            "strategy": "exponential"
+          },
+          "timeout": "10m",
+          "overlap": "skip",
+          "notifyOnFailure": true,
+          "group": "maintenance",
+          "tags": [
+            "a",
+            "b"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "r-an http job on an interval",
+      "yaml": "name: ping\ninterval: 15m\npermissions: [http:request]\nrun:\n  type: http\n  url: https://cli.qodalis.com/\n  expect_status: [2xx]\ntimeout: 30s\n",
+      "context": "flows",
+      "definitions": [
+        {
+          "name": "ping",
+          "interval": "15m",
+          "permissions": [
+            "http:request"
+          ],
+          "run": {
+            "type": "http",
+            "url": "https://cli.qodalis.com/",
+            "expectStatus": [
+              "2xx"
+            ]
+          },
+          "timeout": "30s"
+        }
+      ]
+    },
+    {
+      "name": "r-a flow job with input",
+      "yaml": "name: daily-hello\nschedule: 0 9 * * *\npermissions: [flows:run]\nrun:\n  type: flow\n  flow: hello\n  input:\n    name: the daily job\n",
+      "context": "flows",
+      "definitions": [
+        {
+          "name": "daily-hello",
+          "schedule": "0 9 * * *",
+          "permissions": [
+            "flows:run"
+          ],
+          "run": {
+            "type": "flow",
+            "flow": "hello",
+            "input": {
+              "name": "the daily job"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "r-an event job with a filter",
+      "yaml": "name: on-fail\non_event: job:failed\nfilter: data.jobId != \"x\"\npermissions: [commands:execute]\nrun:\n  type: command\n  commands: [echo failed]\n",
+      "context": "flows",
+      "definitions": [
+        {
+          "name": "on-fail",
+          "onEvent": "job:failed",
+          "filter": "data.jobId != \"x\"",
+          "permissions": [
+            "commands:execute"
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo failed"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "r-parameters with a default, and a command that reads them",
+      "yaml": "name: greet\npermissions: [commands:execute]\nparams:\n  - name: name\n    title: Name\n    description: Who to greet\n    type: string\n    default: world\n  - name: times\n    type: number\n    required: true\nrun:\n  type: command\n  commands: [\"echo Hello, {{ params.name }}\"]\n",
+      "context": "flows",
+      "definitions": [
+        {
+          "name": "greet",
+          "permissions": [
+            "commands:execute"
+          ],
+          "params": [
+            {
+              "name": "name",
+              "title": "Name",
+              "description": "Who to greet",
+              "type": "string",
+              "default": "world"
+            },
+            {
+              "name": "times",
+              "type": "number",
+              "required": true
+            }
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo Hello, {{ params.name }}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "r-any action: a step type with its settings under with",
+      "yaml": "name: tell\npermissions: [messaging:send]\nrun:\n  type: messaging.send\n  with:\n    to: a@b.c\n",
+      "context": "flows",
+      "definitions": [
+        {
+          "name": "tell",
+          "permissions": [
+            "messaging:send"
+          ],
+          "run": {
+            "type": "messaging.send",
+            "with": {
+              "to": "a@b.c"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "r-several jobs are several documents",
+      "yaml": "name: a\npermissions: [commands:execute]\nrun:\n  type: command\n  commands: [echo a]\n---\nname: b\npermissions: [commands:execute]\nrun:\n  type: command\n  commands: [echo b]\n",
+      "context": "flows",
+      "definitions": [
+        {
+          "name": "a",
+          "permissions": [
+            "commands:execute"
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo a"
+            ]
+          }
+        },
+        {
+          "name": "b",
+          "permissions": [
+            "commands:execute"
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo b"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "err-unknown-top-level-key",
+      "yaml": "name: x\nnope: 1\nrun:\n  type: command\n  commands: [echo]\n",
+      "context": "flows",
+      "errors": [
+        {
+          "line": 2,
+          "column": 1,
+          "code": "unknown_key"
+        }
+      ]
+    },
+    {
+      "name": "err-run-is-text",
+      "yaml": "name: x\nrun: echo\n",
+      "context": "flows",
+      "errors": [
+        {
+          "line": 2,
+          "column": 6,
+          "code": "invalid_field"
+        }
+      ]
+    },
+    {
+      "name": "err-params-is-a-map",
+      "yaml": "name: x\npermissions: [commands:execute]\nparams:\n  a: 1\nrun:\n  type: command\n  commands: [echo]\n",
+      "context": "flows",
+      "errors": [
+        {
+          "line": 4,
+          "column": 3,
+          "code": "invalid_field"
+        }
+      ]
+    },
+    {
+      "name": "err-two-when-keys",
+      "yaml": "name: x\nschedule: 0 9 * * *\ninterval: 1m\npermissions: [commands:execute]\nrun:\n  type: command\n  commands: [echo]\n",
+      "context": "flows",
+      "errors": [
+        {
+          "line": 3,
+          "column": 11,
+          "code": "invalid_field"
+        }
+      ]
+    },
+    {
+      "name": "err-required-parameter-on-a-schedule",
+      "yaml": "name: x\nschedule: 0 9 * * *\npermissions: [commands:execute]\nparams:\n  - name: a\n    type: string\n    required: true\nrun:\n  type: command\n  commands: [echo]\n",
+      "context": "flows",
+      "errors": [
+        {
+          "line": 5,
+          "column": 3,
+          "code": "invalid_field"
+        }
+      ]
+    },
+    {
+      "name": "err-yaml-syntax",
+      "yaml": "name: x\nrun:\n\ttype: command\n",
+      "context": "flows",
+      "errors": [
+        {
+          "line": 3,
+          "column": 1,
+          "code": "yaml_syntax"
+        }
+      ]
+    }
+  ],
+  "write": [
+    {
+      "name": "w-a command job with a schedule, a time zone and retry",
+      "definitions": [
+        {
+          "name": "nightly",
+          "title": "Nightly",
+          "schedule": "0 3 * * *",
+          "timeZone": "Europe/Bucharest",
+          "permissions": [
+            "commands:execute"
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo one",
+              "echo two"
+            ]
+          },
+          "retry": {
+            "times": 2,
+            "delay": "1m",
+            "strategy": "exponential"
+          },
+          "timeout": "10m",
+          "overlap": "skip",
+          "notifyOnFailure": true,
+          "group": "maintenance",
+          "tags": [
+            "a",
+            "b"
+          ]
+        }
+      ],
+      "yaml": "name: nightly\ntitle: Nightly\nschedule: 0 3 * * *\ntime_zone: Europe/Bucharest\npermissions: [commands:execute]\nrun:\n  type: command\n  commands: [echo one, echo two]\nretry:\n  times: 2\n  delay: 1m\n  strategy: exponential\ntimeout: 10m\noverlap: skip\nnotify_on_failure: true\ngroup: maintenance\ntags: [a, b]\n"
+    },
+    {
+      "name": "w-an http job on an interval",
+      "definitions": [
+        {
+          "name": "ping",
+          "interval": "15m",
+          "permissions": [
+            "http:request"
+          ],
+          "run": {
+            "type": "http",
+            "url": "https://cli.qodalis.com/",
+            "expectStatus": [
+              "2xx"
+            ]
+          },
+          "timeout": "30s"
+        }
+      ],
+      "yaml": "name: ping\ninterval: 15m\npermissions: [http:request]\nrun:\n  type: http\n  url: https://cli.qodalis.com/\n  expect_status: [2xx]\ntimeout: 30s\n"
+    },
+    {
+      "name": "w-a flow job with input",
+      "definitions": [
+        {
+          "name": "daily-hello",
+          "schedule": "0 9 * * *",
+          "permissions": [
+            "flows:run"
+          ],
+          "run": {
+            "type": "flow",
+            "flow": "hello",
+            "input": {
+              "name": "the daily job"
+            }
+          }
+        }
+      ],
+      "yaml": "name: daily-hello\nschedule: 0 9 * * *\npermissions: [flows:run]\nrun:\n  type: flow\n  flow: hello\n  input:\n    name: the daily job\n"
+    },
+    {
+      "name": "w-an event job with a filter",
+      "definitions": [
+        {
+          "name": "on-fail",
+          "onEvent": "job:failed",
+          "filter": "data.jobId != \"x\"",
+          "permissions": [
+            "commands:execute"
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo failed"
+            ]
+          }
+        }
+      ],
+      "yaml": "name: on-fail\non_event: job:failed\nfilter: data.jobId != \"x\"\npermissions: [commands:execute]\nrun:\n  type: command\n  commands: [echo failed]\n"
+    },
+    {
+      "name": "w-parameters with a default, and a command that reads them",
+      "definitions": [
+        {
+          "name": "greet",
+          "permissions": [
+            "commands:execute"
+          ],
+          "params": [
+            {
+              "name": "name",
+              "title": "Name",
+              "description": "Who to greet",
+              "type": "string",
+              "default": "world"
+            },
+            {
+              "name": "times",
+              "type": "number",
+              "required": true
+            }
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo Hello, {{ params.name }}"
+            ]
+          }
+        }
+      ],
+      "yaml": "name: greet\npermissions: [commands:execute]\nparams:\n  - name: name\n    title: Name\n    description: Who to greet\n    type: string\n    default: world\n  - name: times\n    type: number\n    required: true\nrun:\n  type: command\n  commands: [\"echo Hello, {{ params.name }}\"]\n"
+    },
+    {
+      "name": "w-any action: a step type with its settings under with",
+      "definitions": [
+        {
+          "name": "tell",
+          "permissions": [
+            "messaging:send"
+          ],
+          "run": {
+            "type": "messaging.send",
+            "with": {
+              "to": "a@b.c"
+            }
+          }
+        }
+      ],
+      "yaml": "name: tell\npermissions: [messaging:send]\nrun:\n  type: messaging.send\n  with:\n    to: a@b.c\n"
+    },
+    {
+      "name": "w-several jobs are several documents",
+      "definitions": [
+        {
+          "name": "a",
+          "permissions": [
+            "commands:execute"
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo a"
+            ]
+          }
+        },
+        {
+          "name": "b",
+          "permissions": [
+            "commands:execute"
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo b"
+            ]
+          }
+        }
+      ],
+      "yaml": "name: a\npermissions: [commands:execute]\nrun:\n  type: command\n  commands: [echo a]\n---\nname: b\npermissions: [commands:execute]\nrun:\n  type: command\n  commands: [echo b]\n"
+    }
+  ],
+  "examples": [
+    {
+      "file": "daily-hello.job.yaml",
+      "yaml": "# A job that starts a flow: the simplest way to put a flow that is run by hand on a schedule.\nname: daily-hello\ntitle: Say hello every morning\nschedule: \"0 9 * * *\"\npermissions: [flows:run]\nrun:\n  type: flow\n  flow: hello\n  input:\n    name: the daily job\ngroup: demo\n",
+      "context": "flows",
+      "definition": {
+        "name": "daily-hello",
+        "title": "Say hello every morning",
+        "schedule": "0 9 * * *",
+        "permissions": [
+          "flows:run"
+        ],
+        "run": {
+          "type": "flow",
+          "flow": "hello",
+          "input": {
+            "name": "the daily job"
+          }
+        },
+        "group": "demo"
+      },
+      "writes": "name: daily-hello\ntitle: Say hello every morning\nschedule: 0 9 * * *\npermissions: [flows:run]\nrun:\n  type: flow\n  flow: hello\n  input:\n    name: the daily job\ngroup: demo\n"
+    },
+    {
+      "file": "greet.job.yaml",
+      "yaml": "# A job with a parameter: trigger it with a name (jobs trigger greet --params '{\"name\":\"Ana\"}'); a scheduled run uses the default.\nname: greet\ntitle: Say hello to someone\npermissions: [commands:execute]\nparams:\n  - name: name\n    title: Name\n    description: Who to greet\n    type: string\n    default: world\nrun:\n  type: command\n  commands: [\"echo Hello, {{ params.name }}\"]\ngroup: demo\n",
+      "context": "flows",
+      "definition": {
+        "name": "greet",
+        "title": "Say hello to someone",
+        "permissions": [
+          "commands:execute"
+        ],
+        "params": [
+          {
+            "name": "name",
+            "title": "Name",
+            "description": "Who to greet",
+            "type": "string",
+            "default": "world"
+          }
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo Hello, {{ params.name }}"
+          ]
+        },
+        "group": "demo"
+      },
+      "writes": "name: greet\ntitle: Say hello to someone\npermissions: [commands:execute]\nparams:\n  - name: name\n    title: Name\n    description: Who to greet\n    type: string\n    default: world\nrun:\n  type: command\n  commands: [\"echo Hello, {{ params.name }}\"]\ngroup: demo\n"
+    },
+    {
+      "file": "pack-order.job.yaml",
+      "yaml": "# The warehouse's job: order-fulfilment starts it for each approved order (jobs trigger pack-order --params '{\"order\":\"A-17\"}').\nname: pack-order\ntitle: Pack an order\npermissions: [commands:execute]\nparams:\n  - name: order\n    title: Order\n    description: The order to pack\n    type: string\n    required: true\nrun:\n  type: command\n  commands: [\"echo Packing order {{ params.order }}\"]\ngroup: demo\n",
+      "context": "flows",
+      "definition": {
+        "name": "pack-order",
+        "title": "Pack an order",
+        "permissions": [
+          "commands:execute"
+        ],
+        "params": [
+          {
+            "name": "order",
+            "title": "Order",
+            "description": "The order to pack",
+            "type": "string",
+            "required": true
+          }
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "echo Packing order {{ params.order }}"
+          ]
+        },
+        "group": "demo"
+      },
+      "writes": "name: pack-order\ntitle: Pack an order\npermissions: [commands:execute]\nparams:\n  - name: order\n    title: Order\n    description: The order to pack\n    type: string\n    required: true\nrun:\n  type: command\n  commands: [\"echo Packing order {{ params.order }}\"]\ngroup: demo\n"
+    },
+    {
+      "file": "ping-site.job.yaml",
+      "yaml": "# An HTTP job: calls a URL every 15 minutes and fails (and notifies) when the answer is not 2xx.\nname: ping-site\ntitle: Ping the documentation site\ninterval: 15m\npermissions: [http:request]\nrun:\n  type: http\n  url: https://cli.qodalis.com/\n  expect_status: [\"2xx\"]\ntimeout: 30s\nnotify_on_failure: true\ngroup: monitoring\n",
+      "context": "flows",
+      "definition": {
+        "name": "ping-site",
+        "title": "Ping the documentation site",
+        "interval": "15m",
+        "permissions": [
+          "http:request"
+        ],
+        "run": {
+          "type": "http",
+          "url": "https://cli.qodalis.com/",
+          "expectStatus": [
+            "2xx"
+          ]
+        },
+        "timeout": "30s",
+        "notifyOnFailure": true,
+        "group": "monitoring"
+      },
+      "writes": "name: ping-site\ntitle: Ping the documentation site\ninterval: 15m\npermissions: [http:request]\nrun:\n  type: http\n  url: https://cli.qodalis.com/\n  expect_status: [2xx]\ntimeout: 30s\nnotify_on_failure: true\ngroup: monitoring\n"
+    },
+    {
+      "file": "prune-flow-runs.job.yaml",
+      "yaml": "# A command job: one or more commands on a schedule, with the permissions they need.\nname: prune-flow-runs\ntitle: Prune old flow runs\ndescription: Keeps a month of flow runs.\nschedule: \"0 3 * * *\"\ntime_zone: Europe/Bucharest\npermissions: [commands:execute, flows:admin]\nrun:\n  type: command\n  commands: [\"flows runs prune --older 30d --yes\"]\nretry:\n  times: 2\n  delay: 1m\n  strategy: exponential\ntimeout: 10m\nnotify_on_failure: true\ngroup: maintenance\ntags: [flows]\n",
+      "context": "flows",
+      "definition": {
+        "name": "prune-flow-runs",
+        "title": "Prune old flow runs",
+        "description": "Keeps a month of flow runs.",
+        "schedule": "0 3 * * *",
+        "timeZone": "Europe/Bucharest",
+        "permissions": [
+          "commands:execute",
+          "flows:admin"
+        ],
+        "run": {
+          "type": "command",
+          "commands": [
+            "flows runs prune --older 30d --yes"
+          ]
+        },
+        "retry": {
+          "times": 2,
+          "delay": "1m",
+          "strategy": "exponential"
+        },
+        "timeout": "10m",
+        "notifyOnFailure": true,
+        "group": "maintenance",
+        "tags": [
+          "flows"
+        ]
+      },
+      "writes": "name: prune-flow-runs\ntitle: Prune old flow runs\ndescription: Keeps a month of flow runs.\nschedule: 0 3 * * *\ntime_zone: Europe/Bucharest\npermissions: [commands:execute, flows:admin]\nrun:\n  type: command\n  commands: [flows runs prune --older 30d --yes]\nretry:\n  times: 2\n  delay: 1m\n  strategy: exponential\ntimeout: 10m\nnotify_on_failure: true\ngroup: maintenance\ntags: [flows]\n"
+    }
+  ]
+}

@@ -1,0 +1,1733 @@
+{
+  "description": "Shared vectors of the parameter model (contract 2026-12-24-flows-and-events-design.md section 7b): the list a custom action, a manual trigger, a task form or a runtime job declares. `validate`: `params` (absent = undefined) checked as `validateParameters(params, field)` (`field` default \"params\"); `issues` are { code, field } compared as a set (every issue has severity error; messages are not compared). `canonical`: `result` is the canonical form (empty members dropped, `required` only when true, member order name, title, description, type, required, default, options). `schema`: `schema` is the JSON Schema of the list (`required` only for what has no default; a text is `format: multiline`; a select is `enum`; json has no type). `check`: `values` (absent = undefined) checked against `params` with defaults applied: `result` (parameters without value or default are absent) or `error` { code: \"invalid_input\", field } where field is the parameter name, or \"\" when the values are not an object. An empty text and null count as no value. Intended, so a port does not \"fix\" them: every option problem of a select (none, empty list, duplicate, empty text, not text) is `missing_field` on `options`; an empty text is no value for every type, so a required string cannot be given as an empty text; a `json` parameter takes objects and lists (not text, numbers or booleans).",
+  "version": 1,
+  "validate": [
+    {
+      "name": "no list is fine",
+      "issues": []
+    },
+    {
+      "name": "an empty list is fine",
+      "params": [],
+      "issues": []
+    },
+    {
+      "name": "one of each type",
+      "params": [
+        {
+          "name": "a",
+          "type": "string"
+        },
+        {
+          "name": "b",
+          "type": "text"
+        },
+        {
+          "name": "c",
+          "type": "number"
+        },
+        {
+          "name": "d",
+          "type": "boolean"
+        },
+        {
+          "name": "e",
+          "type": "select",
+          "options": [
+            "x",
+            "y"
+          ]
+        },
+        {
+          "name": "f",
+          "type": "json"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "name": "not a list",
+      "params": {
+        "name": "a"
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params"
+        }
+      ]
+    },
+    {
+      "name": "not a list, field named",
+      "params": "x",
+      "field": "inputs",
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "inputs"
+        }
+      ]
+    },
+    {
+      "name": "an entry that is not an object",
+      "params": [
+        "a"
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0"
+        }
+      ]
+    },
+    {
+      "name": "a name that is missing",
+      "params": [
+        {
+          "type": "string"
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.name"
+        }
+      ]
+    },
+    {
+      "name": "a name that starts with a capital",
+      "params": [
+        {
+          "name": "Bad",
+          "type": "string"
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.name"
+        }
+      ]
+    },
+    {
+      "name": "a name with a dash",
+      "params": [
+        {
+          "name": "a-b",
+          "type": "string"
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.name"
+        }
+      ]
+    },
+    {
+      "name": "a name of 41 characters",
+      "params": [
+        {
+          "name": "abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "type": "string"
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.name"
+        }
+      ]
+    },
+    {
+      "name": "a name of 40 characters is fine",
+      "params": [
+        {
+          "name": "abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "type": "string"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "name": "a name used twice",
+      "params": [
+        {
+          "name": "a",
+          "type": "string"
+        },
+        {
+          "name": "a",
+          "type": "number"
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.1.name"
+        }
+      ]
+    },
+    {
+      "name": "a type that is unknown",
+      "params": [
+        {
+          "name": "a",
+          "type": "date"
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.type"
+        }
+      ]
+    },
+    {
+      "name": "a type that is missing",
+      "params": [
+        {
+          "name": "a"
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.type"
+        }
+      ]
+    },
+    {
+      "name": "title and description too long",
+      "params": [
+        {
+          "name": "a",
+          "type": "string",
+          "title": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "description": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.title"
+        },
+        {
+          "code": "invalid_field",
+          "field": "params.0.description"
+        }
+      ]
+    },
+    {
+      "name": "title and description at the limit",
+      "params": [
+        {
+          "name": "a",
+          "type": "string",
+          "title": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "description": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "name": "required that is not a boolean",
+      "params": [
+        {
+          "name": "a",
+          "type": "string",
+          "required": "yes"
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.required"
+        }
+      ]
+    },
+    {
+      "name": "a select without options",
+      "params": [
+        {
+          "name": "a",
+          "type": "select"
+        }
+      ],
+      "issues": [
+        {
+          "code": "missing_field",
+          "field": "params.0.options"
+        }
+      ]
+    },
+    {
+      "name": "a select with an empty option list",
+      "params": [
+        {
+          "name": "a",
+          "type": "select",
+          "options": []
+        }
+      ],
+      "issues": [
+        {
+          "code": "missing_field",
+          "field": "params.0.options"
+        }
+      ]
+    },
+    {
+      "name": "a select with a duplicate option",
+      "params": [
+        {
+          "name": "a",
+          "type": "select",
+          "options": [
+            "x",
+            "x"
+          ]
+        }
+      ],
+      "issues": [
+        {
+          "code": "missing_field",
+          "field": "params.0.options"
+        }
+      ]
+    },
+    {
+      "name": "a select with an empty text option",
+      "params": [
+        {
+          "name": "a",
+          "type": "select",
+          "options": [
+            "x",
+            ""
+          ]
+        }
+      ],
+      "issues": [
+        {
+          "code": "missing_field",
+          "field": "params.0.options"
+        }
+      ]
+    },
+    {
+      "name": "a select with a number option (reported as missing_field, like the other option problems)",
+      "params": [
+        {
+          "name": "a",
+          "type": "select",
+          "options": [
+            "x",
+            1
+          ]
+        }
+      ],
+      "issues": [
+        {
+          "code": "missing_field",
+          "field": "params.0.options"
+        }
+      ]
+    },
+    {
+      "name": "options on a string",
+      "params": [
+        {
+          "name": "a",
+          "type": "string",
+          "options": [
+            "x"
+          ]
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.options"
+        }
+      ]
+    },
+    {
+      "name": "a string default that is a number",
+      "params": [
+        {
+          "name": "a",
+          "type": "string",
+          "default": 1
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.default"
+        }
+      ]
+    },
+    {
+      "name": "a number default that is text",
+      "params": [
+        {
+          "name": "a",
+          "type": "number",
+          "default": "1"
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.default"
+        }
+      ]
+    },
+    {
+      "name": "a null default is no default",
+      "params": [
+        {
+          "name": "a",
+          "type": "number",
+          "default": null
+        }
+      ],
+      "issues": []
+    },
+    {
+      "name": "a boolean default that is text",
+      "params": [
+        {
+          "name": "a",
+          "type": "boolean",
+          "default": "true"
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.default"
+        }
+      ]
+    },
+    {
+      "name": "a select default outside the options",
+      "params": [
+        {
+          "name": "a",
+          "type": "select",
+          "options": [
+            "x"
+          ],
+          "default": "z"
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.default"
+        }
+      ]
+    },
+    {
+      "name": "a select default inside the options",
+      "params": [
+        {
+          "name": "a",
+          "type": "select",
+          "options": [
+            "x"
+          ],
+          "default": "x"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "name": "a json default that is an object or a list",
+      "params": [
+        {
+          "name": "a",
+          "type": "json",
+          "default": {
+            "k": [
+              1
+            ]
+          }
+        },
+        {
+          "name": "b",
+          "type": "json",
+          "default": [
+            1
+          ]
+        }
+      ],
+      "issues": []
+    },
+    {
+      "name": "a json default that is text",
+      "params": [
+        {
+          "name": "a",
+          "type": "json",
+          "default": "x"
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.0.default"
+        }
+      ]
+    },
+    {
+      "name": "31 parameters",
+      "params": [
+        {
+          "name": "p0",
+          "type": "string"
+        },
+        {
+          "name": "p1",
+          "type": "string"
+        },
+        {
+          "name": "p2",
+          "type": "string"
+        },
+        {
+          "name": "p3",
+          "type": "string"
+        },
+        {
+          "name": "p4",
+          "type": "string"
+        },
+        {
+          "name": "p5",
+          "type": "string"
+        },
+        {
+          "name": "p6",
+          "type": "string"
+        },
+        {
+          "name": "p7",
+          "type": "string"
+        },
+        {
+          "name": "p8",
+          "type": "string"
+        },
+        {
+          "name": "p9",
+          "type": "string"
+        },
+        {
+          "name": "p10",
+          "type": "string"
+        },
+        {
+          "name": "p11",
+          "type": "string"
+        },
+        {
+          "name": "p12",
+          "type": "string"
+        },
+        {
+          "name": "p13",
+          "type": "string"
+        },
+        {
+          "name": "p14",
+          "type": "string"
+        },
+        {
+          "name": "p15",
+          "type": "string"
+        },
+        {
+          "name": "p16",
+          "type": "string"
+        },
+        {
+          "name": "p17",
+          "type": "string"
+        },
+        {
+          "name": "p18",
+          "type": "string"
+        },
+        {
+          "name": "p19",
+          "type": "string"
+        },
+        {
+          "name": "p20",
+          "type": "string"
+        },
+        {
+          "name": "p21",
+          "type": "string"
+        },
+        {
+          "name": "p22",
+          "type": "string"
+        },
+        {
+          "name": "p23",
+          "type": "string"
+        },
+        {
+          "name": "p24",
+          "type": "string"
+        },
+        {
+          "name": "p25",
+          "type": "string"
+        },
+        {
+          "name": "p26",
+          "type": "string"
+        },
+        {
+          "name": "p27",
+          "type": "string"
+        },
+        {
+          "name": "p28",
+          "type": "string"
+        },
+        {
+          "name": "p29",
+          "type": "string"
+        },
+        {
+          "name": "p30",
+          "type": "string"
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params"
+        }
+      ]
+    },
+    {
+      "name": "30 parameters",
+      "params": [
+        {
+          "name": "p0",
+          "type": "string"
+        },
+        {
+          "name": "p1",
+          "type": "string"
+        },
+        {
+          "name": "p2",
+          "type": "string"
+        },
+        {
+          "name": "p3",
+          "type": "string"
+        },
+        {
+          "name": "p4",
+          "type": "string"
+        },
+        {
+          "name": "p5",
+          "type": "string"
+        },
+        {
+          "name": "p6",
+          "type": "string"
+        },
+        {
+          "name": "p7",
+          "type": "string"
+        },
+        {
+          "name": "p8",
+          "type": "string"
+        },
+        {
+          "name": "p9",
+          "type": "string"
+        },
+        {
+          "name": "p10",
+          "type": "string"
+        },
+        {
+          "name": "p11",
+          "type": "string"
+        },
+        {
+          "name": "p12",
+          "type": "string"
+        },
+        {
+          "name": "p13",
+          "type": "string"
+        },
+        {
+          "name": "p14",
+          "type": "string"
+        },
+        {
+          "name": "p15",
+          "type": "string"
+        },
+        {
+          "name": "p16",
+          "type": "string"
+        },
+        {
+          "name": "p17",
+          "type": "string"
+        },
+        {
+          "name": "p18",
+          "type": "string"
+        },
+        {
+          "name": "p19",
+          "type": "string"
+        },
+        {
+          "name": "p20",
+          "type": "string"
+        },
+        {
+          "name": "p21",
+          "type": "string"
+        },
+        {
+          "name": "p22",
+          "type": "string"
+        },
+        {
+          "name": "p23",
+          "type": "string"
+        },
+        {
+          "name": "p24",
+          "type": "string"
+        },
+        {
+          "name": "p25",
+          "type": "string"
+        },
+        {
+          "name": "p26",
+          "type": "string"
+        },
+        {
+          "name": "p27",
+          "type": "string"
+        },
+        {
+          "name": "p28",
+          "type": "string"
+        },
+        {
+          "name": "p29",
+          "type": "string"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "name": "several problems are all reported, by index",
+      "params": [
+        {
+          "name": "a",
+          "type": "string"
+        },
+        {
+          "name": "B",
+          "type": "nope"
+        },
+        {
+          "name": "c",
+          "type": "select",
+          "options": [],
+          "default": 1
+        }
+      ],
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "params.1.name"
+        },
+        {
+          "code": "invalid_field",
+          "field": "params.1.type"
+        },
+        {
+          "code": "missing_field",
+          "field": "params.2.options"
+        },
+        {
+          "code": "invalid_field",
+          "field": "params.2.default"
+        }
+      ]
+    }
+  ],
+  "canonical": [
+    {
+      "name": "empty members are dropped, required only when true",
+      "params": [
+        {
+          "name": "a",
+          "title": "",
+          "description": "",
+          "type": "string",
+          "required": false,
+          "default": null
+        }
+      ],
+      "result": [
+        {
+          "name": "a",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "order of members is name, title, description, type, required, default, options",
+      "params": [
+        {
+          "options": [
+            "x",
+            "y"
+          ],
+          "default": "x",
+          "required": true,
+          "type": "select",
+          "description": "d",
+          "title": "t",
+          "name": "a"
+        }
+      ],
+      "result": [
+        {
+          "name": "a",
+          "title": "t",
+          "description": "d",
+          "type": "select",
+          "required": true,
+          "default": "x",
+          "options": [
+            "x",
+            "y"
+          ]
+        }
+      ]
+    }
+  ],
+  "schema": [
+    {
+      "name": "no list: an empty object schema",
+      "schema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "every type, with titles, descriptions and defaults",
+      "params": [
+        {
+          "name": "a",
+          "type": "string",
+          "title": "A",
+          "description": "the a",
+          "default": "x"
+        },
+        {
+          "name": "b",
+          "type": "text"
+        },
+        {
+          "name": "c",
+          "type": "number",
+          "default": 2
+        },
+        {
+          "name": "d",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "e",
+          "type": "select",
+          "options": [
+            "x",
+            "y"
+          ]
+        },
+        {
+          "name": "f",
+          "type": "json",
+          "description": "any json"
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string",
+            "title": "A",
+            "description": "the a",
+            "default": "x"
+          },
+          "b": {
+            "type": "string",
+            "format": "multiline",
+            "title": "b"
+          },
+          "c": {
+            "type": "number",
+            "title": "c",
+            "default": 2
+          },
+          "d": {
+            "type": "boolean",
+            "title": "d",
+            "default": false
+          },
+          "e": {
+            "type": "string",
+            "enum": [
+              "x",
+              "y"
+            ],
+            "title": "e"
+          },
+          "f": {
+            "title": "f",
+            "description": "any json"
+          }
+        }
+      }
+    },
+    {
+      "name": "required lists only what has no default",
+      "params": [
+        {
+          "name": "a",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "required": true,
+          "default": "x"
+        },
+        {
+          "name": "c",
+          "type": "number"
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string",
+            "title": "a"
+          },
+          "b": {
+            "type": "string",
+            "title": "b",
+            "default": "x"
+          },
+          "c": {
+            "type": "number",
+            "title": "c"
+          }
+        },
+        "required": [
+          "a"
+        ]
+      }
+    }
+  ],
+  "check": [
+    {
+      "name": "defaults are applied, parameters without a value or default stay absent",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": {
+        "name": "Ana"
+      },
+      "result": {
+        "name": "Ana",
+        "times": 3,
+        "color": "red"
+      }
+    },
+    {
+      "name": "every value given",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": {
+        "name": "Ana",
+        "times": 5,
+        "loud": true,
+        "color": "green",
+        "extra": {
+          "a": [
+            1
+          ]
+        },
+        "note": "multi\nline"
+      },
+      "result": {
+        "name": "Ana",
+        "times": 5,
+        "loud": true,
+        "color": "green",
+        "extra": {
+          "a": [
+            1
+          ]
+        },
+        "note": "multi\nline"
+      }
+    },
+    {
+      "name": "no values at all: the required one is missing",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "error": {
+        "code": "invalid_input",
+        "field": "name"
+      }
+    },
+    {
+      "name": "null values are the same as no values",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": null,
+      "error": {
+        "code": "invalid_input",
+        "field": "name"
+      }
+    },
+    {
+      "name": "values that are a list",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": [],
+      "error": {
+        "code": "invalid_input",
+        "field": ""
+      }
+    },
+    {
+      "name": "values that are text",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": "x",
+      "error": {
+        "code": "invalid_input",
+        "field": ""
+      }
+    },
+    {
+      "name": "a name that is not a parameter",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": {
+        "name": "Ana",
+        "nope": 1
+      },
+      "error": {
+        "code": "invalid_input",
+        "field": "nope"
+      }
+    },
+    {
+      "name": "an empty text counts as no value: the default is used",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": {
+        "name": "Ana",
+        "color": ""
+      },
+      "result": {
+        "name": "Ana",
+        "times": 3,
+        "color": "red"
+      }
+    },
+    {
+      "name": "an empty text for the required parameter is no value",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": {
+        "name": ""
+      },
+      "error": {
+        "code": "invalid_input",
+        "field": "name"
+      }
+    },
+    {
+      "name": "null counts as no value",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": {
+        "name": "Ana",
+        "times": null
+      },
+      "result": {
+        "name": "Ana",
+        "times": 3,
+        "color": "red"
+      }
+    },
+    {
+      "name": "a number as text is refused",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": {
+        "name": "Ana",
+        "times": "5"
+      },
+      "error": {
+        "code": "invalid_input",
+        "field": "times"
+      }
+    },
+    {
+      "name": "a boolean as text is refused",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": {
+        "name": "Ana",
+        "loud": "true"
+      },
+      "error": {
+        "code": "invalid_input",
+        "field": "loud"
+      }
+    },
+    {
+      "name": "a select outside its options",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": {
+        "name": "Ana",
+        "color": "blue"
+      },
+      "error": {
+        "code": "invalid_input",
+        "field": "color"
+      }
+    },
+    {
+      "name": "a string that is a number",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": {
+        "name": 5
+      },
+      "error": {
+        "code": "invalid_input",
+        "field": "name"
+      }
+    },
+    {
+      "name": "json that is text",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": {
+        "name": "Ana",
+        "extra": "x"
+      },
+      "error": {
+        "code": "invalid_input",
+        "field": "extra"
+      }
+    },
+    {
+      "name": "json takes a list as well as an object",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "times",
+          "type": "number",
+          "default": 3
+        },
+        {
+          "name": "loud",
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "type": "select",
+          "options": [
+            "red",
+            "green"
+          ],
+          "default": "red"
+        },
+        {
+          "name": "extra",
+          "type": "json"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        }
+      ],
+      "values": {
+        "name": "Ana",
+        "extra": [
+          1,
+          2
+        ]
+      },
+      "result": {
+        "name": "Ana",
+        "times": 3,
+        "color": "red",
+        "extra": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "a required parameter with a default is not missing",
+      "params": [
+        {
+          "name": "a",
+          "type": "string",
+          "required": true,
+          "default": "z"
+        }
+      ],
+      "values": {},
+      "result": {
+        "a": "z"
+      }
+    },
+    {
+      "name": "no list: only empty values pass",
+      "values": {},
+      "result": {}
+    },
+    {
+      "name": "no list: any name is unknown",
+      "values": {
+        "a": 1
+      },
+      "error": {
+        "code": "invalid_input",
+        "field": "a"
+      }
+    },
+    {
+      "name": "false and 0 are values, not absence",
+      "params": [
+        {
+          "name": "a",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "b",
+          "type": "number",
+          "default": 9
+        }
+      ],
+      "values": {
+        "a": false,
+        "b": 0
+      },
+      "result": {
+        "a": false,
+        "b": 0
+      }
+    }
+  ]
+}
