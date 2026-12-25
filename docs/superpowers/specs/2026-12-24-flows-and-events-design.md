@@ -1686,3 +1686,124 @@ of expired entries; the body is read only after the token and the flow checks pa
 
 Event waits are kept in the memory of one instance until the event transport of the next contract; that contract
 moves them into the store.
+
+## 23. Tracing and debugging a run
+
+So a person can see whether a flow works, what each step saw and decided, and where and why a run stands still.
+Binds the three servers, the terminal, the MCP tools and the Console.
+
+### 23.1 Why a run waits (every run, always)
+
+A run that is `queued` or `waiting` says what it waits for. `GET /runs/{id}` and each item of `GET /runs` carry
+`waitingFor`, absent for other statuses:
+
+```json
+{ "kind": "task", "nodeId": "review", "since": "2026-12-25T10:00:00.000Z", "until": "2026-12-27T10:00:00.000Z",
+  "ref": "<task id>", "detail": "Finance reviews the order: groups finance" }
+```
+
+| `kind` | When | `ref`, `detail` |
+|---|---|---|
+| `task` | a task step waits for a person | the task id; the task's title and its actors |
+| `event` | `wait_for_event` | the event type; the type and the `match` values |
+| `timer` | `wait` | none; "until <time>" |
+| `retry` | a failed step waits for its next attempt | none; "attempt 2 of 3: <the error's message>" |
+| `subflow` | `run_flow` waits for its child | the child run id; the child's flow name and status |
+| `debugger` | a debug run is paused (23.3) | none; "paused before <step name>" |
+| `queue` | queued because the flow has `maxConcurrentRuns` runs already | none; "<n> of <max> runs of this flow are active" |
+| `worker` | queued for more than 10 seconds for no other reason | none; "no worker picked it up" (flows disabled, worker stopped, or busy) |
+
+`since` is when the wait began, `until` the time it ends by itself (a due time, a timeout, the next attempt, the end
+of `maxRunDays`), `nodeId` the step (absent for `queue` and `worker`). The kind, the step and `since` are columns of
+the run row (`WaitKind`, `WaitNodeId`, `WaitSince`; migration), written when the run parks and cleared when it
+resumes, so the list needs no state; `queue` and `worker` are worked out when the answer is built (for a list: one
+count per flow on the page). `GET /runs` takes `waitingFor=<kind>` (several, comma-separated) and `waitingOver=<duration>`
+(e.g. `1h`, `2d`: waiting since longer than that), and sorts by `since` with `sort=waiting`.
+
+### 23.2 Trace of a step (debug runs)
+
+A run started with `debug: true` records for each step a `trace` on its step row (column `TraceJson`, at most 64 KB,
+cut with `truncated: true`; secrets masked as everywhere):
+
+```json
+{ "evaluations": [ { "path": "url", "source": "https://api/{{ trigger.data.id }}", "value": "https://api/42" } ],
+  "vars": { "total": 1400 },
+  "decision": { "expression": "vars.total > 1000", "value": true, "port": "true" },
+  "mocked": false,
+  "events": [ { "at": "…", "what": "started" }, { "at": "…", "what": "parked", "detail": "task <id>" },
+              { "at": "…", "what": "resumed", "detail": "signal: task completed" } ] }
+```
+
+- `evaluations`: every template and expression of the step's config that contains an expression, in the order of
+  the config, with its text and the value it rendered to (at most 50 per step, each value cut at 2,000 characters).
+- `vars`: the run's variables as the step saw them (cut at 16 KB).
+- `decision`: for `if`, `switch`, `check`, a loop's test and a task's outcome: what was evaluated, its value and the
+  port taken.
+- `events`: what the engine did with the step: `started`, `retry scheduled` (with the error and the time),
+  `parked`, `resumed` (with the reason: `signal`, `timer`, `cancel`, `lease expired`), `timed out`, `aborted`,
+  `mocked`.
+
+A run that is not a debug run records none of it and costs nothing more. `debug` needs `flows:edit` besides
+`flows:run` (403 `forbidden`). A debug run has `debug: true` on the run and in the lists (filter `debug=true|false`),
+is started from any version, and is otherwise an ordinary run.
+
+### 23.3 Pausing, stepping and mocking (debug runs)
+
+The start of a debug run takes, besides `input`:
+
+- `pause`: `"first"` (pause before the first step), `"each"` (before every step) or absent;
+- `breakpoints`: step ids to pause before;
+- `mocks`: `{ "<step id>": { "port": "out", "output": { … } } }`: such a step is not executed; it ends `completed`
+  by that port with that output (`trace.mocked` true). The port must be one of the step's; an unknown step id or
+  port is 400 `invalid_request`. A trigger, `end` and `fail` cannot be mocked.
+- `fromRun`: a run id whose `input` and trigger payload are used instead of `input` (also allowed without `debug`).
+
+A paused run is `waiting` with `waitingFor.kind = "debugger"`; nothing of the step has run. A pause ends by itself
+after 1 hour: the run is cancelled with the error code `debug_timeout`.
+
+`POST /runs/{id}/debug` (`flows:edit` and `flows:run`; 409 `not_paused` when the run is not paused; 409
+`not_debug` for an ordinary run) with `{ action, breakpoints?, mocks? }`:
+
+| `action` | Effect |
+|---|---|
+| `step` | runs the step it stands before and pauses before the next one |
+| `continue` | runs until the next breakpoint, a wait or the end |
+| `stop` | cancels the run |
+
+`breakpoints` and `mocks` in the body replace the run's. They are kept in the run's state. The pause is a signal
+wait like any other, so it survives a restart and works across server copies.
+
+### 23.4 Terminal and MCP
+
+- `flows run <name> [--draft] [--debug] [--pause first|each] [--break <step>...] [--mock <step>=<port>[:<json>]]
+  [--from-run <id>]`.
+- `flows run show <id>` prints `waitingFor` in words; `flows run trace <id> [--step <id>]` prints each step with its
+  evaluations, decision and events; `flows run debug <id> step|continue|stop`.
+- `flows runs --waiting-for <kind> --waiting-over <duration> --debug`.
+- MCP tool `flows_run_explain` (`flows:read`): for a run id, its status, `waitingFor`, the failing step with its
+  error and rendered input, and the trace when there is one: the answer to "why did this run fail" and "where is it
+  stuck".
+
+### 23.5 Console
+
+- **Runs list:** a "Waiting for" column (the kind as a badge, the detail, how long), filters for the kind and for
+  "waiting longer than", a Debug badge.
+- **Run detail:** under the status, a line that says what the run waits for, since when and until when, with a link
+  to the task or the child run; for `queue` and `worker` what to do about it. Each step of a debug run shows its
+  trace: the evaluations as "text → value", the variables, the decision, the engine's events with times. A button
+  "Run again with this input" (asks: published version or draft, debug or not).
+- **Builder: Debug.** Next to "Run draft", "Debug" opens a dialog (input or a recent run's input, pause at the first
+  step by default) and starts a debug run of the draft. The canvas then shows the run live: steps coloured by status,
+  the step the run stands before marked, breakpoints toggled by clicking a step's marker (kept per flow in the
+  browser). A panel shows the selected step's input, output, error and trace and the run's variables, and offers for
+  a step that has not run "Skip with this output" (a mock: port and JSON). Toolbar: Step, Continue, Stop, Restart.
+  The builder stays read-only while a debug run of it is open; closing the panel leaves the run as it is.
+- All texts in the 11 languages.
+
+### 23.6 Tests
+
+`waitingFor` for each kind on every store, cleared on resume; the list filters; a debug run's trace for a template,
+an `if`, a retry, a wait; nothing recorded for an ordinary run; pause first, each and breakpoints; step, continue,
+stop; a pause survives a restart of the engine; mocks (port and output used, the step not executed, a bad port
+refused); `fromRun`; the permission rules; `debug_timeout`. Shared vectors: engine vectors gain debug cases (start
+options → the sequence of pauses, step rows and traces).
