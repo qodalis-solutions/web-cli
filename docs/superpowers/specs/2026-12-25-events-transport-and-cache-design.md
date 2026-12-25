@@ -73,7 +73,8 @@ triggers? }`.
 
   The declaration is the outer limit. The `audience` argument of `publish` can only **narrow** it: an event reaches a
   person when the declaration admits them **and**, if the publisher gave an audience, that audience admits them too
-  (its `userId` is that user, or they hold its `permission`; with both, either). So a type declared
+  (its `userId` or one of its `userIds` is that user, or they hold its `permission`; with users and a permission,
+  either). `CliEventAudience` gains `userIds?: string[]` for this. So a type declared
   `"authenticated"` can be published for one user, or for the holders of a permission chosen at run time
   (`notification:changed` does both), and a publisher can never widen what the declaration allows. For
   `{ "user": true }` the publisher's `userId` names the user.
@@ -210,8 +211,11 @@ broadcast subscribers and nobody else (no groups, no transport). `log:entry`, `s
 `server:plugins-changed` are published local. `CliEventDeclaration` gains `local?: boolean`, shown by the catalog; a
 declared local type is published local whatever the caller passes.
 
-`publish` still never rejects. It resolves when the transport accepted the event; on the memory transport that is,
-as today, after the first delivery to every subscriber of this process in subscription order. Code must not rely on
+`publish` still never rejects. It resolves when the transport accepted the event. On the memory transport it first
+awaits every broadcast subscriber of this process in subscription order (as today), then starts the first delivery
+to each group inside the call without waiting for it: a group handler that does not await has finished when
+`publish` resolves, one that awaits finishes later, and a failure is retried either way. `bus.idle()` resolves when
+no group delivery is pending or running (for tests and shutdown). Code must not rely on
 handlers having finished when `publish` resolves on another transport. When the transport refuses an event (broker
 down, database down) the bus logs it, reports the service `events` as failing (`serviceHealth`), still delivers it to
 this copy's broadcast subscribers, and drops it for the rest. A publisher that must not lose an event uses the
@@ -270,9 +274,8 @@ transport plugins; `database` or `rabbitmq` fails the start when that plugin is 
 ### 4.5 Memory transport (default)
 
 One process: broadcast to others is nothing; groups are queues in memory with the same retries, the same delays and
-dead letters (at most 1,000 per group, oldest dropped). `durable` is false: everything is lost at restart. First
-delivery to a group happens inside `publish` as today (so tests and single-copy servers see no change); retries run
-on timers.
+dead letters (at most 1,000 per group, oldest dropped). `durable` is false: everything is lost at restart. The first
+delivery to a group starts inside `publish` (section 4.2); retries run on timers.
 
 ### 4.6 History
 
