@@ -974,3 +974,76 @@ copies; clearing `main` in two-level mode clears Redis and tells every copy to d
   a delay before a failed RabbitMQ republish is requeued, a retried resume of a flow wait after a store error,
   `events tail` revalidating its principal (every 60 seconds and on the users events) and ending when it no longer
   resolves, bounded broadcast and memory transport queues.
+
+## 26. Who subscribes to what (2026-12-26)
+
+The Catalog says who publishes a type. Who reacts to it was read from the transport's groups, and that says nothing:
+the flows and jobs plugins each hold one group on `*` and decide inside which flow or job an event starts. A person
+must be able to see, per event type, exactly what reacts, and the whole picture as a diagram.
+
+### 26.1 Subscribers
+
+A **subscriber** is one thing that reacts to events:
+
+```
+{ kind, pattern, source, id?, title?, link?, group?, count? }
+```
+
+- `kind`: `flow` (a flow an event starts), `flow-wait` (runs of a flow waiting for an event), `job` (a job an event
+  starts), `handler` (code in the core or a plugin), `socket` (events sockets of this copy).
+- `pattern`: an event type or a pattern (`user:*`, `*`), as the subscriber gave it.
+- `source`: the plugin that owns the subscriber (`flows`, `jobs`, `core`, a plugin id), set by the server like an
+  event's source, never by the plugin.
+- `id`, `title`: the flow or job. `link`: a Console path that opens it (`/flows/<id>`, `/jobs/<id>`), when it has a page.
+- `group`: the consumer group of a `handler` that has one. `count`: for `flow-wait` the waiting runs, for `socket`
+  the connections that hold this pattern.
+
+Where they come from:
+
+- **Plugins say what their catch-all groups do.** A plugin registers a provider with the plugin service
+  `events.subscribers`: `register(group | undefined, () => subscribers)`, asked on every request, never cached longer
+  than the request. A provider that names a `group` replaces that group's `handler` entry. A provider that throws or
+  takes longer than 2 seconds is left out, the answer carries `incomplete: true`, and the fault is logged.
+  - flows: one `flow` per enabled, published flow with an event trigger (its pattern is the trigger's event type);
+    one `flow-wait` per flow and awaited type with at least one waiting run (`count`), at most 200 of them. They
+    replace the groups `flows.triggers` and `flows.waits`.
+  - jobs: one `job` per enabled job with an event trigger. They replace `jobs.events`.
+- **The bus lists the rest**: every subscription made through the bus that no provider replaced, as `handler` with
+  the subscriber's source and its group if any. The core's own plumbing is left out (the fan-out to sockets, the
+  cache invalidation listener, reloads of its own tables): what is listed is what a person would call a reaction.
+- **Sockets**: this copy's events sockets by pattern, `count` connections each, never who. Version-1 sockets, which
+  receive everything they may see, are one entry with pattern `*`.
+
+Flows and jobs come from the shared store, so every copy answers the same for them; handlers are the same code on
+every copy; `socket` entries are this copy's only, and the Console says so when the server has several copies.
+
+### 26.2 API and command
+
+`GET /api/v1/qcli/events/subscribers?type=&kind=&q=&page=&size=` (`events:admin`): `{ items, total, incomplete? }`,
+`size` up to 500, ordered by kind (`flow`, `flow-wait`, `job`, `handler`, `socket`), then pattern, then title.
+`type` keeps the subscribers whose pattern matches that event type (the bus's matching rule); `kind` one kind; `q`
+searches pattern, title, id, source and group. A subscriber whose flow or job the caller may not read (the plugins'
+own read permission) is listed without `id`, `title` and `link`.
+
+`events subscribers [--type <type>] [--kind <kind>]` prints the same as a table (same permission).
+
+### 26.3 Console
+
+- **Catalog**: "Who reacts" of a type lists the subscribers that match it (kind, title as a link, source), not the
+  groups. On a server without the route (404) it falls back to the groups.
+- **Map tab** (`/events?tab=map`, shown with `events:admin` on a server that has the route): a diagram in three
+  columns, publishers (the catalog's sources) on the left, event types in the middle, subscribers on the right,
+  with a line from a publisher to each of its types and from a type to each subscriber whose pattern matches it. A
+  pattern subscriber (`user:*`, `*`) is drawn once and joined to every type it matches; a `*` subscriber is drawn
+  joined to a single "every event" mark instead of to each type, so the diagram stays readable.
+  - Pointing at or focusing a node highlights its lines and the nodes at their other end and dims the rest;
+    selecting it keeps that. A type opens its Catalog entry, a flow or job opens its page.
+  - Filters in the URL: search (`mq`), publisher (`msource`), subscriber kind (`mkind`), and "only types somebody
+    reacts to" (`mlive`, on by default when more than 40 types exist).
+  - Types nobody reacts to and subscribers whose pattern matches no declared type are shown as such (a muted node),
+    because both are what a person looks for.
+  - It is a picture of at most 500 subscribers and 500 types; beyond that it says so and asks for a filter. It is
+    usable from the keyboard (nodes are buttons in reading order), has a text alternative (the same content as lists
+    under "Show as list"), follows the theme tokens and works in both themes and at phone width (columns stack,
+    lines are replaced by the lists).
+  - Drawn as SVG by the Console itself: no graph library.
