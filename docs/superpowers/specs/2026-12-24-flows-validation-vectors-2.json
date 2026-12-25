@@ -1,0 +1,4143 @@
+{
+  "description": "More shared vectors of flow definition validation (contract 2026-12-24-flows-and-events-design.md sections 4, 7a-7d), in the format of 2026-12-24-flows-validation-vectors.json, which supplies `steps`, `permissions` and `commandPermissions` too (this file repeats none of them). Differences: the harness also registers the step `human.task` (its ports are its outcome names, default approve and reject, plus `timeout` when `due` is set) and the context has `maxRunDays: 10` (`extraPermissions` are known to the catalog besides those of the first file; a task `due`, a `wait` duration or a `wait_for_event` timeout longer than that and at most 30 days is invalid_field; over 30 days only the 30 day issue). `issues` compares as in the first file, and an issue found by two checks is reported once (same code, node, edge and field).",
+  "version": 1,
+  "maxRunDays": 10,
+  "extraPermissions": [
+    "flows:run"
+  ],
+  "cases": [
+    {
+      "name": "loop: a back edge from the body to the loop is the one allowed cycle",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list"
+            }
+          },
+          {
+            "id": "body",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "x": 1
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_body_each",
+            "from": "each",
+            "to": "body",
+            "port": "each"
+          },
+          {
+            "id": "e_body_each_out",
+            "from": "body",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "loop: both ports wired to different steps, no cycle",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list"
+            }
+          },
+          {
+            "id": "body",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "x": 1
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_body_each",
+            "from": "each",
+            "to": "body",
+            "port": "each"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "loop: a cycle that does not go through the loop is still cycle_without_wait",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list"
+            }
+          },
+          {
+            "id": "a",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "x": 1
+              }
+            }
+          },
+          {
+            "id": "b",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "x": 1
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_a_each",
+            "from": "each",
+            "to": "a",
+            "port": "each"
+          },
+          {
+            "id": "e_a_b_out",
+            "from": "a",
+            "to": "b",
+            "port": "out"
+          },
+          {
+            "id": "e_b_a_out",
+            "from": "b",
+            "to": "a",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "cycle_without_wait",
+          "nodeId": "a",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "loop: items missing",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "missing_field",
+          "nodeId": "each",
+          "field": "items",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "loop: as must be a variable name",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list",
+              "as": "Bad Name"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "each",
+          "field": "as",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "loop: as is a valid variable name",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list",
+              "as": "item_1"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "loop: the port out does not exist",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_out",
+            "from": "each",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "unknown_port",
+          "edgeId": "e_each_done_out",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "loop: items that is not an expression text",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": 5
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "each",
+          "field": "items",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "loop: an unreachable body",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list"
+            }
+          },
+          {
+            "id": "body",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "x": 1
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "unreachable",
+          "nodeId": "body",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "a cycle through a wait is allowed (an if leaves it)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.wait",
+            "config": {
+              "duration": "1m"
+            }
+          },
+          {
+            "id": "i",
+            "type": "control.if",
+            "config": {
+              "condition": "vars.again"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_i_out",
+            "from": "w",
+            "to": "i",
+            "port": "out"
+          },
+          {
+            "id": "e_i_w_true",
+            "from": "i",
+            "to": "w",
+            "port": "true"
+          },
+          {
+            "id": "e_i_done_false",
+            "from": "i",
+            "to": "done",
+            "port": "false"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "a cycle through a human task is allowed",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_ask_reject",
+            "from": "ask",
+            "to": "ask",
+            "port": "reject"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "a cycle through wait_for_event is allowed",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "a:b",
+              "timeout": "1h"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_w_timeout",
+            "from": "w",
+            "to": "w",
+            "port": "timeout"
+          },
+          {
+            "id": "e_w_done_out",
+            "from": "w",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "task: the smallest valid task wired by its default outcomes",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              }
+            }
+          },
+          {
+            "id": "ok",
+            "type": "control.end",
+            "config": {}
+          },
+          {
+            "id": "no",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_ok_approve",
+            "from": "ask",
+            "to": "ok",
+            "port": "approve"
+          },
+          {
+            "id": "e_ask_no_reject",
+            "from": "ask",
+            "to": "no",
+            "port": "reject"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "task: no title",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "missing_field",
+          "nodeId": "ask",
+          "field": "title",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: actors missing",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "x"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "missing_field",
+          "nodeId": "ask",
+          "field": "actors",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: actors empty",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {}
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "missing_field",
+          "nodeId": "ask",
+          "field": "actors",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: actors with an empty list",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": []
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "missing_field",
+          "nodeId": "ask",
+          "field": "actors",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: actors with a key that is not users, groups or permission (reported once, plus the missing actors)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "nobody": [
+                  "x"
+                ]
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "ask",
+          "field": "actors.nobody",
+          "severity": "error"
+        },
+        {
+          "code": "missing_field",
+          "nodeId": "ask",
+          "field": "actors",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: actors by users, groups and a permission together",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "users": [
+                  "ann"
+                ],
+                "groups": [
+                  "admin"
+                ],
+                "permission": "jobs:manage"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "task: actors given as templates are accepted",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "users": [
+                  "{{ run.startedBy }}"
+                ]
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "task: outcome names may be words of the step (retry, next, title)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "outcomes": [
+                {
+                  "name": "retry"
+                },
+                {
+                  "name": "next"
+                },
+                {
+                  "name": "title"
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_retry",
+            "from": "ask",
+            "to": "done",
+            "port": "retry"
+          },
+          {
+            "id": "e2",
+            "from": "ask",
+            "to": "done",
+            "port": "next"
+          },
+          {
+            "id": "e3",
+            "from": "ask",
+            "to": "done",
+            "port": "title"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "task: an outcome named timeout",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "outcomes": [
+                {
+                  "name": "timeout"
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_timeout",
+            "from": "ask",
+            "to": "done",
+            "port": "timeout"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "ask",
+          "field": "outcomes.0.name",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: an outcome named error",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "outcomes": [
+                {
+                  "name": "error"
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_error",
+            "from": "ask",
+            "to": "done",
+            "port": "error"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "ask",
+          "field": "outcomes.0.name",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: an outcome name with a capital",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "outcomes": [
+                {
+                  "name": "Bad"
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_Bad",
+            "from": "ask",
+            "to": "done",
+            "port": "Bad"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "ask",
+          "field": "outcomes.0.name",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: an outcome name used twice",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "outcomes": [
+                {
+                  "name": "a"
+                },
+                {
+                  "name": "a"
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_a",
+            "from": "ask",
+            "to": "done",
+            "port": "a"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "ask",
+          "field": "outcomes.1.name",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: 11 outcomes",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "outcomes": [
+                {
+                  "name": "o0"
+                },
+                {
+                  "name": "o1"
+                },
+                {
+                  "name": "o2"
+                },
+                {
+                  "name": "o3"
+                },
+                {
+                  "name": "o4"
+                },
+                {
+                  "name": "o5"
+                },
+                {
+                  "name": "o6"
+                },
+                {
+                  "name": "o7"
+                },
+                {
+                  "name": "o8"
+                },
+                {
+                  "name": "o9"
+                },
+                {
+                  "name": "o10"
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "x0",
+            "from": "ask",
+            "to": "done",
+            "port": "o0"
+          },
+          {
+            "id": "x1",
+            "from": "ask",
+            "to": "done",
+            "port": "o1"
+          },
+          {
+            "id": "x2",
+            "from": "ask",
+            "to": "done",
+            "port": "o2"
+          },
+          {
+            "id": "x3",
+            "from": "ask",
+            "to": "done",
+            "port": "o3"
+          },
+          {
+            "id": "x4",
+            "from": "ask",
+            "to": "done",
+            "port": "o4"
+          },
+          {
+            "id": "x5",
+            "from": "ask",
+            "to": "done",
+            "port": "o5"
+          },
+          {
+            "id": "x6",
+            "from": "ask",
+            "to": "done",
+            "port": "o6"
+          },
+          {
+            "id": "x7",
+            "from": "ask",
+            "to": "done",
+            "port": "o7"
+          },
+          {
+            "id": "x8",
+            "from": "ask",
+            "to": "done",
+            "port": "o8"
+          },
+          {
+            "id": "x9",
+            "from": "ask",
+            "to": "done",
+            "port": "o9"
+          },
+          {
+            "id": "x10",
+            "from": "ask",
+            "to": "done",
+            "port": "o10"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "ask",
+          "field": "outcomes",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: an outcome title that is too long",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "outcomes": [
+                {
+                  "name": "a",
+                  "title": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_a",
+            "from": "ask",
+            "to": "done",
+            "port": "a"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "ask",
+          "field": "outcomes.0.title",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: the port timeout needs a due",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              }
+            }
+          },
+          {
+            "id": "ok",
+            "type": "control.end",
+            "config": {}
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_ok_approve",
+            "from": "ask",
+            "to": "ok",
+            "port": "approve"
+          },
+          {
+            "id": "e_ask_late_timeout",
+            "from": "ask",
+            "to": "late",
+            "port": "timeout"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "unknown_port",
+          "edgeId": "e_ask_late_timeout",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: the port timeout with a due",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "due": "2d"
+            }
+          },
+          {
+            "id": "ok",
+            "type": "control.end",
+            "config": {}
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_ok_approve",
+            "from": "ask",
+            "to": "ok",
+            "port": "approve"
+          },
+          {
+            "id": "e_ask_late_timeout",
+            "from": "ask",
+            "to": "late",
+            "port": "timeout"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "task: a port that is not an outcome",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_maybe",
+            "from": "ask",
+            "to": "done",
+            "port": "maybe"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "unknown_port",
+          "edgeId": "e_ask_done_maybe",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: the default outcomes are gone once outcomes are given",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "outcomes": [
+                {
+                  "name": "yes"
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "unknown_port",
+          "edgeId": "e_ask_done_approve",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: due that is not a duration",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "due": "soon"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "ask",
+          "field": "due",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: due of 31 days",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "due": "31d"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "ask",
+          "field": "due",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: due longer than maxRunDays (10 in this file) but under 30 days",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "due": "20d"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "ask",
+          "field": "due",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: due equal to maxRunDays",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "due": "10d"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "task: due that is a template is not checked",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "due": "{{ trigger.input.d }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "task: remind that is not a duration",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "remind": "x"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "ask",
+          "field": "remind",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: a form that is a parameter list with a problem",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "form": [
+                {
+                  "name": "Bad",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "ask",
+          "field": "form.0.name",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "task: a valid form",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "admin"
+                ]
+              },
+              "form": [
+                {
+                  "name": "note",
+                  "type": "text",
+                  "required": true
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_done_approve",
+            "from": "ask",
+            "to": "done",
+            "port": "approve"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "wait: a duration longer than maxRunDays",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.wait",
+            "config": {
+              "duration": "12d"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_done_out",
+            "from": "w",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "w",
+          "field": "duration",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "wait: a duration within maxRunDays",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.wait",
+            "config": {
+              "duration": "9d"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_done_out",
+            "from": "w",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "wait: a duration over 30 days is only the 30 day issue",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.wait",
+            "config": {
+              "duration": "31d"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_done_out",
+            "from": "w",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "w",
+          "field": "duration",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "wait_for_event: a timeout longer than maxRunDays",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "a:b",
+              "timeout": "11d"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_done_out",
+            "from": "w",
+            "to": "done",
+            "port": "out"
+          },
+          {
+            "id": "e_w_late_timeout",
+            "from": "w",
+            "to": "late",
+            "port": "timeout"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "w",
+          "field": "timeout",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "wait_for_event: the timeout is required",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "a:b"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_done_out",
+            "from": "w",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "missing_field",
+          "nodeId": "w",
+          "field": "timeout",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "wait_for_event: the event is required",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "timeout": "1h"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_done_out",
+            "from": "w",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "missing_field",
+          "nodeId": "w",
+          "field": "event",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "wait_for_event: a filter that does not parse",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "a:b",
+              "timeout": "1h",
+              "filter": "event.data.n >"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_done_out",
+            "from": "w",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_expression",
+          "nodeId": "w",
+          "field": "filter",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "wait_for_event: match is a map",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "a:b",
+              "timeout": "1h",
+              "match": {
+                "data.jobId": "x",
+                "data.n": 3
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_done_out",
+            "from": "w",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "wait_for_event: match that is text",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "a:b",
+              "timeout": "1h",
+              "match": "data.x"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_done_out",
+            "from": "w",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "w",
+          "field": "match",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "wait_for_event: match that is a list",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "a:b",
+              "timeout": "1h",
+              "match": [
+                "x"
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_done_out",
+            "from": "w",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "w",
+          "field": "match",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "trigger params: a valid list",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {
+              "params": [
+                {
+                  "name": "amount",
+                  "type": "number",
+                  "required": true
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "trigger params: a problem in the list",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {
+              "params": [
+                {
+                  "name": "Amount",
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "trigger",
+          "field": "params.0.name",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "trigger params: params and an input schema together",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {
+              "params": [
+                {
+                  "name": "a",
+                  "type": "string"
+                }
+              ],
+              "inputSchema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "trigger",
+          "field": "inputSchema",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "trigger params: params that is not a list (reported once)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {
+              "params": "a"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "trigger",
+          "field": "params",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "trigger params: only an input schema is still fine",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "schedule trigger: an input object",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.schedule",
+            "config": {
+              "cron": "0 2 * * *",
+              "input": {
+                "a": 1
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "schedule trigger: an input that is not an object",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.schedule",
+            "config": {
+              "cron": "0 2 * * *",
+              "input": 5
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "trigger",
+          "field": "input",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "webhook trigger: no settings is valid",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.webhook",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "webhook trigger: a secret and a note",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.webhook",
+            "config": {
+              "secret": "{{ secrets.HOOK }}"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "webhook trigger: a secret that is not text",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.webhook",
+            "config": {
+              "secret": 5
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "trigger",
+          "field": "secret",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "webhook trigger: an unknown setting",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.webhook",
+            "config": {
+              "nope": 1
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "trigger",
+          "field": "nope",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "runners: users, groups and a permission",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "runners": {
+          "users": [
+            "ann"
+          ],
+          "groups": [
+            "finance"
+          ],
+          "permission": "jobs:manage"
+        }
+      },
+      "issues": []
+    },
+    {
+      "name": "runners: an empty object is none",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "runners": {}
+      },
+      "issues": []
+    },
+    {
+      "name": "runners: not an object",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "runners": "ann"
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "runners",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "runners: a list",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "runners": [
+          "ann"
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "runners",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "runners: an unknown key",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "runners": {
+          "nobody": [
+            "x"
+          ]
+        }
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "runners.nobody",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "runners: users that is not a list",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "runners": {
+          "users": "ann"
+        }
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "runners.users",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "runners: a group that is not text",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "runners": {
+          "groups": [
+            1
+          ]
+        }
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "runners.groups",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "lane: a name",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {},
+            "lane": "Finance"
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "lane: empty",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {},
+            "lane": ""
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "done",
+          "field": "lane",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "lane: 41 characters",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {},
+            "lane": "lllllllllllllllllllllllllllllllllllllllll"
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "done",
+          "field": "lane",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "lane: 40 characters",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {},
+            "lane": "llllllllllllllllllllllllllllllllllllllll"
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "lane: a number",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {},
+            "lane": 5
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "done",
+          "field": "lane",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "lane: on the trigger",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {},
+            "lane": "System"
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "run_flow: a flow name and input",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "call",
+            "type": "control.subflow",
+            "config": {
+              "flow": "other",
+              "input": {
+                "a": 1
+              },
+              "wait": true
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_call_out",
+            "from": "trigger",
+            "to": "call",
+            "port": "out"
+          },
+          {
+            "id": "e_call_done_out",
+            "from": "call",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "run_flow: without flows:run granted the flow is refused (missing_permission)",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "call",
+            "type": "control.subflow",
+            "config": {
+              "flow": "other"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_call_out",
+            "from": "trigger",
+            "to": "call",
+            "port": "out"
+          },
+          {
+            "id": "e_call_done_out",
+            "from": "call",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "missing_permission",
+          "nodeId": "call",
+          "field": "permissions",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "run_flow: the flow is required",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "call",
+            "type": "control.subflow",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_call_out",
+            "from": "trigger",
+            "to": "call",
+            "port": "out"
+          },
+          {
+            "id": "e_call_done_out",
+            "from": "call",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "issues": [
+        {
+          "code": "missing_field",
+          "nodeId": "call",
+          "field": "flow",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "run_flow: wait that is not a boolean",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "call",
+            "type": "control.subflow",
+            "config": {
+              "flow": "other",
+              "wait": "yes"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_call_out",
+            "from": "trigger",
+            "to": "call",
+            "port": "out"
+          },
+          {
+            "id": "e_call_done_out",
+            "from": "call",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "call",
+          "field": "wait",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "log: a message at a level",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "say",
+            "type": "action.log",
+            "config": {
+              "message": "hi",
+              "level": "warning"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_say_out",
+            "from": "trigger",
+            "to": "say",
+            "port": "out"
+          },
+          {
+            "id": "e_say_done_out",
+            "from": "say",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "log: a level that does not exist",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "say",
+            "type": "action.log",
+            "config": {
+              "message": "hi",
+              "level": "loud"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_say_out",
+            "from": "trigger",
+            "to": "say",
+            "port": "out"
+          },
+          {
+            "id": "e_say_done_out",
+            "from": "say",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "nodeId": "say",
+          "field": "level",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "log: the message is required",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "say",
+            "type": "action.log",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_say_out",
+            "from": "trigger",
+            "to": "say",
+            "port": "out"
+          },
+          {
+            "id": "e_say_done_out",
+            "from": "say",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "missing_field",
+          "nodeId": "say",
+          "field": "message",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "check: a condition and a message",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "c",
+            "type": "control.assert",
+            "config": {
+              "condition": "trigger.input.n > 0",
+              "message": "n must be positive"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_c_out",
+            "from": "trigger",
+            "to": "c",
+            "port": "out"
+          },
+          {
+            "id": "e_c_done_out",
+            "from": "c",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "check: the condition is required",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "c",
+            "type": "control.assert",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_c_out",
+            "from": "trigger",
+            "to": "c",
+            "port": "out"
+          },
+          {
+            "id": "e_c_done_out",
+            "from": "c",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "missing_field",
+          "nodeId": "c",
+          "field": "condition",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "check: a condition that does not parse",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "c",
+            "type": "control.assert",
+            "config": {
+              "condition": "a >"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_c_out",
+            "from": "trigger",
+            "to": "c",
+            "port": "out"
+          },
+          {
+            "id": "e_c_done_out",
+            "from": "c",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_expression",
+          "nodeId": "c",
+          "field": "condition",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "an unknown custom action type",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "x",
+            "type": "custom.nope",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_x_out",
+            "from": "trigger",
+            "to": "x",
+            "port": "out"
+          },
+          {
+            "id": "e_x_done_out",
+            "from": "x",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "unknown_type",
+          "nodeId": "x",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "an unknown plugin step type",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "x",
+            "type": "zzz.nope",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_x_out",
+            "from": "trigger",
+            "to": "x",
+            "port": "out"
+          },
+          {
+            "id": "e_x_done_out",
+            "from": "x",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "code": "unknown_type",
+          "nodeId": "x",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "an error branch that reads run.error is a plain expression",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "a",
+            "type": "demo.echo",
+            "config": {
+              "text": "x"
+            }
+          },
+          {
+            "id": "alert",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "says": "{{ run.error.step }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_a_out",
+            "from": "trigger",
+            "to": "a",
+            "port": "out"
+          },
+          {
+            "id": "e_a_alert_error",
+            "from": "a",
+            "to": "alert",
+            "port": "error"
+          },
+          {
+            "id": "e_alert_done_out",
+            "from": "alert",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "demo:echo"
+        ]
+      },
+      "issues": []
+    },
+    {
+      "name": "flow-level: variables that are a list",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_done_out",
+            "from": "trigger",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "variables": [
+          1
+        ]
+      },
+      "issues": [
+        {
+          "code": "invalid_field",
+          "field": "variables",
+          "severity": "error"
+        }
+      ]
+    }
+  ]
+}

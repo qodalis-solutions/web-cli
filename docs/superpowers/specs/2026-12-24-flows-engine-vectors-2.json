@@ -1,0 +1,6814 @@
+{
+  "description": "Shared vectors of the flow engine at the service level, for the blocks added after 2026-12-24-flows-engine-vectors.json (contract 2026-12-24-flows-and-events-design.md sections 7a-7d, 9). Each case publishes the flows `otherFlows` (each {name, definition}), the custom `actions` (definitions of section 7a) and then `definition` as the flow `subject` (not published when `draft` is true: the run is a draft run, so the definition is not validated), and starts a run of it with the `trigger.input` as the caller (the system caller, or `permissions` when given) at the fake clock `clock`. The clock moves only by `advance`. The harness provides: the command `echo <text>` (answers the text), the step `demo.park` (ports out; parks the run until a signal arrives, with no deadline), and a directory of people for tasks: `people` maps a user to the groups they belong to. After each step of `timeline` (and once before the first) the harness lets everything settle: every run is done or waiting, task expiry and reminders are swept, and due waits are resumed against the fake clock. A timeline step is one of: `{ advance: \"3d\" }` (move the clock; durations as 30s, 5m, 2h, 3d); `{ event: { type, data } }` (publish an event); `{ signal: { nodeId, result } }` (deliver a signal result `{ port?, output?, error?: { code, message } }` to the waiting step); `{ completeTask: { nodeId, by, outcome, values? } }` (the user `by` completes the task of that node); `{ cancelTask: { nodeId } }` (an administrator cancels it); `{ cancelRun: true }`. `settings` overrides maxRunSeconds, maxRunDays and maxRunSteps. `expect`: { status, error?: { code, nodeId?, message? }, output, vars, steps: [{ nodeId, status, attempt, port? }] (the step rows of the run in order; a failed row has no port; control.end has no port), tasks: [{ nodeId, status, outcome? }] (every task of the run), runs: [{ flow, status, output }] (the runs of the other flows, by flow name) }; all members are compared, `error.message` only where given. `http`: requests to `http://stub.test/<path>` are answered from this table by path ({ status?, headers?, body? }; a body that is not text is sent as JSON; a path not in the table answers 404); `secrets` are what `{{ secrets.NAME }}` reads; the harness allows the host stub.test. With `http` or `secrets`, `expect.requests` lists the requests the stub got ({ method, url, headers } without the Idempotency-Key header) and `expect.leaked` says whether a secret value appears anywhere in the stored step rows, the run state or the run output (it must not). A step row closed with its run: when a run ends while a step waits, that step's row ends `cancelled` (the run was cancelled) or `timed_out` with the run's error code (a run limit ended it) instead of staying `waiting`; its open task is cancelled. Behaviours that look odd but are intended, so a port does not \"fix\" them: `run.error` stays after a `continue` and is not set when the failure ends the run (the run's own `error` has it); the settle rule is time based because the Node worker runs on real timers: a port with a deterministic clock drives its worker by `advance` instead. Other doubts about behaviour are not encoded.",
+  "version": 1,
+  "cases": [
+    {
+      "name": "signal: a parked run waits until a signal with an output resumes it by out",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "p",
+            "type": "demo.park",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.p.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_p_out",
+            "from": "trigger",
+            "to": "p",
+            "port": "out"
+          },
+          {
+            "id": "e_p_done_out",
+            "from": "p",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "signal": {
+            "nodeId": "p",
+            "result": {
+              "port": "out",
+              "output": {
+                "n": 1
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": {
+          "n": 1
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "p",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "signal: without a signal the run stays waiting",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "p",
+            "type": "demo.park",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.p.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_p_out",
+            "from": "trigger",
+            "to": "p",
+            "port": "out"
+          },
+          {
+            "id": "e_p_done_out",
+            "from": "p",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "timeline": [],
+      "expect": {
+        "status": "waiting",
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "p",
+            "status": "waiting",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "signal: a signal with an error fails the step with that code",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "p",
+            "type": "demo.park",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.p.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_p_out",
+            "from": "trigger",
+            "to": "p",
+            "port": "out"
+          },
+          {
+            "id": "e_p_done_out",
+            "from": "p",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "signal": {
+            "nodeId": "p",
+            "result": {
+              "error": {
+                "code": "remote_failed",
+                "message": "it broke"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "remote_failed",
+          "message": "it broke",
+          "nodeId": "p"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "p",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "signal: the error branch receives the failure and run.error names the step",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "p",
+            "type": "demo.park",
+            "config": {}
+          },
+          {
+            "id": "alert",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "says": "{{ run.error.step }} {{ run.error.code }} {{ run.error.message }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ vars.says }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_p_out",
+            "from": "trigger",
+            "to": "p",
+            "port": "out"
+          },
+          {
+            "id": "e_p_alert_error",
+            "from": "p",
+            "to": "alert",
+            "port": "error"
+          },
+          {
+            "id": "e_alert_done_out",
+            "from": "alert",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "signal": {
+            "nodeId": "p",
+            "result": {
+              "error": {
+                "code": "remote_failed",
+                "message": "it broke"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": "p remote_failed it broke",
+        "vars": {
+          "says": "p remote_failed it broke"
+        },
+        "steps": [
+          {
+            "nodeId": "p",
+            "status": "failed",
+            "attempt": 1
+          },
+          {
+            "nodeId": "alert",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "signal: a wait does not use up maxRunSeconds (a signal an hour later, limit 100 seconds)",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "settings": {
+        "maxRunSeconds": 100
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "p",
+            "type": "demo.park",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.p.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_p_out",
+            "from": "trigger",
+            "to": "p",
+            "port": "out"
+          },
+          {
+            "id": "e_p_done_out",
+            "from": "p",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "advance": "1h"
+        },
+        {
+          "signal": {
+            "nodeId": "p",
+            "result": {
+              "port": "out",
+              "output": "late"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": "late",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "p",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "signal: cancelling a parked run ends it cancelled",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "p",
+            "type": "demo.park",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.p.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_p_out",
+            "from": "trigger",
+            "to": "p",
+            "port": "out"
+          },
+          {
+            "id": "e_p_done_out",
+            "from": "p",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "cancelRun": true
+        }
+      ],
+      "expect": {
+        "status": "cancelled",
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "p",
+            "status": "cancelled",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "life: a wait of 3 days with maxRunSeconds of one day completes",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "settings": {
+        "maxRunSeconds": 86400
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.wait",
+            "config": {
+              "duration": "3d"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "ok"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_done_out",
+            "from": "w",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "advance": "3d"
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": "ok",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "w",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "life: maxRunDays ends a run that waited past it (waits of 16 days, limit 30)",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "settings": {
+        "maxRunDays": 30
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w1",
+            "type": "control.wait",
+            "config": {
+              "duration": "16d"
+            }
+          },
+          {
+            "id": "w2",
+            "type": "control.wait",
+            "config": {
+              "duration": "16d"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "ok"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w1_out",
+            "from": "trigger",
+            "to": "w1",
+            "port": "out"
+          },
+          {
+            "id": "e_w1_w2_out",
+            "from": "w1",
+            "to": "w2",
+            "port": "out"
+          },
+          {
+            "id": "e_w2_done_out",
+            "from": "w2",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "advance": "16d"
+        },
+        {
+          "advance": "16d"
+        }
+      ],
+      "expect": {
+        "status": "timed_out",
+        "error": {
+          "code": "run_timeout"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "w1",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "w2",
+            "status": "timed_out",
+            "attempt": 1,
+            "error": {
+              "code": "run_timeout"
+            }
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "life: waits that fit in maxRunDays complete",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "settings": {
+        "maxRunDays": 30
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w1",
+            "type": "control.wait",
+            "config": {
+              "duration": "14d"
+            }
+          },
+          {
+            "id": "w2",
+            "type": "control.wait",
+            "config": {
+              "duration": "14d"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "ok"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w1_out",
+            "from": "trigger",
+            "to": "w1",
+            "port": "out"
+          },
+          {
+            "id": "e_w1_w2_out",
+            "from": "w1",
+            "to": "w2",
+            "port": "out"
+          },
+          {
+            "id": "e_w2_done_out",
+            "from": "w2",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "advance": "14d"
+        },
+        {
+          "advance": "14d"
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": "ok",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "w1",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "w2",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "life: maxRunSteps ends a run that enters more steps (a loop of 3 items, limit 5)",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "settings": {
+        "maxRunSteps": 5
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list"
+            }
+          },
+          {
+            "id": "body",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "x": 1
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_body_each",
+            "from": "each",
+            "to": "body",
+            "port": "each"
+          },
+          {
+            "id": "e_body_each_out",
+            "from": "body",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ]
+      },
+      "trigger": {
+        "input": {
+          "list": [
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "step_limit",
+          "nodeId": "body"
+        },
+        "output": null,
+        "vars": {
+          "_loop_each": {
+            "items": [
+              1,
+              2,
+              3
+            ],
+            "index": 2
+          },
+          "item": 3,
+          "item_index": 2,
+          "x": 1
+        },
+        "steps": [
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "body",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "body",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "life: a run within maxRunSteps completes",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "settings": {
+        "maxRunSteps": 50
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list"
+            }
+          },
+          {
+            "id": "body",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "x": 1
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_body_each",
+            "from": "each",
+            "to": "body",
+            "port": "each"
+          },
+          {
+            "id": "e_body_each_out",
+            "from": "body",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ]
+      },
+      "trigger": {
+        "input": {
+          "list": [
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "vars": {
+          "_loop_each": null,
+          "item": 3,
+          "item_index": 2,
+          "x": 1
+        },
+        "steps": [
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "body",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "body",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "body",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "done"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "task: created for the actors and waiting; the run stays waiting",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "people": {},
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "users": [
+                  "ann"
+                ]
+              },
+              "form": [
+                {
+                  "name": "note",
+                  "type": "text"
+                }
+              ],
+              "due": "2d"
+            }
+          },
+          {
+            "id": "yes",
+            "type": "control.end",
+            "config": {
+              "output": "approved by {{ steps.ask.output.completedBy.name }}: {{ steps.ask.output.values.note }}"
+            }
+          },
+          {
+            "id": "no",
+            "type": "control.end",
+            "config": {
+              "output": "rejected"
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "expired"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_yes_approve",
+            "from": "ask",
+            "to": "yes",
+            "port": "approve"
+          },
+          {
+            "id": "e_ask_no_reject",
+            "from": "ask",
+            "to": "no",
+            "port": "reject"
+          },
+          {
+            "id": "e_ask_late_timeout",
+            "from": "ask",
+            "to": "late",
+            "port": "timeout"
+          }
+        ],
+        "variables": {}
+      },
+      "timeline": [],
+      "expect": {
+        "status": "waiting",
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "ask",
+            "status": "waiting",
+            "attempt": 1
+          }
+        ],
+        "tasks": [
+          {
+            "nodeId": "ask",
+            "status": "open"
+          }
+        ],
+        "runs": []
+      }
+    },
+    {
+      "name": "task: completed by an actor with the outcome approve leaves by approve",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "users": [
+                  "ann"
+                ]
+              },
+              "form": [
+                {
+                  "name": "note",
+                  "type": "text"
+                }
+              ],
+              "due": "2d"
+            }
+          },
+          {
+            "id": "yes",
+            "type": "control.end",
+            "config": {
+              "output": "approved by {{ steps.ask.output.completedBy.name }}: {{ steps.ask.output.values.note }}"
+            }
+          },
+          {
+            "id": "no",
+            "type": "control.end",
+            "config": {
+              "output": "rejected"
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "expired"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_yes_approve",
+            "from": "ask",
+            "to": "yes",
+            "port": "approve"
+          },
+          {
+            "id": "e_ask_no_reject",
+            "from": "ask",
+            "to": "no",
+            "port": "reject"
+          },
+          {
+            "id": "e_ask_late_timeout",
+            "from": "ask",
+            "to": "late",
+            "port": "timeout"
+          }
+        ],
+        "variables": {}
+      },
+      "timeline": [
+        {
+          "completeTask": {
+            "nodeId": "ask",
+            "by": "ann",
+            "outcome": "approve",
+            "values": {
+              "note": "fine"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": "approved by ann: fine",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "ask",
+            "status": "completed",
+            "attempt": 1,
+            "port": "approve"
+          },
+          {
+            "nodeId": "yes",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [
+          {
+            "nodeId": "ask",
+            "status": "completed",
+            "outcome": "approve"
+          }
+        ],
+        "runs": []
+      }
+    },
+    {
+      "name": "task: completed with reject leaves by reject",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "users": [
+                  "ann"
+                ]
+              },
+              "form": [
+                {
+                  "name": "note",
+                  "type": "text"
+                }
+              ],
+              "due": "2d"
+            }
+          },
+          {
+            "id": "yes",
+            "type": "control.end",
+            "config": {
+              "output": "approved by {{ steps.ask.output.completedBy.name }}: {{ steps.ask.output.values.note }}"
+            }
+          },
+          {
+            "id": "no",
+            "type": "control.end",
+            "config": {
+              "output": "rejected"
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "expired"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_yes_approve",
+            "from": "ask",
+            "to": "yes",
+            "port": "approve"
+          },
+          {
+            "id": "e_ask_no_reject",
+            "from": "ask",
+            "to": "no",
+            "port": "reject"
+          },
+          {
+            "id": "e_ask_late_timeout",
+            "from": "ask",
+            "to": "late",
+            "port": "timeout"
+          }
+        ],
+        "variables": {}
+      },
+      "timeline": [
+        {
+          "completeTask": {
+            "nodeId": "ask",
+            "by": "ann",
+            "outcome": "reject",
+            "values": {
+              "note": "no"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": "rejected",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "ask",
+            "status": "completed",
+            "attempt": 1,
+            "port": "reject"
+          },
+          {
+            "nodeId": "no",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [
+          {
+            "nodeId": "ask",
+            "status": "completed",
+            "outcome": "reject"
+          }
+        ],
+        "runs": []
+      }
+    },
+    {
+      "name": "task: not answered by its due time expires and the run leaves by timeout",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "users": [
+                  "ann"
+                ]
+              },
+              "form": [
+                {
+                  "name": "note",
+                  "type": "text"
+                }
+              ],
+              "due": "2d"
+            }
+          },
+          {
+            "id": "yes",
+            "type": "control.end",
+            "config": {
+              "output": "approved by {{ steps.ask.output.completedBy.name }}: {{ steps.ask.output.values.note }}"
+            }
+          },
+          {
+            "id": "no",
+            "type": "control.end",
+            "config": {
+              "output": "rejected"
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "expired"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_yes_approve",
+            "from": "ask",
+            "to": "yes",
+            "port": "approve"
+          },
+          {
+            "id": "e_ask_no_reject",
+            "from": "ask",
+            "to": "no",
+            "port": "reject"
+          },
+          {
+            "id": "e_ask_late_timeout",
+            "from": "ask",
+            "to": "late",
+            "port": "timeout"
+          }
+        ],
+        "variables": {}
+      },
+      "timeline": [
+        {
+          "advance": "3d"
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": "expired",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "ask",
+            "status": "completed",
+            "attempt": 1,
+            "port": "timeout"
+          },
+          {
+            "nodeId": "late",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [
+          {
+            "nodeId": "ask",
+            "status": "expired"
+          }
+        ],
+        "runs": []
+      }
+    },
+    {
+      "name": "task: still open before its due time",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "users": [
+                  "ann"
+                ]
+              },
+              "form": [
+                {
+                  "name": "note",
+                  "type": "text"
+                }
+              ],
+              "due": "2d"
+            }
+          },
+          {
+            "id": "yes",
+            "type": "control.end",
+            "config": {
+              "output": "approved by {{ steps.ask.output.completedBy.name }}: {{ steps.ask.output.values.note }}"
+            }
+          },
+          {
+            "id": "no",
+            "type": "control.end",
+            "config": {
+              "output": "rejected"
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "expired"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_yes_approve",
+            "from": "ask",
+            "to": "yes",
+            "port": "approve"
+          },
+          {
+            "id": "e_ask_no_reject",
+            "from": "ask",
+            "to": "no",
+            "port": "reject"
+          },
+          {
+            "id": "e_ask_late_timeout",
+            "from": "ask",
+            "to": "late",
+            "port": "timeout"
+          }
+        ],
+        "variables": {}
+      },
+      "timeline": [
+        {
+          "advance": "1d"
+        }
+      ],
+      "expect": {
+        "status": "waiting",
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "ask",
+            "status": "waiting",
+            "attempt": 1
+          }
+        ],
+        "tasks": [
+          {
+            "nodeId": "ask",
+            "status": "open"
+          }
+        ],
+        "runs": []
+      }
+    },
+    {
+      "name": "task: cancelled fails the step with task_cancelled",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "users": [
+                  "ann"
+                ]
+              },
+              "form": [
+                {
+                  "name": "note",
+                  "type": "text"
+                }
+              ],
+              "due": "2d"
+            }
+          },
+          {
+            "id": "yes",
+            "type": "control.end",
+            "config": {
+              "output": "approved by {{ steps.ask.output.completedBy.name }}: {{ steps.ask.output.values.note }}"
+            }
+          },
+          {
+            "id": "no",
+            "type": "control.end",
+            "config": {
+              "output": "rejected"
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "expired"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_yes_approve",
+            "from": "ask",
+            "to": "yes",
+            "port": "approve"
+          },
+          {
+            "id": "e_ask_no_reject",
+            "from": "ask",
+            "to": "no",
+            "port": "reject"
+          },
+          {
+            "id": "e_ask_late_timeout",
+            "from": "ask",
+            "to": "late",
+            "port": "timeout"
+          }
+        ],
+        "variables": {}
+      },
+      "timeline": [
+        {
+          "cancelTask": {
+            "nodeId": "ask"
+          }
+        }
+      ],
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "task_cancelled",
+          "nodeId": "ask"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "ask",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [
+          {
+            "nodeId": "ask",
+            "status": "cancelled"
+          }
+        ],
+        "runs": []
+      }
+    },
+    {
+      "name": "task: cancelled with an error branch continues there and run.error is task_cancelled",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "users": [
+                  "ann"
+                ]
+              }
+            }
+          },
+          {
+            "id": "yes",
+            "type": "control.end",
+            "config": {}
+          },
+          {
+            "id": "oops",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "code": "{{ run.error.code }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ vars.code }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_yes_approve",
+            "from": "ask",
+            "to": "yes",
+            "port": "approve"
+          },
+          {
+            "id": "e_ask_oops_error",
+            "from": "ask",
+            "to": "oops",
+            "port": "error"
+          },
+          {
+            "id": "e_oops_done_out",
+            "from": "oops",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "cancelTask": {
+            "nodeId": "ask"
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": "task_cancelled",
+        "vars": {
+          "code": "task_cancelled"
+        },
+        "steps": [
+          {
+            "nodeId": "ask",
+            "status": "failed",
+            "attempt": 1
+          },
+          {
+            "nodeId": "oops",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [
+          {
+            "nodeId": "ask",
+            "status": "cancelled"
+          }
+        ],
+        "runs": []
+      }
+    },
+    {
+      "name": "task: outcomes given by the definition replace approve and reject",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "users": [
+                  "ann"
+                ]
+              },
+              "outcomes": [
+                {
+                  "name": "retry"
+                },
+                {
+                  "name": "skip"
+                }
+              ]
+            }
+          },
+          {
+            "id": "a",
+            "type": "control.end",
+            "config": {
+              "output": "retry"
+            }
+          },
+          {
+            "id": "b",
+            "type": "control.end",
+            "config": {
+              "output": "skip"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_a_retry",
+            "from": "ask",
+            "to": "a",
+            "port": "retry"
+          },
+          {
+            "id": "e_ask_b_skip",
+            "from": "ask",
+            "to": "b",
+            "port": "skip"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "completeTask": {
+            "nodeId": "ask",
+            "by": "ann",
+            "outcome": "skip"
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": "skip",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "ask",
+            "status": "completed",
+            "attempt": 1,
+            "port": "skip"
+          },
+          {
+            "nodeId": "b",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [
+          {
+            "nodeId": "ask",
+            "status": "completed",
+            "outcome": "skip"
+          }
+        ],
+        "runs": []
+      }
+    },
+    {
+      "name": "task: the actor can come from the run input",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "people": {},
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "users": [
+                  "{{ trigger.input.who }}"
+                ]
+              }
+            }
+          },
+          {
+            "id": "yes",
+            "type": "control.end",
+            "config": {
+              "output": "ok"
+            }
+          },
+          {
+            "id": "no",
+            "type": "control.end",
+            "config": {
+              "output": "no"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_yes_approve",
+            "from": "ask",
+            "to": "yes",
+            "port": "approve"
+          },
+          {
+            "id": "e_ask_no_reject",
+            "from": "ask",
+            "to": "no",
+            "port": "reject"
+          }
+        ]
+      },
+      "trigger": {
+        "input": {
+          "who": "bob"
+        }
+      },
+      "timeline": [
+        {
+          "completeTask": {
+            "nodeId": "ask",
+            "by": "bob",
+            "outcome": "approve"
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": "ok",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "ask",
+            "status": "completed",
+            "attempt": 1,
+            "port": "approve"
+          },
+          {
+            "nodeId": "yes",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [
+          {
+            "nodeId": "ask",
+            "status": "completed",
+            "outcome": "approve"
+          }
+        ],
+        "runs": []
+      }
+    },
+    {
+      "name": "task: a group actor matches a member of the group",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "people": {
+        "cara": [
+          "finance"
+        ]
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "ask",
+            "type": "human.task",
+            "config": {
+              "title": "Approve",
+              "actors": {
+                "groups": [
+                  "finance"
+                ]
+              }
+            }
+          },
+          {
+            "id": "yes",
+            "type": "control.end",
+            "config": {
+              "output": "ok"
+            }
+          },
+          {
+            "id": "no",
+            "type": "control.end",
+            "config": {
+              "output": "no"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_ask_out",
+            "from": "trigger",
+            "to": "ask",
+            "port": "out"
+          },
+          {
+            "id": "e_ask_yes_approve",
+            "from": "ask",
+            "to": "yes",
+            "port": "approve"
+          },
+          {
+            "id": "e_ask_no_reject",
+            "from": "ask",
+            "to": "no",
+            "port": "reject"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "completeTask": {
+            "nodeId": "ask",
+            "by": "cara",
+            "outcome": "approve"
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": "ok",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "ask",
+            "status": "completed",
+            "attempt": 1,
+            "port": "approve"
+          },
+          {
+            "nodeId": "yes",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [
+          {
+            "nodeId": "ask",
+            "status": "completed",
+            "outcome": "approve"
+          }
+        ],
+        "runs": []
+      }
+    },
+    {
+      "name": "loop: over 0 items goes straight to done",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list"
+            }
+          },
+          {
+            "id": "add",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "total": "{{ vars.total + vars.item }}",
+                "last": "{{ vars.item_index }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "total": "{{ vars.total }}",
+                "last": "{{ vars.last }}",
+                "count": "{{ steps.each.output.count }}"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_add_each",
+            "from": "each",
+            "to": "add",
+            "port": "each"
+          },
+          {
+            "id": "e_add_each_out",
+            "from": "add",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ],
+        "variables": {
+          "total": 0,
+          "last": -1
+        }
+      },
+      "trigger": {
+        "input": {
+          "list": []
+        }
+      },
+      "expect": {
+        "status": "completed",
+        "output": {
+          "total": 0,
+          "last": -1,
+          "count": 0
+        },
+        "vars": {
+          "total": 0,
+          "last": -1,
+          "_loop_each": null
+        },
+        "steps": [
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "done"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "loop: over 1 item runs the body once (vars.item and vars.item_index from 0)",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list"
+            }
+          },
+          {
+            "id": "add",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "total": "{{ vars.total + vars.item }}",
+                "last": "{{ vars.item_index }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "total": "{{ vars.total }}",
+                "last": "{{ vars.last }}",
+                "count": "{{ steps.each.output.count }}"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_add_each",
+            "from": "each",
+            "to": "add",
+            "port": "each"
+          },
+          {
+            "id": "e_add_each_out",
+            "from": "add",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ],
+        "variables": {
+          "total": 0,
+          "last": -1
+        }
+      },
+      "trigger": {
+        "input": {
+          "list": [
+            10
+          ]
+        }
+      },
+      "expect": {
+        "status": "completed",
+        "output": {
+          "total": 10,
+          "last": 0,
+          "count": 1
+        },
+        "vars": {
+          "total": 10,
+          "last": 0,
+          "_loop_each": null,
+          "item": 10,
+          "item_index": 0
+        },
+        "steps": [
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "add",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "done"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "loop: over 3 items with the back edge",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list"
+            }
+          },
+          {
+            "id": "add",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "total": "{{ vars.total + vars.item }}",
+                "last": "{{ vars.item_index }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "total": "{{ vars.total }}",
+                "last": "{{ vars.last }}",
+                "count": "{{ steps.each.output.count }}"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_add_each",
+            "from": "each",
+            "to": "add",
+            "port": "each"
+          },
+          {
+            "id": "e_add_each_out",
+            "from": "add",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ],
+        "variables": {
+          "total": 0,
+          "last": -1
+        }
+      },
+      "trigger": {
+        "input": {
+          "list": [
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      "expect": {
+        "status": "completed",
+        "output": {
+          "total": 6,
+          "last": 2,
+          "count": 3
+        },
+        "vars": {
+          "total": 6,
+          "last": 2,
+          "_loop_each": null,
+          "item": 3,
+          "item_index": 2
+        },
+        "steps": [
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "add",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "add",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "add",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "done"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "loop: as renames the variable and its index",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list",
+              "as": "n"
+            }
+          },
+          {
+            "id": "add",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "total": "{{ vars.total + vars.n }}",
+                "i": "{{ vars.n_index }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ vars.total }} {{ vars.i }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_add_each",
+            "from": "each",
+            "to": "add",
+            "port": "each"
+          },
+          {
+            "id": "e_add_each_out",
+            "from": "add",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ],
+        "variables": {
+          "total": 0
+        }
+      },
+      "trigger": {
+        "input": {
+          "list": [
+            5,
+            6
+          ]
+        }
+      },
+      "expect": {
+        "status": "completed",
+        "output": "11 1",
+        "vars": {
+          "total": 11,
+          "_loop_each": null,
+          "n": 6,
+          "n_index": 1,
+          "i": 1
+        },
+        "steps": [
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "add",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "add",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "done"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "loop: items that are not a list fail the loop step with config_error",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list"
+            }
+          },
+          {
+            "id": "add",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "total": "{{ vars.total + vars.item }}",
+                "last": "{{ vars.item_index }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "total": "{{ vars.total }}",
+                "last": "{{ vars.last }}",
+                "count": "{{ steps.each.output.count }}"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_add_each",
+            "from": "each",
+            "to": "add",
+            "port": "each"
+          },
+          {
+            "id": "e_add_each_out",
+            "from": "add",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ],
+        "variables": {
+          "total": 0,
+          "last": -1
+        }
+      },
+      "trigger": {
+        "input": {
+          "list": "x"
+        }
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "config_error",
+          "nodeId": "each"
+        },
+        "output": null,
+        "vars": {
+          "total": 0,
+          "last": -1
+        },
+        "steps": [
+          {
+            "nodeId": "each",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "loop: more than 1000 items fail the loop step with config_error",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list"
+            }
+          },
+          {
+            "id": "add",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "total": "{{ vars.total + vars.item }}",
+                "last": "{{ vars.item_index }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "total": "{{ vars.total }}",
+                "last": "{{ vars.last }}",
+                "count": "{{ steps.each.output.count }}"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_add_each",
+            "from": "each",
+            "to": "add",
+            "port": "each"
+          },
+          {
+            "id": "e_add_each_out",
+            "from": "add",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_done_done",
+            "from": "each",
+            "to": "done",
+            "port": "done"
+          }
+        ],
+        "variables": {
+          "total": 0,
+          "last": -1
+        }
+      },
+      "trigger": {
+        "input": {
+          "list": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96,
+            97,
+            98,
+            99,
+            100,
+            101,
+            102,
+            103,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109,
+            110,
+            111,
+            112,
+            113,
+            114,
+            115,
+            116,
+            117,
+            118,
+            119,
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143,
+            144,
+            145,
+            146,
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160,
+            161,
+            162,
+            163,
+            164,
+            165,
+            166,
+            167,
+            168,
+            169,
+            170,
+            171,
+            172,
+            173,
+            174,
+            175,
+            176,
+            177,
+            178,
+            179,
+            180,
+            181,
+            182,
+            183,
+            184,
+            185,
+            186,
+            187,
+            188,
+            189,
+            190,
+            191,
+            192,
+            193,
+            194,
+            195,
+            196,
+            197,
+            198,
+            199,
+            200,
+            201,
+            202,
+            203,
+            204,
+            205,
+            206,
+            207,
+            208,
+            209,
+            210,
+            211,
+            212,
+            213,
+            214,
+            215,
+            216,
+            217,
+            218,
+            219,
+            220,
+            221,
+            222,
+            223,
+            224,
+            225,
+            226,
+            227,
+            228,
+            229,
+            230,
+            231,
+            232,
+            233,
+            234,
+            235,
+            236,
+            237,
+            238,
+            239,
+            240,
+            241,
+            242,
+            243,
+            244,
+            245,
+            246,
+            247,
+            248,
+            249,
+            250,
+            251,
+            252,
+            253,
+            254,
+            255,
+            256,
+            257,
+            258,
+            259,
+            260,
+            261,
+            262,
+            263,
+            264,
+            265,
+            266,
+            267,
+            268,
+            269,
+            270,
+            271,
+            272,
+            273,
+            274,
+            275,
+            276,
+            277,
+            278,
+            279,
+            280,
+            281,
+            282,
+            283,
+            284,
+            285,
+            286,
+            287,
+            288,
+            289,
+            290,
+            291,
+            292,
+            293,
+            294,
+            295,
+            296,
+            297,
+            298,
+            299,
+            300,
+            301,
+            302,
+            303,
+            304,
+            305,
+            306,
+            307,
+            308,
+            309,
+            310,
+            311,
+            312,
+            313,
+            314,
+            315,
+            316,
+            317,
+            318,
+            319,
+            320,
+            321,
+            322,
+            323,
+            324,
+            325,
+            326,
+            327,
+            328,
+            329,
+            330,
+            331,
+            332,
+            333,
+            334,
+            335,
+            336,
+            337,
+            338,
+            339,
+            340,
+            341,
+            342,
+            343,
+            344,
+            345,
+            346,
+            347,
+            348,
+            349,
+            350,
+            351,
+            352,
+            353,
+            354,
+            355,
+            356,
+            357,
+            358,
+            359,
+            360,
+            361,
+            362,
+            363,
+            364,
+            365,
+            366,
+            367,
+            368,
+            369,
+            370,
+            371,
+            372,
+            373,
+            374,
+            375,
+            376,
+            377,
+            378,
+            379,
+            380,
+            381,
+            382,
+            383,
+            384,
+            385,
+            386,
+            387,
+            388,
+            389,
+            390,
+            391,
+            392,
+            393,
+            394,
+            395,
+            396,
+            397,
+            398,
+            399,
+            400,
+            401,
+            402,
+            403,
+            404,
+            405,
+            406,
+            407,
+            408,
+            409,
+            410,
+            411,
+            412,
+            413,
+            414,
+            415,
+            416,
+            417,
+            418,
+            419,
+            420,
+            421,
+            422,
+            423,
+            424,
+            425,
+            426,
+            427,
+            428,
+            429,
+            430,
+            431,
+            432,
+            433,
+            434,
+            435,
+            436,
+            437,
+            438,
+            439,
+            440,
+            441,
+            442,
+            443,
+            444,
+            445,
+            446,
+            447,
+            448,
+            449,
+            450,
+            451,
+            452,
+            453,
+            454,
+            455,
+            456,
+            457,
+            458,
+            459,
+            460,
+            461,
+            462,
+            463,
+            464,
+            465,
+            466,
+            467,
+            468,
+            469,
+            470,
+            471,
+            472,
+            473,
+            474,
+            475,
+            476,
+            477,
+            478,
+            479,
+            480,
+            481,
+            482,
+            483,
+            484,
+            485,
+            486,
+            487,
+            488,
+            489,
+            490,
+            491,
+            492,
+            493,
+            494,
+            495,
+            496,
+            497,
+            498,
+            499,
+            500,
+            501,
+            502,
+            503,
+            504,
+            505,
+            506,
+            507,
+            508,
+            509,
+            510,
+            511,
+            512,
+            513,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520,
+            521,
+            522,
+            523,
+            524,
+            525,
+            526,
+            527,
+            528,
+            529,
+            530,
+            531,
+            532,
+            533,
+            534,
+            535,
+            536,
+            537,
+            538,
+            539,
+            540,
+            541,
+            542,
+            543,
+            544,
+            545,
+            546,
+            547,
+            548,
+            549,
+            550,
+            551,
+            552,
+            553,
+            554,
+            555,
+            556,
+            557,
+            558,
+            559,
+            560,
+            561,
+            562,
+            563,
+            564,
+            565,
+            566,
+            567,
+            568,
+            569,
+            570,
+            571,
+            572,
+            573,
+            574,
+            575,
+            576,
+            577,
+            578,
+            579,
+            580,
+            581,
+            582,
+            583,
+            584,
+            585,
+            586,
+            587,
+            588,
+            589,
+            590,
+            591,
+            592,
+            593,
+            594,
+            595,
+            596,
+            597,
+            598,
+            599,
+            600,
+            601,
+            602,
+            603,
+            604,
+            605,
+            606,
+            607,
+            608,
+            609,
+            610,
+            611,
+            612,
+            613,
+            614,
+            615,
+            616,
+            617,
+            618,
+            619,
+            620,
+            621,
+            622,
+            623,
+            624,
+            625,
+            626,
+            627,
+            628,
+            629,
+            630,
+            631,
+            632,
+            633,
+            634,
+            635,
+            636,
+            637,
+            638,
+            639,
+            640,
+            641,
+            642,
+            643,
+            644,
+            645,
+            646,
+            647,
+            648,
+            649,
+            650,
+            651,
+            652,
+            653,
+            654,
+            655,
+            656,
+            657,
+            658,
+            659,
+            660,
+            661,
+            662,
+            663,
+            664,
+            665,
+            666,
+            667,
+            668,
+            669,
+            670,
+            671,
+            672,
+            673,
+            674,
+            675,
+            676,
+            677,
+            678,
+            679,
+            680,
+            681,
+            682,
+            683,
+            684,
+            685,
+            686,
+            687,
+            688,
+            689,
+            690,
+            691,
+            692,
+            693,
+            694,
+            695,
+            696,
+            697,
+            698,
+            699,
+            700,
+            701,
+            702,
+            703,
+            704,
+            705,
+            706,
+            707,
+            708,
+            709,
+            710,
+            711,
+            712,
+            713,
+            714,
+            715,
+            716,
+            717,
+            718,
+            719,
+            720,
+            721,
+            722,
+            723,
+            724,
+            725,
+            726,
+            727,
+            728,
+            729,
+            730,
+            731,
+            732,
+            733,
+            734,
+            735,
+            736,
+            737,
+            738,
+            739,
+            740,
+            741,
+            742,
+            743,
+            744,
+            745,
+            746,
+            747,
+            748,
+            749,
+            750,
+            751,
+            752,
+            753,
+            754,
+            755,
+            756,
+            757,
+            758,
+            759,
+            760,
+            761,
+            762,
+            763,
+            764,
+            765,
+            766,
+            767,
+            768,
+            769,
+            770,
+            771,
+            772,
+            773,
+            774,
+            775,
+            776,
+            777,
+            778,
+            779,
+            780,
+            781,
+            782,
+            783,
+            784,
+            785,
+            786,
+            787,
+            788,
+            789,
+            790,
+            791,
+            792,
+            793,
+            794,
+            795,
+            796,
+            797,
+            798,
+            799,
+            800,
+            801,
+            802,
+            803,
+            804,
+            805,
+            806,
+            807,
+            808,
+            809,
+            810,
+            811,
+            812,
+            813,
+            814,
+            815,
+            816,
+            817,
+            818,
+            819,
+            820,
+            821,
+            822,
+            823,
+            824,
+            825,
+            826,
+            827,
+            828,
+            829,
+            830,
+            831,
+            832,
+            833,
+            834,
+            835,
+            836,
+            837,
+            838,
+            839,
+            840,
+            841,
+            842,
+            843,
+            844,
+            845,
+            846,
+            847,
+            848,
+            849,
+            850,
+            851,
+            852,
+            853,
+            854,
+            855,
+            856,
+            857,
+            858,
+            859,
+            860,
+            861,
+            862,
+            863,
+            864,
+            865,
+            866,
+            867,
+            868,
+            869,
+            870,
+            871,
+            872,
+            873,
+            874,
+            875,
+            876,
+            877,
+            878,
+            879,
+            880,
+            881,
+            882,
+            883,
+            884,
+            885,
+            886,
+            887,
+            888,
+            889,
+            890,
+            891,
+            892,
+            893,
+            894,
+            895,
+            896,
+            897,
+            898,
+            899,
+            900,
+            901,
+            902,
+            903,
+            904,
+            905,
+            906,
+            907,
+            908,
+            909,
+            910,
+            911,
+            912,
+            913,
+            914,
+            915,
+            916,
+            917,
+            918,
+            919,
+            920,
+            921,
+            922,
+            923,
+            924,
+            925,
+            926,
+            927,
+            928,
+            929,
+            930,
+            931,
+            932,
+            933,
+            934,
+            935,
+            936,
+            937,
+            938,
+            939,
+            940,
+            941,
+            942,
+            943,
+            944,
+            945,
+            946,
+            947,
+            948,
+            949,
+            950,
+            951,
+            952,
+            953,
+            954,
+            955,
+            956,
+            957,
+            958,
+            959,
+            960,
+            961,
+            962,
+            963,
+            964,
+            965,
+            966,
+            967,
+            968,
+            969,
+            970,
+            971,
+            972,
+            973,
+            974,
+            975,
+            976,
+            977,
+            978,
+            979,
+            980,
+            981,
+            982,
+            983,
+            984,
+            985,
+            986,
+            987,
+            988,
+            989,
+            990,
+            991,
+            992,
+            993,
+            994,
+            995,
+            996,
+            997,
+            998,
+            999,
+            1000
+          ]
+        }
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "config_error",
+          "nodeId": "each"
+        },
+        "output": null,
+        "vars": {
+          "total": 0,
+          "last": -1
+        },
+        "steps": [
+          {
+            "nodeId": "each",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "loop: the same loop twice in a run starts again from the first item",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "each",
+            "type": "control.loop",
+            "config": {
+              "items": "trigger.input.list"
+            }
+          },
+          {
+            "id": "add",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "total": "{{ vars.total + vars.item }}"
+              }
+            }
+          },
+          {
+            "id": "again",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "x": 1
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ vars.total }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_each_out",
+            "from": "trigger",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_add_each",
+            "from": "each",
+            "to": "add",
+            "port": "each"
+          },
+          {
+            "id": "e_add_each_out",
+            "from": "add",
+            "to": "each",
+            "port": "out"
+          },
+          {
+            "id": "e_each_again_done",
+            "from": "each",
+            "to": "again",
+            "port": "done"
+          },
+          {
+            "id": "e_again_done_out",
+            "from": "again",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "variables": {
+          "total": 0
+        }
+      },
+      "trigger": {
+        "input": {
+          "list": [
+            1,
+            2
+          ]
+        }
+      },
+      "expect": {
+        "status": "completed",
+        "output": 3,
+        "vars": {
+          "total": 3,
+          "_loop_each": null,
+          "item": 2,
+          "item_index": 1,
+          "x": 1
+        },
+        "steps": [
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "add",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "each"
+          },
+          {
+            "nodeId": "add",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "each",
+            "status": "completed",
+            "attempt": 1,
+            "port": "done"
+          },
+          {
+            "nodeId": "again",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "event wait: resumes by out with the first event of its type",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "acme:order",
+              "timeout": "1h"
+            }
+          },
+          {
+            "id": "got",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "type": "{{ steps.w.output.event.type }}",
+                "n": "{{ steps.w.output.event.data.n }}"
+              }
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "timed out"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_got_out",
+            "from": "w",
+            "to": "got",
+            "port": "out"
+          },
+          {
+            "id": "e_w_late_timeout",
+            "from": "w",
+            "to": "late",
+            "port": "timeout"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "event": {
+            "type": "acme:other",
+            "data": {
+              "n": 0
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "acme:order",
+            "data": {
+              "n": 1
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": {
+          "type": "acme:order",
+          "n": 1
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "w",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "got",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "event wait: a namespace pattern matches every type in it",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "acme:*",
+              "timeout": "1h"
+            }
+          },
+          {
+            "id": "got",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "type": "{{ steps.w.output.event.type }}",
+                "n": "{{ steps.w.output.event.data.n }}"
+              }
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "timed out"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_got_out",
+            "from": "w",
+            "to": "got",
+            "port": "out"
+          },
+          {
+            "id": "e_w_late_timeout",
+            "from": "w",
+            "to": "late",
+            "port": "timeout"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "event": {
+            "type": "acme:refund",
+            "data": {
+              "n": 2
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": {
+          "type": "acme:refund",
+          "n": 2
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "w",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "got",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "event wait: match compares event paths by equality (an event with another value is ignored)",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "acme:order",
+              "timeout": "1h",
+              "match": {
+                "data.shop": "north"
+              }
+            }
+          },
+          {
+            "id": "got",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "type": "{{ steps.w.output.event.type }}",
+                "n": "{{ steps.w.output.event.data.n }}"
+              }
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "timed out"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_got_out",
+            "from": "w",
+            "to": "got",
+            "port": "out"
+          },
+          {
+            "id": "e_w_late_timeout",
+            "from": "w",
+            "to": "late",
+            "port": "timeout"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "event": {
+            "type": "acme:order",
+            "data": {
+              "shop": "south",
+              "n": 1
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "acme:order",
+            "data": {
+              "shop": "north",
+              "n": 2
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": {
+          "type": "acme:order",
+          "n": 2
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "w",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "got",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "event wait: match values are templates rendered when the wait starts",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "acme:order",
+              "timeout": "1h",
+              "match": {
+                "data.shop": "{{ trigger.input.shop }}"
+              }
+            }
+          },
+          {
+            "id": "got",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "type": "{{ steps.w.output.event.type }}",
+                "n": "{{ steps.w.output.event.data.n }}"
+              }
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "timed out"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_got_out",
+            "from": "w",
+            "to": "got",
+            "port": "out"
+          },
+          {
+            "id": "e_w_late_timeout",
+            "from": "w",
+            "to": "late",
+            "port": "timeout"
+          }
+        ]
+      },
+      "trigger": {
+        "input": {
+          "shop": "north"
+        }
+      },
+      "timeline": [
+        {
+          "event": {
+            "type": "acme:order",
+            "data": {
+              "shop": "south",
+              "n": 1
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "acme:order",
+            "data": {
+              "shop": "north",
+              "n": 2
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": {
+          "type": "acme:order",
+          "n": 2
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "w",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "got",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "event wait: a number in match equals its text in the event, and a leading event. is allowed in the path",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "acme:order",
+              "timeout": "1h",
+              "match": {
+                "event.data.n": 7
+              }
+            }
+          },
+          {
+            "id": "got",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "type": "{{ steps.w.output.event.type }}",
+                "n": "{{ steps.w.output.event.data.n }}"
+              }
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "timed out"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_got_out",
+            "from": "w",
+            "to": "got",
+            "port": "out"
+          },
+          {
+            "id": "e_w_late_timeout",
+            "from": "w",
+            "to": "late",
+            "port": "timeout"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "event": {
+            "type": "acme:order",
+            "data": {
+              "n": "7"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": {
+          "type": "acme:order",
+          "n": "7"
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "w",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "got",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "event wait: a filter expression decides too",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "acme:order",
+              "timeout": "1h",
+              "filter": "event.data.n > 5"
+            }
+          },
+          {
+            "id": "got",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "type": "{{ steps.w.output.event.type }}",
+                "n": "{{ steps.w.output.event.data.n }}"
+              }
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "timed out"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_got_out",
+            "from": "w",
+            "to": "got",
+            "port": "out"
+          },
+          {
+            "id": "e_w_late_timeout",
+            "from": "w",
+            "to": "late",
+            "port": "timeout"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "event": {
+            "type": "acme:order",
+            "data": {
+              "n": 1
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "acme:order",
+            "data": {
+              "n": 9
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": {
+          "type": "acme:order",
+          "n": 9
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "w",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "got",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "event wait: match and filter must both hold",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "acme:order",
+              "timeout": "1h",
+              "match": {
+                "data.shop": "north"
+              },
+              "filter": "event.data.n > 5"
+            }
+          },
+          {
+            "id": "got",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "type": "{{ steps.w.output.event.type }}",
+                "n": "{{ steps.w.output.event.data.n }}"
+              }
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "timed out"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_got_out",
+            "from": "w",
+            "to": "got",
+            "port": "out"
+          },
+          {
+            "id": "e_w_late_timeout",
+            "from": "w",
+            "to": "late",
+            "port": "timeout"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "event": {
+            "type": "acme:order",
+            "data": {
+              "shop": "north",
+              "n": 1
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "acme:order",
+            "data": {
+              "shop": "south",
+              "n": 9
+            }
+          }
+        },
+        {
+          "event": {
+            "type": "acme:order",
+            "data": {
+              "shop": "north",
+              "n": 9
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": {
+          "type": "acme:order",
+          "n": 9
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "w",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "got",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "event wait: no event in time leaves by timeout, and an event after that changes nothing",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "acme:order",
+              "timeout": "10m"
+            }
+          },
+          {
+            "id": "got",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "type": "{{ steps.w.output.event.type }}",
+                "n": "{{ steps.w.output.event.data.n }}"
+              }
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "timed out"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_got_out",
+            "from": "w",
+            "to": "got",
+            "port": "out"
+          },
+          {
+            "id": "e_w_late_timeout",
+            "from": "w",
+            "to": "late",
+            "port": "timeout"
+          }
+        ]
+      },
+      "timeline": [
+        {
+          "advance": "11m"
+        },
+        {
+          "event": {
+            "type": "acme:order",
+            "data": {
+              "n": 5
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "completed",
+        "output": "timed out",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "w",
+            "status": "completed",
+            "attempt": 1,
+            "port": "timeout"
+          },
+          {
+            "nodeId": "late",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "event wait: a timeout longer than 30 days fails the step with config_error",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "settings": {
+        "maxRunDays": 365
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "w",
+            "type": "control.waitForEvent",
+            "config": {
+              "event": "acme:order",
+              "timeout": "31d"
+            }
+          },
+          {
+            "id": "got",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "type": "{{ steps.w.output.event.type }}",
+                "n": "{{ steps.w.output.event.data.n }}"
+              }
+            }
+          },
+          {
+            "id": "late",
+            "type": "control.end",
+            "config": {
+              "output": "timed out"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_w_out",
+            "from": "trigger",
+            "to": "w",
+            "port": "out"
+          },
+          {
+            "id": "e_w_got_out",
+            "from": "w",
+            "to": "got",
+            "port": "out"
+          },
+          {
+            "id": "e_w_late_timeout",
+            "from": "w",
+            "to": "late",
+            "port": "timeout"
+          }
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "config_error",
+          "nodeId": "w"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "w",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "subflow: waits for the child and takes its output",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "otherFlows": [
+        {
+          "name": "child-ok",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "s",
+                "type": "control.set",
+                "config": {
+                  "values": {
+                    "v": "{{ trigger.input.n }}"
+                  }
+                }
+              },
+              {
+                "id": "done",
+                "type": "control.end",
+                "config": {
+                  "output": {
+                    "doubled": "{{ vars.v * 2 }}"
+                  }
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_s_out",
+                "from": "trigger",
+                "to": "s",
+                "port": "out"
+              },
+              {
+                "id": "e_s_done_out",
+                "from": "s",
+                "to": "done",
+                "port": "out"
+              }
+            ]
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "call",
+            "type": "control.subflow",
+            "config": {
+              "flow": "child-ok",
+              "input": {
+                "n": 21
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.call.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_call_out",
+            "from": "trigger",
+            "to": "call",
+            "port": "out"
+          },
+          {
+            "id": "e_call_done_out",
+            "from": "call",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": {
+          "doubled": 42
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "call",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [
+          {
+            "flow": "child-ok",
+            "status": "completed",
+            "output": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "subflow: a failed child fails the step with subflow_failed",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "otherFlows": [
+        {
+          "name": "child-bad",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "f",
+                "type": "control.fail",
+                "config": {
+                  "message": "child broke"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_f_out",
+                "from": "trigger",
+                "to": "f",
+                "port": "out"
+              }
+            ]
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "call",
+            "type": "control.subflow",
+            "config": {
+              "flow": "child-bad",
+              "input": {
+                "n": 21
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.call.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_call_out",
+            "from": "trigger",
+            "to": "call",
+            "port": "out"
+          },
+          {
+            "id": "e_call_done_out",
+            "from": "call",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "subflow_failed",
+          "nodeId": "call"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "call",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [
+          {
+            "flow": "child-bad",
+            "status": "failed",
+            "output": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "subflow: a failed child continues on the error branch",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "otherFlows": [
+        {
+          "name": "child-bad",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "f",
+                "type": "control.fail",
+                "config": {
+                  "message": "child broke"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_f_out",
+                "from": "trigger",
+                "to": "f",
+                "port": "out"
+              }
+            ]
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "call",
+            "type": "control.subflow",
+            "config": {
+              "flow": "child-bad"
+            }
+          },
+          {
+            "id": "oops",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "c": "{{ run.error.code }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ vars.c }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_call_out",
+            "from": "trigger",
+            "to": "call",
+            "port": "out"
+          },
+          {
+            "id": "e_call_oops_error",
+            "from": "call",
+            "to": "oops",
+            "port": "error"
+          },
+          {
+            "id": "e_oops_done_out",
+            "from": "oops",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": "subflow_failed",
+        "vars": {
+          "c": "subflow_failed"
+        },
+        "steps": [
+          {
+            "nodeId": "call",
+            "status": "failed",
+            "attempt": 1
+          },
+          {
+            "nodeId": "oops",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [
+          {
+            "flow": "child-bad",
+            "status": "failed",
+            "output": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "subflow: wait false does not wait and answers the child run id",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "otherFlows": [
+        {
+          "name": "child-ok",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "s",
+                "type": "control.set",
+                "config": {
+                  "values": {
+                    "v": "{{ trigger.input.n }}"
+                  }
+                }
+              },
+              {
+                "id": "done",
+                "type": "control.end",
+                "config": {
+                  "output": {
+                    "doubled": "{{ vars.v * 2 }}"
+                  }
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_s_out",
+                "from": "trigger",
+                "to": "s",
+                "port": "out"
+              },
+              {
+                "id": "e_s_done_out",
+                "from": "s",
+                "to": "done",
+                "port": "out"
+              }
+            ]
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "call",
+            "type": "control.subflow",
+            "config": {
+              "flow": "child-ok",
+              "wait": false,
+              "input": {
+                "n": 1
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "started": "{{ steps.call.output.runId != \"\" }}"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_call_out",
+            "from": "trigger",
+            "to": "call",
+            "port": "out"
+          },
+          {
+            "id": "e_call_done_out",
+            "from": "call",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": {
+          "started": true
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "call",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [
+          {
+            "flow": "child-ok",
+            "status": "completed",
+            "output": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "subflow: a flow that does not exist fails the step",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "call",
+            "type": "control.subflow",
+            "config": {
+              "flow": "nope",
+              "input": {
+                "n": 21
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.call.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_call_out",
+            "from": "trigger",
+            "to": "call",
+            "port": "out"
+          },
+          {
+            "id": "e_call_done_out",
+            "from": "call",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "not_found",
+          "nodeId": "call"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "call",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "subflow: cancelling the parent cancels the child that waits",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "otherFlows": [
+        {
+          "name": "child-park",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "p",
+                "type": "demo.park",
+                "config": {}
+              },
+              {
+                "id": "done",
+                "type": "control.end",
+                "config": {}
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_p_out",
+                "from": "trigger",
+                "to": "p",
+                "port": "out"
+              },
+              {
+                "id": "e_p_done_out",
+                "from": "p",
+                "to": "done",
+                "port": "out"
+              }
+            ]
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "call",
+            "type": "control.subflow",
+            "config": {
+              "flow": "child-park",
+              "input": {
+                "n": 21
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.call.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_call_out",
+            "from": "trigger",
+            "to": "call",
+            "port": "out"
+          },
+          {
+            "id": "e_call_done_out",
+            "from": "call",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "timeline": [
+        {
+          "cancelRun": true
+        }
+      ],
+      "expect": {
+        "status": "cancelled",
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "call",
+            "status": "cancelled",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [
+          {
+            "flow": "child-park",
+            "status": "cancelled",
+            "output": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "log: writes and continues, the output is the step output",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "say",
+            "type": "action.log",
+            "config": {
+              "message": "hello {{ trigger.input.n }}",
+              "level": "warning"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "after"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_say_out",
+            "from": "trigger",
+            "to": "say",
+            "port": "out"
+          },
+          {
+            "id": "e_say_done_out",
+            "from": "say",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "trigger": {
+        "input": {
+          "n": 3
+        }
+      },
+      "expect": {
+        "status": "completed",
+        "output": "after",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "say",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "check: a condition that holds continues",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "c",
+            "type": "control.assert",
+            "config": {
+              "condition": "trigger.input.n > 0",
+              "message": "n must be positive"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "ok"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_c_out",
+            "from": "trigger",
+            "to": "c",
+            "port": "out"
+          },
+          {
+            "id": "e_c_done_out",
+            "from": "c",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "trigger": {
+        "input": {
+          "n": 1
+        }
+      },
+      "expect": {
+        "status": "completed",
+        "output": "ok",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "c",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "check: a condition that fails fails the step with check_failed and the message",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "c",
+            "type": "control.assert",
+            "config": {
+              "condition": "trigger.input.n > 0",
+              "message": "n must be positive"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "ok"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_c_out",
+            "from": "trigger",
+            "to": "c",
+            "port": "out"
+          },
+          {
+            "id": "e_c_done_out",
+            "from": "c",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "trigger": {
+        "input": {
+          "n": 0
+        }
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "check_failed",
+          "message": "n must be positive",
+          "nodeId": "c"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "c",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "check: a failing check goes to the error branch when there is one",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "c",
+            "type": "control.assert",
+            "config": {
+              "condition": "false",
+              "message": "never"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "ok"
+            }
+          },
+          {
+            "id": "bad",
+            "type": "control.end",
+            "config": {
+              "output": "{{ run.error.message }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_c_out",
+            "from": "trigger",
+            "to": "c",
+            "port": "out"
+          },
+          {
+            "id": "e_c_done_out",
+            "from": "c",
+            "to": "done",
+            "port": "out"
+          },
+          {
+            "id": "e_c_bad_error",
+            "from": "c",
+            "to": "bad",
+            "port": "error"
+          }
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": "never",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "c",
+            "status": "failed",
+            "attempt": 1
+          },
+          {
+            "nodeId": "bad",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "run.error: is the last failure routed on and stays after a later success",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "c",
+            "type": "control.assert",
+            "config": {
+              "condition": "false",
+              "message": "first"
+            }
+          },
+          {
+            "id": "after",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "ok": true
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "step": "{{ run.error.step }}",
+                "message": "{{ run.error.message }}"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_c_out",
+            "from": "trigger",
+            "to": "c",
+            "port": "out"
+          },
+          {
+            "id": "e_c_after_error",
+            "from": "c",
+            "to": "after",
+            "port": "error"
+          },
+          {
+            "id": "e_after_done_out",
+            "from": "after",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": {
+          "step": "c",
+          "message": "first"
+        },
+        "vars": {
+          "ok": true
+        },
+        "steps": [
+          {
+            "nodeId": "c",
+            "status": "failed",
+            "attempt": 1
+          },
+          {
+            "nodeId": "after",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "run.error: a second failure replaces the first",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "c1",
+            "type": "control.assert",
+            "config": {
+              "condition": "false",
+              "message": "first"
+            }
+          },
+          {
+            "id": "c2",
+            "type": "control.assert",
+            "config": {
+              "condition": "false",
+              "message": "second"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ run.error.step }} {{ run.error.message }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_c1_out",
+            "from": "trigger",
+            "to": "c1",
+            "port": "out"
+          },
+          {
+            "id": "e_c1_c2_error",
+            "from": "c1",
+            "to": "c2",
+            "port": "error"
+          },
+          {
+            "id": "e_c2_done_error",
+            "from": "c2",
+            "to": "done",
+            "port": "error"
+          }
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": "c2 second",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "c1",
+            "status": "failed",
+            "attempt": 1
+          },
+          {
+            "nodeId": "c2",
+            "status": "failed",
+            "attempt": 1
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "run.error: there is none before a failure",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "s",
+            "type": "control.set",
+            "config": {
+              "values": {
+                "seen": "{{ run.error }}"
+              }
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ vars.seen }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_s_out",
+            "from": "trigger",
+            "to": "s",
+            "port": "out"
+          },
+          {
+            "id": "e_s_done_out",
+            "from": "s",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": null,
+        "vars": {
+          "seen": null
+        },
+        "steps": [
+          {
+            "nodeId": "s",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "custom action of kind command, output as templates",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "actions": [
+        {
+          "name": "shout",
+          "inputs": [
+            {
+              "name": "word",
+              "type": "string",
+              "required": true
+            }
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo {{ input.word }}"
+            ]
+          },
+          "output": {
+            "said": "{{ result.text }}",
+            "word": "{{ input.word }}"
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "act",
+            "type": "custom.shout",
+            "config": {
+              "word": "hey"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.act.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_act_out",
+            "from": "trigger",
+            "to": "act",
+            "port": "out"
+          },
+          {
+            "id": "e_act_done_out",
+            "from": "act",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "commands:execute"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": {
+          "said": "hey",
+          "word": "hey"
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "act",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "custom action of kind command, output as an expression, the default of an input used",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "actions": [
+        {
+          "name": "count",
+          "inputs": [
+            {
+              "name": "word",
+              "type": "string",
+              "default": "abc"
+            }
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo {{ input.word }}"
+            ]
+          },
+          "output": "len(result.text)"
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "act",
+            "type": "custom.count",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.act.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_act_out",
+            "from": "trigger",
+            "to": "act",
+            "port": "out"
+          },
+          {
+            "id": "e_act_done_out",
+            "from": "act",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "commands:execute"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": 3,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "act",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "custom action of kind flow starts the flow and takes its output as the result",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "actions": [
+        {
+          "name": "run_child",
+          "inputs": [
+            {
+              "name": "n",
+              "type": "number",
+              "default": 4
+            }
+          ],
+          "run": {
+            "type": "flow",
+            "flow": "child-ok",
+            "input": {
+              "n": "{{ input.n }}"
+            }
+          },
+          "output": "result.output"
+        }
+      ],
+      "otherFlows": [
+        {
+          "name": "child-ok",
+          "definition": {
+            "schema": 1,
+            "nodes": [
+              {
+                "id": "trigger",
+                "type": "trigger.manual",
+                "config": {}
+              },
+              {
+                "id": "s",
+                "type": "control.set",
+                "config": {
+                  "values": {
+                    "v": "{{ trigger.input.n }}"
+                  }
+                }
+              },
+              {
+                "id": "done",
+                "type": "control.end",
+                "config": {
+                  "output": {
+                    "doubled": "{{ vars.v * 2 }}"
+                  }
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_trigger_s_out",
+                "from": "trigger",
+                "to": "s",
+                "port": "out"
+              },
+              {
+                "id": "e_s_done_out",
+                "from": "s",
+                "to": "done",
+                "port": "out"
+              }
+            ]
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "act",
+            "type": "custom.run_child",
+            "config": {
+              "n": 5
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.act.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_act_out",
+            "from": "trigger",
+            "to": "act",
+            "port": "out"
+          },
+          {
+            "id": "e_act_done_out",
+            "from": "act",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "flows:run"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": {
+          "doubled": 10
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "act",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [
+          {
+            "flow": "child-ok",
+            "status": "completed",
+            "output": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "custom action: an input that is required and missing",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "actions": [
+        {
+          "name": "shout",
+          "inputs": [
+            {
+              "name": "word",
+              "type": "string",
+              "required": true
+            }
+          ],
+          "run": {
+            "type": "command",
+            "commands": [
+              "echo {{ input.word }}"
+            ]
+          },
+          "output": {
+            "said": "{{ result.text }}",
+            "word": "{{ input.word }}"
+          }
+        }
+      ],
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "act",
+            "type": "custom.shout",
+            "config": {}
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.act.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_act_out",
+            "from": "trigger",
+            "to": "act",
+            "port": "out"
+          },
+          {
+            "id": "e_act_done_out",
+            "from": "act",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "commands:execute"
+        ]
+      },
+      "draft": true,
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "config_error",
+          "nodeId": "act"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "act",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "permissions: a step whose required permission the run does not hold fails with permission_denied (a draft run, the flow lists no permissions)",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "draft": true,
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "c",
+            "type": "action.command",
+            "config": {
+              "command": "echo hi"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {}
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_c_out",
+            "from": "trigger",
+            "to": "c",
+            "port": "out"
+          },
+          {
+            "id": "e_c_done_out",
+            "from": "c",
+            "to": "done",
+            "port": "out"
+          }
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "permission_denied",
+          "nodeId": "c"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "c",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "permissions: the same flow with the permission listed runs",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "c",
+            "type": "action.command",
+            "config": {
+              "command": "echo hi"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.c.output.text }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_c_out",
+            "from": "trigger",
+            "to": "c",
+            "port": "out"
+          },
+          {
+            "id": "e_c_done_out",
+            "from": "c",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "commands:execute"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": "hi",
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "c",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": []
+      }
+    },
+    {
+      "name": "custom action of kind http: the output templates read result.body, the secret goes out in the header only",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "actions": [
+        {
+          "name": "lookup",
+          "inputs": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            }
+          ],
+          "run": {
+            "type": "http",
+            "url": "http://stub.test/orders/{{ input.id }}",
+            "headers": {
+              "Authorization": "Bearer {{ secrets.TOKEN }}"
+            },
+            "expect_status": [
+              "2xx"
+            ]
+          },
+          "output": {
+            "status": "{{ result.status }}",
+            "customer": "{{ result.body.customer }}"
+          }
+        }
+      ],
+      "http": {
+        "/orders/42": {
+          "status": 200,
+          "body": {
+            "customer": "Dana",
+            "total": 9
+          }
+        }
+      },
+      "secrets": {
+        "TOKEN": "s3cret-token"
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "act",
+            "type": "custom.lookup",
+            "config": {
+              "id": "42"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.act.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_act_out",
+            "from": "trigger",
+            "to": "act",
+            "port": "out"
+          },
+          {
+            "id": "e_act_done_out",
+            "from": "act",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "http:request"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": {
+          "status": 200,
+          "customer": "Dana"
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "act",
+            "status": "completed",
+            "attempt": 1,
+            "port": "out"
+          },
+          {
+            "nodeId": "done",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [],
+        "requests": [
+          {
+            "method": "GET",
+            "url": "http://stub.test/orders/42",
+            "headers": {
+              "Authorization": "Bearer s3cret-token"
+            }
+          }
+        ],
+        "leaked": false
+      }
+    },
+    {
+      "name": "custom action of kind http: a status outside expectStatus fails the step with http_status and the answer is readable on the error branch",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "actions": [
+        {
+          "name": "lookup",
+          "inputs": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            }
+          ],
+          "run": {
+            "type": "http",
+            "url": "http://stub.test/orders/{{ input.id }}",
+            "headers": {
+              "Authorization": "Bearer {{ secrets.TOKEN }}"
+            },
+            "expect_status": [
+              "2xx"
+            ]
+          },
+          "output": {
+            "status": "{{ result.status }}",
+            "customer": "{{ result.body.customer }}"
+          }
+        }
+      ],
+      "http": {
+        "/orders/7": {
+          "status": 503,
+          "body": {
+            "reason": "maintenance"
+          }
+        }
+      },
+      "secrets": {
+        "TOKEN": "s3cret-token"
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "act",
+            "type": "custom.lookup",
+            "config": {
+              "id": "7"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "ok"
+            }
+          },
+          {
+            "id": "bad",
+            "type": "control.end",
+            "config": {
+              "output": {
+                "code": "{{ run.error.code }}",
+                "status": "{{ steps.act.output.status }}",
+                "reason": "{{ steps.act.output.body.reason }}"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_act_out",
+            "from": "trigger",
+            "to": "act",
+            "port": "out"
+          },
+          {
+            "id": "e_act_done_out",
+            "from": "act",
+            "to": "done",
+            "port": "out"
+          },
+          {
+            "id": "e_act_bad_error",
+            "from": "act",
+            "to": "bad",
+            "port": "error"
+          }
+        ],
+        "permissions": [
+          "http:request"
+        ]
+      },
+      "expect": {
+        "status": "completed",
+        "output": {
+          "code": "http_status",
+          "status": 503,
+          "reason": "maintenance"
+        },
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "act",
+            "status": "failed",
+            "attempt": 1
+          },
+          {
+            "nodeId": "bad",
+            "status": "completed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [],
+        "requests": [
+          {
+            "method": "GET",
+            "url": "http://stub.test/orders/7",
+            "headers": {
+              "Authorization": "Bearer s3cret-token"
+            }
+          }
+        ],
+        "leaked": false
+      }
+    },
+    {
+      "name": "custom action of kind http: a failing step without a branch fails the run with http_status",
+      "clock": "2026-12-24T10:00:00.000Z",
+      "actions": [
+        {
+          "name": "lookup",
+          "inputs": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            }
+          ],
+          "run": {
+            "type": "http",
+            "url": "http://stub.test/orders/{{ input.id }}",
+            "headers": {
+              "Authorization": "Bearer {{ secrets.TOKEN }}"
+            },
+            "expect_status": [
+              "2xx"
+            ]
+          },
+          "output": {
+            "status": "{{ result.status }}",
+            "customer": "{{ result.body.customer }}"
+          }
+        }
+      ],
+      "http": {
+        "/orders/7": {
+          "status": 500,
+          "body": "boom"
+        }
+      },
+      "secrets": {
+        "TOKEN": "s3cret-token"
+      },
+      "definition": {
+        "schema": 1,
+        "nodes": [
+          {
+            "id": "trigger",
+            "type": "trigger.manual",
+            "config": {}
+          },
+          {
+            "id": "act",
+            "type": "custom.lookup",
+            "config": {
+              "id": "7"
+            }
+          },
+          {
+            "id": "done",
+            "type": "control.end",
+            "config": {
+              "output": "{{ steps.act.output }}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e_trigger_act_out",
+            "from": "trigger",
+            "to": "act",
+            "port": "out"
+          },
+          {
+            "id": "e_act_done_out",
+            "from": "act",
+            "to": "done",
+            "port": "out"
+          }
+        ],
+        "permissions": [
+          "http:request"
+        ]
+      },
+      "expect": {
+        "status": "failed",
+        "error": {
+          "code": "http_status",
+          "nodeId": "act"
+        },
+        "output": null,
+        "vars": {},
+        "steps": [
+          {
+            "nodeId": "act",
+            "status": "failed",
+            "attempt": 1
+          }
+        ],
+        "tasks": [],
+        "runs": [],
+        "requests": [
+          {
+            "method": "GET",
+            "url": "http://stub.test/orders/7",
+            "headers": {
+              "Authorization": "Bearer s3cret-token"
+            }
+          }
+        ],
+        "leaked": false
+      }
+    }
+  ]
+}

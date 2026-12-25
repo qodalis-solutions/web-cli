@@ -1,0 +1,1740 @@
+{
+ "description": "More shared vectors of the flows YAML format (contract 2026-12-24-flows-and-events-design.md section 8), in the format of 2026-12-24-flows-yaml-vectors.json (read it for the case members and the rules of error positions, and use its `steps` and `permissions` besides the ones below). The harness also registers the step `human.task` (its ports are its outcome names, default approve and reject, plus `timeout` when `due` is set) and these `steps`: `custom.create_account`; `permissions` adds `flows:run`. Covers: manual `params`, schedule `input`, webhook, a task with `outcomes` that carry `next` (the writer always writes `next` inside each outcome when the list is written; the `timeout` branch stays a step key; with no `outcomes` list approve and reject are step keys), the outcome name read as a step key when it does not collide with a key of the step or task (`title`, `due`, `retry`, ... are wired by `next` only), loop (`each`, `done`), wait_for_event (`match`, `filter`, `timeout` a setting, `on_timeout` the port), run_flow, log, check, a custom action and a plugin step under `with`, runners and lanes, switch `cases` keys that are numbers or booleans read as their text. Every write case reads back to its flow. An outcome wired both by `outcomes[].next` and by a step key of its name is one error (`invalid_field` at the step key), no flow.",
+ "version": 1,
+ "steps": [
+  {
+   "type": "custom.create_account",
+   "title": "Create an account",
+   "group": "Demo",
+   "ports": [
+    "out"
+   ],
+   "configSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     },
+     "team": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "email"
+    ]
+   }
+  }
+ ],
+ "permissions": [
+  "flows:run"
+ ],
+ "read": [
+  {
+   "name": "r-manual trigger params and a schedule flow with input",
+   "yaml": "name: params\ntitle: params\ntrigger:\n  type: manual\n  params:\n    - name: amount\n      title: Amount\n      type: number\n      required: true\n    - name: order\n      type: string\n      default: x\n    - name: color\n      type: select\n      default: red\n      options: [red, green]\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "params",
+     "title": "params",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {
+         "params": [
+          {
+           "name": "amount",
+           "title": "Amount",
+           "type": "number",
+           "required": true
+          },
+          {
+           "name": "order",
+           "type": "string",
+           "default": "x"
+          },
+          {
+           "name": "color",
+           "type": "select",
+           "default": "red",
+           "options": [
+            "red",
+            "green"
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "r-schedule trigger with an input",
+   "yaml": "name: nightly\ntitle: nightly\ntrigger:\n  type: schedule\n  cron: 0 2 * * *\n  time_zone: Europe/Chisinau\n  input:\n    name: team\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "nightly",
+     "title": "nightly",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.schedule",
+        "config": {
+         "cron": "0 2 * * *",
+         "timeZone": "Europe/Chisinau",
+         "input": {
+          "name": "team"
+         }
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "r-webhook trigger",
+   "yaml": "name: hook\ntitle: hook\ntrigger:\n  type: webhook\n  secret: \"{{ secrets.HOOK }}\"\nsteps:\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "hook",
+     "title": "hook",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.webhook",
+        "config": {
+         "secret": "{{ secrets.HOOK }}"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "done",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "r-task with outcomes that carry their wiring, a form, a due time and the timeout key",
+   "yaml": "name: refunds\ntitle: refunds\ntrigger:\n  type: manual\nsteps:\n  - id: ask\n    type: task\n    title: Approve it\n    actors:\n      users: [ann]\n      groups: [finance]\n    form:\n      - name: note\n        type: text\n    outcomes:\n      - name: approve\n        title: Approve\n        next: paid\n      - name: reject\n        title: Reject\n        style: danger\n        next: end\n    due: 2d\n    remind: 1d\n    timeout: late\n  - id: paid\n    type: set\n    values:\n      paid: true\n    next: end\n  - id: late\n    type: end\n",
+   "flows": [
+    {
+     "name": "refunds",
+     "title": "refunds",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "ask",
+        "type": "human.task",
+        "config": {
+         "title": "Approve it",
+         "actors": {
+          "users": [
+           "ann"
+          ],
+          "groups": [
+           "finance"
+          ]
+         },
+         "form": [
+          {
+           "name": "note",
+           "type": "text"
+          }
+         ],
+         "outcomes": [
+          {
+           "name": "approve",
+           "title": "Approve"
+          },
+          {
+           "name": "reject",
+           "title": "Reject",
+           "style": "danger"
+          }
+         ],
+         "due": "2d",
+         "remind": "1d"
+        }
+       },
+       {
+        "id": "paid",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "paid": true
+         }
+        }
+       },
+       {
+        "id": "late",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "ask",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "ask",
+        "to": "paid",
+        "port": "approve"
+       },
+       {
+        "id": "e3",
+        "from": "ask",
+        "to": "late",
+        "port": "timeout"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "r-task with default outcomes: approve and reject are step keys",
+   "yaml": "name: defaults\ntitle: defaults\ntrigger:\n  type: manual\nsteps:\n  - id: ask\n    type: task\n    title: T\n    actors:\n      permission: jobs:manage\n    approve: accepted\n    reject: end\n  - id: accepted\n    type: end\n",
+   "flows": [
+    {
+     "name": "defaults",
+     "title": "defaults",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "ask",
+        "type": "human.task",
+        "config": {
+         "title": "T",
+         "actors": {
+          "permission": "jobs:manage"
+         }
+        }
+       },
+       {
+        "id": "accepted",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "ask",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "ask",
+        "to": "accepted",
+        "port": "approve"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "r-task with outcomes named like keys of a step: wired only by next",
+   "yaml": "name: odd\ntitle: odd\ntrigger:\n  type: manual\nsteps:\n  - id: ask\n    type: task\n    title: T\n    actors:\n      groups: [admin]\n    outcomes:\n      - name: retry\n        next: again\n      - name: title\n        next: end\n    retry:\n      times: 2\n  - id: again\n    type: end\n",
+   "flows": [
+    {
+     "name": "odd",
+     "title": "odd",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "ask",
+        "type": "human.task",
+        "config": {
+         "title": "T",
+         "actors": {
+          "groups": [
+           "admin"
+          ]
+         },
+         "outcomes": [
+          {
+           "name": "retry"
+          },
+          {
+           "name": "title"
+          }
+         ]
+        },
+        "policy": {
+         "retries": 2
+        }
+       },
+       {
+        "id": "again",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "ask",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "ask",
+        "to": "again",
+        "port": "retry"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "r-loop with each and done, a body that leads back",
+   "yaml": "name: looping\ntitle: looping\nvariables:\n  total: 0\ntrigger:\n  type: manual\nsteps:\n  - id: each_item\n    type: loop\n    items: trigger.input.numbers\n    as: n\n    each: add\n    done: finish\n  - id: add\n    type: set\n    values:\n      total: \"{{ vars.total + vars.n }}\"\n    next: each_item\n  - id: finish\n    type: end\n    output:\n      total: \"{{ vars.total }}\"\n",
+   "flows": [
+    {
+     "name": "looping",
+     "title": "looping",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "each_item",
+        "type": "control.loop",
+        "config": {
+         "items": "trigger.input.numbers",
+         "as": "n"
+        }
+       },
+       {
+        "id": "add",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "total": "{{ vars.total + vars.n }}"
+         }
+        }
+       },
+       {
+        "id": "finish",
+        "type": "control.end",
+        "config": {
+         "output": {
+          "total": "{{ vars.total }}"
+         }
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "each_item",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "each_item",
+        "to": "add",
+        "port": "each"
+       },
+       {
+        "id": "e3",
+        "from": "each_item",
+        "to": "finish",
+        "port": "done"
+       },
+       {
+        "id": "e4",
+        "from": "add",
+        "to": "each_item",
+        "port": "out"
+       }
+      ],
+      "variables": {
+       "total": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "r-wait_for_event with match, filter, timeout as a setting and on_timeout as the port",
+   "yaml": "name: waiting\ntitle: waiting\ntrigger:\n  type: manual\nsteps:\n  - id: waiting\n    type: wait_for_event\n    event: job:completed\n    match:\n      data.jobId: \"{{ trigger.input.job }}\"\n      data.attempt: 2\n    filter: event.data.duration > 10\n    timeout: 10m\n    on_timeout: late\n  - id: got\n    type: end\n  - id: late\n    type: end\n",
+   "flows": [
+    {
+     "name": "waiting",
+     "title": "waiting",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "waiting",
+        "type": "control.waitForEvent",
+        "config": {
+         "event": "job:completed",
+         "match": {
+          "data.jobId": "{{ trigger.input.job }}",
+          "data.attempt": 2
+         },
+         "filter": "event.data.duration > 10",
+         "timeout": "10m"
+        }
+       },
+       {
+        "id": "got",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "late",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "waiting",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "waiting",
+        "to": "got",
+        "port": "out"
+       },
+       {
+        "id": "e3",
+        "from": "waiting",
+        "to": "late",
+        "port": "timeout"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "r-run_flow, log and check",
+   "yaml": "name: calling\ntitle: calling\npermissions: [flows:run]\ntrigger:\n  type: manual\nsteps:\n  - id: check_input\n    type: check\n    condition: trigger.input.n > 0\n    message: n must be positive\n  - id: say\n    type: log\n    level: warning\n    message: calling with {{ trigger.input.n }}\n  - id: call\n    type: run_flow\n    flow: hello\n    input:\n      name: \"{{ trigger.input.n }}\"\n    wait: false\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "calling",
+     "title": "calling",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "check_input",
+        "type": "control.assert",
+        "config": {
+         "condition": "trigger.input.n > 0",
+         "message": "n must be positive"
+        }
+       },
+       {
+        "id": "say",
+        "type": "action.log",
+        "config": {
+         "level": "warning",
+         "message": "calling with {{ trigger.input.n }}"
+        }
+       },
+       {
+        "id": "call",
+        "type": "control.subflow",
+        "config": {
+         "flow": "hello",
+         "input": {
+          "name": "{{ trigger.input.n }}"
+         },
+         "wait": false
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "check_input",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "check_input",
+        "to": "say",
+        "port": "out"
+       },
+       {
+        "id": "e3",
+        "from": "say",
+        "to": "call",
+        "port": "out"
+       },
+       {
+        "id": "e4",
+        "from": "call",
+        "to": "done",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "flows:run"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "r-a custom action and a plugin step keep their settings under with",
+   "yaml": "name: actions\ntitle: actions\npermissions: [messaging:send]\ntrigger:\n  type: manual\nsteps:\n  - id: account\n    type: custom.create_account\n    with:\n      name: Dana\n      email: dana@example.com\n      team: support\n  - id: tell\n    type: messaging.send\n    with:\n      channel: email\n      to: dana@example.com\n      subject: Welcome\n  - id: done\n    type: end\n",
+   "flows": [
+    {
+     "name": "actions",
+     "title": "actions",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "account",
+        "type": "custom.create_account",
+        "config": {
+         "name": "Dana",
+         "email": "dana@example.com",
+         "team": "support"
+        }
+       },
+       {
+        "id": "tell",
+        "type": "messaging.send",
+        "config": {
+         "channel": "email",
+         "to": "dana@example.com",
+         "subject": "Welcome"
+        }
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "account",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "account",
+        "to": "tell",
+        "port": "out"
+       },
+       {
+        "id": "e3",
+        "from": "tell",
+        "to": "done",
+        "port": "out"
+       }
+      ],
+      "permissions": [
+       "messaging:send"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "r-runners and lanes",
+   "yaml": "name: gated\ntitle: gated\nrunners:\n  users: [ann]\n  groups: [finance]\n  permission: jobs:manage\ntrigger:\n  type: manual\n  lane: System\nsteps:\n  - id: first\n    lane: Finance\n    type: set\n    values:\n      a: 1\n  - id: done\n    lane: Warehouse\n    type: end\n",
+   "flows": [
+    {
+     "name": "gated",
+     "title": "gated",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {},
+        "lane": "System"
+       },
+       {
+        "id": "first",
+        "type": "control.set",
+        "config": {
+         "values": {
+          "a": 1
+         }
+        },
+        "lane": "Finance"
+       },
+       {
+        "id": "done",
+        "type": "control.end",
+        "config": {},
+        "lane": "Warehouse"
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "first",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "first",
+        "to": "done",
+        "port": "out"
+       }
+      ],
+      "runners": {
+       "users": [
+        "ann"
+       ],
+       "groups": [
+        "finance"
+       ],
+       "permission": "jobs:manage"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "r-switch cases whose keys are a number, a boolean and a decimal",
+   "yaml": "name: switching\ntitle: switching\ntrigger:\n  type: manual\nsteps:\n  - id: pick\n    type: switch\n    value: trigger.input.n\n    cases:\n      \"3\": three\n      \"true\": accepted\n      \"2.5\": half\n    default: end\n  - id: three\n    type: end\n  - id: accepted\n    type: end\n  - id: half\n    type: end\n",
+   "flows": [
+    {
+     "name": "switching",
+     "title": "switching",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "pick",
+        "type": "control.switch",
+        "config": {
+         "value": "trigger.input.n",
+         "cases": [
+          "3",
+          "true",
+          "2.5"
+         ]
+        }
+       },
+       {
+        "id": "three",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "accepted",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "half",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "pick",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "pick",
+        "to": "three",
+        "port": "case:3"
+       },
+       {
+        "id": "e3",
+        "from": "pick",
+        "to": "accepted",
+        "port": "case:true"
+       },
+       {
+        "id": "e4",
+        "from": "pick",
+        "to": "half",
+        "port": "case:2.5"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "r-outcome names as step keys when an outcomes list exists",
+   "yaml": "name: askkeys\ntitle: askkeys\ntrigger:\n  type: manual\nsteps:\n  - id: ask\n    type: task\n    title: T\n    actors:\n      groups: [admin]\n    outcomes:\n      - name: ok\n      - name: no\n    ok: end\n    no: end\n",
+   "flows": [
+    {
+     "name": "askkeys",
+     "title": "askkeys",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "ask",
+        "type": "human.task",
+        "config": {
+         "title": "T",
+         "actors": {
+          "groups": [
+           "admin"
+          ]
+         },
+         "outcomes": [
+          {
+           "name": "ok"
+          },
+          {
+           "name": "no"
+          }
+         ]
+        }
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "ask",
+        "port": "out"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "r-switch cases with unquoted number and boolean keys are read as their text",
+   "yaml": "name: switching2\ntitle: switching2\ntrigger:\n  type: manual\nsteps:\n  - id: pick\n    type: switch\n    value: trigger.input.n\n    cases:\n      3: three\n      true: accepted\n      2.5: half\n    default: end\n  - id: three\n    type: end\n  - id: accepted\n    type: end\n  - id: half\n    type: end\n",
+   "flows": [
+    {
+     "name": "switching2",
+     "title": "switching2",
+     "definition": {
+      "schema": 1,
+      "nodes": [
+       {
+        "id": "trigger",
+        "type": "trigger.manual",
+        "config": {}
+       },
+       {
+        "id": "pick",
+        "type": "control.switch",
+        "config": {
+         "value": "trigger.input.n",
+         "cases": [
+          "3",
+          "true",
+          "2.5"
+         ]
+        }
+       },
+       {
+        "id": "three",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "accepted",
+        "type": "control.end",
+        "config": {}
+       },
+       {
+        "id": "half",
+        "type": "control.end",
+        "config": {}
+       }
+      ],
+      "edges": [
+       {
+        "id": "e1",
+        "from": "trigger",
+        "to": "pick",
+        "port": "out"
+       },
+       {
+        "id": "e2",
+        "from": "pick",
+        "to": "three",
+        "port": "case:3"
+       },
+       {
+        "id": "e3",
+        "from": "pick",
+        "to": "accepted",
+        "port": "case:true"
+       },
+       {
+        "id": "e4",
+        "from": "pick",
+        "to": "half",
+        "port": "case:2.5"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "err-an-outcome-wired-by-next-and-by-a-step-key",
+   "yaml": "name: twice\ntitle: twice\ntrigger:\n  type: manual\nsteps:\n  - id: ask\n    type: task\n    title: T\n    actors:\n      groups: [admin]\n    outcomes:\n      - name: ok\n        next: end\n    ok: end\n",
+   "errors": [
+    {
+     "line": 14,
+     "column": 5,
+     "code": "invalid_field"
+    }
+   ]
+  },
+  {
+   "name": "err-outcome-next-unknown-step",
+   "yaml": "name: e1\ntrigger:\n  type: manual\nsteps:\n  - id: ask\n    type: task\n    title: T\n    actors:\n      groups: [admin]\n    outcomes:\n      - name: ok\n        next: nowhere\n",
+   "errors": [
+    {
+     "line": 12,
+     "column": 15,
+     "code": "unknown_node"
+    }
+   ]
+  },
+  {
+   "name": "err-outcome-key-unknown-step",
+   "yaml": "name: e2\ntrigger:\n  type: manual\nsteps:\n  - id: ask\n    type: task\n    title: T\n    actors:\n      groups: [admin]\n    approve: nowhere\n",
+   "errors": [
+    {
+     "line": 10,
+     "column": 14,
+     "code": "unknown_node"
+    }
+   ]
+  },
+  {
+   "name": "err-task-key-that-is-not-an-outcome",
+   "yaml": "name: e3\ntrigger:\n  type: manual\nsteps:\n  - id: ask\n    type: task\n    title: T\n    actors:\n      groups: [admin]\n    maybe: end\n",
+   "errors": [
+    {
+     "line": 10,
+     "column": 5,
+     "code": "unknown_key"
+    }
+   ]
+  },
+  {
+   "name": "err-loop-each-unknown-step",
+   "yaml": "name: e4\ntrigger:\n  type: manual\nsteps:\n  - id: each_item\n    type: loop\n    items: trigger.input.list\n    each: body\n    done: end\n",
+   "errors": [
+    {
+     "line": 8,
+     "column": 11,
+     "code": "unknown_node"
+    }
+   ]
+  },
+  {
+   "name": "err-wait-for-event-on-timeout-unknown-step",
+   "yaml": "name: e5\ntrigger:\n  type: manual\nsteps:\n  - id: w\n    type: wait_for_event\n    event: a:b\n    timeout: 1h\n    on_timeout: nowhere\n",
+   "errors": [
+    {
+     "line": 9,
+     "column": 17,
+     "code": "unknown_node"
+    }
+   ]
+  },
+  {
+   "name": "err-lane-is-a-map",
+   "yaml": "name: e6\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    lane: { a: 1 }\n    type: end\n",
+   "errors": [
+    {
+     "line": 6,
+     "column": 11,
+     "code": "invalid_type"
+    }
+   ]
+  },
+  {
+   "name": "err-runners-is-text",
+   "yaml": "name: e7\nrunners: ann\ntrigger:\n  type: manual\nsteps:\n  - id: done\n    type: end\n",
+   "errors": [
+    {
+     "line": 2,
+     "column": 10,
+     "code": "invalid_type"
+    }
+   ]
+  },
+  {
+   "name": "err-switch-case-target-unknown",
+   "yaml": "name: e9\ntrigger:\n  type: manual\nsteps:\n  - id: pick\n    type: switch\n    value: trigger.input.n\n    cases:\n      3: nowhere\n",
+   "errors": [
+    {
+     "line": 9,
+     "column": 10,
+     "code": "unknown_node"
+    }
+   ]
+  },
+  {
+   "name": "err-unknown-key-on-run_flow",
+   "yaml": "name: e10\ntrigger:\n  type: manual\nsteps:\n  - id: call\n    type: run_flow\n    flow: x\n    nope: 1\n",
+   "errors": [
+    {
+     "line": 8,
+     "column": 5,
+     "code": "unknown_key"
+    }
+   ]
+  }
+ ],
+ "write": [
+  {
+   "name": "w-manual trigger params and a schedule flow with input",
+   "flow": {
+    "name": "params",
+    "title": "params",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {
+        "params": [
+         {
+          "name": "amount",
+          "title": "Amount",
+          "type": "number",
+          "required": true
+         },
+         {
+          "name": "order",
+          "type": "string",
+          "default": "x"
+         },
+         {
+          "name": "color",
+          "type": "select",
+          "default": "red",
+          "options": [
+           "red",
+           "green"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: params\ntitle: params\ntrigger:\n  type: manual\n  params:\n    - name: amount\n      title: Amount\n      type: number\n      required: true\n    - name: order\n      type: string\n      default: x\n    - name: color\n      type: select\n      default: red\n      options: [red, green]\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-schedule trigger with an input",
+   "flow": {
+    "name": "nightly",
+    "title": "nightly",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.schedule",
+       "config": {
+        "cron": "0 2 * * *",
+        "timeZone": "Europe/Chisinau",
+        "input": {
+         "name": "team"
+        }
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: nightly\ntitle: nightly\ntrigger:\n  type: schedule\n  cron: 0 2 * * *\n  time_zone: Europe/Chisinau\n  input:\n    name: team\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-webhook trigger",
+   "flow": {
+    "name": "hook",
+    "title": "hook",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.webhook",
+       "config": {
+        "secret": "{{ secrets.HOOK }}"
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "done",
+       "port": "out"
+      }
+     ]
+    }
+   },
+   "yaml": "name: hook\ntitle: hook\ntrigger:\n  type: webhook\n  secret: \"{{ secrets.HOOK }}\"\nsteps:\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-task with outcomes that carry their wiring, a form, a due time and the timeout key",
+   "flow": {
+    "name": "refunds",
+    "title": "refunds",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "ask",
+       "type": "human.task",
+       "config": {
+        "title": "Approve it",
+        "actors": {
+         "users": [
+          "ann"
+         ],
+         "groups": [
+          "finance"
+         ]
+        },
+        "form": [
+         {
+          "name": "note",
+          "type": "text"
+         }
+        ],
+        "outcomes": [
+         {
+          "name": "approve",
+          "title": "Approve"
+         },
+         {
+          "name": "reject",
+          "title": "Reject",
+          "style": "danger"
+         }
+        ],
+        "due": "2d",
+        "remind": "1d"
+       }
+      },
+      {
+       "id": "paid",
+       "type": "control.set",
+       "config": {
+        "values": {
+         "paid": true
+        }
+       }
+      },
+      {
+       "id": "late",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "ask",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "ask",
+       "to": "paid",
+       "port": "approve"
+      },
+      {
+       "id": "e3",
+       "from": "ask",
+       "to": "late",
+       "port": "timeout"
+      }
+     ]
+    }
+   },
+   "yaml": "name: refunds\ntitle: refunds\ntrigger:\n  type: manual\nsteps:\n  - id: ask\n    type: task\n    title: Approve it\n    actors:\n      users: [ann]\n      groups: [finance]\n    form:\n      - name: note\n        type: text\n    outcomes:\n      - name: approve\n        title: Approve\n        next: paid\n      - name: reject\n        title: Reject\n        style: danger\n        next: end\n    due: 2d\n    remind: 1d\n    timeout: late\n  - id: paid\n    type: set\n    values:\n      paid: true\n    next: end\n  - id: late\n    type: end\n"
+  },
+  {
+   "name": "w-task with default outcomes: approve and reject are step keys",
+   "flow": {
+    "name": "defaults",
+    "title": "defaults",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "ask",
+       "type": "human.task",
+       "config": {
+        "title": "T",
+        "actors": {
+         "permission": "jobs:manage"
+        }
+       }
+      },
+      {
+       "id": "accepted",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "ask",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "ask",
+       "to": "accepted",
+       "port": "approve"
+      }
+     ]
+    }
+   },
+   "yaml": "name: defaults\ntitle: defaults\ntrigger:\n  type: manual\nsteps:\n  - id: ask\n    type: task\n    title: T\n    actors:\n      permission: jobs:manage\n    approve: accepted\n    reject: end\n  - id: accepted\n    type: end\n"
+  },
+  {
+   "name": "w-task with outcomes named like keys of a step: wired only by next",
+   "flow": {
+    "name": "odd",
+    "title": "odd",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "ask",
+       "type": "human.task",
+       "config": {
+        "title": "T",
+        "actors": {
+         "groups": [
+          "admin"
+         ]
+        },
+        "outcomes": [
+         {
+          "name": "retry"
+         },
+         {
+          "name": "title"
+         }
+        ]
+       },
+       "policy": {
+        "retries": 2
+       }
+      },
+      {
+       "id": "again",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "ask",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "ask",
+       "to": "again",
+       "port": "retry"
+      }
+     ]
+    }
+   },
+   "yaml": "name: odd\ntitle: odd\ntrigger:\n  type: manual\nsteps:\n  - id: ask\n    type: task\n    title: T\n    actors:\n      groups: [admin]\n    outcomes:\n      - name: retry\n        next: again\n      - name: title\n        next: end\n    retry:\n      times: 2\n  - id: again\n    type: end\n"
+  },
+  {
+   "name": "w-loop with each and done, a body that leads back",
+   "flow": {
+    "name": "looping",
+    "title": "looping",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "each_item",
+       "type": "control.loop",
+       "config": {
+        "items": "trigger.input.numbers",
+        "as": "n"
+       }
+      },
+      {
+       "id": "add",
+       "type": "control.set",
+       "config": {
+        "values": {
+         "total": "{{ vars.total + vars.n }}"
+        }
+       }
+      },
+      {
+       "id": "finish",
+       "type": "control.end",
+       "config": {
+        "output": {
+         "total": "{{ vars.total }}"
+        }
+       }
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "each_item",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "each_item",
+       "to": "add",
+       "port": "each"
+      },
+      {
+       "id": "e3",
+       "from": "each_item",
+       "to": "finish",
+       "port": "done"
+      },
+      {
+       "id": "e4",
+       "from": "add",
+       "to": "each_item",
+       "port": "out"
+      }
+     ],
+     "variables": {
+      "total": 0
+     }
+    }
+   },
+   "yaml": "name: looping\ntitle: looping\nvariables:\n  total: 0\ntrigger:\n  type: manual\nsteps:\n  - id: each_item\n    type: loop\n    items: trigger.input.numbers\n    as: n\n    each: add\n    done: finish\n  - id: add\n    type: set\n    values:\n      total: \"{{ vars.total + vars.n }}\"\n    next: each_item\n  - id: finish\n    type: end\n    output:\n      total: \"{{ vars.total }}\"\n"
+  },
+  {
+   "name": "w-wait_for_event with match, filter, timeout as a setting and on_timeout as the port",
+   "flow": {
+    "name": "waiting",
+    "title": "waiting",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "waiting",
+       "type": "control.waitForEvent",
+       "config": {
+        "event": "job:completed",
+        "match": {
+         "data.jobId": "{{ trigger.input.job }}",
+         "data.attempt": 2
+        },
+        "filter": "event.data.duration > 10",
+        "timeout": "10m"
+       }
+      },
+      {
+       "id": "got",
+       "type": "control.end",
+       "config": {}
+      },
+      {
+       "id": "late",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "waiting",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "waiting",
+       "to": "got",
+       "port": "out"
+      },
+      {
+       "id": "e3",
+       "from": "waiting",
+       "to": "late",
+       "port": "timeout"
+      }
+     ]
+    }
+   },
+   "yaml": "name: waiting\ntitle: waiting\ntrigger:\n  type: manual\nsteps:\n  - id: waiting\n    type: wait_for_event\n    event: job:completed\n    match:\n      data.jobId: \"{{ trigger.input.job }}\"\n      data.attempt: 2\n    filter: event.data.duration > 10\n    timeout: 10m\n    on_timeout: late\n  - id: got\n    type: end\n  - id: late\n    type: end\n"
+  },
+  {
+   "name": "w-run_flow, log and check",
+   "flow": {
+    "name": "calling",
+    "title": "calling",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "check_input",
+       "type": "control.assert",
+       "config": {
+        "condition": "trigger.input.n > 0",
+        "message": "n must be positive"
+       }
+      },
+      {
+       "id": "say",
+       "type": "action.log",
+       "config": {
+        "level": "warning",
+        "message": "calling with {{ trigger.input.n }}"
+       }
+      },
+      {
+       "id": "call",
+       "type": "control.subflow",
+       "config": {
+        "flow": "hello",
+        "input": {
+         "name": "{{ trigger.input.n }}"
+        },
+        "wait": false
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "check_input",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "check_input",
+       "to": "say",
+       "port": "out"
+      },
+      {
+       "id": "e3",
+       "from": "say",
+       "to": "call",
+       "port": "out"
+      },
+      {
+       "id": "e4",
+       "from": "call",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "permissions": [
+      "flows:run"
+     ]
+    }
+   },
+   "yaml": "name: calling\ntitle: calling\npermissions: [flows:run]\ntrigger:\n  type: manual\nsteps:\n  - id: check_input\n    type: check\n    condition: trigger.input.n > 0\n    message: n must be positive\n  - id: say\n    type: log\n    level: warning\n    message: calling with {{ trigger.input.n }}\n  - id: call\n    type: run_flow\n    flow: hello\n    input:\n      name: \"{{ trigger.input.n }}\"\n    wait: false\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-a custom action and a plugin step keep their settings under with",
+   "flow": {
+    "name": "actions",
+    "title": "actions",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "account",
+       "type": "custom.create_account",
+       "config": {
+        "name": "Dana",
+        "email": "dana@example.com",
+        "team": "support"
+       }
+      },
+      {
+       "id": "tell",
+       "type": "messaging.send",
+       "config": {
+        "channel": "email",
+        "to": "dana@example.com",
+        "subject": "Welcome"
+       }
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "account",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "account",
+       "to": "tell",
+       "port": "out"
+      },
+      {
+       "id": "e3",
+       "from": "tell",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "permissions": [
+      "messaging:send"
+     ]
+    }
+   },
+   "yaml": "name: actions\ntitle: actions\npermissions: [messaging:send]\ntrigger:\n  type: manual\nsteps:\n  - id: account\n    type: custom.create_account\n    with:\n      name: Dana\n      email: dana@example.com\n      team: support\n  - id: tell\n    type: messaging.send\n    with:\n      channel: email\n      to: dana@example.com\n      subject: Welcome\n  - id: done\n    type: end\n"
+  },
+  {
+   "name": "w-runners and lanes",
+   "flow": {
+    "name": "gated",
+    "title": "gated",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {},
+       "lane": "System"
+      },
+      {
+       "id": "first",
+       "type": "control.set",
+       "config": {
+        "values": {
+         "a": 1
+        }
+       },
+       "lane": "Finance"
+      },
+      {
+       "id": "done",
+       "type": "control.end",
+       "config": {},
+       "lane": "Warehouse"
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "first",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "first",
+       "to": "done",
+       "port": "out"
+      }
+     ],
+     "runners": {
+      "users": [
+       "ann"
+      ],
+      "groups": [
+       "finance"
+      ],
+      "permission": "jobs:manage"
+     }
+    }
+   },
+   "yaml": "name: gated\ntitle: gated\nrunners:\n  users: [ann]\n  groups: [finance]\n  permission: jobs:manage\ntrigger:\n  type: manual\n  lane: System\nsteps:\n  - id: first\n    lane: Finance\n    type: set\n    values:\n      a: 1\n  - id: done\n    lane: Warehouse\n    type: end\n"
+  },
+  {
+   "name": "w-switch cases whose keys are a number, a boolean and a decimal",
+   "flow": {
+    "name": "switching",
+    "title": "switching",
+    "definition": {
+     "schema": 1,
+     "nodes": [
+      {
+       "id": "trigger",
+       "type": "trigger.manual",
+       "config": {}
+      },
+      {
+       "id": "pick",
+       "type": "control.switch",
+       "config": {
+        "value": "trigger.input.n",
+        "cases": [
+         "3",
+         "true",
+         "2.5"
+        ]
+       }
+      },
+      {
+       "id": "three",
+       "type": "control.end",
+       "config": {}
+      },
+      {
+       "id": "accepted",
+       "type": "control.end",
+       "config": {}
+      },
+      {
+       "id": "half",
+       "type": "control.end",
+       "config": {}
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "trigger",
+       "to": "pick",
+       "port": "out"
+      },
+      {
+       "id": "e2",
+       "from": "pick",
+       "to": "three",
+       "port": "case:3"
+      },
+      {
+       "id": "e3",
+       "from": "pick",
+       "to": "accepted",
+       "port": "case:true"
+      },
+      {
+       "id": "e4",
+       "from": "pick",
+       "to": "half",
+       "port": "case:2.5"
+      }
+     ]
+    }
+   },
+   "yaml": "name: switching\ntitle: switching\ntrigger:\n  type: manual\nsteps:\n  - id: pick\n    type: switch\n    value: trigger.input.n\n    cases:\n      \"3\": three\n      \"true\": accepted\n      \"2.5\": half\n    default: end\n  - id: three\n    type: end\n  - id: accepted\n    type: end\n  - id: half\n    type: end\n"
+  }
+ ]
+}

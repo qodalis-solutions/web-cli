@@ -1534,6 +1534,16 @@ exist to show a real process, so each uses lanes, parameters, people and error h
 Every decision the Node implementation has to take beyond this text is added here under "Decisions from the Node
 reference" before Python and .NET start.
 
+**Second set of shared vectors** (for sections 7a to 7d, written from the Node reference and reviewed; they
+bind the ports as the first set does): `2026-12-24-flows-engine-vectors-2.json` (at the level of the service: a
+fake clock moved by `advance`, signals, tasks, loops, event waits, subflows, run limits, `run.error`, custom
+actions incl. an HTTP stub), `2026-12-24-flows-validation-vectors-2.json`, `2026-12-24-flows-yaml-vectors-2.json`,
+`2026-12-24-parameters-vectors.json`, `2026-12-24-jobs-definition-vectors.json`. Each file's `description`
+says how its cases are run and which behaviours are intended although they may look like faults.
+
+A step that waits when its run ends is closed with it: `cancelled` when the run was cancelled, `timed_out`
+when a run limit ended it.
+
 ## 21. Verification
 
 Shared vectors next to this file, copied into each server's fixtures:
