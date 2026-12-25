@@ -1056,3 +1056,74 @@ own read permission) is listed without `id`, `title` and `link`.
     under "Show as list"), follows the theme tokens and works in both themes and at phone width (columns stack,
     lines are replaced by the lists).
   - Drawn as SVG by the Console itself: no graph library.
+
+## 27. Seeing what uses events: numbers, an Overview and a page per type and per subscriber (2026-12-26)
+
+The Events page answers "what exists". For debugging a person asks "what is happening": is this type being
+published, how often, who received it, where is the backlog, what failed. The model is the RabbitMQ management
+UI: rates and backlog charts on an overview, and one page per thing with its numbers, its bindings and a way to
+look at and publish messages.
+
+### 27.1 Numbers the server keeps
+
+The bus counts, per copy, in memory, with no store:
+
+- per event type: `published` (every publish that passed validation, on this copy) and `delivered` (handed to this
+  copy's subscribers and sockets), `lastPublishedAt`;
+- per subscriber key (a `handler`'s group or, without a group, its source and pattern; `flow`, `flow-wait` and `job`
+  count under their plugin's group and also per flow or job id when the plugin reports it through the
+  `events.subscribers` service: `count(id, 'started' | 'resumed' | 'failed')`): `delivered`, `failed`, `retried`,
+  `deadLettered`, `lastDeliveredAt`, `lastFailedAt`, `lastError` (the message, 300 characters at most), and from
+  the transport `pending`, `inFlight`, `dead`;
+- sockets: `sent` and `dropped` in total.
+
+At most 2,000 types and 2,000 subscriber keys are counted (least recently used leave). A sampler adds a point
+every 10 seconds to a history: 10-second points for the last hour, 5-minute buckets for the last 24 hours (the
+shape of the docker plugin's stats history). Kept in the history: the totals (published, delivered, failed,
+pending, in flight, dead, sockets sent and dropped), and the same for the 50 busiest types and the 50 busiest
+subscriber keys of each interval. Counting must cost nothing that can be measured on a publish (counters only; the
+existing performance tests keep their bounds). `eventStats: false` (environment `QCLI_EVENT_STATS=0`) turns the
+sampler and the per-type and per-subscriber counters off; the routes then answer `enabled: false`.
+
+Numbers are this copy's. With several copies the answer says so (`instanceId`, `instances`), and `pending`,
+`inFlight`, `dead` are the transport's, which a durable transport shares between copies.
+
+### 27.2 API (`events:admin`)
+
+- `GET /events/stats`: `{ enabled, instanceId, instances, since, totals: { published, delivered, failed, pending,
+  inFlight, dead, socketsSent, socketsDropped, connections, rates: { published, delivered, failed } }, types: [...],
+  subscribers: [...] }`. `rates` are per second over the last minute. `types` (`?types=<n>`, 10 by default, 100 at
+  most, busiest first): `{ type, published, delivered, rate, lastPublishedAt }`. `subscribers` (`?subscribers=<n>`):
+  `{ key, kind, source, group?, id?, title?, delivered, failed, pending, inFlight, dead, rate, lastDeliveredAt,
+  lastFailedAt?, lastError? }`, the ones with failures, dead letters or backlog first, then busiest.
+- `GET /events/stats/history?from=&to=&step=&type=&subscriber=`: `{ step, points: [{ t, published, delivered,
+  failed, pending, inFlight, dead }] }` for the totals, or for one type or one subscriber key (404
+  `no_history` when it was never among the busiest); `step` is 10 seconds within the last hour, else 300.
+- `GET /events/types/<type>/stats` and `GET /events/subscribers/<key>/stats`: the numbers of one, with its
+  history's last hour, also when it is not among the busiest (counters only, no points, then).
+- `GET /events/subscribers` items carry `key`, so a subscriber can be opened.
+- Recent events of one type are the history route that exists (`GET /events/history?type=`); what one subscriber
+  received is the same route with `subscriber=<key>` when the transport records deliveries (the database
+  transport), else the page says that this transport does not record deliveries.
+
+`events stats [--type <type>] [--subscriber <key>]` prints the same.
+
+### 27.3 Console
+
+- **Overview tab**, the page's first tab: tiles (published per second, delivered per second, failing, backlog,
+  dead letters, connections, copies, the transport), two charts over a chosen range (last 10 minutes, hour, 24
+  hours): rates (published, delivered, failed) and backlog (pending, in flight, dead); the busiest types and the
+  subscribers that need attention (dead letters, failures in the last hour, a backlog that grows) as two short
+  tables whose rows open their pages; "Refresh every 5 s / 10 s / 30 s / off" kept per browser. Charts are the
+  kit's `Chart`.
+- **A page per event type** (`/events/types/<type>`, opened from the Catalog, the Map, Live, History and the
+  Overview): who publishes it, who may see it, its fields and sample; its numbers and rate chart; **its bindings
+  drawn** (publisher → this type → each subscriber that matches, the Map's drawing for one type); the latest
+  events of the type with their data; Publish a test event.
+- **A page per subscriber** (`/events/subscribers/<key>`): what it is (kind, title, source, group, the link to its
+  flow or job), the patterns it listens to and the declared types they match, its numbers and charts (delivered,
+  failed, backlog), the last error, its dead letters with replay and discard (what the Delivery tab offers, for
+  this subscriber), and what it received when the transport records it.
+- The Delivery tab's rows and the Map's nodes open these pages. Every list on them is paged in the URL.
+- On a server without the stats routes (404) or with `enabled: false` the Overview shows the tiles the transport
+  route can fill and says that numbers are off; the pages per type and subscriber show everything but numbers.
