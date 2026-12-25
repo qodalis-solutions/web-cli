@@ -54,7 +54,32 @@ eventBus.subscribe('invoice:paid', async (event) =&gt; &#123;
 // 3. Publish
 await eventBus.publish('invoice:paid', &#123; invoiceId: 'inv-42', actor: 'alice' &#125;);</code></pre>
 </div>
-<p class="note">Python and .NET samples: to be added when the ports are done. Both servers publish and declare the same events and have the same API; only the code that you write against the bus differs.</p>
+<h2 id="python">The same in Python</h2>
+<div class="code-block">
+    <span class="code-label">python</span>
+    <pre ngNonBindable><code>from qodalis_cli import create_cli_server
+from qodalis_cli_server_abstractions import CliEventDeclaration, event_fields
+
+result = create_cli_server()
+
+# 1. Declare the type: who may see it, and which fields of its data leave the server
+result.builder.plugin_services.get("events.catalog").add("billing", [
+    CliEventDeclaration(
+        type="invoice:paid",
+        description="An invoice was paid",
+        group="Billing",
+        audience=&#123;"permission": "billing:read"&#125;,
+        schema=event_fields("invoiceId", "actor"),
+    ),
+])
+
+# 2. React: a broadcast subscriber of this copy
+result.event_bus.subscribe("invoice:paid", lambda event: print("paid", event.data["invoiceId"]))
+
+# 3. Publish
+await result.event_bus.publish("invoice:paid", &#123;"invoiceId": "inv-42", "actor": "alice"&#125;)</code></pre>
+</div>
+<p class="note">.NET samples: to be added when that port is done. The Python and Node servers publish and declare the same events and have the same API; only the code that you write against the bus differs.</p>
 <h2 id="next">Where to read next</h2>
 <ul>
     <li><a routerLink="/docs/events/declaring">Declaring events</a>: audiences, fields, ownership, custom types</li>

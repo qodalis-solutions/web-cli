@@ -19,4 +19,16 @@ await connection.session(async (db) =&gt; &#123;
 <p>The handle a plugin gets <strong>stamps that plugin's id</strong> in the row. A plugin cannot name another source, whatever it puts in <code ngNonBindable>options</code>. The host's own handle may name a source. The relay publishes each row with its stamped source and checks <strong>ownership</strong> like any publish. A row stamped <code ngNonBindable>store</code> with a type that <code ngNonBindable>store</code> declared goes out. A row stamped <code ngNonBindable>store</code> with <code ngNonBindable>user:deleted</code> (declared by the users plugin, not publishable) is <strong>refused</strong>: it is logged, removed so it does not block the relay, and counted. A plugin cannot use the outbox to publish another plugin's type.</p>
 <h2 id="when">When to use it</h2>
 <p>Use it when losing the announcement would be a bug: a payment was recorded and a flow must start, a user was created and a welcome message must go out. For events that are only a hint (a cache should refresh, a screen should reload), plain <code ngNonBindable>publish</code> is enough.</p>
-<p class="note">Python and .NET samples: to be added when the ports are done.</p>
+<h2 id="python">Python sample</h2>
+<div class="code-block">
+    <span class="code-label">python</span>
+    <pre ngNonBindable><code># in a plugin: context.outbox(database_name); in your own server code: databases.outbox(database_name)
+outbox = context.outbox("main")
+
+async with connection.session() as db:
+    await db.exec("BEGIN")
+    await db.query("INSERT INTO orders ...", [])
+    await outbox.enqueue(db, "order:placed", &#123;"id": order_id&#125;, CliEventAudience(permission="orders:read"))   # you own the transaction
+    await db.exec("COMMIT")   # ROLLBACK on an error: the row goes with the change</code></pre>
+</div>
+<p class="note">.NET samples: to be added when that port is done. </p>

@@ -62,4 +62,14 @@ const ws = new WebSocket(`wss://server.example.com/ws/v2/qcli/events?ticket=$&#1
 <p>Sends never block the publisher or other sockets. A socket whose session ended is closed with <code ngNonBindable>4401</code> and the reason <code ngNonBindable>session ended</code>.</p>
 <h2 id="console">Console and <code ngNonBindable>/ws/clients</code></h2>
 <p>The list of connected sockets (user, address, protocol, subscriptions, sent, dropped) is <code ngNonBindable>GET /api/v1/qcli/events/connections</code> and the <strong>Connections</strong> tab of the Events page. It needs <code ngNonBindable>events:admin</code>, as does the admin plugin's <code ngNonBindable>/ws/clients</code>.</p>
-<p class="note">Python and .NET samples: to be added when the ports are done. The paths, frames and limits are the same on all three servers; a shared test file checks them.</p>
+<h2 id="python">Python sample</h2>
+<div class="code-block">
+    <span class="code-label">python</span>
+    <pre ngNonBindable><code>import httpx, websockets
+
+ticket = httpx.post("https://server.example.com/api/v1/qcli/sessions/ws-ticket", headers=&#123;"Authorization": f"Bearer &#123;token&#125;"&#125;).json()["ticket"]
+async with websockets.connect(f"wss://server.example.com/ws/v2/qcli/events?ticket=&#123;ticket&#125;") as ws:
+    await ws.send('&#123;"op": "subscribe", "id": "s1", "patterns": ["job:*"]&#125;')
+    print(await ws.recv())</code></pre>
+</div>
+<p class="note">.NET samples: to be added when that port is done. The paths, frames and limits are the same on all three servers; a shared test file checks them.</p>

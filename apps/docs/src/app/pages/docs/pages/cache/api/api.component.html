@@ -61,4 +61,20 @@ cache.invalidateOn('rates:*', (event) =&gt; ['rates']);</code></pre>
 <p>Per namespace: <code ngNonBindable>hits</code>, <code ngNonBindable>misses</code>, <code ngNonBindable>sets</code>, <code ngNonBindable>evictions</code>, <code ngNonBindable>rejected</code>, and the factory's count and time. They are per process and reset at start.</p>
 <h2 id="contract">In Python and .NET</h2>
 <p>The contract is the same: JSON values, the same options, the same key and namespace rules. The names follow each language. In Python, <code ngNonBindable>get</code> returns the sentinel <code ngNonBindable>CACHE_MISS</code> when the key is not there, because <code ngNonBindable>None</code> is a value. In .NET, <code ngNonBindable>GetAsync&lt;T&gt;</code> returns <code ngNonBindable>CliCacheResult&lt;T&gt;</code> with <code ngNonBindable>Found</code> and <code ngNonBindable>Value</code>.</p>
-<p class="note">Python and .NET samples: to be added when the ports are done.</p>
+<h2 id="python">Python sample</h2>
+<div class="code-block">
+    <span class="code-label">python</span>
+    <pre ngNonBindable><code>from qodalis_cli_server_abstractions.cache import CACHE_MISS, CliCacheOptions
+
+cache = context.cache
+
+await cache.set("rates:EUR", rates, CliCacheOptions(ttl=600, tags=["rates"]))
+hit = await cache.get("rates:EUR")                 # CACHE_MISS: not there (None is a value)
+value = await cache.get_or_create("rates:EUR", fetch_rates, CliCacheOptions(ttl=600, stale_while_revalidate=60))
+await cache.delete_by_tag("rates")                 # also delete_by_prefix("rates:"), delete(key)
+
+# Delete the "rates" tag whenever a rates event arrives
+cache.invalidate_on("rates:*", lambda event: ["rates"])</code></pre>
+</div>
+<p>The options are <code ngNonBindable>ttl</code>, <code ngNonBindable>sliding_ttl</code>, <code ngNonBindable>tags</code>, <code ngNonBindable>stale_while_revalidate</code> and <code ngNonBindable>factory_timeout</code>. The host gets the cache from <code ngNonBindable>create_cli_server().cache</code>.</p>
+<p class="note">.NET samples: to be added when that port is done. </p>
