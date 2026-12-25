@@ -3977,7 +3977,7 @@
       }
     },
     {
-      "name": "event wait: a namespace pattern matches every type in it",
+      "name": "event wait: one event type, an event of another type in the same namespace does not satisfy it",
       "clock": "2026-12-24T10:00:00.000Z",
       "definition": {
         "schema": 1,
@@ -3991,7 +3991,7 @@
             "id": "w",
             "type": "control.waitForEvent",
             "config": {
-              "event": "acme:*",
+              "event": "acme:refund",
               "timeout": "1h"
             }
           },
@@ -4035,6 +4035,14 @@
         ]
       },
       "timeline": [
+        {
+          "event": {
+            "type": "acme:other",
+            "data": {
+              "n": 1
+            }
+          }
+        },
         {
           "event": {
             "type": "acme:refund",
