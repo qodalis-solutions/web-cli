@@ -917,3 +917,23 @@ Report `review3-python.md` (30 findings, 2 high). Rules that bind all three serv
   plugin, and the docs say so. Still, the handles a plugin is given are its own: a relay, outbox and cache view
   bound to the identity the LOADER assigned (never one the plugin states), and the server's own namespaces
   (`users`, `http`) refused to every plugin.
+
+## 24. The Console's System page (2026-12-25, asked by the owner)
+
+The Cache page is not a page of its own: the Console has one **System** page (`/system`, menu item "System") with
+tabs, the open tab in the URL (`/system/<tab>`). `/cache` redirects to `/system/cache`.
+
+- **Server** (`/system/server`, the default): what this server is: name and version, the server kind (Node, .NET,
+  Python), instance id and deployment id, operating system, runtime version, uptime, memory and CPU as the status
+  answer gives them, the event transport in use and the cache store in use (kind, shared or not). Read only.
+- **Health** (`/system/health`): the health entries the server reports (name, state, message, since), failing
+  ones first; the Overview's health cards link here.
+- **Cache** (`/system/cache`): everything section 14 gave the Cache page: the kind of cache (memory, Redis,
+  two-level; shared or not), totals (entries, bytes, hits, misses, hit rate, evictions), the namespaces table with
+  the local ones marked, the keys list with filter and paging, an entry's value (never a private one), delete an
+  entry, clear by namespace, by tag and everything, each behind a confirmation. Same permissions as before
+  (`cache:read` to see the tab, `cache:manage` to open entries and clear).
+
+A tab is shown only to a user who may read it; the menu item is shown when at least one tab is. Each tab sits in
+its own error boundary. All text in the 11 languages. No new server routes: the tabs use the status, capabilities,
+health, events transport and cache routes that exist; a field a server does not send is left out, not shown empty.
