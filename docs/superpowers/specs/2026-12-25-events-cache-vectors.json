@@ -1,5 +1,5 @@
 {
-  "description": "Shared vectors of the events transport and the event model (2026-12-25 events-transport-and-cache design, section 16). Every server runs all of them. routingKeys: type -> routing key, pattern -> binding key. retryDelays: attempt (the number of failed deliveries so far) -> seconds before the next delivery. cloudEvents: toDocument (event -> CloudEvents 1.0 structured document), toEvent (document -> event) and refused (documents that are not accepted: error `not a CloudEvents message`); `local` is never sent; absent optional fields are absent. groupNames: valid and not. audiences: the declaration (absent = undeclared), the audience the publisher passed (`userId` only), the principal (null = anonymous; `permissions` may use `*` wildcards) and whether the server requires sign-in (a server with an auth provider) -> delivered. wireData: a schema and the data -> the data on the wire (only top-level properties the schema names; over 16 KB -> {truncated:true}); a value {\"$repeat\":[text,n]} stands for the text repeated n times. socketFrames: protocol v2 steps for one socket: `send` (an object, or a string sent as it is) -> `replies` (server frames, in order); `match` (an event type) -> `subs` (the ids of the subscriptions it matches, in subscription order). customTypes: an input -> valid, or the names of the fields with a problem (as a sorted list).",
+  "description": "Shared vectors of the events transport and the event model (2026-12-25 events-transport-and-cache design, section 16). Every server runs all of them. routingKeys: type -> routing key, pattern -> binding key. retryDelays: attempt (the number of failed deliveries so far) -> seconds before the next delivery. cloudEvents: toDocument (event -> CloudEvents 1.0 structured document), toEvent (document -> event) and refused (documents that are not accepted: error `not a CloudEvents message`); `local` is never sent; absent optional fields are absent. groupNames: valid and not. audiences: the declaration is the outer limit and the publish audience (`userId`, `permission`) can only narrow it (the person must be admitted by both; a narrowing with both fields admits either); the declaration (absent = undeclared), the audience the publisher passed (`userId` only), the principal (null = anonymous; `permissions` may use `*` wildcards) and whether the server requires sign-in (a server with an auth provider) -> delivered. wireData: a schema and the data -> the data on the wire (only top-level properties the schema names; over 16 KB -> {truncated:true}); a value {\"$repeat\":[text,n]} stands for the text repeated n times. socketFrames: protocol v2 steps for one socket: `send` (an object, or a string sent as it is) -> `replies` (server frames, in order); `match` (an event type) -> `subs` (the ids of the subscriptions it matches, in subscription order). customTypes: an input -> valid, or the names of the fields with a problem (as a sorted list).",
   "routingKeys": {
     "types": [
       {
@@ -734,6 +734,236 @@
       },
       "signInRequired": true,
       "delivered": false
+    },
+    {
+      "name": "narrowing: authenticated + publish userId: that user",
+      "declaration": "authenticated",
+      "publish": {
+        "userId": "u2"
+      },
+      "principal": {
+        "userId": "u2",
+        "permissions": []
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "narrowing: authenticated + publish userId: another signed-in user",
+      "declaration": "authenticated",
+      "publish": {
+        "userId": "u2"
+      },
+      "principal": {
+        "userId": "u1",
+        "permissions": [
+          "jobs:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "narrowing: authenticated + publish permission: a holder",
+      "declaration": "authenticated",
+      "publish": {
+        "permission": "jobs:read"
+      },
+      "principal": {
+        "userId": "u1",
+        "permissions": [
+          "jobs:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "narrowing: authenticated + publish permission: not a holder",
+      "declaration": "authenticated",
+      "publish": {
+        "permission": "jobs:read"
+      },
+      "principal": {
+        "userId": "u2",
+        "permissions": []
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "narrowing: authenticated + publish userId and permission: the user",
+      "declaration": "authenticated",
+      "publish": {
+        "userId": "u2",
+        "permission": "jobs:read"
+      },
+      "principal": {
+        "userId": "u2",
+        "permissions": []
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "narrowing: authenticated + publish userId and permission: a holder",
+      "declaration": "authenticated",
+      "publish": {
+        "userId": "u2",
+        "permission": "jobs:read"
+      },
+      "principal": {
+        "userId": "u1",
+        "permissions": [
+          "jobs:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "narrowing: authenticated + publish userId and permission: neither",
+      "declaration": "authenticated",
+      "publish": {
+        "userId": "u2",
+        "permission": "jobs:read"
+      },
+      "principal": {
+        "userId": "z",
+        "permissions": []
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "narrowing: declared permission P + publish permission Q: holds both",
+      "declaration": {
+        "permission": "jobs:read"
+      },
+      "publish": {
+        "permission": "orders:read"
+      },
+      "principal": {
+        "userId": "b",
+        "permissions": [
+          "jobs:read",
+          "orders:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "narrowing: declared permission P + publish permission Q: holds P only",
+      "declaration": {
+        "permission": "jobs:read"
+      },
+      "publish": {
+        "permission": "orders:read"
+      },
+      "principal": {
+        "userId": "u1",
+        "permissions": [
+          "jobs:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "narrowing: declared permission P + publish permission Q: holds Q only",
+      "declaration": {
+        "permission": "jobs:read"
+      },
+      "publish": {
+        "permission": "orders:read"
+      },
+      "principal": {
+        "userId": "q",
+        "permissions": [
+          "orders:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "narrowing: declared permission P + publish userId: the user holding P",
+      "declaration": {
+        "permission": "jobs:read"
+      },
+      "publish": {
+        "userId": "u1"
+      },
+      "principal": {
+        "userId": "u1",
+        "permissions": [
+          "jobs:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": true
+    },
+    {
+      "name": "narrowing: declared permission P + publish userId: a holder who is another user",
+      "declaration": {
+        "permission": "jobs:read"
+      },
+      "publish": {
+        "userId": "u1"
+      },
+      "principal": {
+        "userId": "b",
+        "permissions": [
+          "jobs:read",
+          "orders:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "narrowing: declared user without a userId reaches nobody, an administrator included",
+      "declaration": {
+        "user": true
+      },
+      "publish": {
+        "permission": "jobs:read"
+      },
+      "principal": {
+        "userId": "a",
+        "permissions": [
+          "*"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "narrowing: a publish audience on an internal type changes nothing",
+      "declaration": "internal",
+      "publish": {
+        "userId": "u1",
+        "permission": "jobs:read"
+      },
+      "principal": {
+        "userId": "u1",
+        "permissions": [
+          "jobs:read"
+        ]
+      },
+      "signInRequired": true,
+      "delivered": false
+    },
+    {
+      "name": "narrowing: on a server without sign-in everyone still gets it",
+      "declaration": "authenticated",
+      "publish": {
+        "userId": "u2"
+      },
+      "principal": null,
+      "signInRequired": false,
+      "delivered": true
     }
   ],
   "wireData": [
