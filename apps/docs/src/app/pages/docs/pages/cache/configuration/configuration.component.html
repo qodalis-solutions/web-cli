@@ -29,7 +29,7 @@
         <tr><td><code ngNonBindable>POST /clear</code></td><td><code ngNonBindable>cache:manage</code></td><td>Body: exactly one of <code ngNonBindable>&#123; key &#125;</code>, <code ngNonBindable>&#123; tag &#125;</code>, <code ngNonBindable>&#123; namespace &#125;</code>, <code ngNonBindable>&#123; all: true &#125;</code>. Answers <code ngNonBindable>&#123; deleted &#125;</code>; audited as <code ngNonBindable>cache.clear</code></td></tr>
     </tbody>
 </table>
-<p><code ngNonBindable>cache.local</code> is never listed or read: only its counters show, as <code ngNonBindable>&lt;name&gt; (local)</code>.</p>
+<p><code ngNonBindable>cache.local</code> is listed like every store. <code ngNonBindable>GET /cache/stats</code> answers <code ngNonBindable>stores</code>: <code ngNonBindable>main</code>, <code ngNonBindable>memory</code> (two-level mode) and <code ngNonBindable>local</code>. Every cache route and the <code ngNonBindable>cache</code> command take <code ngNonBindable>store</code> (<code ngNonBindable>--store</code>); an unknown one is 400 <code ngNonBindable>unknown_store</code>. Clearing <code ngNonBindable>memory</code> or <code ngNonBindable>local</code> acts on this copy only. A private entry (a principal, an answer kept for one token) never shows its value: it answers <code ngNonBindable>private</code> and its size.</p>
 <h2 id="commands">Commands</h2>
 <div class="code-block">
     <span class="code-label">bash</span>
