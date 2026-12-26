@@ -82,10 +82,12 @@ await result.event_bus.publish("invoice:paid", &#123;"invoiceId": "inv-42", "act
 <p class="note">.NET samples: to be added when that port is done. The Python and Node servers publish and declare the same events and have the same API; only the code that you write against the bus differs.</p>
 <h2 id="next">Where to read next</h2>
 <ul>
+    <li><a routerLink="/docs/events/how-it-works">How events work, as a picture</a>: the path of an event, groups, system subscribers</li>
     <li><a routerLink="/docs/events/declaring">Declaring events</a>: audiences, fields, ownership, custom types</li>
     <li><a routerLink="/docs/events/sockets">Sockets</a>: protocol v2 frame by frame, v1, tickets, origin, limits</li>
     <li><a routerLink="/docs/events/subscribing">Subscribing in code</a>: broadcast, groups, batch groups, retries, dead letters</li>
     <li><a routerLink="/docs/events/transports">Transports</a>: memory, database, RabbitMQ and what each guarantees</li>
+    <li><a routerLink="/docs/events/subscribers">Who subscribes to what</a>, <a routerLink="/docs/events/monitoring">seeing what is happening</a>, <a routerLink="/docs/events/queues">groups are the queues</a>, <a routerLink="/docs/events/copies">running several copies</a></li>
     <li><a routerLink="/docs/events/outbox">The outbox</a>: write an event in the same transaction as the change</li>
     <li><a routerLink="/docs/events/api-and-commands">API and commands</a> and <a routerLink="/docs/events/console">the Events page</a></li>
     <li><a routerLink="/docs/security-and-deployment">Security and deployment</a>: several copies, hosts, tickets</li>
