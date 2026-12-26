@@ -1323,6 +1323,10 @@ The Console's Logs page reads `GET /api/v1/qcli/logs?level=&search=&service=&fro
 - The answer carries `store` (`memory`, `seq`), `persistent`, `services` and `hasMore`; `total` is null when the store cannot count (Seq). 502 with `{ error }` when the store is unreachable.
 - Another store: implement `ILogStore` (`Qodalis.Cli.Abstractions.Logs`) and register it as a singleton.
 
+### Server plugin templates: command and cache-store (all servers)
+
+`qd init <name> --kind server --template command|cache-store [--platform node,python,dotnet]` scaffolds a server plugin. `command` (default) adds a command; `cache-store` provides the server's cache store: an in-memory store behind the real contract (`ICliCacheStore`), so the project builds and its tests pass as generated, with `BACKEND:` marks where the author talks to their backend, an entry that hands the store to the server (`cacheStore` on the result in Node and Python, `services.AddCliCacheStore` in .NET), the settings `connectionString` (secret) and `keyPrefix`, the `qodalis` block of `cache-redis` and a README on how to mount it. What a store must do, `shared` and the health `ping` are in the topic "Server cache". Further templates (a config store, an event transport) will use the same option.
+
 ### Installed plugins (all servers)
 
 `GET /api/v1/qcli/plugins/installed` (admin plugin) lists the server plugins the host installed (users, admin, jobs, storage providers, ...) with their package id, version and description; the Console's Plugins page shows them above the command modules. The built-in plugins list themselves; a plugin of your own registers with `cli.AddInstalledPlugin(assembly)` (.NET), `builder.addInstalledPlugin(...)` (Node) or `builder.add_installed_plugin(...)` (Python).

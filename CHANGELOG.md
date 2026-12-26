@@ -3,6 +3,15 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### `qd init --template cache-store`
+
+- New option `--template command|cache-store` for `qd init --kind server` (default `command`: the project is the same, byte for byte). `cache-store` scaffolds a plugin that provides the server's cache store, which was only possible by copying `cache-redis`. Any other value is a usage error; `--template` with another kind is one too (as `--platform`). In a terminal, `qd init` without a name asks for the template (after the kind) and the answer sets the description and icon defaults. The option is the place for further templates (a config store, an event transport).
+- The Node.js project (and, with `--platform`, the Python one in `python/` and the .NET one in `dotnet/`) has an in-memory store behind the real `ICliCacheStore` contract (get and set with a life, delete by key, by tag and by prefix, keys listing with paging, stats, `shared`, `lists`, a `describe`, `start`/`stop`, a `ping` the server calls once so the health entry `cache` is `ok` only after it answered, the eviction listener), with every place that talks to a backend marked `BACKEND:` and the `shared` flag and the optional lock explained in the code. The entry hands the store to the server and declares the settings `connectionString` (secret, default the environment variable `QCLI_CACHE_<NAME>_CONNECTION_STRING`) and `keyPrefix` (default `qcli:cache:<deployment id>:`); `package.json` carries the `qodalis` block of `cache-redis` (`kind`, `plugin`, `entry`, `order`, `config`, `platforms`) and the same abstractions range as the command template. Tests cover the contract (they must still pass with your backend), the entry and the key prefix; the README says how to mount the plugin (in code, installed, settings, `QCLI_CACHE_BACKEND`, `QCLI_DEPLOYMENT_ID`).
+- A project generated today builds against the servers' develop, not yet against the published packages: the cache contract (`ICliCacheStore` and the helpers) is in no server release up to 1.0.0-beta.57, so `npm run build` of a generated Node project, `pytest` of the Python one and `dotnet build` of the .NET one work once the next server release is published. The opt-in real-build test (`QD_TEST_BUILD=1`) points the three projects at local server checkouts (`QD_SERVER_NODE`, `QD_SERVER_PYTHON`, `QD_SERVER_DOTNET`).
+- Docs: the `qd` quick start, Cache stores ("Write your own store"), the AI guide (topics `qd`, Server plugins and Server cache; existing headings unchanged) and the command reference.
+
 ## v2.15.0
 
 ### Data explorer plugin: the terminal UI of the server's `data` command (`@qodalis/cli-data-explorer`)

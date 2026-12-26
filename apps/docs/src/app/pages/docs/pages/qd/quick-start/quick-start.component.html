@@ -30,7 +30,8 @@ npm run build</code></pre>
     <span class="code-label">shell</span>
     <pre ngNonBindable><code>qd init weather                        # web command (the default)
 qd init kanban --kind console --scope acme
-qd init kanban --kind server --scope acme --platform node,python,dotnet</code></pre>
+qd init kanban --kind server --scope acme --platform node,python,dotnet
+qd init my-cache --kind server --template cache-store --scope acme --platform node,python,dotnet</code></pre>
 </div>
 <table class="docs-table">
     <thead><tr><th>Kind</th><th>Folder</th><th>Package names (with <code ngNonBindable>--scope acme</code> / without)</th><th>What you get</th></tr></thead>
@@ -41,6 +42,8 @@ qd init kanban --kind server --scope acme --platform node,python,dotnet</code></
     </tbody>
 </table>
 <p>The names never collide with the official ones: <code ngNonBindable>@qodalis/*</code>, <code ngNonBindable>qodalis-cli*</code> and <code ngNonBindable>Qodalis.Cli*</code> are never produced (<code ngNonBindable>@qodalis</code> is refused as a scope). <code ngNonBindable>--platform</code> takes <code ngNonBindable>node</code>, <code ngNonBindable>python</code> and <code ngNonBindable>dotnet</code>, repeated or comma-separated; <code ngNonBindable>node</code> is always generated because the store lists a server plugin through its npm package, which names the other platforms in <code ngNonBindable>qodalis.platforms</code>. <code ngNonBindable>--title</code> and <code ngNonBindable>--icon</code> (one emoji) set what the Console menu and the store show; <code ngNonBindable>--package</code> sets the npm name (its scope also names the PyPI and NuGet packages). Each generated project has a README on how to run, test and publish it. Guides: <a routerLink="/docs/server-plugin-commands">Server plugin commands</a> and the <a routerLink="/docs/console">Console</a> page.</p>
+<h3 id="templates">Server plugin templates</h3>
+<p><code ngNonBindable>--template</code> (only with <code ngNonBindable>--kind server</code>; in a terminal <code ngNonBindable>qd init</code> asks for it after the kind) says what the server plugin is for. <code ngNonBindable>command</code> (the default) adds a command with a <code ngNonBindable>list</code> sub-command. <code ngNonBindable>cache-store</code> provides the server's <a routerLink="/docs/cache/stores">cache store</a>: an in-memory store behind the real store contract, with the places where you talk to your backend marked <code ngNonBindable>BACKEND:</code>, an entry that hands the store to the server, the settings <code ngNonBindable>connectionString</code> and <code ngNonBindable>keyPrefix</code>, tests of the contract and a README on how to mount it, for Node.js and, with <code ngNonBindable>--platform</code>, Python and .NET. Any other value is a usage error, and so is <code ngNonBindable>--template</code> with another kind. A cache-store project builds against the servers' next release: the store contract is not in the published packages up to 1.0.0-beta.57. See <a routerLink="/docs/cache/stores" fragment="write-your-own">Write your own store</a>.</p>
 <h2 id="publish">3. Publish</h2>
 <div class="code-block">
     <span class="code-label">shell</span>
