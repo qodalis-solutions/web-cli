@@ -1,0 +1,329 @@
+<h1>Groups are the queues</h1>
+<p>Qodalis has no queue product. An event <strong>consumer group</strong> on a durable transport already is a queue: it keeps what is waiting, hands each item to one handler, retries, keeps what failed, and can be slowed, paused and emptied. Flows, jobs, the sign-in links and your own handlers all use groups, so one set of tools covers all of them.</p>
+<h2 id="choose">What to use for what</h2>
+<figure class="diagram">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="Choosing between a job, a flow and a group handler (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 760 370" role="img" aria-labelledby="ev-choose-t ev-choose-d" style="min-width: 640px">
+            <title id="ev-choose-t">Choosing between a job, a flow and a group handler</title>
+            <desc id="ev-choose-d">Start from what should happen on an event. If you write code in a server plugin and it must run once across all copies with retries, use a group handler; if each copy must do it for itself, use a broadcast subscriber. If you do not write plugin code: several steps, waits or branches mean a flow; a single command or task means a job.</desc>
+            <defs><marker id="ev-choose-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="215" y="0" width="330" height="40" rx="6" class="dg-box dg-key"/>
+            <text x="380" y="24.5" text-anchor="middle"><tspan x="380" dy="0" class="dg-b">Something must happen when an event happens</tspan></text>
+            <rect x="215" y="70" width="330" height="40" rx="6" class="dg-box "/>
+            <text x="380" y="94.5" text-anchor="middle"><tspan x="380" dy="0">Are you writing code in a server plugin?</tspan></text>
+            <path d="M380,40 L380,68" class="dg-line  " marker-end="url(#ev-choose-a)"/>
+            <rect x="20" y="160" width="270" height="44" rx="6" class="dg-box "/>
+            <text x="155" y="186.5" text-anchor="middle"><tspan x="155" dy="0">Several steps, a wait, or a branch?</tspan></text>
+            <rect x="470" y="160" width="270" height="44" rx="6" class="dg-box "/>
+            <text x="605" y="186.5" text-anchor="middle"><tspan x="605" dy="0">Must it run once across all copies?</tspan></text>
+            <path d="M215,90 C150,90 160,120 160,158" class="dg-line  " marker-end="url(#ev-choose-a)"/>
+            <text x="130" y="112" text-anchor="middle" class="dg-label"><tspan x="130" dy="0" class="dg-s">no</tspan></text>
+            <path d="M545,90 C610,90 600,120 600,158" class="dg-line  " marker-end="url(#ev-choose-a)"/>
+            <text x="630" y="112" text-anchor="middle" class="dg-label"><tspan x="630" dy="0" class="dg-s">yes</tspan></text>
+            <rect x="0" y="270" width="150" height="80" rx="6" class="dg-box dg-ok"/>
+            <text x="75" y="298.5" text-anchor="middle"><tspan x="75" dy="0" class="dg-b">Flow</tspan><tspan x="75" dy="16" class="dg-s">steps, waits, retries</tspan><tspan x="75" dy="16" class="dg-s">and debugging per run</tspan></text>
+            <rect x="180" y="270" width="150" height="80" rx="6" class="dg-box dg-ok"/>
+            <text x="255" y="298.5" text-anchor="middle"><tspan x="255" dy="0" class="dg-b">Job</tspan><tspan x="255" dy="16" class="dg-s">one command or task,</tspan><tspan x="255" dy="16" class="dg-s">run history, stop</tspan></text>
+            <path d="M90,204 C90,235 75,240 75,268" class="dg-line  " marker-end="url(#ev-choose-a)"/>
+            <text x="40" y="236" text-anchor="middle" class="dg-label"><tspan x="40" dy="0" class="dg-s">yes</tspan></text>
+            <path d="M230,204 C230,235 255,240 255,268" class="dg-line  " marker-end="url(#ev-choose-a)"/>
+            <text x="268" y="236" text-anchor="middle" class="dg-label"><tspan x="268" dy="0" class="dg-s">no</tspan></text>
+            <rect x="430" y="270" width="160" height="80" rx="6" class="dg-box dg-ok"/>
+            <text x="510" y="298.5" text-anchor="middle"><tspan x="510" dy="0" class="dg-b">Group handler</tspan><tspan x="510" dy="16" class="dg-s">once, at least once,</tspan><tspan x="510" dy="16" class="dg-s">retries, dead letters</tspan></text>
+            <rect x="600" y="270" width="160" height="80" rx="6" class="dg-box dg-ok"/>
+            <text x="680" y="298.5" text-anchor="middle"><tspan x="680" dy="0" class="dg-b">Broadcast subscriber</tspan><tspan x="680" dy="16" class="dg-s">every copy, for its</tspan><tspan x="680" dy="16" class="dg-s">own state</tspan></text>
+            <path d="M560,204 C560,235 510,240 510,268" class="dg-line  " marker-end="url(#ev-choose-a)"/>
+            <text x="520" y="236" text-anchor="middle" class="dg-label"><tspan x="520" dy="0" class="dg-s">yes</tspan></text>
+            <path d="M650,204 C650,235 680,240 680,268" class="dg-line  " marker-end="url(#ev-choose-a)"/>
+            <text x="690" y="236" text-anchor="middle" class="dg-label"><tspan x="690" dy="0" class="dg-s">no</tspan></text>
+        </svg>
+    </div>
+    <figcaption>Every choice starts from the same bus. A job and a flow are configured in the Console; a handler is code in a server plugin.</figcaption>
+</figure>
+<table>
+    <thead>
+        <tr><th>I want to…</th><th>Use</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>run a task on a schedule, or start one command when an event happens, and keep a run history I can stop</td><td>a <strong>job</strong> with an event trigger</td></tr>
+        <tr><td>do several steps, wait for a person or another event, branch, and debug each run</td><td>a <strong>flow</strong> started by an event</td></tr>
+        <tr><td>write code that does one thing once per event, with retries and dead letters</td><td>a <strong>group handler</strong> in a server plugin (<a routerLink="/docs/events/subscribing">subscribing in code</a>)</td></tr>
+        <tr><td>keep each copy's own cache or view current</td><td>a <strong>broadcast subscriber</strong></td></tr>
+        <tr><td>send the work later</td><td>a <a href="#delay">delayed event</a></td></tr>
+        <tr><td>slow a consumer down to protect something it calls</td><td>a <a href="#rate">rate limit</a> on the group</td></tr>
+        <tr><td>stop a consumer for a while</td><td>a <a href="#pause">pause</a></td></tr>
+    </tbody>
+</table>
+<h2 id="life">The life of a delivery</h2>
+<figure class="diagram">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="The life of a delivery in a group (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 760 330" role="img" aria-labelledby="ev-states-t ev-states-d" style="min-width: 640px">
+            <title id="ev-states-t">The life of a delivery in a group</title>
+            <desc id="ev-states-d">A delivery starts pending. A copy takes it and it is in flight. If the handler returns, it is done. If it throws, times out after 60 seconds or the copy dies, the attempt failed: the delivery waits 5 seconds, 30 seconds, 3 minutes, 18 minutes, then 18 minutes again, and goes back to pending. The attempt number maxAttempts (default 5) that fails makes it a dead letter. A dead letter is replayed back to pending with no attempts, or discarded.</desc>
+            <defs><marker id="ev-states-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="0" y="20" width="150" height="56" rx="6" class="dg-box dg-key"/>
+            <text x="75" y="44.5" text-anchor="middle"><tspan x="75" dy="0" class="dg-b">Pending</tspan><tspan x="75" dy="16" class="dg-s">waits for a copy</tspan></text>
+            <rect x="270" y="20" width="150" height="56" rx="6" class="dg-box "/>
+            <text x="345" y="44.5" text-anchor="middle"><tspan x="345" dy="0" class="dg-b">In flight</tspan><tspan x="345" dy="16" class="dg-s">a handler runs</tspan></text>
+            <rect x="610" y="20" width="150" height="56" rx="6" class="dg-box dg-ok"/>
+            <text x="685" y="44.5" text-anchor="middle"><tspan x="685" dy="0" class="dg-b">Done</tspan><tspan x="685" dy="16" class="dg-s">row removed</tspan></text>
+            <path d="M150,48 L268,48" class="dg-line  " marker-end="url(#ev-states-a)"/>
+            <text x="209" y="40" text-anchor="middle" class="dg-label"><tspan x="209" dy="0" class="dg-s">a copy claims</tspan></text>
+            <path d="M420,48 L608,48" class="dg-line  " marker-end="url(#ev-states-a)"/>
+            <text x="514" y="40" text-anchor="middle" class="dg-label"><tspan x="514" dy="0" class="dg-s">handler returns</tspan></text>
+            <rect x="270" y="150" width="150" height="56" rx="6" class="dg-box "/>
+            <text x="345" y="174.5" text-anchor="middle"><tspan x="345" dy="0" class="dg-b">Retry wait</tspan><tspan x="345" dy="16" class="dg-s">attempt failed</tspan></text>
+            <path d="M345,76 L345,148" class="dg-line  " marker-end="url(#ev-states-a)"/>
+            <text x="352" y="118" text-anchor="start" class="dg-label"><tspan x="352" dy="0" class="dg-s">throws, 60 s, or</tspan><tspan x="352" dy="16" class="dg-s">the copy dies</tspan></text>
+            <path d="M270,178 C100,178 75,140 75,78" class="dg-line  " marker-end="url(#ev-states-a)"/>
+            <text x="160" y="198" text-anchor="middle" class="dg-label"><tspan x="160" dy="0" class="dg-s">delay over</tspan></text>
+            <rect x="270" y="260" width="150" height="56" rx="6" class="dg-box dg-warn"/>
+            <text x="345" y="284.5" text-anchor="middle"><tspan x="345" dy="0" class="dg-b">Dead letter</tspan><tspan x="345" dy="16" class="dg-s">kept with the error</tspan></text>
+            <path d="M345,206 L345,258" class="dg-line  dg-bad" marker-end="url(#ev-states-a)"/>
+            <text x="352" y="238" text-anchor="start" class="dg-label"><tspan x="352" dy="0" class="dg-s">attempt maxAttempts failed</tspan></text>
+            <path d="M270,288 C20,288 20,150 20,78" class="dg-line dg-dash " marker-end="url(#ev-states-a)"/>
+            <text x="150" y="304" text-anchor="middle" class="dg-label"><tspan x="150" dy="0" class="dg-s">replay: back to pending, attempts reset</tspan></text>
+            <rect x="610" y="260" width="150" height="56" rx="6" class="dg-box dg-ghost"/>
+            <text x="685" y="284.5" text-anchor="middle"><tspan x="685" dy="0" class="dg-b">Deleted</tspan><tspan x="685" dy="16" class="dg-s">discard</tspan></text>
+            <path d="M420,288 L608,288" class="dg-line dg-dash " marker-end="url(#ev-states-a)"/>
+            <rect x="470" y="150" width="290" height="76" rx="6" class="dg-box dg-ghost"/>
+            <text x="615" y="176.5" text-anchor="middle"><tspan x="615" dy="0" class="dg-b">Delay after the nth failed attempt</tspan><tspan x="615" dy="16" class="dg-s">5 s · 30 s · 3 min · 18 min · 18 min</tspan><tspan x="615" dy="16" class="dg-s">maxAttempts: default 5, 1 to 10</tspan></text>
+        </svg>
+    </div>
+    <figcaption>Delivery states. A pause stops the move from pending to in flight; it does not touch the other arrows.</figcaption>
+</figure>
+<ul>
+    <li>A <strong>handler returns</strong> when its work is done and <strong>throws</strong> when it failed. A handler that runs over 60 seconds, or whose copy dies, also counts as failed.</li>
+    <li>After the nth failed attempt the delivery waits <strong>5 seconds, 30 seconds, 3 minutes, 18 minutes</strong>, then 18 minutes for each later attempt, and goes back to pending.</li>
+    <li>The attempt number <code ngNonBindable>maxAttempts</code> (default 5, 1 to 10) that fails makes it a <strong>dead letter</strong>: the event, the group, the attempts and the last error are kept.</li>
+    <li><strong>Replay</strong> puts a dead letter back with no attempts. <strong>Discard</strong> deletes it.</li>
+    <li>Delivery is <em>at least once</em>. Make a handler safe to run twice: use the event's <code ngNonBindable>id</code> as a key.</li>
+</ul>
+<h2 id="delay">Delayed delivery</h2>
+<figure class="diagram">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="Delayed delivery (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 760 270" role="img" aria-labelledby="ev-delay-t ev-delay-d" style="min-width: 640px">
+            <title id="ev-delay-t">Delayed delivery</title>
+            <desc id="ev-delay-d">A publish with notBefore or delaySeconds is stored in the scheduled store instead of the transport. A sweep every 5 seconds lets one copy claim due rows for 60 seconds, in pages of 20. The row is released as an ordinary event with the same id, the release time as its time, and the request time in requestedAt, then deleted. A scheduled event can be cancelled until then.</desc>
+            <defs><marker id="ev-delay-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="0" y="40" width="160" height="80" rx="6" class="dg-box dg-key"/>
+            <text x="80" y="60.5" text-anchor="middle"><tspan x="80" dy="0" class="dg-b">Request</tspan><tspan x="80" dy="16" class="dg-s">notBefore or</tspan><tspan x="80" dy="16" class="dg-s">delaySeconds</tspan><tspan x="80" dy="16" class="dg-s">up to 7 days ahead</tspan></text>
+            <rect x="230" y="20" width="200" height="120" rx="6" class="dg-box "/>
+            <text x="330" y="52.5" text-anchor="middle"><tspan x="330" dy="0" class="dg-b">Scheduled store</tspan><tspan x="330" dy="16" class="dg-s">id, type, data (16 KB)</tspan><tspan x="330" dy="16" class="dg-s">notBefore, requestedAt</tspan><tspan x="330" dy="16" class="dg-s">memory: 10,000 rows</tspan><tspan x="330" dy="16" class="dg-s">database: 100,000 rows</tspan></text>
+            <path d="M160,80 L228,80" class="dg-line  " marker-end="url(#ev-delay-a)"/>
+            <rect x="500" y="40" width="130" height="80" rx="6" class="dg-box "/>
+            <text x="565" y="60.5" text-anchor="middle"><tspan x="565" dy="0" class="dg-b">Sweep</tspan><tspan x="565" dy="16" class="dg-s">every 5 s</tspan><tspan x="565" dy="16" class="dg-s">one copy claims</tspan><tspan x="565" dy="16" class="dg-s">due rows (60 s)</tspan></text>
+            <path d="M430,80 L498,80" class="dg-line  " marker-end="url(#ev-delay-a)"/>
+            <text x="464" y="70" text-anchor="middle" class="dg-label"><tspan x="464" dy="0" class="dg-s">due</tspan></text>
+            <rect x="660" y="40" width="100" height="80" rx="6" class="dg-box "/>
+            <text x="710" y="76.5" text-anchor="middle"><tspan x="710" dy="0" class="dg-b">Event bus</tspan><tspan x="710" dy="16" class="dg-s">as usual</tspan></text>
+            <path d="M630,80 L658,80" class="dg-line  " marker-end="url(#ev-delay-a)"/>
+            <text x="500" y="172" text-anchor="start" class="dg-muted"><tspan x="500" dy="0" class="dg-s">Released event: same id,</tspan><tspan x="500" dy="16" class="dg-s">timestamp = release time,</tspan><tspan x="500" dy="16" class="dg-s">requestedAt = request time</tspan></text>
+            <rect x="0" y="190" width="430" height="64" rx="6" class="dg-box dg-ghost"/>
+            <text x="215" y="218.5" text-anchor="middle"><tspan x="215" dy="0" class="dg-s">Until then: GET /events/scheduled lists it (events:read),</tspan><tspan x="215" dy="16" class="dg-s">DELETE /events/scheduled/&lt;id&gt; cancels it (events:operate)</tspan></text>
+            <path d="M330,140 L330,188" class="dg-line dg-dash "/>
+        </svg>
+    </div>
+    <figcaption>A delayed event is not on the transport until it is due. When it is released it is an ordinary event with the same id.</figcaption>
+</figure>
+<p>Publish with a time and the event waits in the <strong>scheduled store</strong>. It is not on the transport, so nothing is delivered or broadcast early.</p>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code># in 30 seconds
+events publish invoice:reminder --data '&#123;"invoiceId":"inv-42"&#125;' --delay 30
+
+# over HTTP: delaySeconds, or notBefore (an ISO time with a zone), not both
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '&#123;"type":"invoice:reminder","data":&#123;"invoiceId":"inv-42"&#125;,"notBefore":"2026-12-27T09:00:00+02:00"&#125;' \
+  https://server.example/api/v1/qcli/events/publish</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>await eventBus.publish('invoice:reminder', &#123; invoiceId: 'inv-42' &#125;, undefined, &#123;
+    notBefore: new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString(),
+&#125;);</code></pre>
+</div>
+<p>A flow's <code ngNonBindable>publish_event</code> step takes <code ngNonBindable>delaySeconds</code> (its output gets <code ngNonBindable>notBefore</code>), and so does the outbox. The answer of the HTTP route is 201 <code ngNonBindable>&#123; id, type, notBefore? &#125;</code>.</p>
+<h3>Rules and limits</h3>
+<ul>
+    <li><code ngNonBindable>notBefore</code> must be a real calendar time with a zone, at most <strong>7 days</strong> ahead. A time that is not after now is published at once. Without a zone, or something like <code ngNonBindable>2026-02-30</code>, it is 400 <code ngNonBindable>invalid_event</code>. <code ngNonBindable>delaySeconds</code> may be a fraction; 0 means at once.</li>
+    <li>Data at most <strong>16 KB</strong>. One signed-in person or token holds at most <strong>500</strong> scheduled events (429 <code ngNonBindable>too_many_scheduled</code>); code that schedules is limited only by the store.</li>
+    <li>The release keeps the <strong>same id</strong>. Its <code ngNonBindable>timestamp</code> is the release time and <code ngNonBindable>requestedAt</code> is when it was asked for (<code ngNonBindable>qclirequestedat</code> in CloudEvents). The audience is the type's declaration at release time.</li>
+    <li>A sweep runs every 5 seconds. One copy claims due rows for 60 seconds, in pages of 20, and a row is deleted as soon as the transport has the event. A publish that failed stays and is tried again at the next sweep. A database store judges "due" by the database's clock, so copies whose clocks differ agree.</li>
+</ul>
+<table>
+    <thead>
+        <tr><th>Transport</th><th>Where delayed events wait</th><th>Limit</th><th>Survives a restart</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Memory</td><td>in the process</td><td>10,000 events, 16 MB of data</td><td><strong>no</strong></td></tr>
+        <tr><td>Database</td><td>table <code ngNonBindable>QcliScheduledEvents</code> of the events database</td><td>100,000 events</td><td>yes</td></tr>
+        <tr><td>RabbitMQ</td><td>a database of the databases plugin, setting <code ngNonBindable>scheduleDatabase</code></td><td>100,000 events</td><td>yes; without the setting a delayed publish is 409 <code ngNonBindable>delay_needs_database</code></td></tr>
+    </tbody>
+</table>
+<p class="note"><strong>Warning:</strong> on the memory transport delayed events are lost when the server restarts.</p>
+<p>See what waits: <code ngNonBindable>GET /events/scheduled?type=&amp;page=&amp;size=</code> (<code ngNonBindable>events:read</code>; due first; you see the rows of your audience; <code ngNonBindable>events:admin</code> also sees <code ngNonBindable>requestedBy</code>, internal types and all data) and <code ngNonBindable>events scheduled [--type &lt;pattern&gt;]</code>. Cancel one with <code ngNonBindable>DELETE /events/scheduled/&lt;id&gt;</code> or <code ngNonBindable>events cancel &lt;id&gt;</code> (<code ngNonBindable>events:operate</code>): 204, or 404 <code ngNonBindable>unknown_scheduled</code> if it was already released or you cannot see it. The Console shows a <strong>Scheduled</strong> tile on the Overview, a list under Queues with Cancel, and a "Deliver later" choice in the publish dialog.</p>
+<h2 id="rate">Rate limit and parallel</h2>
+<p>Two settings on a subscription limit how fast a group works. Both are <strong>per copy</strong>.</p>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>eventBus.subscribe('invoice:paid', async (e) =&gt; ledger.record(e.id, e.data), &#123;
+    group: 'billing.ledger',
+    parallel: 4,          // at most 4 deliveries at the same time on this copy (1 to 100, default 10)
+    ratePerSecond: 5,     // starts at most 5 deliveries a second on this copy (0.1 to 1,000)
+&#125;);</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">python</span>
+    <pre ngNonBindable><code>event_bus.subscribe("invoice:paid", record, CliEventSubscribeOptions(
+    group="billing.ledger", parallel=4, rate_per_second=5))</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">csharp</span>
+    <pre ngNonBindable><code>bus.Subscribe("invoice:paid", Record, new CliEventSubscribeOptions
+&#123; Group = "billing.ledger", Parallel = 4, RatePerSecond = 5 &#125;);</code></pre>
+</div>
+<p class="note"><strong>Per copy:</strong> three copies with <code ngNonBindable>ratePerSecond: 5</code> start up to 15 deliveries a second. Divide by the number of copies if you need a total.</p>
+<ul>
+    <li>The rate is a token bucket. A value outside 0.1 to 1,000 throws when you subscribe. A batch group spends one token per event and takes up to <code ngNonBindable>min(maxBatch, tokens)</code>.</li>
+    <li>On the database transport a copy claims only as many deliveries as it can start now, so a low rate never lets a lease run out for work that has not begun. RabbitMQ limits the prefetch to <code ngNonBindable>ceil(rate)</code>.</li>
+    <li>The limit is set in code. The Queues tab shows it as the "limits" column; there is no setting to change it at run time.</li>
+</ul>
+<h2 id="pause">Pause and resume</h2>
+<p>A paused group starts <strong>no new deliveries</strong>. What is running finishes. Deliveries a copy had claimed but not started go back without counting an attempt. Events still arrive and wait.</p>
+<table>
+    <thead>
+        <tr><th>Transport</th><th>Where the pause lives</th><th>Survives a restart</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Memory</td><td>this copy only</td><td><strong>no</strong></td></tr>
+        <tr><td>Database</td><td>a column of the group; every copy sees it within a second by default, always within 5</td><td>yes</td></tr>
+        <tr><td>RabbitMQ</td><td>one entry per paused group in the plugin settings store; announced with the event <code ngNonBindable>events:group-changed</code>; re-read at start and every 60 seconds</td><td>yes, if the store is persistent. The answer says <code ngNonBindable>durable: false</code> when it is not</td></tr>
+    </tbody>
+</table>
+<p class="note"><strong>Warning:</strong> a pause on the memory transport, or on RabbitMQ with an in-memory settings store, is forgotten at a restart. The answer of the pause says so in <code ngNonBindable>durable</code>, and the Console shows "not saved on restart". The settings file of RabbitMQ is per host: for copies on several machines the config store has to be shared (for example with the config-redis plugin).</p>
+<h3>What a pause does to the system groups</h3>
+<p>Each official group declares in one sentence what pausing it does to the rest of the server (<code ngNonBindable>pauseEffect</code>). The Console shows it before you confirm, for example "No flow is started by an event while this is paused".</p>
+<table>
+    <thead>
+        <tr><th>Group</th><th>What it carries</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>flows.triggers</code></td><td>events that start flows</td></tr>
+        <tr><td><code ngNonBindable>flows.waits</code></td><td>events that resume runs waiting for an event</td></tr>
+        <tr><td><code ngNonBindable>jobs.events</code></td><td>events that start jobs</td></tr>
+        <tr><td><code ngNonBindable>identity.links</code></td><td>unlinking sign-in accounts of a deleted user (a purge is refused: <code ngNonBindable>purge: false</code>)</td></tr>
+    </tbody>
+</table>
+<p>The sentence for each group comes from the group's own declaration: read it with <code ngNonBindable>GET /events/groups</code> rather than trusting this list. <code ngNonBindable>jobs.run-requests</code> is in the list of system groups but no group of that name exists yet.</p>
+<h2 id="purge">Purge, replay all, discard all</h2>
+<figure class="diagram">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="What pause, purge, replay all and discard all touch (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 780 330" role="img" aria-labelledby="ev-ops-t ev-ops-d" style="min-width: 640px">
+            <title id="ev-ops-t">What pause, purge, replay all and discard all touch</title>
+            <desc id="ev-ops-d">A grid with one row per action and one column per part of a group. Pause stops pending deliveries from starting and leaves the rest. Purge drops pending deliveries; waiting retries go on memory and RabbitMQ but not on the database transport. Replay all moves dead letters back to pending. Discard all deletes dead letters. No action touches the events themselves or other groups.</desc>
+            <defs><marker id="ev-ops-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <text x="175" y="22" text-anchor="middle"><tspan x="175" dy="0" class="dg-b">Pending</tspan></text>
+            <text x="309" y="22" text-anchor="middle"><tspan x="309" dy="0" class="dg-b">Retry waiting</tspan></text>
+            <text x="443" y="22" text-anchor="middle"><tspan x="443" dy="0" class="dg-b">In flight</tspan></text>
+            <text x="577" y="22" text-anchor="middle"><tspan x="577" dy="0" class="dg-b">Dead letters</tspan></text>
+            <text x="711" y="22" text-anchor="middle"><tspan x="711" dy="0" class="dg-b">Other groups</tspan></text>
+            <text x="0" y="71" text-anchor="start"><tspan x="0" dy="0" class="dg-b">Pause</tspan></text>
+            <rect x="110" y="40" width="126" height="44" rx="6" class="dg-box dg-key"/>
+            <text x="173" y="66.5" text-anchor="middle"><tspan x="173" dy="0" class="dg-s">not started</tspan></text>
+            <rect x="244" y="40" width="126" height="44" rx="6" class="dg-box dg-key"/>
+            <text x="307" y="66.5" text-anchor="middle"><tspan x="307" dy="0" class="dg-s">not started</tspan></text>
+            <rect x="378" y="40" width="126" height="44" rx="6" class="dg-box dg-ghost"/>
+            <text x="441" y="66.5" text-anchor="middle"><tspan x="441" dy="0" class="dg-s">finishes</tspan></text>
+            <rect x="512" y="40" width="126" height="44" rx="6" class="dg-box dg-ghost"/>
+            <text x="575" y="66.5" text-anchor="middle"><tspan x="575" dy="0" class="dg-s">kept</tspan></text>
+            <rect x="646" y="40" width="126" height="44" rx="6" class="dg-box dg-ghost"/>
+            <text x="709" y="66.5" text-anchor="middle"><tspan x="709" dy="0" class="dg-s">keep going</tspan></text>
+            <text x="0" y="125" text-anchor="start"><tspan x="0" dy="0" class="dg-b">Purge</tspan></text>
+            <rect x="110" y="94" width="126" height="44" rx="6" class="dg-box dg-warn"/>
+            <text x="173" y="120.5" text-anchor="middle"><tspan x="173" dy="0" class="dg-s">dropped</tspan></text>
+            <rect x="244" y="94" width="126" height="44" rx="6" class="dg-box dg-warn"/>
+            <text x="307" y="120.5" text-anchor="middle"><tspan x="307" dy="0" class="dg-s">dropped *</tspan></text>
+            <rect x="378" y="94" width="126" height="44" rx="6" class="dg-box dg-ghost"/>
+            <text x="441" y="120.5" text-anchor="middle"><tspan x="441" dy="0" class="dg-s">finishes</tspan></text>
+            <rect x="512" y="94" width="126" height="44" rx="6" class="dg-box dg-ghost"/>
+            <text x="575" y="120.5" text-anchor="middle"><tspan x="575" dy="0" class="dg-s">kept</tspan></text>
+            <rect x="646" y="94" width="126" height="44" rx="6" class="dg-box dg-ghost"/>
+            <text x="709" y="120.5" text-anchor="middle"><tspan x="709" dy="0" class="dg-s">keep going</tspan></text>
+            <text x="0" y="179" text-anchor="start"><tspan x="0" dy="0" class="dg-b">Replay all</tspan></text>
+            <rect x="110" y="148" width="126" height="44" rx="6" class="dg-box dg-key"/>
+            <text x="173" y="174.5" text-anchor="middle"><tspan x="173" dy="0" class="dg-s">gets them</tspan></text>
+            <rect x="244" y="148" width="126" height="44" rx="6" class="dg-box dg-ghost"/>
+            <text x="307" y="174.5" text-anchor="middle"><tspan x="307" dy="0" class="dg-s">kept</tspan></text>
+            <rect x="378" y="148" width="126" height="44" rx="6" class="dg-box dg-ghost"/>
+            <text x="441" y="174.5" text-anchor="middle"><tspan x="441" dy="0" class="dg-s">kept</tspan></text>
+            <rect x="512" y="148" width="126" height="44" rx="6" class="dg-box dg-key"/>
+            <text x="575" y="174.5" text-anchor="middle"><tspan x="575" dy="0" class="dg-s">back to pending</tspan></text>
+            <rect x="646" y="148" width="126" height="44" rx="6" class="dg-box dg-ghost"/>
+            <text x="709" y="174.5" text-anchor="middle"><tspan x="709" dy="0" class="dg-s">keep going</tspan></text>
+            <text x="0" y="233" text-anchor="start"><tspan x="0" dy="0" class="dg-b">Discard all</tspan></text>
+            <rect x="110" y="202" width="126" height="44" rx="6" class="dg-box dg-ghost"/>
+            <text x="173" y="228.5" text-anchor="middle"><tspan x="173" dy="0" class="dg-s">kept</tspan></text>
+            <rect x="244" y="202" width="126" height="44" rx="6" class="dg-box dg-ghost"/>
+            <text x="307" y="228.5" text-anchor="middle"><tspan x="307" dy="0" class="dg-s">kept</tspan></text>
+            <rect x="378" y="202" width="126" height="44" rx="6" class="dg-box dg-ghost"/>
+            <text x="441" y="228.5" text-anchor="middle"><tspan x="441" dy="0" class="dg-s">kept</tspan></text>
+            <rect x="512" y="202" width="126" height="44" rx="6" class="dg-box dg-warn"/>
+            <text x="575" y="228.5" text-anchor="middle"><tspan x="575" dy="0" class="dg-s">deleted</tspan></text>
+            <rect x="646" y="202" width="126" height="44" rx="6" class="dg-box dg-ghost"/>
+            <text x="709" y="228.5" text-anchor="middle"><tspan x="709" dy="0" class="dg-s">keep going</tspan></text>
+            <text x="0" y="288" text-anchor="start" class="dg-muted"><tspan x="0" dy="0" class="dg-s">* dropped on the memory and RabbitMQ transports; the database transport keeps what waits for a retry.</tspan><tspan x="0" dy="16" class="dg-s">A pause on memory is lost on restart; a purge and a discard cannot be undone.</tspan></text>
+        </svg>
+    </div>
+    <figcaption>Highlighted cells are what an action changes. Nothing changes the event itself or the other groups that receive it.</figcaption>
+</figure>
+<ul>
+    <li><strong>Purge</strong> drops the group's pending deliveries. It never touches a delivery in flight, a dead letter, the event, or other groups that still get it. The memory transport also drops deliveries waiting for a retry and held events of a group nobody consumes; RabbitMQ empties the group queue and its four retry queues; the database transport leaves rows under a live lease, which includes deliveries waiting for a retry. A group declared <code ngNonBindable>purge: false</code> refuses it (409 <code ngNonBindable>not_purgeable</code>).</li>
+    <li><strong>Replay all</strong> and <strong>Discard all</strong> work on dead letters, at most <strong>500 per call</strong>. The answer is <code ngNonBindable>&#123; group, count, more, before &#125;</code>. While <code ngNonBindable>more</code> is true, call again and send the <code ngNonBindable>before</code> of the answer back (query or JSON body; <code ngNonBindable>--before</code> in the command): only dead letters that failed before the run began are handled, so a handler that fails at once cannot keep the run going for ever. The Console does this for you, with a Stop button.</li>
+</ul>
+<p class="note"><strong>Warning:</strong> a purge and a discard cannot be undone. Purge drops events the group has not handled yet; no other group and no history is changed, but if the dropped work cannot be recomputed it is gone.</p>
+<h2 id="api">Routes, commands and permissions</h2>
+<p>Under <code ngNonBindable>/api/v1/qcli/events</code>. Reading needs <code ngNonBindable>events:admin</code>; <strong>acting needs <code ngNonBindable>events:operate</code></strong>, which only administrators hold (403 with <code ngNonBindable>events:admin</code> alone). On a server without sign-in it needs <code ngNonBindable>allowAnonymousAdmin</code>.</p>
+<table>
+    <thead>
+        <tr><th>Route</th><th>Permission</th><th>Answer</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>GET /groups?q&amp;page&amp;size</code></td><td><code ngNonBindable>events:admin</code></td><td>per group: <code ngNonBindable>group, pattern, source, title?, system?, purge, pauseEffect?, state, durable, parallel, ratePerSecond?, maxAttempts, pending, inFlight, dead, consumers</code></td></tr>
+        <tr><td><code ngNonBindable>POST /groups/&lt;g&gt;/pause</code>, <code ngNonBindable>/resume</code></td><td><code ngNonBindable>events:operate</code></td><td><code ngNonBindable>&#123; group, state, previous, durable, pauseEffect? &#125;</code></td></tr>
+        <tr><td><code ngNonBindable>POST /groups/&lt;g&gt;/purge</code></td><td><code ngNonBindable>events:operate</code></td><td><code ngNonBindable>&#123; group, purged &#125;</code></td></tr>
+        <tr><td><code ngNonBindable>POST /groups/&lt;g&gt;/dead-letters/replay-all</code>, <code ngNonBindable>/discard-all</code></td><td><code ngNonBindable>events:operate</code></td><td><code ngNonBindable>&#123; group, count, more, before &#125;</code></td></tr>
+        <tr><td><code ngNonBindable>GET /scheduled</code></td><td><code ngNonBindable>events:read</code></td><td>see above</td></tr>
+        <tr><td><code ngNonBindable>DELETE /scheduled/&lt;id&gt;</code></td><td><code ngNonBindable>events:operate</code></td><td>204</td></tr>
+        <tr><td><code ngNonBindable>POST /publish</code> with <code ngNonBindable>notBefore</code> or <code ngNonBindable>delaySeconds</code></td><td><code ngNonBindable>events:publish</code></td><td>201 <code ngNonBindable>&#123; id, type, notBefore? &#125;</code></td></tr>
+    </tbody>
+</table>
+<p>Commands: <code ngNonBindable>events groups</code>, <code ngNonBindable>events group pause|resume|purge|replay-all|discard-all &lt;group&gt; [--confirm &lt;group&gt;]</code>, <code ngNonBindable>events scheduled</code>, <code ngNonBindable>events cancel &lt;id&gt;</code>, <code ngNonBindable>events publish &lt;type&gt; --delay &lt;seconds&gt;</code>.</p>
+<p><code ngNonBindable>consumers</code> is the number of copies whose heartbeat lists the group (on a server that sends heartbeats, see <a routerLink="/docs/events/copies">copies</a>) and, without them, 1 if this copy consumes it, else 0. A copy's own broadcast group (<code ngNonBindable>instance.*</code>) is never listed, and every action on it is 404 <code ngNonBindable>unknown_group</code>.</p>
+<h3>System groups need a confirmation</h3>
+<p>A system group needs <code ngNonBindable>confirm=&lt;group name&gt;</code> (query or JSON body) on pause, resume, purge, replay all and discard all. It is an acknowledgement, not an access control. In the Console you type the group's name.</p>
+<h3>Every error code</h3>
+<table>
+    <thead>
+        <tr><th>Status</th><th><code ngNonBindable>code</code></th><th>When</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>403</td><td>(forbidden)</td><td><code ngNonBindable>events:admin</code> without <code ngNonBindable>events:operate</code>; <code ngNonBindable>reserved_event_type</code> and others for publishing</td></tr>
+        <tr><td>404</td><td><code ngNonBindable>unknown_group</code></td><td>no such group, or an <code ngNonBindable>instance.*</code> group</td></tr>
+        <tr><td>404</td><td><code ngNonBindable>unknown_scheduled</code></td><td>already released, or not visible to you</td></tr>
+        <tr><td>409</td><td><code ngNonBindable>not_purgeable</code></td><td>the group is declared <code ngNonBindable>purge: false</code></td></tr>
+        <tr><td>409</td><td><code ngNonBindable>confirm_required</code></td><td>a system group without <code ngNonBindable>confirm</code></td></tr>
+        <tr><td>409</td><td><code ngNonBindable>not_supported_by_transport</code></td><td>the transport cannot do it</td></tr>
+        <tr><td>409</td><td><code ngNonBindable>delay_needs_database</code></td><td>RabbitMQ without <code ngNonBindable>scheduleDatabase</code></td></tr>
+        <tr><td>400</td><td><code ngNonBindable>invalid_event</code></td><td>a bad <code ngNonBindable>notBefore</code> or <code ngNonBindable>delaySeconds</code> (or both), data over 16 KB, a bad type</td></tr>
+        <tr><td>429</td><td><code ngNonBindable>too_many_scheduled</code></td><td>500 scheduled events already held by this person or token</td></tr>
+        <tr><td>500</td><td><code ngNonBindable>action_failed</code></td><td>the action threw; it is audited</td></tr>
+    </tbody>
+</table>
+<p>Every attempt is audited: <code ngNonBindable>events.group.pause|resume|purge|replay-all|discard-all</code> with the group and the old and new state or the count, and <code ngNonBindable>refused &lt;code&gt;</code> or <code ngNonBindable>failed &lt;message&gt;</code> for a refusal or failure. Cancelling a scheduled event is <code ngNonBindable>events.scheduled.cancel</code>; publishing is <code ngNonBindable>events.publish</code>, with <code ngNonBindable>notBefore=</code> when delayed.</p>
+<h2 id="console">The Queues tab</h2>
+<ul>
+    <li><strong>Events, Queues</strong> (the old Delivery tab; its old address still works). One row per group: name (a link), title or pattern, a <strong>System</strong> badge, <strong>Running</strong> or <strong>Paused</strong>, pending, in flight, dead (with a warning badge), rate, limits and consumers. Search and paging are in the address.</li>
+    <li><strong>A group's page</strong> is the subscriber page plus <strong>Actions</strong>: Pause or Resume, Purge, Replay all, Discard all. A paused group shows a banner with its <code ngNonBindable>pauseEffect</code>. A button is disabled with its reason when it cannot work (no dead letters, <code ngNonBindable>purge: false</code>, nothing pending). Without <code ngNonBindable>events:operate</code> there are no buttons and a sentence says who can.</li>
+    <li>On an older server without <code ngNonBindable>/groups</code> the tab falls back to the old content.</li>
+</ul>
