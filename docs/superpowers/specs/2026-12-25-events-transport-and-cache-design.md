@@ -1638,3 +1638,22 @@ key → entry key) and what is and is not stored; `cache.invalidate` validation 
 - Not done, known: copies that share one `QCLI_INSTANCE_ID` ignore each other's announcements (a deployment
   error; nothing detects it). During an upgrade, a copy on an older build of this branch does not understand the
   new `cache:invalidated` form (the feature was never released, so no released copy is affected).
+
+## 37. The health list is never empty (2026-12-26)
+
+The System page's Health tab was empty on a healthy Node or Python server: `events` and `cache` entered the list
+only after their first failure. A list that is empty says nothing; the owner cannot tell "all is well" from "not
+checked".
+
+- What the server depends on is registered when it starts, with a name, a description that says what it is, and
+  the state it has: `events` ("Events", description: the transport in use, e.g. "memory", "database
+  (PostgreSQL)", "RabbitMQ"), `cache` ("Cache", the store in use), `config` ("Settings store", when settings are
+  stored) and `config:reload` only while a section is behind (36). A plugin that depends on something outside
+  the process registers it the same way when it starts (databases, messaging providers, the jobs and flows
+  stores, Docker): registered at start, `ok` after its first successful use or check, `unknown` until then.
+- `events` and `cache` are `ok` as soon as they started (the start is the first check); they never stay
+  `unknown`. An entry is `unknown` only for something that has not been used or checked yet.
+- The three servers register the same ids with the same names for what they share.
+- The Overview's "Needs attention" and the attention list are unchanged: they list failing entries only.
+- Console: the Health tab shows a one-line summary above the list ("All N services are healthy" / "M of N
+  failing"); the empty state remains for an older server that reports nothing.
