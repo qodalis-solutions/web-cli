@@ -1831,3 +1831,70 @@ binds flow sources and job sources on the three servers.
 - A failure that does stop the flows plugin from starting is logged as an error whatever logger the host set.
 - Each server has a test that starts its demo from the demo's own entry, requires that no source reports an error,
   and runs one flow to completion.
+
+## 25. Flows overview (2026-12-26)
+
+One place that answers "are the flows healthy, what runs now, what fails, what is slow", as the Events page has
+since its Overview tab.
+
+### 25.1 `GET /flows/stats`
+
+Permission `flows:read` (who has it sees every run already). Query `range`: `1h`, `24h` (default) or `7d`; anything
+else is 400 `invalid_field` (`range`). The answer is computed from the stored runs when asked: it is the same on
+every copy and after a restart, and no sampler runs.
+
+```
+{
+  "range": "24h",
+  "from": "2026-12-25T10:00:00.000Z",     // to - range
+  "to":   "2026-12-26T10:00:00.000Z",     // now, rounded up to the next bucket boundary (UTC)
+  "bucketSeconds": 3600,                  // 60 for 1h (60 buckets), 3600 for 24h (24) and for 7d (168)
+  "flows": { "total": 12, "enabled": 9 },
+  "now":   { "running": 2, "waiting": 5, "queued": 0, "waitingSince": "2026-12-26T08:12:00.000Z" },
+  "runs":  { "total": 340, "completed": 301, "failed": 21, "timedOut": 3, "cancelled": 8, "active": 7 },
+  "durationMs": { "avg": 840, "p95": 4100, "max": 61000, "sample": 333 },
+  "buckets": [ { "at": "2026-12-25T10:00:00.000Z", "started": 14, "completed": 12, "failed": 1 }, ... ],
+  "topFlows": [ { "flowId": "…", "flowName": "…", "runs": 120, "failed": 4, "avgMs": 610, "lastRunAt": "…" } ],
+  "failing":  [ { "flowId": "…", "flowName": "…", "failed": 9, "lastFailedAt": "…", "lastError": "step_failed" } ]
+}
+```
+
+- `now` is not limited by the range: runs in each active status at this moment, and `waitingSince` the oldest
+  time a waiting run has waited since (`null` when none waits).
+- `runs` counts the runs **created** in `[from, to)` by the status they have now; `active` is queued + running +
+  waiting among them; `total` is the sum of the five.
+- `buckets` is dense (a bucket with nothing has zeros), oldest first. A run is counted in the bucket of its
+  `createdAt`: `started` every run, `completed` those now completed, `failed` those now failed or timed out.
+- `durationMs` is over the finished runs created in the range that have `startedAt` and `completedAt`, the most
+  recently completed 5,000 of them at most (`sample` says how many): `completedAt - startedAt`, `avg` rounded to a
+  whole number, `p95` by nearest rank, all three `null` when the sample is empty.
+- `topFlows`: at most 10, most runs first, then name, then id; `failed` counts failed and timed out; `avgMs` from
+  that flow's rows of the same sample (`null` when it has none); `lastRunAt` its latest `createdAt` in the range.
+- `failing`: at most 10 flows with a failed or timed-out run in the range, most failures first, then the most
+  recent failure, then id; `lastError` is the error code of the most recent one (`null` when it has none).
+- Debug runs are counted like any other run. A run of a flow that was deleted keeps the name stored on the run.
+- Command `flows stats [--range 1h|24h|7d]`: the same answer as text (flows, now, runs, duration, then the top
+  and failing flows as tables), `--json` for the answer itself.
+
+Cost: the counts are grouped in the store (by flow and status, and by bucket and status); only the duration
+sample reads rows. The route has no cache; the Console asks it at most every 10 seconds.
+
+Shared vectors `2026-12-26-flows-stats-vectors.json`: `{ now, flows: [...], runs: [...], cases: [{ range,
+expected }] }`. Each server seeds its memory store and its SQLite store with them, sets the clock to `now` and
+compares the whole answer.
+
+### 25.2 Console: `/x/flows/overview`
+
+A button "Overview" on the Flows list (first of the row of buttons) and a "Flows" link back. For `flows:read`.
+
+- A range switch `1h | 24h | 7d` kept in the URL (`range`).
+- Tiles: enabled flows (of total; opens the list filtered), running now, waiting now (with "oldest since …";
+  opens the runs filtered by status), runs in the range, failed in the range with the share of finished runs
+  (opens the runs filtered by status and time), duration average and p95, open tasks (only with `flows:tasks`).
+- A chart of the buckets: started, completed and failed over time, with the chart parts the Events overview uses.
+- Two tables: "Most active flows" (name, runs, failed, average duration, last run; a row opens the flow) and
+  "Failing flows" (name, failures, last failure, last error; a row opens that flow's failed runs in the range).
+- "Waiting longest": the five longest-waiting runs (the existing runs list, `sort=waiting`), a row opens the run.
+- It reloads on `flow:*` events (at most once per 10 s) and otherwise every 30 s, never overlapping, backing off
+  after errors and pausing in a hidden tab, as the Events page does. Empty states say what would fill them.
+- Every text in the 11 languages.
