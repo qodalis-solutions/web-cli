@@ -197,6 +197,11 @@
   "sidebar.flows-api": "APIリファレンス",
   "sidebar.flows-performance": "性能と制限",
   "sidebar.flows-examples": "例",
+  "sidebar.flows-stats": "フローの状況",
+  "sidebar.flows-caching": "フローとキャッシュ",
+  "sidebar.cache-one-mechanism": "ひとつの仕組み、複数のコピー",
+  "sidebar.system": "システム",
+  "sidebar.system-health": "ヘルス",
 
   "docs.getting-started.title": "はじめに",
   "docs.what-is-qodalis.title": "Qodalis とは",

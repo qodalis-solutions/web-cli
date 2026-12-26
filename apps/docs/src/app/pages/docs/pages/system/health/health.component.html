@@ -1,0 +1,110 @@
+<h1>Health: what the server depends on</h1>
+<p>A server rarely works alone: it needs an events transport, a cache, a settings store, databases, an engine such as Docker, a provider that sends mail. The Console's <strong>System</strong> page, tab <strong>Health</strong>, lists those dependencies and says for each whether it works. It is the place to look first when something "does not work", and it is the same list on the Node.js, Python and .NET servers.</p>
+<p>The System page has three tabs: <strong>Server</strong> (what the server is: name, version, operating system, uptime, memory and CPU, the event transport and the cache store, and the <a routerLink="/docs/events/copies" fragment="list">copies that run</a>), <strong>Health</strong> (this page) and <strong>Cache</strong> (<a routerLink="/docs/cache/one-mechanism" fragment="cache-tab">what the server keeps for later</a>).</p>
+<h2 id="never-empty">The list is never empty</h2>
+<p>What the server depends on is registered <strong>when it starts</strong>, each entry with an id, a name and a description that says what it is, so a healthy server shows its dependencies and says "All 7 services are healthy". An empty list would say nothing: you could not tell "all is well" from "nothing was checked". An entry has one of three states:</p>
+<table>
+    <thead>
+        <tr><th>State</th><th>The Console says</th><th>It means</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>ok</code></td><td><strong>Working</strong></td><td>The last use or check <strong>answered</strong>. An entry is never <code ngNonBindable>ok</code> before the thing it describes was really started or contacted</td></tr>
+        <tr><td><code ngNonBindable>failing</code></td><td><strong>Failing</strong></td><td>The last report was a failure. The entry shows the error (at most 500 characters), "Last failure ..." and "N of M failed in 24 h"</td></tr>
+        <tr><td><code ngNonBindable>unknown</code></td><td><strong>No report yet</strong></td><td>It is registered but has not been used or checked yet. It stays so until its first use; nothing polls the network on its own for this</td></tr>
+    </tbody>
+</table>
+<p>Each entry also shows <strong>Since</strong> (when it entered its current state), "Last OK ..." and, with several copies, the failing entries of the other copies marked "in &lt;copy&gt;". Above the list a summary reads "All N services are healthy", "M of N failing" or, when some are unchecked, "X of N healthy, Y not checked yet". The count includes the failing entries of the other copies when they are listed. A server too old to report health says "This server does not report health entries."</p>
+<h2 id="listed">What is listed from the start</h2>
+<p>The server registers these itself. The ids, names and rules are the same on all three servers.</p>
+<table>
+    <thead>
+        <tr><th>Id</th><th>Name</th><th>Description</th><th><code ngNonBindable>ok</code> when</th><th><code ngNonBindable>failing</code> when</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>events</code></td><td>Events</td><td>the transport: <code ngNonBindable>memory</code>, <code ngNonBindable>database (PostgreSQL)</code>, <code ngNonBindable>RabbitMQ</code></td><td>the transport started (the database and RabbitMQ transports connect at start)</td><td>it cannot start, or a publish or a read fails; <code ngNonBindable>ok</code> again once it recovered</td></tr>
+        <tr><td><code ngNonBindable>cache</code></td><td>Cache</td><td>the store: <code ngNonBindable>memory</code>, <code ngNonBindable>Redis</code>, <code ngNonBindable>hybrid (memory and Redis)</code></td><td>the store started; for Redis and the hybrid store only after a <strong>ping at start</strong> was answered</td><td>the ping failed, or a store call fails</td></tr>
+        <tr><td><code ngNonBindable>config</code></td><td>Settings store</td><td>the store in use, for example <code ngNonBindable>JSON file (qcli-config.json)</code> or Redis</td><td>the store was read</td><td>it could not be read. Listed only when settings are stored, not while they stay in memory</td></tr>
+        <tr><td><code ngNonBindable>config:reload</code></td><td>Settings reload</td><td></td><td></td><td>a section of the settings could not be reloaded from the store; listed only while a section is behind. See <a routerLink="/docs/cache/one-mechanism" fragment="settings">one caching mechanism</a></td></tr>
+        <tr><td><code ngNonBindable>copies:&lt;key&gt;</code></td><td></td><td></td><td></td><td>one of the <a routerLink="/docs/events/copies" fragment="problems">problems of several copies</a> holds; listed only then</td></tr>
+    </tbody>
+</table>
+<p>The admin plugin lists the places it checks for updates: <code ngNonBindable>plugin-store</code> (the Plugin store) and the registry of the server's own package: <code ngNonBindable>npm-registry</code> on the Node.js server, <code ngNonBindable>pypi-registry</code> on the Python server, <code ngNonBindable>nuget-registry</code> on the .NET server. They are <code ngNonBindable>ok</code> after an update check read them and <code ngNonBindable>failing</code> after one could not.</p>
+<h3 id="plugins">Plugins that depend on something outside</h3>
+<table>
+    <thead>
+        <tr><th>Plugin</th><th>Id</th><th>Name</th><th><code ngNonBindable>ok</code> after</th><th><code ngNonBindable>failing</code> after</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>databases</td><td><code ngNonBindable>databases:&lt;name&gt;</code></td><td>Database: &lt;name&gt;</td><td>a session was opened on it (by anyone: the jobs, flows, reports, content, messaging and users stores, the events transport)</td><td>opening a session failed (the connection; a query that fails inside a session does not count)</td></tr>
+        <tr><td>messaging</td><td><code ngNonBindable>messaging:&lt;provider id&gt;</code></td><td>Messaging: &lt;provider id&gt;</td><td>the provider accepted a send</td><td>a send failed with a temporary error (a permanent one is about the message, not the provider). Not listed for the <code ngNonBindable>console</code> and <code ngNonBindable>capture</code> providers</td></tr>
+        <tr><td>docker</td><td><code ngNonBindable>docker:&lt;host&gt;</code></td><td>Docker: &lt;host&gt;</td><td>the engine answered (any status)</td><td>the engine could not be reached: a failed connection. A timeout or an abort on a connection that worked does not count. A host removed from the settings leaves the list</td></tr>
+        <tr><td>weather</td><td><code ngNonBindable>weather</code></td><td>Weather</td><td>a call to Open-Meteo was answered</td><td>a call failed or answered 5xx</td></tr>
+        <tr><td>identity</td><td><code ngNonBindable>identity:&lt;provider id&gt;</code></td><td>Sign-in: &lt;title&gt;</td><td>a profile was read</td><td>the provider failed (not a person's refusal)</td></tr>
+    </tbody>
+</table>
+<p>The jobs, flows, reports, content and users stores and the database events transport reach their database through a <code ngNonBindable>databases:&lt;name&gt;</code> entry; the Redis cache and settings stores and the RabbitMQ transport are <code ngNonBindable>cache</code>, <code ngNonBindable>config</code> and <code ngNonBindable>events</code>. So a server with a demo SQLite database and the memory transport lists "Database: demo", "Cache", "Events", "Settings store", "Plugin store", the registry and, once used, "Weather".</p>
+<h3 id="not-listed">What is not listed</h3>
+<p>Things with no cheap place to see a first use, used per request with the caller's own credentials, are not listed: the PDF renderer's browser, the S3 file system, the AWS commands, the data explorer's sources, the public API and URL fetching. If they fail, the request that used them says so.</p>
+<h2 id="register">How a plugin registers its dependency</h2>
+<p>A plugin that depends on something outside its process registers it <strong>when it starts</strong>, reports <code ngNonBindable>ok</code> after the first real success (or an existing cheap check), reports a failure when a use fails, and <strong>unregisters when it stops</strong>. The entry is <code ngNonBindable>unknown</code> until the first report.</p>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>// Node.js: the mounted plugin object receives the services (setServices)
+import &#123; registerPluginHealth, type CliPluginHealthHandle &#125; from '@qodalis/cli-server-abstractions';
+
+let health: CliPluginHealthHandle | undefined;
+const plugin = &#123;
+    // ...router, services...
+    setServices: (services) =&gt; &#123;
+        health?.unregister();
+        health = registerPluginHealth(services, 'billing', 'Billing', 'invoices.example.com');   // id, name, what it is
+    &#125;,
+    dispose: () =&gt; health?.unregister(),
+&#125;;
+// where the plugin calls the outside service
+try &#123; await callBilling(); health?.ok(); &#125; catch (error) &#123; health?.failing(error); throw error; &#125;</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">python</span>
+    <pre ngNonBindable><code># Python: on_mount(server) of the mounted plugin object
+from qodalis_cli_server_abstractions import register_plugin_health
+
+def on_mount(self, server):
+    services = getattr(getattr(server, "builder", None), "plugin_services", None)
+    self._health = register_plugin_health(services, "billing", "Billing", "invoices.example.com")
+
+# where the plugin calls the outside service
+try:
+    await call_billing()
+    self._health.ok()
+except Exception as error:
+    self._health.failing(error)
+    raise
+
+def dispose(self):
+    self._health.unregister()</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">csharp</span>
+    <pre ngNonBindable><code>// .NET: resolve ICliServiceHealth (also the plugin service "health") when the plugin starts
+using Qodalis.Cli.Abstractions.Health;
+
+var handle = CliPluginHealth.Register(sp.GetService&lt;ICliServiceHealth&gt;(), "billing", "Billing", "invoices.example.com");
+try &#123; await CallBillingAsync(); handle.Ok(); &#125;
+catch (Exception error) &#123; handle.Failing(error); throw; &#125;
+// when the plugin stops
+handle.Unregister();</code></pre>
+</div>
+<ul>
+    <li><strong>Ids</strong> are short and stable: <code ngNonBindable>&lt;plugin&gt;</code> or <code ngNonBindable>&lt;plugin&gt;:&lt;what&gt;</code>. The description says what the entry is (an address, a type of provider), <strong>never a connection string or a secret</strong>.</li>
+    <li>Without a registry (a plugin mounted alone in a test) the handle does nothing.</li>
+    <li><strong>An entry does not outlive what it describes.</strong> After <code ngNonBindable>unregister</code>, reports for that id (a request still in flight) are ignored until it is registered again. A report for an id that was never registered creates it, named after its id.</li>
+    <li>Do not add a periodic network check of your own for this. The entry reflects real use; <code ngNonBindable>unknown</code> is honest for something not used yet.</li>
+</ul>
+<h2 id="api">The route</h2>
+<p><code ngNonBindable>GET /api/v1/qcli/status/services</code> (<code ngNonBindable>admin:access</code>) answers <code ngNonBindable>&#123; items &#125;</code>: failing entries first, then by name. Each item has <code ngNonBindable>id</code>, <code ngNonBindable>name</code>, <code ngNonBindable>description</code>, <code ngNonBindable>state</code> (<code ngNonBindable>ok</code>, <code ngNonBindable>failing</code> or <code ngNonBindable>unknown</code>), <code ngNonBindable>lastOkAt</code>, <code ngNonBindable>lastFailureAt</code>, <code ngNonBindable>lastError</code>, <code ngNonBindable>failuresInRow</code>, <code ngNonBindable>since</code>, <code ngNonBindable>checks24h</code> and <code ngNonBindable>failures24h</code> (hourly buckets of the last 24 hours). The registry lives in the memory of each process: after a restart the history starts again.</p>
+<h2 id="attention">Needs attention, and the public probes</h2>
+<ul>
+    <li><strong>Needs attention.</strong> The Overview's list and the server's attention list show <strong>failing entries only</strong>. A healthy server shows nothing there, and an <code ngNonBindable>unknown</code> entry is not a problem. The Health tab is the complete list; Needs attention is the part that wants action.</li>
+    <li><strong>The probes.</strong> <code ngNonBindable>GET /api/v1/qcli/status/live</code> and <code ngNonBindable>/status/ready</code> are for a load balancer or an orchestrator: they are <strong>public</strong> (no credentials) and reveal nothing. <em>Live</em> says the process serves. <em>Ready</em> says the server has finished starting (the stores, the events transport, the cache and every plugin's start hook): 200, or 503 before that or while a plugin's start failed. They do not list dependencies, and the health list is not public: it needs <code ngNonBindable>admin:access</code>. A failing entry is for people to read and for Needs attention; it does not by itself take a copy out of rotation. See <a routerLink="/docs/events/copies" fragment="probes">running several copies</a> for the probes in detail.</li>
+</ul>

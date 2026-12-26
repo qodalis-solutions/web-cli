@@ -197,6 +197,11 @@
   "sidebar.flows-api": "Referință API",
   "sidebar.flows-performance": "Performanță și limite",
   "sidebar.flows-examples": "Exemple",
+  "sidebar.flows-stats": "Cum stau flow-urile",
+  "sidebar.flows-caching": "Flow-urile și cache-ul",
+  "sidebar.cache-one-mechanism": "Un singur mecanism, mai multe copii",
+  "sidebar.system": "Sistem",
+  "sidebar.system-health": "Sănătate",
 
   "docs.getting-started.title": "Primii Pași",
   "docs.what-is-qodalis.title": "Ce este Qodalis",

@@ -197,6 +197,11 @@
   "sidebar.flows-api": "API 레퍼런스",
   "sidebar.flows-performance": "성능과 제한",
   "sidebar.flows-examples": "예제",
+  "sidebar.flows-stats": "플로 현황",
+  "sidebar.flows-caching": "플로와 캐시",
+  "sidebar.cache-one-mechanism": "하나의 메커니즘, 여러 복사본",
+  "sidebar.system": "시스템",
+  "sidebar.system-health": "상태",
 
   "docs.getting-started.title": "시작하기",
   "docs.what-is-qodalis.title": "Qodalis란",

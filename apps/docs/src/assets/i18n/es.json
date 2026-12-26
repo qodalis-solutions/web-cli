@@ -197,6 +197,11 @@
   "sidebar.flows-api": "Referencia de la API",
   "sidebar.flows-performance": "Rendimiento y límites",
   "sidebar.flows-examples": "Ejemplos",
+  "sidebar.flows-stats": "Cómo van los flows",
+  "sidebar.flows-caching": "Los flows y la caché",
+  "sidebar.cache-one-mechanism": "Un mecanismo, muchas copias",
+  "sidebar.system": "Sistema",
+  "sidebar.system-health": "Estado de salud",
 
   "docs.getting-started.title": "Primeros Pasos",
   "docs.what-is-qodalis.title": "Qué es Qodalis",

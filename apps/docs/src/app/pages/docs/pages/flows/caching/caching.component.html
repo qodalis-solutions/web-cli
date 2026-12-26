@@ -1,0 +1,111 @@
+<h1>Flows and the cache</h1>
+<p>A flow that runs often can end up asking the same question again and again: the same API for the same code, the same command for the same input. A step can <strong>cache its result</strong>, so the next run with the same key skips the call. The result is kept in the server's <a routerLink="/docs/cache/one-mechanism">cache</a>, so with several copies on a shared store every copy sees it, and a second step, <strong>Invalidate the cache</strong>, deletes entries on purpose.</p>
+<p class="note">The same on the Node.js, Python and .NET servers. Nothing is cached when the server has no cache service (the plugin used on its own).</p>
+<h2 id="picture">The picture</h2>
+<figure class="diagram">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="A step with a cache option: a hit skips the call, a miss runs it and stores the result (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 780 392" role="img" aria-labelledby="fc-hit-t fc-hit-d" style="min-width: 640px">
+            <title id="fc-hit-t">A step with a cache option: a hit skips the call, a miss runs it and stores the result</title>
+            <desc id="fc-hit-d">A run reaches an HTTP GET or command step that has a cache option. The server builds the entry key from the flow id, the flow version, the step id and a keyed hash of the rendered key and the request. It looks the entry up in the private namespace flows.steps. On a hit the call is skipped and the step's output is the stored output plus cached true, and the run shows From cache. On a miss the step runs; when it succeeds, its output is stored with the lifetime and the tag flow plus the flow id, unless it is absent, null, over 256 kilobytes or from a debug run. A stored result is dropped when its lifetime ends, when a new version is published or the flow is disabled or deleted, or by an Invalidate the cache step.</desc>
+            <defs><marker id="fc-hit-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="0" y="0" width="360" height="64" rx="6" class="dg-box dg-key"/>
+            <text x="180" y="26" text-anchor="middle"><tspan x="180" dy="0" class="dg-b">A run reaches the step</tspan><tspan x="180" dy="17" class="dg-s">an http GET or a command, with a cache option</tspan></text>
+            <path d="M360,32 L418,32" class="dg-line dg-accent" marker-end="url(#fc-hit-a)"/>
+            <rect x="420" y="0" width="360" height="64" rx="6" class="dg-box "/>
+            <text x="600" y="26" text-anchor="middle"><tspan x="600" dy="0" class="dg-b">The entry key</tspan><tspan x="600" dy="17" class="dg-s">flow id : version : step id : keyed hash of (key + request)</tspan></text>
+            <path d="M600,64 L600,84 L390,84 L390,98" class="dg-line dg-accent" marker-end="url(#fc-hit-a)"/>
+            <rect x="210" y="100" width="360" height="48" rx="6" class="dg-box dg-key"/>
+            <text x="390" y="121" text-anchor="middle"><tspan x="390" dy="0" class="dg-b">Is it in flows.steps, and not expired?</tspan><tspan x="390" dy="17" class="dg-s">a private namespace of the cache</tspan></text>
+            <path d="M300,148 L300,170 L185,170 L185,188" class="dg-line dg-accent" marker-end="url(#fc-hit-a)"/>
+            <text x="190" y="164" text-anchor="start" class="dg-tag"><tspan x="190" dy="0">hit</tspan></text>
+            <path d="M480,148 L480,170 L595,170 L595,188" class="dg-line dg-accent" marker-end="url(#fc-hit-a)"/>
+            <text x="560" y="164" text-anchor="start" class="dg-tag"><tspan x="560" dy="0">miss</tspan></text>
+            <rect x="0" y="190" width="370" height="104" rx="6" class="dg-box dg-ok"/>
+            <text x="185" y="214" text-anchor="middle"><tspan x="185" dy="0" class="dg-b">Cache hit</tspan><tspan x="185" dy="19" class="dg-s">The call is skipped.</tspan><tspan x="185" dy="16" class="dg-s">The output is the stored one plus cached: true.</tspan><tspan x="185" dy="16" class="dg-s">The run shows "From cache" on the step.</tspan></text>
+            <rect x="410" y="190" width="370" height="104" rx="6" class="dg-box "/>
+            <text x="595" y="214" text-anchor="middle"><tspan x="595" dy="0" class="dg-b">Cache miss</tspan><tspan x="595" dy="19" class="dg-s">The step runs and calls the API or command.</tspan><tspan x="595" dy="16" class="dg-s">A success is stored with the lifetime and tag flow:&lt;id&gt;.</tspan><tspan x="595" dy="16" class="dg-s">Not stored: a failure, null, over 256 KB, a debug run.</tspan></text>
+            <rect x="0" y="322" width="780" height="62" rx="6" class="dg-box dg-ghost"/>
+            <text x="14" y="344" text-anchor="start"><tspan x="14" dy="0" class="dg-b">A stored result is dropped when</tspan><tspan x="14" dy="17" class="dg-s">its lifetime ends  .  a new version is published, or the flow is disabled or deleted (the tag flow:&lt;id&gt;)</tspan><tspan x="14" dy="16" class="dg-s">an Invalidate the cache step names it  .  someone clears it on the Cache tab</tspan></text>
+        </svg>
+    </div>
+    <figcaption>A hit never calls the API; a miss does, and the next run with the same key and request is a hit until the entry is dropped.</figcaption>
+</figure>
+<h2 id="option">The <code ngNonBindable>cache</code> option of a step</h2>
+<p>Two steps take it: <a routerLink="/docs/flows/steps" fragment="step-action-http"><code ngNonBindable>action.http</code></a> and <a routerLink="/docs/flows/steps" fragment="step-action-command"><code ngNonBindable>action.command</code></a>. In the builder it is the group <strong>Cache the result</strong> in the step's settings, with <strong>Key</strong> and <strong>Lifetime (seconds)</strong>.</p>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>YAML</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>cache.key</code></td><td><code ngNonBindable>key</code></td><td>A template evaluated for each run, such as <code ngNonBindable>&#123;&#123; trigger.input.code &#125;&#125;</code>. Text around a single placeholder is kept as it is. It is one part of the entry key: change it to start a fresh entry for the same request</td></tr>
+        <tr><td><code ngNonBindable>cache.ttlSeconds</code></td><td><code ngNonBindable>ttl_seconds</code></td><td>How long a stored result lives, 1 to 86,400 seconds (one day)</td></tr>
+    </tbody>
+</table>
+<p>On <code ngNonBindable>action.http</code> the option is only for the method <code ngNonBindable>GET</code> (written as <code ngNonBindable>GET</code> or left out): another method is <code ngNonBindable>invalid_field</code> on <code ngNonBindable>cache</code>, and the builder says "Only GET requests can be cached: remove the cache setting or use GET."</p>
+<div class="code-block">
+    <span class="code-label">yaml</span>
+    <pre ngNonBindable><code>steps:
+  - id: rates
+    type: http
+    url: "https://api.example.com/rates?base=&#123;&#123; trigger.input.currency &#125;&#125;"
+    cache:
+      key: "rates:&#123;&#123; trigger.input.currency &#125;&#125;"
+      ttl_seconds: 600
+  - id: tell
+    type: log
+    message: "EUR is &#123;&#123; steps.rates.output.body.EUR &#125;&#125;"</code></pre>
+</div>
+<p>Ten minutes of runs for the same currency make one call. The output of the step has the same fields as without the option (<code ngNonBindable>status</code>, <code ngNonBindable>headers</code>, <code ngNonBindable>body</code>, or <code ngNonBindable>exitCode</code>, <code ngNonBindable>outputs</code>, <code ngNonBindable>text</code> for a command) and, for a hit, <code ngNonBindable>cached: true</code>, which a later step can read (for example in a condition).</p>
+<h2 id="stored">What is stored, and what is not</h2>
+<ul>
+    <li>Only a <strong>successful</strong> result is stored. A failed step, or a step that ends on its <code ngNonBindable>error</code> port, stores nothing.</li>
+    <li>A result whose JSON is over <strong>256 KB</strong> is not stored, and neither is an output that is absent or <code ngNonBindable>null</code>.</li>
+    <li>A <strong>debug run</strong> reads a hit but never stores, so trying a flow out does not change what the next real run sees (see <a routerLink="/docs/flows/tracing-and-debugging">tracing and debugging</a>).</li>
+    <li>The entry is kept under the namespace <code ngNonBindable>flows.steps</code>, tagged <code ngNonBindable>flow:&lt;flowId&gt;</code>.</li>
+</ul>
+<h3 id="key">What the entry key contains</h3>
+<p>The entry key is <code ngNonBindable>&lt;flowId&gt;:&lt;version&gt;:&lt;nodeId&gt;:&lt;HMAC&gt;</code>. The first three parts say where the result belongs: the flow, <strong>the version of the flow the run executes</strong> (0 for a draft) and the step. The last part is a keyed hash (HMAC-SHA-256) of the <strong>rendered key</strong> and a digest of <strong>the request</strong> the step is about to make, after templates and secrets are filled in: for <code ngNonBindable>action.http</code> the method, URL, header names (lower case, sorted), header values and body; for <code ngNonBindable>action.command</code> the command, its arguments and its input.</p>
+<p>That is why a result is never read by another request: another URL, a secret that was rotated, an edited draft, another version of the flow or another key each make another entry.</p>
+<p>The hash is keyed so that nobody can test guesses against it. The key of the hash is <strong>one random value</strong> (32 bytes) that the flows plugin creates the first time it needs it and keeps in the private cache namespace <code ngNonBindable>flows.steps-key</code>, with no expiry. Copies on a shared store use the same value; a copy on a store that is not shared has its own value and its own entries. No route, command or page shows it. It is read once per process; when the entry is lost (a cleared store, an evicted entry) a new one is made, and earlier results are simply never hit again and expire by their lifetime. <strong>Clear everything</strong> on the Cache tab does that, and the dialog says so.</p>
+<h2 id="dropped">When a stored result is dropped</h2>
+<ul>
+    <li>Its lifetime ends.</li>
+    <li>A <strong>new version</strong> of the flow is published, or the flow is <strong>disabled</strong> or <strong>deleted</strong>: the plugin deletes the tag <code ngNonBindable>flow:&lt;flowId&gt;</code>, and on a shared store or through <a routerLink="/docs/cache/one-mechanism" fragment="clears">the announcement</a> every copy drops them.</li>
+    <li>An <strong>Invalidate the cache</strong> step names the tag or the key (below).</li>
+    <li>Someone clears the namespace, the tag or everything on the Cache tab, or with <code ngNonBindable>cache clear</code>.</li>
+</ul>
+<h2 id="run">In a run: "From cache"</h2>
+<p>A step that was answered from the cache has <code ngNonBindable>cached: true</code> in its output, the trace of a debug run says "from cache", and the run's page marks the step with <strong>From cache</strong>. The mark needs both: <code ngNonBindable>cached: true</code> in the output <em>and</em> the <code ngNonBindable>cache</code> option on the step, so a step that merely outputs <code ngNonBindable>cached: true</code> is not marked.</p>
+<h2 id="privacy">Privacy: what is stored and who can see it</h2>
+<ul>
+    <li><code ngNonBindable>flows.steps</code> is a <a routerLink="/docs/cache/one-mechanism" fragment="private">private namespace</a>. The Cache tab, <code ngNonBindable>GET /cache/entry</code>, <code ngNonBindable>cache get</code> and MCP show the key, size, expiry and tags of an entry, <strong>never the result</strong> ("This value is not shown").</li>
+    <li>The result is stored <strong>as the step produced it</strong>. It is not masked, because a masked value would break the steps that use it. That includes whatever the API or command returned.</li>
+    <li>With a Redis store the result is <strong>at rest in Redis</strong>, like any cached answer. Keep that Redis where only your servers can reach it, and do not cache a step whose answer must not leave the server's own memory or database.</li>
+</ul>
+<h2 id="invalidate">The step: Invalidate the cache</h2>
+<p>A flow can delete cache entries itself, for example when a change in another system makes a kept answer wrong. The step is <code ngNonBindable>cache.invalidate</code> (YAML <code ngNonBindable>type: invalidate_cache</code>), shown in the palette as <strong>Invalidate the cache</strong>.</p>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>namespace</code> (<strong>Namespace</strong>)</td><td>Written out, never a template: <code ngNonBindable>flows.steps</code>, or a namespace the plugin setting <code ngNonBindable>cacheNamespaces</code> allows</td></tr>
+        <tr><td><code ngNonBindable>tags</code> (<strong>Tags</strong>), <code ngNonBindable>keys</code> (<strong>Keys</strong>)</td><td>At most 50 each, at least one entry in one of the two. Every entry with one of the tags, and every named key, is deleted. They are the tags and keys as the namespace's plugin wrote them, without the namespace</td></tr>
+    </tbody>
+</table>
+<p>The output is <code ngNonBindable>&#123; namespace, deleted &#125;</code>. A namespace that is not allowed is <code ngNonBindable>invalid_field</code> on <code ngNonBindable>namespace</code> when the flow is saved, and <code ngNonBindable>namespace_not_allowed</code> if a change of the setting makes it so later. There are no steps to read or write the cache, and a cache event cannot start a flow.</p>
+<div class="code-block">
+    <span class="code-label">yaml</span>
+    <pre ngNonBindable><code>permissions: [flows:cache]
+steps:
+  - id: drop_prices
+    type: invalidate_cache
+    namespace: shop
+    tags: [prices]</code></pre>
+</div>
+<h3 id="permission">The permission and the setting</h3>
+<ul>
+    <li><strong><code ngNonBindable>flows:cache</code></strong> (group Flows): a flow may delete cache entries. The flow lists it in its <code ngNonBindable>permissions</code> and <strong>whoever publishes the flow must hold it</strong>, like any permission a flow runs with. See <a routerLink="/docs/flows/permissions">permissions</a>.</li>
+    <li><strong><code ngNonBindable>cacheNamespaces</code></strong>, a setting of the flows plugin (a list, empty by default): the namespaces besides <code ngNonBindable>flows.steps</code> that the step may name. With the default, a flow can only clear what flows stored. A namespace a plugin keeps for itself is not for flows to clear unless you list it.</li>
+</ul>
+<p>Without the cache option or the step, the flows plugin never touches the cache. Webhook tokens, definitions and the trigger index are not cached.</p>

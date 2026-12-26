@@ -22,9 +22,11 @@ import { FlowsPermissionsComponent } from './permissions/permissions.component';
 import { FlowsApiComponent } from './api/api.component';
 import { FlowsPerformanceComponent } from './performance/performance.component';
 import { FlowsExamplesComponent } from './examples/examples.component';
+import { FlowsStatsComponent } from './stats/stats.component';
+import { FlowsCachingComponent } from './caching/caching.component';
 
 @NgModule({
-    declarations: [FlowsOverviewComponent, FlowsQuickStartComponent, FlowsDefinitionsComponent, FlowsYamlComponent, FlowsFilesAndCodeComponent, FlowsTriggersComponent, FlowsStepsComponent, FlowsPeopleComponent, FlowsCustomActionsComponent, FlowsParametersComponent, FlowsYourOwnStepsComponent, FlowsExpressionsComponent, FlowsRunsComponent, FlowsTracingAndDebuggingComponent, FlowsConsoleComponent, FlowsTerminalAndMcpComponent, FlowsPermissionsComponent, FlowsApiComponent, FlowsPerformanceComponent, FlowsExamplesComponent],
+    declarations: [FlowsOverviewComponent, FlowsQuickStartComponent, FlowsDefinitionsComponent, FlowsYamlComponent, FlowsFilesAndCodeComponent, FlowsTriggersComponent, FlowsStepsComponent, FlowsPeopleComponent, FlowsCustomActionsComponent, FlowsParametersComponent, FlowsYourOwnStepsComponent, FlowsExpressionsComponent, FlowsRunsComponent, FlowsTracingAndDebuggingComponent, FlowsConsoleComponent, FlowsTerminalAndMcpComponent, FlowsPermissionsComponent, FlowsApiComponent, FlowsPerformanceComponent, FlowsExamplesComponent, FlowsStatsComponent, FlowsCachingComponent],
     imports: [
         CommonModule,
         SharedModule,
@@ -43,6 +45,8 @@ import { FlowsExamplesComponent } from './examples/examples.component';
             { path: 'your-own-steps', component: FlowsYourOwnStepsComponent },
             { path: 'expressions', component: FlowsExpressionsComponent },
             { path: 'runs', component: FlowsRunsComponent },
+            { path: 'stats', component: FlowsStatsComponent },
+            { path: 'caching', component: FlowsCachingComponent },
             { path: 'tracing-and-debugging', component: FlowsTracingAndDebuggingComponent },
             { path: 'console', component: FlowsConsoleComponent },
             { path: 'terminal-and-mcp', component: FlowsTerminalAndMcpComponent },

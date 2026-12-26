@@ -130,7 +130,9 @@ export const DOCS_NAV: NavItem[] = [
             { label: 'sidebar.flows-parameters', path: '/docs/flows/parameters' },
             { label: 'sidebar.flows-your-own-steps', path: '/docs/flows/your-own-steps' },
             { label: 'sidebar.flows-expressions', path: '/docs/flows/expressions' },
+            { label: 'sidebar.flows-caching', path: '/docs/flows/caching' },
             { label: 'sidebar.flows-runs', path: '/docs/flows/runs' },
+            { label: 'sidebar.flows-stats', path: '/docs/flows/stats' },
             { label: 'sidebar.flows-tracing-and-debugging', path: '/docs/flows/tracing-and-debugging' },
             { label: 'sidebar.flows-console', path: '/docs/flows/console' },
             { label: 'sidebar.flows-terminal-and-mcp', path: '/docs/flows/terminal-and-mcp' },
@@ -173,10 +175,17 @@ export const DOCS_NAV: NavItem[] = [
         children: [
             { label: 'sidebar.cache-overview', path: '/docs/cache/overview' },
             { label: 'sidebar.cache-api', path: '/docs/cache/api' },
+            { label: 'sidebar.cache-one-mechanism', path: '/docs/cache/one-mechanism' },
             { label: 'sidebar.cache-stores', path: '/docs/cache/stores' },
             { label: 'sidebar.cache-http', path: '/docs/cache/http' },
             { label: 'sidebar.cache-configuration', path: '/docs/cache/configuration' },
         ],
+    },
+    {
+        label: 'sidebar.system',
+        path: '/docs/system',
+        group: true,
+        children: [{ label: 'sidebar.system-health', path: '/docs/system/health' }],
     },
     { label: 'sidebar.security-and-deployment', path: '/docs/security-and-deployment' },
 ];

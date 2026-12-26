@@ -144,6 +144,13 @@ const routes: Routes = [
                     ),
             },
             {
+                path: 'system',
+                loadChildren: () =>
+                    import('./pages/system/system.module').then(
+                        (m) => m.SystemModule,
+                    ),
+            },
+            {
                 path: 'security-and-deployment',
                 loadChildren: () =>
                     import(

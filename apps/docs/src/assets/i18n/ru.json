@@ -197,6 +197,11 @@
   "sidebar.flows-api": "Справочник API",
   "sidebar.flows-performance": "Производительность и лимиты",
   "sidebar.flows-examples": "Примеры",
+  "sidebar.flows-stats": "Как дела у flow",
+  "sidebar.flows-caching": "Flow и кеш",
+  "sidebar.cache-one-mechanism": "Один механизм, много копий",
+  "sidebar.system": "Система",
+  "sidebar.system-health": "Состояние",
 
   "docs.getting-started.title": "Начало Работы",
   "docs.what-is-qodalis.title": "Что такое Qodalis",
