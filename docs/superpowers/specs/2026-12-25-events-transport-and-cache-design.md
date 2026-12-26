@@ -1598,3 +1598,43 @@ key → entry key) and what is and is not stored; `cache.invalidate` validation 
 - Step cache: `key` is a template like every other step text; the entry key hashes the rendered key as UTF-8. A
   debug run reads a hit and never stores. The step is `cache.invalidate` in the catalog and `invalidate_cache` in
   YAML; the plugin option is `cacheNamespaces`; the flow must grant `flows:cache`.
+
+## 36. Rules from the review of section 35 (2026-12-26)
+
+- **A reload never puts an older value over a newer one.** For one section, reloads and local saves run one at a
+  time, and a snapshot read from the store is applied only when its version is newer than the one this copy
+  holds. (The store already versions a section; where it does not, the saved-at time plus the saving copy's id
+  orders them.)
+- **Settings catch up.** A reload that fails is tried again with a backoff (5 s, doubling, at most 5 min) until it
+  works; and every 5 minutes each copy compares the versions of its sections with the store and reloads the ones
+  that are behind (one cheap query for all sections), so a lost `config:changed` is repaired. Health entry
+  `config:reload` while a section is behind.
+- **Step results are private in the cache.** A namespace can be declared private
+  (`cache.namespace(name, { private: true })`): `GET /cache/entry`, `cache get`, MCP and the Console show its
+  entries' key, size, expiry and tags, never the value (`private: true` in the answer; the Console says "This
+  value is not shown"). `flows.steps` is private. The value is stored as the step produced it (a masked value
+  would break the steps that use it); with a Redis store it is at rest there like any cached answer — said so in
+  the README next to the option.
+- **The step cache key covers the request.** Entry key
+  `<flowId>:<version>:<nodeId>:<sha256 hex of (rendered key, NUL, request digest)>`: `version` is the flow version
+  the run executes (0 for a draft), the request digest is the SHA-256 hex of the canonical JSON of what the step
+  is about to do — for `action.http` `{ method, url, headers (names lower-cased, sorted), body }` after templates
+  and secrets are resolved, for `action.command` `{ command, args, input }`. So a rotated secret, another URL or
+  an edited draft never reads another request's result. A step output that is absent or null is not stored. The
+  vectors `stepCache` carry the new derivation.
+- **One copy checks for updates.** The check takes the cache's lock for `admin:updates` (TTL 60 s) before it
+  fetches, and does not delete the entry first: a copy that does not get the lock, or finds an entry younger
+  than 0.9 intervals, reads it. A failed check is not stored.
+- **A lost announcement is visible.** When `cache:invalidated` cannot be published, the cache logs a warning (once
+  a minute) and counts it (`announceFailures` in `GET /cache/stats`, shown on the Cache page when not zero).
+- **Clearing a registered cache says where.** `POST /cache/clear { registered }` answers `{ cleared: true, copy:
+  <copy name> }`; the Console shows "Cleared on <copy>".
+- **Console.** `SchemaForm` draws an object as a group only when its schema declares `properties` and does not
+  allow other keys (`additionalProperties` absent or `false`); with `additionalProperties: true` it stays the
+  key/value editor. An empty object is blank, not an error. "From cache" needs both `cached: true` in the output
+  and `cache` in the step's options. The GET check compares the method exactly as the server does.
+- **Tests** wait for a condition, or for a marker event published after the action when they assert that nothing
+  happened; no fixed sleeps as proof.
+- Not done, known: copies that share one `QCLI_INSTANCE_ID` ignore each other's announcements (a deployment
+  error; nothing detects it). During an upgrade, a copy on an older build of this branch does not understand the
+  new `cache:invalidated` form (the feature was never released, so no released copy is affected).
