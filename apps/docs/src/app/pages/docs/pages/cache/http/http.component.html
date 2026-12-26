@@ -66,4 +66,13 @@ async def rates(request: Request, response: Response):
 app.add_middleware(CliResponseCacheMiddleware, cache=cache, ttl=60, tags=["content:articles"], match=lambda r: r["path"].startswith("/articles"))</code></pre>
 </div>
 <p>The same rules hold: it never stores a request with <code ngNonBindable>Authorization</code>, <code ngNonBindable>Cookie</code> or <code ngNonBindable>X-Api-Key</code>, and it answers <code ngNonBindable>X-Cache: HIT</code> or <code ngNonBindable>MISS</code>. The Python public API plugin has no cache option on its guard yet.</p>
-<p class="note">.NET samples: to be added when that port is done. The cache keys and the rules above are checked by shared test vectors on all three servers.</p>
+<h2 id="dotnet">.NET</h2>
+<div class="code-block">
+    <span class="code-label">csharp</span>
+    <pre ngNonBindable><code>// ETag and 304: CliHttpCache.Etag, WeakEtag, NotModified; Cache-Control values in CliCacheControl
+// The response cache keeps the GET and HEAD answers of a route, never one with a credential
+[HttpGet("/articles")]
+[CliResponseCache(Ttl = 60, Tags = ["content:articles"])]
+public IActionResult Articles() =&gt; Ok(LoadArticles());</code></pre>
+</div>
+<p>The same rules hold: <code ngNonBindable>[CliResponseCache]</code> never stores or serves a request with <code ngNonBindable>Authorization</code>, <code ngNonBindable>Cookie</code> or <code ngNonBindable>X-Api-Key</code> or from a signed-in caller, keeps only 200 answers without cookies, and answers <code ngNonBindable>X-Cache: HIT</code> or <code ngNonBindable>MISS</code> and <code ngNonBindable>Age</code>. A public API action opts in with <code ngNonBindable>[RequirePublicApi("rates:read", CacheSeconds = 60, CacheTags = ["rates"])]</code> (one entry per token unless <code ngNonBindable>CacheShared</code>). The cache keys and the rules above are checked by shared test vectors on all three servers.</p>

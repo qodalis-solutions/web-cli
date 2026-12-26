@@ -77,4 +77,20 @@ await cache.delete_by_tag("rates")                 # also delete_by_prefix("rate
 cache.invalidate_on("rates:*", lambda event: ["rates"])</code></pre>
 </div>
 <p>The options are <code ngNonBindable>ttl</code>, <code ngNonBindable>sliding_ttl</code>, <code ngNonBindable>tags</code>, <code ngNonBindable>stale_while_revalidate</code> and <code ngNonBindable>factory_timeout</code>. The host gets the cache from <code ngNonBindable>create_cli_server().cache</code>.</p>
-<p class="note">.NET samples: to be added when that port is done. </p>
+<h2 id="dotnet">.NET sample</h2>
+<div class="code-block">
+    <span class="code-label">csharp</span>
+    <pre ngNonBindable><code>using Qodalis.Cli.Abstractions.Cache;
+
+// ICliCache is registered by AddCli; a plugin takes its own namespace
+var cache = services.GetRequiredService&lt;ICliCache&gt;().Namespace("shop");
+
+await cache.SetAsync("rates:EUR", rates, new CliCacheOptions &#123; Ttl = 600, Tags = ["rates"] &#125;);
+var hit = await cache.GetAsync&lt;Rates&gt;("rates:EUR");          // hit.Found, hit.Value
+var value = await cache.GetOrCreateAsync("rates:EUR", () =&gt; FetchRatesAsync(), new CliCacheOptions &#123; Ttl = 600 &#125;);
+await cache.DeleteByTagAsync("rates");                       // also DeleteByPrefixAsync, DeleteAsync
+
+// Delete the "rates" tag whenever a rates event arrives
+cache.InvalidateOn("shop:rates-changed", e =&gt; ["rates"]);</code></pre>
+</div>
+<p>The options are <code ngNonBindable>Ttl</code>, <code ngNonBindable>SlidingTtl</code>, <code ngNonBindable>Tags</code> and the stale-while-revalidate window. The other copies of the same deployment get the cache, in every language, through <a routerLink="/docs/cache/one-mechanism">the one mechanism</a>.</p>

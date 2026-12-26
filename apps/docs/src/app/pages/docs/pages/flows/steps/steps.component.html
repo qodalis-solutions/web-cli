@@ -275,6 +275,7 @@
     </thead>
     <tbody>
         <tr><td><code ngNonBindable>command</code></td><td>string (command)</td><td></td><td>yes</td><td>A terminal command, rendered as a template. The line is split into words before values go in, and each value stays inside its word: a word that is one value and starts with <code ngNonBindable>-</code> fails the step (<code ngNonBindable>config_error</code>, "a value cannot be a flag"). The flow must grant <code ngNonBindable>commands:execute</code> and whatever the command itself needs.</td></tr>
+        <tr><td><code ngNonBindable>cache</code></td><td>object</td><td></td><td></td><td>YAML <code ngNonBindable>cache:</code> with <code ngNonBindable>key</code> (a template, evaluated per run) and <code ngNonBindable>ttl_seconds</code> (1 to 86,400). Keeps a successful result in the server's cache and answers the next run with the same key and request from it, with <code ngNonBindable>cached: true</code> in the output. See <a routerLink="/docs/flows/caching">Flows and the cache</a>.</td></tr>
     </tbody>
 </table>
 <p><strong>Ports:</strong> <code ngNonBindable>out</code>, <code ngNonBindable>error</code></p>
@@ -294,6 +295,7 @@
         <tr><td><code ngNonBindable>headers</code></td><td>object</td><td></td><td></td><td>Header names and values.</td></tr>
         <tr><td><code ngNonBindable>body</code></td><td>any</td><td></td><td></td><td>A string is sent as it is, anything else as JSON.</td></tr>
         <tr><td><code ngNonBindable>expectStatus</code></td><td>array</td><td></td><td></td><td>YAML <code ngNonBindable>expect_status</code>. Status codes or classes such as <code ngNonBindable>200</code> or <code ngNonBindable>"2xx"</code>. Default: any 2xx. Another status fails the step with <code ngNonBindable>http_status</code>, and the answer stays in <code ngNonBindable>steps.&lt;id&gt;.output</code>.</td></tr>
+        <tr><td><code ngNonBindable>cache</code></td><td>object</td><td></td><td></td><td>YAML <code ngNonBindable>cache:</code> with <code ngNonBindable>key</code> (a template, evaluated per run) and <code ngNonBindable>ttl_seconds</code> (1 to 86,400). Only for the method <code ngNonBindable>GET</code>: another method is <code ngNonBindable>invalid_field</code> on <code ngNonBindable>cache</code>. Keeps a successful result in the server's cache and answers the next run with the same key and request from it, with <code ngNonBindable>cached: true</code> in the output. See <a routerLink="/docs/flows/caching">Flows and the cache</a>.</td></tr>
     </tbody>
 </table>
 <p><strong>Ports:</strong> <code ngNonBindable>out</code>, <code ngNonBindable>error</code></p>
@@ -350,6 +352,32 @@
 <p><strong>Output:</strong> <code ngNonBindable>&#123; id: string &#125;</code></p>
 <p><strong>The flow must grant:</strong> <code ngNonBindable>events:publish</code>.</p>
 <docs-flow-example file="welcome-user.flow.yaml" step="announce"></docs-flow-example>
+<h2 id="group-cache">Cache</h2>
+<p>A step that deletes what other steps kept. See <a routerLink="/docs/flows/caching">Flows and the cache</a>.</p>
+<table>
+    <thead>
+        <tr><th>Step</th><th>YAML <code ngNonBindable>type</code></th><th>What it does</th><th>Ports</th><th>The flow must grant</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><a routerLink="/docs/flows/steps" fragment="step-cache-invalidate"><code ngNonBindable>cache.invalidate</code></a></td><td><code ngNonBindable>invalidate_cache</code></td><td>Deletes cache entries of a namespace by tag and by key.</td><td><code ngNonBindable>out</code>, <code ngNonBindable>error</code></td><td><code ngNonBindable>flows:cache</code></td></tr>
+    </tbody>
+</table>
+<h3 id="step-cache-invalidate"><code ngNonBindable>cache.invalidate</code></h3>
+<p>Deletes cache entries of a namespace by tag and by key. Shown as <strong>Invalidate the cache</strong> in the palette.</p>
+<p>YAML: <code ngNonBindable>type: invalidate_cache</code>. Wiring keys: <code ngNonBindable>next</code>, <code ngNonBindable>on_error</code>.</p>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>Type</th><th>Default</th><th>Required</th><th>Notes</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>namespace</code></td><td>string</td><td></td><td>yes</td><td>Written out, never a template. <code ngNonBindable>flows.steps</code>, or a namespace of the plugin setting <code ngNonBindable>cacheNamespaces</code> (empty by default). Another namespace is <code ngNonBindable>invalid_field</code> when the flow is saved, and <code ngNonBindable>namespace_not_allowed</code> if a change of the setting makes it so later.</td></tr>
+        <tr><td><code ngNonBindable>tags</code></td><td>array of strings</td><td></td><td>one of <code ngNonBindable>tags</code> and <code ngNonBindable>keys</code></td><td>At most 50. Every entry with one of these tags is deleted. Tags as the namespace's plugin wrote them, without the namespace.</td></tr>
+        <tr><td><code ngNonBindable>keys</code></td><td>array of strings</td><td></td><td>one of <code ngNonBindable>tags</code> and <code ngNonBindable>keys</code></td><td>At most 50. The entries with these keys are deleted, as the namespace's plugin wrote them.</td></tr>
+    </tbody>
+</table>
+<p><strong>Ports:</strong> <code ngNonBindable>out</code>, <code ngNonBindable>error</code></p>
+<p><strong>Output:</strong> <code ngNonBindable>namespace</code> and <code ngNonBindable>deleted</code> (how many entries went).</p>
+<p><strong>The flow must grant:</strong> <code ngNonBindable>flows:cache</code>, and whoever publishes the flow must hold it.</p>
 <h2 id="group-people">People</h2>
 <p>A step that asks a person and waits. See <a routerLink="/docs/flows/people">people</a>.</p>
 <table>

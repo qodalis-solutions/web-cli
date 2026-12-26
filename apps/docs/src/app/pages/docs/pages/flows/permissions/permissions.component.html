@@ -1,6 +1,6 @@
 <h1>Permissions and security</h1>
-<h2 id="the-permissions">The six permissions of Flows</h2>
-<p>The plugin adds six permissions to the server's permission catalog, in the group <strong>Flows</strong> (grant them to groups in the users plugin or the Console's Users page). A server without sign-in treats every caller as trusted code that may do everything.</p>
+<h2 id="the-permissions">The seven permissions of Flows</h2>
+<p>The plugin adds seven permissions to the server's permission catalog, in the group <strong>Flows</strong> (grant them to groups in the users plugin or the Console's Users page). A server without sign-in treats every caller as trusted code that may do everything.</p>
 <table>
     <thead>
         <tr><th>Permission</th><th>Allows</th></tr>
@@ -10,6 +10,7 @@
         <tr><td><code ngNonBindable>flows:edit</code></td><td>Create, edit the draft of, duplicate, restore, delete and import flows; create, change and delete custom actions; see and rotate a webhook token; run the <strong>draft</strong> of a flow</td></tr>
         <tr><td><code ngNonBindable>flows:publish</code></td><td>Publish a version of a flow, and enable or disable a flow</td></tr>
         <tr><td><code ngNonBindable>flows:run</code></td><td>Run a flow by hand, cancel and retry runs, test a custom action. Also the permission a flow needs to start another flow (<code ngNonBindable>run_flow</code>)</td></tr>
+        <tr><td><code ngNonBindable>flows:cache</code></td><td>A flow may delete cache entries with the <code ngNonBindable>cache.invalidate</code> step. The flow lists it in its <code ngNonBindable>permissions</code>, and whoever publishes it must hold it. Nothing else needs it: a step's <code ngNonBindable>cache</code> option only reads and writes the results of that step</td></tr>
         <tr><td><code ngNonBindable>flows:tasks</code></td><td>See and work on tasks for people: claim, release and complete the ones you may act on. Receive the <code ngNonBindable>flow:task-*</code> events</td></tr>
         <tr><td><code ngNonBindable>flows:admin</code></td><td>Everything an administrator needs: definition sources (list and reload), pruning runs, see every task of every flow (<code ngNonBindable>scope=all</code>), reassign and cancel tasks, and, together with <code ngNonBindable>flows:run</code>, start a flow whatever its runners say</td></tr>
     </tbody>
@@ -42,6 +43,7 @@
         <tr><td><code ngNonBindable>action.command</code> (<code ngNonBindable>command</code>)</td><td><code ngNonBindable>commands:execute</code>, plus whatever the command itself needs (checked when it runs)</td></tr>
         <tr><td><code ngNonBindable>action.http</code> (<code ngNonBindable>http</code>)</td><td><code ngNonBindable>http:request</code></td></tr>
         <tr><td><code ngNonBindable>action.publishEvent</code> (<code ngNonBindable>publish_event</code>)</td><td><code ngNonBindable>events:publish</code></td></tr>
+        <tr><td><code ngNonBindable>cache.invalidate</code> (<code ngNonBindable>invalidate_cache</code>)</td><td><code ngNonBindable>flows:cache</code></td></tr>
         <tr><td><code ngNonBindable>control.subflow</code> (<code ngNonBindable>run_flow</code>)</td><td><code ngNonBindable>flows:run</code></td></tr>
         <tr><td><code ngNonBindable>databases.query</code></td><td><code ngNonBindable>databases:query</code>; with <code ngNonBindable>write: true</code> also <code ngNonBindable>databases:migrate</code></td></tr>
         <tr><td><code ngNonBindable>filesystem.read</code></td><td><code ngNonBindable>files:read</code></td></tr>

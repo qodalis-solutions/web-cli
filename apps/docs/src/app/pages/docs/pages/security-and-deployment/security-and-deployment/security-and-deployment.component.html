@@ -15,14 +15,15 @@
 </div>
 <p>The option is <code ngNonBindable>allowedHosts</code> in code. <code ngNonBindable>*</code> accepts every name: only for a server that nothing can reach but you. Servers with sign-in are not affected. The start-up line tells you which names are accepted. Put the server behind your reverse proxy and let it forward the original <code ngNonBindable>Host</code>.</p>
 <h2 id="copies">Several copies</h2>
-<p>You can run the same server as several copies for capacity or to restart without downtime. Four things must be shared, or set:</p>
+<p>You can run the same server as several copies for capacity or to restart without downtime. Five things must be shared, or set:</p>
 <table>
     <thead>
         <tr><th>What</th><th>Why</th><th>How</th></tr>
     </thead>
     <tbody>
         <tr><td><strong>Event transport</strong></td><td>Copies must see each other's events, and a group handler must act <strong>once</strong> across copies</td><td><code ngNonBindable>events-database</code> or <code ngNonBindable>events-rabbitmq</code> (<a routerLink="/docs/events/transports">transports</a>)</td></tr>
-        <tr><td><strong>Cache</strong></td><td>Copies share entries and drop them together</td><td><code ngNonBindable>cache-redis</code> in <code ngNonBindable>redis</code> or <code ngNonBindable>hybrid</code> mode (<a routerLink="/docs/cache/stores">stores</a>)</td></tr>
+        <tr><td><strong>Cache</strong></td><td>Copies share entries and drop them together. With the memory store a delete is announced to the other copies on a shared event transport (<a routerLink="/docs/cache/one-mechanism" fragment="clears">one caching mechanism</a>)</td><td><code ngNonBindable>cache-redis</code> in <code ngNonBindable>redis</code> or <code ngNonBindable>hybrid</code> mode (<a routerLink="/docs/cache/stores">stores</a>)</td></tr>
+        <tr><td><strong>Settings store</strong></td><td>Plugin settings saved on one copy must reach the others. A settings file is per host, so copies on several machines read one shared store. A save is announced on the event transport (<code ngNonBindable>config:changed</code>, section name only), and every 5 minutes each copy compares versions and catches up (<a routerLink="/docs/cache/one-mechanism" fragment="settings">settings</a>)</td><td>A shared store, for example the <code ngNonBindable>config-redis</code> plugin, and a durable event transport. The Health tab shows <code ngNonBindable>config:reload</code> while a copy is behind (<a routerLink="/docs/system/health">Health</a>)</td></tr>
         <tr><td><strong><code ngNonBindable>principalCacheSeconds</code></strong></td><td>Who a session or token is stays cached this long (0 to 60 seconds, default 10). A change made on one copy takes effect there at once. The other copies learn through events</td><td>With the memory transport another copy can honour a revoked session or removed permission for up to this many seconds. Use a database or RabbitMQ transport, or set it to <strong>0</strong></td></tr>
         <tr><td><strong>Deployment id</strong></td><td>Staging and production must not share keys or queues</td><td>A different <code ngNonBindable>QCLI_DEPLOYMENT_ID</code> for each deployment that shares a Redis or a broker</td></tr>
     </tbody>
