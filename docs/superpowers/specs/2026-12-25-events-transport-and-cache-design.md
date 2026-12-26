@@ -1422,7 +1422,8 @@ Reviews of the Python port, the .NET port, the reference server's copies code an
   same state with a passive declare on a channel of its own, at start, when a group is added, on the
   `events:group-changed` announcement and every 60 seconds. No config store or settings file is involved, two
   pauses cannot overwrite each other, and the answer is `durable: true`. (This replaces the stored list of 28.2
-  and 30.) `durable: false` remains for the memory transport only.
+  and 30.) `durable: false` remains for the memory transport only. A group name may not start with `paused.`, so a marker can
+  never be another group's queue (the shared group-name vectors say so).
 - `GET /events/scheduled` and `events scheduled` need **`events:admin`** (not `events:read`): an administrator
   sees every scheduled event, so no row is filtered by audience and the list is one paged query. (This replaces the
   audience filter of 30.)
