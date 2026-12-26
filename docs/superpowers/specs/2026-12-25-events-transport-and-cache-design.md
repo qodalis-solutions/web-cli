@@ -1686,3 +1686,20 @@ checked".
 - Known, not done: the step cache key is a plain SHA-256 over text that can include secret values, and a private
   namespace still shows its keys, so someone with `cache:read` could test guesses of a weak secret offline. A
   keyed hash needs a secret every copy shares; the server has no such secret that is always set.
+
+## 39. The step cache key is keyed (2026-12-26)
+
+Replaces the "known, not done" item of 38. No deployment secret is needed.
+
+- The flows plugin keeps one random key (32 bytes, base64) as the entry `key` of the private namespace
+  `flows.steps-key` in the cache's main store, created on first use with `getOrCreate` under the cache's lock and
+  with no expiry. Copies on a shared store therefore use one key; a copy on a store that is not shared has its
+  own key and its own entries. The namespace is private (36): no route, command or page shows the value.
+- The entry key is `<flowId>:<version>:<nodeId>:<hex of HMAC-SHA-256(key, rendered key + NUL + request digest)>`;
+  the request digest inside stays the plain SHA-256 of the canonical JSON (it never leaves the process).
+- If the key entry is lost (a cleared store, an evicted entry), a new one is made: earlier step results are
+  simply never hit again and expire by their TTL. "Clear everything" on the Cache page says so for this namespace
+  as for any other; nothing else depends on the key.
+- The key is read once per process and kept in memory; a `cache:invalidated` for `flows.steps-key` drops the
+  kept copy so every copy picks up the new key.
+- Vectors `stepCache`: the cases carry a fixed test key and the expected entry keys under it.
