@@ -82,7 +82,7 @@ const greeterModule: ICliModule = {
 const options: CliOptions = {
     servers: [
         // Any Qodalis CLI server with the users plugin installed.
-        // Demo server admin credentials: root / admin (node, python), root / root (.NET)
+        // Demo server admin credentials: root / root
         { name: 'node', url: 'http://localhost:8047' },
     ],
 };

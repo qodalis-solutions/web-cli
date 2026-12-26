@@ -24,8 +24,8 @@ export interface DemoUsersSelection {
 
 export const DEMO_SERVERS = [
     { name: 'dotnet', url: 'http://localhost:8046', login: 'root / root' },
-    { name: 'node', url: 'http://localhost:8047', login: 'root / admin' },
-    { name: 'python', url: 'http://localhost:8048', login: 'root / admin' },
+    { name: 'node', url: 'http://localhost:8047', login: 'root / root' },
+    { name: 'python', url: 'http://localhost:8048', login: 'root / root' },
 ];
 
 let defaultSelection: DemoUsersSelection = { mode: 'local', server: 'node' };

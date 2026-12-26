@@ -102,7 +102,7 @@ const backgroundServicesDemo: ICliModule = {
 };
 
 // Original Angular demo wiring: users module in server mode against cli-server-node
-// (root / admin). Override with ?users=none|local|server&server=dotnet|python.
+// (root / root). Override with ?users=none|local|server&server=dotnet|python.
 setDemoUsersDefault({ mode: 'server', server: 'node' });
 
 // Demonstrates registering CLI modules via Angular DI (NgModule providers).
