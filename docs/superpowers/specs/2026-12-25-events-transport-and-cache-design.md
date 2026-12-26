@@ -1461,7 +1461,7 @@ Reviews of the Python port, the .NET port, the reference server's copies code an
 
 - **A full group on the memory transport does not fail the publish.** When a paused or rate-limited group's
   bound of waiting events is reached, that group does not take the new event, the group is reported (a warning
-  once a minute per group, and in its numbers), and the publish succeeds for every other group and broadcast
+  once a minute per group; no counter is kept), and the publish succeeds for every other group and broadcast
   subscriber. The publisher gets no error: an error would make an outbox retry and deliver the event twice to the
   other groups. (This replaces "publishes to that group fail" of 30.)
 - **A released event has today's audience.** A scheduled event is released with the audience an immediate publish
@@ -1472,3 +1472,25 @@ Reviews of the Python port, the .NET port, the reference server's copies code an
   more than one server are the same.
 - Test suites run with a 30-second default per test (Node, Console) and with Server GC (.NET): a whole run uses
   every core, and defaults made for one test at a time fired on healthy tests.
+
+## 34. Rules from the fourth round of reviews (2026-12-26)
+
+- **RabbitMQ, one consumer per group.** For one group, reading its state from the broker and applying it (start
+  or cancel the consumer), attaching the group, and `setGroupState` run one at a time. Starting a consumer for a
+  group that has one does nothing. A state read that began before this copy's own `setGroupState` for that group
+  is thrown away when it finishes (a counter per group, raised by `setGroupState`), so a copy's own pause or
+  resume is never undone by an older read.
+- **Reserved group names.** A group name may not start with the segment `paused` or `instance`, may not end
+  with the segment `dead`, and may not contain the segment `retry` followed by another segment: on RabbitMQ those
+  names are queues of another group or of a copy. The rule:
+  `^(?!(?:paused|instance)\.)(?!.*\.dead$)(?!.*\.retry\.)[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`
+  (shared vectors `groupNames`: invalid `paused.flows`, `instance.abc`, `a.b.dead`, `a.b.retry.x`; valid
+  `a.retry`, `a.dead.b`, `a.paused`).
+- **Older dead-letter routes** (`POST /events/dead-letters/replay|discard`): the permission is checked before the
+  body; `ids` absent means the whole group; `ids` present must be a non-empty list of strings of at most 500,
+  anything else (also `[]` and `null`) is 400 `invalid_request`. A failure of the transport is audited
+  (`failed ...`) and answered 500 `action_failed`, as for the group actions. The route policy of the users plugin
+  lets a caller with `events:read` reach these routes and the group actions; the handler asks `events:operate`
+  and audits the refusal.
+- **Console.** Replay all and Discard all on the Delivery tab and on a subscriber's page repeat with `before`
+  while the answer says `more`, as the group actions on the Queues tab do, and show the total.
