@@ -43,8 +43,8 @@
     <figcaption>The path of an event. Everything left of the transport happens on the copy that published; the other copies run the same right-hand side.</figcaption>
 </figure>
 <ol>
-    <li><strong>Publish.</strong> The server, a plugin, a flow step, a job, <code ngNonBindable>events publish</code>, <code ngNonBindable>POST /api/v1/qcli/events/publish</code> or the outbox relay hands an event to the bus. A publish may name a time in the future: the event then waits in the scheduled store first (<a routerLink="/docs/events/queues" fragment="delay">delayed events</a>).</li>
-    <li><strong>The bus checks it.</strong> <code ngNonBindable>type</code> at most 200 characters, <code ngNonBindable>data</code> at most 256 KB, the publisher may publish that type, and the chain is at most 16 events long. <code ngNonBindable>publish</code> does not throw: a refused event is logged and the service <code ngNonBindable>events</code> is reported failing.</li>
+    <li><strong>Publish.</strong> The server, a plugin, a flow step, a job, <code ngNonBindable>events publish</code>, <code ngNonBindable>POST /api/v1/qcli/events/publish</code> or the outbox relay hands an event to the bus. A publish may name a time in the future: the event then waits in the scheduled store first, and is released later with the audience its type has <em>then</em> (<a routerLink="/docs/events/queues" fragment="delay">delayed events</a>). An event published as <em>local</em> (such as the log lines) stays in this process and is not counted as traffic.</li>
+    <li><strong>The bus checks it.</strong> <code ngNonBindable>type</code> at most 200 characters, <code ngNonBindable>data</code> at most 256 KB, the publisher may publish that type, and the chain is at most 16 events long. <code ngNonBindable>publish</code> does not throw: a refused event is logged and the service <code ngNonBindable>events</code> is reported failing (the route, the command and the <code ngNonBindable>publish_event</code> step use a checked publish that reports the refusal to the caller).</li>
     <li><strong>This copy reacts at once.</strong> Broadcast subscribers run, the sockets send the event to the people whose permissions allow it, and the history keeps it. The history holds the last 1,000 events this copy saw, in memory.</li>
     <li><strong>The transport carries it to the rest.</strong> It gives the event to one handler of each consumer group and to the other copies. Their bus does steps 3 and 4 for the event again, for their own subscribers and sockets.</li>
 </ol>
@@ -103,14 +103,14 @@
     <tbody>
         <tr><td>Memory (default)</td><td>no, one process</td><td>nothing: events, retries, dead letters, a pause and delayed events are lost</td></tr>
         <tr><td>Database</td><td>yes</td><td>retries, dead letters, a pause and delayed events</td></tr>
-        <tr><td>RabbitMQ</td><td>yes</td><td>retries and dead letters; delayed events need a database (setting <code ngNonBindable>scheduleDatabase</code>)</td></tr>
+        <tr><td>RabbitMQ</td><td>yes</td><td>retries, dead letters and a pause (the pause is a marker queue in the broker); delayed events need a database (setting <code ngNonBindable>scheduleDatabase</code>)</td></tr>
     </tbody>
 </table>
-<p class="note"><strong>Warning:</strong> with the memory transport, a restart loses every group backlog, dead letter and delayed event, and a pause is forgotten. Use a database or RabbitMQ transport for anything you cannot recompute. <a routerLink="/docs/events/transports">Transports</a> has the details and what each costs.</p>
+<p class="note"><strong>Warning:</strong> with the memory transport, a restart loses every group backlog, dead letter and delayed event, and a pause is forgotten. A paused or rate limited group that fills up there (100,000 waiting events) does not fail the publish: only that group misses the new events, and the server logs a warning once a minute. Use a database or RabbitMQ transport for anything you cannot recompute. <a routerLink="/docs/events/transports">Transports</a> has the details and what each costs.</p>
 <h2 id="outbox">The outbox</h2>
 <p>An event published in the middle of a database change can be lost if the change is rolled back or the server stops before it is sent. The <a routerLink="/docs/events/outbox">outbox</a> writes the event in the same transaction as the change; a relay then publishes the rows in order, from one copy at a time.</p>
 <h2 id="system">System subscribers: why the server depends on events</h2>
-<p>The server subscribes to its own events. These <strong>system subscribers</strong> are ordinary subscribers with a mark, and the Map and the list show them (<a routerLink="/docs/events/subscribers">who subscribes to what</a>).</p>
+<p>The server subscribes to its own events. These <strong>system subscribers</strong> are ordinary subscribers with a mark, and the Map and the list show them (<a routerLink="/docs/events/subscribers">who subscribes to what</a>). Only the core and a fixed list of official plugins can carry the mark: a plugin of yours cannot give itself one.</p>
 <figure class="diagram">
     <div class="diagram-scroll" tabindex="0" role="group" aria-label="What depends on events inside the server (scrolls sideways on a narrow screen)">
         <svg viewBox="0 0 740 250" role="img" aria-labelledby="ev-system-t ev-system-d" style="min-width: 640px">

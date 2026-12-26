@@ -5,7 +5,7 @@
     <div class="diagram-scroll" tabindex="0" role="group" aria-label="Where each number of the Overview comes from (scrolls sideways on a narrow screen)">
         <svg viewBox="0 0 740 360" role="img" aria-labelledby="ev-numbers-t ev-numbers-d" style="min-width: 640px">
             <title id="ev-numbers-t">Where each number of the Overview comes from</title>
-            <desc id="ev-numbers-d">Published and delivered per type, and delivered, failed, retried and dead-lettered per subscriber, are counted in memory by the copy that did the work. Pending, in flight and dead are read from the transport and shared by copies on a durable transport. Sockets sent and dropped are counted by the sockets. A sampler takes the totals every 10 seconds for the charts.</desc>
+            <desc id="ev-numbers-d">Published and delivered per type, and delivered, failed, retried and dead-lettered per subscriber, are counted in memory by the copy that did the work. Pending, in flight and dead are read from the transport and shared by copies on a durable transport. Sockets sent and dropped are counted by the sockets. Events published as local (such as the log lines) are not counted. A sampler takes the totals every 10 seconds for the charts.</desc>
             <defs><marker id="ev-numbers-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
             <rect x="0" y="130" width="130" height="60" rx="6" class="dg-box dg-key"/>
             <text x="65" y="148.5" text-anchor="middle"><tspan x="65" dy="0" class="dg-b">publish</tspan><tspan x="65" dy="16" class="dg-s">type counter:</tspan><tspan x="65" dy="16" class="dg-s">published</tspan></text>
@@ -23,18 +23,19 @@
             <path d="M310,172 C350,172 350,228 388,228" class="dg-line  " marker-end="url(#ev-numbers-a)"/>
             <rect x="0" y="290" width="740" height="56" rx="6" class="dg-box dg-ghost"/>
             <text x="370" y="314.5" text-anchor="middle"><tspan x="370" dy="0" class="dg-b">Sampler: every 10 seconds the totals, and the 50 busiest types and subscribers, become one point</tspan><tspan x="370" dy="16" class="dg-s">10-second points for the last hour, then 5-minute points · kept in memory, lost on restart</tspan></text>
-            <text x="120" y="232" text-anchor="middle" class="dg-muted"><tspan x="120" dy="0" class="dg-s">Not recorded: the events</tspan><tspan x="120" dy="16" class="dg-s">a subscriber received</tspan></text>
+            <text x="65" y="212" text-anchor="middle" class="dg-muted"><tspan x="65" dy="0" class="dg-s">local events (log:entry)</tspan><tspan x="65" dy="16" class="dg-s">are not counted</tspan></text>
+            <text x="120" y="256" text-anchor="middle" class="dg-muted"><tspan x="120" dy="0" class="dg-s">Not recorded: the events</tspan><tspan x="120" dy="16" class="dg-s">a subscriber received</tspan></text>
         </svg>
     </div>
-    <figcaption>Counters live in the memory of each copy; queue sizes live in the transport. The server adds the copies together when it answers.</figcaption>
+    <figcaption>Counters live in the memory of each copy; queue sizes live in the transport. The server adds the copies together when it answers. An event published as local is not traffic and is not counted.</figcaption>
 </figure>
 <p>The counters live in the memory of each copy and count what that copy did. The sizes of the queues (<em>pending</em>, <em>in flight</em>, <em>dead</em>) are not counted: they are read from the transport, so on a database or RabbitMQ transport every copy sees the same figure. When the server answers it adds the copies together (<a routerLink="/docs/events/copies">running several copies</a>).</p>
 <h2 id="overview">The Overview tab</h2>
 <p>It is the first tab for a person with <code ngNonBindable>events:admin</code>; others keep Live first.</p>
 <ul>
-    <li><strong>Tiles</strong> for the totals: published, delivered, failed, pending, in flight, dead letters, sockets sent and dropped, connections, and the rates per second over the last minute. A tile for the copies and one for scheduled events appear when the server has them.</li>
-    <li><strong>Charts</strong> over 10 minutes, 1 hour or 24 hours (<code ngNonBindable>range</code> in the address), refreshed every 5, 10 or 30 seconds or not at all (stored in the browser). A rate is a count divided by the step of the chart; a missing interval is drawn as 0.</li>
-    <li><strong>Busiest types</strong> and <strong>subscribers</strong>. Subscribers with failures, dead letters or a backlog come first.</li>
+    <li><strong>Tiles</strong> for the totals: <em>Published</em>, <em>Delivered</em> and <em>Failing</em> (each with its rate per second over the last minute and a count since start), <em>Backlog</em> (pending and in flight), <em>Dead letters</em>, <em>Connections</em> (with sockets sent and dropped) and <em>Transport</em> (its name, and "Not durable" when a restart loses its queues). A <em>Copies</em> tile (with the number of problems) and a <em>Scheduled</em> tile appear when the server has them.</li>
+    <li><strong>Charts</strong> over 10 minutes, 1 hour or 24 hours (<code ngNonBindable>range</code> in the address), refreshed every 5, 10 or 30 seconds or not at all (stored in the browser). A rate is a count divided by the step of the chart; a missing interval is drawn as 0. The page asks again only after the previous answer has come, waits longer after each error (twice as long, up to one minute, until an answer arrives) and stops asking while its browser tab is hidden.</li>
+    <li><strong>Busiest types</strong> and <strong>subscribers</strong>. Subscribers with failures, dead letters or a backlog come first. Types that the server uses for itself (declared with an internal audience, such as <code ngNonBindable>server:heartbeat</code>) are hidden until you turn on <strong>Show system types</strong> (<code ngNonBindable>systypes=1</code> in the address); they then carry a System badge.</li>
     <li><strong>Needs attention</strong> lists a subscriber with dead letters, a failure in the last hour, a backlog that grew since the previous reading, or a backlog that nothing served for 60 seconds. The server has no "backlog grows" field: the Console works it out from two readings, so right after you open the page it has only one.</li>
 </ul>
 <h2 id="pages">A page for one type, a page for one subscriber</h2>
@@ -48,13 +49,15 @@
         <tr><th>Number</th><th>Counts</th></tr>
     </thead>
     <tbody>
-        <tr><td><strong>published</strong> (per type)</td><td>events the bus accepted, on this copy</td></tr>
+        <tr><td><strong>published</strong> (per type)</td><td>events the bus accepted, on this copy. <strong>Local events are not counted</strong>: an event published as <code ngNonBindable>local</code> never leaves the process and is not traffic of the deployment. The best known is <code ngNonBindable>log:entry</code>, one per captured log line; it is neither published nor delivered in the numbers. <code ngNonBindable>server:heartbeat</code> and <code ngNonBindable>log:remote</code> are real events and are counted (as internal types)</td></tr>
         <tr><td><strong>delivered</strong></td><td>per subscriber: calls of a listed broadcast handler that returned, and successful group deliveries. Per type: the same sum for that type. A flow or job counts <em>started</em> and <em>resumed</em> as delivered. The fan-out to sockets is not a subscriber; its frames are in <em>sockets sent</em></td></tr>
         <tr><td><strong>failed</strong></td><td>every failed attempt, retries included: a handler that threw or timed out. A flow or job that could not start or resume</td></tr>
         <tr><td><strong>retried</strong>, <strong>dead-lettered</strong></td><td>attempts that were scheduled again; deliveries that became a dead letter</td></tr>
         <tr><td><strong>pending</strong>, <strong>in flight</strong>, <strong>dead</strong></td><td>the transport's view of a group, right now (not counted by the copy; shared between copies on a durable transport)</td></tr>
         <tr><td><strong>scheduled</strong></td><td>delayed events waiting, in the totals and per type</td></tr>
         <tr><td><strong>rate</strong></td><td>per second: published for a type, delivered for a subscriber, from the last six samples of 10 seconds</td></tr>
+        <tr><td><strong>CPU</strong> (System page, copies)</td><td>a percentage of <strong>one core</strong>, so it can pass 100 (two busy cores read 200). The server also reports the cores it may use (<code ngNonBindable>cpuCores</code> in <code ngNonBindable>GET /status</code>, <code ngNonBindable>status.cores</code> in a heartbeat), and the Console shows "14.5 % of 8 cores"</td></tr>
+        <tr><td><strong>versions</strong></td><td><code ngNonBindable>GET /version</code>, <code ngNonBindable>capabilities.version</code> and <code ngNonBindable>serverVersion</code> of <code ngNonBindable>GET /api/qcli/versions</code> are the server's package version. <code ngNonBindable>supportedVersions</code> and <code ngNonBindable>preferredVersion</code> are versions of the API. A heartbeat reports your application's version when you give one</td></tr>
         <tr><td><strong>since</strong></td><td>when the answering copy started. Counters start from zero at a restart</td></tr>
     </tbody>
 </table>
@@ -63,7 +66,7 @@
     <li><strong>Which events a subscriber received.</strong> The subscriber page says "not a delivery log". <code ngNonBindable>GET /events/history?subscriber=&lt;key&gt;</code> answers <code ngNonBindable>&#123; "items": [], "total": 0, "recorded": false &#125;</code>, because none of the bundled transports keeps a delivery after it is handled. A transport that does can offer it.</li>
     <li><strong>A time series beyond the last 24 hours</strong>, and anything across a restart: the numbers and the samples are in memory.</li>
     <li><strong>A chart for a quiet type.</strong> At each 10-second sample only the 50 busiest types and subscribers get a point (those with activity or a backlog). One that was never among them has no history (404 <code ngNonBindable>no_history</code>); its page then shows the last hour from its own answer.</li>
-    <li><strong>Types nobody declared</strong> are counted together as <code ngNonBindable>(other undeclared)</code>, so invented type names cannot push real ones out.</li>
+    <li><strong>Types nobody declared</strong>: at most <strong>200 distinct names</strong> are counted one by one, in the same way on all three servers, and the rest are counted together as <code ngNonBindable>(other undeclared)</code>, so invented type names cannot push real ones out. A declared type is never dropped to make room for an undeclared one. The same budget holds for the types summed over the copies.</li>
 </ul>
 <h2 id="api">Routes and commands</h2>
 <p>All under <code ngNonBindable>/api/v1/qcli</code>, all <code ngNonBindable>events:admin</code>. Each answers 200 <code ngNonBindable>&#123; "enabled": false &#125;</code> when the numbers are off.</p>
@@ -72,14 +75,14 @@
         <tr><th>Route</th><th>Answer</th></tr>
     </thead>
     <tbody>
-        <tr><td><code ngNonBindable>GET /events/stats?types=&amp;subscribers=</code></td><td>totals, busiest types and subscribers (1 to 100 each, default 10)</td></tr>
+        <tr><td><code ngNonBindable>GET /events/stats?types=&amp;subscribers=&amp;copy=&amp;internal=</code></td><td>totals, busiest types and subscribers (1 to 100 each, default 10), summed over the copies (<code ngNonBindable>copy=&lt;instanceId&gt;</code> reads one, see <a routerLink="/docs/events/copies" fragment="summed">copies</a>). A row of <code ngNonBindable>types</code> has <code ngNonBindable>internal: true</code> when the type is declared with an internal audience; <code ngNonBindable>internal=0</code> (or <code ngNonBindable>false</code>) leaves those rows out of <code ngNonBindable>types</code> and the next ones move up, while the totals still count them; <code ngNonBindable>1</code>, <code ngNonBindable>true</code> or nothing keeps them; any other value is 400</td></tr>
         <tr><td><code ngNonBindable>GET /events/stats/history?from=&amp;to=&amp;step=&amp;type=&amp;subscriber=</code></td><td>points <code ngNonBindable>&#123; t, published, delivered, failed, pending, inFlight, dead &#125;</code>. <code ngNonBindable>from</code>, <code ngNonBindable>to</code> in epoch seconds, default the last hour; <code ngNonBindable>step</code> 10 within the last hour, else 300, or 10 to 86400. The first three are counts in the interval ending at <code ngNonBindable>t</code>, the others are gauges</td></tr>
-        <tr><td><code ngNonBindable>GET /events/types/&lt;type&gt;/stats</code></td><td>one type, with the last hour; 404 <code ngNonBindable>unknown_type</code></td></tr>
-        <tr><td><code ngNonBindable>GET /events/subscribers/&lt;key&gt;/stats</code></td><td>one subscriber; 404 <code ngNonBindable>unknown_subscriber</code></td></tr>
+        <tr><td><code ngNonBindable>GET /events/types/&lt;type&gt;/stats</code></td><td>one type (with <code ngNonBindable>internal</code> when it is), with the last hour; 404 <code ngNonBindable>unknown_type</code></td></tr>
+        <tr><td><code ngNonBindable>GET /events/subscribers/&lt;key&gt;/stats</code></td><td>one subscriber; 404 <code ngNonBindable>unknown_subscriber</code>, also for a flow or job you may not read (it answers exactly as for one that does not exist)</td></tr>
         <tr><td><code ngNonBindable>GET /events/history?subscriber=&lt;key&gt;</code></td><td>see above</td></tr>
     </tbody>
 </table>
-<p>A bad query is 400 <code ngNonBindable>&#123; "error", "field", "code": "invalid_request" &#125;</code>. In the terminal: <code ngNonBindable>events stats [--type &lt;type&gt;] [--subscriber &lt;key&gt;] [--top &lt;n&gt;] [--json]</code>.</p>
+<p>The history of the 50 busiest types that gets a point every 10 seconds lists declared types that are not internal first, then declared internal ones, then undeclared ones. A bad query is 400 <code ngNonBindable>&#123; "error", "field", "code": "invalid_request" &#125;</code>. In the terminal: <code ngNonBindable>events stats [--type &lt;type&gt;] [--subscriber &lt;key&gt;] [--top &lt;n&gt;] [--json]</code>.</p>
 <div class="code-block">
     <span class="code-label">bash</span>
     <pre ngNonBindable><code>curl -s -H "Authorization: Bearer $TOKEN" \
@@ -88,7 +91,7 @@
 <div class="code-block">
     <span class="code-label">json</span>
     <pre ngNonBindable><code>&#123;
-  "enabled": true, "instanceId": "230a82a6-…", "instances": 1, "since": "2026-12-25T23:16:10.431Z",
+  "enabled": true, "instanceId": "230a82a6-…", "instances": 1, "copies": 1, "since": "2026-12-25T23:16:10.431Z",
   "totals": &#123; "published": 5, "delivered": 4, "failed": 1, "pending": 0, "inFlight": 0, "dead": 1,
              "socketsSent": 0, "socketsDropped": 0, "connections": 0,
              "rates": &#123; "published": 0.5, "delivered": 0.4, "failed": 0.1 &#125; &#125;,
