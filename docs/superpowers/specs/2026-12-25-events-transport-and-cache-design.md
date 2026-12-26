@@ -1657,3 +1657,32 @@ checked".
 - The Overview's "Needs attention" and the attention list are unchanged: they list failing entries only.
 - Console: the Health tab shows a one-line summary above the list ("All N services are healthy" / "M of N
   failing"); the empty state remains for an older server that reports nothing.
+
+## 38. Rules from the review of sections 36 and 37 (2026-12-26)
+
+- **A reload applies whatever version differs.** Reloads and saves of one section already run one at a time, and a
+  reload reads the store when its turn comes, so the snapshot it holds is the store's current one: it is applied
+  when its version is different from the one this copy holds (not only when greater), and the 5-minute
+  comparison treats any difference as behind. So a store that lost a section and counts again from 1 (a Redis
+  without persistence, an expired key, a restored file) does not leave the other copies on the old value, and a
+  save on such a copy does not fail with a conflict for ever. (This replaces "only when its version is newer"
+  of 36.)
+- **`ok` means it answered.** `cache` on a store that connects lazily (Redis, the hybrid store) is `ok` after a
+  ping at start and `failing` when the ping fails; it is not reported `ok` before the store answered. The same
+  for any entry: `ok` at start only for what was really started or contacted.
+- **An entry does not outlive what it describes.** After `unregister`, late reports for that id are ignored until
+  it is registered again. A removed Docker host is unregistered at once; weather and admin unregister their
+  entries when they stop. A Docker request that timed out or was aborted does not count as "cannot reach
+  Docker": only a failed connection does.
+- **The update check** has one budget: the factory may take as long as its fetches can (their timeouts summed),
+  and the lock outlives that budget, so a slow Plugin store does not free the lock while the check still runs.
+- **Console, module styles.** The kit sets `data-qcli-ext` itself, from the id its build put in the CSS, on the
+  element it is mounted into and on its overlay root, so the attribute and the selector cannot disagree whatever
+  id the host registered. The fallback half of the selector (`.qcli-extension:not([data-qcli-ext])`, for an older
+  host) does not match the overlay root of a module built with an older kit, so a new module's rules never apply
+  inside an old module's dialogs and menus.
+- **Console, Health summary** counts the failing entries of the other copies too when they are listed below
+  ("M of N failing" over all copies; "All services are healthy" only when no copy reports a failure).
+- Known, not done: the step cache key is a plain SHA-256 over text that can include secret values, and a private
+  namespace still shows its keys, so someone with `cache:read` could test guesses of a weak secret offline. A
+  keyed hash needs a secret every copy shares; the server has no such secret that is always set.
