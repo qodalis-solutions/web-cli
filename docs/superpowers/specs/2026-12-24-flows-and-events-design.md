@@ -1876,6 +1876,24 @@ every copy and after a restart, and no sampler runs.
 - Command `flows stats [--range 1h|24h|7d]`: the same answer as text (flows, now, runs, duration, then the top
   and failing flows as tables), `--json` for the answer itself.
 
+Settled by the Node implementation (the vectors are the judge):
+
+- When `now` is exactly on a bucket boundary, `to` is the boundary after it.
+- A flow appears once in `topFlows` and in `failing`, under the name stored on its latest run in the range (a
+  deleted flow keeps that name, a renamed flow shows its newest).
+- `lastFailedAt` is `completedAt`, or `createdAt` without one, of the latest failed or timed-out run; ties go to
+  the larger run id; `lastError` is that run's error code.
+- `avg` rounds half up; `p95` is element `ceil(0.95 * n) - 1` of the ascending list; a negative duration counts
+  as 0.
+- No `range` or an empty one is `24h`; a repeated `range` is 400. The permission is checked before the range.
+- A bucket is found from the prefix of the stored ISO `createdAt` (16 characters for minutes, 13 for hours), so
+  the grouping is the same on every database.
+- MCP tool `flows_stats` (`range`), listed with the plugin's other read tools.
+- A vector case with `"noRuns": true` seeds only the flows.
+- The Console's runs list takes `rfrom` and `rto` in its URL (sent as `from` and `to`); "Waiting longest" asks for
+  every wait kind, so queued runs count; a reload asks 30 s after the last answer and an event never causes one
+  within 10 s of the last request.
+
 Cost: the counts are grouped in the store (by flow and status, and by bucket and status); only the duration
 sample reads rows. The route has no cache; the Console asks it at most every 10 seconds.
 
