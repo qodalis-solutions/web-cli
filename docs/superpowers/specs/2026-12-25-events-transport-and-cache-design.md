@@ -1500,3 +1500,84 @@ Reviews of the Python port, the .NET port, the reference server's copies code an
   list with the plugin folders by equality. The shared vector files are byte-identical copies of Node's.
 - **Console.** Replay all and Discard all on the Delivery tab and on a subscriber's page repeat with `before`
   while the answer says `more`, as the group actions on the Queues tab do, and show the total.
+
+## 35. One caching mechanism for every feature (2026-12-26)
+
+An audit of the Node server found 32 places that keep a value to avoid computing or fetching it again. Six use
+the cache service; three are wrong when several copies run. This section is the rule and the changes.
+
+### 35.1 The rule for a plugin author
+
+Anything kept only to avoid recomputing or refetching a value that can be written as JSON goes through
+`context.cache` (or `context.cache.local` when the value is about this machine): `getOrCreate` with a TTL and
+tags, invalidated with `invalidateOn(<the change event>)`, never by a local delete alone.
+
+Exceptions, which stay in the process: live handles and clients, secrets, synchronous hot paths (compiled flow
+graphs, expression caches), state that is not derived from anything (trigger indexes, lockouts, rate limits),
+durable fallbacks (a last good file), and everything inside the events machinery (transports, the bus, the
+subscribers list, event numbers): **the events code never uses the cache**, because the cache's invalidation
+travels over events. An exception that is a cache registers itself (35.4) so an administrator sees it.
+
+### 35.2 Settings reach every copy
+
+- The core's stored configuration provider and the admin plugin's Console-plugin settings subscribe to
+  `config:changed` (a system subscription, title "Reloads changed settings", source `core` and `admin`): on an
+  event from another copy they read the named section again from the store and run its `apply` as a local save
+  does. An event this copy published itself is ignored. A section that fails to load or apply keeps its old
+  value, logs a warning, and is reported as the health entry `config:reload` until a later reload works.
+- `config:changed` carries the section name and never the values.
+
+### 35.3 A delete on a store that is not shared is announced
+
+When the main store is not shared between copies (the memory store) and the event transport is not the memory
+one, an explicit delete, tag invalidation or clear of a namespace is published as `cache:invalidated`
+(`{ namespace, keys? | tags? | all: true }`, at most 100 keys an event, more become `all` for the namespace) and
+every other copy applies it to its own store. The type is declared by the core: internal, no history, no
+triggers, not visible to flows. A copy ignores its own. With the Redis store nothing changes (the store is
+shared; its local tier already announces). `invalidateOn` is unchanged.
+
+### 35.4 Local caches register
+
+`cache.registerLocal({ name, title, stats: () => ({ entries, bytes?, hits?, misses? }), clear?: () => void })`
+(name `<plugin>.<what>`, one per name; unregistered when the plugin stops). `GET /cache/stats` lists them under
+`stores` with `kind: "registered"` and their plugin; the Console's Cache tab shows them in their own group
+"Kept in this process" with entries, hit rate when known, and Clear when `clear` exists (permission
+`cache:admin`, audited, this copy only — said so in the dialog). Values and keys are never exposed. With several
+copies the numbers are this copy's; `?copy=` is not offered for them. Registered at least: flows compiled
+graphs, flows expression caches, the database transport's group rows (stats only, registered by the transport's
+plugin, not by events code calling the cache: the registration is a function the plugin passes), docker folder
+checks.
+
+### 35.5 Moved onto the service
+
+- Admin update check: namespace `admin`, key `updates`, TTL twice the check interval, `getOrCreate`; one copy
+  checks and the others read; the file stays as the cold start.
+- Admin attention list and the docker compose-version check: `cache.local.getOrCreate` (about this machine).
+- `GET /flows/stats` (flows spec 25.1): `getOrCreate` per range, TTL 10 s, tag `flows:stats`, invalidated by
+  nothing (the TTL is the bound); the answer's `to` and buckets are those of the cached computation.
+
+### 35.6 Flows and the cache
+
+- **A step may cache its result.** `action.http` with method GET and `action.command` take
+  `cache: { key: <expression>, ttlSeconds: 1..86400 }`. The key is evaluated per run; the entry lives in the
+  namespace `flows.steps`, under `<flowId>:<nodeId>:<sha256 of the key>`, tagged `flow:<flowId>`. A hit skips the
+  call and the step's output is the stored one with `cached: true`; the trace says "from cache". Only a
+  successful result is stored, never one over 256 KB, never in a debug run when the step is being re-run by hand.
+  Publishing a new version of the flow, disabling or deleting it invalidates `flow:<flowId>`.
+- **`cache.invalidate` step**: `{ namespace, tags?: [...], keys?: [...] }`, one of the two required, at most 50
+  each. It needs the flow permission `flows:cache` on whoever publishes the flow, and may name only `flows.steps`
+  or a namespace listed in the plugin option `flows.cacheNamespaces` (default none); anything else fails
+  validation. No `cache.get` / `cache.set` steps and no triggers on cache events.
+- Webhook tokens, definitions and the trigger index are not cached (35.1).
+
+### 35.7 Polls become events
+
+Flow custom actions and messaging providers are reloaded by `flows:actions-changed` and
+`messaging:providers-changed` (internal, system subscriptions with titles) on every copy at once; the existing
+30 and 60 second polls stay as the safety net.
+
+### 35.8 Vectors
+
+`2026-12-26-cache-one-mechanism-vectors.json`: `cache:invalidated` payloads (what is published for a delete, a
+tag invalidation, 101 keys, a clear) and what a receiving copy removes; the step cache key (`flowId`, `nodeId`,
+key → entry key) and what is and is not stored; `cache.invalidate` validation cases.
