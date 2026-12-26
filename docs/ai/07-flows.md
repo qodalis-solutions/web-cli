@@ -194,8 +194,8 @@ Built-in step types (YAML short name in parentheses; ports are where the run goe
 | `control.if` (`if`) | true, false | `condition` (expression) | `{ result }` |
 | `control.switch` (`switch`) | `case:<key>`, default | `value` (expression), `cases` | `{ matched }` |
 | `control.wait` (`wait`) | out | `duration` or `until` (one of them; at most 30 days) | `{ resumedAt }` |
-| `action.command` (`command`) | out, error | `command` (template); needs `commands:execute` | `{ exitCode, outputs, text }`; non-zero exit is `command_failed` |
-| `action.http` (`http`) | out, error | `method`, `url`, `headers`, `body`, `expect_status`; needs `http:request` | `{ status, headers, body, truncated? }` |
+| `action.command` (`command`) | out, error | `command` (template), `cache`; needs `commands:execute` | `{ exitCode, outputs, text }`; non-zero exit is `command_failed` |
+| `action.http` (`http`) | out, error | `method`, `url`, `headers`, `body`, `expect_status`, `cache` (GET only); needs `http:request` | `{ status, headers, body, truncated? }` |
 | `action.publishEvent` (`publish_event`) | out | `event`, `data`; needs `events:publish` | `{ id }` |
 | `action.notify` (`notify`) | out | `severity` (info, warning, error), `title`, `message`, `link`, `required_permission` | `{ key }` |
 | `action.log` (`log`) | out | `level` (info default, debug, warning, error), `message`, `data` | |
@@ -203,6 +203,7 @@ Built-in step types (YAML short name in parentheses; ports are where the run goe
 | `control.loop` (`loop`) | each, done | `items` (expression giving a list, at most 1,000), `as` (default `item`) | each pass has `vars.<as>` and `vars.<as>_index`; `done` gives `{ count }` |
 | `control.subflow` (`run_flow`) | out, error | `flow`, `input`, `wait` (default true); needs `flows:run` | the child's output; at most 7 levels (`too_deep`) |
 | `control.waitForEvent` (`wait_for_event`) | out, timeout | `event`, `match`, `filter`, `timeout` (at most 30 days) | `{ event }` |
+| `cache.invalidate` (`invalidate_cache`) | out, error | `namespace` (written out), `tags` and/or `keys` (at most 50 each); needs `flows:cache` | `{ namespace, deleted }`; see Flows and the cache |
 | `human.task` (`task`) | one port per outcome, timeout | see People and tasks | |
 | `control.end` (`end`), `control.fail` (`fail`) | none | `output`; `message` | |
 
@@ -637,7 +638,8 @@ Prefix `/api/v1/qcli/flows`. Lists take `page` (from 1) and `size` (1 to 100, de
 | `POST /{id}/enable`, `/disable` | `flows:publish` | 400 `not_published` |
 | `GET /{id}/versions[/{n}]`, `POST /{id}/versions/{n}/restore` | read, `flows:edit` | restore copies a version into the draft |
 | `POST /{id}/run` | `flows:run` | `{ input?, version?: number \| 'draft' }` → 202 `{ runId }`; 400 `not_published`, `invalid_input`; 409 `flow_busy`; `'draft'` also needs `flows:edit` |
-| `GET /runs`, `GET /runs/{id}`, `GET /runs/{id}/steps` | `flows:read` | `flow`, `status`, `from`, `to` |
+| `GET /stats` | `flows:read` | `range` `1h`, `24h` (default), `7d`; 400 `invalid_field` otherwise; see The Flows overview |
+| `GET /runs`, `GET /runs/{id}`, `GET /runs/{id}/steps` | `flows:read` | `flow` (id or name; a value that matches no flow is read as an id), `status`, `from`, `to` |
 | `POST /runs/{id}/cancel`, `/retry` | `flows:run` | 400 `not_cancellable`, `not_retryable` |
 | `GET /steps`, `GET /schema` | `flows:read` | step catalog, JSON Schema (both with an `ETag`) |
 | `POST /yaml/check`, `POST /yaml`, `POST /import` | read, read, `flows:edit` | see Write a flow in YAML |
@@ -674,9 +676,10 @@ flows publish <name> [--note text] | flows enable <name> | flows disable <name>
 flows duplicate <name> --as <new-name> | flows delete <name> --yes [--force]
 flows run <name> [--input '<json>'] [--draft] [--wait]
 flows runs [--flow name] [--status s] | flows runs show|cancel|retry <id> | flows runs prune --older 30d --yes
+flows stats [--range 1h|24h|7d]
 ```
 
-MCP (when enabled): `flows_list`, `flows_get`, `flows_steps`, `flows_validate`, `flows_save_draft` (a `definition` object or `yaml`), `flows_publish`, `flows_set_enabled`, `flows_run` (`wait: true` waits up to 60 seconds), `flows_runs`, `flows_run_get`, `flows_run_retry`, `flows_run_cancel`, `flows_schema`, `flows_check_yaml`, `flows_import`, `flows_export`, `flows_sources`, `flows_tasks`, `flows_task_get`, `flows_task_complete` and the action tools (`flows_actions_list`, `flows_action_get`, `flows_action_save`, `flows_action_delete`, `flows_action_test`). There is no flow delete tool.
+MCP (when enabled): `flows_list`, `flows_get`, `flows_steps`, `flows_validate`, `flows_save_draft` (a `definition` object or `yaml`), `flows_publish`, `flows_set_enabled`, `flows_run` (`wait: true` waits up to 60 seconds), `flows_runs`, `flows_stats` (`range`; null is 24h), `flows_run_get`, `flows_run_retry`, `flows_run_cancel`, `flows_schema`, `flows_check_yaml`, `flows_import`, `flows_export`, `flows_sources`, `flows_tasks`, `flows_task_get`, `flows_task_complete` and the action tools (`flows_actions_list`, `flows_action_get`, `flows_action_save`, `flows_action_delete`, `flows_action_test`). There is no flow delete tool.
 
 ## Permissions
 
@@ -687,10 +690,43 @@ MCP (when enabled): `flows_list`, `flows_get`, `flows_steps`, `flows_validate`, 
 | `flows:publish` | publish, enable, disable |
 | `flows:run` | run, cancel, retry |
 | `flows:tasks` | see and work on tasks for people |
+| `flows:cache` | a flow may delete cache entries (`cache.invalidate`): the flow lists it and its publisher holds it |
 | `flows:admin` | definition sources, pruning, every task (reassign, cancel) |
 | `jobs:read`, `jobs:edit`, `jobs:manage` | jobs: see; create, edit, delete runtime jobs; start, stop, test |
 
 The API gate needs `flows:read`; the service checks the finer permission per action, so a `flows:run`-only token can run but not edit. A flow runs as `flow:<name>` with exactly its `permissions` list; each step type has `requiredPermissions` (`commands:execute`, `http:request`, `events:publish`, `messaging:send`, `jobs:manage`, ...) that the list must hold, else `permission_denied`. `jobs:edit` is new: a group or token that had `jobs:manage` does not gain it by itself, so existing installations must grant it to whoever creates or edits runtime jobs. A server without sign-in treats every caller as trusted.
+
+## The Flows overview
+
+`GET /api/v1/qcli/flows/stats?range=1h|24h|7d` (`flows:read`; no or empty `range` is `24h`; another value or a repeated one is 400 `invalid_field` on `range`; the permission is checked first) answers "are the flows healthy"; the Console shows it at `/x/flows/overview` (button **Overview** on the list; range in the URL), `flows stats [--range] [--json]` prints it, the MCP tool `flows_stats` returns it. Computed from the stored runs when asked (same on every copy and after a restart, no sampler), kept 10 seconds per range in the server's cache (`flows:stats:<range>`, tag `flows:stats`), so `to` and the buckets are those of the kept answer.
+
+- **Window:** `to` is now rounded up to the next bucket boundary in UTC (the boundary after it when now is on one), `from` is `to` minus the range; `bucketSeconds` is 60 for `1h` (60 buckets) and 3600 for `24h` (24) and `7d` (168).
+- **Fields:** `flows { total, enabled }`; `now { running, waiting, queued, waitingSince }` (at this moment, not limited by the range; `waitingSince` the oldest wait, `null` when none); `runs { total, completed, failed, timedOut, cancelled, active }` (runs **created** in `[from, to)` by their status now; `active` = queued, running, waiting; debug runs count); `durationMs { avg, p95, max, sample }`; dense `buckets [{ at, started, completed, failed }]` oldest first (a run is in the bucket of its `createdAt`; `failed` = failed and timed out); `topFlows` (at most 10, most runs, then name, then id: `runs`, `failed`, `avgMs`, `lastRunAt`); `failing` (at most 10 flows with a failed or timed-out run: `failed`, `lastFailedAt`, `lastError`).
+- **Duration** is `completedAt - startedAt` over the finished runs created in the range that have both, the 5,000 most recently completed at most (`sample`); a run that waited counts its wait. `avg` rounds half up, `p95` is element `ceil(0.95 n) - 1` of the ascending list, a negative duration is 0; all three are `null` for an empty sample.
+- A flow appears once per list, under the name stored on its latest run in the range (a deleted flow keeps it). `stats` is a reserved flow name (with `runs`, `tasks`, `actions`): it cannot be created or renamed to; `GET /flows/runs?flow=` with a value that matches no flow is read as a flow id, not a 404.
+- **Console:** tiles Enabled flows, Running now, Waiting now (oldest since), Runs, Failed (share of finished runs), Duration (average, p95), Open tasks (`flows:tasks`); chart of started, completed and failed; tables Most active flows, Failing flows, Waiting longest (five runs). It reloads 30 s after the last answer, on `flow:*` events at most once per 10 s, never overlapping, backing off after errors, paused in a hidden tab; "Updated" is the time the answer was received.
+
+## Flows and the cache
+
+- **Step cache.** `action.http` (method GET, written or left out; another method is `invalid_field` on `cache`) and `action.command` take `cache: { key, ttlSeconds }` (YAML `cache:` with `key:` and `ttl_seconds:`; `ttlSeconds` 1 to 86,400; `key` a template evaluated per run). A hit skips the call: the output is the stored one plus `cached: true`, the debug trace says "from cache" and the Console marks the step "From cache" (needs `cached: true` and the `cache` option). Only a successful result is stored; never a failure, an absent or null output, a result over 256 KB, or anything from a debug run (a debug run reads a hit, stores nothing). Nothing is cached without the server's cache service.
+- **Entry key:** namespace `flows.steps`, `<flowId>:<version>:<nodeId>:<hex HMAC-SHA-256(key, rendered key + NUL + request digest)>`, tag `flow:<flowId>`; `version` is the version the run executes (0 for a draft); the request digest is the SHA-256 of the canonical JSON of what the step is about to do after templates and secrets are resolved (`action.http`: method, URL, header names lower-cased and sorted, header values, body; `action.command`: command, args, input), so another URL, a rotated secret, an edited draft or another version never reads another request's result. The HMAC key is one random 32-byte value in the private namespace `flows.steps-key` (no expiry; copies on a shared store share it; no route shows it); when lost a new one is made and old results are never hit again and expire by TTL.
+- **Dropped** when the TTL ends, a new version is published, the flow is disabled or deleted (tag `flow:<flowId>`, on every copy), a `cache.invalidate` step names it, or someone clears it on the Cache tab.
+- **Private:** `flows.steps` is a private namespace: the Cache tab, `GET /cache/entry`, `cache get` and MCP show key, size, expiry and tags, never the value. The value is stored as the step produced it (a masked value would break the steps that use it); with a Redis store it is at rest there like any cached answer, so keep that Redis private.
+- **`cache.invalidate`** (`invalidate_cache`): `namespace` (written out, never a template) `flows.steps` or one of the plugin setting `cacheNamespaces` (a list, empty by default); `tags` and/or `keys`, at most 50 each, as the namespace's plugin wrote them, without the namespace; answers `{ namespace, deleted }`. The flow must list `flows:cache` and whoever publishes it must hold it. A namespace that is not allowed is `invalid_field` on `namespace` when saved and `namespace_not_allowed` if a setting change makes it so later. There are no steps that read or write the cache, and no trigger on cache events.
+
+```yaml
+steps:
+  - id: rates
+    type: http
+    url: "https://api.example.com/rates?base={{ trigger.input.currency }}"
+    cache:
+      key: "rates:{{ trigger.input.currency }}"
+      ttl_seconds: 600
+  - id: drop_prices        # needs flows:cache in the flow's permissions, and "shop" in cacheNamespaces
+    type: invalidate_cache
+    namespace: shop
+    tags: [prices]
+```
 
 ## Trace and debug a flow run
 
