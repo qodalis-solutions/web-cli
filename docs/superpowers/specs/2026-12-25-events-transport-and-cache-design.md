@@ -1492,5 +1492,11 @@ Reviews of the Python port, the .NET port, the reference server's copies code an
   (`failed ...`) and answered 500 `action_failed`, as for the group actions. The route policy of the users plugin
   lets a caller with `events:read` reach these routes and the group actions; the handler asks `events:operate`
   and audits the refusal.
+  A `before` that is not a readable time is 400 `invalid_request` too, and a refused body is audited.
+- **RabbitMQ, the pause marker is not remembered by the client.** A library that declares queues again after a
+  reconnect (aio-pika's robust channel) must not hold the marker: it is declared and deleted on a short-lived
+  channel, so a resumed group does not come back paused after a reconnect.
+- **Official lists** name only plugins that server has (Python's has no `users-postgres`); the test compares the
+  list with the plugin folders by equality. The shared vector files are byte-identical copies of Node's.
 - **Console.** Replay all and Discard all on the Delivery tab and on a subscriber's page repeat with `before`
   while the answer says `more`, as the group actions on the Queues tab do, and show the total.
