@@ -104,12 +104,12 @@
     <div class="diagram-scroll" tabindex="0" role="group" aria-label="Delayed delivery (scrolls sideways on a narrow screen)">
         <svg viewBox="0 0 760 270" role="img" aria-labelledby="ev-delay-t ev-delay-d" style="min-width: 640px">
             <title id="ev-delay-t">Delayed delivery</title>
-            <desc id="ev-delay-d">A publish with notBefore or delaySeconds is stored in the scheduled store instead of the transport. A sweep every 5 seconds lets one copy claim due rows for 60 seconds, in pages of 20. The row is released as an ordinary event with the same id, the release time as its time, and the request time in requestedAt, then deleted. A scheduled event can be cancelled until then.</desc>
+            <desc id="ev-delay-d">A publish with notBefore or delaySeconds is stored in the scheduled store instead of the transport. A sweep every 5 seconds lets one copy claim due rows for 60 seconds, in pages of 20. The row is released as an ordinary event with the same id, the release time as its time, the request time in requestedAt and the audience its type has at that moment, then deleted. An administrator can list the scheduled events and cancel one until then.</desc>
             <defs><marker id="ev-delay-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
             <rect x="0" y="40" width="160" height="80" rx="6" class="dg-box dg-key"/>
             <text x="80" y="60.5" text-anchor="middle"><tspan x="80" dy="0" class="dg-b">Request</tspan><tspan x="80" dy="16" class="dg-s">notBefore or</tspan><tspan x="80" dy="16" class="dg-s">delaySeconds</tspan><tspan x="80" dy="16" class="dg-s">up to 7 days ahead</tspan></text>
             <rect x="230" y="20" width="200" height="120" rx="6" class="dg-box "/>
-            <text x="330" y="52.5" text-anchor="middle"><tspan x="330" dy="0" class="dg-b">Scheduled store</tspan><tspan x="330" dy="16" class="dg-s">id, type, data (16 KB)</tspan><tspan x="330" dy="16" class="dg-s">notBefore, requestedAt</tspan><tspan x="330" dy="16" class="dg-s">memory: 10,000 rows</tspan><tspan x="330" dy="16" class="dg-s">database: 100,000 rows</tspan></text>
+            <text x="330" y="52.5" text-anchor="middle"><tspan x="330" dy="0" class="dg-b">Scheduled store</tspan><tspan x="330" dy="16" class="dg-s">id, type, data (16 KB)</tspan><tspan x="330" dy="16" class="dg-s">notBefore, requestedAt</tspan><tspan x="330" dy="16" class="dg-s">memory: 10,000 rows, 16 MB</tspan><tspan x="330" dy="16" class="dg-s">database, RabbitMQ: 100,000 rows</tspan></text>
             <path d="M160,80 L228,80" class="dg-line  " marker-end="url(#ev-delay-a)"/>
             <rect x="500" y="40" width="130" height="80" rx="6" class="dg-box "/>
             <text x="565" y="60.5" text-anchor="middle"><tspan x="565" dy="0" class="dg-b">Sweep</tspan><tspan x="565" dy="16" class="dg-s">every 5 s</tspan><tspan x="565" dy="16" class="dg-s">one copy claims</tspan><tspan x="565" dy="16" class="dg-s">due rows (60 s)</tspan></text>
@@ -118,13 +118,13 @@
             <rect x="660" y="40" width="100" height="80" rx="6" class="dg-box "/>
             <text x="710" y="76.5" text-anchor="middle"><tspan x="710" dy="0" class="dg-b">Event bus</tspan><tspan x="710" dy="16" class="dg-s">as usual</tspan></text>
             <path d="M630,80 L658,80" class="dg-line  " marker-end="url(#ev-delay-a)"/>
-            <text x="500" y="172" text-anchor="start" class="dg-muted"><tspan x="500" dy="0" class="dg-s">Released event: same id,</tspan><tspan x="500" dy="16" class="dg-s">timestamp = release time,</tspan><tspan x="500" dy="16" class="dg-s">requestedAt = request time</tspan></text>
+            <text x="500" y="172" text-anchor="start" class="dg-muted"><tspan x="500" dy="0" class="dg-s">Released event: same id,</tspan><tspan x="500" dy="16" class="dg-s">timestamp = release time,</tspan><tspan x="500" dy="16" class="dg-s">requestedAt = request time,</tspan><tspan x="500" dy="16" class="dg-s">audience = the type's today</tspan></text>
             <rect x="0" y="190" width="430" height="64" rx="6" class="dg-box dg-ghost"/>
-            <text x="215" y="218.5" text-anchor="middle"><tspan x="215" dy="0" class="dg-s">Until then: GET /events/scheduled lists it (events:read),</tspan><tspan x="215" dy="16" class="dg-s">DELETE /events/scheduled/&lt;id&gt; cancels it (events:operate)</tspan></text>
+            <text x="215" y="218.5" text-anchor="middle"><tspan x="215" dy="0" class="dg-s">Until then: GET /events/scheduled lists it (events:admin),</tspan><tspan x="215" dy="16" class="dg-s">DELETE /events/scheduled/&lt;id&gt; cancels it (events:operate)</tspan></text>
             <path d="M330,140 L330,188" class="dg-line dg-dash "/>
         </svg>
     </div>
-    <figcaption>A delayed event is not on the transport until it is due. When it is released it is an ordinary event with the same id.</figcaption>
+    <figcaption>A delayed event is not on the transport until it is due. When it is released it is an ordinary event with the same id and the audience its type has then.</figcaption>
 </figure>
 <p>Publish with a time and the event waits in the <strong>scheduled store</strong>. It is not on the transport, so nothing is delivered or broadcast early.</p>
 <div class="code-block">
@@ -147,8 +147,9 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 <h3>Rules and limits</h3>
 <ul>
     <li><code ngNonBindable>notBefore</code> must be a real calendar time with a zone, at most <strong>7 days</strong> ahead. A time that is not after now is published at once. Without a zone, or something like <code ngNonBindable>2026-02-30</code>, it is 400 <code ngNonBindable>invalid_event</code>. <code ngNonBindable>delaySeconds</code> may be a fraction; 0 means at once.</li>
-    <li>Data at most <strong>16 KB</strong>. One signed-in person or token holds at most <strong>500</strong> scheduled events (429 <code ngNonBindable>too_many_scheduled</code>); code that schedules is limited only by the store.</li>
-    <li>The release keeps the <strong>same id</strong>. Its <code ngNonBindable>timestamp</code> is the release time and <code ngNonBindable>requestedAt</code> is when it was asked for (<code ngNonBindable>qclirequestedat</code> in CloudEvents). The audience is the type's declaration at release time.</li>
+    <li>Data at most <strong>16 KB</strong>, counted in UTF-8 bytes (400 <code ngNonBindable>invalid_event</code>). One signed-in person or token holds at most <strong>500</strong> scheduled events (429 <code ngNonBindable>too_many_scheduled</code>); code that schedules (a plugin, a flow step) is limited only by the store's own cap. The memory store also keeps at most 16 MB of data. Every cap is checked by the insert itself, never by counting first, so two copies cannot both slip past it (on PostgreSQL a cap can be passed by the number of copies inserting at that very moment; a cap is a safety bound, not an exact quota).</li>
+    <li>The release keeps the <strong>same id</strong>. Its <code ngNonBindable>timestamp</code> is the release time and <code ngNonBindable>requestedAt</code> is when it was asked for (<code ngNonBindable>qclirequestedat</code> in CloudEvents). The audience is the one an immediate publish of the type would have <em>at release</em>, even when the type was changed or deleted after you scheduled the event (a type that no longer exists is released like an undeclared type: for code on the server only).</li>
+    <li><strong>With the outbox,</strong> a delay the transport cannot hold (data over 16 KB, or RabbitMQ without <code ngNonBindable>scheduleDatabase</code>) is refused when the event is enqueued, not later; a row the transport refuses for good is removed and the rows behind it go on; a store that is full (429) defers only that row, for a while, while the rows behind it go on.</li>
     <li>A sweep runs every 5 seconds. One copy claims due rows for 60 seconds, in pages of 20, and a row is deleted as soon as the transport has the event. A publish that failed stays and is tried again at the next sweep. A database store judges "due" by the database's clock, so copies whose clocks differ agree.</li>
 </ul>
 <table>
@@ -156,13 +157,13 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
         <tr><th>Transport</th><th>Where delayed events wait</th><th>Limit</th><th>Survives a restart</th></tr>
     </thead>
     <tbody>
-        <tr><td>Memory</td><td>in the process</td><td>10,000 events, 16 MB of data</td><td><strong>no</strong></td></tr>
+        <tr><td>Memory</td><td>in the process</td><td>10,000 events and 16 MB of data</td><td><strong>no</strong></td></tr>
         <tr><td>Database</td><td>table <code ngNonBindable>QcliScheduledEvents</code> of the events database</td><td>100,000 events</td><td>yes</td></tr>
-        <tr><td>RabbitMQ</td><td>a database of the databases plugin, setting <code ngNonBindable>scheduleDatabase</code></td><td>100,000 events</td><td>yes; without the setting a delayed publish is 409 <code ngNonBindable>delay_needs_database</code></td></tr>
+        <tr><td>RabbitMQ</td><td>a table in a database of the databases plugin, setting <code ngNonBindable>scheduleDatabase</code> (the same table as the database transport's)</td><td>100,000 events (429 <code ngNonBindable>too_many_scheduled</code> past it)</td><td>yes; without the setting a delayed publish is 409 <code ngNonBindable>delay_needs_database</code></td></tr>
     </tbody>
 </table>
 <p class="note"><strong>Warning:</strong> on the memory transport delayed events are lost when the server restarts.</p>
-<p>See what waits: <code ngNonBindable>GET /events/scheduled?type=&amp;page=&amp;size=</code> (<code ngNonBindable>events:read</code>; due first; you see the rows of your audience; <code ngNonBindable>events:admin</code> also sees <code ngNonBindable>requestedBy</code>, internal types and all data) and <code ngNonBindable>events scheduled [--type &lt;pattern&gt;]</code>. Cancel one with <code ngNonBindable>DELETE /events/scheduled/&lt;id&gt;</code> or <code ngNonBindable>events cancel &lt;id&gt;</code> (<code ngNonBindable>events:operate</code>): 204, or 404 <code ngNonBindable>unknown_scheduled</code> if it was already released or you cannot see it. The Console shows a <strong>Scheduled</strong> tile on the Overview, a list under Queues with Cancel, and a "Deliver later" choice in the publish dialog.</p>
+<p>See what waits: <code ngNonBindable>GET /events/scheduled?type=&amp;page=&amp;size=</code> and <code ngNonBindable>events scheduled [--type &lt;pattern&gt;]</code>. <strong>Both need <code ngNonBindable>events:admin</code></strong> (403 with <code ngNonBindable>events:read</code> alone): an administrator sees every scheduled event, with its data and <code ngNonBindable>requestedBy</code>, so nothing is filtered by audience; the list is due first and paged. Cancel one with <code ngNonBindable>DELETE /events/scheduled/&lt;id&gt;</code> or <code ngNonBindable>events cancel &lt;id&gt;</code> (<code ngNonBindable>events:operate</code>): 204, or 404 <code ngNonBindable>unknown_scheduled</code> if it was already released or you cannot see it. The Console shows a <strong>Scheduled</strong> tile on the Overview and a <strong>Scheduled events</strong> list under Queues with Cancel (only with <code ngNonBindable>events:admin</code>; Cancel needs <code ngNonBindable>events:operate</code>), and a "Deliver later" choice in the publish dialog.</p>
 <h2 id="rate">Rate limit and parallel</h2>
 <p>Two settings on a subscription limit how fast a group works. Both are <strong>per copy</strong>.</p>
 <div class="code-block">
@@ -190,18 +191,37 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
     <li>The limit is set in code. The Queues tab shows it as the "limits" column; there is no setting to change it at run time.</li>
 </ul>
 <h2 id="pause">Pause and resume</h2>
-<p>A paused group starts <strong>no new deliveries</strong>. What is running finishes. Deliveries a copy had claimed but not started go back without counting an attempt. Events still arrive and wait.</p>
+<p>A paused group starts <strong>no new deliveries</strong>. What is running finishes. Deliveries a copy had claimed but not started go back without counting an attempt. Events still arrive and wait. A paused or rate limited group never turns a waiting event into a dead letter: waiting is not an attempt.</p>
+<figure class="diagram">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="Where the pause of a group lives on each transport (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 780 250" role="img" aria-labelledby="ev-pausewhere-t ev-pausewhere-d" style="min-width: 640px">
+            <title id="ev-pausewhere-t">Where the pause of a group lives on each transport</title>
+            <desc id="ev-pausewhere-d">On the memory transport the pause is in the memory of the one process and is lost at a restart. On the database transport it is a column of the group in the events database; every copy reads it with its poll and it survives a restart. On RabbitMQ it is a durable marker queue named after the exchange, paused and the group, in the broker; every copy on every host reads the same queue, and it survives a restart. No config store or settings file is involved.</desc>
+            <rect x="0" y="0" width="240" height="150" rx="6" class="dg-box dg-warn"/>
+            <text x="120" y="28" text-anchor="middle"><tspan x="120" dy="0" class="dg-b">Memory</tspan><tspan x="120" dy="20" class="dg-s">the process's memory</tspan><tspan x="120" dy="18" class="dg-s">this copy only</tspan><tspan x="120" dy="18" class="dg-s">lost at a restart</tspan><tspan x="120" dy="18" class="dg-s">durable: false</tspan></text>
+            <rect x="270" y="0" width="240" height="150" rx="6" class="dg-box dg-ok"/>
+            <text x="390" y="28" text-anchor="middle"><tspan x="390" dy="0" class="dg-b">Database</tspan><tspan x="390" dy="20" class="dg-s">a column of the group</tspan><tspan x="390" dy="18" class="dg-s">every copy reads it with its poll</tspan><tspan x="390" dy="18" class="dg-s">within 1 s, always within 5 s</tspan><tspan x="390" dy="18" class="dg-s">survives a restart</tspan></text>
+            <rect x="540" y="0" width="240" height="150" rx="6" class="dg-box dg-ok"/>
+            <text x="660" y="28" text-anchor="middle"><tspan x="660" dy="0" class="dg-b">RabbitMQ</tspan><tspan x="660" dy="20" class="dg-s">a marker queue in the broker</tspan><tspan x="660" dy="18" class="dg-s">exists: paused, deleted: running</tspan><tspan x="660" dy="18" class="dg-s">every copy on every host reads it</tspan><tspan x="660" dy="18" class="dg-s">survives a restart, durable: true</tspan></text>
+            <text x="14" y="176" text-anchor="start" class="dg-muted"><tspan x="14" dy="0" class="dg-s">Marker queue: qcli.events.&lt;deployment&gt;.paused.&lt;group&gt;. Read at start, when a group is added,</tspan><tspan x="14" dy="17" class="dg-s">on the events:group-changed announcement and every 60 s. A copy that cannot read it consumes nothing.</tspan><tspan x="14" dy="17" class="dg-s">No config store and no settings file is involved, so two pauses cannot overwrite each other.</tspan></text>
+        </svg>
+    </div>
+    <figcaption>Where the pause lives. Only the memory transport forgets it at a restart.</figcaption>
+</figure>
 <table>
     <thead>
         <tr><th>Transport</th><th>Where the pause lives</th><th>Survives a restart</th></tr>
     </thead>
     <tbody>
-        <tr><td>Memory</td><td>this copy only</td><td><strong>no</strong></td></tr>
-        <tr><td>Database</td><td>a column of the group; every copy sees it within a second by default, always within 5</td><td>yes</td></tr>
-        <tr><td>RabbitMQ</td><td>one entry per paused group in the plugin settings store; announced with the event <code ngNonBindable>events:group-changed</code>; re-read at start and every 60 seconds</td><td>yes, if the store is persistent. The answer says <code ngNonBindable>durable: false</code> when it is not</td></tr>
+        <tr><td>Memory</td><td>this copy only</td><td><strong>no</strong> (<code ngNonBindable>durable: false</code>)</td></tr>
+        <tr><td>Database</td><td>a column of the group; every copy sees it within a second by default, always within 5, and reads it before its first delivery after a start</td><td>yes</td></tr>
+        <tr><td>RabbitMQ</td><td>a durable marker queue <code ngNonBindable>qcli.events.&lt;deployment&gt;.paused.&lt;group&gt;</code> in the broker: it exists while the group is paused and is deleted when it is resumed. Every copy, on any host, reads it at start, when a group is added, on the event <code ngNonBindable>events:group-changed</code> and every 60 seconds</td><td>yes, always (<code ngNonBindable>durable: true</code>)</td></tr>
     </tbody>
 </table>
-<p class="note"><strong>Warning:</strong> a pause on the memory transport, or on RabbitMQ with an in-memory settings store, is forgotten at a restart. The answer of the pause says so in <code ngNonBindable>durable</code>, and the Console shows "not saved on restart". The settings file of RabbitMQ is per host: for copies on several machines the config store has to be shared (for example with the config-redis plugin).</p>
+<p class="note"><strong>Warning:</strong> a pause on the memory transport is forgotten at a restart; the answer of the pause says so in <code ngNonBindable>durable</code>, and the Console shows "not saved on restart". On RabbitMQ nothing is stored outside the broker: no config store, no settings file, so a pause is the same for every copy on every host and no setting has to be shared for it. Two pauses of different groups cannot overwrite each other. A copy that cannot read a group's state (the broker is unreachable) consumes nothing for that group until it can. <code ngNonBindable>durable: false</code> exists for the memory transport only.</p>
+<p>A group name may <strong>not start with <code ngNonBindable>paused.</code></strong>: on RabbitMQ its queue would be the marker queue of another group. The rule is part of the contract the three servers share, but they do not check it yet, so keep to it yourself.</p>
+<h3>When the memory transport is full</h3>
+<p>A paused or rate limited group on the memory transport keeps its waiting events in memory, at most 100,000. When that is full, <strong>the publish does not fail</strong>: only that group misses the new events, every other group and every broadcast subscriber still gets them, and the publisher gets no error (an error would make the outbox retry and deliver the event twice to the others). The server logs a warning once a minute for that group and shows it in the group's numbers. Resume the group, or use a database or RabbitMQ transport for work that must not be missed.</p>
 <h3>What a pause does to the system groups</h3>
 <p>Each official group declares in one sentence what pausing it does to the rest of the server (<code ngNonBindable>pauseEffect</code>). The Console shows it before you confirm, for example "No flow is started by an event while this is paused".</p>
 <table>
@@ -279,11 +299,11 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 </figure>
 <ul>
     <li><strong>Purge</strong> drops the group's pending deliveries. It never touches a delivery in flight, a dead letter, the event, or other groups that still get it. The memory transport also drops deliveries waiting for a retry and held events of a group nobody consumes; RabbitMQ empties the group queue and its four retry queues; the database transport leaves rows under a live lease, which includes deliveries waiting for a retry. A group declared <code ngNonBindable>purge: false</code> refuses it (409 <code ngNonBindable>not_purgeable</code>).</li>
-    <li><strong>Replay all</strong> and <strong>Discard all</strong> work on dead letters, at most <strong>500 per call</strong>. The answer is <code ngNonBindable>&#123; group, count, more, before &#125;</code>. While <code ngNonBindable>more</code> is true, call again and send the <code ngNonBindable>before</code> of the answer back (query or JSON body; <code ngNonBindable>--before</code> in the command): only dead letters that failed before the run began are handled, so a handler that fails at once cannot keep the run going for ever. The Console does this for you, with a Stop button.</li>
+    <li><strong>Replay all</strong> and <strong>Discard all</strong> (also the older route and command without ids, see below) work on dead letters, at most <strong>500 per call</strong>. The answer is <code ngNonBindable>&#123; group, count, more, before &#125;</code>. While <code ngNonBindable>more</code> is true, call again and send the <code ngNonBindable>before</code> of the answer back (query or JSON body; <code ngNonBindable>--before</code> in the command): only dead letters that failed before the run began are handled, so a handler that fails at once cannot keep the run going for ever. The Console does this for you, with a Stop button.</li>
 </ul>
 <p class="note"><strong>Warning:</strong> a purge and a discard cannot be undone. Purge drops events the group has not handled yet; no other group and no history is changed, but if the dropped work cannot be recomputed it is gone.</p>
 <h2 id="api">Routes, commands and permissions</h2>
-<p>Under <code ngNonBindable>/api/v1/qcli/events</code>. Reading needs <code ngNonBindable>events:admin</code>; <strong>acting needs <code ngNonBindable>events:operate</code></strong>, which only administrators hold (403 with <code ngNonBindable>events:admin</code> alone). On a server without sign-in it needs <code ngNonBindable>allowAnonymousAdmin</code>.</p>
+<p>Under <code ngNonBindable>/api/v1/qcli/events</code>. Reading needs <code ngNonBindable>events:admin</code>; <strong>acting needs <code ngNonBindable>events:operate</code></strong>, which only administrators hold (403 with <code ngNonBindable>events:admin</code> alone). A server without sign-in refuses an anonymous caller (unless <code ngNonBindable>allowAnonymousAdmin</code> is on).</p>
 <table>
     <thead>
         <tr><th>Route</th><th>Permission</th><th>Answer</th></tr>
@@ -293,12 +313,22 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
         <tr><td><code ngNonBindable>POST /groups/&lt;g&gt;/pause</code>, <code ngNonBindable>/resume</code></td><td><code ngNonBindable>events:operate</code></td><td><code ngNonBindable>&#123; group, state, previous, durable, pauseEffect? &#125;</code></td></tr>
         <tr><td><code ngNonBindable>POST /groups/&lt;g&gt;/purge</code></td><td><code ngNonBindable>events:operate</code></td><td><code ngNonBindable>&#123; group, purged &#125;</code></td></tr>
         <tr><td><code ngNonBindable>POST /groups/&lt;g&gt;/dead-letters/replay-all</code>, <code ngNonBindable>/discard-all</code></td><td><code ngNonBindable>events:operate</code></td><td><code ngNonBindable>&#123; group, count, more, before &#125;</code></td></tr>
-        <tr><td><code ngNonBindable>GET /scheduled</code></td><td><code ngNonBindable>events:read</code></td><td>see above</td></tr>
+        <tr><td><code ngNonBindable>GET /scheduled</code></td><td><code ngNonBindable>events:admin</code></td><td>see above</td></tr>
+        <tr><td><code ngNonBindable>POST /dead-letters/replay</code>, <code ngNonBindable>/discard</code></td><td><code ngNonBindable>events:operate</code></td><td>with <code ngNonBindable>ids</code>: <code ngNonBindable>&#123; replayed &#125;</code> or <code ngNonBindable>&#123; discarded &#125;</code>; without: <code ngNonBindable>&#123; replayed|discarded, more, before &#125;</code> (see below)</td></tr>
         <tr><td><code ngNonBindable>DELETE /scheduled/&lt;id&gt;</code></td><td><code ngNonBindable>events:operate</code></td><td>204</td></tr>
         <tr><td><code ngNonBindable>POST /publish</code> with <code ngNonBindable>notBefore</code> or <code ngNonBindable>delaySeconds</code></td><td><code ngNonBindable>events:publish</code></td><td>201 <code ngNonBindable>&#123; id, type, notBefore? &#125;</code></td></tr>
     </tbody>
 </table>
-<p>Commands: <code ngNonBindable>events groups</code>, <code ngNonBindable>events group pause|resume|purge|replay-all|discard-all &lt;group&gt; [--confirm &lt;group&gt;]</code>, <code ngNonBindable>events scheduled</code>, <code ngNonBindable>events cancel &lt;id&gt;</code>, <code ngNonBindable>events publish &lt;type&gt; --delay &lt;seconds&gt;</code>.</p>
+<p>Commands: <code ngNonBindable>events groups</code>, <code ngNonBindable>events group pause|resume|purge|replay-all|discard-all &lt;group&gt; [--confirm &lt;group&gt;]</code>, <code ngNonBindable>events scheduled</code> (<code ngNonBindable>events:admin</code>), <code ngNonBindable>events cancel &lt;id&gt;</code>, <code ngNonBindable>events publish &lt;type&gt; --delay &lt;seconds&gt;</code>, and the older <code ngNonBindable>events replay</code> and <code ngNonBindable>events discard</code>.</p>
+<h3>The older dead-letter routes and commands</h3>
+<p><code ngNonBindable>POST /events/dead-letters/replay</code> and <code ngNonBindable>/discard</code> (body <code ngNonBindable>&#123; group, ids?, confirm?, before? &#125;</code>) and the commands <code ngNonBindable>events replay --group &lt;g&gt; (--id &lt;id&gt; | --all) [--confirm &lt;g&gt;] [--before &lt;time&gt;]</code> and <code ngNonBindable>events discard --group &lt;g&gt; (--id &lt;id&gt; | --all) --yes</code> follow the same rules as the group actions:</p>
+<ul>
+    <li>they need <code ngNonBindable>events:operate</code> (no longer <code ngNonBindable>events:admin</code> alone), and a server without sign-in refuses an anonymous caller;</li>
+    <li>a letter of a system group needs <code ngNonBindable>confirm=&lt;group&gt;</code> (409 <code ngNonBindable>confirm_required</code>);</li>
+    <li>at most <strong>500 ids</strong> a call: more is 400 <code ngNonBindable>too_many_ids</code> (nothing is cut silently);</li>
+    <li>every attempt is audited (<code ngNonBindable>events.replay</code>, <code ngNonBindable>events.discard</code>), also when refused or failed;</li>
+    <li>without ids they are the group's replay all / discard all and answer <code ngNonBindable>&#123; replayed|discarded, more, before &#125;</code>, to be repeated with <code ngNonBindable>before</code> like the group actions.</li>
+</ul>
 <p><code ngNonBindable>consumers</code> is the number of copies whose heartbeat lists the group (on a server that sends heartbeats, see <a routerLink="/docs/events/copies">copies</a>) and, without them, 1 if this copy consumes it, else 0. A copy's own broadcast group (<code ngNonBindable>instance.*</code>) is never listed, and every action on it is 404 <code ngNonBindable>unknown_group</code>.</p>
 <h3>System groups need a confirmation</h3>
 <p>A system group needs <code ngNonBindable>confirm=&lt;group name&gt;</code> (query or JSON body) on pause, resume, purge, replay all and discard all. It is an acknowledgement, not an access control. In the Console you type the group's name.</p>
@@ -308,22 +338,24 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
         <tr><th>Status</th><th><code ngNonBindable>code</code></th><th>When</th></tr>
     </thead>
     <tbody>
-        <tr><td>403</td><td>(forbidden)</td><td><code ngNonBindable>events:admin</code> without <code ngNonBindable>events:operate</code>; <code ngNonBindable>reserved_event_type</code> and others for publishing</td></tr>
+        <tr><td>403</td><td>(forbidden)</td><td><code ngNonBindable>events:admin</code> without <code ngNonBindable>events:operate</code> for an action; <code ngNonBindable>events:read</code> without <code ngNonBindable>events:admin</code> for the scheduled list; <code ngNonBindable>reserved_event_type</code> and others for publishing</td></tr>
         <tr><td>404</td><td><code ngNonBindable>unknown_group</code></td><td>no such group, or an <code ngNonBindable>instance.*</code> group</td></tr>
         <tr><td>404</td><td><code ngNonBindable>unknown_scheduled</code></td><td>already released, or not visible to you</td></tr>
         <tr><td>409</td><td><code ngNonBindable>not_purgeable</code></td><td>the group is declared <code ngNonBindable>purge: false</code></td></tr>
         <tr><td>409</td><td><code ngNonBindable>confirm_required</code></td><td>a system group without <code ngNonBindable>confirm</code></td></tr>
         <tr><td>409</td><td><code ngNonBindable>not_supported_by_transport</code></td><td>the transport cannot do it</td></tr>
         <tr><td>409</td><td><code ngNonBindable>delay_needs_database</code></td><td>RabbitMQ without <code ngNonBindable>scheduleDatabase</code></td></tr>
-        <tr><td>400</td><td><code ngNonBindable>invalid_event</code></td><td>a bad <code ngNonBindable>notBefore</code> or <code ngNonBindable>delaySeconds</code> (or both), data over 16 KB, a bad type</td></tr>
+        <tr><td>400</td><td><code ngNonBindable>too_many_ids</code></td><td>more than 500 ids in a dead-letter call by ids</td></tr>
+        <tr><td>400</td><td><code ngNonBindable>invalid_event</code></td><td>a bad <code ngNonBindable>notBefore</code> or <code ngNonBindable>delaySeconds</code> (or both), data over 16 KB, a type with control characters or a bad type</td></tr>
         <tr><td>429</td><td><code ngNonBindable>too_many_scheduled</code></td><td>500 scheduled events already held by this person or token</td></tr>
         <tr><td>500</td><td><code ngNonBindable>action_failed</code></td><td>the action threw; it is audited</td></tr>
     </tbody>
 </table>
-<p>Every attempt is audited: <code ngNonBindable>events.group.pause|resume|purge|replay-all|discard-all</code> with the group and the old and new state or the count, and <code ngNonBindable>refused &lt;code&gt;</code> or <code ngNonBindable>failed &lt;message&gt;</code> for a refusal or failure. Cancelling a scheduled event is <code ngNonBindable>events.scheduled.cancel</code>; publishing is <code ngNonBindable>events.publish</code>, with <code ngNonBindable>notBefore=</code> when delayed.</p>
+<p>Every attempt is audited: <code ngNonBindable>events.group.pause|resume|purge|replay-all|discard-all</code> (and <code ngNonBindable>events.replay</code> / <code ngNonBindable>events.discard</code> for the older routes) with the group and the old and new state or the count, and <code ngNonBindable>refused &lt;code&gt;</code> or <code ngNonBindable>failed &lt;message&gt;</code> for a refusal or failure. Cancelling a scheduled event is <code ngNonBindable>events.scheduled.cancel</code>; publishing is <code ngNonBindable>events.publish</code>, with <code ngNonBindable>notBefore=</code> when delayed. Text that a caller supplies loses control and bidirectional characters and is cut before it is written to the audit.</p>
 <h2 id="console">The Queues tab</h2>
 <ul>
     <li><strong>Events, Queues</strong> (the old Delivery tab; its old address still works). One row per group: name (a link), title or pattern, a <strong>System</strong> badge, <strong>Running</strong> or <strong>Paused</strong>, pending, in flight, dead (with a warning badge), rate, limits and consumers. Search and paging are in the address.</li>
     <li><strong>A group's page</strong> is the subscriber page plus <strong>Actions</strong>: Pause or Resume, Purge, Replay all, Discard all. A paused group shows a banner with its <code ngNonBindable>pauseEffect</code>. A button is disabled with its reason when it cannot work (no dead letters, <code ngNonBindable>purge: false</code>, nothing pending). Without <code ngNonBindable>events:operate</code> there are no buttons and a sentence says who can.</li>
+    <li>Replay and Discard (for the selected dead letters and for all of them) are shown only with <code ngNonBindable>events:operate</code>; without it the list is read-only. For a system group the Console asks you to type its name (<code ngNonBindable>confirm</code>). The scheduled list needs <code ngNonBindable>events:admin</code>: without it the Console sends no request and says so.</li>
     <li>On an older server without <code ngNonBindable>/groups</code> the tab falls back to the old content.</li>
 </ul>

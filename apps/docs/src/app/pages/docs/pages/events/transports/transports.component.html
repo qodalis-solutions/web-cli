@@ -71,4 +71,13 @@ builder.add_plugin(events_rabbitmq_plugin_entry, &#123;"url": "amqp://localhost"
 
 # QCLI_EVENTS_TRANSPORT=memory|database|rabbitmq makes the server fail the start without the plugin</code></pre>
 </div>
-<p class="note">.NET samples: to be added when that port is done. The .NET server will offer the memory and database transports, and RabbitMQ with the same signed messages.</p>
+<h2 id="dotnet">.NET</h2>
+<p>The .NET server has the same three transports, with the same signed messages for RabbitMQ.</p>
+<div class="code-block">
+    <span class="code-label">csharp</span>
+    <pre ngNonBindable><code>// the database: SQLite, PostgreSQL, MySQL or SQL Server (the tables QcliEvents, QcliEventGroups, QcliEventDeliveries)
+cli.AddEventsEfCore(o =&gt; o.UseNpgsql(connectionString));
+
+// or RabbitMQ (the secret is the same on every copy)
+cli.AddEventsRabbitMq(o =&gt; &#123; o.Url = "amqp://user:password@host:5672"; o.Secret = secret; &#125;);</code></pre>
+</div>

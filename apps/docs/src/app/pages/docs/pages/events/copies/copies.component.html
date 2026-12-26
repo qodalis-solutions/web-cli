@@ -1,47 +1,98 @@
 <h1>Running several copies</h1>
 <p>You can run the same server as several copies behind one address. Each copy then needs to know what the others do, and you need to know when a copy is missing something. Since this version every copy says so itself: a <strong>heartbeat</strong> every 15 seconds.</p>
-<p class="note">Copies and heartbeats are in the Node.js server first. The Python and .NET servers have the events, numbers and queues of the other pages but do not yet send heartbeats or answer <code ngNonBindable>/status/copies</code>. Roles are planned: a copy that only serves the web, and one that only does background work (<code ngNonBindable>web</code> and <code ngNonBindable>worker</code>). Today every copy has the role <code ngNonBindable>all</code>.</p>
+<p class="note">Heartbeats, the list of copies, summed numbers, problems and the probes work the same on the Node.js, Python and .NET servers: the same events, routes, fields and rules. Roles are planned: a copy that only serves the web, and one that only does background work (<code ngNonBindable>web</code> and <code ngNonBindable>worker</code>). Today every copy has the role <code ngNonBindable>all</code>.</p>
 <h2 id="picture">The picture</h2>
 <figure class="diagram">
     <div class="diagram-scroll" tabindex="0" role="group" aria-label="Several copies, heartbeats, shared stores and the problems reported (scrolls sideways on a narrow screen)">
-        <svg viewBox="0 0 780 470" role="img" aria-labelledby="ev-copies-t ev-copies-d" style="min-width: 640px">
+        <svg viewBox="0 0 780 492" role="img" aria-labelledby="ev-copies-t ev-copies-d" style="min-width: 640px">
             <title id="ev-copies-t">Several copies, heartbeats, shared stores and the problems reported</title>
-            <desc id="ev-copies-d">Three copies of the server publish a heartbeat every 15 seconds on the shared transport. Each copy keeps the last heartbeat of every copy for 2 minutes. The copies share a database or broker, a config store and a cache. From the heartbeats a copy reports: no_consumer when a group has a backlog and no copy consumes it, jobs_not_run, flows_not_run and outbox_not_run when a mounted plugin runs nowhere, versions when versions differ, and plugin_sets when the plugin lists differ.</desc>
+            <desc id="ev-copies-d">Three copies of the server publish a heartbeat every 15 seconds on the shared transport. Each copy keeps the last heartbeat of every copy for 2 minutes. The copies share a database or broker (the pause of a group on RabbitMQ lives in the broker), a config store and a cache. Whoever can write to the broker or the database is trusted like a copy: their credentials are the security boundary. From the heartbeats a copy reports: no_consumer when a group has a backlog and no copy consumes it, jobs_not_run, flows_not_run and outbox_not_run when a mounted plugin runs nowhere, versions when versions differ, and plugin_sets when the plugin lists differ.</desc>
             <defs><marker id="ev-copies-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
             <rect x="0" y="0" width="780" height="40" rx="6" class="dg-box dg-key"/>
-            <text x="390" y="24.5" text-anchor="middle"><tspan x="390" dy="0" class="dg-b">Shared transport: events, server:heartbeat every 15 s, log:remote (warnings and errors)</tspan></text>
+            <text x="390" y="24.5" text-anchor="middle"><tspan x="390" dy="0" class="dg-b">Shared transport, trusted like a copy: events, server:heartbeat every 15 s, log:remote (warnings and errors)</tspan></text>
             <rect x="0" y="90" width="240" height="130" rx="6" class="dg-box "/>
-            <text x="120" y="127.5" text-anchor="middle"><tspan x="120" dy="0" class="dg-b">Copy A</tspan><tspan x="120" dy="16" class="dg-s">version 1.0.0-beta.58</tspan><tspan x="120" dy="16" class="dg-s">plugins: a, b, c</tspan><tspan x="120" dy="16" class="dg-s">runs: jobs, flows</tspan><tspan x="120" dy="16" class="dg-s">status: cpu, memory</tspan></text>
+            <text x="120" y="127.5" text-anchor="middle"><tspan x="120" dy="0" class="dg-b">Copy A</tspan><tspan x="120" dy="16" class="dg-s">version 1.0.0-beta.58</tspan><tspan x="120" dy="16" class="dg-s">plugins: a, b, c</tspan><tspan x="120" dy="16" class="dg-s">runs: jobs, flows</tspan><tspan x="120" dy="16" class="dg-s">status: cpu, cores, memory</tspan></text>
             <path d="M120,90 L120,42" class="dg-line  dg-accent" marker-end="url(#ev-copies-a)"/>
             <rect x="270" y="90" width="240" height="130" rx="6" class="dg-box "/>
-            <text x="390" y="127.5" text-anchor="middle"><tspan x="390" dy="0" class="dg-b">Copy B</tspan><tspan x="390" dy="16" class="dg-s">version 1.0.0-beta.58</tspan><tspan x="390" dy="16" class="dg-s">plugins: a, b, c</tspan><tspan x="390" dy="16" class="dg-s">runs: jobs, groups x, y</tspan><tspan x="390" dy="16" class="dg-s">status: cpu, memory</tspan></text>
+            <text x="390" y="127.5" text-anchor="middle"><tspan x="390" dy="0" class="dg-b">Copy B</tspan><tspan x="390" dy="16" class="dg-s">version 1.0.0-beta.58</tspan><tspan x="390" dy="16" class="dg-s">plugins: a, b, c</tspan><tspan x="390" dy="16" class="dg-s">runs: jobs, groups x, y</tspan><tspan x="390" dy="16" class="dg-s">status: cpu, cores, memory</tspan></text>
             <path d="M390,90 L390,42" class="dg-line  dg-accent" marker-end="url(#ev-copies-a)"/>
             <rect x="540" y="90" width="240" height="130" rx="6" class="dg-box "/>
-            <text x="660" y="127.5" text-anchor="middle"><tspan x="660" dy="0" class="dg-b">Copy C</tspan><tspan x="660" dy="16" class="dg-s">version 1.0.0-beta.57</tspan><tspan x="660" dy="16" class="dg-s">plugins: a, b</tspan><tspan x="660" dy="16" class="dg-s">runs: nothing extra</tspan><tspan x="660" dy="16" class="dg-s">status: cpu, memory</tspan></text>
+            <text x="660" y="127.5" text-anchor="middle"><tspan x="660" dy="0" class="dg-b">Copy C</tspan><tspan x="660" dy="16" class="dg-s">version 1.0.0-beta.57</tspan><tspan x="660" dy="16" class="dg-s">plugins: a, b</tspan><tspan x="660" dy="16" class="dg-s">runs: nothing extra</tspan><tspan x="660" dy="16" class="dg-s">status: cpu, cores, memory</tspan></text>
             <path d="M660,90 L660,42" class="dg-line  dg-accent" marker-end="url(#ev-copies-a)"/>
             <text x="130" y="78" text-anchor="middle" class="dg-label"><tspan x="130" dy="0" class="dg-s">heartbeat</tspan></text>
             <rect x="0" y="260" width="240" height="50" rx="6" class="dg-box dg-ok"/>
-            <text x="120" y="281.5" text-anchor="middle"><tspan x="120" dy="0" class="dg-b">Database or broker</tspan><tspan x="120" dy="16" class="dg-s">queues, retries, dead letters</tspan></text>
+            <text x="120" y="281.5" text-anchor="middle"><tspan x="120" dy="0" class="dg-b">Database or broker</tspan><tspan x="120" dy="16" class="dg-s">queues, retries, dead letters, pauses</tspan></text>
             <path d="M120,220 L120,258" class="dg-line dg-dash "/>
             <rect x="270" y="260" width="240" height="50" rx="6" class="dg-box dg-ok"/>
-            <text x="390" y="281.5" text-anchor="middle"><tspan x="390" dy="0" class="dg-b">Config store</tspan><tspan x="390" dy="16" class="dg-s">pause state, settings</tspan></text>
+            <text x="390" y="281.5" text-anchor="middle"><tspan x="390" dy="0" class="dg-b">Config store</tspan><tspan x="390" dy="16" class="dg-s">plugin settings</tspan></text>
             <path d="M390,220 L390,258" class="dg-line dg-dash "/>
             <rect x="540" y="260" width="240" height="50" rx="6" class="dg-box dg-ok"/>
             <text x="660" y="281.5" text-anchor="middle"><tspan x="660" dy="0" class="dg-b">Cache (Redis)</tspan><tspan x="660" dy="16" class="dg-s">shared entries</tspan></text>
             <path d="M660,220 L660,258" class="dg-line dg-dash "/>
-            <text x="390" y="330" text-anchor="middle" class="dg-muted"><tspan x="390" dy="0" class="dg-s">Each copy needs the same stores. With the memory transport nothing is shared and there is only one copy.</tspan></text>
-            <rect x="0" y="350" width="780" height="112" rx="6" class="dg-box dg-ghost"/>
-            <text x="14" y="372" text-anchor="start"><tspan x="14" dy="0" class="dg-b">Problems reported from the heartbeats</tspan></text>
-            <text x="14" y="398" text-anchor="start"><tspan x="14" dy="0" class="dg-b">no_consumer:&lt;group&gt;</tspan></text>
-            <text x="330" y="398" text-anchor="start" class="dg-muted"><tspan x="330" dy="0" class="dg-s">a group has a backlog and no copy consumes it (error)</tspan></text>
-            <text x="14" y="420" text-anchor="start"><tspan x="14" dy="0" class="dg-b">jobs_not_run · flows_not_run · outbox_not_run</tspan></text>
-            <text x="330" y="420" text-anchor="start" class="dg-muted"><tspan x="330" dy="0" class="dg-s">the plugin is mounted on some copy, and no copy runs it</tspan></text>
-            <text x="14" y="442" text-anchor="start"><tspan x="14" dy="0" class="dg-b">versions · plugin_sets</tspan></text>
-            <text x="330" y="442" text-anchor="start" class="dg-muted"><tspan x="330" dy="0" class="dg-s">copies run different versions or different plugins</tspan></text>
+            <text x="390" y="330" text-anchor="middle" class="dg-muted"><tspan x="390" dy="0" class="dg-s">Each copy needs the same stores. With the memory transport nothing is shared and there is only one copy.</tspan><tspan x="390" dy="17" class="dg-s">The broker and the database are the trust boundary: whoever can write to them can speak as a copy.</tspan></text>
+            <rect x="0" y="370" width="780" height="112" rx="6" class="dg-box dg-ghost"/>
+            <text x="14" y="392" text-anchor="start"><tspan x="14" dy="0" class="dg-b">Problems reported from the heartbeats</tspan></text>
+            <text x="14" y="418" text-anchor="start"><tspan x="14" dy="0" class="dg-b">no_consumer:&lt;group&gt;</tspan></text>
+            <text x="330" y="418" text-anchor="start" class="dg-muted"><tspan x="330" dy="0" class="dg-s">a group has a backlog and no copy consumes it (error)</tspan></text>
+            <text x="14" y="440" text-anchor="start"><tspan x="14" dy="0" class="dg-b">jobs_not_run · flows_not_run · outbox_not_run</tspan></text>
+            <text x="330" y="440" text-anchor="start" class="dg-muted"><tspan x="330" dy="0" class="dg-s">the plugin is mounted on some copy, and no copy runs it</tspan></text>
+            <text x="14" y="462" text-anchor="start"><tspan x="14" dy="0" class="dg-b">versions · plugin_sets</tspan></text>
+            <text x="330" y="462" text-anchor="start" class="dg-muted"><tspan x="330" dy="0" class="dg-s">copies run different versions or different plugins</tspan></text>
         </svg>
     </div>
-    <figcaption>Copies see each other only through the shared transport. A problem is reported after it has held for 60 seconds.</figcaption>
+    <figcaption>Copies see each other only through the shared transport, which is trusted like a copy. A problem is reported after it has held for 60 seconds.</figcaption>
 </figure>
+<h2 id="setup">Setting it up</h2>
+<p>There is nothing to switch on: a copy on a shared transport (database or RabbitMQ) sends heartbeats by itself. What you set is what the copies share and how each one is named. The environment variables are the same on all three servers; the options are the same settings in code.</p>
+<table>
+    <thead>
+        <tr><th>Setting</th><th>Node.js</th><th>Python</th><th>.NET</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>This copy's id (a UUID by default)</td><td><code ngNonBindable>QCLI_INSTANCE_ID</code>, option <code ngNonBindable>instanceId</code></td><td><code ngNonBindable>QCLI_INSTANCE_ID</code>, option <code ngNonBindable>instance_id</code></td><td><code ngNonBindable>QCLI_INSTANCE_ID</code>, option <code ngNonBindable>InstanceId</code></td></tr>
+        <tr><td>The deployment (default <code ngNonBindable>default</code>)</td><td><code ngNonBindable>QCLI_DEPLOYMENT_ID</code>, <code ngNonBindable>deploymentId</code></td><td><code ngNonBindable>QCLI_DEPLOYMENT_ID</code>, <code ngNonBindable>deployment_id</code></td><td><code ngNonBindable>QCLI_DEPLOYMENT_ID</code>, <code ngNonBindable>DeploymentId</code></td></tr>
+        <tr><td>The event transport</td><td>plugin <code ngNonBindable>events-database</code> or <code ngNonBindable>events-rabbitmq</code>, or <code ngNonBindable>QCLI_EVENTS_TRANSPORT</code></td><td>the same plugins, or <code ngNonBindable>QCLI_EVENTS_TRANSPORT</code></td><td><code ngNonBindable>cli.AddEventsEfCore(...)</code> or <code ngNonBindable>cli.AddEventsRabbitMq(...)</code></td></tr>
+        <tr><td>The version a heartbeat reports</td><td colspan="3">the version of your application when you give one, else the version of the server package</td></tr>
+    </tbody>
+</table>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code># every copy of the same deployment
+QCLI_DEPLOYMENT_ID=production
+QCLI_EVENTS_TRANSPORT=rabbitmq
+QCLI_RABBITMQ_URL=amqp://user:password@broker:5672
+QCLI_EVENTS_SECRET=at-least-32-characters-the-same-on-every-copy
+# only when you want to name the copy yourself
+QCLI_INSTANCE_ID=web-2</code></pre>
+</div>
+<p>A plugin that starts background work tells the heartbeat whether this copy runs it, and when it is ready for traffic. The three servers do it in their own way:</p>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>// Node.js: on the object the plugin mounts
+return &#123;
+    // ...router, services...
+    copyRuns: &#123; jobs: () =&gt; scheduler.isRunning &#125;,   // true, false (mounted, not running) or null (not here)
+    ready: startup,                                       // a Promise: /status/ready waits for it
+&#125;;</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">python</span>
+    <pre ngNonBindable><code># Python: a property on the object the plugin mounts
+@property
+def copy_runs(self):
+    return &#123;"jobs": lambda: self.scheduler.is_running&#125;   # True, False or None
+# /status/ready is 200 once the lifespan finished: the bus, the cache and every plugin's start hook</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">csharp</span>
+    <pre ngNonBindable><code>// .NET: register the interfaces from Qodalis.Cli.Abstractions.Events
+sealed class JobsCopyRuns(CliJobScheduler scheduler) : ICliCopyRuns
+&#123;
+    public bool? Jobs =&gt; scheduler.IsRunning;      // Flows and Outbox default to null (not here)
+&#125;
+services.AddSingleton&lt;ICliCopyRuns, JobsCopyRuns&gt;();
+// ICliReadyProbe has a Task Ready: /status/ready stays 503 until it completes (and while one faulted)</code></pre>
+</div>
 <h2 id="heartbeat">The heartbeat</h2>
 <p>On a shared transport (database or RabbitMQ) every copy publishes the internal broadcast <code ngNonBindable>server:heartbeat</code> at start and every 15 seconds. On the memory transport there is one copy and nothing is sent. The event is declared internal, starts no flow and is not kept in the history: it reaches no socket. A copy keeps the last heartbeat of every copy for <strong>2 minutes</strong>; a copy that is silent for that long disappears from the list.</p>
 <table>
@@ -49,18 +100,29 @@
         <tr><th>Field</th><th>Says</th></tr>
     </thead>
     <tbody>
-        <tr><td><code ngNonBindable>instanceId</code>, <code ngNonBindable>host</code>, <code ngNonBindable>version</code>, <code ngNonBindable>startedAt</code>, <code ngNonBindable>role</code></td><td>which copy, where, what version, since when</td></tr>
+        <tr><td><code ngNonBindable>instanceId</code>, <code ngNonBindable>host</code>, <code ngNonBindable>version</code>, <code ngNonBindable>startedAt</code>, <code ngNonBindable>role</code></td><td>which copy, where, what version (your application's when you give one, else the package version), since when</td></tr>
         <tr><td><code ngNonBindable>plugins</code></td><td>the mounted plugins as <code ngNonBindable>id@version</code></td></tr>
         <tr><td><code ngNonBindable>runs</code></td><td><code ngNonBindable>jobs</code>, <code ngNonBindable>flows</code>, <code ngNonBindable>outbox</code>: <code ngNonBindable>true</code> (this copy runs it), <code ngNonBindable>false</code> (mounted, not running), <code ngNonBindable>null</code> (not mounted here); and the groups this copy consumes</td></tr>
-        <tr><td><code ngNonBindable>health</code>, <code ngNonBindable>status</code></td><td>failing health entries; CPU and memory</td></tr>
+        <tr><td><code ngNonBindable>health</code>, <code ngNonBindable>status</code></td><td>failing health entries; <code ngNonBindable>status</code> is <code ngNonBindable>&#123; cpu, cores, memory &#125;</code>: <code ngNonBindable>cpu</code> is a percentage of <strong>one core</strong> over the last interval (a process that uses two cores reads 200, so it can pass 100), <code ngNonBindable>cores</code> the cores it may use, <code ngNonBindable>memory</code> megabytes in use</td></tr>
         <tr><td><code ngNonBindable>events</code></td><td>published, delivered and failed totals; per group delivered, failed, retried, dead; published for the 50 busiest types</td></tr>
     </tbody>
 </table>
-<p>A heartbeat comes from another machine, so it is treated as data: over 64 KB or malformed ones are dropped and counted (<code ngNonBindable>droppedHeartbeats</code>), text is cleaned and cut, lists are capped, and at most 200 copies are remembered. A copy's age is measured on the receiver's clock, so clocks that differ do not matter. A peer cannot claim this copy's id.</p>
+<p>A heartbeat comes from another machine, so it is treated as data: over 64 KB or malformed ones are dropped and counted (<code ngNonBindable>droppedHeartbeats</code>), text is cleaned and cut, lists are capped, and at most 200 copies are remembered (when they are full, the one that has been silent longest is replaced). A copy's age is measured on the receiver's clock, so clocks that differ do not matter. A heartbeat that claims this copy's own id is dropped. The CPU is measured once per heartbeat and kept: asking for the list never measures.</p>
+<h3 id="trust">How far a copy trusts the others</h3>
+<p class="note"><strong>The event transport is trusted like a copy.</strong> Whoever can publish on your broker or write to your database can already publish any event to every copy, so a heartbeat or a forwarded log line is <em>not</em> authenticated any further than that. <strong>The credentials of the broker and of the database are the security boundary:</strong> keep them secret, give them only to your copies, and do not share a broker or a database between deployments you do not trust equally (a distinct deployment id keeps names apart; it does not keep people out).</p>
+<p>What a copy still guarantees against a broken or hostile peer is that it cannot be exhausted or crashed:</p>
+<ul>
+    <li>memory is bounded: 200 remembered copies (the stalest is replaced), the state kept for each sender of forwarded logs is forgotten after 2 minutes without a line, and every list is capped;</li>
+    <li>every number from a peer is clamped to 2<sup>53</sup> &minus; 1 (9,007,199,254,740,991), and so are the sums;</li>
+    <li>text from a peer loses control, bidirectional and zero-width characters before it is stored or shown;</li>
+    <li>a summed list of types is built in one pass and names that nobody declared share a budget of 200 (the rest are counted together as <code ngNonBindable>(other undeclared)</code>), so a peer cannot push real types out or make an answer large;</li>
+    <li><code ngNonBindable>server:heartbeat</code> and <code ngNonBindable>log:remote</code> are declared by the server's core, so nobody can publish them through the API.</li>
+</ul>
+<p>It does not guarantee that a peer with the broker's credentials tells the truth: it can report a false version or hide a problem. That is why the credentials are the boundary.</p>
 <h2 id="list">The list of copies</h2>
 <ul>
     <li><strong>API.</strong> <code ngNonBindable>GET /api/v1/qcli/status/copies</code> (<code ngNonBindable>admin:access</code>) answers <code ngNonBindable>&#123; instanceId, transport, heartbeatSeconds, keptSeconds, droppedHeartbeats, items, problems &#125;</code>. Each item has <code ngNonBindable>self</code>, <code ngNonBindable>role</code>, <code ngNonBindable>version</code>, <code ngNonBindable>startedAt</code>, <code ngNonBindable>host</code>, <code ngNonBindable>heartbeatAge</code>, <code ngNonBindable>plugins</code>, <code ngNonBindable>runs</code>, <code ngNonBindable>health</code>, <code ngNonBindable>status</code>.</li>
-    <li><strong>Console, System, Server.</strong> A <strong>Copies of the server</strong> section: this copy marked, role, version, host, id, started, last heartbeat, what it runs, groups it consumes, CPU, memory, failing entries. A copy that is silent gets a "no heartbeat" badge until it drops off. A copy is named by its host; two copies on one host are shown as <code ngNonBindable>host · id</code>.</li>
+    <li><strong>Console, System, Server.</strong> A <strong>Copies of the server</strong> section: this copy marked, role, version, host, id, started, last heartbeat, what it runs, groups it consumes, CPU, memory, failing entries. The CPU shows as "x % of N cores". A copy that is silent gets a "no heartbeat" badge until it drops off. A copy is named by its host; two copies on one host are shown as <code ngNonBindable>host · id</code>.</li>
     <li><strong>Health tab.</strong> Failing entries of the other copies, marked "in &lt;copy&gt;".</li>
 </ul>
 <h2 id="summed">Numbers are summed</h2>
@@ -80,21 +142,22 @@
         <tr><td><code ngNonBindable>plugin_sets</code></td><td>warning</td><td>copies have different plugins mounted</td><td>give every copy the same plugins and settings</td></tr>
     </tbody>
 </table>
-<p>"No copy runs X" needs X to be mounted somewhere; a copy with the role <code ngNonBindable>all</code> counts as a runner. A plugin says what it runs through <code ngNonBindable>copyRuns: &#123; jobs?, flows?, outbox? &#125;</code> (functions returning <code ngNonBindable>true</code>, <code ngNonBindable>false</code> or <code ngNonBindable>null</code>) on the object it mounts, and <code ngNonBindable>ready</code> (a promise) when <code ngNonBindable>/status/ready</code> should wait for it.</p>
+<p>"No copy runs X" needs X to be mounted somewhere; a copy with the role <code ngNonBindable>all</code> counts as a runner. A plugin says what it runs as shown in <a href="#setup">Setting it up</a>.</p>
 <h2 id="probes">For an orchestrator</h2>
 <table>
     <thead>
         <tr><th>Route</th><th>Answer</th><th>Use as</th></tr>
     </thead>
     <tbody>
-        <tr><td><code ngNonBindable>GET /api/v1/qcli/status/live</code></td><td>200 <code ngNonBindable>&#123; "status": "ok" &#125;</code> while the process serves; no sign-in, nothing revealed</td><td>liveness probe</td></tr>
-        <tr><td><code ngNonBindable>GET /api/v1/qcli/status/ready</code></td><td>200 once the events transport, the cache and every mounted plugin's <code ngNonBindable>ready</code> have started; 503 with no body before</td><td>readiness probe</td></tr>
+        <tr><td><code ngNonBindable>GET</code> or <code ngNonBindable>HEAD /api/v1/qcli/status/live</code></td><td>200 <code ngNonBindable>&#123; "status": "ok" &#125;</code> while the process serves (no body for <code ngNonBindable>HEAD</code>)</td><td>liveness probe</td></tr>
+        <tr><td><code ngNonBindable>GET</code> or <code ngNonBindable>HEAD /api/v1/qcli/status/ready</code></td><td>200 once the server has finished starting: the stores, the events transport, the cache and the start hooks of the plugins. 503 with no body before, and while a plugin's start failed</td><td>readiness probe</td></tr>
     </tbody>
 </table>
+<p>Both are <strong>public</strong> on every server and in every composition (no plugins, sign-in only, the admin plugin only, or both): they need no credentials, pass the host-name check of a server without sign-in, and reveal nothing. <code ngNonBindable>/status/copies</code> and <code ngNonBindable>/status</code> are not public; they need <code ngNonBindable>admin:access</code>. On Node.js <em>ready</em> also waits for each mounted plugin's <code ngNonBindable>ready</code> promise, on .NET for each <code ngNonBindable>ICliReadyProbe</code> and the end of the application's start, on Python for the end of the lifespan (no plugin has a promise of its own).</p>
 <div class="code-block">
     <span class="code-label">yaml</span>
     <pre ngNonBindable><code>livenessProbe:
-  httpGet: &#123; path: /api/v1/qcli/status/live, port: 8047 &#125;
+  httpGet: &#123; path: /api/v1/qcli/status/live, port: 8047 &#125;   # 8046 for .NET, 8048 for Python
 readinessProbe:
   httpGet: &#123; path: /api/v1/qcli/status/ready, port: 8047 &#125;</code></pre>
 </div>
@@ -106,9 +169,9 @@ readinessProbe:
         <tr><th>What</th><th>Why</th></tr>
     </thead>
     <tbody>
-        <tr><td><strong>A durable event transport</strong> (database or RabbitMQ)</td><td>copies see each other's events and heartbeats; a group acts once across copies</td></tr>
+        <tr><td><strong>A durable event transport</strong> (database or RabbitMQ)</td><td>copies see each other's events and heartbeats; a group acts once across copies; a pause of a group is shared and survives a restart</td></tr>
         <tr><td><strong>The database</strong> of your plugins</td><td>flows, jobs and users keep their state there; the database transport's queues and scheduled events too</td></tr>
-        <tr><td><strong>A config store</strong> that all copies read</td><td>plugin settings; with RabbitMQ the stored pause of a group (a settings file is per host)</td></tr>
+        <tr><td><strong>A config store</strong> that all copies read</td><td>plugin settings (a settings file is per host, so copies on several machines need a shared store, for example the config-redis plugin). Not the pause of a group: on RabbitMQ that lives in the broker, on the database transport in the database</td></tr>
         <tr><td><strong>The cache</strong> in <code ngNonBindable>redis</code> or <code ngNonBindable>hybrid</code> mode</td><td>copies share entries and drop them together (<a routerLink="/docs/cache/stores">stores</a>)</td></tr>
         <tr><td><strong><code ngNonBindable>QCLI_DEPLOYMENT_ID</code></strong>, distinct per deployment</td><td>deployments that share a broker or a Redis must not mix events or keys</td></tr>
     </tbody>

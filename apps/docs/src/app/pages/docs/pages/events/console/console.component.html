@@ -19,7 +19,7 @@
     <figcaption>The catalog: types, audience in words, and badges</figcaption>
 </figure>
 <h2 id="delivery">Delivery</h2>
-<p>The transport (its name, whether it is durable, this copy's id and the number of copies when known) and the table of groups: group, pattern, plugin, pending, in flight, dead letters and last delivery. A group with dead letters opens them (<code ngNonBindable>events:admin</code>): paged, with type, time, attempts, error and data, and <strong>Replay</strong> and <strong>Discard</strong> for the selection or for the whole group, each behind a confirmation. On a transport that is not durable, a note says that groups and dead letters are lost at restart.</p>
+<p>The transport (its name, whether it is durable, this copy's id and the number of copies when known) and the table of groups: group, pattern, plugin, pending, in flight, dead letters and last delivery. A group with dead letters opens them (<code ngNonBindable>events:admin</code>): paged, with type, time, attempts, error and data, and, for a person with <code ngNonBindable>events:operate</code>, <strong>Replay</strong> and <strong>Discard</strong> for the selection or for the whole group, each behind a confirmation (a system group asks you to type its name). On a transport that is not durable, a note says that groups and dead letters are lost at restart.</p>
 <figure class="guide-shot guide-shot--wide">
     <img src="assets/guide/events-dead-letters.webp" alt="The dead letters of a group" loading="lazy" />
     <figcaption>Dead letters of a group, with Replay and Discard</figcaption>

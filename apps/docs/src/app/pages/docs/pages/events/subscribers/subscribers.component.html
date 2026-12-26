@@ -79,7 +79,7 @@
         <tr><td><code ngNonBindable>socket</code></td><td>the events sockets of <strong>this copy</strong>, one entry per pattern, <code ngNonBindable>count</code> = connections; never who</td><td>the sockets</td></tr>
     </tbody>
 </table>
-<p>Subscribers marked <strong>system</strong> are the server's own reactions (the sign-in cache, the sockets, the cache store). They are shown by default; hide them with the filter <strong>Show system subscribers and types</strong>. <code ngNonBindable>system</code> is honoured only for the core and the official plugins: another plugin cannot claim it, its title is kept.</p>
+<p>Subscribers marked <strong>system</strong> are the server's own reactions (the sign-in cache, the sockets, the cache store). They are shown by default; hide them with the filter <strong>Show system subscribers and types</strong>. <code ngNonBindable>system</code> is honoured only for the core and for <strong>official plugins</strong>. Who is official is a fixed list of plugin ids kept in each server (the same ids on all three, for the plugins a server has): it is not a name prefix, a scope or an assembly name, so a plugin that is named like an official one is not official. Another plugin cannot claim the mark; its title is kept.</p>
 <h2 id="where">Where to see it</h2>
 <ul>
     <li><strong>Console, Events, Map</strong> (needs <code ngNonBindable>events:admin</code>). Point at or focus a node to light its lines and dim the rest; select it to keep that. Filters in the address: search, publisher, kind, "only types somebody reacts to" (on by default when there are more than 40 types) and system subscribers. Types nobody reacts to, and subscribers whose pattern matches no declared type, are drawn muted, because both are what a person looks for. It draws at most 500 types and 500 subscribers, and asks for a filter beyond that. Under 640 px wide the picture gives way to a list with the same content, and "Show as list" gives it on any width.</li>
@@ -106,7 +106,9 @@
     <li><code ngNonBindable>source</code> is the name the bus stamps on events (<code ngNonBindable>core</code>, <code ngNonBindable>cache</code>, a plugin's package name). It is set by the server, never by the plugin. The Console shortens an official plugin's name.</li>
     <li><code ngNonBindable>key</code> is a stable, URL-safe name: a group's name for a handler with a group, else <code ngNonBindable>&lt;source&gt;~&lt;pattern&gt;</code>; <code ngNonBindable>flow~&lt;id&gt;</code>, <code ngNonBindable>flow-wait~&lt;flowId&gt;~&lt;type&gt;</code>, <code ngNonBindable>job~&lt;id&gt;</code>, <code ngNonBindable>socket~&lt;pattern&gt;</code>. Handlers that share a key are one entry with <code ngNonBindable>count</code>. It is the key the numbers use (<a routerLink="/docs/events/monitoring">seeing what is happening</a>).</li>
     <li>A flow or job the caller may not read (<code ngNonBindable>flows:read</code>, <code ngNonBindable>jobs:read</code>) is listed without <code ngNonBindable>id</code>, <code ngNonBindable>title</code>, <code ngNonBindable>link</code> and <code ngNonBindable>key</code>. These are removed <em>before</em> filtering and ordering, so nobody can find or sort by what they cannot see.</li>
-    <li><code ngNonBindable>incomplete: true</code> means a plugin did not answer within 2 seconds or threw. Its entries are left out and the fault is logged.</li>
+    <li><code ngNonBindable>incomplete: true</code> means a plugin did not answer within 2 seconds or threw, or that it gave an entry that is malformed (no pattern, a pattern that is not text, an unknown kind). Those entries are left out and the fault is logged; the route itself never fails because of one.</li>
+    <li><code ngNonBindable>link</code> is a path inside the Console. The servers percent-encode the ids they put in a link (<code ngNonBindable>/jobs/def%3Aon-fail</code>), and the Console follows a link only when it is such a path: it starts with one <code ngNonBindable>/</code> (not <code ngNonBindable>//</code> or <code ngNonBindable>/\</code>), has no scheme such as <code ngNonBindable>https:</code> or <code ngNonBindable>javascript:</code> and no control characters. Anything else is shown as plain text.</li>
+    <li>A flow or job that the caller may not read is also hidden in the numbers: the stats and history routes answer for it exactly as for one that does not exist (404 <code ngNonBindable>unknown_subscriber</code>).</li>
     <li>Flows and jobs come from the shared store, so every copy answers the same for them. Handlers are the same code on every copy. <code ngNonBindable>socket</code> entries are the answering copy's own.</li>
 </ul>
 <h2 id="providers">How a plugin describes its subscriptions</h2>
@@ -201,7 +203,7 @@ registrar.Register(FlowTriggers.Group, async ct =&gt;
         .Select(row =&gt; new CliEventSubscriberDraft(CliEventSubscriberKinds.Flow, row.Trigger.Event!, row.Id, row.Name,
             $"/flows/&#123;row.Id&#125;", ReadPermission: "flows:read"))]);</code></pre>
 </div>
-<p class="note">A provider is asked on every request and its answer is never cached longer than the request. One that throws or takes over 2 seconds is left out and the answer says <code ngNonBindable>incomplete</code>.</p>
+<p class="note">A provider is asked on every request and its answer is never cached longer than the request. One that throws or takes over 2 seconds is left out, and so is a malformed entry; the answer says <code ngNonBindable>incomplete</code>.</p>
 <p>The provider samples are the real code of the flows plugin on each server. Providers and <code ngNonBindable>title</code> exist in the Node.js, Python and .NET servers, and answer the same way.</p>
 <h2 id="permissions">Permissions</h2>
 <table>
