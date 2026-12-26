@@ -1456,3 +1456,19 @@ Reviews of the Python port, the .NET port, the reference server's copies code an
   the links they build.
 - Polling never overlaps itself: a tick is skipped while the previous request is in flight, and after an error the
   interval doubles up to one minute until an answer arrives.
+
+## 33. Last alignments (2026-12-26)
+
+- **A full group on the memory transport does not fail the publish.** When a paused or rate-limited group's
+  bound of waiting events is reached, that group does not take the new event, the group is reported (a warning
+  once a minute per group, and in its numbers), and the publish succeeds for every other group and broadcast
+  subscriber. The publisher gets no error: an error would make an outbox retry and deliver the event twice to the
+  other groups. (This replaces "publishes to that group fail" of 30.)
+- **A released event has today's audience.** A scheduled event is released with the audience an immediate publish
+  of its type would have at that moment, also when the type was changed or deleted after scheduling (a type that
+  no longer exists is released as an undeclared type is published).
+- A dead-letter call by ids with more than 500 ids is refused: 400 `too_many_ids`.
+- Each server's list of official plugin ids names the plugins that server has; the ids of plugins that exist in
+  more than one server are the same.
+- Test suites run with a 30-second default per test (Node, Console) and with Server GC (.NET): a whole run uses
+  every core, and defaults made for one test at a time fired on healthy tests.
