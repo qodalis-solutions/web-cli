@@ -10,14 +10,24 @@ import { EventsTransportsComponent } from './transports/transports.component';
 import { EventsOutboxComponent } from './outbox/outbox.component';
 import { EventsApiComponent } from './api-and-commands/api-and-commands.component';
 import { EventsConsoleComponent } from './console/console.component';
+import { EventsHowItWorksComponent } from './how-it-works/how-it-works.component';
+import { EventsSubscribersComponent } from './subscribers/subscribers.component';
+import { EventsMonitoringComponent } from './monitoring/monitoring.component';
+import { EventsQueuesComponent } from './queues/queues.component';
+import { EventsCopiesComponent } from './copies/copies.component';
 
 @NgModule({
-    declarations: [EventsOverviewComponent, EventsDeclaringComponent, EventsSocketsComponent, EventsSubscribingComponent, EventsTransportsComponent, EventsOutboxComponent, EventsApiComponent, EventsConsoleComponent],
+    declarations: [EventsOverviewComponent, EventsDeclaringComponent, EventsSocketsComponent, EventsSubscribingComponent, EventsTransportsComponent, EventsOutboxComponent, EventsApiComponent, EventsConsoleComponent, EventsHowItWorksComponent, EventsSubscribersComponent, EventsMonitoringComponent, EventsQueuesComponent, EventsCopiesComponent],
     imports: [
         CommonModule,
         SharedModule,
         RouterModule.forChild([
-            { path: '', redirectTo: 'overview', pathMatch: 'full' },
+            { path: '', redirectTo: 'how-it-works', pathMatch: 'full' },
+            { path: 'how-it-works', component: EventsHowItWorksComponent },
+            { path: 'subscribers', component: EventsSubscribersComponent },
+            { path: 'monitoring', component: EventsMonitoringComponent },
+            { path: 'queues', component: EventsQueuesComponent },
+            { path: 'copies', component: EventsCopiesComponent },
             { path: 'overview', component: EventsOverviewComponent },
             { path: 'declaring', component: EventsDeclaringComponent },
             { path: 'sockets', component: EventsSocketsComponent },
