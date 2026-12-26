@@ -1385,3 +1385,24 @@ What they change:
 - A publisher cannot push real types out of the numbers: types that are not declared share the counters' space
   for at most 200 distinct names, the rest are counted together as `(other undeclared)`, and a declared type is
   never evicted in favour of an undeclared one.
+
+## 31. What the first run with two real copies settled (2026-12-26)
+
+- **Local events are not traffic.** An event published as `local` (`log:entry`: every captured log line) is not
+  counted as published or delivered. Rows of `types` carry `internal: true` when the type is declared with an
+  internal audience; `?internal=0|false` leaves those rows out (totals unchanged; a value other than `0`, `1`,
+  `true`, `false` is 400); the history of the 50 busiest keeps declared types that are not internal first, then
+  declared internal ones, then undeclared ones.
+- **One version.** `GET /version`, `capabilities.version` and `serverVersion` of `GET /api/qcli/versions` report the
+  server's package version (they were constants); a heartbeat's `version` is the host application's when it gives
+  one, else the package version; `supportedVersions` and `preferredVersion` are API versions.
+- **CPU** is a percentage of one core everywhere (it can exceed 100); the heartbeat and `/status/copies` carry
+  `status.cores`, `GET /status` carries `cpuCores`, so a page can show a share of the machine.
+- **Probes are public on every composition.** `/status/live` and `/status/ready` answer without credentials
+  whatever plugins are mounted (a guard over the `/status` prefix must let them through); each server has a test
+  with no plugins, users only, admin only, and both. `ready` means the stores, the transport and the plugins'
+  start hooks have finished.
+- Log lines are stored and forwarded formatted (no raw `%s`).
+- Official groups have titles, and a group's source is its plugin, also when the plugin subscribes with the
+  host's bus.
+- A copy's name for people is its host, plus its instance id when two copies share a host.
