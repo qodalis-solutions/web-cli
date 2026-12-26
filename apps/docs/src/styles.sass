@@ -1798,6 +1798,111 @@ html
     @media (max-width: 720px)
       max-width: 100%
 
+// ─── Diagrams (inline SVG, theme tokens only) ───
+.diagram
+  margin: 0 0 24px
+  max-width: 100%
+
+  figcaption
+    margin-top: 6px
+    font-size: 0.85rem
+    color: $text-secondary
+
+.diagram-scroll
+  overflow-x: auto
+  border: 1px solid $border
+  border-radius: $radius-sm
+  background: $bg-surface
+  padding: 8px
+
+  &:focus-visible
+    outline: 2px solid $accent
+    outline-offset: 2px
+
+  svg
+    display: block
+    width: 100%
+    height: auto
+    font-family: inherit
+    font-size: 13px
+
+    text
+      fill: $text
+
+    .dg-b
+      font-weight: 700
+      fill: $text-strong
+
+    .dg-s
+      font-size: 11.5px
+      fill: $text-secondary
+
+    .dg-muted
+      fill: $text-muted
+
+    .dg-box
+      fill: $bg-card
+      stroke: $border-light
+      stroke-width: 1.2
+
+    .dg-key
+      fill: $accent-soft
+      stroke: $accent
+
+    .dg-system
+      fill: $bg-card
+      stroke: $accent
+      stroke-dasharray: 5 3
+
+    .dg-ghost
+      fill: none
+      stroke: $border-light
+      stroke-dasharray: 3 3
+
+    .dg-warn
+      fill: $danger-soft
+      stroke: $danger
+
+    .dg-ok
+      fill: $bg-card
+      stroke: $success
+
+    .dg-lane
+      fill: none
+      stroke: $border
+      stroke-dasharray: 2 4
+
+    .dg-line
+      fill: none
+      stroke: $text-muted
+      stroke-width: 1.4
+
+    .dg-dash
+      stroke-dasharray: 5 4
+
+    .dg-accent
+      stroke: $accent
+
+    .dg-bad
+      stroke: $danger
+
+    .dg-head
+      fill: $text-muted
+
+    .dg-label
+      fill: $text-secondary
+      font-size: 11.5px
+
+    .dg-tag
+      fill: $accent
+      font-size: 11px
+      font-weight: 700
+
+    .dg-tag-bad
+      fill: $danger
+      font-size: 11px
+      font-weight: 700
+
 // ─── Three parts (home) ───
 .parts-section
   padding: 64px 0 24px
