@@ -1542,7 +1542,7 @@ shared; its local tier already announces). `invalidateOn` is unchanged.
 (name `<plugin>.<what>`, one per name; unregistered when the plugin stops). `GET /cache/stats` lists them under
 `stores` with `kind: "registered"` and their plugin; the Console's Cache tab shows them in their own group
 "Kept in this process" with entries, hit rate when known, and Clear when `clear` exists (permission
-`cache:admin`, audited, this copy only — said so in the dialog). Values and keys are never exposed. With several
+`cache:manage`, audited, this copy only — said so in the dialog). Values and keys are never exposed. With several
 copies the numbers are this copy's; `?copy=` is not offered for them. Registered at least: flows compiled
 graphs, flows expression caches, the database transport's group rows (stats only, registered by the transport's
 plugin, not by events code calling the cache: the registration is a function the plugin passes), docker folder
@@ -1581,3 +1581,20 @@ Flow custom actions and messaging providers are reloaded by `flows:actions-chang
 `2026-12-26-cache-one-mechanism-vectors.json`: `cache:invalidated` payloads (what is published for a delete, a
 tag invalidation, 101 keys, a clear) and what a receiving copy removes; the step cache key (`flowId`, `nodeId`,
 key → entry key) and what is and is not stored; `cache.invalidate` validation cases.
+
+### 35.9 Settled by the Node implementation
+
+- `config:changed` and `cache:invalidated` carry `origin`, the publishing copy's instance id.
+- `cache:invalidated` is `{ origin, namespace?, keys?, tags?, prefixes?, all?, pending? }` with full names; a
+  clear of a namespace is `{ namespace, all: true }`, a clear of everything `{ all: true }`; more than 100 keys of
+  one namespace become `all` for it; keys of the `default` namespace are split into events of 100 instead. The
+  core declares the type; the Redis plugin no longer does. Whether a copy announces is decided when the cache
+  starts.
+- Update check: `check()` drops the entry and recomputes; a scheduled tick skips when any copy checked less than
+  0.9 intervals ago. With a store that is not shared every copy checks for itself.
+- A registered local cache is cleared with `POST /cache/clear { registered: <name> }` and
+  `cache clear --registered <name> --yes`. Its store `id` in `GET /cache/stats` is its name (a string).
+  Registered names: `flows.compiled-graphs`, `flows.expressions`, `events-database.groups`, `docker.folder-checks`.
+- Step cache: `key` is a template like every other step text; the entry key hashes the rendered key as UTF-8. A
+  debug run reads a hit and never stores. The step is `cache.invalidate` in the catalog and `invalidate_cache` in
+  YAML; the plugin option is `cacheNamespaces`; the flow must grant `flows:cache`.
