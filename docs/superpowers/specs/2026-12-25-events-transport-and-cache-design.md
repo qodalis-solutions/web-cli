@@ -1363,7 +1363,12 @@ What they change:
   after the group is added, and a wake never delivers for a group whose state has not been read. On RabbitMQ the
   paused set is one stored entry per group (no lost update between copies), an announcement is applied from its
   own data (`{ group, state }`) whether or not a store exists, and the periodic re-read reconciles.
-- "Replay all" and "Discard all" answer `more: true` only when this call changed something and more is left.
+- "Replay all" and "Discard all" work on the dead letters that existed when the run began: the first call answers
+  `{ count, more, before }` (`before`: the time the run began) and a repeated call sends `before` back (query, body
+  or `--before`), so letters that a failing handler buries again during the run are not replayed forever.
+- A group's declaration is stored as one value (the database transport: a JSON column). The caps of 28 and 30 are
+  one conditional insert; on PostgreSQL two concurrent inserts can both pass, so a cap can be exceeded by the
+  number of copies inserting at that instant, which is accepted (a cap is a safety bound, not an exact quota).
 - The rate limiter uses a monotonic clock. A paused or rate-limited event never becomes a dead letter and never
   counts an attempt for waiting; the memory transport's bound on waiting events drops nothing of a paused group
   silently: when the bound is reached, publishes to that group fail and the group is reported.
