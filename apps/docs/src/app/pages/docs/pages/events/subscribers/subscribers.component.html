@@ -1,0 +1,216 @@
+<h1>Who subscribes to what</h1>
+<p>The Catalog says who <em>publishes</em> a type. This page is about the other side: who <em>reacts</em>. One request, one Console tab and one command answer it for the whole server.</p>
+<h2 id="map">The picture</h2>
+<figure class="diagram">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="Publishers, event types and subscribers (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 780 462" role="img" aria-labelledby="ev-map-t ev-map-d" style="min-width: 640px">
+            <title id="ev-map-t">Publishers, event types and subscribers</title>
+            <desc id="ev-map-d">Four publishers (core, jobs, a billing plugin, the Redis cache plugin) publish six event types. Subscribers react: a flow on user:created, a job on job:failed, a handler on invoice:*, three system subscribers, and an events socket on every event. The invoice:refunded type is reached only by the pattern handler.</desc>
+            <defs><marker id="ev-map-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <text x="70" y="12" text-anchor="middle"><tspan x="70" dy="0" class="dg-b">Publishers</tspan></text>
+            <text x="385" y="12" text-anchor="middle"><tspan x="385" dy="0" class="dg-b">Event types</tspan></text>
+            <text x="690" y="12" text-anchor="middle"><tspan x="690" dy="0" class="dg-b">Subscribers</tspan></text>
+            <rect x="300" y="40" width="170" height="34" rx="6" class="dg-box "/>
+            <text x="385" y="61.5" text-anchor="middle"><tspan x="385" dy="0">user:created</tspan></text>
+            <rect x="300" y="98" width="170" height="34" rx="6" class="dg-box "/>
+            <text x="385" y="119.5" text-anchor="middle"><tspan x="385" dy="0">job:failed</tspan></text>
+            <rect x="300" y="156" width="170" height="34" rx="6" class="dg-box "/>
+            <text x="385" y="177.5" text-anchor="middle"><tspan x="385" dy="0">invoice:paid</tspan></text>
+            <rect x="300" y="214" width="170" height="34" rx="6" class="dg-box "/>
+            <text x="385" y="235.5" text-anchor="middle"><tspan x="385" dy="0">invoice:refunded</tspan></text>
+            <rect x="300" y="272" width="170" height="34" rx="6" class="dg-box dg-system"/>
+            <text x="385" y="293.5" text-anchor="middle"><tspan x="385" dy="0">cache:invalidated</tspan></text>
+            <rect x="300" y="330" width="170" height="34" rx="6" class="dg-box dg-system"/>
+            <text x="385" y="351.5" text-anchor="middle"><tspan x="385" dy="0">events:types-changed</tspan></text>
+            <rect x="300" y="392" width="170" height="34" rx="6" class="dg-box dg-ghost"/>
+            <text x="385" y="413.5" text-anchor="middle"><tspan x="385" dy="0" class="dg-s">every event (*)</tspan></text>
+            <rect x="0" y="52" width="140" height="70" rx="6" class="dg-box "/>
+            <text x="70" y="75.5" text-anchor="middle"><tspan x="70" dy="0" class="dg-b">core</tspan><tspan x="70" dy="16" class="dg-s">user:created,</tspan><tspan x="70" dy="16" class="dg-s">events:types-changed</tspan></text>
+            <rect x="0" y="130" width="140" height="40" rx="6" class="dg-box "/>
+            <text x="70" y="154.5" text-anchor="middle"><tspan x="70" dy="0" class="dg-b">jobs</tspan></text>
+            <rect x="0" y="200" width="140" height="70" rx="6" class="dg-box "/>
+            <text x="70" y="223.5" text-anchor="middle"><tspan x="70" dy="0" class="dg-b">billing plugin</tspan><tspan x="70" dy="16" class="dg-s">invoice:paid</tspan><tspan x="70" dy="16" class="dg-s">invoice:refunded</tspan></text>
+            <rect x="0" y="282" width="140" height="50" rx="6" class="dg-box "/>
+            <text x="70" y="311.5" text-anchor="middle"><tspan x="70" dy="0" class="dg-b">cache-redis</tspan></text>
+            <path d="M140,80 C220,80 220,57 298,57" class="dg-line  " marker-end="url(#ev-map-a)"/>
+            <path d="M140,96 C220,96 230,347 298,347" class="dg-line  " marker-end="url(#ev-map-a)"/>
+            <path d="M140,150 C220,150 220,115 298,115" class="dg-line  " marker-end="url(#ev-map-a)"/>
+            <path d="M140,225 C220,225 220,173 298,173" class="dg-line  " marker-end="url(#ev-map-a)"/>
+            <path d="M140,245 C220,245 220,231 298,231" class="dg-line  " marker-end="url(#ev-map-a)"/>
+            <path d="M140,307 C220,307 220,289 298,289" class="dg-line  " marker-end="url(#ev-map-a)"/>
+            <rect x="560" y="30" width="220" height="44" rx="6" class="dg-box "/>
+            <text x="670" y="48.5" text-anchor="middle"><tspan x="670" dy="0" class="dg-s">flow</tspan><tspan x="670" dy="16" class="dg-b">welcome-new-user</tspan></text>
+            <rect x="560" y="84" width="220" height="44" rx="6" class="dg-box dg-system"/>
+            <text x="670" y="102.5" text-anchor="middle"><tspan x="670" dy="0" class="dg-s">system · user:*</tspan><tspan x="670" dy="16" class="dg-b">Forgets cached sign-ins</tspan></text>
+            <rect x="560" y="140" width="220" height="44" rx="6" class="dg-box "/>
+            <text x="670" y="158.5" text-anchor="middle"><tspan x="670" dy="0" class="dg-s">job</tspan><tspan x="670" dy="16" class="dg-b">Tell on failure</tspan></text>
+            <rect x="560" y="196" width="220" height="44" rx="6" class="dg-box "/>
+            <text x="670" y="214.5" text-anchor="middle"><tspan x="670" dy="0" class="dg-s">handler · invoice:*</tspan><tspan x="670" dy="16" class="dg-b">Counts invoices</tspan></text>
+            <rect x="560" y="262" width="220" height="44" rx="6" class="dg-box dg-system"/>
+            <text x="670" y="280.5" text-anchor="middle"><tspan x="670" dy="0" class="dg-s">system · cache:invalidated</tspan><tspan x="670" dy="16" class="dg-b">Drops entries of another copy</tspan></text>
+            <rect x="560" y="322" width="220" height="44" rx="6" class="dg-box dg-system"/>
+            <text x="670" y="340.5" text-anchor="middle"><tspan x="670" dy="0" class="dg-s">system · events:types-changed</tspan><tspan x="670" dy="16" class="dg-b">Reloads custom types</tspan></text>
+            <rect x="560" y="386" width="220" height="44" rx="6" class="dg-box "/>
+            <text x="670" y="404.5" text-anchor="middle"><tspan x="670" dy="0" class="dg-s">socket · *</tspan><tspan x="670" dy="16" class="dg-b">Console, 3 connections</tspan></text>
+            <path d="M470,57 C520,57 510,52 558,52" class="dg-line  " marker-end="url(#ev-map-a)"/>
+            <path d="M470,57 C520,57 510,106 558,106" class="dg-line  " marker-end="url(#ev-map-a)"/>
+            <path d="M470,115 C520,115 510,162 558,162" class="dg-line  " marker-end="url(#ev-map-a)"/>
+            <path d="M470,173 C520,173 510,218 558,218" class="dg-line  " marker-end="url(#ev-map-a)"/>
+            <path d="M470,231 C520,231 510,218 558,218" class="dg-line  " marker-end="url(#ev-map-a)"/>
+            <path d="M470,289 C520,289 510,284 558,284" class="dg-line  " marker-end="url(#ev-map-a)"/>
+            <path d="M470,347 C520,347 510,344 558,344" class="dg-line  " marker-end="url(#ev-map-a)"/>
+            <path d="M470,409 C520,409 510,408 558,408" class="dg-line  " marker-end="url(#ev-map-a)"/>
+            <text x="385" y="452" text-anchor="middle" class="dg-muted"><tspan x="385" dy="0" class="dg-s">invoice:refunded: only the pattern handler reacts</tspan></text>
+        </svg>
+    </div>
+    <figcaption>The Map tab's idea in one picture: publishers on the left, types in the middle, subscribers on the right. Dashed outlines are system subscribers.</figcaption>
+</figure>
+<p>Publishers are on the left, event types in the middle, subscribers on the right. A line from a type to a subscriber means the subscriber's pattern matches the type. A pattern such as <code ngNonBindable>invoice:*</code> is drawn once and joined to every type it matches. A subscriber of <code ngNonBindable>*</code> reacts to everything, so it is joined to one "every event" mark instead of to each type.</p>
+<h2 id="kinds">The five kinds of subscriber</h2>
+<table>
+    <thead>
+        <tr><th>Kind</th><th>What it is</th><th>Where it comes from</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>flow</code></td><td>an enabled, published flow with an event trigger</td><td>the flows plugin</td></tr>
+        <tr><td><code ngNonBindable>flow-wait</code></td><td>runs of a flow waiting for an event type (<code ngNonBindable>count</code> = waiting runs; at most 200 entries)</td><td>the flows plugin</td></tr>
+        <tr><td><code ngNonBindable>job</code></td><td>an enabled job that starts on an event</td><td>the jobs plugin</td></tr>
+        <tr><td><code ngNonBindable>handler</code></td><td>code in the core or a plugin, with its group if it has one</td><td>the bus</td></tr>
+        <tr><td><code ngNonBindable>socket</code></td><td>the events sockets of <strong>this copy</strong>, one entry per pattern, <code ngNonBindable>count</code> = connections; never who</td><td>the sockets</td></tr>
+    </tbody>
+</table>
+<p>Subscribers marked <strong>system</strong> are the server's own reactions (the sign-in cache, the sockets, the cache store). They are shown by default; hide them with the filter <strong>Show system subscribers and types</strong>. <code ngNonBindable>system</code> is honoured only for the core and the official plugins: another plugin cannot claim it, its title is kept.</p>
+<h2 id="where">Where to see it</h2>
+<ul>
+    <li><strong>Console, Events, Map</strong> (needs <code ngNonBindable>events:admin</code>). Point at or focus a node to light its lines and dim the rest; select it to keep that. Filters in the address: search, publisher, kind, "only types somebody reacts to" (on by default when there are more than 40 types) and system subscribers. Types nobody reacts to, and subscribers whose pattern matches no declared type, are drawn muted, because both are what a person looks for. It draws at most 500 types and 500 subscribers, and asks for a filter beyond that. Under 640 px wide the picture gives way to a list with the same content, and "Show as list" gives it on any width.</li>
+    <li><strong>Console, Events, Catalog.</strong> The <strong>Who reacts</strong> part of a type lists its subscribers: kind, title as a link, source.</li>
+    <li><strong>API.</strong> <code ngNonBindable>GET /api/v1/qcli/events/subscribers?type=&amp;kind=&amp;q=&amp;page=&amp;size=</code>, permission <code ngNonBindable>events:admin</code>. <code ngNonBindable>size</code> is 1 to 500, default 20; a bad page or size is 400.</li>
+    <li><strong>Terminal.</strong> <code ngNonBindable>events subscribers [--type &lt;type&gt;] [--kind &lt;kind&gt;]</code>, the same permission.</li>
+</ul>
+<h2 id="answer">The answer</h2>
+<div class="code-block">
+    <span class="code-label">json</span>
+    <pre ngNonBindable><code>&#123;
+  "items": [
+    &#123; "kind": "flow", "pattern": "user:created", "id": "ee17f093-…", "title": "welcome-new-user",
+      "link": "/flows/ee17f093-…", "key": "flow~ee17f093-…", "source": "@qodalis/cli-server-plugin-flows" &#125;,
+    &#123; "kind": "job", "pattern": "job:failed", "id": "def:on-fail", "title": "Tell on failure",
+      "link": "/jobs/def%3Aon-fail", "source": "@qodalis/cli-server-plugin-jobs" &#125;,
+    &#123; "kind": "handler", "pattern": "order:*", "source": "core" &#125;
+  ],
+  "total": 3
+&#125;</code></pre>
+</div>
+<ul>
+    <li><code ngNonBindable>type</code> keeps the subscribers whose pattern matches that event type; <code ngNonBindable>kind</code> one kind; <code ngNonBindable>q</code> searches pattern, title, id, source and group. Order: kind (flow, flow-wait, job, handler, socket), then pattern, then title.</li>
+    <li><code ngNonBindable>source</code> is the name the bus stamps on events (<code ngNonBindable>core</code>, <code ngNonBindable>cache</code>, a plugin's package name). It is set by the server, never by the plugin. The Console shortens an official plugin's name.</li>
+    <li><code ngNonBindable>key</code> is a stable, URL-safe name: a group's name for a handler with a group, else <code ngNonBindable>&lt;source&gt;~&lt;pattern&gt;</code>; <code ngNonBindable>flow~&lt;id&gt;</code>, <code ngNonBindable>flow-wait~&lt;flowId&gt;~&lt;type&gt;</code>, <code ngNonBindable>job~&lt;id&gt;</code>, <code ngNonBindable>socket~&lt;pattern&gt;</code>. Handlers that share a key are one entry with <code ngNonBindable>count</code>. It is the key the numbers use (<a routerLink="/docs/events/monitoring">seeing what is happening</a>).</li>
+    <li>A flow or job the caller may not read (<code ngNonBindable>flows:read</code>, <code ngNonBindable>jobs:read</code>) is listed without <code ngNonBindable>id</code>, <code ngNonBindable>title</code>, <code ngNonBindable>link</code> and <code ngNonBindable>key</code>. These are removed <em>before</em> filtering and ordering, so nobody can find or sort by what they cannot see.</li>
+    <li><code ngNonBindable>incomplete: true</code> means a plugin did not answer within 2 seconds or threw. Its entries are left out and the fault is logged.</li>
+    <li>Flows and jobs come from the shared store, so every copy answers the same for them. Handlers are the same code on every copy. <code ngNonBindable>socket</code> entries are the answering copy's own.</li>
+</ul>
+<h2 id="providers">How a plugin describes its subscriptions</h2>
+<figure class="diagram">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="Where GET /events/subscribers gets its entries (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 740 260" role="img" aria-labelledby="ev-sources-t ev-sources-d" style="min-width: 640px">
+            <title id="ev-sources-t">Where GET /events/subscribers gets its entries</title>
+            <desc id="ev-sources-d">Plugin providers (flows, jobs) answer on every request. The bus adds every other subscription with its source, title and system mark. Events sockets are added by pattern with a connection count. The three are merged, hidden fields are removed for callers without the read permission, and the list is filtered and sorted.</desc>
+            <defs><marker id="ev-sources-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="0" y="0" width="250" height="66" rx="6" class="dg-box "/>
+            <text x="125" y="21.5" text-anchor="middle"><tspan x="125" dy="0" class="dg-b">Plugin providers</tspan><tspan x="125" dy="16" class="dg-s">flows: flow, flow-wait · jobs: job</tspan><tspan x="125" dy="16" class="dg-s">2 s limit each</tspan></text>
+            <rect x="0" y="84" width="250" height="66" rx="6" class="dg-box "/>
+            <text x="125" y="105.5" text-anchor="middle"><tspan x="125" dy="0" class="dg-b">The bus</tspan><tspan x="125" dy="16" class="dg-s">every other subscription:</tspan><tspan x="125" dy="16" class="dg-s">handler, with source and title</tspan></text>
+            <rect x="0" y="168" width="250" height="66" rx="6" class="dg-box "/>
+            <text x="125" y="189.5" text-anchor="middle"><tspan x="125" dy="0" class="dg-b">Events sockets</tspan><tspan x="125" dy="16" class="dg-s">one entry per pattern</tspan><tspan x="125" dy="16" class="dg-s">count = connections</tspan></text>
+            <rect x="330" y="40" width="190" height="150" rx="6" class="dg-box dg-key"/>
+            <text x="425" y="77" text-anchor="middle"><tspan x="425" dy="0" class="dg-b">Merge</tspan><tspan x="425" dy="17" class="dg-s">1. hide id, title, link,</tspan><tspan x="425" dy="17" class="dg-s">key without the read</tspan><tspan x="425" dy="17" class="dg-s">permission</tspan><tspan x="425" dy="17" class="dg-s">2. filter type, kind, q</tspan><tspan x="425" dy="17" class="dg-s">3. sort, then page</tspan></text>
+            <path d="M250,33 C290,33 290,115 328,115" class="dg-line  " marker-end="url(#ev-sources-a)"/>
+            <path d="M250,117 C290,117 290,115 328,115" class="dg-line  " marker-end="url(#ev-sources-a)"/>
+            <path d="M250,201 C290,201 290,115 328,115" class="dg-line  " marker-end="url(#ev-sources-a)"/>
+            <rect x="590" y="70" width="150" height="90" rx="6" class="dg-box "/>
+            <text x="665" y="103.5" text-anchor="middle"><tspan x="665" dy="0" class="dg-b">&#123; items, total,</tspan><tspan x="665" dy="16" class="dg-b">incomplete? &#125;</tspan><tspan x="665" dy="16" class="dg-s">size up to 500</tspan></text>
+            <path d="M520,115 L588,115" class="dg-line  " marker-end="url(#ev-sources-a)"/>
+        </svg>
+    </div>
+    <figcaption>The list is built on every request. Nothing is cached longer than the request.</figcaption>
+</figure>
+<p>There are two ways, and you usually need only the first.</p>
+<h3>1. Name the subscription</h3>
+<p>Give <code ngNonBindable>title</code> to a subscription. Everything a plugin subscribes to through the bus is listed with the plugin's source. A title says what the reaction does, in a few words.</p>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>eventBus.subscribe('invoice:paid', async (e) =&gt; ledger.record(e.id, e.data), &#123;
+    group: 'billing.ledger',
+    title: 'Writes the invoice to the ledger',
+&#125;);</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">python</span>
+    <pre ngNonBindable><code>from qodalis_cli_server_abstractions import CliEventSubscribeOptions
+
+event_bus.subscribe("invoice:paid", record, CliEventSubscribeOptions(
+    group="billing.ledger",
+    title="Writes the invoice to the ledger",
+))</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">csharp</span>
+    <pre ngNonBindable><code>bus.Subscribe("invoice:paid", Record, new CliEventSubscribeOptions
+&#123;
+    Group = "billing.ledger",
+    Title = "Writes the invoice to the ledger",
+&#125;);</code></pre>
+</div>
+<h3>2. Describe a catch-all group</h3>
+<p>Some plugins hold one group on <code ngNonBindable>*</code> and decide inside which flow or job an event starts. From the bus that looks like one subscriber, which says nothing. Such a plugin registers a <strong>provider</strong>: a function the server calls on every request that returns the real subscribers. A provider that names a <code ngNonBindable>group</code> replaces that group's <code ngNonBindable>handler</code> entry. A provider says which permission lets a caller see the entry's id, title and link (<code ngNonBindable>readPermission</code>); the source is added by the server. The flows plugin does this for its triggers:</p>
+<div class="code-block">
+    <span class="code-label">ts</span>
+    <pre ngNonBindable><code>// plugin.setEventSubscribers(registrar), or context.eventSubscribers in a loader plugin
+registrar.register('flows.triggers', async () =&gt;
+    (await store().listTriggerFlows())
+        .filter((row) =&gt; row.trigger.type === 'trigger.event' &amp;&amp; row.trigger.event)
+        .map((row) =&gt; (&#123;
+            kind: 'flow',
+            pattern: row.trigger.event,
+            id: row.id,
+            title: row.name,
+            link: `/flows/$&#123;row.id&#125;`,
+            readPermission: 'flows:read',
+        &#125;)),
+);</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">python</span>
+    <pre ngNonBindable><code># registrar: set_event_subscribers(registrar) on the plugin result, or context.event_subscribers
+async def triggers():
+    return [
+        CliEventSubscriberDraft("flow", row["trigger"]["event"], id=row["id"], title=row["name"],
+                                link=f"/flows/&#123;row['id']&#125;", read_permission="flows:read")
+        for row in await store().list_trigger_flows()
+        if row["trigger"].get("type") == "trigger.event" and row["trigger"].get("event")
+    ]
+
+registrar.register("flows.triggers", triggers)</code></pre>
+</div>
+<div class="code-block">
+    <span class="code-label">csharp</span>
+    <pre ngNonBindable><code>var registrar = subscribers.ForSource(FlowsEvents.Source);   // subscribers: ICliEventSubscribers
+registrar.Register(FlowTriggers.Group, async ct =&gt;
+    [.. (await store.ListTriggerFlowsAsync(ct))
+        .Where(row =&gt; row.Trigger.Type == "trigger.event" &amp;&amp; !string.IsNullOrEmpty(row.Trigger.Event))
+        .Select(row =&gt; new CliEventSubscriberDraft(CliEventSubscriberKinds.Flow, row.Trigger.Event!, row.Id, row.Name,
+            $"/flows/&#123;row.Id&#125;", ReadPermission: "flows:read"))]);</code></pre>
+</div>
+<p class="note">A provider is asked on every request and its answer is never cached longer than the request. One that throws or takes over 2 seconds is left out and the answer says <code ngNonBindable>incomplete</code>.</p>
+<p>The provider samples are the real code of the flows plugin on each server. Providers and <code ngNonBindable>title</code> exist in the Node.js, Python and .NET servers, and answer the same way.</p>
+<h2 id="permissions">Permissions</h2>
+<table>
+    <thead>
+        <tr><th>Action</th><th>Permission</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>GET /events/subscribers</code>, <code ngNonBindable>events subscribers</code>, the Map tab</td><td><code ngNonBindable>events:admin</code></td></tr>
+        <tr><td>See a flow's or job's id, title, link and key in the list</td><td><code ngNonBindable>flows:read</code> / <code ngNonBindable>jobs:read</code></td></tr>
+        <tr><td>Catalog "Who reacts" without the route (older server, or no <code ngNonBindable>events:admin</code>)</td><td>falls back to the transport's groups</td></tr>
+    </tbody>
+</table>

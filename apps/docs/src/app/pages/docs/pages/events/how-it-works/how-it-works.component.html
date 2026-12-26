@@ -1,0 +1,158 @@
+<h1>How events work, as a picture</h1>
+<p>Events are a system feature. Flows, jobs, the cache, the sign-in cache and the sockets of the Console are all built on them. This page shows where an event goes, who receives it, and what each part keeps. The other pages of this section go into one part each.</p>
+<p>There is deliberately <strong>no separate queue product</strong>. A <em>consumer group</em> on a durable transport is the queue: see <a routerLink="/docs/events/queues">Groups are the queues</a>.</p>
+<h2 id="path">The path of an event</h2>
+<figure class="diagram">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="The path of an event from publish to every receiver (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 740 440" role="img" aria-labelledby="ev-path-t ev-path-d" style="min-width: 640px">
+            <title id="ev-path-t">The path of an event from publish to every receiver</title>
+            <desc id="ev-path-d">Publishers send an event to the bus. The bus checks it and hands it to this copy's broadcast subscribers, to the events sockets and to the history, and to the transport. The transport gives it to one handler of each consumer group and to the other copies, whose bus does the same.</desc>
+            <defs><marker id="ev-path-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="0" y="150" width="150" height="150" rx="6" class="dg-box "/>
+            <text x="75" y="178.5" text-anchor="middle"><tspan x="75" dy="0" class="dg-b">Publishers</tspan><tspan x="75" dy="17" class="dg-s">server core</tspan><tspan x="75" dy="17" class="dg-s">plugins</tspan><tspan x="75" dy="17" class="dg-s">flow step, job</tspan><tspan x="75" dy="17" class="dg-s">events publish</tspan><tspan x="75" dy="17" class="dg-s">POST /events/publish</tspan><tspan x="75" dy="17" class="dg-s">the outbox relay</tspan></text>
+            <rect x="205" y="175" width="130" height="100" rx="6" class="dg-box dg-key"/>
+            <text x="270" y="205.5" text-anchor="middle"><tspan x="270" dy="0" class="dg-b">Event bus</tspan><tspan x="270" dy="16" class="dg-s">checks type, size,</tspan><tspan x="270" dy="16" class="dg-s">who may publish,</tspan><tspan x="270" dy="16" class="dg-s">the 16 hop limit</tspan></text>
+            <path d="M150,225 L203,225" class="dg-line  " marker-end="url(#ev-path-a)"/>
+            <rect x="440" y="0" width="300" height="56" rx="6" class="dg-box "/>
+            <text x="590" y="24.5" text-anchor="middle"><tspan x="590" dy="0" class="dg-b">Broadcast subscribers</tspan><tspan x="590" dy="16" class="dg-s">every event, this copy only</tspan></text>
+            <rect x="440" y="70" width="300" height="56" rx="6" class="dg-box "/>
+            <text x="590" y="94.5" text-anchor="middle"><tspan x="590" dy="0" class="dg-b">Events sockets</tspan><tspan x="590" dy="16" class="dg-s">Console and your pages, audience checked</tspan></text>
+            <rect x="440" y="140" width="300" height="56" rx="6" class="dg-box "/>
+            <text x="590" y="164.5" text-anchor="middle"><tspan x="590" dy="0" class="dg-b">History</tspan><tspan x="590" dy="16" class="dg-s">the last 1,000 events this copy saw</tspan></text>
+            <rect x="440" y="230" width="300" height="60" rx="6" class="dg-box dg-key"/>
+            <text x="590" y="256.5" text-anchor="middle"><tspan x="590" dy="0" class="dg-b">Transport</tspan><tspan x="590" dy="16" class="dg-s">memory · database · RabbitMQ</tspan></text>
+            <path d="M335,225 C390,225 390,28 438,28" class="dg-line  " marker-end="url(#ev-path-a)"/>
+            <path d="M335,225 C390,225 390,98 438,98" class="dg-line  " marker-end="url(#ev-path-a)"/>
+            <path d="M335,225 C390,225 390,168 438,168" class="dg-line  " marker-end="url(#ev-path-a)"/>
+            <path d="M335,235 C390,235 390,260 438,260" class="dg-line  " marker-end="url(#ev-path-a)"/>
+            <rect x="440" y="330" width="140" height="64" rx="6" class="dg-box "/>
+            <text x="510" y="350.5" text-anchor="middle"><tspan x="510" dy="0" class="dg-b">Consumer groups</tspan><tspan x="510" dy="16" class="dg-s">one handler on</tspan><tspan x="510" dy="16" class="dg-s">one copy per group</tspan></text>
+            <rect x="600" y="330" width="140" height="64" rx="6" class="dg-box "/>
+            <text x="670" y="350.5" text-anchor="middle"><tspan x="670" dy="0" class="dg-b">Other copies</tspan><tspan x="670" dy="16" class="dg-s">run the same</tspan><tspan x="670" dy="16" class="dg-s">right-hand side</tspan></text>
+            <path d="M510,290 L510,328" class="dg-line  " marker-end="url(#ev-path-a)"/>
+            <path d="M670,290 L670,328" class="dg-line  " marker-end="url(#ev-path-a)"/>
+            <rect x="440" y="408" width="300" height="30" rx="6" class="dg-box dg-system"/>
+            <text x="590" y="427.5" text-anchor="middle"><tspan x="590" dy="0" class="dg-s">also subscribers marked system</tspan></text>
+            <path d="M510,394 L510,408" class="dg-line dg-dash "/>
+            <path d="M670,394 L670,408" class="dg-line dg-dash "/>
+            <text x="30" y="345" text-anchor="start" class="dg-muted"><tspan x="30" dy="0" class="dg-s">Delayed events wait in the</tspan><tspan x="30" dy="16" class="dg-s">scheduled store first</tspan></text>
+            <path d="M60,305 L60,330" class="dg-line dg-dash "/>
+            <text x="270" y="330" text-anchor="middle" class="dg-muted"><tspan x="270" dy="0" class="dg-s">On the memory transport</tspan><tspan x="270" dy="16" class="dg-s">there are no other copies</tspan></text>
+        </svg>
+    </div>
+    <figcaption>The path of an event. Everything left of the transport happens on the copy that published; the other copies run the same right-hand side.</figcaption>
+</figure>
+<ol>
+    <li><strong>Publish.</strong> The server, a plugin, a flow step, a job, <code ngNonBindable>events publish</code>, <code ngNonBindable>POST /api/v1/qcli/events/publish</code> or the outbox relay hands an event to the bus. A publish may name a time in the future: the event then waits in the scheduled store first (<a routerLink="/docs/events/queues" fragment="delay">delayed events</a>).</li>
+    <li><strong>The bus checks it.</strong> <code ngNonBindable>type</code> at most 200 characters, <code ngNonBindable>data</code> at most 256 KB, the publisher may publish that type, and the chain is at most 16 events long. <code ngNonBindable>publish</code> does not throw: a refused event is logged and the service <code ngNonBindable>events</code> is reported failing.</li>
+    <li><strong>This copy reacts at once.</strong> Broadcast subscribers run, the sockets send the event to the people whose permissions allow it, and the history keeps it. The history holds the last 1,000 events this copy saw, in memory.</li>
+    <li><strong>The transport carries it to the rest.</strong> It gives the event to one handler of each consumer group and to the other copies. Their bus does steps 3 and 4 for the event again, for their own subscribers and sockets.</li>
+</ol>
+<h2 id="kinds">Broadcast subscribers and consumer groups</h2>
+<figure class="diagram">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="A broadcast subscriber and a consumer group on three copies (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 740 260" role="img" aria-labelledby="ev-groups-t ev-groups-d" style="min-width: 640px">
+            <title id="ev-groups-t">A broadcast subscriber and a consumer group on three copies</title>
+            <desc id="ev-groups-d">One event reaches the broadcast handler of every copy. The same event reaches the group handler billing.ledger on one copy only; the other two copies do not run it.</desc>
+            <defs><marker id="ev-groups-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="0" y="0" width="740" height="44" rx="6" class="dg-box dg-key"/>
+            <text x="370" y="26.5" text-anchor="middle"><tspan x="370" dy="0" class="dg-b">Transport shared by the copies (database or RabbitMQ): event invoice:paid</tspan></text>
+            <rect x="4" y="96" width="228" height="124" rx="8" class="dg-ghost"/>
+            <text x="118" y="116" text-anchor="middle"><tspan x="118" dy="0" class="dg-b">Copy A</tspan></text>
+            <rect x="14" y="130" width="100" height="78" rx="6" class="dg-box "/>
+            <text x="64" y="157.5" text-anchor="middle"><tspan x="64" dy="0" class="dg-b">broadcast</tspan><tspan x="64" dy="16" class="dg-b">handler</tspan><tspan x="64" dy="16" class="dg-s">runs here</tspan></text>
+            <rect x="122" y="130" width="100" height="78" rx="6" class="dg-box dg-ghost"/>
+            <text x="172" y="157.5" text-anchor="middle"><tspan x="172" dy="0" class="dg-b">group</tspan><tspan x="172" dy="16" class="dg-s">billing.ledger</tspan><tspan x="172" dy="16" class="dg-s">not this time</tspan></text>
+            <path d="M64,44 L64,128" class="dg-line  " marker-end="url(#ev-groups-a)"/>
+            <rect x="256" y="96" width="228" height="124" rx="8" class="dg-ghost"/>
+            <text x="370" y="116" text-anchor="middle"><tspan x="370" dy="0" class="dg-b">Copy B</tspan></text>
+            <rect x="266" y="130" width="100" height="78" rx="6" class="dg-box "/>
+            <text x="316" y="157.5" text-anchor="middle"><tspan x="316" dy="0" class="dg-b">broadcast</tspan><tspan x="316" dy="16" class="dg-b">handler</tspan><tspan x="316" dy="16" class="dg-s">runs here</tspan></text>
+            <rect x="374" y="130" width="100" height="78" rx="6" class="dg-box dg-ok"/>
+            <text x="424" y="157.5" text-anchor="middle"><tspan x="424" dy="0" class="dg-b">group</tspan><tspan x="424" dy="16" class="dg-s">billing.ledger</tspan><tspan x="424" dy="16" class="dg-s">takes it</tspan></text>
+            <path d="M316,44 L316,128" class="dg-line  " marker-end="url(#ev-groups-a)"/>
+            <path d="M424,44 L424,128" class="dg-line  dg-accent" marker-end="url(#ev-groups-a)"/>
+            <rect x="508" y="96" width="228" height="124" rx="8" class="dg-ghost"/>
+            <text x="622" y="116" text-anchor="middle"><tspan x="622" dy="0" class="dg-b">Copy C</tspan></text>
+            <rect x="518" y="130" width="100" height="78" rx="6" class="dg-box "/>
+            <text x="568" y="157.5" text-anchor="middle"><tspan x="568" dy="0" class="dg-b">broadcast</tspan><tspan x="568" dy="16" class="dg-b">handler</tspan><tspan x="568" dy="16" class="dg-s">runs here</tspan></text>
+            <rect x="626" y="130" width="100" height="78" rx="6" class="dg-box dg-ghost"/>
+            <text x="676" y="157.5" text-anchor="middle"><tspan x="676" dy="0" class="dg-b">group</tspan><tspan x="676" dy="16" class="dg-s">billing.ledger</tspan><tspan x="676" dy="16" class="dg-s">not this time</tspan></text>
+            <path d="M568,44 L568,128" class="dg-line  " marker-end="url(#ev-groups-a)"/>
+            <text x="370" y="240" text-anchor="middle" class="dg-muted"><tspan x="370" dy="0" class="dg-s">Left arrows: a broadcast handler runs on every copy. Right arrow: one copy takes each group delivery.</tspan></text>
+        </svg>
+    </div>
+    <figcaption>Same event, two kinds of subscriber. The broadcast handler runs on every copy; the group handler runs once, on whichever copy takes it.</figcaption>
+</figure>
+<table>
+    <thead>
+        <tr><th></th><th>Broadcast subscriber</th><th>Consumer group</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Who gets the event</td><td>every copy</td><td>one handler on one copy</td></tr>
+        <tr><td>Failure</td><td>logged, never retried, never blocks the publisher</td><td>retried, then a dead letter (<a routerLink="/docs/events/queues" fragment="life">the life of a delivery</a>)</td></tr>
+        <tr><td>Backlog</td><td>none</td><td>pending, in flight and dead counts you can see, pause, purge</td></tr>
+        <tr><td>Use it for</td><td>keeping this copy's own view or cache up to date</td><td>real work done once: send, write, call</td></tr>
+    </tbody>
+</table>
+<h2 id="transports">What carries events between copies</h2>
+<table>
+    <thead>
+        <tr><th>Transport</th><th>Copies see each other</th><th>Survives a restart</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Memory (default)</td><td>no, one process</td><td>nothing: events, retries, dead letters, a pause and delayed events are lost</td></tr>
+        <tr><td>Database</td><td>yes</td><td>retries, dead letters, a pause and delayed events</td></tr>
+        <tr><td>RabbitMQ</td><td>yes</td><td>retries and dead letters; delayed events need a database (setting <code ngNonBindable>scheduleDatabase</code>)</td></tr>
+    </tbody>
+</table>
+<p class="note"><strong>Warning:</strong> with the memory transport, a restart loses every group backlog, dead letter and delayed event, and a pause is forgotten. Use a database or RabbitMQ transport for anything you cannot recompute. <a routerLink="/docs/events/transports">Transports</a> has the details and what each costs.</p>
+<h2 id="outbox">The outbox</h2>
+<p>An event published in the middle of a database change can be lost if the change is rolled back or the server stops before it is sent. The <a routerLink="/docs/events/outbox">outbox</a> writes the event in the same transaction as the change; a relay then publishes the rows in order, from one copy at a time.</p>
+<h2 id="system">System subscribers: why the server depends on events</h2>
+<p>The server subscribes to its own events. These <strong>system subscribers</strong> are ordinary subscribers with a mark, and the Map and the list show them (<a routerLink="/docs/events/subscribers">who subscribes to what</a>).</p>
+<figure class="diagram">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="What depends on events inside the server (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 740 250" role="img" aria-labelledby="ev-system-t ev-system-d" style="min-width: 640px">
+            <title id="ev-system-t">What depends on events inside the server</title>
+            <desc id="ev-system-d">An event such as user:updated reaches system subscribers: the principal cache forgets cached sign-ins, the events sockets check again who they belong to, and the Redis cache store drops entries another copy invalidated. If events stop, these keep stale data.</desc>
+            <defs><marker id="ev-system-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="0" y="70" width="170" height="90" rx="6" class="dg-box dg-key"/>
+            <text x="85" y="95.5" text-anchor="middle"><tspan x="85" dy="0" class="dg-b">Events</tspan><tspan x="85" dy="16" class="dg-s">user:*, group:*,</tspan><tspan x="85" dy="16" class="dg-s">token:*, session:*,</tspan><tspan x="85" dy="16" class="dg-s">cache:invalidated</tspan></text>
+            <rect x="280" y="10" width="220" height="56" rx="6" class="dg-box dg-system"/>
+            <text x="390" y="34.5" text-anchor="middle"><tspan x="390" dy="0" class="dg-b">Principal cache</tspan><tspan x="390" dy="16" class="dg-s">Forgets cached sign-ins</tspan></text>
+            <path d="M170,115 C225,115 225,38 278,38" class="dg-line  " marker-end="url(#ev-system-a)"/>
+            <rect x="560" y="10" width="180" height="56" rx="6" class="dg-box dg-warn"/>
+            <text x="650" y="34.5" text-anchor="middle"><tspan x="650" dy="0" class="dg-s">stale sign-in kept</tspan><tspan x="650" dy="16" class="dg-s">if events stop</tspan></text>
+            <path d="M500,38 L558,38" class="dg-line dg-dash dg-bad" marker-end="url(#ev-system-a)"/>
+            <rect x="280" y="88" width="220" height="56" rx="6" class="dg-box dg-system"/>
+            <text x="390" y="112.5" text-anchor="middle"><tspan x="390" dy="0" class="dg-b">Events sockets</tspan><tspan x="390" dy="16" class="dg-s">Check again who they belong to</tspan></text>
+            <path d="M170,115 C225,115 225,116 278,116" class="dg-line  " marker-end="url(#ev-system-a)"/>
+            <rect x="560" y="88" width="180" height="56" rx="6" class="dg-box dg-warn"/>
+            <text x="650" y="112.5" text-anchor="middle"><tspan x="650" dy="0" class="dg-s">a socket keeps events</tspan><tspan x="650" dy="16" class="dg-s">if events stop</tspan></text>
+            <path d="M500,116 L558,116" class="dg-line dg-dash dg-bad" marker-end="url(#ev-system-a)"/>
+            <rect x="280" y="166" width="220" height="56" rx="6" class="dg-box dg-system"/>
+            <text x="390" y="190.5" text-anchor="middle"><tspan x="390" dy="0" class="dg-b">Redis cache store</tspan><tspan x="390" dy="16" class="dg-s">Drops what others invalidated</tspan></text>
+            <path d="M170,115 C225,115 225,194 278,194" class="dg-line  " marker-end="url(#ev-system-a)"/>
+            <rect x="560" y="166" width="180" height="56" rx="6" class="dg-box dg-warn"/>
+            <text x="650" y="190.5" text-anchor="middle"><tspan x="650" dy="0" class="dg-s">stale cache entry</tspan><tspan x="650" dy="16" class="dg-s">if events stop</tspan></text>
+            <path d="M500,194 L558,194" class="dg-line dg-dash dg-bad" marker-end="url(#ev-system-a)"/>
+        </svg>
+    </div>
+    <figcaption>System subscribers are the server's own reactions to events. Each is listed on the Map with a "System" mark.</figcaption>
+</figure>
+<ul>
+    <li><strong>Sign-in cache.</strong> The users plugin remembers who a session or token is for <code ngNonBindable>principalCacheSeconds</code> (0 to 60, default 10). On a change to a user, group, token or session it forgets the entry. With several copies and the <em>memory</em> transport another copy keeps honouring a signed-out session, a deleted token or a removed permission for up to that long.</li>
+    <li><strong>Sockets.</strong> On those same events the sockets check again who each connection belongs to.</li>
+    <li><strong>The Redis cache store.</strong> The hybrid store announces <code ngNonBindable>cache:invalidated</code> so other copies drop their memory entry.</li>
+    <li><strong>Others:</strong> custom event types (<code ngNonBindable>events:types-changed</code>), the restart notice, report schedules, the identity plugin on <code ngNonBindable>user:deleted</code>.</li>
+</ul>
+<p>Only the single fan-out of every event to the sockets, and the short subscriptions of <code ngNonBindable>events tail</code>, are not listed.</p>
+<h2 id="next">Where to read next</h2>
+<ul>
+    <li><a routerLink="/docs/events/subscribers">Who subscribes to what</a>: the Map, the list, and how a plugin describes its subscriptions</li>
+    <li><a routerLink="/docs/events/monitoring">Seeing what is happening</a>: numbers per type and per subscriber</li>
+    <li><a routerLink="/docs/events/queues">Groups are the queues</a>: delay, rate, pause, purge</li>
+    <li><a routerLink="/docs/events/copies">Running several copies</a></li>
+    <li><a routerLink="/docs/events/overview">Overview</a>: a first event in code</li>
+</ul>
