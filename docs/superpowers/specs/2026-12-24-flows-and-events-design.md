@@ -1894,6 +1894,22 @@ Settled by the Node implementation (the vectors are the judge):
   every wait kind, so queued runs count; a reload asks 30 s after the last answer and an event never causes one
   within 10 s of the last request.
 
+Rules from the review of 2026-12-26:
+
+- `stats` is a reserved flow name (with `runs`, `tasks`, `actions` and the others): a flow cannot be created or
+  renamed to it; a flow that already has the name is reached by its id.
+- `GET /flows/runs?flow=` with a value that matches no flow is used as a flow id (the runs of a deleted flow, or
+  none): it is no longer 404. The Console links a flow's rows by flow id; a row of a flow that no longer exists
+  opens its runs, never a flow page.
+- MCP `flows_stats` with `range: null` is the default range on every server.
+- The Console shows the time the answer was received as "Updated", not `to`. An event never causes a request
+  while the poller is backing off after an error.
+- The answer is cached for 10 seconds per range (events/cache spec 35.5), which bounds what a caller or many open
+  pages can cost.
+- The vectors also carry: an average that lands on .5, a negative duration, `now` off a bucket boundary, a debug
+  run, two failures of one flow at the same time (the larger run id wins), two flows with the same name and run
+  count (the id orders them), a waiting run without `waitSince`.
+
 Cost: the counts are grouped in the store (by flow and status, and by bucket and status); only the duration
 sample reads rows. The route has no cache; the Console asks it at most every 10 seconds.
 
