@@ -1406,3 +1406,52 @@ What they change:
 - Official groups have titles, and a group's source is its plugin, also when the plugin subscribes with the
   host's bus.
 - A copy's name for people is its host, plus its instance id when two copies share a host.
+
+## 32. Rules from the third round of reviews (2026-12-26)
+
+Reviews of the Python port, the .NET port, the reference server's copies code and the Console's pages
+(`review5-*.md`). What they change, for all three servers unless said:
+
+**Queues**
+- **The older dead-letter routes obey the new rules.** `POST /events/dead-letters/replay` and `/discard` (by ids)
+  and `events dead-letters replay|discard` need `events:operate`, refuse an anonymous caller on a server without
+  sign-in, need `confirm=<group>` when a letter belongs to a system group, handle at most 500 ids a call, and are
+  audited like the group actions. Their `--all` form is the group's "replay all" / "discard all".
+- **A pause on RabbitMQ lives in the broker.** The paused state of a group is a durable marker queue
+  `qcli.events.<deployment>.paused.<group>` (it exists: paused; deleted: running). Every copy on any host reads the
+  same state with a passive declare on a channel of its own, at start, when a group is added, on the
+  `events:group-changed` announcement and every 60 seconds. No config store or settings file is involved, two
+  pauses cannot overwrite each other, and the answer is `durable: true`. (This replaces the stored list of 28.2
+  and 30.) `durable: false` remains for the memory transport only.
+- `GET /events/scheduled` and `events scheduled` need **`events:admin`** (not `events:read`): an administrator
+  sees every scheduled event, so no row is filtered by audience and the list is one paged query. (This replaces the
+  audience filter of 30.)
+- A provider entry that is malformed (no pattern, a pattern that is not text, an unknown kind) is left out and
+  the answer is `incomplete: true`; it never fails the route.
+
+**Copies**
+- **The event transport is trusted like a copy.** Whoever can publish on a deployment's broker or database can
+  already publish any event to every copy; a heartbeat or a forwarded log line is not authenticated beyond that,
+  and the deployment docs say that the broker's and the database's credentials are the boundary. What the server
+  still guarantees against a broken or hostile peer is that it cannot be exhausted or crashed: when the 200
+  remembered copies are full the stalest is replaced; per-sender state (the forwarded-log rate buckets) is
+  forgotten after 2 minutes without a line; every number from a peer is clamped to 2^53 - 1 and sums are clamped
+  too; text from a peer loses control, bidirectional and zero-width characters before it is stored or shown;
+  summed rows are built in one pass (a map), obey the 200 undeclared-types budget of 30, and a heartbeat that
+  claims this copy's own instance id is dropped.
+- CPU is sampled once per heartbeat interval and kept; building an answer never samples. `status.cpu` is the
+  share of one core over the last interval.
+- `HEAD` of `/status/live` and `/status/ready` answers like `GET` without a body.
+- `server:heartbeat` and `log:remote` are declared by the core (not by a plugin), so no copy treats them as
+  undeclared types that a caller could publish.
+
+**Who is official**
+- `system: true` is honoured for the core and for a fixed list of official plugin ids kept in each server (the
+  same list in all three, part of the shared vectors), not for a name prefix, a scope or an assembly-name pattern.
+
+**Console**
+- A `link` from the server is used only when it is a path inside the Console: it starts with one `/`, not `//` or
+  `/\`, has no scheme and no control characters; anything else is shown as text. Servers percent-encode ids in
+  the links they build.
+- Polling never overlaps itself: a tick is skipped while the previous request is in flight, and after an error the
+  interval doubles up to one minute until an answer arrives.
