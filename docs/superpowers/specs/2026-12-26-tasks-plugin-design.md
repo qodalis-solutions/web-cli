@@ -1,6 +1,6 @@
 # Tasks plugin: design of the first version
 
-Date: 2026-12-26. Status: draft for review, nothing built.
+Date: 2026-12-26. Status: accepted (section 15); the Node plugin is being built first.
 Issues: cli-server-node#102 (cli-server-dotnet#127, cli-server-python#107), web-cli#246.
 
 ## 1. What this is
@@ -215,9 +215,12 @@ the form is invalid; every list has a pager kept in the URL).
 Each of 1-5 ends with a whole-suite run and a live check on the three demos. The work goes on its own branch
 after `feature/flows` is released, since step 5 builds on released flows code.
 
-## 15. Open questions for review
+## 15. Decided (2026-12-26)
 
-1. Approvals as the visible word for the flows waiting step: accepted, or another word?
-2. May every `tasks:use` holder create projects by default (proposed: yes, with the setting to restrict it)?
-3. Non-private projects readable by every `tasks:use` holder (proposed) or members only?
-4. Is one level of subtasks enough for the first version (proposed: yes)?
+1. The flows waiting step is called **Approvals** in every text a person reads; identifiers keep their names.
+2. Every `tasks:use` holder may create projects; the setting `allowProjectCreation: admins` restricts it.
+3. A project that is not private is readable by every `tasks:use` holder and writable by its members.
+4. Subtasks are one level deep in the first version.
+
+The build starts on the branch `feature/tasks`, stacked on `feature/flows` and rebased onto `develop` once flows
+is released. Steps 1-4 of section 14 do not need flows; step 5 does.
