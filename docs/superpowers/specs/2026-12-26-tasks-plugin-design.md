@@ -224,3 +224,30 @@ after `feature/flows` is released, since step 5 builds on released flows code.
 
 The build starts on the branch `feature/tasks`, stacked on `feature/flows` and rebased onto `develop` once flows
 is released. Steps 1-4 of section 14 do not need flows; step 5 does.
+
+## 16. Rules from the review of the Node core (2026-12-26)
+
+- **Model additions.** `QcliTasksTasks.deletedAt`; a table `QcliTasksMentions` (`id`, `taskId`, `commentId` null,
+  `userId`, `byId`, `at`, `readAt`) behind My work's `mentioned`.
+- **403 and 404.** An account with neither `tasks:use` nor `tasks:admin` gets 403 from every route. For an account
+  with one of them, anything it cannot see is 404. One exception, unavoidable while keys are unique on the
+  server: creating a project with a key that exists answers 409 `key_taken` whether or not the caller can see
+  that project.
+- **Every status change is a move.** Whatever changes a task's status (the move route, a PUT with `statusId`,
+  bulk, a status deleted with `moveTo`) publishes `task:moved` with `fromStatusId`, `toStatusId`, `fromCategory`,
+  `toCategory`, and bumps the task's `version`; a change of a status's category publishes `task:moved` for no
+  task (the board re-reads on `task:project-changed`) but still sets or clears `completedAt` and bumps versions.
+- **Writes check the status inside their transaction.** A task written into a status that was deleted meanwhile
+  is refused with 409 `conflict`; no task ever points at a status that does not exist, on either store.
+- **Ranks are planned inside the write transaction**; a tie after a concurrent renumbering is retried once, never
+  a 500. Ranks compare ordinally (binary collation on every dialect, ordinal string comparison in code).
+- **Mentions are checked when added.** Only the mentions an edit adds must be able to see the project; a mention
+  already in the text stays valid when that person later loses access (and they get no further notifications).
+- **Bulk** applies each change to the task's current version (no `expectedVersion`), each task checked and
+  answered on its own.
+- **Cache tags.** Lists across projects carry the one tag `tasks:lists`, dropped by any task write; boards and
+  per-project lists carry `tasks:project:<id>`. The key includes the asking account.
+- **The user directory** is read through the server cache (30 s, dropped on the users plugin's user and group
+  events), never once per row.
+- **Unknown body fields** are ignored, as in the other plugins.
+- **Vectors** include rank pairs across the upper/lower-case boundary.
