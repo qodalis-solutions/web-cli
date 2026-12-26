@@ -144,6 +144,11 @@ test('interactive init asks the kind first, then the kind\'s questions', async (
                         assert.ok(o.choices.every((c) => c.description && c.name), 'one line explaining each');
                         return 'server';
                     }
+                    if (o.message.startsWith('What does the plugin do')) {
+                        assert.deepEqual(o.choices.map((c) => c.value), ['command', 'cache-store']);
+                        assert.ok(o.choices.every((c) => c.description && c.name), 'one line explaining each');
+                        return 'command';
+                    }
                     return 'node,python';
                 },
                 input: async (o) => {

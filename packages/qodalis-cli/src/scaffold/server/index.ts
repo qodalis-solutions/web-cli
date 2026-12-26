@@ -3,10 +3,7 @@ import * as path from 'path';
 import { QdError } from '../../errors';
 import type { ScaffoldResult } from '../index';
 import type { ServerAnswers } from '../names';
-import { agentsMd, dotnetReadme, pythonReadme, rootReadme } from './docs';
-import { dotnetFiles } from './dotnet';
-import { nodeFiles } from './node';
-import { pythonFiles } from './python';
+import { SERVER_TEMPLATE_DEFS } from './templates';
 import { serverVars } from './vars';
 
 /** The program name used in the generated READMEs (`qd publish`). */
@@ -31,12 +28,13 @@ export function scaffoldServerPlugin(answers: ServerAnswers, cwd: string): Scaff
         files.push(relative.split(path.sep).join('/'));
     };
 
-    for (const [relative, content] of Object.entries({ ...nodeFiles(v), 'README.md': rootReadme(v, PROG), 'AGENTS.md': agentsMd(v, PROG) })) write(relative, content);
+    const template = SERVER_TEMPLATE_DEFS[v.template];
+    for (const [relative, content] of Object.entries(template.node(v, PROG))) write(relative, content);
     if (v.hasPython) {
-        for (const [relative, content] of Object.entries({ ...pythonFiles(v), 'README.md': pythonReadme(v, PROG) })) write(`python/${relative}`, content);
+        for (const [relative, content] of Object.entries(template.python(v, PROG))) write(`python/${relative}`, content);
     }
     if (v.hasDotnet) {
-        for (const [relative, content] of Object.entries({ ...dotnetFiles(v), 'README.md': dotnetReadme(v, PROG) })) write(`dotnet/${relative}`, content);
+        for (const [relative, content] of Object.entries(template.dotnet(v, PROG))) write(`dotnet/${relative}`, content);
     }
     return { dir, files, updated: [] };
 }

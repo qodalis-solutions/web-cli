@@ -18,10 +18,11 @@ export const initCommand: CommandSpec = {
     aliases: ['create'],
     group: 'Start',
     summary: 'Create a new plugin project (web command, Console page or server plugin)',
-    usage: 'init [name] [--kind web|console|server] [--scope <scope>] [--package <name>] [--platform <list>] [--description <text>] [--no-install]',
+    usage: 'init [name] [--kind web|console|server] [--scope <scope>] [--package <name>] [--platform <list>] [--template <name>] [--description <text>] [--no-install]',
     description:
         'Scaffolds a Qodalis plugin of one of three kinds (--kind): "web" (default), a CLI command with its module, a browser bundle for "pkg add" and the build setup;\n' +
         '"console", a page for the Qodalis Console built with @qodalis/console-kit (dist/extension.js + extension.css); "server", a plugin for the CLI servers: a Node.js package (always, the plugin store lists a server plugin through it) and, with --platform, a Python and a .NET one in python/ and dotnet/ next to it.\n' +
+        'A server plugin has a template (--template, server only): "command" (default) adds a command; "cache-store" provides the server\'s cache store, an in-memory store behind the real contract with the places for your backend marked BACKEND:, its settings, entry, tests and README, for Node.js and, with --platform, Python and .NET.\n' +
         'Without --kind and without a name (in a terminal) it asks which kind first. Console pages are @<scope>/console-<name> (unscoped: <name>-qodalis-console), server plugins @<scope>/server-plugin-<name> (unscoped: <name>-qodalis-server-plugin), PyPI <scope>-qodalis-<name>, NuGet <Scope>.Qodalis.<Name>; reserved names (@qodalis/*, qodalis-cli*, Qodalis.Cli*) are never produced.\n' +
         'Inside the web-cli monorepo the plugin goes under packages/plugins as @qodalis/cli-<name>; anywhere else into ./qodalis-cli-<name>.\n' +
         'Outside the monorepo the package never uses the reserved @qodalis scope: it is @<scope>/cli-<name> with --scope (or the scope you give when asked), --package sets the whole name, and without either it is <name>-qodalis-plugin.\n' +
@@ -34,6 +35,7 @@ export const initCommand: CommandSpec = {
         { name: 'description', short: 'd', type: 'string', valueName: 'text', description: 'Package description' },
         { name: 'processor-name', short: 'p', type: 'string', valueName: 'Name', description: 'Processor class name in PascalCase (Cli<Name>CommandProcessor); web plugins only' },
         { name: 'platform', type: 'string', valueName: 'list', repeatable: true, description: 'Server plugins: the platforms to generate, node, python, dotnet (repeat the flag or comma-separate; node is always generated, default node)' },
+        { name: 'template', type: 'string', valueName: 'name', description: 'Server plugins: what the plugin is for, command (a command, the default) or cache-store (the server\'s cache store, in memory behind the real contract, with the places for your backend marked)', default: 'command', choices: ['command', 'cache-store'] },
         { name: 'title', type: 'string', valueName: 'text', description: 'Console pages and server plugins: the title shown in the Console and the store (default: the name)' },
         { name: 'icon', type: 'string', valueName: 'emoji', description: 'Console pages and server plugins: one emoji for the Console menu and the store' },
         { name: 'no-install', type: 'boolean', description: 'Do not install dependencies after scaffolding (standalone projects)' },
@@ -47,6 +49,7 @@ export const initCommand: CommandSpec = {
         '{prog} init weather --no-install --json',
         '{prog} init kanban --kind console --scope acme',
         '{prog} init kanban --kind server --platform node,python,dotnet --scope acme',
+        '{prog} init my-cache --kind server --template cache-store --platform node,python,dotnet --scope acme',
     ],
     npmEquivalent: 'npm init',
     docs: 'qd/quick-start',
@@ -57,8 +60,9 @@ export const initCommand: CommandSpec = {
             if (ctx.interactive) kind = await ctx.deps.prompt.select<PluginKind>({ message: 'What do you want to build?', choices: KIND_CHOICES });
         }
         if (kind !== 'web') return initProject(ctx, kind, flags, args);
-        for (const flag of ['platform', 'title', 'icon'] as const) {
-            if (flags[flag] !== undefined) throw new QdError('EUSAGE', `--${flag} is only valid with --kind ${flag === 'platform' ? 'server' : 'console or server'}`, { hint: `Usage: ${ctx.prog} init [name] --kind ${flag === 'platform' ? 'server' : 'console'}` });
+        for (const flag of ['platform', 'template', 'title', 'icon'] as const) {
+            const serverOnly = flag === 'platform' || flag === 'template';
+            if (flags[flag] !== undefined) throw new QdError('EUSAGE', `--${flag} is only valid with --kind ${serverOnly ? 'server' : 'console or server'}`, { hint: `Usage: ${ctx.prog} init [name] --kind ${serverOnly ? 'server' : 'console'}` });
         }
 
         const monorepo = detectMonorepo(ctx.cwd);

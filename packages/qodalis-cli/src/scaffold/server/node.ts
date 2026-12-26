@@ -57,7 +57,7 @@ function packageJson(v: ServerVars): string {
     return JSON.stringify(pkg, null, 4) + '\n';
 }
 
-function tsconfig(): string {
+export function tsconfig(): string {
     return (
         JSON.stringify(
             {

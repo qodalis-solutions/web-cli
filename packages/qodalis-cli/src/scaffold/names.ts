@@ -7,6 +7,24 @@ export type PluginKind = 'web' | 'console' | 'server';
 export type ServerPlatform = 'node' | 'python' | 'dotnet';
 export const SERVER_PLATFORMS: ServerPlatform[] = ['node', 'python', 'dotnet'];
 
+/**
+ * What a server plugin is for (`--template`): `command` adds a command (the default), `cache-store` provides the server's cache store.
+ * Further templates (a config store, an event transport) are added here and in `scaffold/server/templates.ts`, with no new option.
+ */
+export type ServerTemplate = 'command' | 'cache-store';
+export const SERVER_TEMPLATES: ServerTemplate[] = ['command', 'cache-store'];
+export const DEFAULT_SERVER_TEMPLATE: ServerTemplate = 'command';
+
+/** Parses `--template` (empty: the default). */
+export function parseTemplate(prog: string, raw: string | undefined): ServerTemplate {
+    if (raw === undefined) return DEFAULT_SERVER_TEMPLATE;
+    const value = raw.trim().toLowerCase();
+    if (!(SERVER_TEMPLATES as string[]).includes(value)) {
+        throw new QdError('EUSAGE', `unknown template "${raw}": use ${SERVER_TEMPLATES.join(' or ')}`, { hint: `Example: ${prog} init my-cache --kind server --template cache-store` });
+    }
+    return value as ServerTemplate;
+}
+
 /** The name of a Console page or a server plugin: a lower-case id (`kanban`, `data-sync`); it is also the server plugin id. */
 export function validateKindName(value: string): true | string {
     if (!value) return 'Plugin name is required';
@@ -88,6 +106,8 @@ export interface ConsoleAnswers {
 }
 
 export interface ServerAnswers {
+    /** What the plugin is for; `command` when absent. */
+    template?: ServerTemplate;
     /** The server plugin id (`qodalis.plugin`), validated by `validateKindName`. */
     name: string;
     description: string;

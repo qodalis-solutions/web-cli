@@ -1,10 +1,12 @@
-import type { ServerAnswers } from '../names';
+import { DEFAULT_SERVER_TEMPLATE, type ServerAnswers, type ServerTemplate } from '../names';
 import { toPascalCase } from '../prompts';
 import { oneLine } from './escape';
 
 /** Everything the platform templates need, derived once from the answers. */
 export interface ServerVars {
     answers: ServerAnswers;
+    /** What the plugin is for (`command` unless the answers say otherwise). */
+    template: ServerTemplate;
     /** The plugin id and command (`kanban-board`). */
     name: string;
     /** `KanbanBoard`. */
@@ -40,6 +42,7 @@ export function csNamespace(packageId: string): string {
 export function serverVars(answers: ServerAnswers): ServerVars {
     return {
         answers,
+        template: answers.template ?? DEFAULT_SERVER_TEMPLATE,
         name: answers.name,
         pascal: toPascalCase(answers.name),
         title: oneLine(answers.title) || answers.name,
