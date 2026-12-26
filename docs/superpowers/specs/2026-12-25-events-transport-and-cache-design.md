@@ -1703,3 +1703,26 @@ Replaces the "known, not done" item of 38. No deployment secret is needed.
 - The key is read once per process and kept in memory; a `cache:invalidated` for `flows.steps-key` drops the
   kept copy so every copy picks up the new key.
 - Vectors `stepCache`: the cases carry a fixed test key and the expected entry keys under it.
+
+## 40. Redis under failure, and one call per cached step (2026-12-26)
+
+From the runs against a real Redis with three copies under load. The same on the three servers.
+
+- **Command timeout.** The Redis cache store and the Redis settings store give every command 2 seconds (option
+  `commandTimeoutMs`) and one connection attempt per call.
+- **Fail fast.** After a command timed out or the connection was refused, the store answers "unavailable" at once
+  for 1 second instead of waiting again, then tries again. A `getOrCreate` on an unavailable store runs the
+  factory and returns its value without storing it; it never waits one timeout per step (read, lock, write).
+- **A client timeout is a failed store**, never the caller's cancellation: the request is answered, not failed.
+- **Health.** `cache` and `config` turn `ok` only when Redis answered a ping; a hit from the memory layer of the
+  hybrid store or a refused delete does not count. While failing, the store pings every 5 seconds until Redis
+  answers, so an idle server recovers too.
+- **Settings while the store cannot be reached**: routes answer 503 `store_unavailable`, not 500.
+- **The pool** waits for a free connection (bounded by the command timeout) instead of failing past its size.
+- **One call per cached step.** A flow step with `cache` takes the cache's lock for its entry key before calling:
+  concurrent first runs of one key make one call and the others read the stored result (through `getOrCreate`
+  with the store's lock; a failed call is not stored and the next waiter calls). The wait is bounded by the
+  step's own timeout; when the lock cannot be taken (store unavailable) the step calls without it.
+- Known limits, documented for operators: an evicted tag set leaves its entries until they expire; the Lua
+  scripts need a standalone Redis (no Cluster); the Cache tab's listing and stats scan the keyspace; the hybrid
+  store announces every replacement and delete, so its write throughput is bounded by the event transport.
