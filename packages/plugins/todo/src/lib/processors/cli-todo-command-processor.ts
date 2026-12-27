@@ -168,6 +168,8 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
                 command: 'ls',
                 aliases: ['list'],
                 description: 'List TODO items',
+                // Free words reach the processor (the server-mode search text, and the unknown-option message of an option with a value)
+                acceptsRawInput: true,
                 parameters: [
                     {
                         name: 'all',
@@ -267,6 +269,12 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
                 processCommand: async (command, context) => {
                     if (this.isServerMode(context)) {
                         return runServerVerb('ls', ['ls', 'list'], command, context);
+                    }
+                    // Local `ls` takes no words: refuse them as the engine did before `ls` accepted raw input
+                    if (command.positionals?.length) {
+                        context.writer.writeError(`Command not found: ${context.writer.wrapInColor(`todo ls ${command.positionals.join(' ')}`, CliForegroundColor.Cyan)}`);
+                        context.process.exit(-1, { silent: true });
+                        return;
                     }
                     if (this.todos.length === 0) {
                         context.writer.writeWarning('No tasks yet.');

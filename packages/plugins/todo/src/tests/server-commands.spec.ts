@@ -30,6 +30,16 @@ describe('server mode commands', () => {
             expect(calls.length).toBe(0);
         });
 
+        it('keeps the engine\'s refusal of free words after "todo ls" in local mode', async () => {
+            await s.harness.execute('todo add one');
+            const r = await s.harness.execute('todo ls foo');
+            expect(r.exitCode).toBe(-1);
+            expect(r.stderr.join('\n')).toContain('Command not found: todo ls foo');
+            expect(r.output).not.toContain('one');
+            const ok = await s.harness.execute('todo ls --pending');
+            expect(ok.output).toContain('one');
+        });
+
         it('keeps the local list working after a trip through server mode', async () => {
             installApi({ 'GET /my-work/count': { total: 0, totals: {} } });
             await s.harness.execute('todo add first');
@@ -62,6 +72,12 @@ describe('server mode commands', () => {
             // a done task is never overdue
             expect(r.tables[0].rows[2][6]).toBe('8 days ago');
             expect(r.output).toContain('3 of 3 tasks');
+        });
+
+        it('takes free words as the text to search for', async () => {
+            const calls = installApi({ 'GET /tasks': page([]) });
+            await s.harness.execute('todo ls login page');
+            expect(calls[0].query['q']).toBe('login page');
         });
 
         it('passes every filter as the server command does', async () => {
@@ -109,9 +125,10 @@ describe('server mode commands', () => {
             const r = await s.harness.execute('todo ls --asignee');
             expect(r.exitCode).toBe(1);
             expect(r.stderr.join('\n')).toContain('unknown option --asignee');
-            // with a value the engine itself refuses (`ls` takes no words), before the plugin is reached
+            // with a value too: the engine passes the words on to the plugin
             const withValue = await s.harness.execute('todo ls --asignee ann');
-            expect(withValue.exitCode).not.toBe(0);
+            expect(withValue.exitCode).toBe(1);
+            expect(withValue.stderr.join('\n')).toContain('unknown option --asignee');
             expect(calls.length).toBe(0);
         });
 

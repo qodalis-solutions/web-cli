@@ -65,9 +65,9 @@ describe('todo push', () => {
         expect(project.body).toEqual({ key: 'NICOLAEL', name: 'Personal', private: true, description: jasmine.any(String) });
         const tasks = calls.filter((c) => c.method === 'POST' && c.path === '/tasks').map((c) => c.body);
         expect(tasks).toEqual([
-            { project: 'NICOLAEL', title: 'Buy milk', statusId: 's-backlog', dueAt: '2026-12-30' },
-            { project: 'NICOLAEL', title: 'Call Bob', statusId: 's-backlog' },
-            { project: 'NICOLAEL', title: 'Old thing', statusId: 's-done' },
+            { project: 'NICOLAEL', title: 'Buy milk', statusId: 's-backlog', dueAt: '2026-12-30', assignees: ['Nicolae Lupei'] },
+            { project: 'NICOLAEL', title: 'Call Bob', statusId: 's-backlog', assignees: ['Nicolae Lupei'] },
+            { project: 'NICOLAEL', title: 'Old thing', statusId: 's-done', assignees: ['Nicolae Lupei'] },
         ]);
     });
 
@@ -259,6 +259,36 @@ describe('todo push', () => {
         const named = await local.harness.execute('todo push main -p DEMO --yes');
         expect(named.output).toContain('Pushed 1 of 1 to DEMO.');
         expect((await local.harness.execute('todo use')).output).toContain('Mode: local');
+    });
+
+    it('assigns each pushed task to the caller and does not print the "ls --all" hint', async () => {
+        await addLocal('add One');
+        const calls = installApi({ 'GET /projects/DEMO': projectView('DEMO', { statuses: STATUSES }), 'POST /tasks': taskView('DEMO-1') });
+        const r = await s.harness.execute('todo push -p DEMO --yes');
+        expect(calls.find((c) => c.method === 'POST')!.body.assignees).toEqual(['Nicolae Lupei']);
+        expect(r.output).not.toContain('See them with');
+    });
+
+    it('sends no assignee without a signed-in user', async () => {
+        const anon = setup();
+        await anon.harness.execute('todo add One');
+        await serverMode(anon);
+        const calls = installApi({ 'GET /projects/DEMO': projectView('DEMO', { statuses: STATUSES }), 'POST /tasks': taskView('DEMO-1') });
+        await anon.harness.execute('todo push -p DEMO --yes');
+        expect(calls.find((c) => c.method === 'POST')!.body.assignees).toBeUndefined();
+    });
+
+    it('copies the task unassigned, and says so, when the server does not know the caller as an assignee', async () => {
+        await addLocal('add One', 'add Two');
+        const calls = installApi({
+            'GET /projects/DEMO': projectView('DEMO', { statuses: STATUSES }),
+            'POST /tasks': (c: Call) => (c.body.assignees ? { status: 400, body: { error: 'invalid_field', message: 'x cannot be named here', field: 'assignees' } } : taskView('DEMO-1')),
+        });
+        const r = await s.harness.execute('todo push -p DEMO --yes');
+        expect(r.exitCode).toBe(0);
+        expect(r.output).toContain('Pushed 2 of 2 to DEMO.');
+        expect(r.stderr.join('\n')).toContain('2 tasks could not be assigned to you');
+        expect(calls.filter((c) => c.method === 'POST').length).toBe(4);
     });
 
     it('says when the local list is empty', async () => {

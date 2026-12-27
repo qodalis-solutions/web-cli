@@ -91,7 +91,7 @@ Needs a server that is connected to the terminal, has the tasks plugin and gives
 | `todo use server [name]` | Switch to server mode. Without a name: the only connected server, or a list to pick from (several). The server is checked first (the tasks plugin must be there and the account must have access); on failure the mode stays as it is |
 | `todo use local` | Back to the local list |
 | `todo push` | Copy the local list into a project (see below) |
-| `todo ls` | Your open tasks, soonest due first |
+| `todo ls [text]` | Your open tasks, soonest due first; free words search the title and description |
 | `todo add <title>` | Add a task |
 | `todo edit <ref> [title]` | Change a task |
 | `todo done <ref>` | Move a task to the first `done` status of its project |
@@ -128,7 +128,7 @@ When the server cannot be reached (offline, signed out, no access, no tasks plug
 
 ### Push
 
-`todo push [--project KEY] [--server name] [--yes] [--remove-local]` copies the local list into a project of the server. Without `--project` it uses your personal project: a private project named `Personal` whose key comes from your user name (upper-case letters and digits, with a number added when the key is taken); it is created when missing and remembered. Before copying it lists the tasks and asks for confirmation (`--yes` skips). Completed local tasks go to the project's first `done` status, the others to its first `todo` status; due days are kept. Each copied task is marked with its ref on the server, so a second push never copies it again; a task that fails stays unpushed and is reported. The local list is never changed by the push itself: `--remove-local` removes the tasks that are on the server, after a second confirmation. Pushed tasks are not assigned to anyone: `todo ls --all --project KEY` lists them.
+`todo push [--project KEY] [--server name] [--yes] [--remove-local]` copies the local list into a project of the server. Without `--project` it uses your personal project: a private project named `Personal` whose key comes from your user name (upper-case letters and digits, with a number added when the key is taken); it is created when missing and remembered. Before copying it lists the tasks and asks for confirmation (`--yes` skips). Completed local tasks go to the project's first `done` status, the others to its first `todo` status; due days are kept. Each copied task is marked with its ref on the server, so a second push never copies it again; a task that fails stays unpushed and is reported. The local list is never changed by the push itself: `--remove-local` removes the tasks that are on the server, after a second confirmation. Each pushed task is assigned to you (the signed-in user), so the pushed list shows in `todo ls`; if the server does not know your name as an assignee of that project the task is copied unassigned and the push says so.
 
 Tab completion in server mode offers the refs of your open tasks and project keys (kept for 30 seconds; a request that fails or is slow gives no suggestions and never blocks the prompt).
 

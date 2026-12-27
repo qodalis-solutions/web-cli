@@ -167,6 +167,9 @@ export async function push(context: ICliExecutionContext, client: TasksClient, l
 
         const problems: string[] = [];
         let pushed = 0;
+        let unassigned = 0;
+        // Pushed tasks are the caller's own: assigned to them, so they are in "todo ls"
+        const me = context.userSession?.user?.name;
         for (const [index, task] of pending.entries()) {
             const status = task.completed ? doneStatus : todoStatus;
             if (!status) {
@@ -176,7 +179,16 @@ export async function push(context: ICliExecutionContext, client: TasksClient, l
             }
             const day = localDayOfInstant(task.dueDate);
             try {
-                const created = await client.createTask({ project: project!.key, ...titleOf(task.text), statusId: status.id, ...(day ? { dueAt: day } : {}) });
+                const body = { project: project!.key, ...titleOf(task.text), statusId: status.id, ...(day ? { dueAt: day } : {}) };
+                let created;
+                try {
+                    created = await client.createTask(me ? { ...body, assignees: [me] } : body);
+                } catch (err) {
+                    // The server does not know the signed-in name as an account that can see the project: copy the task unassigned
+                    if (!(me && err instanceof TasksApiError && err.status === 400 && err.field === 'assignees')) throw err;
+                    created = await client.createTask(body);
+                    unassigned++;
+                }
                 await markPushed(context.state, task.id, server, created.ref);
                 pushed++;
             } catch (err) {
@@ -192,8 +204,7 @@ export async function push(context: ICliExecutionContext, client: TasksClient, l
         }
         if (pushed) {
             writer.writeSuccess(`Pushed ${pushed} of ${pending.length} to ${project!.key}.`);
-            // Pushed tasks are not assigned to anyone, so they are not in "my" list: say where to see them
-            writer.writeln(`See them with: todo ls --all --project ${project!.key}`);
+            if (unassigned) writer.writeWarning(`${unassigned} task${unassigned === 1 ? '' : 's'} could not be assigned to you (the server does not know "${me}" there): see them with todo ls --all --project ${project!.key}`);
         }
         for (const p of problems) writer.writeError(`Not pushed: ${p}`);
     } else {
