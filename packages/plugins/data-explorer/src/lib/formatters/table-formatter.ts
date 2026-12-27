@@ -1,4 +1,6 @@
-import { DataExplorerResult } from '../models/data-explorer-types';
+import { DataExplorerResultSet } from '../models/data-explorer-types';
+import { isNumericType, tableCell } from './cell';
+import { sanitizeLine } from '../sanitize';
 
 const MAX_COL_WIDTH = 50;
 
@@ -9,7 +11,7 @@ const RESET = `${CSI}0m`;
 /**
  * Format a DataExplorerResult as an ASCII table with box-drawing characters.
  */
-export function formatTable(result: DataExplorerResult): string {
+export function formatTable(result: Pick<DataExplorerResultSet, 'columns' | 'columnTypes' | 'rows' | 'rowCount' | 'truncated' | 'executionTime'>): string {
     const columns = result.columns ?? [];
     const rows = normalizeRows(result.rows, columns);
 
@@ -18,20 +20,22 @@ export function formatTable(result: DataExplorerResult): string {
     }
 
     // Calculate column widths
-    const widths = columns.map((col) => col.length);
+    const names = columns.map((col) => sanitizeLine(col));
+    const widths = names.map((col) => col.length);
     for (const row of rows) {
         for (let i = 0; i < columns.length; i++) {
-            const val = truncate(String(row[i] ?? ''));
+            const val = tableCell(row[i], MAX_COL_WIDTH);
             widths[i] = Math.max(widths[i], val.length);
         }
     }
 
     // Detect numeric columns (right-align)
     const isNumeric = columns.map((_, i) =>
-        rows.length > 0 && rows.every((row) => {
+        isNumericType(result.columnTypes?.[i]) ||
+        (rows.length > 0 && rows.every((row) => {
             const v = row[i];
-            return v === null || v === undefined || !isNaN(Number(v));
-        }),
+            return v === null || v === undefined || (typeof v !== 'object' && !isNaN(Number(v)));
+        })),
     );
 
     const lines: string[] = [];
@@ -46,7 +50,7 @@ export function formatTable(result: DataExplorerResult): string {
     // Header row (colored cyan)
     lines.push(
         '\u2502' +
-            columns
+            names
                 .map((col, i) => {
                     const padded = col.padEnd(widths[i]);
                     return ` ${CYAN}${padded}${RESET} `;
@@ -68,7 +72,7 @@ export function formatTable(result: DataExplorerResult): string {
             '\u2502' +
                 columns
                     .map((_, i) => {
-                        const raw = truncate(String(row[i] ?? ''));
+                        const raw = tableCell(row[i], MAX_COL_WIDTH);
                         const padded = isNumeric[i]
                             ? raw.padStart(widths[i])
                             : raw.padEnd(widths[i]);
@@ -107,9 +111,4 @@ function normalizeRows(
     return (rows as Record<string, unknown>[]).map((row) =>
         columns.map((col) => row[col]),
     );
-}
-
-function truncate(value: string): string {
-    if (value.length <= MAX_COL_WIDTH) return value;
-    return value.slice(0, MAX_COL_WIDTH - 3) + '...';
 }

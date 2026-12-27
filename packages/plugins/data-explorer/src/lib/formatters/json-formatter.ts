@@ -1,15 +1,19 @@
-import { DataExplorerResult } from '../models/data-explorer-types';
+import { DataExplorerResultSet } from '../models/data-explorer-types';
+import { hasDuplicateColumns } from './cell';
 
 /**
  * Format a DataExplorerResult as pretty-printed JSON.
  */
-export function formatJson(result: DataExplorerResult): string {
+export function formatJson(result: Pick<DataExplorerResultSet, 'columns' | 'rows' | 'rowCount' | 'truncated' | 'executionTime'>): string {
     const columns = result.columns ?? [];
     const rows = result.rows;
 
-    let output: unknown[];
+    let output: unknown;
 
-    if (rows.length === 0) {
+    if (rows.length > 0 && Array.isArray(rows[0]) && hasDuplicateColumns(columns)) {
+        // Two columns with one name cannot be keys of one object: keep both with `columns` + `rows`.
+        output = { columns, rows };
+    } else if (rows.length === 0) {
         output = [];
     } else if (Array.isArray(rows[0])) {
         // Convert array rows to object rows

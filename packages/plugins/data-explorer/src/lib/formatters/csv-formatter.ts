@@ -1,35 +1,24 @@
-import { DataExplorerResult } from '../models/data-explorer-types';
+import { DataExplorerResultSet } from '../models/data-explorer-types';
+import { csvCell } from './cell';
 
 /**
  * Format a DataExplorerResult as CSV with proper escaping.
  */
-export function formatCsv(result: DataExplorerResult): string {
+export function formatCsv(result: Pick<DataExplorerResultSet, 'columns' | 'rows'>): string {
     const columns = result.columns ?? [];
     const rows = normalizeRows(result.rows, columns);
 
     const lines: string[] = [];
 
     // Header
-    lines.push(columns.map(escapeCsvValue).join(','));
+    lines.push(columns.map((c) => csvCell(c)).join(','));
 
     // Data rows
     for (const row of rows) {
-        lines.push(row.map((v) => escapeCsvValue(String(v ?? ''))).join(','));
+        lines.push(row.map((v) => csvCell(v)).join(','));
     }
 
     return lines.join('\n');
-}
-
-function escapeCsvValue(value: string): string {
-    if (
-        value.includes(',') ||
-        value.includes('"') ||
-        value.includes('\n') ||
-        value.includes('\r')
-    ) {
-        return '"' + value.replace(/"/g, '""') + '"';
-    }
-    return value;
 }
 
 function normalizeRows(

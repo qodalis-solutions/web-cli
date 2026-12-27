@@ -41,13 +41,15 @@ describe('CliDataExplorerModule', () => {
             processor = new CliDataExplorerCommandProcessor();
         });
 
-        it('should have command "data-explorer"', () => {
-            expect(processor.command).toBe('data-explorer');
+        it('should have command "data", with the published name data-explorer as a deprecated alias', () => {
+            expect(processor.command).toBe('data');
+            expect(processor.aliases).toEqual(['data-explorer']);
+            expect(processor.metadata?.extendsServerCommand).toBeTrue();
         });
 
         it('should have correct description', () => {
             expect(processor.description).toBe(
-                'Interactive query console for data sources',
+                "Query console and data commands for the server's data sources (data-explorer is the old name of this command)",
             );
         });
 
@@ -257,8 +259,9 @@ describe('CliDataExplorerModule', () => {
     });
 
     describe('Refused queries', () => {
-        it('hints how to select a masked column', () => {
-            expect(queryErrorHint('masked_column')).toContain('by their own name');
+        it('hints how to rewrite a query the masks or allowed objects refuse', () => {
+            expect(queryErrorHint('masked_column')).toContain('Rewrite the query in a simpler form');
+            expect(queryErrorHint('object_not_allowed')).toBe(queryErrorHint('masked_column'));
         });
 
         it('has no hint for codes whose error says it all', () => {
