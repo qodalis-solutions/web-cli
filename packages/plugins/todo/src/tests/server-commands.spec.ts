@@ -429,12 +429,12 @@ describe('server mode commands', () => {
 
         it('done reads the project of a task given by id', async () => {
             const calls = installApi({
-                'GET /tasks/abc-id': taskView('DEMO-1'),
+                'GET /tasks/0ed2f64b-c743-4999-9f01-61646a8daab2': taskView('DEMO-1'),
                 'GET /projects/DEMO/statuses': page(STATUSES),
-                'POST /tasks/abc-id/move': taskView('DEMO-1', { status: STATUSES[4] }),
+                'POST /tasks/0ed2f64b-c743-4999-9f01-61646a8daab2/move': taskView('DEMO-1', { status: STATUSES[4] }),
             });
-            await s.harness.execute('todo done abc-id');
-            expect(calls.map(sig)).toEqual(['GET /tasks/abc-id', 'GET /projects/DEMO/statuses', 'POST /tasks/abc-id/move']);
+            await s.harness.execute('todo done 0ed2f64b-c743-4999-9f01-61646a8daab2');
+            expect(calls.map(sig)).toEqual(['GET /tasks/0ed2f64b-c743-4999-9f01-61646a8daab2', 'GET /projects/DEMO/statuses', 'POST /tasks/0ed2f64b-c743-4999-9f01-61646a8daab2/move']);
         });
 
         it('toggle sends a done task back to the first todo status and any other to done', async () => {
