@@ -146,7 +146,8 @@ type Held = { reason: string };
 /**
  * A task that was sent and whose answer was lost, found again on the server. Adopted only when the mark is for this server and account, is
  * younger than 10 minutes, and exactly one server task matches (same title, made by the account, created from the mark on) that no other local
- * task claims. `undefined`: the task was never sent from here, create it; a {@link Held}: it may exist, do not create it (`--resend` does).
+ * task claims. `undefined`: no usable mark, or nothing on the server matches (the list was read): create it; a {@link Held}: several match, the only
+ * one is another local task's, or the list could not be read: it may exist, do not create it (`--resend` does).
  */
 async function findSent(
     client: TasksClient,
@@ -158,15 +159,25 @@ async function findSent(
     const mark = task.sent;
     if (!mark || mark.server !== client.serverName || (mark.account ?? '') !== (identity?.id ?? '')) return undefined;
     const may = { reason: 'may already exist on the server (an earlier push may have created it): todo push --resend creates it anyway' };
+    // A mark for this server and account that is older than 10 minutes is ignored, as if the task had never been sent
     const age = Date.now() - Date.parse(mark.at);
-    if (!identity?.id || !(age >= -SKEW_MS) || age > ADOPT_MS) return may;
+    if (!identity?.id || !(age >= -SKEW_MS) || age > ADOPT_MS) return undefined;
     const since = Date.parse(mark.at) - SKEW_MS;
     const { title } = titleOf(task.text);
-    const found = await client.listTasks({ project, q: title.slice(0, 200), size: 100 });
-    const candidates = found.items.filter(
-        (t) => t.title === title && t.reporter?.id === identity.id && Date.parse(t.createdAt) >= since && Date.parse(t.createdAt) <= Date.parse(mark.at) + ADOPT_MS && !claimed.has(t.ref),
+    let found;
+    try {
+        found = await client.listTasks({ project, q: title.slice(0, 200), size: 100 });
+    } catch {
+        // The project's list could not be read: it is not known whether the task exists
+        return may;
+    }
+    const matching = found.items.filter(
+        (t) => t.title === title && t.reporter?.id === identity.id && Date.parse(t.createdAt) >= since && Date.parse(t.createdAt) <= Date.parse(mark.at) + ADOPT_MS,
     );
-    return candidates.length === 1 ? candidates[0].ref : may;
+    const free = matching.filter((t) => !claimed.has(t.ref));
+    if (free.length === 1) return free[0].ref;
+    // Nothing matches: the request never arrived, create it. Several, or the only one is another local task's: ambiguous
+    return matching.length === 0 ? undefined : may;
 }
 
 /** Clock skew between the terminal and the server that a "created after the mark" test tolerates. */

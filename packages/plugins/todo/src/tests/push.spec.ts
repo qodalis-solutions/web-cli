@@ -514,15 +514,14 @@ describe('todo push', () => {
             expect(s.processor.getTodos()[0].id).toBe(2);
         });
 
-        it('does not adopt (nor create) when the mark is older than 10 minutes', async () => {
+        it('ignores a mark older than 10 minutes: no lookup, the task is created', async () => {
             await addLocal('add Old one');
             mark(1, sent(new Date(Date.now() - 11 * 60_000)));
             const calls = installApi(project({ 'GET /tasks': page([mine('DEMO-5', 'Old one', new Date(Date.now() - 10 * 60_000))]) }));
             const r = await s.harness.execute('todo push -p DEMO --yes');
-            expect(r.exitCode).toBe(1);
-            expect(posted(calls)).toEqual([]);
-            expect(r.stderr.join('\n')).toContain('may already exist on the server');
-            expect(s.processor.getTodos()[0].pushed).toBeUndefined();
+            expect(r.exitCode).toBe(0);
+            expect(posted(calls)).toEqual(['Old one']);
+            expect(calls.some((c) => c.method === 'GET' && c.path === '/tasks')).toBe(false);
         });
 
         it('ignores a mark made for another server or account, and creates the task', async () => {
@@ -550,23 +549,34 @@ describe('todo push', () => {
             expect(r.stderr.join('\n')).toContain('may already exist on the server');
         });
 
-        it('with a fresh mark and no candidate it is still not created (the answer may have been lost): --resend creates it', async () => {
+        it('with a fresh mark and no matching task on the server (the list was read) the task is created again', async () => {
             await addLocal('add Never arrived');
             mark(1, sent());
-            const calls = installApi(project({ 'GET /tasks': page([]) }));
+            const calls = installApi(project({ 'GET /tasks': page([mine('DEMO-5', 'Other title')]) }));
+            const r = await s.harness.execute('todo push -p DEMO --yes');
+            expect(r.exitCode).toBe(0);
+            expect(posted(calls)).toEqual(['Never arrived']);
+            expect(r.stderr.join('\n')).not.toContain('may already exist');
+        });
+
+        it('holds the task back when the project\'s list cannot be read', async () => {
+            await addLocal('add Unsure');
+            mark(1, sent());
+            const calls = installApi(project({ 'GET /tasks': { status: 400, body: { error: 'invalid_field', message: 'bad query', field: 'q' } } }));
             const r = await s.harness.execute('todo push -p DEMO --yes');
             expect(r.exitCode).toBe(1);
             expect(posted(calls)).toEqual([]);
             expect(r.stderr.join('\n')).toContain('may already exist on the server');
-            const again = await s.harness.execute('todo push -p DEMO --yes --resend');
-            expect(again.exitCode).toBe(0);
-            expect(posted(calls)).toEqual(['Never arrived']);
+            expect(s.processor.getTodos()[0].pushed).toBeUndefined();
         });
 
         it('--resend creates the tasks that were held back', async () => {
             await addLocal('add Held');
-            mark(1, sent(new Date(Date.now() - 11 * 60_000)));
-            const calls = installApi(project({ 'GET /tasks': page([mine('DEMO-5', 'Held', new Date(Date.now() - 10 * 60_000))]) }));
+            mark(1, sent());
+            const calls = installApi(project({ 'GET /tasks': page([mine('DEMO-5', 'Held'), mine('DEMO-6', 'Held')]) }));
+            const held = await s.harness.execute('todo push -p DEMO --yes');
+            expect(held.exitCode).toBe(1);
+            expect(posted(calls)).toEqual([]);
             const r = await s.harness.execute('todo push -p DEMO --yes --resend');
             expect(r.exitCode).toBe(0);
             expect(posted(calls)).toEqual(['Held']);
