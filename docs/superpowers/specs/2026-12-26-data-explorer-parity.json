@@ -1,0 +1,1977 @@
+{
+ "comment": "Parity list of the data explorer: the same requests are run by the Node, Python and .NET servers against the same real databases (integration tests gated by DX_IT_*), and the answers are diffed by 2026-12-26-data-explorer-parity-diff.js. See the report in .superpowers/sdd/2026-12-26-data-explorer-workbench/parity-report.md.",
+ "format": {
+  "request": "id; method; route (under /api/qcli/data-explorer); query (GET) or body (POST); setup:true = run, not compared (must not fail unless expectAny); expectStatus (default 200); expectSuccess (default true: body.success for POST /execute); expectAny: ignore failure; GET /relations and /access: ignoreKeys:['version'] drops the server version text (the databases of a run are the same, the servers read the same account)",
+  "compare": "The normalised answer {status, body}. Dropped everywhere: executionTime and the request's ignoreKeys. sortRows: arrays under 'rows' and 'items' sorted by their canonical JSON. ignoreError: body.error replaced by '<error>' (database messages differ by driver). pick: keep only these top-level keys of the body. An answer with estimated:true loses its count/total.",
+  "seed": "elasticsearch: plain HTTP requests with the exact body text, then DELETE /it_par_idx at the end; mongo: insert (extended JSON, canonical) natively; redis: commands natively ({\"$hex\"} is a binary argument). Everything named it_par_* is removed at the end (natively for mongo and redis, by the teardown requests for the rest)."
+ },
+ "databases": {
+  "postgres": {
+   "setup": [
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "DROP TABLE IF EXISTS it_par_items, \"it_par_order items\""
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "CREATE TABLE it_par_items (id int PRIMARY KEY, label text, qty int, amount numeric(12,2), created timestamptz, meta jsonb)"
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "INSERT INTO it_par_items VALUES (1,'alpha',10,12.50,'2026-01-02 03:04:05+02','{\"a\":{\"b\":[1,2]}}'),(2,'beta',5,0.10,'2026-02-03 04:05:06+00',NULL),(3,'gamma',20,1000000.00,'2026-03-04 05:06:07-05','[]')"
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "CREATE TABLE \"it_par_order items\" (id int PRIMARY KEY, note text)"
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "INSERT INTO \"it_par_order items\" VALUES (1,'first'),(2,NULL)"
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "DROP TABLE IF EXISTS it_par_fk_child, it_par_fk_parent"
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "CREATE TABLE it_par_fk_parent (a int, b int, note text, PRIMARY KEY (a, b))"
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "CREATE TABLE it_par_fk_child (id int PRIMARY KEY, pa int, pb int, up int, CONSTRAINT it_par_fk_self FOREIGN KEY (up) REFERENCES it_par_fk_child (id), CONSTRAINT it_par_fk_pair FOREIGN KEY (pa, pb) REFERENCES it_par_fk_parent (a, b) ON DELETE CASCADE ON UPDATE SET NULL)"
+     },
+     "setup": true
+    }
+   ],
+   "requests": [
+    {
+     "id": "objects",
+     "method": "GET",
+     "route": "/objects",
+     "query": {
+      "source": "ro",
+      "q": "it_par_"
+     },
+     "ignoreKeys": [
+      "rows"
+     ],
+     "sortRows": true
+    },
+    {
+     "id": "describe",
+     "method": "GET",
+     "route": "/objects/describe",
+     "query": {
+      "source": "ro",
+      "object": "it_par_items"
+     },
+     "ignoreKeys": [
+      "rows"
+     ]
+    },
+    {
+     "id": "describe-name-with-space",
+     "method": "GET",
+     "route": "/objects/describe",
+     "query": {
+      "source": "ro",
+      "object": "it_par_order items"
+     },
+     "ignoreKeys": [
+      "rows"
+     ]
+    },
+    {
+     "id": "browse-sort",
+     "method": "POST",
+     "route": "/objects/browse",
+     "body": {
+      "source": "ro",
+      "object": "it_par_items",
+      "page": 1,
+      "size": 2,
+      "sort": {
+       "field": "qty",
+       "descending": true
+      }
+     }
+    },
+    {
+     "id": "browse-fields",
+     "method": "POST",
+     "route": "/objects/browse",
+     "body": {
+      "source": "ro",
+      "object": "it_par_items",
+      "page": 2,
+      "size": 2,
+      "fields": [
+       "id",
+       "label"
+      ]
+     }
+    },
+    {
+     "id": "count",
+     "method": "POST",
+     "route": "/objects/count",
+     "body": {
+      "source": "ro",
+      "object": "it_par_items"
+     }
+    },
+    {
+     "id": "schema-paged",
+     "method": "GET",
+     "route": "/schema",
+     "query": {
+      "source": "ro",
+      "page": 1,
+      "size": 3
+     },
+     "pick": [
+      "source"
+     ]
+    },
+    {
+     "id": "values-integers",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT 9007199254740993::bigint AS big, 42::bigint AS small, (-9007199254740993)::bigint AS negbig, 7::int2 AS i2, 8::int4 AS i4, 1.5::float4 AS f4, 2.25::float8 AS f8, 'NaN'::float8 AS fnan, 'Infinity'::float8 AS finf"
+     }
+    },
+    {
+     "id": "values-numeric",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT 12.50::numeric(10,2) AS dec, 123456789012345678901234567890.123456789012::numeric AS huge, 'NaN'::numeric AS nan, 'Infinity'::numeric AS pinf, '-Infinity'::numeric AS ninf, 0.1::numeric AS tenth, 1e30::numeric AS e30, 100000000000000000000::numeric AS e20"
+     }
+    },
+    {
+     "id": "values-dates",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT '2026-01-02'::date AS d, '2026-01-02 03:04:05'::timestamp AS ts, '2026-01-02 03:04:05.123456'::timestamp AS tsf, '2026-01-02 03:04:05+02'::timestamptz AS tstz, 'infinity'::date AS dinf, '-infinity'::date AS dminf, 'infinity'::timestamp AS tsinf, '-infinity'::timestamptz AS tzminf, '9999-12-31'::date AS dmax, '0001-01-01'::date AS dmin, '03:04:05'::time AS t, '03:04:05+02'::timetz AS ttz"
+     }
+    },
+    {
+     "id": "values-interval",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT interval '1 day 2 hours' AS iv, interval '1 year 2 months 3 days' AS iv2, interval '-5 minutes' AS neg, interval '00:00:01.5' AS frac, interval '0' AS zero"
+     }
+    },
+    {
+     "id": "values-other",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT '\\xdeadbeef'::bytea AS bin, '{\"a\":{\"b\":[1,2]}}'::jsonb AS js, '{\"x\":1}'::json AS js2, NULL AS nul, true AS b, 'x'::text AS t, '11111111-2222-4333-8444-555555555555'::uuid AS u, ARRAY[1,2,3] AS arr, 'a'::char(3) AS ch, 'abc'::varchar AS vc"
+     }
+    },
+    {
+     "id": "values-unknown-types",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT '10.0.0.1'::inet AS ip, '(1,2)'::point AS pt, B'101'::bit(3) AS bits, '$1.50'::money AS m"
+     }
+    },
+    {
+     "id": "table-values",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT * FROM it_par_items ORDER BY id"
+     }
+    },
+    {
+     "id": "batch",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT 1 AS a; SELECT 'x' AS b, 2 AS c"
+     }
+    },
+    {
+     "id": "same-name-columns",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT a.id, b.id FROM it_par_items a JOIN it_par_items b ON a.id = b.id ORDER BY 1"
+     }
+    },
+    {
+     "id": "parameters-quotes",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT @s::text AS s, @n::int AS n",
+      "parameters": {
+       "s": "it's a \\ back\"slash ';--",
+       "n": 5
+      }
+     }
+    },
+    {
+     "id": "failing-query",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT * FROM it_par_missing"
+     },
+     "expectSuccess": false,
+     "ignoreError": true
+    },
+    {
+     "id": "unparsable-query",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELEC 1 FROM"
+     },
+     "expectSuccess": false,
+     "ignoreError": true
+    },
+    {
+     "id": "write-on-read-only",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "DELETE FROM it_par_items"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "explain",
+     "method": "POST",
+     "route": "/explain",
+     "body": {
+      "source": "ro",
+      "query": "SELECT * FROM it_par_items WHERE id = 1"
+     },
+     "ignoreKeys": [
+      "raw",
+      "detail",
+      "cost",
+      "rows",
+      "properties",
+      "children"
+     ]
+    },
+    {
+     "id": "relations",
+     "method": "GET",
+     "route": "/relations",
+     "query": {
+      "source": "ro",
+      "q": "it_par_"
+     }
+    },
+    {
+     "id": "relations-restricted",
+     "method": "GET",
+     "route": "/relations",
+     "query": {
+      "source": "restricted"
+     }
+    },
+    {
+     "id": "relations-narrowed",
+     "method": "GET",
+     "route": "/relations",
+     "query": {
+      "source": "ro",
+      "q": "it_par_fk",
+      "limit": 1
+     }
+    },
+    {
+     "id": "relations-limit-too-big",
+     "method": "GET",
+     "route": "/relations",
+     "query": {
+      "source": "ro",
+      "limit": 501
+     },
+     "expectStatus": 400,
+     "ignoreError": true
+    },
+    {
+     "id": "relations-unknown-source",
+     "method": "GET",
+     "route": "/relations",
+     "query": {
+      "source": "nope"
+     },
+     "expectStatus": 404
+    },
+    {
+     "id": "access",
+     "method": "GET",
+     "route": "/access",
+     "query": {
+      "source": "ro",
+      "q": "it_par_",
+      "refresh": "true"
+     },
+     "ignoreKeys": [
+      "version"
+     ]
+    },
+    {
+     "id": "access-writable",
+     "method": "GET",
+     "route": "/access",
+     "query": {
+      "source": "rw",
+      "q": "it_par_",
+      "size": 2,
+      "page": 2,
+      "refresh": "true"
+     },
+     "ignoreKeys": [
+      "version"
+     ]
+    },
+    {
+     "id": "access-restricted",
+     "method": "GET",
+     "route": "/access",
+     "query": {
+      "source": "restricted",
+      "refresh": "true"
+     },
+     "ignoreKeys": [
+      "version"
+     ]
+    },
+    {
+     "id": "access-bad-refresh",
+     "method": "GET",
+     "route": "/access",
+     "query": {
+      "source": "ro",
+      "refresh": "maybe"
+     },
+     "expectStatus": 400,
+     "ignoreError": true
+    }
+   ],
+   "teardown": [
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "DROP TABLE IF EXISTS it_par_items, \"it_par_order items\""
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "DROP TABLE IF EXISTS it_par_fk_child, it_par_fk_parent"
+     },
+     "setup": true
+    }
+   ]
+  },
+  "mysql": {
+   "setup": [
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "DROP TABLE IF EXISTS it_par_items, `it_par_order items`"
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "CREATE TABLE it_par_items (id int PRIMARY KEY, label varchar(50), qty int, price decimal(10,2), big bigint, ubig bigint unsigned, created datetime, d date, ts timestamp NULL, j json, bin blob, t time)"
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "INSERT INTO it_par_items VALUES (1,'alpha',10,12.50,9007199254740993,18446744073709551615,'2026-01-02 03:04:05','2026-01-02','2026-01-02 03:04:05','{\"a\":{\"b\":[1,2]}}',0xDEADBEEF,'03:04:05'),(2,'beta',5,0.10,42,7,'2026-02-03 04:05:06','2026-02-03',NULL,NULL,NULL,'-01:02:03'),(3,'gamma',20,1000000.00,-9007199254740993,0,NULL,NULL,'2026-03-04 05:06:07','[]','','838:59:59')"
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "CREATE TABLE `it_par_order items` (id int PRIMARY KEY, note varchar(20))"
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "INSERT INTO `it_par_order items` VALUES (1,'first'),(2,NULL)"
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "DROP TABLE IF EXISTS it_par_fk_child, it_par_fk_parent"
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "CREATE TABLE it_par_fk_parent (a int, b int, note varchar(20), PRIMARY KEY (a, b)) ENGINE=InnoDB"
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "CREATE TABLE it_par_fk_child (id int PRIMARY KEY, pa int, pb int, up int NULL, CONSTRAINT it_par_fk_self FOREIGN KEY (up) REFERENCES it_par_fk_child (id), CONSTRAINT it_par_fk_pair FOREIGN KEY (pa, pb) REFERENCES it_par_fk_parent (a, b) ON DELETE CASCADE ON UPDATE SET NULL) ENGINE=InnoDB"
+     },
+     "setup": true
+    }
+   ],
+   "requests": [
+    {
+     "id": "objects",
+     "method": "GET",
+     "route": "/objects",
+     "query": {
+      "source": "ro",
+      "q": "it_par_"
+     },
+     "ignoreKeys": [
+      "rows"
+     ],
+     "sortRows": true
+    },
+    {
+     "id": "describe",
+     "method": "GET",
+     "route": "/objects/describe",
+     "query": {
+      "source": "ro",
+      "object": "it_par_items"
+     },
+     "ignoreKeys": [
+      "rows"
+     ]
+    },
+    {
+     "id": "describe-name-with-space",
+     "method": "GET",
+     "route": "/objects/describe",
+     "query": {
+      "source": "ro",
+      "object": "it_par_order items"
+     },
+     "ignoreKeys": [
+      "rows"
+     ]
+    },
+    {
+     "id": "browse-sort",
+     "method": "POST",
+     "route": "/objects/browse",
+     "body": {
+      "source": "ro",
+      "object": "it_par_items",
+      "page": 1,
+      "size": 2,
+      "sort": {
+       "field": "qty",
+       "descending": true
+      }
+     }
+    },
+    {
+     "id": "browse-fields",
+     "method": "POST",
+     "route": "/objects/browse",
+     "body": {
+      "source": "ro",
+      "object": "it_par_items",
+      "page": 2,
+      "size": 2,
+      "fields": [
+       "id",
+       "label"
+      ]
+     }
+    },
+    {
+     "id": "count",
+     "method": "POST",
+     "route": "/objects/count",
+     "body": {
+      "source": "ro",
+      "object": "it_par_items"
+     }
+    },
+    {
+     "id": "schema-paged",
+     "method": "GET",
+     "route": "/schema",
+     "query": {
+      "source": "ro",
+      "page": 1,
+      "size": 3
+     },
+     "pick": [
+      "source"
+     ]
+    },
+    {
+     "id": "values-integers",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT big, ubig, price, qty FROM it_par_items ORDER BY id"
+     }
+    },
+    {
+     "id": "values-dates",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT created, d, ts, t FROM it_par_items ORDER BY id"
+     }
+    },
+    {
+     "id": "values-json-binary",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT j, bin, label FROM it_par_items ORDER BY id"
+     }
+    },
+    {
+     "id": "values-literals",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT 9007199254740993 AS big, 12.50 AS dc, 1.5e0 AS dbl, NULL AS nul, 'x' AS s, TRUE AS b, CAST('2026-01-02 03:04:05.5' AS DATETIME(1)) AS dt"
+     }
+    },
+    {
+     "id": "batch",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT 1 AS a; SELECT 'x' AS b, 2 AS c"
+     }
+    },
+    {
+     "id": "same-name-columns",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT a.id, b.id FROM it_par_items a JOIN it_par_items b ON a.id = b.id ORDER BY 1"
+     }
+    },
+    {
+     "id": "parameters-quotes",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT @s AS s, @n AS n",
+      "parameters": {
+       "s": "it's a \\ back\"slash ';--",
+       "n": 5
+      }
+     }
+    },
+    {
+     "id": "hidden-second-statement",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT 1 /*!; SELECT 2 */"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "hidden-second-statement-writable",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "SELECT 1 /*!; SELECT 2 */"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "failing-query",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELECT * FROM it_par_missing"
+     },
+     "expectSuccess": false,
+     "ignoreError": true
+    },
+    {
+     "id": "unparsable-query",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SELEC 1 FROM"
+     },
+     "expectSuccess": false,
+     "ignoreError": true
+    },
+    {
+     "id": "write-on-read-only",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "DELETE FROM it_par_items"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "explain",
+     "method": "POST",
+     "route": "/explain",
+     "body": {
+      "source": "ro",
+      "query": "SELECT * FROM it_par_items WHERE id = 1"
+     },
+     "ignoreKeys": [
+      "raw",
+      "detail",
+      "cost",
+      "rows",
+      "properties",
+      "children"
+     ]
+    },
+    {
+     "id": "relations",
+     "method": "GET",
+     "route": "/relations",
+     "query": {
+      "source": "ro",
+      "q": "it_par_"
+     }
+    },
+    {
+     "id": "relations-restricted",
+     "method": "GET",
+     "route": "/relations",
+     "query": {
+      "source": "restricted"
+     }
+    },
+    {
+     "id": "relations-narrowed",
+     "method": "GET",
+     "route": "/relations",
+     "query": {
+      "source": "ro",
+      "q": "it_par_fk",
+      "limit": 1
+     }
+    },
+    {
+     "id": "relations-limit-too-big",
+     "method": "GET",
+     "route": "/relations",
+     "query": {
+      "source": "ro",
+      "limit": 501
+     },
+     "expectStatus": 400,
+     "ignoreError": true
+    },
+    {
+     "id": "relations-unknown-source",
+     "method": "GET",
+     "route": "/relations",
+     "query": {
+      "source": "nope"
+     },
+     "expectStatus": 404
+    },
+    {
+     "id": "access",
+     "method": "GET",
+     "route": "/access",
+     "query": {
+      "source": "ro",
+      "q": "it_par_",
+      "refresh": "true"
+     },
+     "ignoreKeys": [
+      "version"
+     ]
+    },
+    {
+     "id": "access-writable",
+     "method": "GET",
+     "route": "/access",
+     "query": {
+      "source": "rw",
+      "q": "it_par_",
+      "size": 2,
+      "page": 2,
+      "refresh": "true"
+     },
+     "ignoreKeys": [
+      "version"
+     ]
+    },
+    {
+     "id": "access-restricted",
+     "method": "GET",
+     "route": "/access",
+     "query": {
+      "source": "restricted",
+      "refresh": "true"
+     },
+     "ignoreKeys": [
+      "version"
+     ]
+    },
+    {
+     "id": "access-bad-refresh",
+     "method": "GET",
+     "route": "/access",
+     "query": {
+      "source": "ro",
+      "refresh": "maybe"
+     },
+     "expectStatus": 400,
+     "ignoreError": true
+    }
+   ],
+   "teardown": [
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "DROP TABLE IF EXISTS it_par_items, `it_par_order items`"
+     },
+     "setup": true
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "DROP TABLE IF EXISTS it_par_fk_child, it_par_fk_parent"
+     },
+     "setup": true
+    }
+   ]
+  },
+  "mongo": {
+   "seed": {
+    "collection": "it_par_docs",
+    "documents": [
+     {
+      "_id": 1,
+      "name": "alpha",
+      "n": {
+       "$numberLong": "9007199254740993"
+      },
+      "dbl": {
+       "$numberDouble": "1.0"
+      },
+      "i32": {
+       "$numberInt": "7"
+      },
+      "dec": {
+       "$numberDecimal": "12.50"
+      },
+      "when": {
+       "$date": {
+        "$numberLong": "1767323045000"
+       }
+      },
+      "nul": null,
+      "flag": true,
+      "nested": {
+       "a": {
+        "b": [
+         1,
+         {
+          "c": 2
+         }
+        ]
+       }
+      },
+      "arr": [
+       1,
+       "two",
+       null
+      ],
+      "oid": {
+       "$oid": "64b7f0c2a1b2c3d4e5f60718"
+      },
+      "bin": {
+       "$binary": {
+        "base64": "AQL/",
+        "subType": "00"
+       }
+      },
+      "uuid": {
+       "$binary": {
+        "base64": "ERERESIiQzOERFVVVVVVVQ==",
+        "subType": "04"
+       }
+      },
+      "ts": {
+       "$timestamp": {
+        "t": 7,
+        "i": 9
+       }
+      },
+      "min": {
+       "$minKey": 1
+      },
+      "max": {
+       "$maxKey": 1
+      },
+      "re": {
+       "$regularExpression": {
+        "pattern": "ab+",
+        "options": "i"
+       }
+      },
+      "code": {
+       "$code": "x = 1"
+      },
+      "codews": {
+       "$code": "x + y",
+       "$scope": {
+        "y": 2
+       }
+      },
+      "sym": "plain"
+     },
+     {
+      "_id": 2,
+      "name": "beta",
+      "n": {
+       "$numberLong": "5"
+      },
+      "dbl": {
+       "$numberDouble": "1.0"
+      },
+      "i32": {
+       "$numberInt": "7"
+      },
+      "dec": {
+       "$numberDecimal": "12.50"
+      },
+      "when": {
+       "$date": {
+        "$numberLong": "1767323045000"
+       }
+      },
+      "nul": null,
+      "flag": true,
+      "nested": {
+       "a": {
+        "b": [
+         1,
+         {
+          "c": 2
+         }
+        ]
+       }
+      },
+      "arr": [
+       1,
+       "two",
+       null
+      ]
+     },
+     {
+      "_id": 3,
+      "name": "gamma",
+      "n": {
+       "$numberLong": "-9007199254740993"
+      },
+      "dbl": {
+       "$numberDouble": "1.0"
+      },
+      "i32": {
+       "$numberInt": "7"
+      },
+      "dec": {
+       "$numberDecimal": "12.50"
+      },
+      "when": {
+       "$date": {
+        "$numberLong": "1767323045000"
+       }
+      },
+      "nul": null,
+      "flag": true,
+      "nested": {
+       "a": {
+        "b": []
+       }
+      },
+      "arr": [
+       1,
+       "two",
+       null
+      ]
+     }
+    ]
+   },
+   "setup": [],
+   "requests": [
+    {
+     "id": "objects",
+     "method": "GET",
+     "route": "/objects",
+     "query": {
+      "source": "ro",
+      "q": "it_par_"
+     },
+     "sortRows": true
+    },
+    {
+     "id": "describe",
+     "method": "GET",
+     "route": "/objects/describe",
+     "query": {
+      "source": "ro",
+      "object": "it_par_docs"
+     }
+    },
+    {
+     "id": "browse-sort",
+     "method": "POST",
+     "route": "/objects/browse",
+     "body": {
+      "source": "ro",
+      "object": "it_par_docs",
+      "page": 1,
+      "size": 2,
+      "sort": {
+       "field": "name",
+       "descending": true
+      }
+     }
+    },
+    {
+     "id": "browse-fields",
+     "method": "POST",
+     "route": "/objects/browse",
+     "body": {
+      "source": "ro",
+      "object": "it_par_docs",
+      "page": 1,
+      "size": 5,
+      "fields": [
+       "name"
+      ]
+     }
+    },
+    {
+     "id": "count",
+     "method": "POST",
+     "route": "/objects/count",
+     "body": {
+      "source": "ro",
+      "object": "it_par_docs"
+     }
+    },
+    {
+     "id": "schema-paged",
+     "method": "GET",
+     "route": "/schema",
+     "query": {
+      "source": "ro",
+      "page": 1,
+      "size": 3
+     },
+     "pick": [
+      "source"
+     ]
+    },
+    {
+     "id": "find-every-bson-type",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "db.it_par_docs.find({_id: 1})"
+     }
+    },
+    {
+     "id": "find-sorted-projection",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "db.it_par_docs.find({}, {name: 1, n: 1}).sort({name: -1}).limit(2)"
+     }
+    },
+    {
+     "id": "aggregate-group",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "db.it_par_docs.aggregate([{$group: {_id: null, total: {$sum: '$n'}, count: {$sum: 1}}}])"
+     }
+    },
+    {
+     "id": "distinct",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "db.it_par_docs.distinct('name')"
+     },
+     "sortRows": true
+    },
+    {
+     "id": "count-documents",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "db.it_par_docs.countDocuments({})"
+     }
+    },
+    {
+     "id": "failing-query",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "db.it_par_docs.find({$bad: 1})"
+     },
+     "expectSuccess": false,
+     "ignoreError": true
+    },
+    {
+     "id": "unparsable-query",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "db.it_par_docs.find("
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "unparsable-query-writable",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "db.it_par_docs.find("
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "write-on-read-only",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "db.it_par_docs.deleteMany({})"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "explain",
+     "method": "POST",
+     "route": "/explain",
+     "body": {
+      "source": "ro",
+      "query": "db.it_par_docs.find({name: 'alpha'})"
+     },
+     "ignoreKeys": [
+      "raw",
+      "detail",
+      "cost",
+      "rows",
+      "properties",
+      "children"
+     ]
+    },
+    {
+     "id": "relations-not-supported",
+     "method": "GET",
+     "route": "/relations",
+     "query": {
+      "source": "ro"
+     },
+     "expectStatus": 400
+    },
+    {
+     "id": "access",
+     "method": "GET",
+     "route": "/access",
+     "query": {
+      "source": "ro",
+      "refresh": "true",
+      "q": "it_par_"
+     },
+     "ignoreKeys": [
+      "version"
+     ]
+    },
+    {
+     "id": "access-restricted",
+     "method": "GET",
+     "route": "/access",
+     "query": {
+      "source": "restricted",
+      "refresh": "true"
+     },
+     "ignoreKeys": [
+      "version"
+     ]
+    }
+   ],
+   "teardown": []
+  },
+  "redis": {
+   "seed": [
+    [
+     "SET",
+     "it_par_str",
+     "hello"
+    ],
+    [
+     "SET",
+     "it_par_int",
+     "42"
+    ],
+    [
+     "SET",
+     "it_par_bin",
+     {
+      "$hex": "deadbeef00ff"
+     }
+    ],
+    [
+     "SET",
+     "it_par_utf8",
+     "zażółć 日本語"
+    ],
+    [
+     "HSET",
+     "it_par_hash",
+     "f1",
+     "v1",
+     "f2",
+     "v2"
+    ],
+    [
+     "RPUSH",
+     "it_par_list",
+     "a",
+     "b",
+     "c"
+    ],
+    [
+     "SADD",
+     "it_par_set",
+     "x",
+     "y"
+    ],
+    [
+     "ZADD",
+     "it_par_zset",
+     "1",
+     "a",
+     "2.5",
+     "b"
+    ],
+    [
+     "XADD",
+     "it_par_stream",
+     "1700000000000-1",
+     "k",
+     "v"
+    ],
+    [
+     "SET",
+     "it_par_big",
+     "9007199254740992"
+    ]
+   ],
+   "setup": [],
+   "requests": [
+    {
+     "id": "objects",
+     "method": "GET",
+     "route": "/objects",
+     "query": {
+      "source": "ro",
+      "q": "it_par_"
+     },
+     "sortRows": true,
+     "ignoreKeys": [
+      "rows"
+     ]
+    },
+    {
+     "id": "describe-string",
+     "method": "GET",
+     "route": "/objects/describe",
+     "query": {
+      "source": "ro",
+      "object": "it_par_str"
+     }
+    },
+    {
+     "id": "describe-hash",
+     "method": "GET",
+     "route": "/objects/describe",
+     "query": {
+      "source": "ro",
+      "object": "it_par_hash"
+     }
+    },
+    {
+     "id": "browse-hash",
+     "method": "POST",
+     "route": "/objects/browse",
+     "body": {
+      "source": "ro",
+      "object": "it_par_hash",
+      "size": 10
+     },
+     "sortRows": true
+    },
+    {
+     "id": "browse-zset",
+     "method": "POST",
+     "route": "/objects/browse",
+     "body": {
+      "source": "ro",
+      "object": "it_par_zset",
+      "size": 10
+     }
+    },
+    {
+     "id": "browse-list",
+     "method": "POST",
+     "route": "/objects/browse",
+     "body": {
+      "source": "ro",
+      "object": "it_par_list",
+      "size": 2
+     }
+    },
+    {
+     "id": "browse-fields",
+     "method": "POST",
+     "route": "/objects/browse",
+     "body": {
+      "source": "ro",
+      "object": "it_par_stream",
+      "size": 10,
+      "fields": [
+       "id"
+      ]
+     }
+    },
+    {
+     "id": "count-string",
+     "method": "POST",
+     "route": "/objects/count",
+     "body": {
+      "source": "ro",
+      "object": "it_par_str"
+     }
+    },
+    {
+     "id": "count-list",
+     "method": "POST",
+     "route": "/objects/count",
+     "body": {
+      "source": "ro",
+      "object": "it_par_list"
+     }
+    },
+    {
+     "id": "schema-paged",
+     "method": "GET",
+     "route": "/schema",
+     "query": {
+      "source": "ro",
+      "page": 1,
+      "size": 3
+     },
+     "pick": [
+      "source"
+     ]
+    },
+    {
+     "id": "get-string",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "GET it_par_str"
+     }
+    },
+    {
+     "id": "get-binary",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "GET it_par_bin"
+     }
+    },
+    {
+     "id": "get-utf8",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "GET it_par_utf8"
+     }
+    },
+    {
+     "id": "hgetall",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "HGETALL it_par_hash"
+     },
+     "sortRows": true
+    },
+    {
+     "id": "lrange",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "LRANGE it_par_list 0 -1"
+     }
+    },
+    {
+     "id": "smembers",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SMEMBERS it_par_set"
+     },
+     "sortRows": true
+    },
+    {
+     "id": "zrange-withscores",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "ZRANGE it_par_zset 0 -1 WITHSCORES"
+     }
+    },
+    {
+     "id": "xrange",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "XRANGE it_par_stream - +"
+     }
+    },
+    {
+     "id": "type-ttl",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "TTL it_par_str"
+     }
+    },
+    {
+     "id": "setup",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "SET it_par_big 9007199254740992"
+     },
+     "setup": true
+    },
+    {
+     "id": "incr-past-2-53",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "INCR it_par_big"
+     }
+    },
+    {
+     "id": "incrby-past-2-53",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "INCRBY it_par_big 10"
+     }
+    },
+    {
+     "id": "newly-allowed-writes",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "HMSET it_par_h2 a 1 b 2"
+     }
+    },
+    {
+     "id": "lpop",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "LPOP it_par_list"
+     }
+    },
+    {
+     "id": "write-on-read-only",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "SET it_par_str x"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "lpop-on-read-only",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "LPOP it_par_list"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "unknown-command-read-only",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "FOOBAR x"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "unknown-command-writable",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "FOOBAR x"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "refused-command",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "FLUSHALL"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "select-refused",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "SELECT 1"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "keys-without-pattern",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "KEYS"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "empty-command",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "   "
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "explain",
+     "method": "POST",
+     "route": "/explain",
+     "body": {
+      "source": "ro",
+      "query": "GET it_par_str"
+     }
+    },
+    {
+     "id": "relations-not-supported",
+     "method": "GET",
+     "route": "/relations",
+     "query": {
+      "source": "ro"
+     },
+     "expectStatus": 400
+    },
+    {
+     "id": "access",
+     "method": "GET",
+     "route": "/access",
+     "query": {
+      "source": "ro",
+      "refresh": "true"
+     },
+     "ignoreKeys": [
+      "version"
+     ]
+    },
+    {
+     "id": "access-restricted",
+     "method": "GET",
+     "route": "/access",
+     "query": {
+      "source": "restricted",
+      "refresh": "true"
+     },
+     "ignoreKeys": [
+      "version"
+     ]
+    }
+   ],
+   "teardown": []
+  },
+  "elasticsearch": {
+   "seed": [
+    {
+     "method": "DELETE",
+     "path": "/it_par_idx",
+     "ignoreFailure": true
+    },
+    {
+     "method": "PUT",
+     "path": "/it_par_idx",
+     "body": "{\"mappings\": {\"properties\": {\"name\": {\"type\": \"text\", \"fields\": {\"keyword\": {\"type\": \"keyword\"}}}, \"n\": {\"type\": \"long\"}, \"price\": {\"type\": \"double\"}, \"ratio\": {\"type\": \"scaled_float\", \"scaling_factor\": 100}, \"when\": {\"type\": \"date\"}, \"tag\": {\"type\": \"keyword\"}}}}"
+    },
+    {
+     "method": "PUT",
+     "path": "/it_par_idx/_doc/1?refresh=true",
+     "body": "{\"name\":\"alpha\",\"n\":9007199254740993,\"price\":1.0,\"ratio\":2.5,\"when\":\"2026-01-02T03:04:05Z\",\"tag\":\"a\",\"nested\":{\"x\":[1,2,null]},\"nul\":null,\"whole\":2.0,\"exp\":1e3}"
+    },
+    {
+     "method": "PUT",
+     "path": "/it_par_idx/_doc/2?refresh=true",
+     "body": "{\"name\":\"beta\",\"n\":5,\"price\":0.1,\"ratio\":1,\"when\":\"2026-02-03T04:05:06Z\",\"tag\":\"b\"}"
+    },
+    {
+     "method": "PUT",
+     "path": "/it_par_idx/_doc/3?refresh=true",
+     "body": "{\"name\":\"gamma\",\"n\":20,\"price\":100000000000000000000.0,\"ratio\":3.14,\"when\":\"2026-03-04T05:06:07Z\",\"tag\":\"a\"}"
+    }
+   ],
+   "setup": [],
+   "requests": [
+    {
+     "id": "objects",
+     "method": "GET",
+     "route": "/objects",
+     "query": {
+      "source": "ro",
+      "q": "it_par_"
+     },
+     "sortRows": true,
+     "ignoreKeys": [
+      "rows"
+     ]
+    },
+    {
+     "id": "describe",
+     "method": "GET",
+     "route": "/objects/describe",
+     "query": {
+      "source": "ro",
+      "object": "it_par_idx"
+     },
+     "ignoreKeys": [
+      "rows",
+      "properties"
+     ]
+    },
+    {
+     "id": "browse-sort",
+     "method": "POST",
+     "route": "/objects/browse",
+     "body": {
+      "source": "ro",
+      "object": "it_par_idx",
+      "page": 1,
+      "size": 2,
+      "sort": {
+       "field": "name",
+       "descending": true
+      }
+     }
+    },
+    {
+     "id": "browse-fields",
+     "method": "POST",
+     "route": "/objects/browse",
+     "body": {
+      "source": "ro",
+      "object": "it_par_idx",
+      "page": 1,
+      "size": 5,
+      "fields": [
+       "name"
+      ]
+     }
+    },
+    {
+     "id": "count",
+     "method": "POST",
+     "route": "/objects/count",
+     "body": {
+      "source": "ro",
+      "object": "it_par_idx"
+     }
+    },
+    {
+     "id": "schema-paged",
+     "method": "GET",
+     "route": "/schema",
+     "query": {
+      "source": "ro",
+      "page": 1,
+      "size": 3
+     },
+     "pick": [
+      "source"
+     ]
+    },
+    {
+     "id": "search-hits",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "GET /it_par_idx/_search\n{\"query\": {\"match_all\": {}}, \"sort\": [{\"n\": \"asc\"}]}"
+     }
+    },
+    {
+     "id": "search-hits-and-aggregations",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "GET /it_par_idx/_search\n{\"query\": {\"match_all\": {}}, \"size\": 2, \"sort\": [{\"n\": \"asc\"}], \"aggs\": {\"by_tag\": {\"terms\": {\"field\": \"tag\"}}, \"total\": {\"sum\": {\"field\": \"price\"}}}}"
+     }
+    },
+    {
+     "id": "aggregations-size-zero",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "GET /it_par_idx/_search\n{\"size\": 0, \"aggs\": {\"avg_n\": {\"avg\": {\"field\": \"n\"}}, \"max_price\": {\"max\": {\"field\": \"price\"}}}}"
+     }
+    },
+    {
+     "id": "count-api",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "GET /it_par_idx/_count"
+     }
+    },
+    {
+     "id": "get-document",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "GET /it_par_idx/_doc/1"
+     }
+    },
+    {
+     "id": "cat-indices",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "GET /_cat/indices/it_par_*?format=json&h=index,health,status,docs.count"
+     }
+    },
+    {
+     "id": "failing-query",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "GET /it_par_missing/_search"
+     },
+     "expectSuccess": false,
+     "ignoreError": true
+    },
+    {
+     "id": "unparsable-no-verb",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "hello"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "unparsable-bad-method",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "FOO /it_par_idx/_search"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "unparsable-body",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "GET /it_par_idx/_search\n{bad json"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "unparsable-body-writable",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "rw",
+      "query": "GET /it_par_idx/_search\n{bad json"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "write-on-read-only",
+     "method": "POST",
+     "route": "/execute",
+     "body": {
+      "source": "ro",
+      "query": "DELETE /it_par_idx"
+     },
+     "expectSuccess": false
+    },
+    {
+     "id": "explain",
+     "method": "POST",
+     "route": "/explain",
+     "body": {
+      "source": "ro",
+      "query": "GET /it_par_idx/_search\n{\"query\": {\"match\": {\"name\": \"alpha\"}}}"
+     },
+     "ignoreKeys": [
+      "raw",
+      "text"
+     ]
+    },
+    {
+     "id": "relations-not-supported",
+     "method": "GET",
+     "route": "/relations",
+     "query": {
+      "source": "ro"
+     },
+     "expectStatus": 400
+    },
+    {
+     "id": "access",
+     "method": "GET",
+     "route": "/access",
+     "query": {
+      "source": "ro",
+      "refresh": "true",
+      "q": "it_par_"
+     },
+     "ignoreKeys": [
+      "version"
+     ]
+    },
+    {
+     "id": "access-restricted",
+     "method": "GET",
+     "route": "/access",
+     "query": {
+      "source": "restricted",
+      "refresh": "true"
+     },
+     "ignoreKeys": [
+      "version"
+     ]
+    }
+   ],
+   "teardown": []
+  }
+ },
+ "accepted": [
+  {
+   "id": "elasticsearch/unparsable-body",
+   "path": "body.error",
+   "reason": "The text of each JSON parser (V8, Python json, System.Text.Json) is shown as it is; success, status and the absence of an error code are equal."
+  },
+  {
+   "id": "elasticsearch/unparsable-body-writable",
+   "path": "body.error",
+   "reason": "As unparsable-body."
+  },
+  {
+   "id": "mysql/parameters-quotes",
+   "path": "body.columnTypes.1",
+   "reason": "mysql2 sends every number of a prepared statement as DOUBLE (type double); Python and .NET bind an integer as a BIGINT. The values are equal; only the name of the type of a bare parameter differs."
+  },
+  {
+   "id": "postgres/values-unknown-types",
+   "path": "body.columnTypes",
+   "reason": "For a type the servers do not name, node-postgres only knows the oid (oid:869); Python and .NET give the name the driver read from the catalog (inet)."
+  },
+  {
+   "id": "postgres/values-unknown-types",
+   "path": "body.rows",
+   "reason": "Values of types outside the usual ones (point, bit, inet, money) are whatever each driver makes of them (an object, a list, the text); they are not normalised."
+  }
+ ]
+}

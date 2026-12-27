@@ -1,0 +1,458 @@
+{
+ "comment": "Shared cases for names a SQL statement declares or assigns itself (DECLARE @x, SET @x = ..., @x := ..., SELECT @x = ..., INTO @x): they are the statement's own variables, not parameters. `declared`: what declared_names reads (style: named = T-SQL and SQLite, question = MySQL, dollar = PostgreSQL). `bind`: bind_named_parameters on the same rules; `declared` and `ignored` are what the answer lists, `scriptDeclared` names declared by other statements of the same script. The rule is in .superpowers/sdd/2026-12-26-data-explorer-workbench/task-P4-report.md (Part B).",
+ "declared": [
+  {
+   "name": "tsql: DECLARE one name",
+   "style": "named",
+   "query": "DECLARE @x int",
+   "declared": [
+    "x"
+   ]
+  },
+  {
+   "name": "tsql: DECLARE a list",
+   "style": "named",
+   "query": "DECLARE @a int, @b varchar(10) = 'x'",
+   "declared": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "name": "tsql: DECLARE with a parameter in the initial value",
+   "style": "named",
+   "query": "DECLARE @a int = @p, @b int = @a + 1",
+   "declared": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "name": "tsql: DECLARE table variable, INSERT INTO it",
+   "style": "named",
+   "query": "DECLARE @t TABLE (id int, v int); INSERT INTO @t SELECT 1, @p",
+   "declared": [
+    "t"
+   ]
+  },
+  {
+   "name": "tsql: DECLARE with CASE ... END in the value does not end the list",
+   "style": "named",
+   "query": "DECLARE @a int = CASE WHEN @p > 1 THEN 1 ELSE 2 END, @b int",
+   "declared": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "name": "tsql: DECLARE CURSOR FOR ends the list",
+   "style": "named",
+   "query": "DECLARE @c CURSOR FOR SELECT a, @p FROM t",
+   "declared": [
+    "c"
+   ]
+  },
+  {
+   "name": "tsql: DECLARE with a subquery value",
+   "style": "named",
+   "query": "DECLARE @a int = (SELECT 1), @b int",
+   "declared": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "name": "tsql: DECLARE keyword in lower case",
+   "style": "named",
+   "query": "declare @X int",
+   "declared": [
+    "X"
+   ]
+  },
+  {
+   "name": "tsql: SET assigns",
+   "style": "named",
+   "query": "SET @x = 1",
+   "declared": [
+    "x"
+   ]
+  },
+  {
+   "name": "tsql: SET compound assignment",
+   "style": "named",
+   "query": "SET @x += @p",
+   "declared": [
+    "x"
+   ]
+  },
+  {
+   "name": "tsql: SET list",
+   "style": "named",
+   "query": "SET @x = 1, @y = 2",
+   "declared": [
+    "x",
+    "y"
+   ]
+  },
+  {
+   "name": "tsql: UPDATE SET assigns a variable, the column assignment is not one",
+   "style": "named",
+   "query": "UPDATE t SET @v = col, other = @p WHERE id = @id",
+   "declared": [
+    "v"
+   ]
+  },
+  {
+   "name": "tsql: UPDATE SET with only columns",
+   "style": "named",
+   "query": "UPDATE t SET a = @p WHERE id = @id",
+   "declared": []
+  },
+  {
+   "name": "tsql: SELECT assigns",
+   "style": "named",
+   "query": "SELECT @a = 1, @b = col FROM t WHERE c = @p",
+   "declared": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "name": "tsql: SELECT TOP assigns",
+   "style": "named",
+   "query": "SELECT TOP 5 @a = col FROM t",
+   "declared": [
+    "a"
+   ]
+  },
+  {
+   "name": "tsql: SELECT DISTINCT TOP (n) PERCENT assigns",
+   "style": "named",
+   "query": "SELECT DISTINCT TOP (10) PERCENT @a = col FROM t",
+   "declared": [
+    "a"
+   ]
+  },
+  {
+   "name": "tsql: a comparison in WHERE is a parameter",
+   "style": "named",
+   "query": "SELECT * FROM t WHERE @a = col",
+   "declared": []
+  },
+  {
+   "name": "tsql: only the item that is followed by an assignment",
+   "style": "named",
+   "query": "SELECT @a, @b = 1",
+   "declared": [
+    "b"
+   ]
+  },
+  {
+   "name": "tsql: a comparison in a select list is not an assignment inside parentheses",
+   "style": "named",
+   "query": "SELECT (@a = 1)",
+   "declared": []
+  },
+  {
+   "name": "tsql: a subquery does not end the outer list",
+   "style": "named",
+   "query": "SELECT x FROM t WHERE y IN (SELECT @q)",
+   "declared": []
+  },
+  {
+   "name": "tsql: DECLARE, SET and SELECT in one text",
+   "style": "named",
+   "query": "DECLARE @a int; SET @a = @p; SELECT @a",
+   "declared": [
+    "a"
+   ]
+  },
+  {
+   "name": "tsql: IF then SET",
+   "style": "named",
+   "query": "IF @p > 1 SET @x = 2",
+   "declared": [
+    "x"
+   ]
+  },
+  {
+   "name": "tsql: FETCH INTO",
+   "style": "named",
+   "query": "FETCH NEXT FROM c INTO @a, @b",
+   "declared": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "name": "tsql: system variables are never parameters or declared",
+   "style": "named",
+   "query": "SET @@session.x = 1; SELECT @@ROWCOUNT, @p",
+   "declared": []
+  },
+  {
+   "name": "tsql: words in strings and comments do not count",
+   "style": "named",
+   "query": "SELECT 'DECLARE @x', @p -- SET @y = 1\n/* DECLARE @z */",
+   "declared": []
+  },
+  {
+   "name": "tsql: a new statement ends the SET list",
+   "style": "named",
+   "query": "SET @a = 1 SELECT @b, @p",
+   "declared": [
+    "a"
+   ]
+  },
+  {
+   "name": "mysql: SET assigns",
+   "style": "question",
+   "query": "SET @x = 1",
+   "declared": [
+    "x"
+   ]
+  },
+  {
+   "name": "mysql: SET with := and a list",
+   "style": "question",
+   "query": "SET @x := 1, @y := 2",
+   "declared": [
+    "x",
+    "y"
+   ]
+  },
+  {
+   "name": "mysql: SET without spaces",
+   "style": "question",
+   "query": "SET @a=1",
+   "declared": [
+    "a"
+   ]
+  },
+  {
+   "name": "mysql: := in a select",
+   "style": "question",
+   "query": "SELECT @n := @n + 1",
+   "declared": [
+    "n"
+   ]
+  },
+  {
+   "name": "mysql: := in a select list and a parameter in WHERE",
+   "style": "question",
+   "query": "SELECT @x := 1, @y := @x + 1 FROM t WHERE c = @p",
+   "declared": [
+    "x",
+    "y"
+   ]
+  },
+  {
+   "name": "mysql: SELECT @a = 1 is a comparison",
+   "style": "question",
+   "query": "SELECT @a = 1",
+   "declared": []
+  },
+  {
+   "name": "mysql: INTO a list of variables",
+   "style": "question",
+   "query": "SELECT 1, 2 INTO @a, @b",
+   "declared": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "name": "mysql: UPDATE SET a column",
+   "style": "question",
+   "query": "UPDATE t SET a = @p",
+   "declared": []
+  },
+  {
+   "name": "mysql: DECLARE is not read (its variables have no @)",
+   "style": "question",
+   "query": "DECLARE @x int",
+   "declared": []
+  },
+  {
+   "name": "mysql: SET NAMES",
+   "style": "question",
+   "query": "SET NAMES utf8",
+   "declared": []
+  },
+  {
+   "name": "mysql: SET GLOBAL with a parameter value",
+   "style": "question",
+   "query": "SET GLOBAL max_connections = @p",
+   "declared": []
+  },
+  {
+   "name": "postgres style has none",
+   "style": "dollar",
+   "query": "SET @x = 1",
+   "declared": []
+  }
+ ],
+ "bind": [
+  {
+   "name": "named: a declared name needs no value",
+   "style": "named",
+   "query": "DECLARE @x int = 1; SELECT @x, @p",
+   "parameters": {
+    "p": 7
+   },
+   "sql": "DECLARE @x int = 1; SELECT @x, @p",
+   "values": {
+    "p": 7
+   },
+   "declared": [
+    "x"
+   ],
+   "ignored": []
+  },
+  {
+   "name": "named: a value for a declared name is not used",
+   "style": "named",
+   "query": "DECLARE @x int; SELECT @x, @p",
+   "parameters": {
+    "x": 5,
+    "p": 7
+   },
+   "sql": "DECLARE @x int; SELECT @x, @p",
+   "values": {
+    "p": 7
+   },
+   "declared": [
+    "x"
+   ],
+   "ignored": [
+    "x"
+   ]
+  },
+  {
+   "name": "pyformat: the declared name stays, the parameter is rewritten",
+   "style": "pyformat",
+   "query": "DECLARE @x int = 1; SELECT @x, @p",
+   "parameters": {
+    "p": 7
+   },
+   "sql": "DECLARE @x int = 1; SELECT @x, %(p)s",
+   "values": {
+    "p": 7
+   },
+   "declared": [
+    "x"
+   ],
+   "ignored": []
+  },
+  {
+   "name": "format: MySQL SET := then a parameter",
+   "style": "format",
+   "query": "SET @x := 1; SELECT @x, @p",
+   "parameters": {
+    "p": 7
+   },
+   "sql": "SET @x := 1; SELECT @x, %s",
+   "values": [
+    7
+   ],
+   "declared": [
+    "x"
+   ],
+   "ignored": []
+  },
+  {
+   "name": "question: MySQL @n := @n + 1",
+   "style": "question",
+   "query": "SELECT @n := @n + 1, @p",
+   "parameters": {
+    "p": 7
+   },
+   "sql": "SELECT @n := @n + 1, ?",
+   "values": [
+    7
+   ],
+   "declared": [
+    "n"
+   ],
+   "ignored": []
+  },
+  {
+   "name": "named: names compare without regard to case",
+   "style": "named",
+   "query": "DECLARE @Total int; SELECT @total, @p",
+   "parameters": {
+    "p": 1,
+    "total": 2
+   },
+   "sql": "DECLARE @Total int; SELECT @total, @p",
+   "values": {
+    "p": 1
+   },
+   "declared": [
+    "Total"
+   ],
+   "ignored": [
+    "total"
+   ]
+  },
+  {
+   "name": "named: a name that is not declared is still missing",
+   "style": "named",
+   "query": "DECLARE @x int; SELECT @x, @q",
+   "parameters": {
+    "p": 7
+   },
+   "error": {
+    "code": "missing_parameter",
+    "parameter": "q"
+   }
+  },
+  {
+   "name": "dollar: nothing is declared",
+   "style": "dollar",
+   "query": "SELECT @x",
+   "parameters": {
+    "x": 1
+   },
+   "sql": "SELECT $1",
+   "values": [
+    1
+   ],
+   "declared": [],
+   "ignored": []
+  },
+  {
+   "name": "named: a name declared by another statement of the script",
+   "style": "named",
+   "query": "SELECT @x, @p",
+   "parameters": {
+    "p": 1
+   },
+   "scriptDeclared": [
+    "x"
+   ],
+   "sql": "SELECT @x, @p",
+   "values": {
+    "p": 1
+   },
+   "declared": [],
+   "ignored": []
+  },
+  {
+   "name": "question: a value for a name assigned in the same statement",
+   "style": "question",
+   "query": "SET @x = @x + 1",
+   "parameters": {
+    "x": 9
+   },
+   "sql": "SET @x = @x + 1",
+   "values": [],
+   "declared": [
+    "x"
+   ],
+   "ignored": [
+    "x"
+   ]
+  }
+ ]
+}
