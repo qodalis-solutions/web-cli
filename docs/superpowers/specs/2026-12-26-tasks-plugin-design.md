@@ -428,3 +428,12 @@ is absent.
   many, in pages.
 - **A flow identity can only be made by the flows engine.** The servers mark it in a way a host's own
   authentication adapter or a request cannot produce.
+- **Stale flow memberships are pruned.** Memberships of kind `flow` whose flow was deleted while the tasks
+  plugin was not listening are removed once after start-up, as soon as the flows plugin says it is ready (its
+  names contract gains an explicit "ready"), and again by the daily cleanup. A membership is removed only when
+  flows answered successfully and did not return that id (ids asked in pages of 200); when flows is absent,
+  not ready within 30 s, or the lookup fails, nothing is removed and the next cleanup tries again. Removing
+  follows the path of a live flow deletion (membership rows, parked waits, cache tags).
+- **The menu shows the My work count.** The Console's sidebar shows a badge on the Tasks entry through a
+  generic module hook (`menuBadge`), refreshed on `task:*` and `flow:task-*`.
+- **A flow's last trigger error** is shown in the Console on the flow's row and page.
