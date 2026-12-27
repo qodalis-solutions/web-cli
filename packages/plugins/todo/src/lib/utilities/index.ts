@@ -5,6 +5,8 @@ export type TodoItem = {
     createdAt: string;
     completedAt?: string;
     dueDate?: string;
+    /** Set when `todo push` copied the task to a server: the server and the task's ref there, so a second push never copies it again. */
+    pushed?: { server: string; ref: string; at: string };
 };
 
 const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -103,6 +105,7 @@ export function migrateTodoItem(item: any): TodoItem {
         createdAt: item.createdAt ?? new Date().toISOString(),
         completedAt: item.completedAt,
         dueDate: item.dueDate,
+        ...(item.pushed ? { pushed: item.pushed } : {}),
     };
 }
 
