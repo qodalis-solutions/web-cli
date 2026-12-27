@@ -89,7 +89,7 @@ describe('refs and keys are checked before anything is sent', () => {
     });
 
     it('accepts a ref in any case and an id', async () => {
-        const calls = installApi({ 'GET /tasks/DEMO-1': taskView('DEMO-1'), 'GET /tasks/DEMO-1/comments': page([]), 'GET /tasks/0ed2f64b-c743-4999-9f01-61646a8daab2': taskView('DEMO-2'), 'GET /tasks/0ed2f64b-c743-4999-9f01-61646a8daab2/comments': page([]) });
+        const calls = installApi({ 'GET /tasks/DEMO-1': taskView('DEMO-1'), 'GET /tasks/DEMO-1/comments': page([]), 'GET /tasks/0ed2f64b-c743-4999-9f01-61646a8daab2': taskView('DEMO-2'), 'GET /tasks/DEMO-2/comments': page([]) });
         expect((await s.harness.execute('todo show demo-1')).exitCode).toBe(0);
         expect((await s.harness.execute('todo show 0ed2f64b-c743-4999-9f01-61646a8daab2')).exitCode).toBe(0);
         expect(calls.length).toBe(4);
