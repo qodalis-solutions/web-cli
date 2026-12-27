@@ -190,7 +190,11 @@ export async function push(context: ICliExecutionContext, client: TasksClient, l
                 }
             }
         }
-        if (pushed) writer.writeSuccess(`Pushed ${pushed} of ${pending.length} to ${project!.key}.`);
+        if (pushed) {
+            writer.writeSuccess(`Pushed ${pushed} of ${pending.length} to ${project!.key}.`);
+            // Pushed tasks are not assigned to anyone, so they are not in "my" list: say where to see them
+            writer.writeln(`See them with: todo ls --all --project ${project!.key}`);
+        }
         for (const p of problems) writer.writeError(`Not pushed: ${p}`);
     } else {
         writer.writeInfo(`Nothing to push: every local task is already on ${server}.`);
