@@ -1,0 +1,40 @@
+name: follow-up
+title: Follow up in QA
+description: When a task is created in WEB, make a follow-up in QA, comment on the first task, wait until the follow-up is done and move the first task to Done.
+enabled: true
+permissions: [tasks:use]
+trigger:
+  type: trigger.task
+  on: [created]
+  project: WEB
+steps:
+  - id: make
+    type: tasks.create
+    with:
+      project: QA
+      title: "Follow up: {{ trigger.input.task.title }}"
+      description: "From {{ trigger.input.task.ref }}"
+      priority: high
+      due: "+3d"
+  - id: note
+    type: tasks.comment
+    with:
+      ref: "{{ trigger.input.task.ref }}"
+      body: "Follow-up {{ steps.make.output.ref }} created"
+  - id: hold
+    type: tasks.wait
+    with:
+      ref: "{{ steps.make.output.ref }}"
+      category: done
+      timeout: 7d
+    on_timeout: gave_up
+    on_deleted: gave_up
+  - id: close
+    type: tasks.move
+    with:
+      ref: "{{ trigger.input.task.ref }}"
+      status: Done
+    next: end
+  - id: gave_up
+    type: fail
+    message: the follow-up did not finish

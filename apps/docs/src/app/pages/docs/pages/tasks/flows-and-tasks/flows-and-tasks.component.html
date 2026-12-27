@@ -197,49 +197,7 @@
 <p>Set the flow's permission to <code ngNonBindable>tasks:use</code> (<em>Who the flow runs as</em>), save and publish, then add the flow to WEB and QA in their members lists.</p>
 <h3 id="example-yaml">As YAML</h3>
 <p>This is the same flow. Import it in the Console, with <code ngNonBindable>flows import</code> or with <code ngNonBindable>POST /flows/import</code>; <code ngNonBindable>POST /flows/yaml/check</code> reads it without errors and without issues on a server with both plugins.</p>
-<div class="code-block">
-    <span class="code-label">yaml follow-up.flow.yaml</span>
-    <pre ngNonBindable><code>name: follow-up
-title: Follow up in QA
-description: When a task is created in WEB, make a follow-up in QA, comment on the first task, wait until the follow-up is done and move the first task to Done.
-enabled: true
-permissions: [tasks:use]
-trigger:
-  type: trigger.task
-  on: [created]
-  project: WEB
-steps:
-  - id: make
-    type: tasks.create
-    with:
-      project: QA
-      title: "Follow up: &#123;&#123; trigger.input.task.title &#125;&#125;"
-      description: "From &#123;&#123; trigger.input.task.ref &#125;&#125;"
-      priority: high
-      due: "+3d"
-  - id: note
-    type: tasks.comment
-    with:
-      ref: "&#123;&#123; trigger.input.task.ref &#125;&#125;"
-      body: "Follow-up &#123;&#123; steps.make.output.ref &#125;&#125; created"
-  - id: hold
-    type: tasks.wait
-    with:
-      ref: "&#123;&#123; steps.make.output.ref &#125;&#125;"
-      category: done
-      timeout: 7d
-    on_timeout: gave_up
-    on_deleted: gave_up
-  - id: close
-    type: tasks.move
-    with:
-      ref: "&#123;&#123; trigger.input.task.ref &#125;&#125;"
-      status: Done
-    next: end
-  - id: gave_up
-    type: fail
-    message: the follow-up did not finish</code></pre>
-</div>
+<docs-flow-example file="task-follow-up.flow.yaml"></docs-flow-example>
 <ul>
     <li>A step without <code ngNonBindable>next</code> goes to the following step in the list; <code ngNonBindable>hold</code> leaves by <code ngNonBindable>out</code> to <code ngNonBindable>close</code>, and the other ports of a plugin step are written <code ngNonBindable>on_&lt;port&gt;</code> (<code ngNonBindable>on_timeout</code>, <code ngNonBindable>on_deleted</code>).</li>
     <li><code ngNonBindable>enabled: true</code> publishes and enables the flow on import, so the importer must hold <code ngNonBindable>flows:publish</code> and every permission the flow lists. A flow that is a member of projects follows the <a href="#publishing">publishing rule</a> too. Leave <code ngNonBindable>enabled</code> out to import a disabled draft.</li>
