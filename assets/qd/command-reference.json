@@ -162,8 +162,8 @@
       ],
       "group": "Start",
       "summary": "Create a new plugin project (web command, Console page or server plugin)",
-      "usage": "qd init [name] [--kind web|console|server] [--scope <scope>] [--package <name>] [--platform <list>] [--description <text>] [--no-install]",
-      "description": "Scaffolds a Qodalis plugin of one of three kinds (--kind): \"web\" (default), a CLI command with its module, a browser bundle for \"pkg add\" and the build setup;\n\"console\", a page for the Qodalis Console built with @qodalis/console-kit (dist/extension.js + extension.css); \"server\", a plugin for the CLI servers: a Node.js package (always, the plugin store lists a server plugin through it) and, with --platform, a Python and a .NET one in python/ and dotnet/ next to it.\nWithout --kind and without a name (in a terminal) it asks which kind first. Console pages are @<scope>/console-<name> (unscoped: <name>-qodalis-console), server plugins @<scope>/server-plugin-<name> (unscoped: <name>-qodalis-server-plugin), PyPI <scope>-qodalis-<name>, NuGet <Scope>.Qodalis.<Name>; reserved names (@qodalis/*, qodalis-cli*, Qodalis.Cli*) are never produced.\nInside the web-cli monorepo the plugin goes under packages/plugins as @qodalis/cli-<name>; anywhere else into ./qodalis-cli-<name>.\nOutside the monorepo the package never uses the reserved @qodalis scope: it is @<scope>/cli-<name> with --scope (or the scope you give when asked), --package sets the whole name, and without either it is <name>-qodalis-plugin.\nWithout a name (and in a terminal) it asks for the name, description, processor class and npm scope (default: your npm user from \"npm whoami\"; \"-\" for none). Runs with a name, in CI or without a terminal never ask and never call npm.",
+      "usage": "qd init [name] [--kind web|console|server] [--scope <scope>] [--package <name>] [--platform <list>] [--template <name>] [--description <text>] [--no-install]",
+      "description": "Scaffolds a Qodalis plugin of one of three kinds (--kind): \"web\" (default), a CLI command with its module, a browser bundle for \"pkg add\" and the build setup;\n\"console\", a page for the Qodalis Console built with @qodalis/console-kit (dist/extension.js + extension.css); \"server\", a plugin for the CLI servers: a Node.js package (always, the plugin store lists a server plugin through it) and, with --platform, a Python and a .NET one in python/ and dotnet/ next to it.\nA server plugin has a template (--template, server only): \"command\" (default) adds a command; \"cache-store\" provides the server's cache store, an in-memory store behind the real contract with the places for your backend marked BACKEND:, its settings, entry, tests and README, for Node.js and, with --platform, Python and .NET.\nWithout --kind and without a name (in a terminal) it asks which kind first. Console pages are @<scope>/console-<name> (unscoped: <name>-qodalis-console), server plugins @<scope>/server-plugin-<name> (unscoped: <name>-qodalis-server-plugin), PyPI <scope>-qodalis-<name>, NuGet <Scope>.Qodalis.<Name>; reserved names (@qodalis/*, qodalis-cli*, Qodalis.Cli*) are never produced.\nInside the web-cli monorepo the plugin goes under packages/plugins as @qodalis/cli-<name>; anywhere else into ./qodalis-cli-<name>.\nOutside the monorepo the package never uses the reserved @qodalis scope: it is @<scope>/cli-<name> with --scope (or the scope you give when asked), --package sets the whole name, and without either it is <name>-qodalis-plugin.\nWithout a name (and in a terminal) it asks for the name, description, processor class and npm scope (default: your npm user from \"npm whoami\"; \"-\" for none). Runs with a name, in CI or without a terminal never ask and never call npm.",
       "flags": [
         {
           "name": "kind",
@@ -218,6 +218,17 @@
           "description": "Server plugins: the platforms to generate, node, python, dotnet (repeat the flag or comma-separate; node is always generated, default node)"
         },
         {
+          "name": "template",
+          "type": "string",
+          "valueName": "name",
+          "description": "Server plugins: what the plugin is for, command (a command, the default) or cache-store (the server's cache store, in memory behind the real contract, with the places for your backend marked)",
+          "default": "command",
+          "choices": [
+            "command",
+            "cache-store"
+          ]
+        },
+        {
           "name": "title",
           "type": "string",
           "valueName": "text",
@@ -248,7 +259,8 @@
         "qd init --name weather --description \"Weather forecasts\" --processor-name Weather",
         "qd init weather --no-install --json",
         "qd init kanban --kind console --scope acme",
-        "qd init kanban --kind server --platform node,python,dotnet --scope acme"
+        "qd init kanban --kind server --platform node,python,dotnet --scope acme",
+        "qd init my-cache --kind server --template cache-store --platform node,python,dotnet --scope acme"
       ],
       "npmEquivalent": "npm init",
       "docs": "https://cli.qodalis.com/docs/qd/quick-start",

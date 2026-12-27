@@ -1,5 +1,5 @@
-<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Qodalis CLI - v2.15.0</title><meta name="description" content="Documentation for Qodalis CLI"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css"/><link rel="stylesheet" href="assets/highlight.css"/><script defer src="assets/main.js"></script><script async src="assets/icons.js" id="tsd-icons-script"></script><script async src="assets/search.js" id="tsd-search-script"></script><script async src="assets/navigation.js" id="tsd-nav-script"></script><script async src="assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
-<div class="tsd-toolbar-contents container"><a href="index.html" class="title">Qodalis CLI - v2.15.0</a>
+<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Qodalis CLI - v2.16.0</title><meta name="description" content="Documentation for Qodalis CLI"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css"/><link rel="stylesheet" href="assets/highlight.css"/><script defer src="assets/main.js"></script><script async src="assets/icons.js" id="tsd-icons-script"></script><script async src="assets/search.js" id="tsd-search-script"></script><script async src="assets/navigation.js" id="tsd-nav-script"></script><script async src="assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="index.html" class="title">Qodalis CLI - v2.16.0</a>
 <div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
 <ul role="listbox" id="tsd-search-results"></ul>
 <div id="tsd-search-status" aria-live="polite" aria-atomic="true">
@@ -7,9 +7,9 @@
 <div class="container container-main">
 <div class="col-content">
 <div class="tsd-page-title">
-<h1>Qodalis CLI - v2.15.0</h1></div>
+<h1>Qodalis CLI - v2.16.0</h1></div>
 <div class="tsd-panel tsd-typography"><h1 align="center">Qodalis CLI</h1>
-<p align="center">A web terminal for Angular, React, Vue and plain TypeScript, extended through command modules.</p>
+<p align="center">The terminal of Qodalis: a web terminal for Angular, React, Vue and plain TypeScript, and the command line of every Qodalis server.</p>
 <div align="center">
 <p><a href="https://www.npmjs.com/package/@qodalis/cli"><img src="https://img.shields.io/npm/v/@qodalis/cli.svg?label=%40qodalis%2Fcli" alt="npm"></a>
 <a href="https://www.npmjs.com/package/@qodalis/angular-cli"><img src="https://img.shields.io/npm/v/@qodalis/angular-cli.svg?label=angular" alt="npm"></a>
@@ -22,8 +22,15 @@
 <a href="https://cli.qodalis.com/docs/playground">Playground</a> ·
 <a href="https://cli.qodalis.com/docs/migration">Migrating to 2.0</a></p>
 </div>
+<p><strong>Qodalis</strong> is a platform for building and running the back office of an application or a site. It has three parts:</p>
+<ul>
+<li><strong>The server</strong> (Node.js, .NET or Python, the same API on all three) runs inside your application or on its own. Plugins add what a back office needs: users and sign-in, jobs, flows (automation with a visual builder), content, reports, messaging, files, databases, Docker, a public API, and your own.</li>
+<li><strong>Qodalis Console</strong> is the web interface of a server: pages for every plugin, permissions per person and group, 11 languages, light and dark themes.</li>
+<li><strong>Qodalis CLI</strong> is the terminal: a web terminal you embed in Angular, React, Vue or plain TypeScript, where every server feature is also a command. It also works with no server at all, as a terminal with its own plugins.</li>
+</ul>
+<p>Qodalis runs on your own machines: on premise, in your cloud account, or in a container next to your app. A hosted service with a private instance per organization is planned and is not available yet. Read more in <a href="https://cli.qodalis.com/docs/what-is-qodalis">What is Qodalis</a>.</p>
 <p><img src="https://raw.githubusercontent.com/qodalis-solutions/web-cli/main/assets/help_command.gif" alt="Help command"></p>
-<p>Qodalis CLI renders an <a href="https://xtermjs.org/">xterm.js</a> terminal in your app with a shell-like command line, built-in commands, themes and a runtime package manager. You add commands as <strong>modules</strong> (<code>ICliModule</code>): the 40 official plugins (34 here, 6 games in <a href="https://github.com/qodalis-solutions/cli-games">cli-games</a>), your own commands, or packages installed at runtime with <code>pkg add</code>. It can also connect to a Node.js, .NET or Python backend to run server-side commands.</p>
+<p><strong>This repository is the terminal</strong>: the engine, the Angular, React and Vue components, the plugins and the docs site. Qodalis CLI renders an <a href="https://xtermjs.org/">xterm.js</a> terminal in your app with a shell-like command line, built-in commands, themes and a runtime package manager. You add commands as <strong>modules</strong> (<code>ICliModule</code>): the 40 official plugins (34 here, 6 games in <a href="https://github.com/qodalis-solutions/cli-games">cli-games</a>), your own commands, or packages installed at runtime with <code>pkg add</code>. It can also connect to a Qodalis server (Node.js, .NET or Python) to run server-side commands.</p>
 <h2 id="try-it-online" class="tsd-anchor-link">Try it online<a href="#try-it-online" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>Starter projects for each framework, using the published npm packages:</p>
 <table>
@@ -300,6 +307,7 @@ import { guidModule } from '@qodalis/cli-guid';
 <p><strong>Language packs</strong>: <code>@qodalis/cli-lang-&lt;code&gt;</code> for <code>de</code>, <code>es</code>, <code>fr</code>, <code>it</code>, <code>ja</code>, <code>ko</code>, <code>pt</code>, <code>ro</code>, <code>ru</code>, <code>zh</code> (<code>langDeModule</code>, ...).</p>
 <p>Details and examples for each plugin: <a href="https://cli.qodalis.com/docs/plugins">Plugins</a>.</p>
 <h2 id="ecosystem" class="tsd-anchor-link">Ecosystem<a href="#ecosystem" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The other parts of Qodalis live in their own repositories:</p>
 <table>
 <thead>
 <tr>
@@ -314,19 +322,19 @@ import { guidModule } from '@qodalis/cli-guid';
 </tr>
 <tr>
 <td><a href="https://github.com/qodalis-solutions/cli-server-node">cli-server-node</a></td>
-<td>Node.js server (<code>@qodalis/cli-server-node</code>): server commands, shell, filesystem, data explorer, jobs, MCP</td>
+<td>Qodalis server for Node.js (<code>@qodalis/cli-server-node</code>): server commands, shell, filesystem, data explorer, jobs, MCP</td>
 </tr>
 <tr>
 <td><a href="https://github.com/qodalis-solutions/cli-server-dotnet">cli-server-dotnet</a></td>
-<td>The same server for <a href="http://ASP.NET">ASP.NET</a> Core (NuGet <code>Qodalis.Cli</code>)</td>
+<td>The Qodalis server for <a href="http://ASP.NET">ASP.NET</a> Core (NuGet <code>Qodalis.Cli</code>)</td>
 </tr>
 <tr>
 <td><a href="https://github.com/qodalis-solutions/cli-server-python">cli-server-python</a></td>
-<td>The same server for FastAPI (PyPI <code>qodalis-cli-server</code>)</td>
+<td>The Qodalis server for FastAPI (PyPI <code>qodalis-cli-server</code>)</td>
 </tr>
 <tr>
 <td><a href="https://github.com/qodalis-solutions/qodalis-console">qodalis-console</a></td>
-<td>Qodalis Console, the admin UI the servers serve at <code>/qcli/admin</code></td>
+<td>Qodalis Console, the web interface of a server, served at <code>/qcli/admin</code></td>
 </tr>
 <tr>
 <td><a href="https://github.com/qodalis-solutions/mcp-cli">mcp-cli</a></td>
@@ -423,7 +431,7 @@ import { guidModule } from '@qodalis/cli-guid';
 <li><a href="#vue"><span>Vue</span></a></li>
 <li><a href="#vanilla-typescript"><span>Vanilla <wbr/>Type<wbr/>Script</span></a></li></ul><a href="#your-own-commands"><span>Your own commands</span></a><a href="#configuration"><span>Configuration</span></a><a href="#features"><span>Features</span></a><a href="#plugins"><span>Plugins</span></a><a href="#ecosystem"><span>Ecosystem</span></a><a href="#ai-assisted-development"><span>AI-<wbr/>assisted development</span></a><a href="#development"><span>Development</span></a><a href="#license"><span>License</span></a></div></details></div>
 <div class="site-menu">
-<nav class="tsd-navigation"><a href="modules.html">Qodalis CLI - v2.15.0</a>
+<nav class="tsd-navigation"><a href="modules.html">Qodalis CLI - v2.16.0</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">
 <li>Loading...</li></ul></nav></div></div></div><footer></footer>
 <div class="overlay"></div></body></html>
