@@ -128,7 +128,7 @@ export class TasksClient {
     }
 
     // ---- my work
-    myWorkCount(): Promise<{ total: number; totals: Record<string, number> }> {
+    myWorkCount(): Promise<{ total: number; totals: Record<string, number>; timeZone?: string; today?: string }> {
         return this.request('GET', '/my-work/count');
     }
 }

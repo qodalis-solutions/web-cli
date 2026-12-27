@@ -103,15 +103,21 @@ export function parseDueInput(text: string, options: { allowClear?: boolean } = 
     return { ok: false, message: `${raw} is not a date: use 2026-12-30, today, tomorrow, a weekday (fri), next week or +3d` };
 }
 
+/** The server's `today` (`YYYY-MM-DD`, answered by `GET /my-work/count`), or undefined when it is missing or not a real day. */
+export function parseServerToday(text: unknown): Day | undefined {
+    const day = typeof text === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(text) ? dayOf(text) : null;
+    return day && isRealDay(day) ? day : undefined;
+}
+
 /**
  * A due date for a person: `today`, `tomorrow`, `in 3 days`, `yesterday (overdue)`, `3 days ago
  * (overdue)`, or the date when it is far away. A day before today is overdue unless the task is done;
  * a task due today is not.
  */
-export function relativeDue(dueAt: string | null | undefined, done: boolean): { text: string; overdue: boolean } {
+export function relativeDue(dueAt: string | null | undefined, done: boolean, today: Day = localToday()): { text: string; overdue: boolean } {
     const due = dayOf(dueAt);
     if (!due) return { text: '', overdue: false };
-    const diff = daysBetween(localToday(), due);
+    const diff = daysBetween(today, due);
     const overdue = diff < 0 && !done;
     const mark = overdue ? ' (overdue)' : '';
     if (diff === 0) return { text: 'today', overdue };

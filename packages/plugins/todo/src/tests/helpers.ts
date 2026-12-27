@@ -3,6 +3,7 @@ import { CliTodoCommandProcessor } from '../lib/processors/cli-todo-command-proc
 import { CliTodoServerExtensionProcessor } from '../lib/processors/cli-todo-server-processors';
 import { CliTodoIdCompletionProvider } from '../lib/completion/cli-todo-id-completion-provider';
 import { clock } from '../lib/server/days';
+import { resetServerToday } from '../lib/server/today';
 
 export const PREFIX = '/api/v1/qcli/tasks';
 
@@ -120,6 +121,7 @@ export function setup(servers: ServerSpec[] = [{ name: 'main', headers: { Author
     } catch {
         // no storage: the harness keeps state in memory
     }
+    resetServerToday();
     const harness = new CliTestHarness();
     const processor = new CliTodoCommandProcessor();
     harness.registerProcessors([processor, new CliTodoServerExtensionProcessor()]);

@@ -64,7 +64,7 @@ describe('server mode commands', () => {
             });
             const r = await s.harness.execute('todo ls');
             expect(r.exitCode).toBe(0);
-            expect(calls.map(sig)).toEqual(['GET /tasks']);
+            expect(calls.map(sig)).toEqual(['GET /tasks', 'GET /my-work/count']);
             expect(calls[0].query).toEqual({ assignee: 'me', category: 'open', sort: 'due' });
             expect(r.tables[0].headers).toEqual(['Ref', 'Title', 'Status', 'Priority', 'Assignees', 'Labels', 'Due']);
             expect(r.tables[0].rows[0]).toEqual(['DEMO-1', 'Late one', 'To do', 'high', '', '', 'yesterday (overdue)']);
@@ -78,6 +78,39 @@ describe('server mode commands', () => {
             const calls = installApi({ 'GET /tasks': page([]) });
             await s.harness.execute('todo ls login page');
             expect(calls[0].query['q']).toBe('login page');
+        });
+
+        it('labels the days from the server\'s today and keeps it for a short time', async () => {
+            setNow(2026, 12, 28);
+            const calls = installApi({
+                'GET /tasks': page([taskView('DEMO-1', { dueAt: '2026-12-28T00:00:00.000Z' }), taskView('DEMO-2', { dueAt: '2026-12-30T00:00:00.000Z' })]),
+                'GET /my-work/count': { total: 0, totals: {}, timeZone: 'Pacific/Kiritimati', today: '2026-12-29' },
+            });
+            const r = await s.harness.execute('todo ls');
+            expect(r.tables[0].rows.map((x) => x[6])).toEqual(['yesterday (overdue)', 'tomorrow']);
+            await s.harness.execute('todo ls');
+            expect(calls.filter((c) => c.path === '/my-work/count').length).toBe(1);
+        });
+
+        it('falls back to the terminal\'s day when the server does not say its day (older server)', async () => {
+            setNow(2026, 12, 28);
+            installApi({
+                'GET /tasks': page([taskView('DEMO-1', { dueAt: '2026-12-29T00:00:00.000Z' })]),
+                'GET /my-work/count': { total: 0, totals: {} },
+            });
+            const r = await s.harness.execute('todo ls');
+            expect(r.tables[0].rows[0][6]).toBe('tomorrow');
+        });
+
+        it('still lists when the count cannot be read', async () => {
+            setNow(2026, 12, 28);
+            installApi({
+                'GET /tasks': page([taskView('DEMO-1', { dueAt: '2026-12-29T00:00:00.000Z' })]),
+                'GET /my-work/count': { network: 'down' },
+            });
+            const r = await s.harness.execute('todo ls');
+            expect(r.exitCode).toBe(0);
+            expect(r.tables[0].rows[0][6]).toBe('tomorrow');
         });
 
         it('passes every filter as the server command does', async () => {
@@ -232,22 +265,33 @@ describe('server mode commands', () => {
             expect(r.output).toContain('Created DEMO-9: Fix the login (due 2026-12-30)');
         });
 
-        it('sends the day it was given for a due date typed in words, counted from today', async () => {
+        it('sends the due text exactly as typed and shows the day the server answered', async () => {
             setNow(2026, 12, 28, 23, 50);
-            const calls = installApi(routes());
-            await s.harness.execute('todo add one -p DEMO --due tomorrow');
+            const calls = installApi({
+                ...routes(),
+                'POST /tasks': (c: Call) => taskView('DEMO-9', { title: c.body.title, dueAt: '2027-01-05T00:00:00.000Z' }),
+            });
+            const r = await s.harness.execute('todo add one -p DEMO --due Tomorrow');
             await s.harness.execute('todo add two -p DEMO --due +3d');
             await s.harness.execute('todo add three -p DEMO --due fri');
             await s.harness.execute('todo add four -p DEMO --due 2026-12-30T23:15-08:00');
-            expect(calls.filter((c) => c.method === 'POST').map((c) => c.body.dueAt)).toEqual(['2026-12-29', '2026-12-31', '2027-01-01', '2026-12-30T23:15-08:00']);
+            expect(calls.filter((c) => c.method === 'POST').map((c) => c.body.dueAt)).toEqual(['Tomorrow', '+3d', 'fri', '2026-12-30T23:15-08:00']);
+            expect(r.output).toContain('(due 2027-01-05)');
         });
 
-        it('refuses a bad due date and a bad priority without sending anything', async () => {
+        it('shows the server\'s message for a due text it refuses', async () => {
+            const calls = installApi({
+                'POST /tasks': { status: 400, body: { error: 'invalid_field', message: 'dueAt must be a date (2026-12-30), a word (today, tomorrow, fri, +3d) or null', field: 'dueAt' } },
+            });
+            const r = await s.harness.execute('todo add x -p DEMO --due nonsense');
+            expect(r.exitCode).toBe(1);
+            expect(r.stderr.join('\n')).toContain('dueAt must be a date (2026-12-30), a word (today, tomorrow, fri, +3d) or null (dueAt)');
+            expect(calls.length).toBe(1);
+        });
+
+        it('refuses a bad priority without sending anything', async () => {
             const calls = installApi(routes());
-            const a = await s.harness.execute('todo add x -p DEMO --due someday');
             const b = await s.harness.execute('todo add x -p DEMO --priority huge');
-            expect(a.exitCode).toBe(1);
-            expect(a.stderr.join('\n')).toContain('--due');
             expect(b.exitCode).toBe(1);
             expect(b.stderr.join('\n')).toContain('priority must be one of');
             expect(calls.filter((c) => c.method === 'POST').length).toBe(0);
@@ -306,7 +350,7 @@ describe('server mode commands', () => {
             expect(put.body).toEqual({
                 title: 'Better title',
                 priority: 'urgent',
-                dueAt: jasmine.any(String),
+                dueAt: '+2d',
                 addAssignees: ['ann'],
                 removeAssignees: ['bob'],
                 addLabels: ['l-ui'],
@@ -318,8 +362,14 @@ describe('server mode commands', () => {
 
         it('clears the due date with --due none', async () => {
             const calls = installApi({ 'GET /tasks/DEMO-1': taskView('DEMO-1'), 'PUT /tasks/DEMO-1': taskView('DEMO-1') });
-            await s.harness.execute('todo edit DEMO-1 --due none');
-            expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ dueAt: null, expectedVersion: 3 });
+            for (const word of ['none', 'clear', '-']) {
+                calls.length = 0;
+                await s.harness.execute(`todo edit DEMO-1 --due ${word}`);
+                expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ dueAt: null, expectedVersion: 3 });
+            }
+            calls.length = 0;
+            await s.harness.execute('todo edit DEMO-1 --due fri');
+            expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ dueAt: 'fri', expectedVersion: 3 });
         });
 
         it('says there is nothing to change', async () => {
@@ -505,7 +555,7 @@ describe('server mode commands', () => {
                 'GET /tasks/DEMO-1/comments': page([{ id: 'c1', author: { id: '1', name: 'ann' }, body: 'First\nline', createdAt: '2026-12-22T09:30:00.000Z' }], 1),
             });
             const r = await s.harness.execute('todo show demo-1');
-            expect(calls.map(sig)).toEqual(['GET /tasks/DEMO-1', 'GET /tasks/DEMO-1/comments']);
+            expect(calls.map(sig)).toEqual(['GET /tasks/DEMO-1', 'GET /tasks/DEMO-1/comments', 'GET /my-work/count']);
             expect(r.output).toContain('DEMO-1  Task DEMO-1');
             expect(r.output).toContain('Status: To do');
             expect(r.output).toContain('Due: 2026-12-31 (in 3 days)');

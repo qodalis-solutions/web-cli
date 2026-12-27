@@ -1,5 +1,6 @@
 import {
     addDays,
+    parseServerToday,
     clock,
     dayOf,
     formatDay,
@@ -107,6 +108,20 @@ describe('server mode days', () => {
             expect(relativeDue(at('2026-12-28'), false).text).toBe('today');
             setNow(2026, 12, 29, 0, 1);
             expect(relativeDue(at('2026-12-28'), false).text).toBe('yesterday (overdue)');
+        });
+
+        it('counts from the server\'s today when it is given, not from the terminal\'s day', () => {
+            // the terminal is on the 28th, the server's day is already the 29th
+            const today = parseServerToday('2026-12-29');
+            expect(relativeDue(at('2026-12-29'), false, today!).text).toBe('today');
+            expect(relativeDue(at('2026-12-28'), false, today!).text).toBe('yesterday (overdue)');
+            expect(relativeDue(at('2026-12-28'), false).text).toBe('today');
+        });
+
+        it('reads the server day only when it is a real YYYY-MM-DD', () => {
+            expect(parseServerToday('2026-12-29')).toEqual({ y: 2026, m: 12, d: 29 });
+            expect(parseServerToday(undefined)).toBeUndefined();
+            expect(parseServerToday('soon')).toBeUndefined();
         });
 
         it('shows nothing for no date', () => {

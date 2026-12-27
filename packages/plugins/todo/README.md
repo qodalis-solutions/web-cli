@@ -122,7 +122,7 @@ Needs a server that is connected to the terminal, has the tasks plugin and gives
 
 An unknown option is an error (exit code 1). Tasks are addressed by ref (`DEMO-12`, any case).
 
-**Due dates are calendar days.** `today`, `tomorrow`, a day name, `next week`, `next month`, `+3d`, `+2w` and `-2d` are counted from today in this terminal's time zone and sent as `YYYY-MM-DD`; an ISO date or date-time is sent as typed (the server keeps its date part). Dates are shown relative (`today`, `tomorrow`, `in 3 days`, `yesterday (overdue)`); a task due today is not overdue and a done task never is.
+**Due dates are calendar days.** In server mode `--due` is sent exactly as typed and the server resolves it in its tasks time zone: `today`, `tomorrow`, `yesterday`, a day name (`fri`, the next one after today), `+3d`, `-2d`, `+2w`, `YYYY-MM-DD` or an ISO date-time; `none`, `clear` or `-` (in `edit`) remove the date. What the server does not understand is shown as its own error. The output shows the day the server answered, and dates are labelled relative to the server's today (`today`, `tomorrow`, `in 3 days`, `yesterday (overdue)`); a task due today is not overdue and a done task never is. Against an older server that does not report its day, the terminal's own day is used. In local mode the plugin keeps resolving the words itself (`next week`, `next month` too).
 
 When the server cannot be reached (offline, signed out, no access, no tasks plugin, server error) the command fails with exit code 1 and a message that names `todo use local`. It never falls back to the local list.
 

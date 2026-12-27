@@ -1,5 +1,6 @@
 import { CliForegroundColor, ICliExecutionContext, stripControlChars } from '@qodalis/cli-core';
-import { parseDueInput, relativeDue } from './days';
+import { Day, parseDueInput, relativeDue } from './days';
+import { serverToday } from './today';
 import { UsageError } from './errors';
 import { LineSpec, ParsedLine, signed, splitList } from './line';
 import { BoardView, Page, ProjectView, Query, StatusView, TaskView } from './models';
@@ -64,8 +65,8 @@ function json(run: Run, value: unknown): void {
     run.context.process.output(value);
 }
 
-function dueText(context: ICliExecutionContext, task: Pick<TaskView, 'dueAt' | 'status'>): string {
-    const { text, overdue } = relativeDue(task.dueAt, task.status?.category === 'done');
+function dueText(context: ICliExecutionContext, task: Pick<TaskView, 'dueAt' | 'status'>, today?: Day): string {
+    const { text, overdue } = relativeDue(task.dueAt, task.status?.category === 'done', today);
     if (!text) return '';
     return color(context, text, overdue ? CliForegroundColor.Red : text === 'today' ? CliForegroundColor.Yellow : undefined);
 }
@@ -73,7 +74,7 @@ function dueText(context: ICliExecutionContext, task: Pick<TaskView, 'dueAt' | '
 const statusText = (context: ICliExecutionContext, s: StatusView): string => color(context, clean(s.name), CATEGORY_COLOR[s.category]);
 const priorityText = (context: ICliExecutionContext, p: string): string => color(context, p, PRIORITY_COLOR[p]);
 
-function taskTable(run: Run, tasks: TaskView[]): void {
+function taskTable(run: Run, tasks: TaskView[], today?: Day): void {
     const { context } = run;
     context.writer.writeTable(
         ['Ref', 'Title', 'Status', 'Priority', 'Assignees', 'Labels', 'Due'],
@@ -84,7 +85,7 @@ function taskTable(run: Run, tasks: TaskView[]): void {
             priorityText(context, t.priority),
             people(t.assignees),
             t.labels.map((l) => clean(l.name)).join(', '),
-            dueText(context, t),
+            dueText(context, t, today),
         ]),
     );
 }
@@ -131,6 +132,16 @@ function dueOf(text: string, option: string): string | null {
     const parsed = parseDueInput(text, { allowClear: true });
     if (!parsed.ok) throw new UsageError(`--${option}: ${parsed.message}`);
     return parsed.value;
+}
+
+/**
+ * `--due` is sent as typed: the server resolves the words (today, tomorrow, fri, +3d) in its tasks time zone and answers the day, and it
+ * refuses what it does not know with a 400 that is shown as it is. Only the clear words become `null`.
+ */
+function dueTextOf(text: string): string | null {
+    const word = String(text ?? '').trim();
+    if (!word) throw new UsageError('--due: a date is empty');
+    return ['none', 'clear', '-'].includes(word.toLowerCase()) ? null : word;
 }
 
 const refArg = (line: ParsedLine, usage: string): string => {
@@ -191,7 +202,9 @@ export async function ls(run: Run): Promise<void> {
         context.writer.writeInfo('No tasks.');
         return;
     }
-    taskTable(run, result.items);
+    // Days are labelled from the server's today, read only when a task has one
+    const today = result.items.some((t) => t.dueAt) ? await serverToday(client) : undefined;
+    taskTable(run, result.items, today);
     const size = Number(line.values['size']) > 0 ? Math.min(Number(line.values['size']), 100) : 20;
     const page = Number(line.values['page']) > 0 ? Number(line.values['page']) : 1;
     let footer = `${result.items.length} of ${result.total} tasks`;
@@ -214,7 +227,7 @@ export async function add(run: Run): Promise<void> {
     const labels = splitList(line.lists['label']);
     if (labels.length) body['labels'] = await labelIds(client, project, labels);
     if (v['status']) body['statusId'] = (await statusOf(client, project, v['status'])).id;
-    if (v['due']) body['dueAt'] = dueOf(v['due'], 'due');
+    if (v['due'] !== undefined) body['dueAt'] = dueTextOf(v['due']);
     if (v['start']) body['startAt'] = dueOf(v['start'], 'start');
     if (v['parent']) body['parentId'] = normalizeRef(v['parent']);
     const task = await client.createTask(body);
@@ -231,7 +244,7 @@ export async function edit(run: Run): Promise<void> {
     const assignees = signed(line.lists['assignee'], true);
     const v = line.values;
     const priority = v['priority'] ? priorityOf(v['priority']) : undefined;
-    const due = v['due'] !== undefined ? dueOf(v['due'], 'due') : undefined;
+    const due = v['due'] !== undefined ? dueTextOf(v['due']) : undefined;
     const task = await updateLatest(client, ref, async (current) => {
         const body: Record<string, unknown> = {};
         if (title) body['title'] = title;
@@ -336,7 +349,7 @@ export async function show(run: Run): Promise<void> {
     if (line.bools.has('json')) return json(run, { ...task, comments });
     const { writer } = context;
     writer.writeln(writer.wrapInColor(`${task.ref}  ${clean(task.title)}`, CliForegroundColor.Cyan));
-    const due = relativeDue(task.dueAt, task.status.category === 'done');
+    const due = relativeDue(task.dueAt, task.status.category === 'done', task.dueAt ? await serverToday(client) : undefined);
     writer.writeKeyValue({
         Project: task.projectKey,
         Status: statusText(context, task.status),
