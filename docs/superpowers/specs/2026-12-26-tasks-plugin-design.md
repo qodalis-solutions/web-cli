@@ -375,3 +375,36 @@ is absent.
   picker from the project's statuses); the project's members editor offers flows. Texts in 11 languages.
 - **Order of work:** Node, then this section as shared vectors where it is pure (trigger filter, self-trigger
   and depth rule, wait resolution), then Python and .NET, then the Console.
+
+### 19.1 Decided after the review of the Node integration (2026-12-28)
+
+- **Run data is guarded.** The flows plugin gains a generic run-data guard: a plugin registers
+  `canSeeRunData(caller, flow)`; when any guard says no, the run's input, step inputs and outputs, errors' data
+  and logs are left out of every answer (routes, tools, commands, events, exports) and the answer says
+  `dataHidden: true`; status, times and step names stay. The tasks plugin's guard: the caller must be able to
+  see every private project the flow is a member of (or hold `tasks:admin`). `flows:admin` does not bypass it.
+- **Publishing a flow that is a member of projects.** A version of such a flow can be published (or the flow
+  enabled, or its granted permissions changed) only by someone whose role in each of those projects is at least
+  the flow's role there, or who holds `tasks:admin`; otherwise 403 `forbidden` naming the projects the person
+  can see ("and N they cannot see"). The same generic hook in flows (`canPublish(caller, flow)`), registered by
+  tasks. Adding a flow as a member still needs project admin and read access to the flow.
+- **A failing trigger never harms the others.** A plugin trigger's `accept` that throws (no `tasks:use`, not a
+  member, anything else) starts nothing for that flow, is logged and shown on the flow as its last trigger
+  error; the event batch goes on. Validation of a flow with `trigger.task` or a `tasks.*` step warns when
+  `tasks:use` is not among its grants and when it is not a member of the project it names.
+- **Everything a run does to tasks acts as the flow.** Commands (`todo …`) and MCP tools executed by a step of
+  a run use the flow caller (membership, "Flow: <name>", depth + 1), like the `tasks.*` steps. Calls a flow
+  makes over HTTP with a token of its own are that token's account and are not tracked; the README says so.
+- **Limits.** A flow creates at most 100 tasks per run and 1,000 per hour (options `flowTasksPerRun`,
+  `flowTasksPerHour`; 0 = no limit); beyond that the step fails with `limit_reached`.
+- **No duplicates on a retry.** `sourceRef` is `<runId>:<nodeId>:<visit>`; `tasks.create` looks it up in the
+  create transaction and answers the existing task (index on `(source, sourceRef)`); the other steps are
+  idempotent by content (a comment carries the same key). The steps honour the abort signal. The drawer links
+  to the run named by the first part.
+- **Access lost while waiting.** A `tasks.wait` whose flow can no longer see the task (membership removed,
+  grant revoked, project made private) fails with `forbidden`; `deleted` is only for a deleted task. Removing
+  a flow's membership or deleting the flow clears its parked waits.
+- **Cheap prefilter.** A plugin trigger declares a synchronous `matches(event, config)` used before a flow is
+  counted or admitted (overlap, rate), so events of other projects never use up a flow's slots.
+- **Subscribers.** Flows with a plugin trigger are listed in `GET /events/subscribers` like other event
+  triggers.
