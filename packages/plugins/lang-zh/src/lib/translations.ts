@@ -1033,6 +1033,18 @@ export const zhTranslations: Record<string, string> = {
     'cli.todo.help.remove': '删除任务',
     'cli.todo.help.remove_all': '删除所有任务',
     'cli.todo.help.due_formats': '截止日期格式：',
+    'cli.todo.use.description': '选择任务存放的位置：todo use [server [名称] | local]',
+    'cli.todo.push.description': '把本地列表复制到服务器上的项目：todo push [--project KEY]',
+    'cli.todo.show.description': '显示任务的字段、描述和评论（服务器模式）：todo show <ref>',
+    'cli.todo.move.description': '把任务移到其项目的某个状态（服务器模式）：todo move <ref> <status>',
+    'cli.todo.assign.description': '给任务指派人员（服务器模式）：todo assign <ref> @user',
+    'cli.todo.comment.description': '添加评论（服务器模式）：todo comment <ref> "text"',
+    'cli.todo.board.description': '显示项目的各列及其任务（服务器模式）：todo board [KEY]',
+    'cli.todo.projects.description': '你的项目：键、名称、角色、未完成和全部任务（服务器模式）',
+    'cli.todo.help.server_heading': '服务器模式（已连接服务器的任务插件）：',
+    'cli.todo.help.use': '显示当前模式；"use server [名称]" 或 "use local" 切换',
+    'cli.todo.help.push': '把本地列表复制到服务器上的项目',
+    'cli.todo.help.server_only': '仅在服务器模式下可用',
 
     // ── True ─────────────────────────────────────────────────────────
     'cli.true.description': '什么也不做，并成功（退出状态 0）',

@@ -1196,6 +1196,18 @@ export const ptTranslations: Record<string, string> = {
     'cli.todo.help.remove': 'Remover uma tarefa',
     'cli.todo.help.remove_all': 'Remover todas as tarefas',
     'cli.todo.help.due_formats': 'Formatos de data de vencimento:',
+    'cli.todo.use.description': 'Escolher onde ficam as suas tarefas: todo use [server [nome] | local]',
+    'cli.todo.push.description': 'Copiar a lista local para um projeto de um servidor: todo push [--project KEY]',
+    'cli.todo.show.description': 'Uma tarefa com campos, descrição e comentários (modo servidor): todo show <ref>',
+    'cli.todo.move.description': 'Mover uma tarefa para um estado do seu projeto (modo servidor): todo move <ref> <estado>',
+    'cli.todo.assign.description': 'Atribuir pessoas a uma tarefa (modo servidor): todo assign <ref> @usuário',
+    'cli.todo.comment.description': 'Adicionar um comentário (modo servidor): todo comment <ref> "texto"',
+    'cli.todo.board.description': 'As colunas de um projeto com as suas tarefas (modo servidor): todo board [KEY]',
+    'cli.todo.projects.description': 'Seus projetos: chave, nome, papel, tarefas abertas e totais (modo servidor)',
+    'cli.todo.help.server_heading': 'Modo servidor (o plugin de tarefas de um servidor conectado):',
+    'cli.todo.help.use': 'Mostrar o modo; "use server [nome]" ou "use local" o altera',
+    'cli.todo.help.push': 'Copiar a lista local para um projeto do servidor',
+    'cli.todo.help.server_only': 'Somente no modo servidor',
 
     // ── True ─────────────────────────────────────────────────────────
     'cli.true.description': 'Não faz nada, com sucesso (status de saída 0)',

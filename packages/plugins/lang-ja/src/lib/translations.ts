@@ -1053,6 +1053,18 @@ export const jaTranslations: Record<string, string> = {
     'cli.todo.help.remove': 'タスクを削除',
     'cli.todo.help.remove_all': 'すべてのタスクを削除',
     'cli.todo.help.due_formats': '期限の形式:',
+    'cli.todo.use.description': 'タスクの保存場所を選ぶ: todo use [server [名前] | local]',
+    'cli.todo.push.description': 'ローカルのリストをサーバーのプロジェクトにコピー: todo push [--project KEY]',
+    'cli.todo.show.description': 'タスクのフィールド、説明、コメントを表示 (サーバーモード): todo show <ref>',
+    'cli.todo.move.description': 'タスクをプロジェクトの別のステータスに移動 (サーバーモード): todo move <ref> <status>',
+    'cli.todo.assign.description': 'タスクに担当者を追加 (サーバーモード): todo assign <ref> @user',
+    'cli.todo.comment.description': 'コメントを追加 (サーバーモード): todo comment <ref> "text"',
+    'cli.todo.board.description': 'プロジェクトの列とタスクを表示 (サーバーモード): todo board [KEY]',
+    'cli.todo.projects.description': 'プロジェクト一覧: キー、名前、役割、未完了と全タスク (サーバーモード)',
+    'cli.todo.help.server_heading': 'サーバーモード (接続中のサーバーのタスクプラグイン):',
+    'cli.todo.help.use': 'モードを表示。"use server [名前]" または "use local" で切り替え',
+    'cli.todo.help.push': 'ローカルのリストをサーバーのプロジェクトにコピー',
+    'cli.todo.help.server_only': 'サーバーモードのみ',
 
     // ── True ─────────────────────────────────────────────────────────
     'cli.true.description': '何もせず成功する（終了ステータス 0）',

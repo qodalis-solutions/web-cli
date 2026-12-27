@@ -1098,6 +1098,18 @@ export const itTranslations: Record<string, string> = {
     'cli.todo.help.remove': 'Rimuovere un\'attività',
     'cli.todo.help.remove_all': 'Rimuovere tutte le attività',
     'cli.todo.help.due_formats': 'Formati della data di scadenza:',
+    'cli.todo.use.description': 'Scegliere dove stanno le tue attività: todo use [server [nome] | local]',
+    'cli.todo.push.description': 'Copiare l\'elenco locale in un progetto di un server: todo push [--project KEY]',
+    'cli.todo.show.description': 'Un\'attività con campi, descrizione e commenti (modalità server): todo show <ref>',
+    'cli.todo.move.description': 'Spostare un\'attività in uno stato del suo progetto (modalità server): todo move <ref> <stato>',
+    'cli.todo.assign.description': 'Assegnare persone a un\'attività (modalità server): todo assign <ref> @utente',
+    'cli.todo.comment.description': 'Aggiungere un commento (modalità server): todo comment <ref> "testo"',
+    'cli.todo.board.description': 'Le colonne di un progetto con le loro attività (modalità server): todo board [KEY]',
+    'cli.todo.projects.description': 'I tuoi progetti: chiave, nome, ruolo, attività aperte e totali (modalità server)',
+    'cli.todo.help.server_heading': 'Modalità server (il plugin delle attività di un server connesso):',
+    'cli.todo.help.use': 'Mostrare la modalità; "use server [nome]" o "use local" la cambia',
+    'cli.todo.help.push': 'Copiare l\'elenco locale in un progetto del server',
+    'cli.todo.help.server_only': 'Solo in modalità server',
 
     // ── True ─────────────────────────────────────────────────────────
     'cli.true.description': 'Non fa nulla, con successo (stato di uscita 0)',

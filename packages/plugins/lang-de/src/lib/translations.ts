@@ -1210,6 +1210,18 @@ export const deTranslations: Record<string, string> = {
     'cli.todo.help.remove': 'Eine Aufgabe entfernen',
     'cli.todo.help.remove_all': 'Alle Aufgaben entfernen',
     'cli.todo.help.due_formats': 'Formate für Fälligkeitsdaten:',
+    'cli.todo.use.description': 'Festlegen, wo deine Aufgaben liegen: todo use [server [name] | local]',
+    'cli.todo.push.description': 'Die lokale Liste in ein Projekt auf einem Server kopieren: todo push [--project KEY]',
+    'cli.todo.show.description': 'Eine Aufgabe mit Feldern, Beschreibung und Kommentaren (Servermodus): todo show <ref>',
+    'cli.todo.move.description': 'Eine Aufgabe in einen Status ihres Projekts verschieben (Servermodus): todo move <ref> <status>',
+    'cli.todo.assign.description': 'Personen einer Aufgabe zuweisen (Servermodus): todo assign <ref> @user',
+    'cli.todo.comment.description': 'Einen Kommentar hinzufügen (Servermodus): todo comment <ref> "text"',
+    'cli.todo.board.description': 'Die Spalten eines Projekts mit ihren Aufgaben (Servermodus): todo board [KEY]',
+    'cli.todo.projects.description': 'Deine Projekte: Schlüssel, Name, Rolle, offene und alle Aufgaben (Servermodus)',
+    'cli.todo.help.server_heading': 'Servermodus (das Aufgaben-Plugin eines verbundenen Servers):',
+    'cli.todo.help.use': 'Den Modus anzeigen; "use server [name]" oder "use local" wechselt ihn',
+    'cli.todo.help.push': 'Die lokale Liste in ein Projekt auf dem Server kopieren',
+    'cli.todo.help.server_only': 'Nur im Servermodus',
 
     // ── True ─────────────────────────────────────────────────────────
     'cli.true.description': 'Nichts tun, erfolgreich (Exit-Status 0)',

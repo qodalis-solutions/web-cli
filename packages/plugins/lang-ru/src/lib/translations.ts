@@ -1090,6 +1090,18 @@ export const ruTranslations: Record<string, string> = {
     'cli.todo.help.remove': 'Удалить задачу',
     'cli.todo.help.remove_all': 'Удалить все задачи',
     'cli.todo.help.due_formats': 'Форматы срока:',
+    'cli.todo.use.description': 'Выбрать, где хранятся ваши задачи: todo use [server [имя] | local]',
+    'cli.todo.push.description': 'Скопировать локальный список в проект на сервере: todo push [--project KEY]',
+    'cli.todo.show.description': 'Задача с полями, описанием и комментариями (режим сервера): todo show <ref>',
+    'cli.todo.move.description': 'Переместить задачу в статус её проекта (режим сервера): todo move <ref> <статус>',
+    'cli.todo.assign.description': 'Назначить людей на задачу (режим сервера): todo assign <ref> @пользователь',
+    'cli.todo.comment.description': 'Добавить комментарий (режим сервера): todo comment <ref> "текст"',
+    'cli.todo.board.description': 'Колонки проекта с их задачами (режим сервера): todo board [KEY]',
+    'cli.todo.projects.description': 'Ваши проекты: ключ, название, роль, открытые и все задачи (режим сервера)',
+    'cli.todo.help.server_heading': 'Режим сервера (плагин задач подключённого сервера):',
+    'cli.todo.help.use': 'Показать режим; "use server [имя]" или "use local" переключает его',
+    'cli.todo.help.push': 'Скопировать локальный список в проект на сервере',
+    'cli.todo.help.server_only': 'Только в режиме сервера',
 
     // ── True ─────────────────────────────────────────────────────────
     'cli.true.description': 'Ничего не делать, успешно (код завершения 0)',

@@ -1055,6 +1055,18 @@ export const koTranslations: Record<string, string> = {
     'cli.todo.help.remove': '할 일 제거',
     'cli.todo.help.remove_all': '모든 할 일 제거',
     'cli.todo.help.due_formats': '마감일 형식:',
+    'cli.todo.use.description': '할 일이 있는 곳 선택: todo use [server [이름] | local]',
+    'cli.todo.push.description': '로컬 목록을 서버의 프로젝트로 복사: todo push [--project KEY]',
+    'cli.todo.show.description': '필드, 설명, 댓글이 있는 작업 보기 (서버 모드): todo show <ref>',
+    'cli.todo.move.description': '작업을 프로젝트의 다른 상태로 이동 (서버 모드): todo move <ref> <status>',
+    'cli.todo.assign.description': '작업에 담당자 추가 (서버 모드): todo assign <ref> @user',
+    'cli.todo.comment.description': '댓글 추가 (서버 모드): todo comment <ref> "text"',
+    'cli.todo.board.description': '프로젝트의 열과 작업 보기 (서버 모드): todo board [KEY]',
+    'cli.todo.projects.description': '내 프로젝트: 키, 이름, 역할, 열린 작업과 전체 작업 (서버 모드)',
+    'cli.todo.help.server_heading': '서버 모드 (연결된 서버의 작업 플러그인):',
+    'cli.todo.help.use': '모드 표시. "use server [이름]" 또는 "use local"로 전환',
+    'cli.todo.help.push': '로컬 목록을 서버의 프로젝트로 복사',
+    'cli.todo.help.server_only': '서버 모드에서만',
 
     // ── True ─────────────────────────────────────────────────────────
     'cli.true.description': '아무 작업 없이 성공 (종료 상태 0)',

@@ -1210,6 +1210,18 @@ export const frTranslations: Record<string, string> = {
     'cli.todo.help.remove': 'Supprimer une tâche',
     'cli.todo.help.remove_all': 'Supprimer toutes les tâches',
     'cli.todo.help.due_formats': 'Formats de date d\'échéance :',
+    'cli.todo.use.description': 'Choisir où vivent vos tâches : todo use [server [nom] | local]',
+    'cli.todo.push.description': 'Copier la liste locale dans un projet d\'un serveur : todo push [--project KEY]',
+    'cli.todo.show.description': 'Une tâche avec ses champs, sa description et ses commentaires (mode serveur) : todo show <ref>',
+    'cli.todo.move.description': 'Déplacer une tâche vers un statut de son projet (mode serveur) : todo move <ref> <statut>',
+    'cli.todo.assign.description': 'Assigner des personnes à une tâche (mode serveur) : todo assign <ref> @utilisateur',
+    'cli.todo.comment.description': 'Ajouter un commentaire (mode serveur) : todo comment <ref> "texte"',
+    'cli.todo.board.description': 'Les colonnes d\'un projet avec leurs tâches (mode serveur) : todo board [KEY]',
+    'cli.todo.projects.description': 'Vos projets : clé, nom, rôle, tâches ouvertes et totales (mode serveur)',
+    'cli.todo.help.server_heading': 'Mode serveur (le plugin de tâches d\'un serveur connecté) :',
+    'cli.todo.help.use': 'Afficher le mode ; "use server [nom]" ou "use local" le change',
+    'cli.todo.help.push': 'Copier la liste locale dans un projet du serveur',
+    'cli.todo.help.server_only': 'Uniquement en mode serveur',
 
     // ── True ─────────────────────────────────────────────────────────
     'cli.true.description': 'Ne rien faire, avec succès (code de sortie 0)',

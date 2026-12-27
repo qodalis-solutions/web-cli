@@ -1099,6 +1099,18 @@ export const roTranslations: Record<string, string> = {
     'cli.todo.help.remove': 'Elimină o sarcină',
     'cli.todo.help.remove_all': 'Elimină toate sarcinile',
     'cli.todo.help.due_formats': 'Formate pentru termenul limită:',
+    'cli.todo.use.description': 'Alege unde sunt sarcinile tale: todo use [server [nume] | local]',
+    'cli.todo.push.description': 'Copiază lista locală într-un proiect de pe un server: todo push [--project KEY]',
+    'cli.todo.show.description': 'O sarcină cu câmpurile, descrierea și comentariile (modul server): todo show <ref>',
+    'cli.todo.move.description': 'Mută o sarcină într-un status al proiectului ei (modul server): todo move <ref> <status>',
+    'cli.todo.assign.description': 'Atribuie persoane unei sarcini (modul server): todo assign <ref> @utilizator',
+    'cli.todo.comment.description': 'Adaugă un comentariu (modul server): todo comment <ref> "text"',
+    'cli.todo.board.description': 'Coloanele unui proiect cu sarcinile lor (modul server): todo board [KEY]',
+    'cli.todo.projects.description': 'Proiectele tale: cheie, nume, rol, sarcini deschise și totale (modul server)',
+    'cli.todo.help.server_heading': 'Modul server (pluginul de sarcini al unui server conectat):',
+    'cli.todo.help.use': 'Afișează modul; "use server [nume]" sau "use local" îl schimbă',
+    'cli.todo.help.push': 'Copiază lista locală într-un proiect de pe server',
+    'cli.todo.help.server_only': 'Doar în modul server',
 
     // ── True ─────────────────────────────────────────────────────────
     'cli.true.description': 'Nu face nimic, cu succes (cod de ieșire 0)',
