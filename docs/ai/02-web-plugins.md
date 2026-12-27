@@ -136,13 +136,14 @@ type CliProcessCommand = {
     rawCommand: string;           // the line as typed
     value?: string;               // text after the command/sub-command words (flags removed, quotes kept); only with acceptsRawInput/valueRequired
     positionals?: string[];       // shell-split arguments: quotes removed, escapes applied, flags excluded
-    args: Record<string, any>;    // flags, keyed by parameter name AND each alias
+    args: Record<string, any>;    // flags, keyed by parameter name AND each alias (typed by the parameter descriptors)
+    rawArgs?: Record<string, string | string[]>; // the text of every flag value as typed, by name and alias (a list for a repeated flag)
     data?: any;                   // piped input from the previous command (`a | b`)
 };
 ```
 
 - Flag forms: `--name=value` (always works), `--name value` / `-n 5` (space form: only when the parameter is declared, its `type` is not `'boolean'`, **and** the processor accepts positional input via `acceptsRawInput` or `valueRequired`; otherwise the value word is taken as a sub-command and the command is not found), `-n5`, `-abc` (= `-a -b -c` when each letter is a declared boolean). A flag without value is `true`.
-- Values that look numeric become numbers, `'true'`/`'false'` become booleans. For declared parameters: `type: 'boolean'` maps `true/'true'/'1'/'yes'/'y'/1` to `true`, anything else to `false`; `type: 'array'` collects repeated flags (`--tag a --tag b` -> `['a', 'b']`). Other types keep the parsed value; convert yourself (`Number(command.args['count'])`).
+- Values that look numeric become numbers, `'true'`/`'false'` become booleans, **except** for a parameter declared with `type: 'string'`, which is never converted (declare ids, cursors and anything with leading zeros as `string`; an undeclared integer beyond `Number.MAX_SAFE_INTEGER` also stays text, and `command.rawArgs` always has the text as typed). For declared parameters: `type: 'boolean'` maps `true/'true'/'1'/'yes'/'y'/1` to `true`, anything else to `false`; `type: 'array'` collects repeated flags (`--tag a --tag b` -> `['a', 'b']`). Other types keep the parsed value; convert yourself (`Number(command.args['count'])`).
 - Undeclared flags still land in `args` under their typed name.
 - Read a flag that has aliases with `getParameterValue(descriptor, command.args)` (exported from `@qodalis/cli-core`), or just `command.args['name']` (aliases are mirrored for declared parameters).
 - `defaultValue` is shown by `help` only; it is not injected into `args`. Apply it yourself: `const units = command.args['units'] ?? 'metric';`.
@@ -635,6 +636,7 @@ export class EchoTimestampProcessor implements ICliCommandProcessor {
 ```
 
 - Without `extendsProcessor`, registering a processor with an existing command replaces it (unless the existing one has `metadata.sealed`).
+- **A terminal UI over a server command** (what `@qodalis/cli-data-explorer` does for the server's `data` command): a server command is registered as `<server>:<command>` and, when no local command owns the bare name, also as `<command>`. A plugin that wants the bare name registers a normal local processor with `metadata.extendsServerCommand = true` (the CLI then does not report the server command as hidden) and runs the server command through the engine, `context.run('<server>:<command> <path> ... --json', { interactive: false })`, finding the server's command list through the `cli-server-manager` service (`connections.get(name).commands`). Without the plugin the bare name stays the server's own command; with an older server that lacks the command the plugin falls back to its own REST client. Not `extendsProcessor`: that merges sub-commands into a local command and would leave the server's alias in place when it was registered first.
 
 ### Registering a module in a host app
 
@@ -783,6 +785,89 @@ describe('notes', () => {
 - Harness API: `registerProcessor(p)`, `registerProcessors([...])`, `registerService(token, value)`, `initializeProcessors()`, `setReaderResponses(...values)`, `setUserSession(session)`, `setUserSessionProvider(fn)`, `execute(line)`, plus `registry`, `executor`, `services`, `translator`.
 - Pipes work: `harness.execute('echo hello | grep hello')`. State is in memory per harness.
 - In the monorepo, tests are Jasmine on Karma (`pnpm nx test <name>`, ChromeHeadless). Test files live in `src/tests/*.spec.ts`.
+
+### Calling commands from code
+
+A plugin (or an AI agent's tool) calls another command with `run()` and gets a result back, instead of typing a line and scraping the terminal. `context.run(...)` (also `context.executor.run(...)`, and `CliTestHarness.run(...)` in tests) never rejects and never touches the caller's `context.process`.
+
+```ts
+const result = await context.run({
+    command: 'data query',
+    args: ['SELECT id FROM users WHERE name = $1'],        // positional arguments, verbatim
+    options: { json: true, source: 'main', param: ['1=Ada'], 'request-id': '0042' }, // option values, verbatim
+}, { signal, timeoutMs: 30_000 });
+
+if (result.exitCode === 0) use(result.data);              // what the command passed to process.output(...)
+else console.log(result.error);                           // { message, code }, e.g. { code: 'read_only' }
+```
+
+- **Result**: `{ exitCode, data?, output?, error?: { message, code?, name? } }`. `data` is only what the command returned with `context.process.output(...)` (a command that just printed text has no `data`: its text is `output`, so a program never mistakes screen text for a value); `output` is what it printed (colours removed; stdout then diagnostics). `error.code` is `aborted`, `timeout`, `not_found`, `prompt`, `interactive`, the `errorCode` of the command's failure object, or `failed`; a command that throws reports its own `message` and `name` (exit code 1) in both forms.
+- **Forms**: a string is parsed like a typed line (pipes, `&&`, quotes). The object form `{ command, args?, options? }` is not parsed and never guesses: `command` is the full command path, a string (`'data-explorer saved run'`) or an array of words (`['data-explorer', 'saved', 'run']`), and **every word must name a command or sub-command** (or an alias), else the run is `127` and the message names the unknown word. `args` are positionals passed one by one (`command.positionals`; `command.value` holds them quoted with `quoteShellWord`, so the word boundaries survive when a processor re-reads that text). Every `options` value reaches `command.args` as given (no quoting, no number conversion: `'0042'`, a 20-digit number, text with quotes or starting with `--` arrive unchanged); an option declared `repeatable` (or `type: 'array'`) always arrives as an array, as when typed. Guards, required-parameter checks and validation still apply.
+- **Both forms resolve from the root commands**, ignoring the person's current context processor (the sub-commands of a REPL they are in); pass `inContext: true` to resolve among the context's commands instead.
+- **Own scope**: each call has its own process (data, exit code), abort signal and writer, so concurrent `run()` calls never overwrite each other, and a run never changes the person's `$?` or last command result.
+- **Options** (`CliRunOptions`): `signal` (an `AbortSignal`), `timeoutMs`, `capture` (default `true`: the output goes to `result.output` and nothing is printed; `false` prints it), `interactive` (default `false`), `inContext`, `input` (piped input, the command's `command.data`).
+- **A run without a person never reaches one.** With `interactive: false`, `readLine`, `readConfirm`, `readSelect` and the other prompts reject at once with `error.code: 'prompt'`, and entering full-screen mode, entering a context processor, submitting a line to the terminal or subscribing to its keys is refused with `error.code: 'interactive'` (exit code 1). Whatever the command writes through `context.terminal` is captured like its writer. Pass the answers as options instead.
+- **Time limit**: a non-interactive run stops after **60,000 ms** when `timeoutMs` is not given (`124`, `'timeout'`); `timeoutMs: 0` means no timeout; an interactive run has no default (a person is answering). If an interactive run is aborted while a prompt is open, the run ends at once but the prompt stays on the terminal until the person answers or presses Esc.
+- **Cancellation**: aborting `signal`, aborting the command that started the run (Ctrl+C on that command reaches the runs it started) or `timeoutMs` ends the run. A run started from the host (not inside a command) is not touched by Esc or Ctrl+C at the idle prompt or by a typed command's exit; only an `interactive: true` run, which takes the terminal, is interrupted by Ctrl+C like a typed command: exit code `130` and `error.code: 'aborted'`, or `124` and `'timeout'`. A signal that is already aborted never starts the command; an abort that arrives while guards or hooks run is seen too: the command is not invoked (`context.signal` of a command that was invoked is the run's own signal and fires on abort). After an abort or a timeout the run's process entries are marked killed, not left "running". A command that ignores its signal cannot hold the caller past `timeoutMs`.
+- **`runCommand(context, command, options)`** (core) is `context.run` with a fallback for hosts that predate it (it runs the command line through the executor and captures its text): use it instead of `context.run?.(...) ?? ...`.
+- **Reading the options a command received**: `command.args` is typed by the parameter descriptors: `type: 'string'` is never converted (declare it for ids, cursors and anything with leading zeros), `number` and `boolean` convert (a `number` goes through JavaScript's `Number`: use `rawArgs` for an integer beyond 2^53), an option with another or no declared type, and an undeclared one, converts as it always did. `repeatable` options (and `type: 'array'`) collect every value into an array in `args`; an option that is not repeatable keeps the last value. `command.rawArgs` has the text of every value as typed, by name and alias (a list for a repeated option, no entry for a flag without a value).
+
+**Discovering what can be called.** `registry.describe({ command?, includeHidden?, locale? })` returns a JSON-serialisable tree, in a stable order (commands, sub-commands, options and aliases sorted by name, whatever order the plugins loaded in; a `default` that is not plain data is left out): per command `name`, `path`, `aliases`, `description`, `longDescription`, `module`, `version`, `parameters` (`name`, `aliases`, `type`, `required`, `default`, `description`, `allowedValues`, `examples`, `repeatable`), `acceptsValue`, `examples`, `structuredOutput` and nested `commands`. In the terminal, `help --json` prints the whole tree and `help <command> --json` one command, as one JSON line. Plugins fill `longDescription`, `examples` and `supportsJsonOutput` on their processors, `repeatable` on parameters.
+
+**Structured output convention** (what a command that a program can call does):
+
+1. The option is `--json` (`CLI_JSON_OPTION`; `isJsonOutput(command.args)` also accepts `--output json`; a command whose `--output` names a file calls `isJsonOutput(command.args, { output: false })`). Declare it and set `supportsJsonOutput = true`.
+2. Return the data with `context.process.output(data)`: the one way a pipe, a script or `run()` reads it.
+3. In JSON mode print exactly one JSON line and nothing else: `writeJsonResult(context, data)` does both (and keeps terminal control characters out of the line). With `{ exitCode }` it records the exit code but does not stop the command: `return` right after it. Failures the engine itself reports before the command runs (a guard, "Command not found", a missing value) are plain text, also with `--json`: read `exitCode` first.
+4. Exit `0` on success; on failure return `{ success: false, error, errorCode }` the same way and `context.process.exit(code, { silent: true })`.
+
+Session-only state (not saved to the browser) is `stateConfiguration: { scope: 'session', ... }`; a remembered choice a person expects to survive a reload stays in the default scope.
+
+### Files from a command
+
+A command reads and writes files through core's `ICliFileSystem` (promise-based, UTF-8 text and bytes), never through the files plugin's own service, so it works with whatever provides files (the files plugin; a test double) and fails with a clear message when nothing does.
+
+```ts
+import { getFileSystem, requireFileSystem, isCliFileSystemError } from '@qodalis/cli-core';
+
+async processCommand(command, context) {
+    const fs = requireFileSystem(context);          // throws the translatable "add the files plugin" message
+    // or: const fs = getFileSystem(context);       // undefined without a file system: answer with your own error
+    try {
+        const sql = await fs.readText(command.args['file'] as string);
+        await fs.writeText('out.csv', csv, { mode: 'create' });   // overwrite (default) | create | append
+        await fs.flush?.();                                        // save to the backing storage, when it has one
+    } catch (error) {
+        if (isCliFileSystemError(error, 'not_found')) { /* ... */ }
+    }
+}
+```
+
+- **Shape**: how other optional services are reached: `context.services.get(ICliFileSystem_TOKEN)` (the key `'cli-file-system'`; the files plugin's own service is `'cli-file-system-service'`), wrapped by the helpers `getFileSystem(context)` and `requireFileSystem(context)`. There is no member on the context, so a command run through `run()` sees the same file system as one typed at the prompt: it resolves from the shared services.
+- **Methods**: `cwd()`, `home()`, `resolve(path)`, `readText`, `readBytes`, `writeText`, `writeBytes` (`{ mode }`), `exists`, `stat` (`kind`, `size` in bytes, `modified` in ms), `list`, `mkdir({ recursive })`, `remove({ recursive })`, `rename`, optional `flush()`. Relative paths use `cwd()`; `~` and `~/x` are `home()`, the empty path is `cwd()`, `..` stops at the root and a trailing slash is ignored. An error's `path` is the path as the caller gave it. `isCliFileSystemError(error, code?)` recognises the error by a brand property, not `instanceof`, so it works when the file system comes from another bundle's copy of core (the `pkg add` bundles include their own).
+- **Errors**: every method rejects with `CliFileSystemError` and a `code`: `not_found`, `exists`, `not_a_directory`, `is_a_directory`, `permission`, `unsupported` (the files plugin stores text, so `writeBytes` of content that is not valid UTF-8 is `unsupported`). Writing needs the parent directory; `mkdir` without `recursive` fails with `exists`; removing a non-empty directory needs `recursive`.
+- **Providers**: the files plugin registers it over its own service whichever way it is installed (`filesModule` from npm in Angular, React, Vue and plain hosts, and the `pkg add` bundle); `IFileSystemService_TOKEN` keeps working for code that needs permissions, `chmod`, `getNode`. With the server-backed service the tree and file contents are loaded once at start and read from that cache; writes reach the server without being awaited, so `flush()` does not report a server-side failure. A host or plugin that has its own storage registers an `ICliFileSystem` under `ICliFileSystem_TOKEN`.
+- **Tests**: `new CliMemoryFileSystem({ '/home/q.sql': 'SELECT 1' }, '/home')` is an in-memory implementation; register it with `harness.registerService(ICliFileSystem_TOKEN, fs)`. A provider checks itself against the shared contract (in `@qodalis/cli`, the testing helpers, not in the runtime bundle of core): `import { runCliFileSystemContract } from '@qodalis/cli'; runCliFileSystemContract({ describe, it, expect }, 'my fs', () => ({ fs, root: '/' }))`. Binary content either round-trips or is refused with `unsupported`.
+
+### Translating a plugin's commands and options
+
+Everything a command shows is looked up in the language packs (`lang-*` packages, or `harness.translator.addTranslations(locale, map)`) under keys derived from the command path, and falls back to the literal English text, so a plugin without translations keeps working.
+
+| Text | Key (path joined with dots) |
+| --- | --- |
+| command or sub-command description | `cli.data.query.description` |
+| long description (`longDescription`) | `cli.data.query.long_description` |
+| example line `n`, from 0 (`examples`) | `cli.data.query.examples.0` |
+| option description | `cli.data.query.options.source.description` |
+| example value `n` of an option | `cli.data.query.options.size.examples.0` |
+| label of a value an option accepts | `cli.data.query.options.output.choices.table` |
+
+- **Order**: the derived key, then the descriptor's optional `descriptionKey` (also on commands), then the literal `description`.
+- **Option keys are inherited**: `cli.data.options.source.description` serves every sub-command of `data` with a `--source`; `cli.data.saved.options.size.description` serves the `saved` sub-commands; the most specific key wins. Put a key at a parent only when the option means the same thing in every sub-command below it (`--source`, `--json`); an option whose text depends on the command (`--name`, `--version`, `--format`) gets its key on the command that owns it, so a future sub-command with an option of that name cannot pick up the wrong text. Sub-command names `options`, `examples`, `description` and `long_description` are reserved: they would collide with the keys.
+- **Where it shows**: `help`, `help <command>` (description, long description, examples, options, choice labels as `value (label)`), the missing-required-parameter message, `registry.describe()` and `help --json`. Names, aliases, types and values are never translated. Option names in completion are plain identifiers (completion offers no descriptions).
+- **`describe({ locale })`**: by default the current language; `describe({ locale: 'en' })` is always English, which is what an AI plugin should ask for. A language other than the current one is read from the packs already registered, without switching the translator's language: the translation service has an optional `tIn(locale, key, default, params?)` and core exports `translatorForLocale(translator, locale)`, which returns a translator for that language (`undefined` when it is the current language or the service has no `tIn`: use the current translator, or `withLocale(translator, locale, fn)` as the fallback).
+- **Messages of your own** (errors, prompts, confirmations): `context.translator.t('cli.<plugin>.messages.<id>', 'English text with {placeholders}', { placeholder: value })`. Keep the ids and English texts in one table (data-explorer: `automation/messages.ts`) so a spec can check every language pack has every key with the same placeholders (`translations.spec.ts`). Keep `errorCode` and other identifiers untranslated.
+- **Packs**: the ten language packs (`de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `ro`, `ru`, `zh`) hold the strings of plugins that ship with the CLI; a third-party plugin ships its own with `ICliModule.translations`. Technical tokens (`--json`, `@name`, CSV, NDJSON, code) stay in English.
 
 ### Building and publishing a web plugin
 

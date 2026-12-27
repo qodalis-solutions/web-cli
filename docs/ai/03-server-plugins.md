@@ -171,7 +171,7 @@ app.listen(8047);
 ```
 
 - `ICliCommandProcessor` members: `command`, `description`, `author` (default `DefaultLibraryAuthor`), `version` (default `'1.0.0'`), `allowUnlistedCommands?`, `valueRequired?`, `acceptsValue?`, `processors?`, `parameters?`, `requiredPermissions?`, `aliases?`, `examples?`, `documentation?`, `module?`, `icon?` (see "Help for server commands"), `handleAsync(command, signal?) => Promise<string>`, `handleStructuredAsync?(command, signal?) => Promise<CliStructuredResponse>` (takes precedence when present).
-- `CliProcessCommand`: `command`, `chainCommands: string[]`, `rawCommand`, `value?` (as typed), `positionals?: string[]` (shell-split; sent by current browsers), `args: Record<string, any>`, `data?`. Helpers: `getPositionals(command)` (falls back to splitting `value`), `getPositionalText(command)`, `splitShellWords`, `joinShellWords`, `quoteShellWord`.
+- `CliProcessCommand`: `command`, `chainCommands: string[]`, `rawCommand`, `value?` (as typed), `positionals?: string[]` (shell-split; sent by current browsers), `args: Record<string, any>`, `rawArgs?: Record<string, string | string[]>` (option values as typed), `data?`. Helpers: `getPositionals(command)` (falls back to splitting `value`), `getPositionalText(command)`, `splitShellWords`, `joinShellWords`, `quoteShellWord`.
 - `signal` is aborted when the HTTP client disconnects.
 - Packages: `npm install @qodalis/cli-server-abstractions` for plugins; `@qodalis/cli-server-node` for the host.
 
@@ -915,15 +915,405 @@ Three plugins publish a host's own REST API with `host` tokens: **public-api** (
 
 Each data explorer source takes these options besides `timeout` and `maxRows` (Node and JSON names; .NET PascalCase, Python snake_case):
 
-- `readOnly` (default **true**): only queries that read are accepted (`SELECT`/`WITH`/`EXPLAIN`/`SHOW`..., MongoDB `find`/`aggregate`..., Redis read commands, Elasticsearch `GET` and `_search`), and SQL providers run them in a read-only transaction. Set it to false for a source that must write.
+- `readOnly` (default **true**): only queries that read are accepted (`SELECT`/`WITH`/`EXPLAIN`/`SHOW`..., MongoDB `find`/`aggregate`..., Redis read commands, Elasticsearch `GET` and `_search`), and SQL providers run them in a read-only transaction (MySQL sets the session read-only first). Set it to false for a source that must write. A read-only source refuses every `SET` and `DECLARE`. On a writable source a statement that only assigns or declares its own `@name` variables is not a write (every other `SET` is), and a `SELECT` that calls a function the checks list as reaching outside the query (`pg_sleep`, `SLEEP`, `WAITFOR`, `set_config`, `nextval`, advisory locks, `dblink`, ...) or ends in `FOR UPDATE` is asked about as a possible write; a function that is not on the list counts as a read.
 - `requiredPermissions`: permissions the caller needs besides `data:query`; other users do not see the source (403 on `schema`/`execute`).
 - `allowedObjects`: glob patterns of the tables (`schema.table` or `table`), collections, Redis keys or indices the source shows and accepts.
 - `maskColumns` (values shown as `***`) and `dropColumns` (removed from results and schema): glob patterns of column or field names.
+- `masking` (`MaskingMode` / `Masking` on .NET, `masking` on Python): `strict` (default), `results` or `off`. `strict` also refuses query text the checks cannot read (see "Data explorer: the security model"); `results` only masks and drops result columns by name and never refuses a text because of a mask (an alias or an expression returns the real value: a convenience, not protection); `off` applies no mask or drop rule. `GET /sources` and `data_sources` report the effective mode of a source that has rules.
 - `rateLimit` `{ maxQueries, windowSeconds }`: per user and source; more answer 429.
 - `audit` (default true): every execute is written to the audit log as `data_query` with the source, the query (first 2000 characters), success, row count and duration.
-- `exportPermissions`: `GET /sources` reports `canExport`, and the web CLI's `data-explorer` refuses `\format json|csv` when it is false.
+- `exportPermissions`: `GET /sources` reports `canExport`, `POST /export` answers 403 without them, and the web CLI's `data` refuses `\format json|csv` and `--output json|ndjson|csv` on rows when it is false.
 
-The object filter and the read-only check are a convenience: give the source a database account that can only read what its users may see.
+The object filter and the read-only check are a convenience: give the source a database account that can only read what its users may see (see "Data explorer: the security model").
+
+### Data explorer: the workbench routes and capabilities (all servers)
+
+Besides `/sources`, `/schema` and `/execute`, every server serves the same workbench routes under `/api/qcli/data-explorer`, all needing `data:query` plus the source's `requiredPermissions`, all going through the executor that applies allowed objects, masks, read-only rules, rate limit, timeout, row cap and audit:
+
+| Route | Does |
+|---|---|
+| `GET /objects?source=&namespace=&q=&page=&size=` or `&cursor=` | A page of the source's objects (`{ source, items, total?, nextCursor? }`, an item is `{ name, namespace?, label, type, subtype?, rows? }`) |
+| `GET /objects/describe?source=&object=` | Fields, indexes, references, properties and a sample of one object |
+| `POST /objects/browse` `{ source, object, page?, size?, cursor?, sort?: { field, descending? }, requestId? }` | A page of rows (`size` 1 to 200) |
+| `POST /objects/count` `{ source, object }` | `{ count, estimated }` |
+| `POST /explain` `{ source, query, parameters?, parameterTypes?, requestId? }` | A plan tree or text; the statement never runs |
+| `POST /cancel` `{ requestId }` | 204 when the caller's own running request was stopped, else 404 |
+| `POST /export` `{ source, query? or object?, format: 'csv' \| 'json' \| 'ndjson', parameters?, parameterTypes?, requestId? }` | A download of at most `exportMaxRows` rows (header `X-Qcli-Export-Max-Rows`); only a read can be exported, a refusal is a JSON body |
+| `GET /relations?source=&namespace=&q=&limit=` | The objects of a relational source with their fields and the foreign keys among them (for a diagram) |
+| `GET /access?source=&q=&page=&size=&refresh=` | Who the source connects as and what that account may do: `summary` (`read`, `write`: `all`, `some`, `none`, `unknown`; `ddl`, `admin`: `yes`, `no`, `unknown`), per-object privileges, and with `data:manage` the roles and the engine's own grants (`grantsHidden: true` says they were left out) |
+| `GET/POST /saved-queries`, `GET/PUT/DELETE /saved-queries/{id}` | Saved queries: private, or shared with everyone who may use the source (sharing and changing a shared one need `data:manage`); an update carries the `version` it read, a stale one is a 409 with the current query |
+
+`POST /execute` also takes `requestId`, `statement` (`'all'` or the number of a statement of a script), `parameterTypes` and `confirmationToken`. **A request from the API or MCP that holds a statement that changes data is never run on its first call**: the answer is `success: false`, `errorCode: "confirmation_required"` and `confirmation` (`statements`: the statement, its kind, the object, the estimated rows; and a `token`), and the caller sends the request again, identical in source, text and parameters (and `parameterTypes`), with `confirmationToken: "<token>"`. `confirmed: true` and `confirmWrites` are ignored (a request that sends only them gets a fresh question); a token is opaque, single use, valid for 5 minutes and bound to the caller, source, exact statements and parameters; a plugin that calls the data explorer service in process is trusted and is not asked; a statement that only assigns the statement's own `@name` variables (`SET @x := 2`) is not a write, every other `SET` is; several copies of a server need the same plugin setting `confirmationSecret`. A write is therefore two calls, and a client written against the earlier draft of this release (`confirmWrites`, then `confirmed: true`) has to be changed:
+
+```bash
+curl -s -X POST "$SERVER/api/qcli/data-explorer/execute" -H "Authorization: Bearer $QCLI_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"source":"crm","query":"DELETE FROM orders WHERE status = @s","parameters":{"s":"void"}}'
+# -> { "success": false, "errorCode": "confirmation_required", "confirmation": { "statements": [{ "statement": "...", "kind": "delete", "object": "orders", "estimatedRows": 12 }], "token": "v1.m5k2x9ab...." } }
+# after the person agreed: the same body plus "confirmationToken": "v1.m5k2x9ab...."
+```
+
+A number a double cannot hold (an integer beyond 2^53, a decimal with more than 15 significant digits) is sent as a string with `parameterTypes: { name: 'integer' | 'decimal' | 'number' }` (also `text`, `boolean`, `date`, `datetime`, `null`, `json`, which change nothing) and is bound as an exact numeric; a bad literal is `invalid_parameter`. The row cap bounds what a server reads (cursors, streams, Redis commands rewritten to `SCAN` forms, 1 MiB per Redis string) and a request body is limited to 1 MB; error messages are scrubbed of credentials. A script (up to 20 statements) answers `results`, one set per statement; the top-level `columns` and `rows` mirror the first. SQL rows are arrays with `columns` (two columns may share a name), every result has `columnTypes`, integers beyond 2^53 and decimals are exact strings, dates are ISO 8601 in UTC, bytes are `{ "$binary", "size" }`. A query text may have at most 100,000 characters (`query_too_long`).
+
+`GET /sources` tells a client what each source can do: `kind` (`relational`, `document`, `keyvalue`, `search`, `other`), `terms` (what it calls its objects and fields), `maxRows` and `capabilities`: `objects`, `describe`, `browse` (`false`, `'page'`, `'cursor'`), `browseSort`, `count`, `explain`, `cancel` (`'database'` stops the query in the database, `'request'` only stops waiting), `multipleResults`, `parameters`, `export` (the caller may), `savedQueries`, `manageSavedQueries`, `relations`, `access`. Show only what works.
+
+Error codes a client handles: `forbidden` (403), `unknown_source` and `unknown_object` (404), `rate_limited` (429), `duplicate_request` (409), `query_too_long` (413 on `/explain` and `/export`), and, on the POST routes as `success: false`, `read_only`, `object_not_allowed`, `masked_column`, `missing_parameter`, `single_statement`, `not_supported`, `confirmation_required`, `invalid_parameter`, `cancelled`, `timeout`. A script that fails reports every statement after the failure as a result set with `error: "Not run: an earlier statement failed"`.
+
+With the MCP endpoint on, the data explorer is 18 tools: `data_sources`, `data_schema`, `data_query`, `data_objects`, `data_describe`, `data_browse`, `data_count`, `data_explain`, `data_relations`, `data_access`, `data_cancel`, `data_export` and, while the server keeps saved queries, `data_saved_list`, `data_saved_get`, `data_saved_create`, `data_saved_update`, `data_saved_delete`, `data_saved_run`. **A write through MCP needs a second call with the token of the first answer**: `data_query` and `data_saved_run` answer `confirmation_required` (text starting `NOT EXECUTED`, with `confirmation.token` in the structured content) and run only when called again with the same arguments and `confirmationToken`, after a person agreed (`confirmed` is deprecated and ignored).
+
+### Data explorer: configuring a source (all servers)
+
+A source is a provider plus options. The built-in providers (SQLite, PostgreSQL, MySQL, SQL Server, MongoDB, Redis, Elasticsearch) have a plugin each; the options below are the same everywhere (Node and JSON camelCase, .NET PascalCase, Python snake_case). Besides the options in the section "Data explorer sources: permissions, read-only, masking": `timeout` (ms, default 30000), `maxRows` (default 1000; trusted plugin calls are not capped unless the source or the call sets it, except on MongoDB, which keeps 1000 for every caller), `exportMaxRows` (default 100000), `kind`, `terms`, `relations` and `access` (`false` switches one off), `fixNameCase`, `dialect` (`postgres`, `mssql`, `mysql`, `sqlite`: a SQL source with `postgres` or `mssql` names its namespace `schema`).
+
+```typescript
+// Node: read-only is the default; a source that must write says so
+builder.addDataExplorerProvider(provider, {
+    name: 'billing', description: 'Billing database', language: DataExplorerLanguage.Sql,
+    defaultOutputFormat: DataExplorerOutputFormat.Table,
+    readOnly: false, requiredPermissions: ['data:billing'], allowedObjects: ['public.invoices', 'public.customers'],
+    maskColumns: ['email', '*phone*'], dropColumns: ['password_hash'], exportPermissions: ['data:export'],
+    rateLimit: { maxQueries: 30, windowSeconds: 60 }, maxRows: 500, timeout: 15000,
+});
+```
+
+```csharp
+// .NET
+cli.AddDataExplorerPostgres(connectionString, o =>
+{
+    o.Name = "billing"; o.Description = "Billing database";
+    o.ReadOnly = false; o.RequiredPermissions = ["data:billing"]; o.AllowedObjects = ["public.invoices", "public.customers"];
+    o.MaskColumns = ["email", "*phone*"]; o.DropColumns = ["password_hash"]; o.ExportPermissions = ["data:export"];
+    o.RateLimit = new DataExplorerRateLimit { MaxQueries = 30, WindowSeconds = 60 }; o.MaxRows = 500; o.Timeout = 15000;
+});
+```
+
+```python
+# Python
+builder.add_data_explorer_provider(provider, DataExplorerProviderOptions(
+    name="billing", description="Billing database",
+    read_only=False, required_permissions=["data:billing"], allowed_objects=["public.invoices", "public.customers"],
+    mask_columns=["email", "*phone*"], drop_columns=["password_hash"], export_permissions=["data:export"],
+    rate_limit=DataExplorerRateLimit(max_queries=30, window_seconds=60), max_rows=500, timeout=15000,
+))
+```
+
+Saved queries: the data explorer plugin's setting `savedQueries` picks the store: `auto` (Node and Python: the database named in the setting `database`, else a JSON file `saved-queries.json` in the plugin's data directory; .NET: the EF Core store when `Qodalis.Cli.Plugin.DataExplorer.EfCore` is added, else the JSON file), `json`, `database`, `memory` or `off`. Two copies of a server behind a proxy need `database`. The permission `data:manage` (administrators have it through `*`) shares and changes shared saved queries and shows `roles` and `grants` of `/access`.
+
+### Data explorer: writing a provider for a new kind of data (Node, .NET, Python)
+
+A provider is the only code a new kind of data needs: the server's routes, permissions, masks, row cap, timeout, cancel, export, confirmation, audit, the Console page, the web CLI commands and the MCP tools come with it. The two required members are `executeAsync` (run a query) and, optionally, `getSchemaAsync` (list objects with their columns). Everything else is optional: a provider that has none of it keeps working, and the executor fills in what it can.
+
+| Member (Node; .NET PascalCase; Python `snake_case_async`) | If it is missing |
+|---|---|
+| `executeAsync(context)` (required) | |
+| `readOnlyQueries` (property) | `false`: the server applies its read-only checks to the query text of a read-only source; `true` says the provider can only read, whatever the text |
+| `getSchemaAsync(options)` | No schema; the tree and describe come from `listObjectsAsync` or are empty |
+| `capabilities` | Derived from the members the provider has; `cancel` is `request`. Set it for `browse` (`page` or `cursor`), `browseSort`, `cancel: database` and `parameters` |
+| `listObjectsAsync(request, context)` | Objects come from `getSchemaAsync` (name, namespace, type), filtered by `q`, sorted by name and paged; no schema means no objects |
+| `resolveObjectAsync(name, context)` | The executor looks the name up in `listObjectsAsync` (asked with `q` = the name) or in the schema; give it when listing every object is expensive (Redis keys) |
+| `describeObjectAsync(object, context)` | Fields from the schema entry, no indexes, references or properties |
+| `browseObjectAsync(object, request, fields, context)` | `not_supported`, capability `browse: false` |
+| `countObjectAsync(object, context)` | `not_supported`, `count: false` |
+| `explainAsync(context)` | `not_supported`, `explain: false` |
+| `executeBatchAsync(context, statements)` | A script of several statements answers `single_statement`. To fail after some statements, throw (Python raise, .NET `DataExplorerBatchException(message, results)`) an error whose `results` holds the sets that completed |
+| `exportRowsAsync(context, onRows)` | One `executeAsync` with `maxRows = exportMaxRows` |
+| `listRelationsAsync(request, context)` | `not_supported`, `relations: false`; one catalog query per kind of thing, never one per object; answer everything unfiltered |
+| `describeAccessAsync(request, context)` | `not_supported`, `access: false`; a catalog call that fails becomes `unknown` plus a note, not an error |
+
+What the executor does for you, so the provider does not: checks permissions, the rate limit, the read-only rules, allowed objects and masks on the query text, the query length, the statement splitting and the write confirmation; resolves an object a client names against the source's own list (a name is never trusted: the provider receives only an object it listed, and must quote names itself and never splice a client string into a query); applies the row cap (the provider reads at most `context.maxRows + 1` rows, the executor cuts the rest and sets `truncated`), the column policy (masked values become `***`, dropped columns disappear) and the value rules (it turns 64-bit integers and decimals into exact strings, dates into UTC ISO 8601, bytes into `{ "$binary", "size" }`, and names column types); runs the timeout and the cancel (`context.signal` is an `AbortSignal` in Node, a `CancellationToken` in .NET, an `asyncio.Event` in Python: honour it as far as the driver allows); pages the listing, caches `/access` for 60 seconds and applies `data:manage` to `grants`.
+
+A minimal provider for a new kind of data (a read-only "people" list that has a schema, objects and browse; the capability table is declared, not derived):
+
+```typescript
+// Node: implements IDataExplorerProvider from '@qodalis/cli-server-abstractions'
+import {
+    IDataExplorerProvider, DataExplorerExecutionContext, DataExplorerResult, DataExplorerSchemaResult, DataExplorerProviderOptions,
+    DataExplorerObjectsRequest, DataExplorerOperationContext, DataExplorerObject, DataExplorerObjectsPage,
+    DataExplorerBrowseRequest, DataExplorerBrowseResult, DataExplorerLanguage, DataExplorerOutputFormat,
+} from '@qodalis/cli-server-abstractions';
+
+const PEOPLE = [{ id: 1, name: 'Ada' }, { id: 2, name: 'Grace' }];
+
+class PeopleProvider implements IDataExplorerProvider {
+    readonly readOnlyQueries = true;
+    readonly capabilities = { browse: 'page' as const, browseSort: false, cancel: 'request' as const, parameters: false };
+
+    async executeAsync(context: DataExplorerExecutionContext): Promise<DataExplorerResult> {
+        const started = Date.now();
+        const needle = context.query.trim().toLowerCase();
+        const rows = PEOPLE.filter((p) => p.name.toLowerCase().includes(needle)).slice(0, (context.maxRows ?? 1000) + 1).map((p) => [p.id, p.name]);
+        return {
+            success: true, source: context.options.name, language: context.options.language,
+            defaultOutputFormat: context.options.defaultOutputFormat, executionTime: Date.now() - started,
+            columns: ['id', 'name'], columnTypes: ['integer', 'text'], rows, rowCount: rows.length, truncated: false, error: null,
+        };
+    }
+
+    async getSchemaAsync(options: DataExplorerProviderOptions): Promise<DataExplorerSchemaResult> {
+        return { source: options.name, tables: [{ name: 'people', type: 'table', columns: [
+            { name: 'id', type: 'integer', nullable: false, primaryKey: true },
+            { name: 'name', type: 'text', nullable: false, primaryKey: false },
+        ] }] };
+    }
+
+    async listObjectsAsync(_request: DataExplorerObjectsRequest, _context: DataExplorerOperationContext): Promise<Omit<DataExplorerObjectsPage, 'source'>> {
+        return { items: [{ name: 'people', label: 'people', type: 'table', rows: PEOPLE.length }], total: 1 };
+    }
+
+    async browseObjectAsync(_object: DataExplorerObject, request: DataExplorerBrowseRequest, _fields: string[] | undefined, _context: DataExplorerOperationContext): Promise<DataExplorerBrowseResult> {
+        const size = request.size ?? 50, page = request.page ?? 1;
+        const rows = PEOPLE.slice((page - 1) * size, page * size).map((p) => [p.id, p.name]);
+        return { columns: ['id', 'name'], columnTypes: ['integer', 'text'], rows, rowCount: rows.length, truncated: false, executionTime: 0, page, size, total: PEOPLE.length };
+    }
+}
+
+createCliServer({
+    configure: (builder) => builder.addDataExplorerProvider(new PeopleProvider(), {
+        name: 'people', description: 'People', language: DataExplorerLanguage.Json,
+        defaultOutputFormat: DataExplorerOutputFormat.Table, kind: 'other', terms: { object: 'object', field: 'field' },
+    }),
+});
+```
+
+```csharp
+// .NET: implements IDataExplorerProvider (Qodalis.Cli.Abstractions.DataExplorer); the optional members are default interface members
+public sealed class PeopleProvider : IDataExplorerProvider
+{
+    private static readonly (int Id, string Name)[] People = [(1, "Ada"), (2, "Grace")];
+
+    public bool ReadOnlyQueries => true;
+    public DataExplorerCapabilityHints? Capabilities => new() { Browse = DataExplorerBrowseMode.Page, BrowseSort = false, Cancel = DataExplorerCancelMode.Request, Parameters = false };
+
+    public Task<DataExplorerResult> ExecuteAsync(DataExplorerExecutionContext context, CancellationToken cancellationToken = default)
+    {
+        var rows = People.Where(p => p.Name.Contains(context.Query.Trim(), StringComparison.OrdinalIgnoreCase))
+            .Take(context.MaxRows + 1).Select(p => (object)new object?[] { p.Id, p.Name }).ToList();
+        return Task.FromResult(new DataExplorerResult
+        {
+            Success = true, Source = context.Options.Name, Language = context.Options.Language,
+            DefaultOutputFormat = context.Options.DefaultOutputFormat,
+            Columns = ["id", "name"], ColumnTypes = ["integer", "text"], Rows = rows, RowCount = rows.Count,
+        });
+    }
+
+    public Task<DataExplorerSchemaResult?> GetSchemaAsync(DataExplorerProviderOptions options, CancellationToken cancellationToken = default)
+        => Task.FromResult<DataExplorerSchemaResult?>(new DataExplorerSchemaResult
+        {
+            Source = options.Name,
+            Tables = [new DataExplorerSchemaTable { Name = "people", Type = "table", Columns = [
+                new DataExplorerSchemaColumn { Name = "id", Type = "integer", PrimaryKey = true },
+                new DataExplorerSchemaColumn { Name = "name", Type = "text" },
+            ] }],
+        });
+
+    public Task<DataExplorerObjectListing?> ListObjectsAsync(DataExplorerObjectsRequest request, DataExplorerOperationContext context, CancellationToken cancellationToken = default)
+        => Task.FromResult<DataExplorerObjectListing?>(new DataExplorerObjectListing
+        {
+            Items = [new DataExplorerObject { Name = "people", Label = "people", Type = "table", Rows = People.Length }], Total = 1,
+        });
+
+    public Task<DataExplorerBrowseResult?> BrowseObjectAsync(DataExplorerObject obj, DataExplorerBrowseRequest request, IReadOnlyList<string>? fields, DataExplorerOperationContext context, CancellationToken cancellationToken = default)
+    {
+        var size = request.Size ?? 50; var page = request.Page ?? 1;
+        var rows = People.Skip((page - 1) * size).Take(size).Select(p => (object)new object?[] { p.Id, p.Name }).ToList();
+        return Task.FromResult<DataExplorerBrowseResult?>(new DataExplorerBrowseResult
+        {
+            Columns = ["id", "name"], ColumnTypes = ["integer", "text"], Rows = rows, RowCount = rows.Count, Page = page, Size = size, Total = People.Length,
+        });
+    }
+}
+
+// cli.AddDataExplorerProvider(new PeopleProvider(), o => { o.Name = "people"; o.Description = "People"; o.Language = DataExplorerLanguage.Json; o.Kind = DataExplorerKind.Other; });
+```
+
+```python
+# Python: subclasses IDataExplorerProvider (qodalis_cli_server_abstractions); override only the members you have
+import time
+from qodalis_cli_server_abstractions import (
+    IDataExplorerProvider, DataExplorerExecutionContext, DataExplorerResult, DataExplorerSchemaResult, DataExplorerSchemaTable,
+    DataExplorerSchemaColumn, DataExplorerObject, DataExplorerObjectsPage, DataExplorerBrowseResult,
+    DataExplorerProviderOptions, DataExplorerLanguage, DataExplorerOutputFormat,
+)
+
+PEOPLE = [(1, "Ada"), (2, "Grace")]
+
+class PeopleProvider(IDataExplorerProvider):
+    read_only_queries = True
+    capabilities = {"browse": "page", "browse_sort": False, "cancel": "request", "parameters": False}
+
+    async def execute_async(self, context: DataExplorerExecutionContext) -> DataExplorerResult:
+        started = time.monotonic()
+        needle = context.query.strip().lower()
+        rows = [[i, n] for i, n in PEOPLE if needle in n.lower()][: (context.max_rows or 1000) + 1]
+        return DataExplorerResult(
+            success=True, source=context.options.name, language=context.options.language,
+            default_output_format=context.options.default_output_format, execution_time=int((time.monotonic() - started) * 1000),
+            columns=["id", "name"], rows=rows, row_count=len(rows), truncated=False, error=None, column_types=["integer", "text"],
+        )
+
+    async def get_schema_async(self, options: DataExplorerProviderOptions) -> DataExplorerSchemaResult:
+        return DataExplorerSchemaResult(source=options.name, tables=[DataExplorerSchemaTable(name="people", type="table", columns=[
+            DataExplorerSchemaColumn(name="id", type="integer", nullable=False, primary_key=True),
+            DataExplorerSchemaColumn(name="name", type="text", nullable=False),
+        ])])
+
+    async def list_objects_async(self, request, context) -> DataExplorerObjectsPage:
+        return DataExplorerObjectsPage(source=context.options.name, items=[DataExplorerObject(name="people", label="people", type="table", rows=len(PEOPLE))], total=1)
+
+    async def browse_object_async(self, obj, request, fields, context) -> DataExplorerBrowseResult:
+        size, page = request.size or 50, request.page or 1
+        rows = [[i, n] for i, n in PEOPLE[(page - 1) * size : page * size]]
+        return DataExplorerBrowseResult(
+            columns=["id", "name"], rows=rows, row_count=len(rows), truncated=False, execution_time=0,
+            column_types=["integer", "text"], size=size, page=page, total=len(PEOPLE),
+        )
+
+# builder.add_data_explorer_provider(PeopleProvider(), DataExplorerProviderOptions(name="people", description="People", language=DataExplorerLanguage.JSON, kind="other"))
+```
+
+Rules a provider follows: quote every name it puts into a query itself (the server only gives it names from its own listing, and `quoteName` / `QuoteName` / `quote_name` is the quoting the server uses when it fixes the case of a name), bind values instead of pasting them, read at most `maxRows + 1` rows, answer SQL rows as arrays with `columns` and document rows as objects with `columns: null`, raise or throw for a failed run only when the caller aborted (an ordinary failure is an answer with `success: false`, `error` and, for a coded refusal, `errorCode`), and never put a connection string or a stack trace in a message. Test a provider through the server's own routes with a source that uses it, as the servers' tests do for their fake providers.
+
+### Data explorer: the security model (all servers)
+
+The data explorer lets people type queries, so be exact about what protects what. **The database account of the source is the boundary.** Everything the server does on top is a filter over query text and cannot be more reliable than a filter: it is useful (it keeps honest people inside their tables, shows clear messages, keeps the audit), but a denylist over text misses what a database or an extension adds later.
+
+What the server does: only people with `data:query` and the source's `requiredPermissions` see a source (an open server without users allows everyone); a source is read-only unless it says otherwise, and read-only means the query text is checked and the SQL providers also run it in a read-only transaction; `allowedObjects` hides tables, collections, keys and indices from the lists and refuses a query that names another; `maskColumns` and `dropColumns` change what a result shows; `rateLimit`, `timeout`, `maxRows` and `exportMaxRows` bound a run; a write on a writable source needs a second, explicit call (`confirmationToken` of the first answer); every run, export and saved query change is audited without the query text of saved queries; names a client sends are checked against the list the source gave and quoted by the provider; a query text over 100,000 characters is refused; the MongoDB provider reads query arguments as data and never evaluates them.
+
+**Restricted SQL sources are read by a recogniser.** On a SQL source with `allowedObjects`, or with `maskColumns` or `dropColumns` in `strict` masking, a text is accepted only when one small grammar parses all of it under every reading of the source's dialect; anything it cannot follow is refused with the construct and its position (`cannot follow <construct> at position N`) and runs nowhere. A source with no `dialect` must pass the grammars of all four dialects, so set `dialect` (the plugins do). Accepted: one statement (`SELECT`, `WITH`, `VALUES`, set operations; on a writable source also `INSERT`, `UPDATE` and `DELETE` on an allowed target), the usual FROM forms and joins, every expression form of the dialect, subqueries, and fixed lists of table hints and `OPTION` hints. Refused: a second statement, `SELECT ... INTO`, `FOR UPDATE`, `FOR JSON`, `SHOW`, `DESCRIBE`, `TABLE x`, a text that starts with `EXPLAIN` (use the explain operation), functions in `FROM`, JSON operators and readers on a source that masks columns, `NATURAL JOIN`, a masked column anywhere but as a plain item of the outermost select list, names with characters outside printable ASCII (databases fold them in ways a spelling check cannot follow; a rule may spell such a name itself, and a schema that uses them needs exact rules or `masking: 'results'`), and nesting deeper than 64 levels. **This refuses ordinary reads:** on about 100 reporting queries per dialect roughly 5 to 10% on a source with allowed objects only and up to about 15% with masks as well; the refusal says what to write instead (name the columns). A function a query names reads what it reads, and the check of masks does not know the real column list (on a masked PostgreSQL table `u.count` is refused even when `count` is a column). On SQL Server (and a source with no dialect) a reserved word as an unquoted name or alias is a write (`[open]`), only `SELECT` and `WITH` start a read, and unclassifiable characters (Unicode spaces, zero-width characters, ...) are refused on read-only and restricted sources. **These options are a best-effort filter over query text and not a security boundary.**
+
+What it cannot stop (the list is in each server's data explorer README and is the same on all three): functions and procedures run code the checks cannot read; views, synonyms, inheritance children, foreign tables and Elasticsearch aliases read what they point at; a bare table pattern (`orders`) matches that table in any schema, database or linked server; filters on a masked field are allowed in MongoDB and Elasticsearch; catalogs and listings show names; administrator functions are not all listed; a SQL mask works by the name of a result column; writes on a writable restricted source can reach other tables through cascades and triggers; Redis `KEYS` and `SCAN` patterns of many `*` are slow before 7.0.9.
+
+So: **give the source a database account that cannot read or change what must be protected** (a read-only user, a view that leaves the secret columns out, column grants, a replica), never an administrator account, keep `readOnly` on unless the source must write, grant `data:manage` and `EXECUTE` sparingly, and use qualified patterns (`public.orders`) in `allowedObjects`. The checks are tested with more than 7,400 shared policy vectors and with end-to-end suites that run the real executor and providers on PostgreSQL 17, MySQL 8.4, SQLite and SQL Server (Azure SQL Edge), attacked in four rounds and fixed, and they still are not a sandbox. All three SQL Server providers were run against Azure SQL Edge 15.0 with their own integration suites (`DX_IT_MSSQL`); the Node driver reads decimals and money wider than 15 digits as numbers, so a free query on Node is exact only up to 15 significant digits (cast the column in the query for more).
+
+### Data explorer: running the server `data` command from a script or an agent (all servers)
+
+For a script, a CI job or an AI agent that can run **server commands** but has no browser plugin: the server's data explorer plugin registers the command `data` (Node, Python and .NET; whenever the plugin is installed, nothing to set up). It is the same operations as the 18 MCP tools and the REST routes, through one implementation, as the calling user: permissions (`data:query` and the source's `requiredPermissions`), allowed objects, masks, read-only rule, row cap, rate limit and audit are the routes'. Run it through `POST /api/v1/qcli/execute`:
+
+| Field of the request body | What to put in it |
+|---|---|
+| `command` | `"data"` |
+| `chainCommands` | the sub-command path, in order: `["query"]`, `["describe"]`, `["saved", "update"]` |
+| `positionals` | the words after the path, quotes removed: `["crm", "select id from users where id = @id"]` (source first, then the query text as one word) |
+| `args` | the options by name, without dashes: `{ "json": true, "max-rows": "50", "confirm": "<token>" }` (a flag without a value is `true`; values are text) |
+| `rawCommand` | the whole line as typed (`data query crm "select ..." --param id:integer=7 --json`). It is where a repeated `--param` is read from, so always send it; keep it equal to the other fields |
+| `outputVersion` | optional; leave it out (text blocks) |
+
+The answer is `{ "exitCode": 0, "outputs": [ { "type": "text", "value": "..." } ] }`. **With `--json` (`"json": true`) `outputs[0].value` is a string that holds the JSON text of the matching REST route's answer**: parse it a second time. Without `--json` the outputs are tables and text for a person; scripts should always pass `--json`. A caller without `data:query` never reaches the command: the HTTP status is 403 with the permission text of the REST routes.
+
+```bash
+BASE=http://localhost:8047/api/v1/qcli      # 8046 .NET, 8047 Node, 8048 Python
+run() { curl -s -X POST "$BASE/execute" -H "Authorization: Bearer $QCLI_TOKEN" -H 'Content-Type: application/json' -d "$1"; }
+
+# A read. `jq -r '.outputs[0].value | fromjson'` turns the answer into the REST route's JSON.
+run '{"command":"data","chainCommands":["query"],
+      "rawCommand":"data query crm \"select id, email from users where id = @id\" --param id:integer=9007199254740993 --json",
+      "positionals":["crm","select id, email from users where id = @id"],
+      "args":{"json":true,"param":"id:integer=9007199254740993"}}' | jq '{exitCode, answer: (.outputs[0].value | fromjson)}'
+# -> { "exitCode": 0, "answer": { "success": true, "columns": ["id","email"], "columnTypes": ["int8","text"], "rows": [["9007199254740993","a@b.c"]], "rowCount": 1, "truncated": false, ... } }
+```
+
+**Reading `--json`.** A success has `success: true`, `columns`, `columnTypes` (the database's type names, `null` where unknown), `rows` (arrays, in the order of `columns`; documents are objects with `columns: null`), `rowCount`, `truncated` (the row cap cut the rows), `affectedRows` for a write, `messages`, and `results` (one set per statement) for a script; 64-bit integers and decimals are strings and dates are ISO 8601 in UTC. A failure has `success: false`, `error` (scrubbed of credentials) and an `errorCode`: `forbidden`, `unknown_source`, `unknown_object`, `not_found`, `read_only`, `object_not_allowed`, `masked_column`, `missing_parameter`, `invalid_parameter`, `invalid_argument`, `single_statement`, `not_supported`, `query_too_long`, `rate_limited`, `duplicate_request`, `version_conflict`, `cancelled`, `timeout`, `query_failed` (the database's own error), `internal_error`. Branch on `exitCode` first: **0** done; **1** failed or refused (read `errorCode`); **2** the request changes data and was **not run** (`errorCode: "confirmation_required"`), or the command line is wrong (`errorCode: "usage"` or `"invalid_argument"` and a usage text). Check `errorCode`, not just the number, to tell the two kinds of 2 apart.
+
+**A write is two calls.** The first call runs nothing; it answers exit 2 with the statements it would run and a token. Show them to the person (or apply your own rule), then repeat the **same** source, text and parameters with `--confirm <token>` (in `args.confirm` and in `rawCommand`). The token is opaque, single use, valid for 5 minutes and bound to the caller, the source, the exact text and the parameters; another text, another caller, a used or an expired token is refused with a new `confirmation_required`. There is no `--yes` on the server (it is a usage error), and nothing makes a write run without a token. A second call that fails for another reason (a missing table, say) answers exit 1 with that error.
+
+```bash
+Q='update orders set status = '"'"'void'"'"' where id = @id'
+# call 1: nothing runs, exit 2
+run "$(jq -n --arg q "$Q" '{command:"data",chainCommands:["query"],
+  rawCommand:("data query crm \"" + $q + "\" --param id:integer=12 --json"),
+  positionals:["crm",$q], args:{json:true,param:"id:integer=12"}}')" \
+  | tee /tmp/first.json | jq '{exitCode, answer: (.outputs[0].value | fromjson | {errorCode, confirmation})}'
+# -> { "exitCode": 2, "answer": { "errorCode": "confirmation_required",
+#      "confirmation": { "statements": [ { "statement": "update orders ...", "kind": "update", "object": "orders", "estimatedRows": 1 } ], "token": "v1...." } } }
+TOKEN=$(jq -r '.outputs[0].value | fromjson | .confirmation.token' /tmp/first.json)
+# call 2, after the person agreed: the same request plus the token
+run "$(jq -n --arg q "$Q" --arg t "$TOKEN" '{command:"data",chainCommands:["query"],
+  rawCommand:("data query crm \"" + $q + "\" --param id:integer=12 --json --confirm " + $t),
+  positionals:["crm",$q], args:{json:true,param:"id:integer=12",confirm:$t}}')" | jq '{exitCode, answer: (.outputs[0].value | fromjson | {success, affectedRows})}'
+# -> { "exitCode": 0, "answer": { "success": true, "affectedRows": 1 } }
+```
+
+Other sub-commands take the same shape: `data sources`, `data schema <source>`, `data objects <source> [--search t] [--page n] [--size n] [--cursor c]`, `data describe <source> <object>`, `data count <source> <object>`, `data browse <source> <object> [--sort f] [--desc] [--page n] [--size n]`, `data explain <source> <text>`, `data export <source> (<text> | --object o) [--format csv|json|ndjson] [--max-rows n]` (up to 10,000 rows as text; large exports belong to `POST /api/qcli/data-explorer/export`), `data relations <source>`, `data access <source>`, `data cancel <requestId>` (a run started with `--request-id <id>` by the same caller) and `data saved list|show|create|update|delete|run`. `saved update <id> ... --expected-version <n>` is the version you read (`--version` is an alias); a stale one fails with `version_conflict` and holds the current query. `--param name[:type]=value` is repeatable (types `text integer decimal number boolean date datetime null json`; `integer`, `decimal` and `number` are bound exactly, beyond 2^53 or 15 digits too); give each name once. Help is English only: `data --help` and `help data query` list every option.
+
+### Data explorer from the terminal: the server `data` command and its terminal UI (web CLI `data`)
+
+When the server's data explorer plugin is installed it registers a **`data` command** on the server (Node, Python and .NET alike: `data sources|schema|objects|describe|count|browse|query|explain|cancel|export|relations|access|saved ...`, each also with `--json`, which prints exactly what the REST route answers). It runs from any terminal connected to that server, with or without a browser plugin: `data query main "select 1"`, `node:data sources` (the server named), `data query main "update ..." --confirm <token>`. A write is never run by the first call: it answers exit code 2 with the statements and a single-use token, and the same line with `--confirm <token>` runs it (there is no `--yes` on the server). Exit codes: 0 ok, 1 failure, 2 confirmation needed or a usage error.
+
+`@qodalis/cli-data-explorer` **extends that command**: it registers `data` locally (the old name `data-explorer` is a deprecated alias of the same tree) and, for every operation the server command covers, runs the server command as `<server>:data <path> ... --json` through the engine and renders the answer with its own UI: the interactive console and pickers, rich tables and paging, the confirmation prompt (exit code 2 shows the statements and asks; yes re-runs with `--confirm <token>`; `--yes` does both calls without asking; a script without `--yes` stops with exit 2), `--file`/`--out` through the terminal's file system, `relations --format mermaid|dot`, `use <source>` and the remembered source, typed `--param` parsing, `--raw`, the masking tag and the restriction hint. Options the server command does not know (`--source`, `--server`, `--output`, `--fields`, `--format` of `relations`, `--yes`, `--file`, `--out`, `--raw`) stay in the plugin and are never forwarded. One syntax: type the server's form `data <command> <source> <rest...>`; the plugin adds `--source <name>` and the default source of `data use <name>` (the source word may then be left out). The first word is the source when `--source` is not given and it names a source of the server; else all words are the rest and the source is the default or the only one, and with several and none chosen a script fails with `source_required` (exit 2). `saved update` takes `--expected-version <n>` (`--version` works too). A server **without** the `data` command (older, or the plugin not installed) is detected from its command list: the plugin falls back to the REST routes it used before (including its own guard for servers that do not preview writes), and says plainly when the data explorer is not installed at all. Large exports (`\export`, `export` without `--stdout`/`--out`) still stream through the HTTP export route into a file; `export --stdout|--out` use the command (at most 10,000 rows). Several connected servers: `--server <name>` picks the server, otherwise the CLI's preferred one (as for any server command); `<server>:data ...` is always the plain server command.
+
+Every operation of the data explorer API is a command that runs without a person, for scripts, `sh` files and other plugins (an AI plugin included). The server must be a workbench server (`GET /sources` sends `kind`, `terms`, `capabilities`); an older one answers `errorCode: "not_supported"` for what it lacks.
+
+**Contract**
+
+- `--json` (= `--output json`) prints one line: the server's answer as sent (response text untouched, 64-bit integers and decimals stay the strings the server sent, `columnTypes` names them), no colours, spinners or banners. `--output ndjson` is one JSON value per line (rows as objects, or list items), `--output csv` the rows as CSV (`query`, `browse`, `saved run`), `--output table` (default) is for people. Answers the plugin builds (`--all`, `--fields`, `--max-rows`) are written from the parsed values.
+- A failure in a machine mode is one JSON line `{ "success": false, "error": "...", "errorCode": "..." }` (the server's own `success: false` answer is printed as it came; `confirmation`, `current`, `available`, `matches` are added where the code has them). Exit status: `0` ok, `1` failed, `2` `confirmation_required` (needs `--yes`).
+- Nothing is asked unless a person typed the line at the prompt with plain output. A line run by `context.executor.executeCommand(line, context)`, a script or a pipe never prompts. Read the result from `context.process.data` (the parsed answer or failure object) and `context.process.exitCode`, or use `context.executor.capture(line, context)` for the JSON text. A command piped into another gives it the parsed answer as `command.data`.
+- Build the line with `quoteShellWord(text)` from `@qodalis/cli-core`: a query with quotes, newlines, `$`, `{}`, `|`, `>` or backslashes then arrives exactly as written. Query text may also come from `--file <path>` (virtual file system, files plugin) or from piped input (a string, or an object with a `query` field).
+- Every command takes `--server <name|url>`, `--source`/`-s <name>`, `--output`/`-o`, `--json`. Source: `--source`, else the one `data use <name>` remembered (per server, `use --clear` forgets), else the only source; several and none chosen is `source_required` (`available`) in a script. Unknown options are `usage` errors.
+- A source's `canExport: false` refuses `json`, `ndjson` and `csv` on rows and `export` (`forbidden`).
+
+**Commands** (names of objects and saved queries with spaces: quote them or write several words)
+
+| Command | Options | `--json` answer |
+|---|---|---|
+| `sources [name]` | | the sources (or the one named) with `kind`, `terms`, `capabilities`, `maxRows`, `canExport` |
+| `use [name]` | `--clear` | `{ success, server, source }` |
+| `schema [object]` | | `{ source, tables: [{ name, type, columns }] }` (the route every server has) |
+| `objects [filter]` (`ls`) | `--q`, `--namespace`, `--page`, `--size` (1-100, default 50), `--cursor`, `--all`, `--max-rows` | `{ source, items: [{ name, namespace?, label, type, subtype?, rows? }], total?, nextCursor? }`; `--all`: `{ source, items, total, nextCursor?, capped }` |
+| `describe <object>` | | `{ source, object, fields, indexes, references, properties, sample? }` |
+| `count <object>` | | `{ source, object, count, estimated }` |
+| `browse <object>` | `--page`, `--size` (1-200), `--cursor`, `--sort field[:desc]`, `--fields a,b`, `--all`, `--max-rows`, `--request-id` | `{ success, source, columns, columnTypes, rows, rowCount, truncated, executionTime, page?, size, total?, nextCursor? }`; `--all` adds `pages`, `capped` |
+| `query [text]` (`run`) | `--file`, `--param`, `--params`, `--statement all\|n`, `--request-id`, `--yes`, `--max-rows`, `--raw` | the execute answer: `success, source, columns, columnTypes?, rows, rowCount, truncated, error, errorCode?, results?, messages?, affectedRows?, confirmation?` |
+| `explain [text]` | `--file`, `--param`, `--params`, `--request-id` | `{ source, format: 'tree'\|'text', plan?, text?, raw }` |
+| `cancel <requestId>` | | `{ success, requestId, cancelled }` |
+| `export [text]` | `--file`, `--param`, `--params`, `--object`, `--format csv\|json\|ndjson`, `--out <path>`, `--stdout`, `--request-id` | `{ success, format, rows, maxRows?, limitReached, out \| download \| content }` |
+| `relations` (`diagram`) | `--namespace`, `--q`, `--limit` (1-500, default 200), `--format table\|mermaid\|dot` | `{ source, truncated, total?, objects: [{ name, namespace?, label, type, fields: [{ name, type, key?, nullable? }], moreFields? }], relations: [{ name?, from: { object, fields }, to: { object, fields }, onDelete?, onUpdate? }] }` |
+| `access` | `--q`, `--page`, `--size` (1-100, default 50), `--refresh` | `{ source, account, roles?, server, readOnlySource, summary: { read, write, ddl, admin }, objects: { items: [{ object, namespace?, privileges }], total }, grants?, grantsHidden?, notes }` |
+| `saved [list] [filter]` | `--source`, `--scope mine\|shared\|all`, `--q`, `--page`, `--size`, `--all`, `--max-rows` | `{ items, total }` |
+| `saved show\|save\|update\|delete\|run <name\|id>` | `save`: `--description`, `--shared`, `--any-source --language`; `update`: `--name`, `--description`, `--shared/--no-shared`, `--clear-params`, `--expected-version` (`--version` works too); `delete`: `--yes`; `run`: `--param`, `--params`, `--yes`, `--statement`, `--max-rows`, `--raw` | the saved query `{ id, name, description, source, language, query, parameters?, shared, ownerId, ownerName, createdAt, updatedAt, version }`; `delete`: `{ success, id, name, deleted }`; `run`: the execute answer |
+
+- Parameters: `--param name=value` (text), `name:number=5`, `name:integer=…`, `name:decimal=…`, `name:bool=true`, `name:date=…`, `name:datetime=…`, `name:null`, `name:json=[1,2]` (repeatable): the typed form also sends `parameterTypes: { name: type }`, and a number a double cannot hold (an integer beyond 2^53, a decimal with more than 15 significant digits) travels as its text typed `integer` or `decimal`, so `id:number=9007199254740993` keeps every digit (`decimal` always travels as text, keeping its scale; untyped `name=value` is text and sends no type); the server's `invalid_parameter` is reported with exit status 1, naming the parameter, or `--params '{"id":5}'`; `--param` wins. SQL binds `@name`; a missing one is `missing_parameter`.
+- Paging: page sources use `--page`/`--size`; cursor sources (Redis) use `--cursor` with the previous `nextCursor` (exact text). `--all` follows to the end or to `--max-rows` (default 10000, max 1000000) and says `capped: true` when it stopped early. `--fields` is applied after the server answered (the API has no such parameter).
+- Writes: through the server's `data` command the plugin needs nothing more than the command's own flow; on the REST fallback (a server without `data`) the first call carries `confirmWrites: true`. The server answers a write with `confirmation_required` and `confirmation.token` (exit 2 of the server command); without `--yes` a script stops with exit status 2 and prints the details (`--json`: the server's answer) and nothing has run; with `--yes` (or after a person at the prompt says yes, shown the statements) the command sends the request again with `confirmationToken` (over the server's `data` command: runs it again with `--confirm=<token>`; the same source, text and parameters; `saved run` is the same; a token the server no longer accepts is reported, never looped on). `saved delete` needs `--yes` too. **An older server** (a source without `capabilities`) ignores `confirmWrites` and would run a DELETE at once, so the command protects the person itself: a query that is not clearly a read for the source's language (a small, strict classifier: `SELECT`/`SHOW`/`DESCRIBE`/`EXPLAIN` without `ANALYZE`/`VALUES` for SQL, a Redis read command, a MongoDB filter without write keys, an Elasticsearch search, a GraphQL `query`; everything else counts as a write) needs `--yes` or the person's answer BEFORE anything is sent, and the message says the server does not preview writes (exit status 2).
+- Saved queries are found by id or by exact name (the same case first, then any case); `delete`, `update` and `run` never act on a name that only contains the text: several exact names (`ambiguous`) or none (`not_found`, with similar names) is an error that lists the candidates. `--params` is merged by member text, so a 64-bit integer keeps its digits.
+- `--output csv` neutralises spreadsheet formulas as the server's export does (text starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`; numbers stay); `--raw` writes the cells as they are.
+- Cancel: Ctrl+C aborts the call and sends `POST /cancel`; name a run with `--request-id <id>` and stop it from elsewhere with `data cancel <id>`.
+- Export: `--out <path>` writes to the virtual file system, `--stdout` prints the data (with `--json` wrapped as `{ ..., content }`), else the host downloads it; `--object <name>` exports a whole object.
+- Relations: for relational sources (`capabilities.relations`). `--format mermaid` prints an `erDiagram` and `--format dot` a Graphviz graph (key fields and the fields relations use), plain text a person or an AI can paste; `--json` is the server's answer (`total` says how many objects matched before `--limit` cut the list; absent on older servers). Not supported on MongoDB, Redis, Elasticsearch.
+- Access: `capabilities.access`. `grantsHidden: true` means roles or grants exist but the caller lacks `data:manage` (field absent: nothing hidden, or an older server); `--refresh` bypasses the server's 60 second cache.
+
+**Error codes**: `usage`, `no_server`, `unknown_server`, `connection_failed`, `unauthorized`, `forbidden`, `rate_limited`, `not_supported`, `no_sources`, `unknown_source`, `source_required`, `unknown_object`, `unknown_field`, `unknown_request`, `not_found`, `ambiguous`, `read_only`, `object_not_allowed`, `masked_column`, `single_statement`, `query_too_long`, `missing_parameter`, `confirmation_required`, `declined`, `duplicate_request`, `timeout`, `cancelled`, `version_conflict`, `files_unavailable`, `file_not_found`, `file_error`, `bad_request`, `conflict`, `server_error`, `failed`.
+
+```bash
+# SQL
+data query shop "SELECT id, name FROM customers WHERE country = @c" --param c=Romania --json
+data query shop "UPDATE customers SET plan = 'pro' WHERE id = @id" --param id:number=7 --yes --json
+# MongoDB (text untouched)
+data query 'db.customers.find({ "address.city": { "$in": ["Oslo", "Riga"] } }).limit(5)' --source docs --json
+# Redis (cursor paging)
+data objects cache --size 100 --json         # { items, nextCursor }
+data objects cache --cursor 18446744073709551615 --json
+# Elasticsearch
+data query 'GET products/_search
+{ "query": { "match": { "name": "tool" } }, "size": 5 }' --source search --json
+# Relations (diagram) and access
+data relations shop --format mermaid
+data access shop --json
+# Saved queries and export
+data saved run "active users" --param id:number=7 --json
+data export shop "SELECT * FROM orders" --format csv --out /home/orders.csv --json
+```
+
+```typescript
+import { quoteShellWord } from '@qodalis/cli-core';
+// Preferred: run() gives the result back and never touches your own context.process (see "Calling commands from code")
+const result = await context.run({ command: 'data query', args: [sql], options: { source: 'shop', json: true } }, { signal });
+const answer = result.data;                 // the parsed answer, or { success: false, error, errorCode, ... }
+const ok = result.exitCode === 0;           // 2: needs --yes
+
+// Or build a typed line:
+await context.executor.executeCommand(`data query shop ${quoteShellWord(sql)}  --json`, context);
+const same = context.process.data;          // read straight after, one slot per context
+```
 
 ### Server logs and Seq (.NET)
 
@@ -1141,7 +1531,7 @@ Every server plugin can be used from the terminal, either through **server-side 
 | admin (live logs) | `server logs [--level] [--pattern] [--file]` | `logs:read` | `@qodalis/cli-server-logs` |
 | audit | `audit`, `audit clear`, `last [user]` | `audit:read`, `audit:clear` | `@qodalis/cli-users` |
 | aws | `aws configure\|status\|s3\|ec2\|lambda\|cloudwatch\|sns\|sqs\|iam\|dynamodb\|ecs ...` | `aws:read` on every command; also `aws:write` on `aws configure set`, `s3 cp/rm/mb/rb`, `ec2 start/stop/reboot`, `lambda invoke`, `sqs send/purge`, `sns publish` | server |
-| data-explorer | `data-explorer [--server]` (query console) | `data:query` (+ the source's) | `@qodalis/cli-data-explorer` |
+| data-explorer | `data [--server]` (query console; `data-explorer` is the deprecated name; the terminal UI of the server's `data` command); scriptable: `data sources\|use\|schema\|objects\|describe\|count\|browse\|query\|explain\|cancel\|export\|relations\|access\|saved ...` (see "Data explorer from the terminal: automation") | `data:query` (+ the source's) | `@qodalis/cli-data-explorer` |
 | databases | `databases [list]` (alias `db`), `databases stats\|migrations [<db>]`, `databases up\|down [<db>] [--to] [--dry-run]`, `databases runs [<db>] [-n 1-100]` | `databases:read`; up/down `databases:migrate` | server |
 | docker | `docker [hosts\|ps\|inspect\|logs\|stats\|start\|stop\|restart\|kill\|pause\|unpause\|rm\|exec\|images\|pull\|rmi\|stacks\|compose\|volumes\|networks\|system] ...` | `docker:read` on the root and every read; `docker:manage` start/stop/restart/kill/pause/unpause, `pull`, `stacks start/stop/restart/pull`; `docker:exec` `exec`; `docker:admin` `rm`, `rmi`, prunes, `volumes`/`networks` create/rm, `stacks up/down/rm` | server |
 | docs | `docs list [--group]`, `docs read <slug>` (aliases `show`, `cat`) | none | server |
