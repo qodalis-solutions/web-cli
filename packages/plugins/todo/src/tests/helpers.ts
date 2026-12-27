@@ -56,7 +56,7 @@ export function installApi(routes: Record<string, Handler>): Call[] {
         if (handler === undefined) {
             return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
         }
-        let reply: any = typeof handler === 'function' ? handler(call) : handler;
+        let reply: any = await (typeof handler === 'function' ? handler(call) : handler);
         const isReply =
             reply && typeof reply === 'object' && !Array.isArray(reply) && Object.keys(reply).every((k) => ['status', 'body', 'network'].includes(k)) && ('network' in reply || typeof reply.status === 'number');
         if (!isReply) reply = { body: reply };

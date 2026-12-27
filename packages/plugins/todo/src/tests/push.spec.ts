@@ -333,8 +333,47 @@ describe('todo push', () => {
         expect([...r.stdout, ...r.stderr].join('\n')).not.toMatch(/\u001b/);
     });
 
+    /** A Web Locks manager that grants a name to one holder at a time, and answers null to `ifAvailable` requests for a held name. */
+    function fakeLocks() {
+        const held = new Set<string>();
+        const requests: Array<{ name: string; options: any }> = [];
+        return {
+            requests,
+            request: async (name: string, options: any, cb: (lock: unknown) => Promise<any>) => {
+                requests.push({ name, options });
+                if (held.has(name)) return cb(null);
+                held.add(name);
+                try {
+                    return await cb({ name });
+                } finally {
+                    held.delete(name);
+                }
+            },
+        };
+    }
+
+    /** A project that holds every creation until `release()` is called. */
+    function gatedProject() {
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => (release = resolve));
+        const routes = base({
+            'GET /projects/DEMO': projectView('DEMO', { statuses: STATUSES }),
+            'POST /tasks': async (): Promise<any> => {
+                await gate;
+                return taskView('DEMO-1', { reporter: { id: ME.id, name: ME.name } });
+            },
+        });
+        return { release, routes };
+    }
+
     describe('one push at a time', () => {
-        it('a second push while one runs is refused (Web Locks)', async () => {
+        let original: () => any;
+        beforeEach(() => (original = pushLocks.api));
+        afterEach(() => (pushLocks.api = original));
+
+        it('with Web Locks a second push is refused by the lock alone (no state mark is involved)', async () => {
+            const locks = fakeLocks();
+            pushLocks.api = () => locks;
             await addLocal('add One', 'add Two');
             let release!: () => void;
             const gate = new Promise<void>((resolve) => (release = resolve));
@@ -345,69 +384,191 @@ describe('todo push', () => {
                     return taskView('DEMO-1', { reporter: { id: ME.id, name: ME.name } });
                 },
             }));
-            // the fake answers synchronously, so hold the first push on its first creation
-            (window.fetch as jasmine.Spy).and.callFake(async (input: any, init?: any) => {
-                const url = new URL(String(input));
-                const path = url.pathname.replace('/api/v1/qcli/tasks', '');
-                const method = init?.method ?? 'GET';
-                calls.push({ method, url: String(input), path, query: {}, body: init?.body ? JSON.parse(init.body) : undefined, headers: {} });
-                if (url.pathname.endsWith('/sessions/current')) return new Response(JSON.stringify(sessionAs(ME.id, ME.name)), { status: 200 });
-                if (method === 'GET') return new Response(JSON.stringify(projectView('DEMO', { statuses: STATUSES })), { status: 200 });
-                await gate;
-                return new Response(JSON.stringify(taskView('DEMO-1', { reporter: { id: ME.id, name: ME.name } })), { status: 201 });
-            });
             const first = s.harness.execute('todo push -p DEMO --yes');
             await new Promise((r) => setTimeout(r, 50));
+            const store = (s.harness as any).stateStoreManager.getProcessorStateStore(s.processor);
+            expect((store.getState() as any).pushing).toBeUndefined();
             const second = await s.harness.execute('todo push -p DEMO --yes');
             expect(second.exitCode).toBe(1);
             expect(second.stderr.join('\n')).toContain('another push is running');
             release();
-            const done = await first;
-            expect(done.output).toContain('Pushed 2 of 2 to DEMO.');
+            expect((await first).output).toContain('Pushed 2 of 2 to DEMO.');
             expect(calls.filter((c) => c.method === 'POST').length).toBe(2);
+            expect(locks.requests.length).toBe(2);
+            expect(locks.requests.every((r) => r.options.ifAvailable === true && r.name === 'qodalis-todo-push:main|u-nico')).toBe(true);
         });
 
-        it('without Web Locks the mark in the state does the same, and a mark older than 2 minutes is stale', async () => {
-            const original = pushLocks.api;
+        it('with Web Locks a mark left in the state by a closed tab does not block the push', async () => {
+            pushLocks.api = () => fakeLocks();
+            await addLocal('add One');
+            const store = (s.harness as any).stateStoreManager.getProcessorStateStore(s.processor);
+            store.updateState({ pushing: { 'main|u-nico': new Date().toISOString() } });
+            installApi(base({ 'GET /projects/DEMO': projectView('DEMO', { statuses: STATUSES }), 'POST /tasks': taskView('DEMO-1', { reporter: { id: ME.id, name: ME.name } }) }));
+            const r = await s.harness.execute('todo push -p DEMO --yes');
+            expect(r.output).toContain('Pushed 1 of 1 to DEMO.');
+        });
+
+        it('the lock is taken before anything is asked: a push waiting at the prompt holds the others off, and creates one project only', async () => {
+            const locks = fakeLocks();
+            pushLocks.api = () => locks;
+            const interactive = setup(undefined, { interactive: true });
+            await interactive.harness.execute('todo add One');
+            await serverMode(interactive);
+            let answer!: (yes: boolean) => void;
+            const prompt = new Promise<boolean>((resolve) => (answer = resolve));
+            const calls = installApi(personalRoutes());
+            interactive.harness.setReaderResponses(prompt);
+            const first = interactive.harness.execute('todo push');
+            await new Promise((r) => setTimeout(r, 50));
+            const second = await interactive.harness.execute('todo push --yes');
+            expect(second.exitCode).toBe(1);
+            expect(second.stderr.join('\n')).toContain('another push is running');
+            answer(true);
+            expect((await first).output).toContain('Pushed 1 of 1 to NICOLAEL.');
+            expect(calls.filter((c) => c.method === 'POST' && c.path === '/projects').length).toBe(1);
+        });
+
+        it('the state is read again after the prompt: tasks another tab pushed meanwhile are not copied, and nothing is created', async () => {
             pushLocks.api = () => undefined;
-            try {
-                await addLocal('add One');
-                const store = (s.harness as any).stateStoreManager.getProcessorStateStore(s.processor);
-                installApi(base({ 'GET /projects/DEMO': projectView('DEMO', { statuses: STATUSES }), 'POST /tasks': taskView('DEMO-1', { reporter: { id: ME.id, name: ME.name } }) }));
-                store.updateState({ pushing: { 'main|u-nico': new Date(Date.now() - 30_000).toISOString() } });
-                const busy = await s.harness.execute('todo push -p DEMO --yes');
-                expect(busy.exitCode).toBe(1);
-                expect(busy.stderr.join('\n')).toContain('another push is running');
-                store.updateState({ pushing: { 'main|u-nico': new Date(Date.now() - 3 * 60_000).toISOString() } });
-                const stale = await s.harness.execute('todo push -p DEMO --yes');
-                expect(stale.output).toContain('Pushed 1 of 1 to DEMO.');
-                expect(((store.getState() as any).pushing ?? {})['main|u-nico']).toBeUndefined();
-            } finally {
-                pushLocks.api = original;
-            }
+            const interactive = setup(undefined, { interactive: true });
+            await interactive.harness.execute('todo add One');
+            await serverMode(interactive);
+            let answer!: (yes: boolean) => void;
+            const prompt = new Promise<boolean>((resolve) => (answer = resolve));
+            const calls = installApi(personalRoutes());
+            interactive.harness.setReaderResponses(prompt);
+            const first = interactive.harness.execute('todo push');
+            await new Promise((r) => setTimeout(r, 50));
+            const store = (interactive.harness as any).stateStoreManager.getProcessorStateStore(interactive.processor);
+            store.updateState({ todos: interactive.processor.getTodos().map((t) => ({ ...t, pushed: { server: 'main', account: ME.id, ref: 'NICOLAEL-1', at: new Date().toISOString(), fp: 'x' } })) });
+            answer(true);
+            const r = await first;
+            expect(r.output).toContain('Nothing left to push');
+            expect(calls.some((c) => c.method === 'POST')).toBe(false);
+        });
+
+        it('without Web Locks the mark in the state does the same, a mark older than 2 minutes is stale, and so is one dated in the future', async () => {
+            pushLocks.api = () => undefined;
+            await addLocal('add One');
+            const store = (s.harness as any).stateStoreManager.getProcessorStateStore(s.processor);
+            installApi(base({ 'GET /projects/DEMO': projectView('DEMO', { statuses: STATUSES }), 'POST /tasks': taskView('DEMO-1', { reporter: { id: ME.id, name: ME.name } }) }));
+            store.updateState({ pushing: { 'main|u-nico': new Date(Date.now() - 30_000).toISOString() } });
+            const busy = await s.harness.execute('todo push -p DEMO --yes');
+            expect(busy.exitCode).toBe(1);
+            expect(busy.stderr.join('\n')).toContain('another push is running');
+            store.updateState({ pushing: { 'main|u-nico': new Date(Date.now() + 10 * 60_000).toISOString() } });
+            const future = await s.harness.execute('todo push -p DEMO --yes');
+            expect(future.output).toContain('Pushed 1 of 1 to DEMO.');
+            await addLocal('add Two');
+            store.updateState({ pushing: { 'main|u-nico': new Date(Date.now() - 3 * 60_000).toISOString() } });
+            const stale = await s.harness.execute('todo push -p DEMO --yes');
+            expect(stale.output).toContain('Pushed 1 of 1 to DEMO.');
+            expect(((store.getState() as any).pushing ?? {})['main|u-nico']).toBeUndefined();
         });
     });
 
     describe('a lost answer', () => {
-        it('a task still marked "sent" is looked up in the project and adopted, not created again', async () => {
-            await addLocal('add Lost one', 'add Fresh');
+        const mark = (id: number, extra: Record<string, any> = {}) => {
             const store = (s.harness as any).stateStoreManager.getProcessorStateStore(s.processor);
-            const at = new Date().toISOString();
-            store.updateState({ todos: s.processor.getTodos().map((t) => (t.id === 1 ? { ...t, sent: { server: 'main', account: ME.id, at } } : t)) });
-            const calls = installApi(base({
-                'GET /projects/DEMO': projectView('DEMO', { statuses: STATUSES }),
+            store.updateState({ todos: s.processor.getTodos().map((t) => (t.id === id ? { ...t, ...extra } : t)) });
+        };
+        const sent = (at = new Date(), server = 'main', account = ME.id) => ({ sent: { server, account, at: at.toISOString() } });
+        const mine = (ref: string, title: string, createdAt = new Date(Date.now() + 1000), reporter = ME.id) =>
+            taskView(ref, { title, reporter: { id: reporter, name: 'x' }, createdAt: createdAt.toISOString() });
+        const project = (extra: Record<string, any> = {}) =>
+            base({ 'GET /projects/DEMO': projectView('DEMO', { statuses: STATUSES }), 'POST /tasks': (c: Call) => taskView('DEMO-99', { title: c.body.title, reporter: { id: ME.id, name: ME.name } }), ...extra });
+        const posted = (calls: Call[]) => calls.filter((c) => c.method === 'POST' && c.path === '/tasks').map((c) => c.body.title);
+
+        it('adopts the one task that matches (same title, made by the account, after the mark), skipping those that do not', async () => {
+            await addLocal('add Lost one', 'add Fresh');
+            mark(1, sent());
+            const calls = installApi(project({
                 'GET /tasks': page([
-                    taskView('DEMO-7', { title: 'Lost one', reporter: { id: ME.id, name: ME.name }, createdAt: new Date(Date.now() + 1000).toISOString() }),
-                    taskView('DEMO-8', { title: 'Lost one', reporter: { id: 'someone', name: 'x' }, createdAt: new Date(Date.now() + 1000).toISOString() }),
-                    taskView('DEMO-3', { title: 'Lost one', reporter: { id: ME.id, name: ME.name }, createdAt: '2020-01-01T00:00:00.000Z' }),
+                    mine('DEMO-1', 'Lost one', new Date(Date.now() + 1000), 'someone'),
+                    mine('DEMO-2', 'Lost one', new Date('2020-01-01')),
+                    mine('DEMO-3', 'Other title'),
+                    mine('DEMO-7', 'Lost one'),
                 ]),
-                'POST /tasks': taskView('DEMO-9', { title: 'Fresh', reporter: { id: ME.id, name: ME.name } }),
             }));
             const r = await s.harness.execute('todo push -p DEMO --yes');
             expect(r.output).toContain('Pushed 2 of 2 to DEMO.');
-            const posted = calls.filter((c) => c.method === 'POST' && c.path === '/tasks').map((c) => c.body.title);
-            expect(posted).toEqual(['Fresh']);
+            expect(posted(calls)).toEqual(['Fresh']);
             expect(s.processor.getTodos().find((t) => t.id === 1)!.pushed!.ref).toBe('DEMO-7');
+        });
+
+        it('does not adopt a task another local task already claims: two local tasks with the same title', async () => {
+            await addLocal('add Standup', 'add Standup');
+            mark(1, { pushed: { server: 'main', account: ME.id, ref: 'DEMO-1', at: new Date().toISOString(), fp: JSON.stringify(['Standup', false, '']) } });
+            mark(2, sent());
+            const calls = installApi(project({ 'GET /tasks': page([mine('DEMO-1', 'Standup')]), 'GET /tasks/DEMO-1': taskView('DEMO-1') }));
+            const r = await s.harness.execute('todo push -p DEMO --yes --remove-local');
+            expect(r.exitCode).toBe(1);
+            expect(posted(calls)).toEqual([]);
+            expect(r.stderr.join('\n')).toContain('may already exist on the server');
+            expect(r.stderr.join('\n')).toContain('--resend');
+            expect(s.processor.getTodos().find((t) => t.id === 2)!.pushed).toBeUndefined();
+            // the one that is on the server is the only one removed
+            expect(texts().length).toBe(1);
+            expect(s.processor.getTodos()[0].id).toBe(2);
+        });
+
+        it('does not adopt (nor create) when the mark is older than 10 minutes', async () => {
+            await addLocal('add Old one');
+            mark(1, sent(new Date(Date.now() - 11 * 60_000)));
+            const calls = installApi(project({ 'GET /tasks': page([mine('DEMO-5', 'Old one', new Date(Date.now() - 10 * 60_000))]) }));
+            const r = await s.harness.execute('todo push -p DEMO --yes');
+            expect(r.exitCode).toBe(1);
+            expect(posted(calls)).toEqual([]);
+            expect(r.stderr.join('\n')).toContain('may already exist on the server');
+            expect(s.processor.getTodos()[0].pushed).toBeUndefined();
+        });
+
+        it('ignores a mark made for another server or account, and creates the task', async () => {
+            await addLocal('add Elsewhere');
+            mark(1, sent(new Date(), 'other'));
+            const calls = installApi(project({ 'GET /tasks': page([mine('DEMO-3', 'Elsewhere')]) }));
+            const r = await s.harness.execute('todo push -p DEMO --yes');
+            expect(r.exitCode).toBe(0);
+            expect(posted(calls)).toEqual(['Elsewhere']);
+            expect(calls.some((c) => c.method === 'GET' && c.path === '/tasks')).toBe(false);
+            await addLocal('add Someone else\'s');
+            mark(2, sent(new Date(), 'main', 'u-other'));
+            const again = installApi(project({ 'GET /tasks': page([mine('DEMO-4', 'Someone else\'s')]) }));
+            await s.harness.execute('todo push -p DEMO --yes');
+            expect(posted(again)).toEqual(['Someone else\'s']);
+        });
+
+        it('with more than one candidate it adopts none and creates none', async () => {
+            await addLocal('add Twice');
+            mark(1, sent());
+            const calls = installApi(project({ 'GET /tasks': page([mine('DEMO-5', 'Twice'), mine('DEMO-6', 'Twice')]) }));
+            const r = await s.harness.execute('todo push -p DEMO --yes');
+            expect(r.exitCode).toBe(1);
+            expect(posted(calls)).toEqual([]);
+            expect(r.stderr.join('\n')).toContain('may already exist on the server');
+        });
+
+        it('with a fresh mark and no candidate it is still not created (the answer may have been lost): --resend creates it', async () => {
+            await addLocal('add Never arrived');
+            mark(1, sent());
+            const calls = installApi(project({ 'GET /tasks': page([]) }));
+            const r = await s.harness.execute('todo push -p DEMO --yes');
+            expect(r.exitCode).toBe(1);
+            expect(posted(calls)).toEqual([]);
+            expect(r.stderr.join('\n')).toContain('may already exist on the server');
+            const again = await s.harness.execute('todo push -p DEMO --yes --resend');
+            expect(again.exitCode).toBe(0);
+            expect(posted(calls)).toEqual(['Never arrived']);
+        });
+
+        it('--resend creates the tasks that were held back', async () => {
+            await addLocal('add Held');
+            mark(1, sent(new Date(Date.now() - 11 * 60_000)));
+            const calls = installApi(project({ 'GET /tasks': page([mine('DEMO-5', 'Held', new Date(Date.now() - 10 * 60_000))]) }));
+            const r = await s.harness.execute('todo push -p DEMO --yes --resend');
+            expect(r.exitCode).toBe(0);
+            expect(posted(calls)).toEqual(['Held']);
+            expect(s.processor.getTodos()[0].pushed!.ref).toBe('DEMO-99');
         });
 
         it('marks a task "sent" before the request, and a failed answer from the server clears it', async () => {
@@ -485,6 +646,35 @@ describe('todo push', () => {
             const r = await s.harness.execute('todo push -p DEMO --yes --remove-local');
             expect(texts()).toEqual(['One']);
             expect([...r.stdout, ...r.stderr].join('\n')).toContain('could not be checked');
+        });
+
+        it('never removes tasks whose server ref is claimed by more than one local task', async () => {
+            await addLocal('add Same', 'add Same');
+            const store = (s.harness as any).stateStoreManager.getProcessorStateStore(s.processor);
+            const fp = JSON.stringify(['Same', false, '']);
+            store.updateState({ todos: s.processor.getTodos().map((t) => ({ ...t, pushed: { server: 'main', account: ME.id, ref: 'DEMO-1', at: new Date().toISOString(), fp } })) });
+            installApi(base({ 'GET /tasks/DEMO-1': taskView('DEMO-1') }));
+            const r = await s.harness.execute('todo push -p DEMO --yes --remove-local');
+            expect(texts()).toEqual(['Same', 'Same']);
+            expect([...r.stdout, ...r.stderr].join('\n')).toContain('claimed by more than one local task');
+        });
+
+        it('removes by id, ref and fingerprint: a task re-added under the same id during the prompt is kept', async () => {
+            const interactive = setup(undefined, { interactive: true });
+            await interactive.harness.execute('todo add Keep me');
+            await serverMode(interactive);
+            installApi(base({ 'GET /projects/DEMO': projectView('DEMO', { statuses: STATUSES }), 'POST /tasks': taskView('DEMO-1', { reporter: { id: ME.id, name: ME.name } }), 'GET /tasks/DEMO-1': taskView('DEMO-1') }));
+            let answer!: (yes: boolean) => void;
+            const second = new Promise<boolean>((resolve) => (answer = resolve));
+            interactive.harness.setReaderResponses(true, second);
+            const run = interactive.harness.execute('todo push -p DEMO --remove-local');
+            await new Promise((r) => setTimeout(r, 80));
+            const store = (interactive.harness as any).stateStoreManager.getProcessorStateStore(interactive.processor);
+            // another tab removed task 1 and added a new one that got the same id
+            store.updateState({ todos: [{ id: 1, text: 'A different task', completed: false, createdAt: new Date().toISOString() }] });
+            answer(true);
+            await run;
+            expect(interactive.processor.getTodos().map((t) => t.text)).toEqual(['A different task']);
         });
 
         it('never deletes local tasks without --remove-local', async () => {

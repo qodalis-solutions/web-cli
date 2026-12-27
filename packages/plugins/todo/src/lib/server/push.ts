@@ -13,7 +13,7 @@ import { TasksApiError, TasksClient, TasksNetworkError } from './tasks-client';
 import { clean } from './text';
 import { checkKey } from './commands';
 
-export const PUSH_SPEC: LineSpec = { values: ['project', 'server'], lists: [], bools: ['yes', 'remove-local'], short: { p: 'project' } };
+export const PUSH_SPEC: LineSpec = { values: ['project', 'server'], lists: [], bools: ['yes', 'remove-local', 'resend'], short: { p: 'project' } };
 
 /** The name of the personal project `todo push` creates. */
 export const PERSONAL_NAME = 'Personal';
@@ -23,7 +23,7 @@ export const PERSONAL_NAME = 'Personal';
  * characters (so a numeric suffix of two digits still fits the 10 of a key). Without a name: `PERSONAL`.
  */
 export function personalKeyBase(userName: string | undefined): string {
-    let base = String(userName ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^[0-9]+/, '').slice(0, 8);
+    let base = String(userName ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^[0-9]+/, '').slice(0, 8);
     if (!base) return 'PERSONAL';
     if (base.length < 2) base = `${base}TASKS`.slice(0, 8);
     return base;
@@ -46,8 +46,9 @@ async function patchTodo(state: ICliStateStore, id: number, change: (t: TodoItem
     await state.update((s) => ({ todos: ((s['todos'] as TodoItem[] | undefined) ?? []).map((t) => (t.id === id ? change(migrateTodoItem(t)) : t)) }));
 }
 
-async function removeLocal(state: ICliStateStore, ids: number[]): Promise<void> {
-    await state.update((s) => ({ todos: ((s['todos'] as TodoItem[] | undefined) ?? []).filter((t) => !ids.includes(t.id)) }));
+async function removeLocal(state: ICliStateStore, shown: TodoItem[]): Promise<void> {
+    const same = (t: TodoItem) => shown.some((x) => x.id === t.id && x.pushed?.ref === t.pushed?.ref && fingerprintOf(x) === fingerprintOf(t));
+    await state.update((s) => ({ todos: ((s['todos'] as TodoItem[] | undefined) ?? []).filter((t) => !same(migrateTodoItem(t))) }));
 }
 
 interface Target {
@@ -137,38 +138,69 @@ async function confirm(context: ICliExecutionContext, line: ParsedLine, question
     return (await context.reader.readConfirm(question, false)) === true;
 }
 
+/** How long after the mark a sent task can still be adopted, and the window after it in which the server task must have been created. */
+const ADOPT_MS = 10 * 60_000;
+
+type Held = { reason: string };
+
+/**
+ * A task that was sent and whose answer was lost, found again on the server. Adopted only when the mark is for this server and account, is
+ * younger than 10 minutes, and exactly one server task matches (same title, made by the account, created from the mark on) that no other local
+ * task claims. `undefined`: the task was never sent from here, create it; a {@link Held}: it may exist, do not create it (`--resend` does).
+ */
+async function findSent(
+    client: TasksClient,
+    project: string,
+    task: TodoItem,
+    identity: Identity | undefined,
+    claimed: Set<string>,
+): Promise<string | Held | undefined> {
+    const mark = task.sent;
+    if (!mark || mark.server !== client.serverName || (mark.account ?? '') !== (identity?.id ?? '')) return undefined;
+    const may = { reason: 'may already exist on the server (an earlier push may have created it): todo push --resend creates it anyway' };
+    const age = Date.now() - Date.parse(mark.at);
+    if (!identity?.id || !(age >= -SKEW_MS) || age > ADOPT_MS) return may;
+    const since = Date.parse(mark.at) - SKEW_MS;
+    const { title } = titleOf(task.text);
+    const found = await client.listTasks({ project, q: title.slice(0, 200), size: 100 });
+    const candidates = found.items.filter(
+        (t) => t.title === title && t.reporter?.id === identity.id && Date.parse(t.createdAt) >= since && Date.parse(t.createdAt) <= Date.parse(mark.at) + ADOPT_MS && !claimed.has(t.ref),
+    );
+    return candidates.length === 1 ? candidates[0].ref : may;
+}
+
 /** Clock skew between the terminal and the server that a "created after the mark" test tolerates. */
 const SKEW_MS = 2 * 60_000;
 
-/** A task that was sent and whose answer was lost: the one in the project with the same title, made by the caller after the mark. */
-async function findSent(client: TasksClient, project: string, task: TodoItem, identity: Identity | undefined): Promise<string | undefined> {
-    if (!task.sent || !identity?.id) return undefined;
-    const since = Date.parse(task.sent.at) - SKEW_MS;
-    const { title } = titleOf(task.text);
-    const found = await client.listTasks({ project, q: title.slice(0, 200), size: 100 });
-    return found.items.find((t) => t.title === title && t.reporter?.id === identity.id && Date.parse(t.createdAt) >= since)?.ref;
-}
-
 /**
- * `todo push`: copies the local list into a project of the server. Local tasks are never deleted by the push itself; `--remove-local` removes
- * the ones that are on the server and unchanged since, after showing what it will remove.
+ * `todo push`: copies the local list into a project of the server. The whole run (finding the project, the confirmation, the copying and the
+ * removal) holds the push lock, and the local list is read again after every prompt. Local tasks are never deleted by the push itself;
+ * `--remove-local` removes the ones that are on the server and unchanged since, after showing what it will remove.
  */
 export async function push(context: ICliExecutionContext, client: TasksClient, line: ParsedLine): Promise<void> {
     const { writer } = context;
     const server = client.serverName;
-    const removeLocalToo = line.bools.has('remove-local');
-    const all = todosOf(context.state);
-
-    if (!all.length) {
+    if (!todosOf(context.state).length) {
         writer.writeInfo('The local list is empty: nothing to push.');
         return;
     }
     const identity = await identityOf(client);
     const account = identity?.id ?? '';
+    const outcome = await withPushLock(context.state, `${server}|${account}`, () => pushLocked(context, client, line, identity));
+    if (outcome === BUSY) throw new UsageError('another push is running (in this or another tab): wait for it, then run todo push again.');
+    if (outcome) context.process.exit(1, { silent: true });
+}
 
+/** Runs under the push lock; true when something failed. */
+async function pushLocked(context: ICliExecutionContext, client: TasksClient, line: ParsedLine, identity: Identity | undefined): Promise<boolean> {
+    const { writer } = context;
+    const server = client.serverName;
+    const account = identity?.id ?? '';
+    const removeLocalToo = line.bools.has('remove-local');
+    const resend = line.bools.has('resend');
     let failed = 0;
     const pendingOf = (list: TodoItem[]) => list.filter((t) => !mine(t, server, account));
-    const pending = pendingOf(all);
+    const pending = pendingOf(todosOf(context.state));
 
     if (pending.length) {
         const target = await resolveTarget(context, client, line, identity);
@@ -184,10 +216,14 @@ export async function push(context: ICliExecutionContext, client: TasksClient, l
         );
         if (!(await confirm(context, line, `Copy ${pending.length} task${pending.length === 1 ? '' : 's'} to ${clean(target.key)}?`, `this copies ${pending.length} tasks to ${clean(server)}: add --yes to confirm`))) {
             writer.writeInfo('Cancelled.');
-            return;
+            return false;
         }
 
-        const outcome = await withPushLock(context.state, `${server}|${account}`, async () => {
+        // The list may have changed while the question was open (another tab): what is pending now decides
+        const work = pendingOf(todosOf(context.state));
+        if (!work.length) {
+            writer.writeInfo('Nothing left to push: another push copied them meanwhile.');
+        } else {
             let project = target.project;
             if (target.toCreate) {
                 project = await createPersonal(client, target.base ?? target.key, target.key);
@@ -199,9 +235,9 @@ export async function push(context: ICliExecutionContext, client: TasksClient, l
             const statuses: StatusView[] = project!.statuses ?? (await client.listStatuses(project!.key));
             const todoStatus = firstOfCategory(statuses, 'todo');
             const doneStatus = firstOfCategory(statuses, 'done');
+            // Refs that a local task already stands for: a lost answer is never adopted onto one of them
+            const claimed = new Set(todosOf(context.state).filter((t) => t.pushed?.server === server).map((t) => t.pushed!.ref));
 
-            // What is pending now: another tab may have pushed some meanwhile
-            const work = pendingOf(todosOf(context.state));
             const problems: string[] = [];
             let pushed = 0;
             let unassigned = 0;
@@ -218,10 +254,16 @@ export async function push(context: ICliExecutionContext, client: TasksClient, l
                     patchTodo(context.state, task.id, (t) => ({ ...t, sent: undefined, pushed: { server, account, ref, at: new Date().toISOString(), fp } }));
                 try {
                     // An earlier push sent it and lost the answer: it may be on the server already
-                    const adopted = await findSent(client, project!.key, task, identity);
-                    if (adopted) {
-                        await markPushed(adopted);
+                    const found = resend ? undefined : await findSent(client, project!.key, task, identity, claimed);
+                    if (typeof found === 'string') {
+                        claimed.add(found);
+                        await markPushed(found);
                         pushed++;
+                        continue;
+                    }
+                    if (found) {
+                        failed++;
+                        problems.push(`#${task.id} ${clean(task.text)}: ${found.reason}`);
                         continue;
                     }
                     await patchTodo(context.state, task.id, (t) => ({ ...t, sent: { server, account, at: new Date().toISOString() } }));
@@ -235,6 +277,7 @@ export async function push(context: ICliExecutionContext, client: TasksClient, l
                         created = await client.createTask(body);
                         unassigned++;
                     }
+                    claimed.add(created.ref);
                     await markPushed(created.ref);
                     pushed++;
                 } catch (err) {
@@ -255,15 +298,13 @@ export async function push(context: ICliExecutionContext, client: TasksClient, l
             if (pushed) writer.writeSuccess(`Pushed ${pushed} of ${work.length} to ${clean(project!.key)}.`);
             if (unassigned) writer.writeWarning(`${unassigned} task${unassigned === 1 ? '' : 's'} could not be assigned to you (the server does not accept your account there): see them with todo ls --all --project ${clean(project!.key)}`);
             for (const p of problems) writer.writeError(`Not pushed: ${clean(p)}`);
-        });
-        if (outcome === BUSY) throw new UsageError('another push is running (in this or another tab): wait for it, then run todo push again.');
+        }
     } else {
         writer.writeInfo(`Nothing to push: every local task is already on ${clean(server)}.`);
     }
 
     if (removeLocalToo) await removeLocalTasks(context, client, line, server, account);
-
-    if (failed) context.process.exit(1, { silent: true });
+    return failed > 0;
 }
 
 /**
@@ -279,8 +320,14 @@ async function removeLocalTasks(context: ICliExecutionContext, client: TasksClie
     }
     const removable: TodoItem[] = [];
     const kept: string[] = [];
+    const claims = new Map<string, number>();
+    for (const t of candidates) claims.set(t.pushed!.ref, (claims.get(t.pushed!.ref) ?? 0) + 1);
     for (const t of candidates) {
         const label = `#${t.id} ${clean(t.text)}`;
+        if ((claims.get(t.pushed!.ref) ?? 0) > 1) {
+            kept.push(`${label}: ${clean(t.pushed!.ref)} is claimed by more than one local task`);
+            continue;
+        }
         if (t.pushed?.fp !== undefined && t.pushed.fp !== fingerprintOf(t)) {
             kept.push(`${label}: changed since the push`);
             continue;
@@ -304,7 +351,8 @@ async function removeLocalTasks(context: ICliExecutionContext, client: TasksClie
     writer.writeln(writer.wrapInColor(`Remove ${removable.length} task${removable.length === 1 ? '' : 's'} from the local list (they are on ${clean(server)} and unchanged):`, CliForegroundColor.Cyan));
     writer.writeTable(['#', 'Task', 'On the server'], removable.map((t) => [String(t.id), clean(t.text.length > 60 ? `${t.text.slice(0, 59)}…` : t.text), clean(t.pushed!.ref)]));
     if (await confirm(context, line, `Remove ${removable.length} task${removable.length === 1 ? '' : 's'} from the local list?`, `this removes ${removable.length} tasks from the local list: add --yes to confirm`)) {
-        await removeLocal(context.state, removable.map((t) => t.id));
+        // Only what was shown: a task re-added under the same id meanwhile is another task
+        await removeLocal(context.state, removable);
         writer.writeSuccess(`Removed ${removable.length} task${removable.length === 1 ? '' : 's'} from the local list.`);
     } else {
         writer.writeInfo('The local list is unchanged.');
