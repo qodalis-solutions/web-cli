@@ -20,6 +20,7 @@ import { ICliInputReader } from './input-reader';
 import { ICliBackgroundServiceRegistry } from './background-service';
 import { ICliEventBus } from './event-bus';
 import { CliOptions, ICliUserSession } from '../models';
+import type { CliCommandResult, CliRunCommand, CliRunOptions } from '../models/run';
 
 /**
  * A managed timer handle returned by createInterval/createTimeout.
@@ -163,6 +164,13 @@ export interface ICliExecutionContext {
      * and programmatic execution to ensure identical behaviour.
      */
     submitCommand(command: string): Promise<void>;
+
+    /**
+     * Run a command from code and get its result (`exitCode`, `data`, `output`, `error`); see
+     * {@link ICliCommandExecutorService.run}. The command runs in its own process scope and is aborted when this
+     * context is. Provided by the engine; absent on hosts that predate it (use `executor.executeCommand`).
+     */
+    run?(command: CliRunCommand, options?: CliRunOptions): Promise<CliCommandResult>;
 
     /**
      * Notifier service for displaying status notifications in the panel header bar.

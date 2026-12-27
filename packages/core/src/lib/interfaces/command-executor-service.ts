@@ -1,4 +1,5 @@
 import type { CliProcessCommand } from '../models';
+import type { CliCommandResult, CliRunCommand, CliRunOptions } from '../models/run';
 import type { ICliExecutionContext } from './execution-context';
 import type { ICliCommandParameterDescriptor } from './command-processor';
 import type { ICliGlobalParameterHandler } from './global-parameter';
@@ -28,8 +29,20 @@ export interface ICliCommandExecutorService {
     executeCommand(
         command: string,
         context: ICliExecutionContext,
-        options?: { interactive?: boolean },
+        options?: { interactive?: boolean; input?: unknown },
     ): Promise<void>;
+
+    /**
+     * Run a command and get its result back, the way a program calls one. Each call has its own process scope (data,
+     * exit code, abort signal), so concurrent calls never overwrite each other or the caller's `context.process`.
+     * A command line is parsed like a typed one; the object form (`{ command, args, options }`) passes arguments and
+     * option values verbatim, without parsing or conversion. Nothing is asked of a person unless `interactive`.
+     * Never rejects: a failure is `exitCode` not 0 with `error`. Provided by the engine.
+     * @param command A command line, or a command with its arguments
+     * @param options Cancellation, capture, interactivity, timeout and input
+     * @param context The context to run in (its abort is propagated to the command). `context.run(...)` fills it in.
+     */
+    run?(command: CliRunCommand, options?: CliRunOptions, context?: ICliExecutionContext): Promise<CliCommandResult>;
 
     /**
      * Run a command line and return its output as text instead of showing it

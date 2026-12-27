@@ -197,6 +197,13 @@ export interface ICliTranslationService {
     t(key: string, defaultValue: string, params?: Record<string, string | number>): string;
 
     /**
+     * Translate a key to another locale without changing the current one (`describe({ locale })` reads text this
+     * way). Optional: a translator without it is read by switching its locale for the duration of the read.
+     * @param locale The locale code to read (`'en'` gives the default value unless English texts are registered)
+     */
+    tIn?(locale: string, key: string, defaultValue: string, params?: Record<string, string | number>): string;
+
+    /**
      * Get the current locale code (e.g. 'en', 'es', 'fr').
      */
     getLocale(): string;

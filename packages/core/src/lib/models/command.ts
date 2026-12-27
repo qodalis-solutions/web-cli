@@ -38,7 +38,16 @@ export type CliProcessCommand = {
     positionals?: string[];
 
     /**
-     * The arguments that were entered
+     * The arguments that were entered. A value is typed by the parameter's descriptor: `type: 'string'` is always
+     * text, `number` and `boolean` are converted, an undeclared option becomes a number or boolean when it looks like
+     * one (an integer beyond `Number.MAX_SAFE_INTEGER` stays text). The text as typed is in {@link rawArgs}.
      */
     args: Record<string, any>;
+
+    /**
+     * Every option value as typed (quotes removed, nothing converted), by name and by alias; a repeated option gives
+     * a list; a flag written without a value has no entry. Set for command lines; `run()` with the object form sets
+     * it from the values it was given (`String(value)`).
+     */
+    rawArgs?: Record<string, string | string[]>;
 };

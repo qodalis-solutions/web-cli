@@ -44,7 +44,10 @@ export interface ICliCommandParameterDescriptor {
     required: boolean;
 
     /**
-     * The type of the parameter
+     * The type of the parameter. A `string` parameter always arrives as the text that was typed (`--id 0042` gives
+     * `'0042'`, never a number or a boolean). A `number` parameter is converted with JavaScript's `Number`, so an
+     * integer beyond 2^53 loses digits: read `command.rawArgs` for the exact text. A parameter without a declared
+     * type, and an option that is not declared at all, are converted as they always were.
      */
     type: 'string' | 'number' | 'boolean' | 'array' | 'object' | string;
 
@@ -59,6 +62,18 @@ export interface ICliCommandParameterDescriptor {
      * values (server commands get one that ignores case).
      */
     allowedValues?: string[];
+
+    /**
+     * The option may be given several times (`--tag a --tag b`). `type: 'array'` is repeatable too. The command
+     * receives the values as an array in `args` (one element when it was given once), in the typed line and in the
+     * object form of `run()` alike; an option that is not repeatable keeps the last value.
+     */
+    repeatable?: boolean;
+
+    /**
+     * Translation key of {@link description}, used when no `cli.<command path>.options.<name>.description` is translated.
+     */
+    descriptionKey?: string;
 
     /**
      * Example values of the parameter (e.g. `Paris`, `New York`). Help lists
@@ -148,6 +163,27 @@ export interface ICliCommandProcessor {
      * A description of the command
      */
     description?: string;
+
+    /**
+     * Translation key of {@link description}, used when no `cli.<command path>.description` is translated.
+     */
+    descriptionKey?: string;
+
+    /**
+     * A longer description, shown by `help <command>` and listed by `describe()`
+     */
+    longDescription?: string;
+
+    /**
+     * Example command lines, shown by `help <command>` and listed by `describe()`
+     */
+    examples?: string[];
+
+    /**
+     * The command prints exactly one JSON line with `--json` (see `isJsonOutput`, `writeJsonResult`), so a program
+     * can call it. Listed by `describe()` as `structuredOutput`.
+     */
+    supportsJsonOutput?: boolean;
 
     /**
      * The author of the command
