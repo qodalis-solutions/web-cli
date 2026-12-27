@@ -32,7 +32,12 @@ export const getParameterValue = (
  * @returns A colorized, indented string suitable for terminal output
  */
 export const formatJson = (json: any): string => {
-    const identedJson = JSON.stringify(json, null, 2);
+    // JSON.stringify escapes the C0 controls but not DEL, the C1 controls (0x9B is a CSI, 0x9D an OSC for xterm.js) or U+2028/2029:
+    // escape them too, so text from anywhere cannot act on the terminal through a JSON dump; the JSON parses back to the same value
+    const identedJson = JSON.stringify(json, null, 2).replace(
+        /[\u007f-\u009f\u2028\u2029]/g,
+        (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
+    );
 
     return colorizeJson(identedJson.split('\n').join('\r\n'));
 };
