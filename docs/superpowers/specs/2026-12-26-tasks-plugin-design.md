@@ -251,3 +251,55 @@ is released. Steps 1-4 of section 14 do not need flows; step 5 does.
   events), never once per row.
 - **Unknown body fields** are ignored, as in the other plugins.
 - **Vectors** include rank pairs across the upper/lower-case boundary.
+
+## 17. Rules from the review of the Node commands, tools and notifications (2026-12-27)
+
+These override the earlier sections where they differ.
+
+- **A due date is a calendar day.** `dueAt` has no time of day in this version. It is stored and answered as
+  `YYYY-MM-DDT00:00:00.000Z`, which names the day and is not an instant; the same day is shown to everyone,
+  whatever their time zone. Every input (routes, bulk, commands, tools, flow steps) accepts `YYYY-MM-DD` or an
+  ISO date-time and keeps only the date part exactly as written (`2026-12-30T23:15-08:00` is 30 December). The
+  relative words of the commands (`today`, `tomorrow`, a weekday, `+3d`) are counted from today in the tasks
+  time zone.
+- **The tasks time zone** is the plugin option `timeZone` (an IANA name; default: the server's zone). "Today" for
+  overdue, for the due filters, for My work and for the reminders is the calendar day in that zone, and the
+  reminders job is registered with that zone. A task is **overdue** when its day is before today and its status
+  category is not done; a task due today is not overdue. `due=today` is the day equal to today, `due=week` is
+  today up to today plus 6 days.
+- **Reads never write.** `GET /tasks/{ref}`, `tasks_get`, `todo show` and every internal lookup leave the
+  person's unread mentions as they are. Mentions become read only through `POST /my-work/mentions/read`
+  (`{ refs }` or `{ all: true }`); the Console's task drawer calls it for the task it opens. The answer's
+  `marked` counts only the caller's rows that changed.
+- **Notifications never fail or delay a write.** They are sent after the write is committed and answered,
+  without being awaited; reading the watchers and the user directory happens inside that step; each
+  notification is sent in its own guard, so one that fails does not stop the rest; failures are logged.
+- **One notification per person per request.** A bulk request tells each person once ("ann assigned you 12
+  tasks", with the first refs), not once per task.
+- **Reminders are one digest per person per day**: "2 tasks are due tomorrow, 1 is overdue", key
+  `tasks.reminders:<userId>:<day>`, linking to My work; the digest of an earlier day is resolved when the new
+  one is sent or when nothing is left to say. A task counts as overdue in the digest for 7 days. A deleted task,
+  a task in a done status, a project the person can no longer see, a disabled account and an account without
+  `tasks:use` are left out.
+- **The reminders run once per day per deployment.** Before sending, the job inserts the day into
+  `QcliTasksReminderRuns` (`day` primary key, `startedAt`); the copy whose insert fails because the row exists
+  skips the run. Rows older than 30 days are removed by the same job. After downtime the job runs at its next
+  time and does not catch up on missed days.
+- **Switches and language.** This version has one switch per kind for the whole plugin (settings
+  `notifyAssigned`, `notifyMentioned`, `notifyComments`, `notifyStatus`, `notifyDue`, `notifyOverdue`) and
+  English texts. Switches per person and the 11 languages come when the server's notifications service has
+  preferences per person; section 10's sentence about them waits for that.
+- **The server's notifications service** (core, all three servers) keeps at most 200 items per recipient and
+  500 that are addressed to everyone, instead of 500 in total, so one busy source cannot push out the
+  server's own notices; it saves its file after a short pause (250 ms) and off the request, several changes in
+  one write. It is still kept per copy of the server; a shared store is a later item.
+- **People.** `GET /people?project=` answers everyone who can see the project: for a project that is not
+  private, every enabled account with `tasks:use` or `tasks:admin`; for a private one, its members and the
+  accounts with `tasks:admin`. The same set may be assigned and mentioned.
+- **Commands.** An unknown option is an error (`unknown option --asignee`, exit code 1), never ignored. Status
+  names are matched the same way in every command and tool (ignoring case, spaces, dashes and underscores).
+  Every status change made by a command or a tool publishes `task:moved` and bumps the version, as the routes
+  do.
+- **Console page.** The plugin declares the Console module `tasks` (`group: operations`, `order: 25`,
+  `permission: tasks:use`, `widgets: []`, search `/list?q=`) and ships the built module in its package, as the
+  flows plugin does.
