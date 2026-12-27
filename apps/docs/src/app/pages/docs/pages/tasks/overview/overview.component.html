@@ -12,6 +12,7 @@
         <tr><td>MCP</td><td>Eight tools, <code ngNonBindable>tasks_my_work</code>, <code ngNonBindable>tasks_list</code>, <code ngNonBindable>tasks_get</code>, <code ngNonBindable>tasks_create</code>, <code ngNonBindable>tasks_update</code>, <code ngNonBindable>tasks_move</code>, <code ngNonBindable>tasks_comment</code> and <code ngNonBindable>tasks_projects</code>.</td></tr>
         <tr><td>API</td><td><code ngNonBindable>/api/v1/qcli/tasks</code>. See <a routerLink="/docs/tasks/api">the API reference</a>.</td></tr>
         <tr><td>Notifications</td><td>The Console's bell and the person's messaging channels are told when a task is assigned, a person is mentioned, and so on, plus a daily digest of what is due and overdue. See <a routerLink="/docs/tasks/my-work-and-notifications">My work and notifications</a>.</td></tr>
+        <tr><td>Flows</td><td>Five steps and a trigger for flows (<code ngNonBindable>tasks.create</code>, <code ngNonBindable>tasks.wait</code>, <code ngNonBindable>trigger.task</code> and more), and the Flows plugin's waiting steps as <em>Approvals</em> in My work. See <a routerLink="/docs/tasks/flows-and-tasks">Flows and tasks</a>.</td></tr>
         <tr><td>Events</td><td><code ngNonBindable>task:created</code>, <code ngNonBindable>task:updated</code>, <code ngNonBindable>task:moved</code>, <code ngNonBindable>task:deleted</code>, <code ngNonBindable>task:commented</code> and more on the server's event bus, shown only to people who can see the project. See <a routerLink="/docs/tasks/api" fragment="events">events</a>.</td></tr>
     </tbody>
 </table>
@@ -106,6 +107,7 @@ result.mount_plugin(
         <tr><td><code ngNonBindable>allowProjectCreation</code></td><td><code ngNonBindable>everyone</code></td><td><code ngNonBindable>everyone</code> (every <code ngNonBindable>tasks:use</code> holder) or <code ngNonBindable>admins</code> (only <code ngNonBindable>tasks:admin</code>)</td></tr>
         <tr><td><code ngNonBindable>deletedTaskDays</code></td><td>30</td><td>Days a deleted task is kept before the cleanup removes it for good</td></tr>
         <tr><td><code ngNonBindable>defaultStatuses</code></td><td>Backlog, To do, In progress, Review, Done, Cancelled</td><td>The workflow of a new project: a JSON list of <code ngNonBindable>&#123; name, category, color? &#125;</code></td></tr>
+        <tr><td><code ngNonBindable>flowTasksPerRun</code>, <code ngNonBindable>flowTasksPerHour</code></td><td>100, 1,000</td><td>How many tasks a flow may create in one run and in an hour (<code ngNonBindable>0</code>: no limit). See <a routerLink="/docs/tasks/flows-and-tasks" fragment="limits">limits</a></td></tr>
         <tr><td><code ngNonBindable>notifyAssigned</code>, <code ngNonBindable>notifyMentioned</code>, <code ngNonBindable>notifyComments</code>, <code ngNonBindable>notifyStatus</code>, <code ngNonBindable>notifyDue</code>, <code ngNonBindable>notifyOverdue</code></td><td>all on</td><td>Whether each kind of notification is sent, for everyone. See <a routerLink="/docs/tasks/my-work-and-notifications" fragment="notifications">notifications</a></td></tr>
     </tbody>
 </table>
@@ -114,14 +116,15 @@ result.mount_plugin(
 <h2 id="limits">What is not in it</h2>
 <p>This version has no sprints and burndown, time tracking, recurring tasks, templates, checklists, attachments, task links (blocks and relates), swimlanes, WIP limits, calendar or timeline views, saved views, reports, import and export, GitHub links, email-to-task, or public roadmap. Each is its own later piece and nothing in the model blocks it. Also not yet in it:</p>
 <ul>
-    <li><strong>Flows steps and a flows trigger for tasks</strong>, and the Flows plugin's waiting steps in My work. The plugin has the extension point for My work (see <a routerLink="/docs/tasks/my-work-and-notifications" fragment="providers">providers</a>); the Flows plugin does not use it yet. <strong>Flows does not depend on Tasks and Tasks does not depend on Flows.</strong> The waiting steps of the Flows plugin (<a routerLink="/docs/flows/people">people and tasks</a>) are a different thing from project tasks and stay as they are;</li>
     <li><strong>notification switches per person</strong> and notification texts in the Console's 11 languages: texts are in English, and each kind is on or off for everyone;</li>
     <li>a shared store for notifications: they are kept per copy of the server.</li>
 </ul>
+<p><strong>Flows does not depend on Tasks and Tasks does not depend on Flows.</strong> Each finds the other when the server starts and does nothing when it is absent; see <a routerLink="/docs/tasks/flows-and-tasks">Flows and tasks</a>.</p>
 <h2 id="where-to-go-next">Where to go next</h2>
 <ul>
     <li><a routerLink="/docs/tasks/permissions">Permissions</a>: who sees what, project roles, private projects.</li>
     <li><a routerLink="/docs/tasks/projects-and-tasks">Projects and tasks</a>: the model, due dates and the time zone, status names.</li>
     <li><a routerLink="/docs/tasks/my-work-and-notifications">My work and notifications</a>: the inbox, the notifications and the daily digest.</li>
+    <li><a routerLink="/docs/tasks/flows-and-tasks">Flows and tasks</a>: the steps and trigger, a flow as a project member, limits, approvals.</li>
     <li><a routerLink="/docs/tasks/api">API reference</a>, <a routerLink="/docs/tasks/terminal-and-mcp">terminal and MCP</a> and <a routerLink="/docs/tasks/console">the Console</a>.</li>
 </ul>

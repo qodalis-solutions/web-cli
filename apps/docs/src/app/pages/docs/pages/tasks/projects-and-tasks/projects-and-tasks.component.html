@@ -35,11 +35,11 @@
         <tr><td><code ngNonBindable>completedAt</code></td><td>When it entered a <code ngNonBindable>done</code> status, or null</td></tr>
     </tbody>
 </table>
-<p>A task also keeps <code ngNonBindable>source</code> and <code ngNonBindable>sourceRef</code>, which say what created it when it was not a person (a plugin and its reference). They are shown as a link and never decide who may see or change the task.</p>
+<p>A task also keeps <code ngNonBindable>source</code> and <code ngNonBindable>sourceRef</code>, which say what created it when it was not a person. A task made by a flow has <code ngNonBindable>source: flows</code>; a <code ngNonBindable>tasks.create</code> step sets <code ngNonBindable>sourceRef</code> to <code ngNonBindable>&lt;runId&gt;:&lt;nodeId&gt;:&lt;visit&gt;</code> and a command or tool that a step runs sets the run id (see <a routerLink="/docs/tasks/flows-and-tasks" fragment="limits">Flows and tasks</a>). The body's own <code ngNonBindable>source</code> is ignored. They are shown as a link to the run and never decide who may see or change the task.</p>
 <p><strong>Deleting a task is a soft delete.</strong> It is kept <code ngNonBindable>deletedTaskDays</code> (30 by default) and then removed by the daily cleanup job.</p>
 <h3 id="comments">Comments, mentions, history and watchers</h3>
 <ul>
-    <li><strong>Comments</strong> are markdown, up to 50,000 characters. <code ngNonBindable>&#64;name</code> mentions people; each mention is checked when it is added (see <a routerLink="/docs/tasks/permissions" fragment="people">permissions</a>) and shows up in that person's My work until they read it. The author edits and deletes their own comment; a project admin deletes anyone's.</li>
+    <li><strong>Comments</strong> are markdown, up to 50,000 characters. A flow can write them too: the author then reads <em>Flow: &lt;name&gt;</em>. <code ngNonBindable>&#64;name</code> mentions people; each mention is checked when it is added (see <a routerLink="/docs/tasks/permissions" fragment="people">permissions</a>) and shows up in that person's My work until they read it. The author edits and deletes their own comment; a project admin deletes anyone's.</li>
     <li>The <strong>history</strong> has one row per field change: who, when, the field, the old and the new value.</li>
     <li><strong>Watchers</strong> are told when the status changes or a comment is added. The reporter and the assignees watch automatically; anyone who can see the task can watch or stop watching.</li>
 </ul>

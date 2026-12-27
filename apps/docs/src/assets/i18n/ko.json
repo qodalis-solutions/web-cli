@@ -202,6 +202,7 @@
   "sidebar.tasks-permissions": "권한과 프로젝트 역할",
   "sidebar.tasks-projects-and-tasks": "프로젝트와 작업",
   "sidebar.tasks-my-work": "내 작업과 알림",
+  "sidebar.tasks-flows": "Flows와 작업",
   "sidebar.tasks-api": "API 레퍼런스",
   "sidebar.tasks-terminal-mcp": "터미널과 MCP",
   "sidebar.tasks-console": "Console의 작업",

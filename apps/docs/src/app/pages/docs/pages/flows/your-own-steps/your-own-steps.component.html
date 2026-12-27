@@ -141,6 +141,107 @@ context.services.set("flows.steps:acme", [Shout()])</code></pre>
     <pre ngNonBindable><code>// a plugin registers an IFlowStepProvider in DI
 services.AddSingleton&lt;IFlowStepProvider, AcmeFlowSteps&gt;();</code></pre>
 </div>
+<h2 id="plugin-extension-points">Extension points for plugins</h2>
+<p>Besides plain steps, a plugin can make a step <strong>wait for events</strong>, add a <strong>trigger type</strong>, check a step's settings when a flow is validated, add <strong>guards</strong> for the data and publishing of runs, and give the commands and tools a step runs the <strong>identity of the flow</strong>. The tasks plugin uses all of them (<code ngNonBindable>tasks.wait</code>, <code ngNonBindable>trigger.task</code>, and the rules on <a routerLink="/docs/tasks/flows-and-tasks">Flows and tasks</a>). Every one is generic: the Flows plugin names no plugin, and the plugin needs only the abstractions package. In both mounting orders it works, because flows looks again when another plugin is mounted. The details below are for Node; the table at the end gives the names on Python and .NET.</p>
+<h3 id="steps-that-wait-for-events">A step that waits for events</h3>
+<p>A step can park its run on events. Set <code ngNonBindable>parksOnEvents: true</code>, register the waits from <code ngNonBindable>execute</code> with <code ngNonBindable>ctx.events</code>, and judge each event in <code ngNonBindable>resolveWait</code>.</p>
+<div class="code-block">
+    <span class="code-label">ts Node</span>
+    <pre ngNonBindable><code>export const waitForStock: FlowStepType = &#123;
+    type: 'acme.wait_for_stock',
+    title: 'Wait for stock',
+    group: 'acme',
+    ports: ['out'],                         // timeout is the clock: the engine leaves by "timeout" when until passes
+    parksOnEvents: true,                    // "waiting for an event" on the run page; the run's end drops the waits
+    configSchema: &#123; type: 'object', properties: &#123; sku: &#123; type: 'string' &#125; &#125;, required: ['sku'] &#125;,
+    async execute(ctx) &#123;
+        if (!ctx.events) throw new FlowStepError('step_unavailable', 'this host has no event waits');
+        const until = new Date(ctx.now().getTime() + 3_600_000).toISOString();
+        // one wait per event type, for this visit; the earlier ones of the visit are replaced
+        await ctx.events.wait([&#123; event: 'acme:stock-changed', match: &#123; 'data.sku': ctx.config.sku &#125; &#125;], &#123; until, data: &#123; sku: ctx.config.sku &#125; &#125;);
+        return &#123; wait: &#123; signal: true, until &#125; &#125;;
+    &#125;,
+    // called for each event that reaches a row (after match and filter); a result resumes the run, undefined keeps waiting
+    async resolveWait(event, wait) &#123;
+        return Number(event.data.quantity) > 0 ? &#123; port: 'out', output: &#123; event &#125; &#125; : undefined;
+    &#125;,
+&#125;;</code></pre>
+</div>
+<ul>
+    <li><code ngNonBindable>ctx.events.wait(specs, &#123; until, data &#125;)</code> registers one wait per spec, each an <strong>exact event type</strong> with an optional <code ngNonBindable>match</code> (equality on <code ngNonBindable>data.*</code>) and <code ngNonBindable>filter</code> (an expression), as in <code ngNonBindable>control.waitForEvent</code>. <code ngNonBindable>ctx.events.clear()</code> drops them. The waits are rows in the flows store (<code ngNonBindable>QcliFlowEventWaits</code>), so they survive a restart and any copy of the server delivers.</li>
+    <li><code ngNonBindable>resolveWait(event, wait)</code> gets the parked wait: <code ngNonBindable>runId</code>, <code ngNonBindable>nodeId</code>, <code ngNonBindable>visit</code>, <code ngNonBindable>flow</code> (<code ngNonBindable>id</code>, <code ngNonBindable>name</code>), the flow's <code ngNonBindable>permissions</code> and the <code ngNonBindable>data</code> you saved. Return <code ngNonBindable>&#123; port, output &#125;</code> (any port of the step) to resume, or nothing to keep waiting. When one result resumes the run, <strong>all rows of that visit</strong> are deleted. A <code ngNonBindable>resolveWait</code> that throws keeps its row and fails the delivery, so the event comes again.</li>
+    <li>If <code ngNonBindable>until</code> passes before a result, the engine leaves the step by the port <code ngNonBindable>timeout</code> and drops the visit's rows. A step that wants that port lists it in <code ngNonBindable>ports</code>.</li>
+    <li>In YAML the ports other than <code ngNonBindable>out</code> are written <code ngNonBindable>on_&lt;port&gt;</code> (<code ngNonBindable>on_timeout</code>, <code ngNonBindable>on_deleted</code>).</li>
+    <li>To end the parked waits of a flow from outside (the flow lost its place somewhere), the flows plugin offers <code ngNonBindable>failEventWaits(flowId, stepType, error, filter?)</code> on its shared service <code ngNonBindable>flows</code>: each matching run's step fails with the error and the flow's <code ngNonBindable>on_error</code> applies. It ends all of them, however many, and answers how many.</li>
+</ul>
+<h3 id="trigger-types-from-plugins">A trigger type</h3>
+<p>A trigger type is a step type in the group <code ngNonBindable>trigger</code> with an <code ngNonBindable>eventTrigger</code>. Its name may be <code ngNonBindable>trigger.&lt;name&gt;</code>, the one use of that prefix by a plugin (the four built-in names are refused).</p>
+<div class="code-block">
+    <span class="code-label">ts Node</span>
+    <pre ngNonBindable><code>export const stockTrigger: FlowStepType = &#123;
+    type: 'trigger.stock',
+    title: 'Stock changed',
+    group: 'trigger',
+    ports: ['out'],
+    configSchema: &#123; type: 'object', properties: &#123; sku: &#123; type: 'string' &#125; &#125;, required: ['sku'] &#125;,
+    eventTrigger: &#123;
+        events: (config) =&gt; ['acme:stock-changed'],             // exact types or ns:*
+        maxHops: 5,                                              // default 8: an event this many links deep is dropped and audited
+        matches: (event, config, flow) =&gt; event.data.sku === config.sku,   // synchronous, pure, cheap
+        accept: async (event, config, flow) =&gt; (await mayRun(flow)) ? &#123; input: &#123; sku: event.data.sku &#125; &#125; : undefined,
+    &#125;,
+    async execute() &#123; return &#123; port: 'out' &#125;; &#125;,
+&#125;;</code></pre>
+</div>
+<ul>
+    <li>The index of published flows listens to the types <code ngNonBindable>events(config)</code> returns. The config is read from the published version, once per version, and is what the flow wrote: a trigger setting is not a template.</li>
+    <li><strong>The order</strong> for an event: <code ngNonBindable>matches</code> (the cheap prefilter, before the flow is counted or admitted, so events of no interest never use up its slots), then the check that the flow may see this event type, then the depth check (<code ngNonBindable>maxHops</code>), then admission (overlap, queue, rate), then <code ngNonBindable>accept</code>.</li>
+    <li><code ngNonBindable>accept(event, config, flow)</code> may read a store. It answers <code ngNonBindable>&#123; input &#125;</code>, which becomes <code ngNonBindable>trigger.input</code> (the run's trigger also has the event), or <code ngNonBindable>undefined</code> for no run, or <code ngNonBindable>&#123; refused: &#123; code, message &#125; &#125;</code> to say <em>why</em> it started nothing. The flow object is <code ngNonBindable>&#123; id, name, permissions &#125;</code>.</li>
+    <li><strong>A failing <code ngNonBindable>accept</code> never harms the other flows.</strong> It starts nothing for that flow, is counted as failed, logged once per message and kept as the flow's <code ngNonBindable>lastTriggerError</code>; the event batch goes on. A failure of the store itself (reading the flow's permissions) still fails the delivery, so the events come again.</li>
+    <li>Flows with a plugin trigger are listed in <code ngNonBindable>GET /events/subscribers</code> like other event triggers.</li>
+    <li>In YAML the trigger's settings are written <strong>flat under <code ngNonBindable>trigger:</code></strong>, as for the built-in kinds.</li>
+</ul>
+<h3 id="check-config">checkConfig</h3>
+<p><code ngNonBindable>checkConfig(config)</code> on a step type adds problems of the values <em>as written</em> when a flow is validated. It returns a list of <code ngNonBindable>&#123; field, message &#125;</code>, reported as <code ngNonBindable>invalid_field</code> on the node. Settings that hold a template are not known until the run, so skip those values (<code ngNonBindable>tasks.wait</code> does).</p>
+<h3 id="guards">Guards: run data and publishing</h3>
+<p>Some questions the flows plugin cannot answer, for example <em>who may read what the runs of this flow hold</em> when the flow works in a private project. A plugin shares an object (or a function returning it) as the plugin service <code ngNonBindable>flows.guards:&lt;pluginId&gt;</code>; flows asks every one. Every member is optional.</p>
+<table>
+    <thead>
+        <tr><th>Member</th><th>Asked when</th><th>Effect</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>canSeeRunData(caller, flow)</code></td><td>a run, its steps, <code ngNonBindable>explain</code>, stats or a run list is answered</td><td><code ngNonBindable>false</code> hides the data: the answer says <code ngNonBindable>dataHidden: true</code> and leaves out inputs, outputs, variables, logs and error texts. One guard saying no is enough; a guard that throws hides too; <code ngNonBindable>flows:admin</code> does not bypass it</td></tr>
+        <tr><td><code ngNonBindable>restrictsRunData(flow)</code></td><td>a <code ngNonBindable>flow:run-*</code> event is published</td><td><code ngNonBindable>true</code> when the data may be hidden from someone: the events of that flow then carry <code ngNonBindable>[hidden]</code> as the error text</td></tr>
+        <tr><td><code ngNonBindable>canPublish(caller, flow, definition?)</code></td><td>publish, enable, a run of the draft, a debug run, a run with mocks or overrides, a run of a named version that is not the published one, a replay with changes</td><td>returning <code ngNonBindable>&#123; message &#125;</code> refuses with 403 <code ngNonBindable>forbidden</code>; a guard that throws refuses. Starting the published version unchanged asks nothing. <code ngNonBindable>definition.permissions</code> is what the flow would grant</td></tr>
+        <tr><td><code ngNonBindable>validate(flow, definition)</code></td><td>a flow is validated or answered</td><td>warnings <code ngNonBindable>&#123; nodeId?, field?, code, message &#125;</code>; the flow still saves</td></tr>
+    </tbody>
+</table>
+<ul>
+    <li>A caller without a user (the system: a job, host code) is never guarded.</li>
+    <li>The guard caller is <code ngNonBindable>&#123; userId?, userName?, permissions?, can(permission) &#125;</code>. A <code ngNonBindable>todo</code> command that a step runs reaches a guard as an ordinary account called <code ngNonBindable>flow:&lt;name&gt;</code>: guards judge the person who started or published, never the flow's own memberships.</li>
+</ul>
+<h3 id="flow-identity">The flow identity for commands and tools</h3>
+<p>The engine gives the caller of every step a <code ngNonBindable>flow</code> field: <code ngNonBindable>&#123; id, name, runId, hops, correlationId &#125;</code>, with <code ngNonBindable>userId: 'flow:&lt;name&gt;'</code> and the flow's granted permissions. A plugin that serves a step, a command or an MCP tool can read it to act as the flow: the tasks plugin looks the flow up in a project's members, writes <em>Flow: &lt;name&gt;</em> in the history, and publishes the events a step causes with <code ngNonBindable>hops</code> one deeper, which is how loops of flows are cut.</p>
+<ul>
+    <li><strong>Only the engine can make a flow identity.</strong> The abstractions have <code ngNonBindable>markFlowCaller(caller)</code> and <code ngNonBindable>isFlowCaller(caller)</code>; the engine marks the object it builds, and the mark belongs to that object. A plugin honours <code ngNonBindable>flow</code> only when <code ngNonBindable>isFlowCaller</code> says so: an object that comes from a request, a host's authentication adapter, or a copy of a caller is an ordinary account.</li>
+    <li>A step's <code ngNonBindable>ctx.idempotencyKey</code> (<code ngNonBindable>&lt;runId&gt;:&lt;nodeId&gt;:&lt;visit&gt;</code>) is the key to deduplicate a retried create on, see <a href="#timeouts-retries-and-idempotency">timeouts, retries and idempotency</a>. A call a flow makes over HTTP with a token of its own is that token's account, not the flow.</li>
+</ul>
+<h3 id="my-work-and-names">My work and flow names</h3>
+<p>When a service <code ngNonBindable>tasks</code> is there, in either order, the flows plugin registers a My work provider (<code ngNonBindable>source: flows</code>, kind <code ngNonBindable>approval</code>, <code ngNonBindable>invalidateOn</code> the events that open, claim or close a flow task) with <code ngNonBindable>tasks.myWork.register</code>. In return the tasks plugin reads the shared service <code ngNonBindable>flows</code>: <code ngNonBindable>flowNames(ids)</code> (the names of the flows that exist, by id; it answers only ids that exist) and <code ngNonBindable>ready()</code> (resolves when the flows store is open and migrated, rejects when it failed to open), and <code ngNonBindable>failEventWaits</code> above.</p>
+<h3 id="extension-names">The names on each server</h3>
+<table>
+    <thead>
+        <tr><th>Node</th><th>Python</th><th>.NET</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>parksOnEvents</code>, <code ngNonBindable>ctx.events.wait</code>, <code ngNonBindable>resolveWait</code></td><td><code ngNonBindable>parks_on_events=True</code>, <code ngNonBindable>events.wait(specs, until=..., data=...)</code>, <code ngNonBindable>resolve_wait(event, parked)</code></td><td><code ngNonBindable>ParksOnEvents = true</code>, <code ngNonBindable>Events.WaitAsync(specs, until, data)</code>, <code ngNonBindable>ResolveWait(event, parked)</code></td></tr>
+        <tr><td><code ngNonBindable>eventTrigger: &#123; events, maxHops, matches, accept &#125;</code></td><td><code ngNonBindable>event_trigger=FlowEventTriggerSpec(events=..., max_hops=..., matches=..., accept=...)</code></td><td><code ngNonBindable>EventTrigger = new FlowEventTriggerSpec &#123; Events, MaxHops, Matches?, Accept &#125;</code>; <code ngNonBindable>Accept</code> answers <code ngNonBindable>FlowTriggerStart(input)</code> or <code ngNonBindable>null</code></td></tr>
+        <tr><td><code ngNonBindable>checkConfig</code></td><td><code ngNonBindable>check_config</code></td><td><code ngNonBindable>CheckConfig</code></td></tr>
+        <tr><td>service <code ngNonBindable>flows.guards:&lt;pluginId&gt;</code>: <code ngNonBindable>canSeeRunData</code>, <code ngNonBindable>restrictsRunData</code>, <code ngNonBindable>canPublish</code>, <code ngNonBindable>validate</code></td><td>service <code ngNonBindable>flows.guards:&lt;pluginId&gt;</code> with <code ngNonBindable>FlowGuards</code>: <code ngNonBindable>can_see_run_data</code>, <code ngNonBindable>restricts_run_data</code>, <code ngNonBindable>can_publish</code>, <code ngNonBindable>validate</code></td><td><code ngNonBindable>IFlowGuards</code> registered in DI: <code ngNonBindable>CanSeeRunDataAsync</code>, <code ngNonBindable>RestrictsRunDataAsync</code>, <code ngNonBindable>CanPublishAsync</code>, <code ngNonBindable>ValidateAsync</code></td></tr>
+        <tr><td><code ngNonBindable>CliCaller.flow</code>, <code ngNonBindable>markFlowCaller</code>, <code ngNonBindable>isFlowCaller</code></td><td><code ngNonBindable>flow</code> of the caller, <code ngNonBindable>mark_flow_caller</code>, <code ngNonBindable>is_flow_caller</code></td><td><code ngNonBindable>CliPrincipal.Flow</code></td></tr>
+        <tr><td><code ngNonBindable>flowNames</code>, <code ngNonBindable>ready</code>, <code ngNonBindable>failEventWaits</code></td><td><code ngNonBindable>flow_names</code></td><td><code ngNonBindable>IFlowsNames</code> (<code ngNonBindable>NamesAsync</code>, the end of a flow's waits)</td></tr>
+    </tbody>
+</table>
 <h2 id="permissions">Permissions</h2>
 <p>A run has no signed-in person. It runs as <code ngNonBindable>flow:&lt;name&gt;</code> with the permissions the flow lists in <code ngNonBindable>permissions</code>, which a person had to hold themselves to publish it. A step lists what it needs in <code ngNonBindable>requiredPermissions</code> (for example <code ngNonBindable>['acme:shout']</code>):</p>
 <ul>

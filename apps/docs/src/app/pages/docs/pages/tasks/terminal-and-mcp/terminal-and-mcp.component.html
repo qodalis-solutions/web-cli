@@ -75,4 +75,5 @@ todo use local</code></pre>
     <li>People, labels and the status are written <strong>by name</strong>. A date is <code ngNonBindable>YYYY-MM-DD</code>, an ISO date-time (its date part counts), <code ngNonBindable>today</code>, <code ngNonBindable>tomorrow</code>, a weekday or <code ngNonBindable>+3d</code>, counted in the tasks time zone. The schemas carry the limits (title 300, description and comment 50,000, 20 assignees, 10 labels, page size 1 to 100).</li>
     <li>The <code ngNonBindable>todo</code> commands are <strong>not</strong> offered as MCP tools next to these, so there is no delete over MCP.</li>
 </ul>
+<p><strong>Inside a flow.</strong> A <code ngNonBindable>todo ...</code> command or an MCP tool that a step of a run executes acts as the flow: its project memberships, <em>Flow: &lt;name&gt;</em> in the history, and one more level of event depth. See <a routerLink="/docs/tasks/flows-and-tasks" fragment="limits">Flows and tasks</a>.</p>
 <p>The local <a routerLink="/docs/ai-plugin-development">MCP server for plugin development</a> proxies a server's MCP tools too, including these, when it is given the server's address and a token.</p>

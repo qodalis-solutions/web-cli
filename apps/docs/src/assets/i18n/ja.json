@@ -202,6 +202,7 @@
   "sidebar.tasks-permissions": "権限とプロジェクトのロール",
   "sidebar.tasks-projects-and-tasks": "プロジェクトとタスク",
   "sidebar.tasks-my-work": "マイワークと通知",
+  "sidebar.tasks-flows": "Flows とタスク",
   "sidebar.tasks-api": "API リファレンス",
   "sidebar.tasks-terminal-mcp": "ターミナルと MCP",
   "sidebar.tasks-console": "Console のタスク",

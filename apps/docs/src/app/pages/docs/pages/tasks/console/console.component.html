@@ -1,9 +1,18 @@
 <h1>Tasks in the Console</h1>
 <p>The tasks plugin ships its own page for the <a routerLink="/docs/console">Qodalis Console</a>: <strong>Tasks</strong>, in the <em>Operations</em> group of the left menu, shown to everyone who has <code ngNonBindable>tasks:use</code>. An account without it sees a "no access" state. What you may do on the page follows your role in the project (<code ngNonBindable>viewer</code>, <code ngNonBindable>member</code> or <code ngNonBindable>admin</code>, see <a routerLink="/docs/tasks/permissions">permissions</a>): a viewer has nothing to change, and a member has no delete and no project settings. The page works on a phone too.</p>
+<p><strong>The menu entry has a count.</strong> Next to <em>Tasks</em> in the sidebar and in the phone menu a small number shows what waits for you: the total of My work, approvals and mentions included (<code ngNonBindable>99+</code> above 99). It follows the <code ngNonBindable>task:*</code> and <code ngNonBindable>flow:task-*</code> events, is asked again every 30 seconds, and is not asked of a person without <code ngNonBindable>tasks:use</code>. It is the Console's <a routerLink="/docs/console" fragment="menu-badge">menu badge</a> hook.</p>
 <p>The page has four tabs, <strong>My work</strong>, <strong>Board</strong>, <strong>List</strong> and <strong>Projects</strong>, and a <strong>New task</strong> button. The tab, the project, the filters, the sort and the page are all kept in the URL, under <code ngNonBindable>/x/tasks</code>, so a link opens the same view.</p>
 <h2 id="my-work">My work</h2>
-<p>The first tab groups the items of <code ngNonBindable>GET /my-work</code> by kind, with their counts: <em>Assigned to me</em>, <em>Mentions</em>, <em>Due soon</em>, <em>Watching</em> and the kinds of any plugin that registered a provider. <strong>Mark as read</strong> clears your mentions. A provider that did not answer is named in a quiet note. The number on the tab is the count from <code ngNonBindable>GET /my-work/count</code>. Due dates show as days: <em>today</em>, <em>yesterday</em>, <em>in 3 days</em>. See <a routerLink="/docs/tasks/my-work-and-notifications">My work and notifications</a>.</p>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/console/tasks-my-work.webp" alt="The My work tab: Assigned to me, Due soon and Watching, each with its tasks, the due dates read as today" loading="lazy" />
+    <figcaption>My work, with the count on the tab and on the menu entry</figcaption>
+</figure>
+<p>The first tab groups the items of <code ngNonBindable>GET /my-work</code> by kind, with their counts: <em>Approvals</em> (first, when the Flows plugin is on the server: the waiting steps of flows that you may act on, each with the flow's name, its deadline and a link to that task on the Flows page), <em>Assigned to me</em>, <em>Mentions</em>, <em>Due soon</em>, <em>Watching</em> and the kinds of any plugin that registered a provider. <strong>Mark as read</strong> clears your mentions. A provider that did not answer is named in a quiet note. The number on the tab is the count from <code ngNonBindable>GET /my-work/count</code>. Due dates show as days: <em>today</em>, <em>yesterday</em>, <em>in 3 days</em>. See <a routerLink="/docs/tasks/my-work-and-notifications">My work and notifications</a>.</p>
 <h2 id="board">Board</h2>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/console/tasks-board.webp" alt="The Board tab: a column per status with its count and cards with a reference, a title, a priority, an assignee and a due date such as today or in 3 days" loading="lazy" />
+    <figcaption>The board of a project</figcaption>
+</figure>
 <p>Pick a project (kept in the URL as <code ngNonBindable>/x/tasks/board?project=KEY</code>) to see a column per status with its task count.</p>
 <ul>
     <li>A <strong>card</strong> shows the reference, the title, the priority, the assignees, the labels, the due date in relative words and the subtask count.</li>
@@ -21,9 +30,15 @@
     <li>the fields on the right: status, priority, assignees, labels, due date, reporter, created and updated;</li>
     <li>the <strong>subtasks</strong>, with a box to add one;</li>
     <li>the tabs <strong>Comments</strong> (add, edit, delete, with mentions) and <strong>History</strong>;</li>
-    <li><strong>Watch</strong>, <strong>Delete</strong> (for a project admin), and a link to what created the task when a plugin did.</li>
+    <li><strong>Watch</strong>, <strong>Delete</strong> (for a project admin), and, for a task a flow made, <em>Created by a flow</em>, a link to the run.</li>
 </ul>
 <p>Opening the drawer marks that task's mentions as read.</p>
+<h3 id="flow-actors">Flows in the history and comments</h3>
+<p>When a flow's step changes a task or writes a comment, the actor reads <strong>Flow: &lt;name&gt;</strong> with a flow icon, in the comments and in the history, and the name links to the flow. A flow that is gone reads <em>Flow (deleted)</em>.</p>
+<figure class="guide-shot">
+    <img src="assets/console/tasks-drawer-flow-comment.webp" alt="A task drawer with a comment whose author is Flow: demo-comment-on-done" loading="lazy" />
+    <figcaption>A comment written by a flow</figcaption>
+</figure>
 <h2 id="projects">Projects</h2>
 <figure class="guide-shot guide-shot--wide">
     <img src="assets/console/tasks-projects.webp" alt="The Projects tab of the Tasks page: a card per project with its key, description, open task count, the person's role and buttons for the board, the list and the settings" loading="lazy" />
@@ -37,7 +52,7 @@
 <p><strong>Settings</strong> opens the project (for a project admin):</p>
 <ul>
     <li><strong>General</strong>: name, description, <em>Private</em>, <em>Archive project</em> (an archived project is frozen until it is unarchived) and <em>Delete project</em> (which asks for the key; it needs <code ngNonBindable>tasks:admin</code>).</li>
-    <li><strong>Members</strong>: people and groups with a role.</li>
+    <li><strong>Members</strong>: people, groups and <strong>flows</strong>, each with a role. <em>Add a member</em> has a kind (<em>Person</em>, <em>Group</em> or <em>Flow</em>); the flow list is the flows you may read (<code ngNonBindable>flows:read</code>). A flow is shown with a flow icon and the label <em>Flow</em>. Removing one asks first, because its steps that work in the project fail until it is added again.</li>
     <li><strong>Statuses</strong>: add, rename, set the category (<em>To do</em>, <em>In progress</em> or <em>Done</em>), drag the handle or use the arrows to reorder, and delete with <em>move its tasks to</em>.</li>
     <li><strong>Labels</strong>: add, rename and delete.</li>
 </ul>

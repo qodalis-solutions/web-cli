@@ -594,6 +594,20 @@
 <p><strong>Output:</strong> <code ngNonBindable>runId</code>, <code ngNonBindable>status</code> and, with a format, <code ngNonBindable>fileId</code> and <code ngNonBindable>url</code> (a download link valid for 24 hours).</p>
 <p><strong>The flow must grant:</strong> <code ngNonBindable>reports:run</code>.</p>
 <p>No canonical example flow uses this step. Its settings are in the table above.</p>
+<h2 id="group-tasks">Tasks (plugin <code ngNonBindable>tasks</code>)</h2>
+<p>Added by the tasks plugin, when both plugins are on the server. They act as the flow, which needs <code ngNonBindable>tasks:use</code> and a membership in each project it works in. Their settings, outputs, ports and errors are on <a routerLink="/docs/tasks/flows-and-tasks" fragment="steps">Flows and tasks</a>.</p>
+<table>
+    <thead>
+        <tr><th>Step</th><th>YAML <code ngNonBindable>type</code></th><th>What it does</th><th>Ports</th><th>The flow must grant</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>tasks.create</code></td><td><code ngNonBindable>tasks.create</code></td><td>Creates a task in a project (once, even when the step is retried).</td><td><code ngNonBindable>out</code>, <code ngNonBindable>error</code></td><td><code ngNonBindable>tasks:use</code></td></tr>
+        <tr><td><code ngNonBindable>tasks.update</code></td><td><code ngNonBindable>tasks.update</code></td><td>Changes the fields, people or labels of a task.</td><td><code ngNonBindable>out</code>, <code ngNonBindable>error</code></td><td><code ngNonBindable>tasks:use</code></td></tr>
+        <tr><td><code ngNonBindable>tasks.move</code></td><td><code ngNonBindable>tasks.move</code></td><td>Moves a task to a status of its project.</td><td><code ngNonBindable>out</code>, <code ngNonBindable>error</code></td><td><code ngNonBindable>tasks:use</code></td></tr>
+        <tr><td><code ngNonBindable>tasks.comment</code></td><td><code ngNonBindable>tasks.comment</code></td><td>Adds a comment to a task.</td><td><code ngNonBindable>out</code>, <code ngNonBindable>error</code></td><td><code ngNonBindable>tasks:use</code></td></tr>
+        <tr><td><code ngNonBindable>tasks.wait</code></td><td><code ngNonBindable>tasks.wait</code></td><td>Waits, without polling, until a task reaches a status or a category.</td><td><code ngNonBindable>out</code>, <code ngNonBindable>timeout</code>, <code ngNonBindable>deleted</code>, <code ngNonBindable>error</code></td><td><code ngNonBindable>tasks:use</code></td></tr>
+    </tbody>
+</table>
 <h2 id="group-users">Users (plugin <code ngNonBindable>users</code>)</h2>
 <p>Added by the users plugin.</p>
 <table>

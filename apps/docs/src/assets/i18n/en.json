@@ -207,6 +207,7 @@
   "sidebar.tasks-permissions": "Permissions and project roles",
   "sidebar.tasks-projects-and-tasks": "Projects and tasks",
   "sidebar.tasks-my-work": "My work and notifications",
+  "sidebar.tasks-flows": "Flows and tasks",
   "sidebar.tasks-api": "API reference",
   "sidebar.tasks-terminal-mcp": "Terminal and MCP",
   "sidebar.tasks-console": "Tasks in the Console",

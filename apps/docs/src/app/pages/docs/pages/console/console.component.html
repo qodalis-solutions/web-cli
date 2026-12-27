@@ -280,10 +280,13 @@ result = create_cli_server(CliServerOptions(configure=configure))</code></pre>
         <tr><td>Terminal</td><td>The web CLI over the server's commands, in the Console's language.</td></tr>
         <tr><td>Events</td><td>The live server events.</td></tr>
         <tr><td>Logs</td><td>The server's logs, filtered by level and text, live.</td></tr>
-        <tr><td>Config</td><td>The server's configuration.</td></tr>
-        <tr><td>System</td><td>Three tabs: <em>Server</em> (what the server is and the copies that run), <em>Health</em> (what it depends on and whether each works: see <a routerLink="/docs/system/health">Health</a>) and <em>Cache</em> (what it keeps for later: see <a routerLink="/docs/cache/one-mechanism" fragment="cache-tab">one caching mechanism</a>).</td></tr>
+        <tr><td>System</td><td>Four tabs: <em>Server</em> (what the server is and the copies that run), <em>Configuration</em> (the server's settings and those of its plugins, at <code>/system/config</code>; the old address <code>/config</code> goes there, with its query and hash; it needs <code>config:read</code> and without it the tab is not there), <em>Health</em> (what it depends on and whether each works: see <a routerLink="/docs/system/health">Health</a>) and <em>Cache</em> (what it keeps for later: see <a routerLink="/docs/cache/one-mechanism" fragment="cache-tab">one caching mechanism</a>).</td></tr>
     </tbody>
 </table>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/console/console-system-config.webp" alt="The System page on its Configuration tab: a list of providers on the left and the settings of the selected one on the right" loading="lazy" />
+    <figcaption>Configuration is a tab of System, at <code>/system/config</code></figcaption>
+</figure>
 <p>The pages the server plugins add:</p>
 <table>
     <thead>
@@ -296,6 +299,7 @@ result = create_cli_server(CliServerOptions(configure=configure))</code></pre>
     </thead>
     <tbody>
         <tr><td>Jobs</td><td>jobs</td><td><code>jobs:read</code></td><td>Jobs and their runs, schedules, logs and actions. Adds its counts, a runs chart and failing jobs to the Overview, and the jobs to the command palette.</td></tr>
+        <tr><td>Tasks</td><td>tasks</td><td><code>tasks:use</code></td><td>Projects with a board and a list, My work, and the task drawer, with a count of what waits for you next to the menu entry. See <a routerLink="/docs/tasks/console">Tasks in the Console</a>.</td></tr>
         <tr><td>Audit</td><td>audit (the users plugin adds it)</td><td><code>audit:read</code></td><td>The audit log, filtered.</td></tr>
         <tr><td>Filesystem</td><td>server core, with the filesystem enabled</td><td><code>files:read</code></td><td>Browse, upload, download and delete files.</td></tr>
         <tr><td>Data explorer</td><td>server core, with data explorer sources</td><td><code>data:query</code></td><td>A database workbench for SQLite, PostgreSQL, MySQL, SQL Server, MongoDB, Redis, Elasticsearch and other sources: an object tree, tabs, a query editor with parameters, results with export and a chart, saved queries (sharing needs <code>data:manage</code>), a diagram of the relations between tables and what the connection's database account may do.</td></tr>
@@ -378,7 +382,7 @@ CliServerOptions(console_pages=&#123;"filesystem": "./my-filesystem-build"&#125;
         <tr><td><code>order</code></td><td>Its place in the section (default 100).</td></tr>
         <tr><td><code>permission</code></td><td>Only users holding it see the page (wildcards match).</td></tr>
         <tr><td><code>entry</code>, <code>styles</code></td><td>The ES module and its stylesheets.</td></tr>
-        <tr><td><code>widgets</code></td><td><code>overview</code>: the module adds cards and attention items to the Overview; <code>palette</code>: entries in the command palette.</td></tr>
+        <tr><td><code>widgets</code></td><td><code>overview</code>: the module adds cards and attention items to the Overview; <code>palette</code>: entries in the command palette; <code>menu</code>: a count next to the entry in the menu (see <a href="#menu-badge">a count next to the menu entry</a>).</td></tr>
         <tr><td><code>search</code></td><td>Where the page searches, e.g. <code>/?q=</code>: the command palette offers "Search Billing for …".</td></tr>
     </tbody>
 </table>
@@ -427,6 +431,26 @@ export default defineExtension(Billing, &#123;
 &#125;);</code></pre>
 </div>
 
+<h3 id="menu-badge">A count next to the menu entry</h3>
+<p>
+    With <code>widgets: ["menu"]</code> in the registration, the module is loaded when the Console starts and its
+    <code>menuBadge(context)</code> gives a number for what waits for the person (<code>null</code> or <code>0</code>:
+    nothing is shown). The Console shows it as a small pill next to the entry in the sidebar and in the phone menu, and
+    names the link "&lt;title&gt;, &lt;n&gt; waiting" for screen readers (a count above 99 reads <code>99+</code>).
+    <code>menuBadgeEvents</code> lists server event patterns that make the Console ask again.
+</p>
+<div class="code-block">
+    <span class="code-label">src/index.tsx</span>
+    <pre><code>export default defineExtension(TasksPage, &#123;
+    menuBadge: async (ctx) =&gt; (await (await ctx.fetch('/api/v1/qcli/tasks/my-work/count')).json()).total,
+    menuBadgeEvents: ['task:*', 'flow:task-*'],
+&#125;);</code></pre>
+</div>
+<p>
+    The badge is asked at once, every 30 seconds, and on a matching event (at most every 2 seconds). It is never asked
+    of a person without the module's <code>permission</code>, and a badge that throws or fails only leaves its number
+    out: it never breaks the menu. The Tasks page uses it for the total of My work.
+</p>
 <h3 id="own-styles">Scope the styles to your extension</h3>
 <p>
     The Console loads the stylesheet of every extension into its own page. Utility classes that are not scoped

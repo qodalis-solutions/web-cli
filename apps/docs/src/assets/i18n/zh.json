@@ -202,6 +202,7 @@
   "sidebar.tasks-permissions": "权限与项目角色",
   "sidebar.tasks-projects-and-tasks": "项目与任务",
   "sidebar.tasks-my-work": "我的工作与通知",
+  "sidebar.tasks-flows": "Flows 与任务",
   "sidebar.tasks-api": "API 参考",
   "sidebar.tasks-terminal-mcp": "终端与 MCP",
   "sidebar.tasks-console": "Console 中的任务",

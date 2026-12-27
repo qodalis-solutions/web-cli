@@ -11,6 +11,7 @@
         <tr><td>Webhook</td><td><code ngNonBindable>webhook</code></td><td><code ngNonBindable>secret</code></td><td>something calls the flow's own address</td></tr>
     </tbody>
 </table>
+<p>A plugin can add a trigger kind. The tasks plugin adds <code ngNonBindable>trigger.task</code>: a task is created, moved or commented. See <a routerLink="/docs/tasks/flows-and-tasks" fragment="trigger">Flows and tasks</a>, and <a routerLink="/docs/flows/your-own-steps" fragment="plugin-extension-points">the extension points</a> to add your own.</p>
 <p>The full names are <code ngNonBindable>trigger.manual</code>, <code ngNonBindable>trigger.event</code>, <code ngNonBindable>trigger.schedule</code> and <code ngNonBindable>trigger.webhook</code>; the YAML reader takes both forms and the writer writes the short one.</p>
 <h2 id="when-a-trigger-acts">When a trigger acts</h2>
 <ul>
