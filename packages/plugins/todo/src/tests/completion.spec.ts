@@ -163,3 +163,42 @@ describe('todo completion: accounts, writes and the engine', () => {
         }
     });
 });
+
+describe('todo completion: names, patterns and hosts', () => {
+    it('delete and get complete refs like rm and show', async () => {
+        const s = setup();
+        await serverMode(s);
+        await s.harness.execute('todo use');
+        installApi({ 'GET /tasks': page([taskView('DEMO-1')]) });
+        expect(await s.provider.getCompletions(ctx(['todo', 'delete', '']))).toEqual(['DEMO-1']);
+        expect(await s.provider.getCompletions(ctx(['todo', 'get', '']))).toEqual(['DEMO-1']);
+    });
+
+    it('offers only refs and keys that match the patterns, nothing the server dressed up with escape sequences', async () => {
+        const s = setup();
+        await serverMode(s);
+        await s.harness.execute('todo use');
+        installApi({
+            'GET /tasks': page([taskView('DEMO-1'), taskView('DEMO-2', { ref: 'x\u001b[2J-1' }), taskView('DEMO-3', { ref: 'DEMO-3\u009b2J' }), taskView('DEMO-4', { ref: '../x' })]),
+            'GET /projects': page([projectView('DEMO'), projectView('x\u001b]0;t\u0007y'), projectView('a b')]),
+        });
+        expect(await s.provider.getCompletions(ctx(['todo', 'done', '']))).toEqual(['DEMO-1']);
+        expect(await s.provider.getCompletions(ctx(['todo', 'board', '']))).toEqual(['DEMO']);
+    });
+
+    it('a host without the extension keeps the local id completion even when another app stored server mode', async () => {
+        const { CliTodoCommandProcessor } = await import('../lib/processors/cli-todo-command-processor');
+        const { CliTodoIdCompletionProvider } = await import('../lib/completion/cli-todo-id-completion-provider');
+        const { CliTestHarness } = await import('@qodalis/cli');
+        const calls = installApi({});
+        localStorage.clear();
+        const harness = new CliTestHarness();
+        const processor = new CliTodoCommandProcessor();
+        harness.registerProcessors([processor]);
+        (harness as any).stateStoreManager.getProcessorStateStore(processor).updateState({ mode: 'server', server: 'main' });
+        await harness.execute('todo add one');
+        const provider = new CliTodoIdCompletionProvider(processor);
+        expect(await provider.getCompletions(ctx(['todo', 'done', '']))).toEqual(['1']);
+        expect(calls.length).toBe(0);
+    });
+});

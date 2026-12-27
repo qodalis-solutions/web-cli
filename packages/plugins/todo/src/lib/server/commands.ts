@@ -139,6 +139,12 @@ const REF_PATTERN = /^[A-Z][A-Z0-9]{1,9}-[1-9]\d{0,9}$/;
 const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}$/;
 
+/** Whether a text from the server has the shape of a task ref or an id (completion offers nothing else). */
+export const checkRefShape = (text: unknown): boolean => typeof text === 'string' && (REF_PATTERN.test(text) || ID_PATTERN.test(text));
+
+/** Whether a text from the server has the shape of a project key. */
+export const checkKeyShape = (text: unknown): boolean => typeof text === 'string' && KEY_PATTERN.test(text);
+
 /** A task ref (`DEMO-12`, any case) or an id; anything else is refused before a request is made (a `.` or `..` would change the route). */
 export function checkRef(text: string): string {
     const ref = normalizeRef(text);

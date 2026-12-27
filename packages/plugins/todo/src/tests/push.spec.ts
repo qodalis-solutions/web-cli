@@ -30,6 +30,8 @@ describe('personal project keys', () => {
         expect(personalKeyBase('ann')).toBe('ANN');
         expect(personalKeyBase('9lives')).toBe('LIVES');
         expect(personalKeyBase('a')).toBe('ATASKS');
+        expect(personalKeyBase('Ștefan')).toBe('STEFAN');
+        expect(personalKeyBase('José Núñez')).toBe('JOSENUNE');
         expect(personalKeyBase('')).toBe('PERSONAL');
         expect(personalKeyBase(undefined)).toBe('PERSONAL');
         expect(personalKeyBase('!!!')).toBe('PERSONAL');

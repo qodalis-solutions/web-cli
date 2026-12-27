@@ -83,7 +83,7 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
 
     /** The mode last seen in the plugin's state: server mode is on only after `todo use server`. */
     getMode(): TodoMode {
-        return this.server === null ? 'local' : 'server';
+        return this.serverEnabled && this.server !== null ? 'server' : 'local';
     }
 
     /** The server of server mode, or undefined in local mode. */

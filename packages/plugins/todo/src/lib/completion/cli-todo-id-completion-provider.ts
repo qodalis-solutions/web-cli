@@ -5,12 +5,13 @@ import {
 } from '@qodalis/cli-core';
 import { CliTodoCommandProcessor } from '../processors/cli-todo-command-processor';
 import { clientFor, connectedServerNames } from '../server/servers';
+import { checkKeyShape, checkRefShape } from '../server/commands';
 import { cacheEpoch } from '../server/epoch';
 import { TasksClient } from '../server/tasks-client';
 
 const TODO_ID_SUBCOMMANDS = new Set(['rm', 'done', 'complete', 'toggle', 'edit']);
 /** Sub-commands of server mode whose first value is the ref of one of my tasks. */
-const SERVER_REF_SUBCOMMANDS = new Set(['rm', 'remove', 'done', 'complete', 'toggle', 'edit', 'show', 'move', 'assign', 'comment']);
+const SERVER_REF_SUBCOMMANDS = new Set(['rm', 'remove', 'delete', 'get', 'done', 'complete', 'toggle', 'edit', 'show', 'move', 'assign', 'comment']);
 /** Sub-commands whose first value is a project key. */
 const SERVER_KEY_SUBCOMMANDS = new Set(['board']);
 
@@ -147,8 +148,8 @@ export class CliTodoIdCompletionProvider
         const controller = new AbortController();
         const request =
             kind === 'refs'
-                ? client.listTasks({ assignee: 'me', category: 'open', sort: 'due', size: 100 }, controller.signal).then((p) => p.items.map((t) => t.ref))
-                : client.listProjects({ size: 100 }, controller.signal).then((p) => p.items.map((x) => x.key));
+                ? client.listTasks({ assignee: 'me', category: 'open', sort: 'due', size: 100 }, controller.signal).then((p) => p.items.map((t) => t.ref).filter(checkRefShape))
+                : client.listProjects({ size: 100 }, controller.signal).then((p) => p.items.map((x) => x.key).filter(checkKeyShape));
         let timer: ReturnType<typeof setTimeout> | undefined;
         const timeout = new Promise<never>((_, reject) => {
             timer = setTimeout(() => {

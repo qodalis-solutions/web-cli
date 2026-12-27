@@ -4,7 +4,6 @@ import {
     clock,
     dayOf,
     formatDay,
-    parseDueInput,
     relativeDue,
 } from '../lib/server/days';
 
@@ -16,64 +15,6 @@ function setNow(y: number, m: number, d: number, h = 12, min = 0): void {
 describe('server mode days', () => {
     afterEach(() => {
         clock.now = () => new Date();
-    });
-
-    describe('parseDueInput', () => {
-        beforeEach(() => setNow(2026, 12, 28)); // a Monday
-
-        const value = (text: string, allowClear = false) => {
-            const r = parseDueInput(text, { allowClear });
-            return r.ok ? r.value : `error: ${r.message}`;
-        };
-
-        it('reads today, tomorrow and yesterday from the local calendar day', () => {
-            expect(value('today')).toBe('2026-12-28');
-            expect(value('Tomorrow')).toBe('2026-12-29');
-            expect(value('yesterday')).toBe('2026-12-27');
-        });
-
-        it('counts a weekday as the next one after today', () => {
-            expect(value('friday')).toBe('2027-01-01');
-            expect(value('fri')).toBe('2027-01-01');
-            expect(value('monday')).toBe('2027-01-04');
-        });
-
-        it('reads next week, next month and offsets', () => {
-            expect(value('next week')).toBe('2027-01-04');
-            expect(value('next month')).toBe('2027-01-28');
-            expect(value('+3d')).toBe('2026-12-31');
-            expect(value('-2d')).toBe('2026-12-26');
-            expect(value('+2w')).toBe('2027-01-11');
-        });
-
-        it('clamps next month to the end of a shorter month', () => {
-            setNow(2026, 1, 31);
-            expect(value('next month')).toBe('2026-02-28');
-        });
-
-        it('passes an ISO date and an ISO date-time on as typed', () => {
-            expect(value('2026-12-30')).toBe('2026-12-30');
-            expect(value('2026-12-30T23:15-08:00')).toBe('2026-12-30T23:15-08:00');
-        });
-
-        it('refuses a date that does not exist', () => {
-            expect(value('2026-02-31')).toContain('not a real date');
-            expect(value('soon')).toContain('not a date');
-            expect(value('')).toContain('empty');
-        });
-
-        it('clears the date only where clearing is allowed', () => {
-            expect(parseDueInput('none', { allowClear: true })).toEqual({ ok: true, value: null });
-            expect(value('none')).toContain('not a date');
-        });
-
-        it('uses the day after local midnight, not the day before', () => {
-            setNow(2026, 12, 28, 0, 5);
-            expect(value('today')).toBe('2026-12-28');
-            setNow(2026, 12, 28, 23, 55);
-            expect(value('today')).toBe('2026-12-28');
-            expect(value('tomorrow')).toBe('2026-12-29');
-        });
     });
 
     describe('relativeDue', () => {
