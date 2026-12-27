@@ -408,3 +408,23 @@ is absent.
   counted or admitted (overlap, rate), so events of other projects never use up a flow's slots.
 - **Subscribers.** Flows with a plugin trigger are listed in `GET /events/subscribers` like other event
   triggers.
+
+### 19.2 Decided after the review of the ports (2026-12-28)
+
+- **Only a step's own create is deduplicated.** The lookup by `sourceRef` runs only for `tasks.create`, whose
+  key is `<runId>:<nodeId>:<visit>`. A task created by a command or a tool that a step runs gets
+  `source: flows` and `sourceRef: <runId>` and is never looked up: two `todo add` in one run make two tasks.
+  The lookup runs after the project row is locked in the create transaction, so two copies of the server
+  retrying the same step make one task.
+- **The publish guard covers every way of running something that was not published as it is.** `canPublish`
+  is also asked of the person who starts a run of a named version other than the published one, a draft or
+  debug run, a run with mocks or overrides, and a replay with changes. Starting the published version
+  unchanged (manually, by a trigger, by a schedule) needs no more than today.
+- **Guards in a command run by a step.** The guards judge the person who started or published, never the
+  flow's own memberships; the three servers do the same.
+- **Order in a plugin trigger:** the synchronous prefilter first, then the event-permission check, then
+  admission (overlap, rate), then `accept`.
+- **Ending a flow's parked waits** (flow deleted, membership removed, grant revoked) ends all of them, however
+  many, in pages.
+- **A flow identity can only be made by the flows engine.** The servers mark it in a way a host's own
+  authentication adapter or a request cannot produce.
