@@ -5,10 +5,10 @@ import {
     CliServerConfig,
     DefaultLibraryAuthor,
     ICliCommandAuthor,
+    ICliCommandChildProcessor,
     ICliCommandProcessor,
     ICliExecutionContext,
     resolveServerHeaders,
-    cliDefaultServer,
     CliKeyData,
     ICliCommandControls,
 } from '@qodalis/cli-core';
@@ -17,19 +17,59 @@ import {
     DataExplorerLanguage,
     DataExplorerOutputFormat,
     DataExplorerResult,
+    DataExplorerResultSet,
     DataExplorerSchemaResult,
     DataExplorerSourceInfo,
 } from '../models/data-explorer-types';
 import { formatCsv } from '../formatters';
+import { gridCell, hasDuplicateColumns } from '../formatters/cell';
 import { highlightLine } from '../syntax/highlighter';
+import * as api from '../api';
+import { chooseServer, dataBackend } from '../server-command';
+import { msg } from '../automation/messages';
+import { say } from '../automation/outcome';
+import { sanitize, sanitizeLine } from '../sanitize';
+import { ConsoleHost, dim, firstLine, formatCount, isSupported, termsOf, CapabilityName } from '../commands/support';
+import { objectsCommand } from '../commands/objects';
+import { describeCommand } from '../commands/describe';
+import { browseCommand } from '../commands/browse';
+import { countCommand } from '../commands/count';
+import { explainCommand } from '../commands/explain';
+import { runSavedCommand, saveCommand, savedCommand, unsaveCommand } from '../commands/saved';
+import { exportCommand } from '../commands/export';
+import { automationCommands } from '../automation';
 
 const ESC = '\x1b';
 const CSI = `${ESC}[`;
 
 const MAX_HISTORY = 50;
 
+/** Thrown into a running call when the user presses Ctrl+C. */
+const CANCELLED = Symbol('cancelled');
+
+interface RunningCall {
+    controller: AbortController;
+    requestId: string;
+    cancelled: boolean;
+    cancel: () => void;
+}
+
+/** A client-made id for a run, so `/cancel` can name it. */
+function newRequestId(): string {
+    const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+    if (c?.randomUUID) return c.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+        const r = (Math.random() * 16) | 0;
+        return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+    });
+}
+
 export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
-    command = 'data-explorer';
+    /** `data`: the terminal UI of the server's `data` command. */
+    command = 'data';
+
+    /** The name this plugin was published under; the same command, kept working. */
+    aliases = ['data-explorer'];
 
     controls: ICliCommandControls = {
         textInput: true,
@@ -44,18 +84,21 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         ],
     };
 
-    description = 'Interactive query console for data sources';
+    description = "Query console and data commands for the server's data sources (data-explorer is the old name of this command)";
 
     author: ICliCommandAuthor = DefaultLibraryAuthor;
 
     version = LIBRARY_VERSION;
 
-    processors?: ICliCommandProcessor[] | undefined = [];
+    /** The scriptable sub-commands (`data-explorer query`, `objects`, `saved run`, ...); bare `data-explorer` is the console. */
+    processors?: ICliCommandChildProcessor[] | undefined = automationCommands();
 
     metadata?: CliProcessorMetadata = {
         icon: '\uD83D\uDD0D',
         module: 'data-explorer',
         requireServer: true,
+        // The UI of the server's own `data` command: it runs `<server>:data ...` and renders the answer
+        extendsServerCommand: true,
     };
 
     // ── REPL state ──────────────────────────────────────────────────
@@ -77,6 +120,15 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     private historyIndex = -1;
     private executing = false;
 
+    /** The last query run in this session (for \\explain, \\save and \\export). */
+    private lastQuery: string | null = null;
+    /** The server call Ctrl+C can cancel, while one runs. */
+    private run: RunningCall | null = null;
+    /** Who gets the next key (paging mode, questions), instead of the editor. */
+    private keyWaiter: ((data: string) => void) | null = null;
+    /** Set by `\\run` and friends: the prompt shows the loaded text once the command ends. */
+    private prefilled = false;
+
     // ── Convenience accessors ────────────────────────────────────────
 
     private get currentLine(): string {
@@ -89,6 +141,11 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
 
     private get isMultiLine(): boolean {
         return this.lines.length > 1 || this.lines[0].length > 0;
+    }
+
+    /** The source's name as drawn in the header and prompt (control characters removed). */
+    private get displayName(): string {
+        return sanitizeLine(this.source?.name ?? '');
     }
 
     /** Resolve auth headers fresh on each call (supports JWT refresh). */
@@ -106,6 +163,16 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         command: CliProcessCommand,
         context: ICliExecutionContext,
     ): Promise<void> {
+        // The console needs a person at the keyboard: in a script, a pipe or `$(...)` it would wait for keys forever.
+        if (context.interactive === false) {
+            context.writer.writeError(
+                'data without a sub-command opens an interactive console; run one of its sub-commands instead (query, schema, objects, describe, browse, count, explain, export, relations, access, saved, ...).',
+            );
+            await context.executor?.showHelp?.(command, context);
+            context.process?.exit(1, { silent: true });
+            return;
+        }
+
         // Resolve server
         const server = this.resolveServer(command, context);
         if (!server) return;
@@ -114,6 +181,10 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         this.serverConfig = server;
         // Needed by getServerHeaders() for the first request (auth providers)
         this.context = context;
+
+        if (command.command?.toLowerCase() === 'data-explorer') {
+            context.writer.writeInfo(say(context.translator, msg('deprecated_name')));
+        }
 
         // Fetch sources
         const sources = await this.fetchSources(context);
@@ -134,9 +205,9 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
             const choice = await context.reader.readSelect(
                 'Select a data source:',
                 sources.map((s) => ({
-                    label: s.readOnly ? `${s.name} (read-only)` : s.name,
+                    label: sanitizeLine(`${s.name}${s.readOnly ? ' (read-only)' : ''}${maskingTag(s, ' ')}`),
                     value: s.name,
-                    description: s.description,
+                    description: sanitizeLine(s.description),
                 })),
             );
             if (!choice) {
@@ -151,6 +222,9 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         this.resetInput();
         this.historyIndex = -1;
         this.executing = false;
+        this.lastQuery = null;
+        this.run = null;
+        this.keyWaiter = null;
         this.context = context;
 
         // Load persisted history for this source
@@ -163,6 +237,20 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     }
 
     async onData(data: string, context: ICliExecutionContext): Promise<void> {
+        // Paging mode and questions take the keys first.
+        if (this.keyWaiter) {
+            const waiter = this.keyWaiter;
+            this.keyWaiter = null;
+            waiter(data);
+            return;
+        }
+
+        // Ctrl+C while a call runs cancels it; it never leaves the console.
+        if (data === '\x03' && this.run) {
+            this.run.cancel();
+            return;
+        }
+
         if (this.executing) return;
 
         // Escape key — quit
@@ -311,8 +399,14 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                     : trimmed;
                 context.terminal.write('\r\n');
                 this.resetInput();
+                this.prefilled = false;
                 await this.handleBackslashCommand(normalized, context);
-                this.drawPrompt(context);
+                if (this.prefilled) {
+                    this.prefilled = false;
+                    this.redrawAllLines(context);
+                } else {
+                    this.drawPrompt(context);
+                }
                 return;
             }
 
@@ -379,6 +473,8 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     }
 
     onDispose(): void {
+        this.run?.controller.abort();
+        this.keyWaiter = null;
         this.context = null;
         this.source = null;
         this.resetInput();
@@ -390,10 +486,16 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         writer.writeln(this.description!);
         writer.writeln();
         writer.writeln(
-            `  ${writer.wrapInColor('data-explorer', CliForegroundColor.Cyan)}    Open interactive query console`,
+            `  ${writer.wrapInColor('data', CliForegroundColor.Cyan)}    Open interactive query console`,
+        );
+        writer.writeln(
+            `  ${writer.wrapInColor('data <command> [--json]', CliForegroundColor.Cyan)}    Scriptable commands: sources, use, schema, objects, describe, browse, count, query, explain, cancel, export, relations, access, saved`,
         );
         writer.writeln();
-        writer.writeln('Requires a configured server with the data-explorer plugin.');
+        writer.writeln(
+            "The terminal UI of the server's `data` command (without this plugin `data ...` still runs on the server). `data-explorer` is the old name of this command: use `data`.",
+        );
+        writer.writeln('Requires a configured server with the data explorer plugin.');
     }
 
     // ── Private helpers ─────────────────────────────────────────────
@@ -454,32 +556,157 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
             return match;
         }
 
-        return cliDefaultServer(context) ?? servers[0];
+        return chooseServer(context, servers);
     }
 
     private async fetchSources(
         context: ICliExecutionContext,
     ): Promise<DataExplorerSourceInfo[] | null> {
-        try {
-            const response = await context.http.fetch(
-                `${this.serverUrl}/api/qcli/data-explorer/sources`,
-                { headers: this.getServerHeaders() },
-            );
-            if (!response.ok) {
-                context.writer.writeError(
-                    `Failed to fetch sources: ${response.status} ${response.statusText}`,
-                );
-                return null;
-            }
-            return (await response.json()) as DataExplorerSourceInfo[];
-        } catch (err: unknown) {
-            const message =
-                err instanceof Error ? err.message : String(err);
+        const result = await api.fetchSources(this.env());
+        if (result.kind === 'ok') return result.data;
+        if (result.kind === 'refused' && result.status === 404 && !result.errorCode) {
             context.writer.writeError(
-                `Failed to connect to server: ${message}`,
+                say(context.translator, msg('not_installed', { server: this.serverConfig?.name ?? this.serverUrl })),
             );
-            return null;
+        } else if (result.kind === 'refused') {
+            context.writer.writeError(
+                `Failed to fetch sources: ${result.status} ${sanitizeLine(result.statusText)}`,
+            );
+        } else {
+            context.writer.writeError(
+                `Failed to connect to server: ${sanitizeLine(result.error)}`,
+            );
         }
+        return null;
+    }
+
+    // ── Calls, keys and questions (the host the commands use) ──────
+
+    /** The server's `data` command, when it has one: the console's calls run it (the routes are the fallback). */
+    private commandEnv(): { command?: ReturnType<typeof dataBackend> } {
+        const backend = this.serverConfig && this.context ? dataBackend(this.context, this.serverConfig) : undefined;
+        return backend ? { command: backend } : {};
+    }
+
+    /** Route-call environment with fresh auth headers. */
+    private env(): api.ApiEnv {
+        return {
+            http: this.context!.http,
+            serverUrl: this.serverUrl,
+            headers: this.getServerHeaders(),
+            ...this.commandEnv(),
+        };
+    }
+
+    /**
+     * Runs a server call that Ctrl+C can cancel. While it runs `executing` is true (the editor ignores
+     * keys) and Ctrl+C aborts the request, tells the server to stop the run (`/cancel`, whose answer is
+     * ignored) and returns undefined. A cancel never leaves the console.
+     */
+    private async call<T>(
+        label: string,
+        fn: (run: { signal: AbortSignal; requestId: string }) => Promise<T>,
+    ): Promise<T | undefined> {
+        const context = this.context!;
+        const controller = new AbortController();
+        const requestId = newRequestId();
+        let stop!: (reason: symbol) => void;
+        const stopped = new Promise<never>((_, reject) => {
+            stop = reject;
+        });
+        const run: RunningCall = {
+            controller,
+            requestId,
+            cancelled: false,
+            cancel: () => {
+                if (run.cancelled) return;
+                run.cancelled = true;
+                controller.abort();
+                // Tell the server too (proxies can hide a disconnect); a 404 or any failure is fine.
+                void api.cancelRequest(this.env(), requestId).catch(() => undefined);
+                stop(CANCELLED);
+            },
+        };
+        this.run = run;
+        this.executing = true;
+        context.spinner?.show(label);
+        try {
+            const pending = fn({ signal: controller.signal, requestId });
+            pending.catch(() => undefined);
+            const value = await Promise.race([pending, stopped]);
+            if (run.cancelled) {
+                this.writeCancelled(context);
+                return undefined;
+            }
+            return value;
+        } catch (err) {
+            if (err === CANCELLED || run.cancelled) {
+                this.writeCancelled(context);
+                return undefined;
+            }
+            throw err;
+        } finally {
+            context.spinner?.hide();
+            this.run = null;
+            this.executing = false;
+        }
+    }
+
+    private writeCancelled(context: ICliExecutionContext): void {
+        context.spinner?.hide();
+        context.writer.writeln(
+            this.source?.capabilities?.cancel === 'database'
+                ? 'Cancelled'
+                : 'Stopped waiting; the query may still be running on the source',
+        );
+    }
+
+    /** The next key the user presses, instead of the editor getting it. */
+    private readKey(): Promise<string> {
+        return new Promise<string>((resolve) => {
+            this.keyWaiter = resolve;
+        });
+    }
+
+    private async confirmYes(question: string): Promise<boolean> {
+        const context = this.context!;
+        context.terminal.write(`${question} (y/N) `);
+        const key = await this.readKey();
+        const yes = key === 'y' || key === 'Y';
+        context.terminal.write(`${yes ? 'y' : 'n'}\r\n`);
+        return yes;
+    }
+
+    /** Puts text into the prompt (not run); drawn when the current command ends. */
+    private prefill(text: string): void {
+        const lines = sanitize(text)
+            .replace(/\t/g, '  ')
+            .split('\n');
+        this.lines = lines.length > 0 ? lines : [''];
+        this.lineIndex = this.lines.length - 1;
+        this.cursorPos = this.currentLine.length;
+        this.prefilled = true;
+    }
+
+    private host(): ConsoleHost {
+        const self = this;
+        return {
+            context: this.context!,
+            source: this.source!,
+            get outputFormat() {
+                return self.outputFormat;
+            },
+            get lastQuery() {
+                return self.lastQuery;
+            },
+            env: () => this.env(),
+            call: (label, fn) => this.call(label, fn),
+            readKey: () => this.readKey(),
+            confirm: (question) => this.confirmYes(question),
+            prefill: (text) => this.prefill(text),
+            runQuery: (query) => this.executeQuery(query, this.context!),
+            writeResultSet: (set) => this.writeResult(set, this.context!),
+        };
     }
 
     private async executeQuery(
@@ -498,68 +725,95 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
             this.saveHistory(context);
         }
         this.historyIndex = -1;
+        this.lastQuery = query;
 
-        this.executing = true;
-        context.spinner?.show('Executing...');
+        const writable = this.source!.readOnly !== true;
+        // What the second call sends once the person said yes: the token of the server's answer
+        let confirmation: { token?: string } | undefined;
 
-        try {
-            const response = await context.http.fetch(
-                `${this.serverUrl}/api/qcli/data-explorer/execute`,
-                {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        ...this.getServerHeaders(),
-                    },
-                    body: JSON.stringify({
+        for (;;) {
+            const result = await this.call('Executing...', ({ signal, requestId }) =>
+                api.execute(
+                    this.env(),
+                    {
                         source: this.source!.name,
                         query,
                         parameters: {},
-                    }),
-                },
+                        requestId,
+                        ...(writable ? { confirmWrites: true } : {}),
+                        ...(confirmation?.token ? { confirmationToken: confirmation.token } : confirmation ? { confirmed: true } : {}),
+                    },
+                    signal,
+                ),
             );
+            if (!result) return;
 
-            context.spinner?.hide();
-
-            if (!response.ok) {
-                // 403 (source permissions) and 429 (rate limit) carry { error, errorCode }
-                const body = (await response
-                    .json()
-                    .catch(() => null)) as Partial<DataExplorerResult> | null;
-                writeQueryError(
-                    context,
-                    body?.error ??
-                        `Server error: ${response.status} ${response.statusText}`,
-                    body?.errorCode,
-                );
-                this.executing = false;
+            if (result.kind === 'failed') {
+                context.writer.writeError(`Request failed: ${sanitizeLine(result.error)}`);
+                return;
+            }
+            if (result.kind === 'refused') {
+                const body = result.body as Partial<DataExplorerResult> | null;
+                if (
+                    result.errorCode === 'confirmation_required' &&
+                    body?.confirmation?.statements &&
+                    !confirmation
+                ) {
+                    if (!(await this.askToConfirmWrites(body.confirmation.statements, context))) {
+                        context.writer.writeInfo('Not run.');
+                        return;
+                    }
+                    confirmation = { token: body.confirmation.token };
+                    continue;
+                }
+                writeQueryError(context, result.error, result.errorCode);
                 return;
             }
 
-            const result = (await response.json()) as DataExplorerResult;
-
-            if (!result.success) {
-                writeQueryError(context, result.error ?? 'Query failed', result.errorCode);
-                this.executing = false;
-                return;
-            }
-
-            if (result.executedQuery) {
-                context.writer.writeInfo(`Ran as: ${result.executedQuery}`);
-            }
-            this.writeResult(result, context);
-        } catch (err: unknown) {
-            context.spinner?.hide();
-            const message =
-                err instanceof Error ? err.message : String(err);
-            context.writer.writeError(`Request failed: ${message}`);
+            this.writeRun(result.data, context);
+            return;
         }
+    }
 
-        this.executing = false;
+    /** Shows the writes the server wants confirmed, then asks "Run? (y/N)". */
+    private async askToConfirmWrites(
+        statements: NonNullable<DataExplorerResult['confirmation']>['statements'],
+        context: ICliExecutionContext,
+    ): Promise<boolean> {
+        context.writer.writeln('This will change data:');
+        for (const st of statements) {
+            const about =
+                st.estimatedRows !== undefined && st.estimatedRows !== null
+                    ? ` (about ${formatCount(st.estimatedRows)} ${st.estimatedRows === 1 ? 'row' : 'rows'})`
+                    : '';
+            const target = st.object ? ` ${sanitizeLine(st.object)}` : '';
+            context.writer.writeln(
+                `  ${sanitizeLine(String(st.kind).toUpperCase())}${target}: ${firstLine(st.statement)}${about}`,
+            );
+        }
+        return this.confirmYes('Run?');
+    }
+
+    /** Every result set of a run, one after another (each with its statement when there are several), then the messages. */
+    private writeRun(result: DataExplorerResult, context: ICliExecutionContext): void {
+        if (result.executedQuery) {
+            context.writer.writeInfo(`Ran as: ${sanitizeLine(result.executedQuery)}`);
+        }
+        const sets: DataExplorerResultSet[] =
+            result.results && result.results.length > 0 ? result.results : [result];
+        sets.forEach((set) => {
+            if (sets.length > 1 && set.statement) {
+                context.writer.writeln(dim(firstLine(set.statement)));
+            }
+            this.writeResult(set, context);
+        });
+        for (const message of result.messages ?? []) {
+            context.writer.writeln(sanitize(message));
+        }
     }
 
     private writeResult(
-        result: DataExplorerResult,
+        result: DataExplorerResultSet,
         context: ICliExecutionContext,
     ): void {
         const rawRows = result.rows;
@@ -578,7 +832,12 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         }
 
         if (columns.length === 0 && rawRows.length === 0) {
-            context.writer.writeln(`(empty result set) (${result.executionTime}ms)`);
+            if (result.affectedRows !== undefined && result.affectedRows !== null) {
+                const n = result.affectedRows;
+                context.writer.writeln(`${formatCount(n)} ${n === 1 ? 'row' : 'rows'} affected (${result.executionTime}ms)`);
+            } else {
+                context.writer.writeln(`(empty result set) (${result.executionTime}ms)`);
+            }
             return;
         }
 
@@ -586,11 +845,8 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
             case DataExplorerOutputFormat.Table: {
                 const rows = this.toArrayRows(rawRows, columns);
                 context.writer.writeTable(
-                    columns,
-                    rows.map((row) => row.map((v) =>
-                        v === null || v === undefined ? '' :
-                        typeof v === 'object' ? JSON.stringify(v) : String(v),
-                    )),
+                    columns.map((c) => sanitizeLine(c)),
+                    rows.map((row) => columns.map((_, i) => gridCell(row[i]))),
                 );
                 break;
             }
@@ -598,6 +854,9 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                 if (isObjectRows) {
                     // Rows are already objects — write directly
                     context.writer.writeJson(rawRows);
+                } else if (hasDuplicateColumns(columns)) {
+                    // Two columns with one name cannot be keys of one object: keep both.
+                    context.writer.writeJson({ columns, rows: rawRows });
                 } else {
                     // Convert array rows to objects
                     const objects = (rawRows as unknown[][]).map((row) => {
@@ -610,7 +869,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                 break;
             }
             case DataExplorerOutputFormat.Csv:
-                context.writer.writeln(formatCsv(result));
+                context.writer.writeln(formatCsv({ columns, rows: rawRows }));
                 break;
             case DataExplorerOutputFormat.Raw:
                 context.writer.writeln(JSON.stringify(rawRows));
@@ -680,7 +939,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                 );
                 for (const t of templates) {
                     context.writer.writeln(
-                        `  ${context.writer.wrapInColor(t.name, CliForegroundColor.Yellow)} - ${t.description ?? ''}`,
+                        `  ${context.writer.wrapInColor(sanitizeLine(t.name), CliForegroundColor.Yellow)} - ${sanitizeLine(t.description ?? '')}`,
                     );
                 }
                 return;
@@ -698,22 +957,22 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                 );
                 if (!template) {
                     context.writer.writeError(
-                        `Template "${arg}" not found.`,
+                        `Template "${sanitizeLine(arg)}" not found.`,
                     );
                     return;
                 }
                 context.writer.writeln('');
                 context.writer.writeln(
                     context.writer.wrapInColor(
-                        `Template: ${template.name}`,
+                        `Template: ${sanitizeLine(template.name)}`,
                         CliForegroundColor.Cyan,
                     ),
                 );
                 if (template.description) {
-                    context.writer.writeln(`  ${template.description}`);
+                    context.writer.writeln(`  ${sanitizeLine(template.description)}`);
                 }
                 context.writer.writeln('');
-                context.writer.writeln(template.query);
+                context.writer.writeln(sanitize(template.query));
                 return;
             }
 
@@ -738,9 +997,56 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
             }
 
             case '\\schema': {
-                await this.fetchAndDisplaySchema(arg || undefined, context);
+                // A workbench server lists objects and describes one; an older one answers the schema route.
+                if (!arg && isSupported(this.source!, 'objects')) {
+                    await objectsCommand(this.host(), '', '\\schema');
+                } else if (arg && isSupported(this.source!, 'describe')) {
+                    await describeCommand(this.host(), arg, '\\schema');
+                } else {
+                    await this.fetchAndDisplaySchema(arg || undefined, context);
+                }
                 return;
             }
+
+            case '\\objects':
+                await objectsCommand(this.host(), arg);
+                return;
+
+            case '\\describe':
+                await describeCommand(this.host(), arg);
+                return;
+
+            case '\\browse':
+                await browseCommand(this.host(), arg);
+                return;
+
+            case '\\count':
+                await countCommand(this.host(), arg);
+                return;
+
+            case '\\explain':
+                await explainCommand(this.host(), arg);
+                return;
+
+            case '\\saved':
+                await savedCommand(this.host(), arg);
+                return;
+
+            case '\\save':
+                await saveCommand(this.host(), arg);
+                return;
+
+            case '\\run':
+                await runSavedCommand(this.host(), arg);
+                return;
+
+            case '\\unsave':
+                await unsaveCommand(this.host(), arg);
+                return;
+
+            case '\\export':
+                await exportCommand(this.host(), arg);
+                return;
 
             case '\\clear': {
                 context.terminal.write(`${CSI}2J${CSI}H`);
@@ -771,6 +1077,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                 context.writer.writeln(
                     `  ${context.writer.wrapInColor('\\schema [table]', CliForegroundColor.Yellow)}                  Show database schema`,
                 );
+                this.writeWorkbenchHelp(context);
                 context.writer.writeln(
                     `  ${context.writer.wrapInColor('\\clear', CliForegroundColor.Yellow)} / ${context.writer.wrapInColor('Ctrl+L', CliForegroundColor.Yellow)}                  Clear screen`,
                 );
@@ -789,7 +1096,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                 );
                 context.writer.writeln(
                     context.writer.wrapInColor(
-                        'Use Up/Down arrows to navigate between lines. Ctrl+C to cancel.',
+                        'Use Up/Down arrows to navigate between lines. Ctrl+C cancels a running query (or discards the current input).',
                         CliForegroundColor.White,
                     ),
                 );
@@ -804,8 +1111,31 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
 
             default:
                 context.writer.writeError(
-                    `Unknown command: ${cmd}. Type \\help for available commands.`,
+                    `Unknown command: ${sanitizeLine(cmd)}. Type \\help for available commands.`,
                 );
+        }
+    }
+
+    /** The commands of the workbench servers; those the source cannot do are marked. */
+    private writeWorkbenchHelp(context: ICliExecutionContext): void {
+        const terms = termsOf(this.source!);
+        const entries: [string, string, CapabilityName][] = [
+            ['\\objects [filter]', `List the ${terms.objects}, paged`, 'objects'],
+            [`\\describe <${terms.object}>`, `Show ${terms.fields}, indexes and references`, 'describe'],
+            [`\\browse <${terms.object}> [sort <${terms.field}> [desc]]`, 'Page through the rows in the current format', 'browse'],
+            [`\\count <${terms.object}>`, 'Count the rows', 'count'],
+            ['\\explain [query]', 'Show the plan of a query (default: the last one)', 'explain'],
+            ['\\saved [filter]', 'List saved queries', 'savedQueries'],
+            ['\\save <name>', 'Save the last query', 'savedQueries'],
+            ['\\run <name>', 'Run a saved query (or load it into the prompt)', 'savedQueries'],
+            ['\\unsave <name>', 'Delete a saved query', 'savedQueries'],
+            ['\\export <csv|json|ndjson> [file]', 'Export the last query from the server', 'export'],
+        ];
+        for (const [usage, text, capability] of entries) {
+            const note = isSupported(this.source!, capability) ? '' : ' (not supported by this source)';
+            context.writer.writeln(
+                `  ${context.writer.wrapInColor(usage, CliForegroundColor.Yellow)}  ${text}${note}`,
+            );
         }
     }
 
@@ -813,110 +1143,100 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         tableName: string | undefined,
         context: ICliExecutionContext,
     ): Promise<void> {
-        this.executing = true;
-        context.spinner?.show('Fetching schema...');
+        const result = await this.call('Fetching schema...', ({ signal }) =>
+            api.fetchSchema(this.env(), this.source!.name, signal),
+        );
+        if (!result) return;
 
-        try {
-            const response = await context.http.fetch(
-                `${this.serverUrl}/api/qcli/data-explorer/schema?source=${encodeURIComponent(this.source!.name)}`,
-                { headers: this.getServerHeaders() },
+        if (result.kind === 'failed') {
+            if (!result.aborted) {
+                context.writer.writeError(`Failed to fetch schema: ${sanitizeLine(result.error)}`);
+            }
+            return;
+        }
+        if (result.kind === 'refused') {
+            context.writer.writeError(sanitizeLine(result.error));
+            return;
+        }
+
+        const schema = result.data;
+        let tables = schema.tables;
+        const terms = termsOf(this.source!);
+
+        if (tableName) {
+            tables = tables.filter(
+                (t) => t.name.toLowerCase() === tableName.toLowerCase(),
             );
-
-            context.spinner?.hide();
-
-            if (!response.ok) {
-                const body = await response.json().catch(() => null);
+            if (tables.length === 0) {
                 context.writer.writeError(
-                    body?.error ?? body?.detail ?? `Server error: ${response.status}`,
+                    `Table or collection "${sanitizeLine(tableName)}" not found.`,
                 );
-                this.executing = false;
                 return;
             }
+        }
 
-            const schema = (await response.json()) as DataExplorerSchemaResult;
-            let tables = schema.tables;
+        context.writer.writeln('');
 
-            if (tableName) {
-                tables = tables.filter(
-                    (t) => t.name.toLowerCase() === tableName.toLowerCase(),
-                );
-                if (tables.length === 0) {
-                    context.writer.writeError(
-                        `Table or collection "${tableName}" not found.`,
-                    );
-                    this.executing = false;
-                    return;
-                }
-            }
-
+        if (!tableName) {
+            // Overview: list all tables
+            context.writer.writeln(
+                context.writer.wrapInColor(
+                    `Schema for ${sanitizeLine(schema.source)}:`,
+                    CliForegroundColor.Cyan,
+                ),
+            );
             context.writer.writeln('');
-
-            if (!tableName) {
-                // Overview: list all tables
+            for (const table of tables) {
+                const colCount = table.columns.length;
+                context.writer.writeln(
+                    `  ${context.writer.wrapInColor(sanitizeLine(table.name), CliForegroundColor.Yellow)} (${sanitizeLine(table.type)}, ${colCount} ${colCount !== 1 ? terms.fields : terms.field})`,
+                );
+            }
+            context.writer.writeln('');
+            context.writer.writeln(
+                context.writer.wrapInColor(
+                    `${tables.length} ${tables.length !== 1 ? terms.objects : terms.object} found. Use \\schema <name> for details.`,
+                    CliForegroundColor.White,
+                ),
+            );
+        } else {
+            // Detail: show columns for specific table
+            for (const table of tables) {
                 context.writer.writeln(
                     context.writer.wrapInColor(
-                        `Schema for ${schema.source}:`,
+                        `${sanitizeLine(table.name)} (${sanitizeLine(table.type)}):`,
                         CliForegroundColor.Cyan,
                     ),
                 );
                 context.writer.writeln('');
-                for (const table of tables) {
-                    const colCount = table.columns.length;
-                    context.writer.writeln(
-                        `  ${context.writer.wrapInColor(table.name, CliForegroundColor.Yellow)} (${table.type}, ${colCount} column${colCount !== 1 ? 's' : ''})`,
-                    );
-                }
-                context.writer.writeln('');
+
+                const names = table.columns.map((c) => sanitizeLine(c.name));
+                const types = table.columns.map((c) => sanitizeLine(c.type));
+                // Column header
+                const nameW = Math.max(6, ...names.map((n) => n.length));
+                const typeW = Math.max(4, ...types.map((t) => t.length));
                 context.writer.writeln(
-                    context.writer.wrapInColor(
-                        `${tables.length} table${tables.length !== 1 ? 's' : ''} found. Use \\schema <name> for details.`,
-                        CliForegroundColor.White,
-                    ),
+                    `  ${context.writer.wrapInColor(
+                        'Column'.padEnd(nameW),
+                        CliForegroundColor.Yellow,
+                    )}  ${context.writer.wrapInColor(
+                        'Type'.padEnd(typeW),
+                        CliForegroundColor.Yellow,
+                    )}  ${context.writer.wrapInColor('Nullable', CliForegroundColor.Yellow)}  ${context.writer.wrapInColor('PK', CliForegroundColor.Yellow)}`,
                 );
-            } else {
-                // Detail: show columns for specific table
-                for (const table of tables) {
-                    context.writer.writeln(
-                        context.writer.wrapInColor(
-                            `${table.name} (${table.type}):`,
-                            CliForegroundColor.Cyan,
-                        ),
-                    );
-                    context.writer.writeln('');
+                context.writer.writeln(
+                    `  ${'─'.repeat(nameW)}  ${'─'.repeat(typeW)}  ${'─'.repeat(8)}  ${'─'.repeat(2)}`,
+                );
 
-                    // Column header
-                    const nameW = Math.max(6, ...table.columns.map((c) => c.name.length));
-                    const typeW = Math.max(4, ...table.columns.map((c) => c.type.length));
+                table.columns.forEach((col, i) => {
+                    const nullable = col.nullable ? 'YES' : 'NO';
+                    const pk = col.primaryKey ? '*' : '';
                     context.writer.writeln(
-                        `  ${context.writer.wrapInColor(
-                            'Column'.padEnd(nameW),
-                            CliForegroundColor.Yellow,
-                        )}  ${context.writer.wrapInColor(
-                            'Type'.padEnd(typeW),
-                            CliForegroundColor.Yellow,
-                        )}  ${context.writer.wrapInColor('Nullable', CliForegroundColor.Yellow)}  ${context.writer.wrapInColor('PK', CliForegroundColor.Yellow)}`,
+                        `  ${names[i].padEnd(nameW)}  ${types[i].padEnd(typeW)}  ${nullable.padEnd(8)}  ${pk}`,
                     );
-                    context.writer.writeln(
-                        `  ${'─'.repeat(nameW)}  ${'─'.repeat(typeW)}  ${'─'.repeat(8)}  ${'─'.repeat(2)}`,
-                    );
-
-                    for (const col of table.columns) {
-                        const nullable = col.nullable ? 'YES' : 'NO';
-                        const pk = col.primaryKey ? '*' : '';
-                        context.writer.writeln(
-                            `  ${col.name.padEnd(nameW)}  ${col.type.padEnd(typeW)}  ${nullable.padEnd(8)}  ${pk}`,
-                        );
-                    }
-                }
+                });
             }
-        } catch (err: unknown) {
-            context.spinner?.hide();
-            const message =
-                err instanceof Error ? err.message : String(err);
-            context.writer.writeError(`Failed to fetch schema: ${message}`);
         }
-
-        this.executing = false;
     }
 
     // ── Line navigation ─────────────────────────────────────────────
@@ -1094,12 +1414,14 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         const { writer } = context;
 
         writer.writeln('');
+        const terms = termsOf(this.source);
+        const objects = isSupported(this.source, 'objects') ? ` | \\objects lists the ${terms.objects}` : '';
         writer.writeln(
             writer.wrapInColor(
-                `[${this.source.name}]`,
+                `[${this.displayName}]`,
                 CliForegroundColor.Cyan,
             ) +
-                ` (${this.source.language})${this.source.readOnly ? ' | read-only' : ''} | format: ${this.outputFormat} | \\help for commands`,
+                ` (${sanitizeLine(this.source.language)})${this.source.readOnly ? ' | read-only' : ''}${maskingTag(this.source)} | format: ${this.outputFormat}${objects} | \\help for commands`,
         );
         writer.writeln('');
     }
@@ -1107,13 +1429,13 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     private drawPrompt(context: ICliExecutionContext): void {
         if (!this.source) return;
         context.terminal.write(
-            `${CSI}36m${this.source.name}> ${CSI}0m`,
+            `${CSI}36m${this.displayName}> ${CSI}0m`,
         );
     }
 
     private drawContinuationPrompt(context: ICliExecutionContext): void {
         if (!this.source) return;
-        const pad = ' '.repeat(Math.max(0, this.source.name.length - 3));
+        const pad = ' '.repeat(Math.max(0, this.displayName.length - 3));
         context.terminal.write(
             `${CSI}36m${pad}...> ${CSI}0m`,
         );
@@ -1135,7 +1457,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     private getPromptLength(lineIdx: number): number {
         if (!this.source) return 0;
         // "name> " or "   ...> "
-        return this.source.name.length + 2; // both prompts have equal visible width
+        return this.displayName.length + 2; // both prompts have equal visible width
     }
 
     private isQueryComplete(query: string): boolean {
@@ -1193,11 +1515,26 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     }
 }
 
+/** The masking of a source for the REPL banner and source list (nothing when the source has no rules). */
+function maskingTag(source: Pick<DataExplorerSourceInfo, 'masking'>, separator = ' | '): string {
+    switch (source.masking) {
+        case 'strict':
+            return `${separator}masked (strict)`;
+        case 'results':
+            return `${separator}masked (results only)`;
+        case 'off':
+            return `${separator}masking off`;
+        default:
+            return '';
+    }
+}
+
 /** What to do about a refused query, for the codes where the error alone does not say. */
 export function queryErrorHint(code: string | null | undefined): string | null {
     switch (code) {
         case 'masked_column':
-            return 'Select masked columns by their own name, or use SELECT *';
+        case 'object_not_allowed':
+            return 'This source restricts what may be read. Rewrite the query in a simpler form (name the columns, add AS before aliases), or ask an administrator.';
         default:
             return null;
     }
@@ -1209,7 +1546,7 @@ function writeQueryError(
     error: string,
     code: string | null | undefined,
 ): void {
-    context.writer.writeError(error);
+    context.writer.writeError(sanitizeLine(error));
     const hint = queryErrorHint(code);
     if (hint) context.writer.writeInfo(hint);
 }

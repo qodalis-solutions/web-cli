@@ -1,0 +1,107 @@
+import { CliForegroundColor, ICliTerminalWriter } from '@qodalis/cli-core';
+import { DataExplorerResult, DataExplorerResultSet } from '../models/data-explorer-types';
+import { csvCell, gridCell, hasDuplicateColumns } from '../formatters/cell';
+import { sanitize, sanitizeLine } from '../sanitize';
+
+/** A number as `1,204`. */
+export function count(n: number): string {
+    return Number(n).toLocaleString('en-US');
+}
+
+/** The result sets of an answer: its `results`, or the answer itself when it is one set. */
+export function setsOf(answer: Pick<DataExplorerResult, 'results'> & DataExplorerResultSet): DataExplorerResultSet[] {
+    return answer.results && answer.results.length > 0 ? answer.results : [answer];
+}
+
+/** The columns of a set: the server's, or the keys of document rows. */
+export function columnsOf(set: Pick<DataExplorerResultSet, 'columns' | 'rows'>): string[] {
+    if (set.columns && set.columns.length > 0) return set.columns;
+    const keys = new Set<string>();
+    for (const row of set.rows) {
+        if (row && typeof row === 'object' && !Array.isArray(row)) {
+            for (const key of Object.keys(row)) keys.add(key);
+        }
+    }
+    return Array.from(keys);
+}
+
+function cellsOf(set: DataExplorerResultSet, columns: string[]): unknown[][] {
+    return set.rows.map((row) =>
+        Array.isArray(row) ? row : columns.map((c) => (row as Record<string, unknown>)[c]),
+    );
+}
+
+/** `a`, `a_2`, `a_3`: the names the server's exports give to columns that share one. */
+export function uniqueNames(columns: string[]): string[] {
+    const seen = new Map<string, number>();
+    return columns.map((name) => {
+        const n = (seen.get(name) ?? 0) + 1;
+        seen.set(name, n);
+        return n === 1 ? name : `${name}_${n}`;
+    });
+}
+
+/** The rows of a set as JSON objects (array rows keyed by their column, duplicates made unique); values untouched. */
+export function rowObjects(set: DataExplorerResultSet): Record<string, unknown>[] {
+    const first = set.rows[0];
+    if (first !== undefined && !Array.isArray(first)) return set.rows as Record<string, unknown>[];
+    const names = uniqueNames(set.columns ?? []);
+    return (set.rows as unknown[][]).map((row) => {
+        const object: Record<string, unknown> = {};
+        names.forEach((name, i) => {
+            object[name] = row[i];
+        });
+        return object;
+    });
+}
+
+/** A set as CSV; text a spreadsheet would run as a formula is neutralised unless `raw` (`--raw`). */
+export function csvOfSet(set: DataExplorerResultSet, raw = false): string {
+    const columns = columnsOf(set);
+    const lines = [columns.map((c) => csvCell(c, raw)).join(',')];
+    for (const row of cellsOf(set, columns)) lines.push(row.map((v) => csvCell(v, raw)).join(','));
+    return lines.join('\n');
+}
+
+/** One result set for a person: a table, or the affected-rows line, then the summary. */
+export function writeSet(writer: ICliTerminalWriter, set: DataExplorerResultSet): void {
+    const columns = columnsOf(set);
+    if (columns.length === 0 && set.rows.length === 0) {
+        if (set.affectedRows !== undefined && set.affectedRows !== null) {
+            const n = set.affectedRows;
+            writer.writeln(`${count(n)} ${n === 1 ? 'row' : 'rows'} affected (${sanitizeLine(set.executionTime)}ms)`);
+        } else {
+            writer.writeln(`(empty result set) (${sanitizeLine(set.executionTime)}ms)`);
+        }
+        return;
+    }
+    const rows = cellsOf(set, columns);
+    writer.writeTable(
+        columns.map((c) => sanitizeLine(c)),
+        rows.map((row) => columns.map((_, i) => gridCell(row[i]))),
+    );
+    writer.writeln(`${sanitizeLine(set.rowCount)} ${set.rowCount === 1 ? 'row' : 'rows'} (${sanitizeLine(set.executionTime)}ms)`);
+    if (set.truncated) writer.writeln('(results truncated)');
+}
+
+/** A whole run: every result set (with its statement when there are several), then the messages. */
+export function writeRun(writer: ICliTerminalWriter, answer: DataExplorerResult): void {
+    if (answer.executedQuery) writer.writeInfo(`Ran as: ${sanitizeLine(answer.executedQuery)}`);
+    const sets = setsOf(answer);
+    for (const set of sets) {
+        if (sets.length > 1 && set.statement) {
+            writer.writeln(`\x1b[2m${sanitizeLine(set.statement.split('\n').find((l) => l.trim()) ?? '')}\x1b[0m`);
+        }
+        writeSet(writer, set);
+    }
+    for (const message of answer.messages ?? []) writer.writeln(sanitize(message));
+}
+
+export function hasSameNameColumns(set: DataExplorerResultSet): boolean {
+    return hasDuplicateColumns(set.columns ?? []);
+}
+
+export function heading(writer: ICliTerminalWriter, text: string): void {
+    writer.writeln('');
+    writer.writeln(writer.wrapInColor(text, CliForegroundColor.Cyan));
+}
