@@ -1211,7 +1211,7 @@ export const frTranslations: Record<string, string> = {
     'cli.todo.help.remove_all': 'Supprimer toutes les tâches',
     'cli.todo.help.due_formats': 'Formats de date d\'échéance :',
     'cli.todo.use.description': 'Choisir où vivent vos tâches : todo use [server [nom] | local]',
-    'cli.todo.push.description': 'Copier la liste locale dans un projet d\'un serveur : todo push [--project KEY]',
+    'cli.todo.push.description': 'Copier la liste locale dans un projet d\'un serveur : todo push [--project KEY] [--server name] [--yes] [--remove-local]',
     'cli.todo.show.description': 'Une tâche avec ses champs, sa description et ses commentaires (mode serveur) : todo show <ref>',
     'cli.todo.move.description': 'Déplacer une tâche vers un statut de son projet (mode serveur) : todo move <ref> <statut>',
     'cli.todo.assign.description': 'Assigner des personnes à une tâche (mode serveur) : todo assign <ref> @utilisateur',

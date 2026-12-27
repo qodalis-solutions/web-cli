@@ -134,3 +134,23 @@ describe('the aliases of the server commands', () => {
         expect(deleted.output).toContain('DEMO-1 is deleted.');
     });
 });
+
+describe('help per mode', () => {
+    const lines = (processor: CliTodoCommandProcessor, state: any): string => {
+        const out: string[] = [];
+        processor.writeDescription({ writer: { writeln: (t = '') => void out.push(t), wrapInColor: (t: string) => t }, translator: { t: (_k: string, d: string) => d }, state: { getState: () => state } } as any);
+        return out.join('\n');
+    };
+
+    it('local help lists the local due words and the way to server mode; server help lists the server options and due words', () => {
+        const s = setup();
+        const local = lines(s.processor, { mode: 'local' });
+        expect(local).toContain('next week, next month');
+        expect(local).toContain('todo use');
+        const server = lines(s.processor, { mode: 'server', server: 'main' });
+        expect(server).toContain('--project KEY');
+        expect(server).toContain('+3d');
+        expect(server).not.toContain('next week');
+        expect(server).not.toContain('next month');
+    });
+});

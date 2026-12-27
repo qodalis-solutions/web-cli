@@ -1034,7 +1034,7 @@ export const zhTranslations: Record<string, string> = {
     'cli.todo.help.remove_all': '删除所有任务',
     'cli.todo.help.due_formats': '截止日期格式：',
     'cli.todo.use.description': '选择任务存放的位置：todo use [server [名称] | local]',
-    'cli.todo.push.description': '把本地列表复制到服务器上的项目：todo push [--project KEY]',
+    'cli.todo.push.description': '把本地列表复制到服务器上的项目：todo push [--project KEY] [--server name] [--yes] [--remove-local]',
     'cli.todo.show.description': '显示任务的字段、描述和评论（服务器模式）：todo show <ref>',
     'cli.todo.move.description': '把任务移到其项目的某个状态（服务器模式）：todo move <ref> <status>',
     'cli.todo.assign.description': '给任务指派人员（服务器模式）：todo assign <ref> @user',

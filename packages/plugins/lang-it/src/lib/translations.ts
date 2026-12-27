@@ -1099,7 +1099,7 @@ export const itTranslations: Record<string, string> = {
     'cli.todo.help.remove_all': 'Rimuovere tutte le attività',
     'cli.todo.help.due_formats': 'Formati della data di scadenza:',
     'cli.todo.use.description': 'Scegliere dove stanno le tue attività: todo use [server [nome] | local]',
-    'cli.todo.push.description': 'Copiare l\'elenco locale in un progetto di un server: todo push [--project KEY]',
+    'cli.todo.push.description': 'Copiare l\'elenco locale in un progetto di un server: todo push [--project KEY] [--server name] [--yes] [--remove-local]',
     'cli.todo.show.description': 'Un\'attività con campi, descrizione e commenti (modalità server): todo show <ref>',
     'cli.todo.move.description': 'Spostare un\'attività in uno stato del suo progetto (modalità server): todo move <ref> <stato>',
     'cli.todo.assign.description': 'Assegnare persone a un\'attività (modalità server): todo assign <ref> @utente',

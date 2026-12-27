@@ -1211,7 +1211,7 @@ export const deTranslations: Record<string, string> = {
     'cli.todo.help.remove_all': 'Alle Aufgaben entfernen',
     'cli.todo.help.due_formats': 'Formate für Fälligkeitsdaten:',
     'cli.todo.use.description': 'Festlegen, wo deine Aufgaben liegen: todo use [server [name] | local]',
-    'cli.todo.push.description': 'Die lokale Liste in ein Projekt auf einem Server kopieren: todo push [--project KEY]',
+    'cli.todo.push.description': 'Die lokale Liste in ein Projekt auf einem Server kopieren: todo push [--project KEY] [--server name] [--yes] [--remove-local]',
     'cli.todo.show.description': 'Eine Aufgabe mit Feldern, Beschreibung und Kommentaren (Servermodus): todo show <ref>',
     'cli.todo.move.description': 'Eine Aufgabe in einen Status ihres Projekts verschieben (Servermodus): todo move <ref> <status>',
     'cli.todo.assign.description': 'Personen einer Aufgabe zuweisen (Servermodus): todo assign <ref> @user',

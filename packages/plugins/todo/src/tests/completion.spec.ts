@@ -111,3 +111,55 @@ describe('todo completion', () => {
         expect(await s.provider.getCompletions(ctx(['ls', '']))).toEqual([]);
     });
 });
+
+describe('todo completion: accounts, writes and the engine', () => {
+    let s: Setup;
+    beforeEach(async () => {
+        s = setup();
+        await serverMode(s);
+        await s.harness.execute('todo use');
+    });
+
+    it('does not offer another account\'s refs: the cache is kept per session of the server', async () => {
+        const calls = installApi({ 'GET /tasks': page([taskView('DEMO-1')]) });
+        expect(await s.provider.getCompletions(ctx(['todo', 'done', '']))).toEqual(['DEMO-1']);
+        // another account signs in to the same server: other headers
+        const conn = (s.harness.services.get('cli-server-manager') as any).connections.get('main');
+        conn.config.headers = { Authorization: 'Bearer of-ann' };
+        installApi({ 'GET /tasks': page([taskView('ANN-1')]) });
+        expect(await s.provider.getCompletions(ctx(['todo', 'done', '']))).toEqual(['ANN-1']);
+        expect(calls.length).toBe(1);
+    });
+
+    it('drops the cache when this plugin writes, and on "todo use"', async () => {
+        const calls = installApi({
+            'GET /tasks': page([taskView('DEMO-1')]),
+            'POST /tasks': taskView('DEMO-2'),
+            'GET /my-work/count': { total: 0, totals: {} },
+        });
+        await s.provider.getCompletions(ctx(['todo', 'done', '']));
+        await s.harness.execute('todo add x -p DEMO');
+        await s.provider.getCompletions(ctx(['todo', 'done', '']));
+        expect(calls.filter((c) => c.method === 'GET' && c.path === '/tasks').length).toBe(2);
+        await s.harness.execute('todo use server main');
+        await s.provider.getCompletions(ctx(['todo', 'done', '']));
+        expect(calls.filter((c) => c.method === 'GET' && c.path === '/tasks').length).toBe(3);
+    });
+
+    it('aborts the request that took too long', async () => {
+        jasmine.clock().install();
+        try {
+            let signal: AbortSignal | undefined;
+            spyOn(window, 'fetch').and.callFake((_url: any, init?: RequestInit) => {
+                signal = init?.signal as AbortSignal;
+                return new Promise<Response>(() => {});
+            });
+            const pending = s.provider.getCompletions(ctx(['todo', 'done', ''])) as Promise<string[]>;
+            jasmine.clock().tick(1_600);
+            expect(await pending).toEqual([]);
+            expect(signal?.aborted).toBe(true);
+        } finally {
+            jasmine.clock().uninstall();
+        }
+    });
+});

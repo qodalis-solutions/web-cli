@@ -1197,7 +1197,7 @@ export const ptTranslations: Record<string, string> = {
     'cli.todo.help.remove_all': 'Remover todas as tarefas',
     'cli.todo.help.due_formats': 'Formatos de data de vencimento:',
     'cli.todo.use.description': 'Escolher onde ficam as suas tarefas: todo use [server [nome] | local]',
-    'cli.todo.push.description': 'Copiar a lista local para um projeto de um servidor: todo push [--project KEY]',
+    'cli.todo.push.description': 'Copiar a lista local para um projeto de um servidor: todo push [--project KEY] [--server name] [--yes] [--remove-local]',
     'cli.todo.show.description': 'Uma tarefa com campos, descrição e comentários (modo servidor): todo show <ref>',
     'cli.todo.move.description': 'Mover uma tarefa para um estado do seu projeto (modo servidor): todo move <ref> <estado>',
     'cli.todo.assign.description': 'Atribuir pessoas a uma tarefa (modo servidor): todo assign <ref> @usuário',

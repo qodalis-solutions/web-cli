@@ -1091,7 +1091,7 @@ export const ruTranslations: Record<string, string> = {
     'cli.todo.help.remove_all': 'Удалить все задачи',
     'cli.todo.help.due_formats': 'Форматы срока:',
     'cli.todo.use.description': 'Выбрать, где хранятся ваши задачи: todo use [server [имя] | local]',
-    'cli.todo.push.description': 'Скопировать локальный список в проект на сервере: todo push [--project KEY]',
+    'cli.todo.push.description': 'Скопировать локальный список в проект на сервере: todo push [--project KEY] [--server name] [--yes] [--remove-local]',
     'cli.todo.show.description': 'Задача с полями, описанием и комментариями (режим сервера): todo show <ref>',
     'cli.todo.move.description': 'Переместить задачу в статус её проекта (режим сервера): todo move <ref> <статус>',
     'cli.todo.assign.description': 'Назначить людей на задачу (режим сервера): todo assign <ref> @пользователь',

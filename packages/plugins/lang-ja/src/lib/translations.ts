@@ -1054,7 +1054,7 @@ export const jaTranslations: Record<string, string> = {
     'cli.todo.help.remove_all': 'すべてのタスクを削除',
     'cli.todo.help.due_formats': '期限の形式:',
     'cli.todo.use.description': 'タスクの保存場所を選ぶ: todo use [server [名前] | local]',
-    'cli.todo.push.description': 'ローカルのリストをサーバーのプロジェクトにコピー: todo push [--project KEY]',
+    'cli.todo.push.description': 'ローカルのリストをサーバーのプロジェクトにコピー: todo push [--project KEY] [--server name] [--yes] [--remove-local]',
     'cli.todo.show.description': 'タスクのフィールド、説明、コメントを表示 (サーバーモード): todo show <ref>',
     'cli.todo.move.description': 'タスクをプロジェクトの別のステータスに移動 (サーバーモード): todo move <ref> <status>',
     'cli.todo.assign.description': 'タスクに担当者を追加 (サーバーモード): todo assign <ref> @user',

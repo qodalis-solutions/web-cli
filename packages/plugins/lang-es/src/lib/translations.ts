@@ -1204,7 +1204,7 @@ export const esTranslations: Record<string, string> = {
     'cli.todo.help.remove_all': 'Eliminar todas las tareas',
     'cli.todo.help.due_formats': 'Formatos de fecha de vencimiento:',
     'cli.todo.use.description': 'Elegir dónde viven tus tareas: todo use [server [nombre] | local]',
-    'cli.todo.push.description': 'Copiar la lista local a un proyecto de un servidor: todo push [--project KEY]',
+    'cli.todo.push.description': 'Copiar la lista local a un proyecto de un servidor: todo push [--project KEY] [--server name] [--yes] [--remove-local]',
     'cli.todo.show.description': 'Una tarea con sus campos, descripción y comentarios (modo servidor): todo show <ref>',
     'cli.todo.move.description': 'Mover una tarea a un estado de su proyecto (modo servidor): todo move <ref> <estado>',
     'cli.todo.assign.description': 'Asignar personas a una tarea (modo servidor): todo assign <ref> @usuario',

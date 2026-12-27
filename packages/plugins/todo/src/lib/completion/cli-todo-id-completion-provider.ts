@@ -5,6 +5,7 @@ import {
 } from '@qodalis/cli-core';
 import { CliTodoCommandProcessor } from '../processors/cli-todo-command-processor';
 import { clientFor, connectedServerNames } from '../server/servers';
+import { cacheEpoch } from '../server/epoch';
 import { TasksClient } from '../server/tasks-client';
 
 const TODO_ID_SUBCOMMANDS = new Set(['rm', 'done', 'complete', 'toggle', 'edit']);
@@ -22,6 +23,7 @@ const TIMEOUT_MS = 1_500;
 interface Cached {
     at: number;
     values: string[];
+    epoch: number;
 }
 
 /**
@@ -34,8 +36,6 @@ export class CliTodoIdCompletionProvider
     priority = 50;
 
     private services: ICliServiceProvider | null = null;
-    private readonly refs = new Map<string, Cached>();
-    private readonly keys = new Map<string, Cached>();
     private readonly inflight = new Map<string, Promise<string[]>>();
 
     /** The clock of the cache; tests move it. */
@@ -111,24 +111,28 @@ export class CliTodoIdCompletionProvider
         }
     }
 
+    /** Cached per server and per session of it (another account signing in never sees the earlier one's refs), and dropped by this plugin's writes. */
     private async load(server: string, kind: 'refs' | 'keys'): Promise<string[]> {
-        const cache = kind === 'refs' ? this.refs : this.keys;
-        const hit = cache.get(server);
-        if (hit && this.now() - hit.at < CACHE_MS) return hit.values;
-        const failure = this.failedAt.get(`${server}:${kind}`);
-        if (failure !== undefined && this.now() - failure < FAILURE_MS) return hit?.values ?? [];
-        const key = `${server}:${kind}`;
+        const client: TasksClient | undefined = this.services ? clientFor(this.services, server) : undefined;
+        if (!client) return [];
+        const key = `${client.identityKey}|${kind}`;
+        const epoch = cacheEpoch.n;
+        const hit = this.cache.get(key);
+        const fresh = hit && hit.epoch === epoch ? hit : undefined;
+        if (fresh && this.now() - fresh.at < CACHE_MS) return fresh.values;
+        const failure = this.failedAt.get(key);
+        if (failure && failure.epoch === epoch && this.now() - failure.at < FAILURE_MS) return fresh?.values ?? [];
         let pending = this.inflight.get(key);
         if (!pending) {
-            pending = this.fetch(server, kind).then(
+            pending = this.fetch(client, kind).then(
                 (values) => {
-                    cache.set(server, { at: this.now(), values });
+                    this.cache.set(key, { at: this.now(), values, epoch });
                     this.failedAt.delete(key);
                     return values;
                 },
                 () => {
-                    this.failedAt.set(key, this.now());
-                    return hit?.values ?? [];
+                    this.failedAt.set(key, { at: this.now(), epoch });
+                    return fresh?.values ?? [];
                 },
             ).finally(() => this.inflight.delete(key));
             this.inflight.set(key, pending);
@@ -136,18 +140,21 @@ export class CliTodoIdCompletionProvider
         return pending;
     }
 
-    private readonly failedAt = new Map<string, number>();
+    private readonly cache = new Map<string, Cached>();
+    private readonly failedAt = new Map<string, { at: number; epoch: number }>();
 
-    private async fetch(server: string, kind: 'refs' | 'keys'): Promise<string[]> {
-        const client: TasksClient | undefined = this.services ? clientFor(this.services, server) : undefined;
-        if (!client) throw new Error('not connected');
+    private async fetch(client: TasksClient, kind: 'refs' | 'keys'): Promise<string[]> {
+        const controller = new AbortController();
         const request =
             kind === 'refs'
-                ? client.listTasks({ assignee: 'me', category: 'open', sort: 'due', size: 100 }).then((p) => p.items.map((t) => t.ref))
-                : client.listProjects({ size: 100 }).then((p) => p.items.map((x) => x.key));
+                ? client.listTasks({ assignee: 'me', category: 'open', sort: 'due', size: 100 }, controller.signal).then((p) => p.items.map((t) => t.ref))
+                : client.listProjects({ size: 100 }, controller.signal).then((p) => p.items.map((x) => x.key));
         let timer: ReturnType<typeof setTimeout> | undefined;
         const timeout = new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error('timeout')), TIMEOUT_MS);
+            timer = setTimeout(() => {
+                controller.abort();
+                reject(new Error('timeout'));
+            }, TIMEOUT_MS);
         });
         try {
             return await Promise.race([request, timeout]);
