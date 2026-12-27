@@ -333,3 +333,45 @@ had to count the day in its own time zone, against section 17.
   being an administrator of the plugin (`tasks:admin`) does not make another person's project one's own. The
   project answer therefore says how the caller got the role: `role` (as before) and `member` (true when the
   account or one of its groups is in the members list).
+
+## 19. Flows and tasks together (2026-12-27)
+
+Sections 8 and 9 stay; this section decides what they left open. Neither plugin depends on the other: each
+finds the other's shared service when the server starts (in either mounting order) and does nothing when it
+is absent.
+
+- **Who registers what.** The tasks plugin registers the steps `tasks.create`, `tasks.update`, `tasks.move`,
+  `tasks.comment`, `tasks.wait` and the trigger `trigger.task` through the flows plugin's step and trigger
+  extension points (step group "Tasks"). The flows plugin registers the My work provider (`source: flows`,
+  kind `approval`) with the tasks plugin.
+- **Who a step acts as.** A step acts as the flow: a caller of kind `flow` with the flow's id, its name as the
+  display name, and the permissions granted to the flow. Without `tasks:use` among them the step fails with
+  `forbidden` (`requires tasks:use`). The flow sees a project only when it is a member (member kind `flow`,
+  subject id = the flow id, role member or admin; a viewer flow can read and wait, not write). `tasks:admin`
+  granted to a flow works as for an account. History, reporter and comment author show the flow ("Flow:
+  <name>"); a task created by a step has `source: flows`, `sourceRef: <runId>`, and the drawer links to the
+  run. Members of kind `flow` are added and removed by a project admin in the project's members list (the
+  picker offers flows the person may read); deleting a flow removes its memberships.
+- **Step failures.** Not found (or not visible to the flow), forbidden, invalid field and a version conflict
+  that remains after one retry fail the step with the error code in the step's error, so the flow's own error
+  handling (retry, error port) applies. `tasks.update` and `tasks.move` apply to the task's current version.
+- **`tasks.wait`** does not poll: it waits on the task's events (`task:moved`, `task:updated`, `task:deleted`)
+  with the flows plugin's event waits. Ports: `out` when the task reaches the status (name, by the one
+  matcher) or the category asked for (default category `done`), at once when it is already there; `timeout`
+  after the given time; `deleted` when the task is deleted. The output is the task.
+- **`trigger.task`.** Config: `on` (one or more of `created`, `moved`, `commented`), `project` (key; required),
+  for `moved` an optional `toStatus` (name) or `toCategory`. It fires only when the flow is a member of the
+  project. The run's input is `{ event, task, comment? , actor }`, the task as a member sees it.
+  **No self-triggering:** a change made by a step of a flow never starts a run of that same flow; changes made
+  by other flows do, and a chain of flows started by task events stops at depth 5 (the event carries the depth;
+  the sixth is dropped and logged).
+- **Approvals in My work.** One item per waiting flow task the person may act on: `kind: approval`, `id` the
+  flow task id, `title` the task's title, `subtitle` the flow name, `url` the Console's Approvals page for that
+  task, `dueAt` its deadline when it has one, `source: flows`. The count is in `totals.approval` and in
+  `total`. Acting on it happens in flows' own page and routes, unchanged. `GET /my-work/count` invalidates on
+  the flows events that open or close a flow task.
+- **Console.** The Tasks page shows the kind "Approvals" in My work when the provider answers; the flow builder
+  shows the "Tasks" steps and trigger from the step catalog (project picker from `GET /projects`, status
+  picker from the project's statuses); the project's members editor offers flows. Texts in 11 languages.
+- **Order of work:** Node, then this section as shared vectors where it is pure (trigger filter, self-trigger
+  and depth rule, wait resolution), then Python and .NET, then the Console.
