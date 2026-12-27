@@ -220,7 +220,7 @@ export const PLUGINS: PluginData[] = [
             'The list is local (kept in this browser) until you run "todo use server": the mode is never switched automatically.',
             'Server mode needs a connected server with the tasks plugin and the permission tasks:use; "todo use server" checks that first. When the server cannot be reached a command fails and names "todo use local"; it never falls back to the local list.',
             'Server-only commands: show, move, assign, comment, board, projects. Tasks are addressed by ref (DEMO-12); due dates are calendar days.',
-            '"todo push" copies the local list to a project (--project KEY, default your private "Personal" project, created when missing) and marks each copied task, so a second push copies nothing twice. --remove-local removes the pushed tasks from the local list after a second confirmation.',
+            '"todo push" copies the local list to a project (--project KEY, default your private "Personal" project, created when missing and verified before every push) and assigns each task to your server account; a second push copies nothing twice. --remove-local shows and removes only the tasks that are unchanged since the push and still on the server.',
         ],
     },
     {
