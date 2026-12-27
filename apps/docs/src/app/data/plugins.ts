@@ -209,6 +209,18 @@ export const PLUGINS: PluginData[] = [
             { command: 'todo done 1', description: 'Mark task #1 as complete' },
             { command: 'todo edit 1 "Buy organic groceries" --due friday', description: 'Edit a task' },
             { command: 'todo rm 1', description: 'Remove a task' },
+            { command: 'todo use server', description: 'Work on the tasks plugin of a connected server instead of the local list' },
+            { command: 'todo ls --project DEMO --overdue', description: 'Server mode: the overdue tasks of a project' },
+            { command: 'todo add "Fix the login" -p DEMO -a @ann -l bug --due fri --priority high', description: 'Server mode: add a task to a project' },
+            { command: 'todo move DEMO-12 "in progress"', description: 'Server mode: move a task to a status of its project' },
+            { command: 'todo board DEMO', description: 'Server mode: the columns of a project with their counts' },
+            { command: 'todo push --yes', description: 'Copy the local list into your personal project on the server' },
+        ],
+        notes: [
+            'The list is local (kept in this browser) until you run "todo use server": the mode is never switched automatically.',
+            'Server mode needs a connected server with the tasks plugin and the permission tasks:use; "todo use server" checks that first. When the server cannot be reached a command fails and names "todo use local"; it never falls back to the local list.',
+            'Server-only commands: show, move, assign, comment, board, projects. Tasks are addressed by ref (DEMO-12); due dates are calendar days.',
+            '"todo push" copies the local list to a project (--project KEY, default your private "Personal" project, created when missing) and marks each copied task, so a second push copies nothing twice. --remove-local removes the pushed tasks from the local list after a second confirmation.',
         ],
     },
     {

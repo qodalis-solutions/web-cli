@@ -42,6 +42,8 @@ engine.registerModule(todoModule);
 
 Tasks are saved in the CLI state store, so they survive page reloads. The module also adds tab completion of task IDs for `edit`, `done`, `toggle` and `rm`.
 
+The plugin has two modes. In **local mode** (the default) the list lives in this browser. In **server mode** the same commands work on the tasks plugin of a connected server (see [Server mode](#server-mode)). Switching is always your choice: `todo use server` or `todo use local`.
+
 ## Commands
 
 `todo`. Running `todo` alone prints the help.
@@ -78,6 +80,59 @@ todo toggle 2
 todo rm 3
 todo rm --all
 ```
+
+## Server mode
+
+Needs a server that is connected to the terminal, has the tasks plugin and gives your account the permission `tasks:use`. Requests use the signed-in session of that server.
+
+| Command | Description |
+|---|---|
+| `todo use` | Print the mode |
+| `todo use server [name]` | Switch to server mode. Without a name: the only connected server, or a list to pick from (several). The server is checked first (the tasks plugin must be there and the account must have access); on failure the mode stays as it is |
+| `todo use local` | Back to the local list |
+| `todo push` | Copy the local list into a project (see below) |
+| `todo ls` | Your open tasks, soonest due first |
+| `todo add <title>` | Add a task |
+| `todo edit <ref> [title]` | Change a task |
+| `todo done <ref>` | Move a task to the first `done` status of its project |
+| `todo toggle <ref>` | Done to the first `todo` status, anything else to done |
+| `todo rm <ref>` | Delete a task (asks; `--yes` skips) |
+| `todo show <ref>` | The task with its description and comments |
+| `todo move <ref> <status>` | Move a task to a status (name matched ignoring case, spaces, dashes and underscores) |
+| `todo assign <ref> @user ...` | Add assignees (`--only` replaces them) |
+| `todo comment <ref> <text>` | Add a comment (`@name` mentions a person) |
+| `todo board [KEY]` | The columns of a project with their counts, side by side when the terminal is wide |
+| `todo projects` | Your projects (`--archived` includes archived ones) |
+
+`show`, `move`, `assign`, `comment`, `board` and `projects` exist only in server mode; in local mode they fail and name `todo use server`.
+
+| Option | Applies to | Description |
+|---|---|---|
+| `-p`, `--project KEY` | `ls`, `add`, `board`, `push` | The project (without it, `add` and `board` use your only project) |
+| `-a`, `--assignee @user` | `ls`, `add`, `edit` | Filter (`ls`, default me) or assign. `edit`: `-a +@ann -@bob` |
+| `-l`, `--label name` | `ls`, `add`, `edit` | Filter or label. Repeat or separate with commas; `edit`: `-l +ui -bug` |
+| `--status name` | `ls`, `add`, `edit` | A status of the project |
+| `--priority` | `ls`, `add`, `edit` | `none`, `low`, `medium`, `high`, `urgent` (also `p1`..`p4`, `0`..`4`) |
+| `--due` | `ls`, `add`, `edit` | `add`/`edit`: a day (see below). `ls`: `overdue`, `today`, `week` or `none` |
+| `--all` | `ls` | Every task of the projects you see, not only yours and the open ones |
+| `--pending`, `--completed`, `--overdue` | `ls` | Open tasks, done tasks, open tasks past their day |
+| `--page N`, `--size N` | `ls`, `projects` | Paging; the output says "N of TOTAL" |
+| `--json` | all | Print the answer as JSON |
+| `--yes` | `rm`, `push` | Do not ask |
+
+An unknown option is an error (exit code 1). Tasks are addressed by ref (`DEMO-12`, any case).
+
+**Due dates are calendar days.** `today`, `tomorrow`, a day name, `next week`, `next month`, `+3d`, `+2w` and `-2d` are counted from today in this terminal's time zone and sent as `YYYY-MM-DD`; an ISO date or date-time is sent as typed (the server keeps its date part). Dates are shown relative (`today`, `tomorrow`, `in 3 days`, `yesterday (overdue)`); a task due today is not overdue and a done task never is.
+
+When the server cannot be reached (offline, signed out, no access, no tasks plugin, server error) the command fails with exit code 1 and a message that names `todo use local`. It never falls back to the local list.
+
+### Push
+
+`todo push [--project KEY] [--server name] [--yes] [--remove-local]` copies the local list into a project of the server. Without `--project` it uses your personal project: a private project named `Personal` whose key comes from your user name (upper-case letters and digits, with a number added when the key is taken); it is created when missing and remembered. Before copying it lists the tasks and asks for confirmation (`--yes` skips). Completed local tasks go to the project's first `done` status, the others to its first `todo` status; due days are kept. Each copied task is marked with its ref on the server, so a second push never copies it again; a task that fails stays unpushed and is reported. The local list is never changed by the push itself: `--remove-local` removes the tasks that are on the server, after a second confirmation. Pushed tasks are not assigned to anyone: `todo ls --all --project KEY` lists them.
+
+Tab completion in server mode offers the refs of your open tasks and project keys (kept for 30 seconds; a request that fails or is slow gives no suggestions and never blocks the prompt).
+
+Out of scope for now: sprints, time tracking (`timer`, `log`).
 
 ## Configuration
 
