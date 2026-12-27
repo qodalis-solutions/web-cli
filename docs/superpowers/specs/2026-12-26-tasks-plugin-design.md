@@ -303,3 +303,23 @@ These override the earlier sections where they differ.
 - **Console page.** The plugin declares the Console module `tasks` (`group: operations`, `order: 25`,
   `permission: tasks:use`, `widgets: []`, search `/list?q=`) and ships the built module in its package, as the
   flows plugin does.
+
+## 18. Due words in the API (2026-12-27)
+
+Found while building the terminal's server mode: only the server commands understood `tomorrow`, so a client
+had to count the day in its own time zone, against section 17.
+
+- **`dueAt` takes the same texts everywhere**: `POST /tasks`, `PUT /tasks/{ref}`, the bulk route, the MCP tools
+  `tasks_create` / `tasks_update` and the commands. Besides `YYYY-MM-DD` and an ISO date-time it accepts, ignoring
+  case and surrounding spaces: `today`, `tomorrow`, `yesterday`, a day of the week (`fri`, `friday`: the next
+  one after today, so on a Friday it is in 7 days), and an offset `+3d`, `-2d`, `+2w` (up to 4 digits). Words
+  are counted from today in the tasks time zone. The answer always carries the resolved day
+  (`YYYY-MM-DDT00:00:00.000Z`). `null` clears the date; the words `none`, `clear` and `-` stay a command-line
+  convenience and are not accepted by the API (400). Any other text is 400 `invalid_field` with the field
+  `dueAt`.
+- One function resolves the text in the service; the commands and tools pass the text through and no longer
+  resolve it themselves. The shared vectors gain a section `dueTexts` (now, time zone, text, expected day or
+  error).
+- The terminal plugin sends what the person typed and shows the day the server answers.
+- `GET /my-work/count` also answers `timeZone` (the tasks time zone, IANA name) and `today` (`YYYY-MM-DD`), so
+  a client can label days ("today", "overdue") the way the server counts them.
