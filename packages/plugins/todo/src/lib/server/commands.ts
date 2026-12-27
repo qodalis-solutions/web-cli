@@ -1,5 +1,6 @@
-import { CliForegroundColor, ICliExecutionContext, stripControlChars } from '@qodalis/cli-core';
-import { Day, parseDueInput, relativeDue } from './days';
+import { CliForegroundColor, ICliExecutionContext } from '@qodalis/cli-core';
+import { clean, cleanLines } from './text';
+import { Day, relativeDue } from './days';
 import { serverToday } from './today';
 import { UsageError } from './errors';
 import { LineSpec, ParsedLine, signed, splitList } from './line';
@@ -23,7 +24,7 @@ export const LS_SPEC: LineSpec = {
     short: SHORT,
 };
 export const ADD_SPEC: LineSpec = { values: ['project', 'due', 'start', 'priority', 'status', 'description', 'parent'], lists: ['assignee', 'label'], bools: ['json'], short: SHORT };
-export const EDIT_SPEC: LineSpec = { values: ['due', 'priority', 'status', 'description'], lists: ['assignee', 'label'], bools: ['json'], short: SHORT };
+export const EDIT_SPEC: LineSpec = { values: ['due', 'start', 'priority', 'status', 'description'], lists: ['assignee', 'label'], bools: ['json'], short: SHORT };
 export const REF_SPEC: LineSpec = { values: [], lists: [], bools: ['json'], short: {} };
 export const RM_SPEC: LineSpec = { values: [], lists: [], bools: ['json', 'yes'], short: {} };
 export const ASSIGN_SPEC: LineSpec = { values: [], lists: [], bools: ['json', 'only'], short: {} };
@@ -38,10 +39,6 @@ export interface Run {
 
 // ------------------------------------------------------------------------------------------------ output helpers
 
-const clean = (text: unknown): string => stripControlChars(text);
-
-/** Text of several lines (a description): each line cleaned, the line breaks kept. */
-const cleanLines = (text: string): string[] => String(text).split(/\r?\n/).map(clean);
 
 const PRIORITY_COLOR: Record<string, CliForegroundColor | undefined> = {
     urgent: CliForegroundColor.Red,
@@ -72,17 +69,17 @@ function dueText(context: ICliExecutionContext, task: Pick<TaskView, 'dueAt' | '
 }
 
 const statusText = (context: ICliExecutionContext, s: StatusView): string => color(context, clean(s.name), CATEGORY_COLOR[s.category]);
-const priorityText = (context: ICliExecutionContext, p: string): string => color(context, p, PRIORITY_COLOR[p]);
+const priorityText = (context: ICliExecutionContext, p: string): string => color(context, clean(p), PRIORITY_COLOR[p]);
 
 function taskTable(run: Run, tasks: TaskView[], today?: Day): void {
     const { context } = run;
     context.writer.writeTable(
         ['Ref', 'Title', 'Status', 'Priority', 'Assignees', 'Labels', 'Due'],
         tasks.map((t) => [
-            t.ref,
+            clean(t.ref),
             clean(t.title),
             statusText(context, t.status),
-            priorityText(context, t.priority),
+            priorityText(context, clean(t.priority)),
             people(t.assignees),
             t.labels.map((l) => clean(l.name)).join(', '),
             dueText(context, t, today),
@@ -100,7 +97,7 @@ async function projectKeyOf(client: TasksClient, ref: string): Promise<string> {
 async function statusOf(client: TasksClient, key: string, text: string): Promise<StatusView> {
     const statuses = await client.listStatuses(key);
     const found = pickStatus(statuses, text);
-    if (!found) throw new UsageError(`${text} is not a status of ${key} (${statuses.map((s) => s.name).join(', ')})`);
+    if (!found) throw new UsageError(`${clean(text)} is not a status of ${key} (${statuses.map((x) => clean(x.name)).join(', ')})`);
     return found;
 }
 
@@ -119,7 +116,7 @@ export async function defaultProject(client: TasksClient): Promise<string> {
         if (page * 100 >= found.total) break;
     }
     if (projects.length === 1) return projects[0].key;
-    throw new UsageError(projects.length ? `name the project with -p KEY (${projects.map((p) => p.key).join(', ')})` : 'there is no project to add the task to: create one first');
+    throw new UsageError(projects.length ? `name the project with -p KEY (${projects.map((p) => clean(p.key)).join(', ')})` : 'there is no project to add the task to: create one first');
 }
 
 function priorityOf(text: string): string {
@@ -128,26 +125,38 @@ function priorityOf(text: string): string {
     return p;
 }
 
-function dueOf(text: string, option: string): string | null {
-    const parsed = parseDueInput(text, { allowClear: true });
-    if (!parsed.ok) throw new UsageError(`--${option}: ${parsed.message}`);
-    return parsed.value;
-}
-
 /**
  * `--due` is sent as typed: the server resolves the words (today, tomorrow, fri, +3d) in its tasks time zone and answers the day, and it
  * refuses what it does not know with a 400 that is shown as it is. Only the clear words become `null`.
  */
-function dueTextOf(text: string): string | null {
+function dueTextOf(text: string, option = 'due'): string | null {
     const word = String(text ?? '').trim();
-    if (!word) throw new UsageError('--due: a date is empty');
+    if (!word) throw new UsageError(`--${option}: a date is empty`);
     return ['none', 'clear', '-'].includes(word.toLowerCase()) ? null : word;
+}
+
+const REF_PATTERN = /^[A-Z][A-Z0-9]{1,9}-[1-9]\d{0,9}$/;
+const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}$/;
+
+/** A task ref (`DEMO-12`, any case) or an id; anything else is refused before a request is made (a `.` or `..` would change the route). */
+export function checkRef(text: string): string {
+    const ref = normalizeRef(text);
+    if (!REF_PATTERN.test(ref) && !ID_PATTERN.test(ref)) throw new UsageError(`${clean(text)} is not a task ref (like DEMO-12)`);
+    return ref;
+}
+
+/** A project key, upper-cased; anything else is refused before a request is made. */
+export function checkKey(text: string): string {
+    const key = normalizeKey(text);
+    if (!KEY_PATTERN.test(key)) throw new UsageError(`${clean(text)} is not a project key (2 to 10 letters or digits, starting with a letter)`);
+    return key;
 }
 
 const refArg = (line: ParsedLine, usage: string): string => {
     const ref = line.positionals[0];
     if (!ref) throw new UsageError(`name the task: ${usage}`);
-    return normalizeRef(ref);
+    return checkRef(ref);
 };
 
 /**
@@ -176,7 +185,7 @@ export function listQueryOf(line: ParsedLine): Query {
     const b = line.bools;
     if (b.has('pending') && b.has('completed')) throw new UsageError('--pending and --completed exclude each other');
     const q: Query = {};
-    if (v['project']) q['project'] = normalizeKey(v['project']);
+    if (v['project']) q['project'] = checkKey(v['project']);
     if (v['status']) q['status'] = v['status'];
     if (v['label']) q['label'] = v['label'];
     if (v['priority']) q['priority'] = v['priority'];
@@ -218,7 +227,7 @@ export async function add(run: Run): Promise<void> {
     const title = line.positionals.join(' ').trim();
     if (!title) throw new UsageError('give a title: todo add "title"');
     const v = line.values;
-    const project = v['project'] ? normalizeKey(v['project']) : await defaultProject(client);
+    const project = v['project'] ? checkKey(v['project']) : await defaultProject(client);
     const body: Record<string, unknown> = { project, title };
     if (v['description'] !== undefined) body['description'] = v['description'];
     if (v['priority']) body['priority'] = priorityOf(v['priority']);
@@ -228,11 +237,11 @@ export async function add(run: Run): Promise<void> {
     if (labels.length) body['labels'] = await labelIds(client, project, labels);
     if (v['status']) body['statusId'] = (await statusOf(client, project, v['status'])).id;
     if (v['due'] !== undefined) body['dueAt'] = dueTextOf(v['due']);
-    if (v['start']) body['startAt'] = dueOf(v['start'], 'start');
-    if (v['parent']) body['parentId'] = normalizeRef(v['parent']);
+    if (v['start'] !== undefined) body['startAt'] = dueTextOf(v['start'], 'start');
+    if (v['parent']) body['parentId'] = checkRef(v['parent']);
     const task = await client.createTask(body);
     if (line.bools.has('json')) return json(run, task);
-    context.writer.writeSuccess(`Created ${task.ref}: ${clean(task.title)}${task.dueAt ? ` (due ${task.dueAt.slice(0, 10)})` : ''}`);
+    context.writer.writeSuccess(`Created ${clean(task.ref)}: ${clean(task.title)}${task.dueAt ? ` (due ${clean(task.dueAt.slice(0, 10))})` : ''}`);
     context.process.output(task);
 }
 
@@ -245,12 +254,14 @@ export async function edit(run: Run): Promise<void> {
     const v = line.values;
     const priority = v['priority'] ? priorityOf(v['priority']) : undefined;
     const due = v['due'] !== undefined ? dueTextOf(v['due']) : undefined;
+    const start = v['start'] !== undefined ? dueTextOf(v['start'], 'start') : undefined;
     const task = await updateLatest(client, ref, async (current) => {
         const body: Record<string, unknown> = {};
         if (title) body['title'] = title;
         if (v['description'] !== undefined) body['description'] = v['description'];
         if (priority) body['priority'] = priority;
         if (due !== undefined) body['dueAt'] = due;
+        if (start !== undefined) body['startAt'] = start;
         if (assignees.add.length) body['addAssignees'] = assignees.add;
         if (assignees.remove.length) body['removeAssignees'] = assignees.remove;
         if (labels.add.length) body['addLabels'] = await labelIds(client, current.projectKey, labels.add);
@@ -260,7 +271,7 @@ export async function edit(run: Run): Promise<void> {
         return body;
     });
     if (line.bools.has('json')) return json(run, task);
-    context.writer.writeSuccess(`Updated ${task.ref}: ${clean(task.title)}`);
+    context.writer.writeSuccess(`Updated ${clean(task.ref)}: ${clean(task.title)}`);
     context.process.output(task);
 }
 
@@ -272,7 +283,7 @@ export async function done(run: Run): Promise<void> {
     if (!target) throw new UsageError('the project has no done status');
     const task = await client.moveTask(ref, target.id);
     if (line.bools.has('json')) return json(run, task);
-    context.writer.writeSuccess(`${task.ref} is done (${clean(task.status.name)})`);
+    context.writer.writeSuccess(`${clean(task.ref)} is done (${clean(task.status.name)})`);
     context.process.output(task);
 }
 
@@ -284,7 +295,7 @@ export async function toggle(run: Run): Promise<void> {
     if (!target) throw new UsageError('the project has no status to toggle to');
     const task = await client.moveTask(ref, target.id);
     if (line.bools.has('json')) return json(run, task);
-    context.writer.writeSuccess(`${task.ref} is now ${clean(task.status.name)}`);
+    context.writer.writeSuccess(`${clean(task.ref)} is now ${clean(task.status.name)}`);
     context.process.output(task);
 }
 
@@ -296,7 +307,7 @@ export async function move(run: Run): Promise<void> {
     const target = await statusOf(client, await projectKeyOf(client, ref), status);
     const task = await client.moveTask(ref, target.id);
     if (line.bools.has('json')) return json(run, task);
-    context.writer.writeSuccess(`${task.ref} moved to ${clean(task.status.name)}`);
+    context.writer.writeSuccess(`${clean(task.ref)} moved to ${clean(task.status.name)}`);
     context.process.output(task);
 }
 
@@ -309,7 +320,7 @@ export async function assign(run: Run): Promise<void> {
     const task = await updateLatest(client, ref, async () => (only ? { assignees: names } : { addAssignees: names }));
     if (line.bools.has('json')) return json(run, task);
     const sorted = task.assignees.map((p) => clean(p.name)).sort((a, b) => a.localeCompare(b)).join(', ');
-    context.writer.writeSuccess(`${task.ref} is assigned to ${sorted || 'nobody'}`);
+    context.writer.writeSuccess(`${clean(task.ref)} is assigned to ${sorted || 'nobody'}`);
     context.process.output(task);
 }
 
@@ -338,7 +349,7 @@ export async function rm(run: Run): Promise<void> {
     const task = await client.getTask(ref);
     await client.deleteTask(ref, task.version);
     if (line.bools.has('json')) return json(run, { deleted: ref });
-    context.writer.writeSuccess(`${ref} is deleted.`);
+    context.writer.writeSuccess(`${clean(ref)} is deleted.`);
 }
 
 export async function show(run: Run): Promise<void> {
@@ -348,21 +359,21 @@ export async function show(run: Run): Promise<void> {
     const comments = await client.listComments(task.ref, 20);
     if (line.bools.has('json')) return json(run, { ...task, comments });
     const { writer } = context;
-    writer.writeln(writer.wrapInColor(`${task.ref}  ${clean(task.title)}`, CliForegroundColor.Cyan));
+    writer.writeln(writer.wrapInColor(`${clean(task.ref)}  ${clean(task.title)}`, CliForegroundColor.Cyan));
     const due = relativeDue(task.dueAt, task.status.category === 'done', task.dueAt ? await serverToday(client) : undefined);
     writer.writeKeyValue({
-        Project: task.projectKey,
+        Project: clean(task.projectKey),
         Status: statusText(context, task.status),
         Priority: priorityText(context, task.priority),
         Assignees: people(task.assignees),
         Reporter: task.reporter ? clean(task.reporter.name) : '',
         Labels: task.labels.map((l) => clean(l.name)).join(', '),
-        Due: task.dueAt ? `${task.dueAt.slice(0, 10)} (${due.text})` : '',
-        Parent: task.parentRef ?? '',
-        Subtasks: String(task.subtaskCount),
+        Due: task.dueAt ? `${clean(task.dueAt.slice(0, 10))} (${due.text})` : '',
+        Parent: clean(task.parentRef),
+        Subtasks: clean(task.subtaskCount),
         Watching: task.watching ? 'yes' : 'no',
-        Created: task.createdAt?.slice(0, 16).replace('T', ' ') ?? '',
-        Updated: task.updatedAt?.slice(0, 16).replace('T', ' ') ?? '',
+        Created: clean(task.createdAt?.slice(0, 16).replace('T', ' ')),
+        Updated: clean(task.updatedAt?.slice(0, 16).replace('T', ' ')),
     });
     if (task.description) {
         writer.writeln();
@@ -374,7 +385,7 @@ export async function show(run: Run): Promise<void> {
             ['Author', 'When', 'Comment'],
             comments.items.map((c) => [
                 clean(c.author.name),
-                c.createdAt.slice(0, 16).replace('T', ' '),
+                clean(String(c.createdAt).slice(0, 16).replace('T', ' ')),
                 c.body === null ? '(deleted)' : clean(c.body.replace(/\s+/g, ' ')).slice(0, 120),
             ]),
         );
@@ -397,11 +408,11 @@ export async function projects(run: Run): Promise<void> {
     context.writer.writeTable(
         ['Key', 'Name', 'Role', 'Open', 'Tasks', 'Visibility', 'State'],
         result.items.map((p) => [
-            p.key,
+            clean(p.key),
             clean(p.name),
-            p.role,
-            String(p.openCount ?? 0),
-            String(p.taskCount ?? 0),
+            clean(p.role),
+            clean(p.openCount ?? 0),
+            clean(p.taskCount ?? 0),
             p.private ? 'private' : 'public',
             p.archived ? color(context, 'archived', undefined) : color(context, 'active', CliForegroundColor.Green),
         ]),
@@ -428,7 +439,7 @@ export function boardLines(context: ICliExecutionContext, board: BoardView): str
     const lines: string[] = [];
     const width = Math.floor((terminalColumns(context) - GAP * (columns.length - 1)) / Math.max(1, columns.length));
     const cellOf = (t: TaskView, w: number, pad = true): string => {
-        const text = truncate(`${t.ref} ${clean(t.title)}`, w);
+        const text = truncate(`${clean(t.ref)} ${clean(t.title)}`, w);
         return color(context, pad ? text.padEnd(w) : text, PRIORITY_COLOR[t.priority]);
     };
     if (columns.length > 0 && width >= MIN_COLUMN_WIDTH) {
@@ -455,10 +466,11 @@ export function boardLines(context: ICliExecutionContext, board: BoardView): str
 
 export async function board(run: Run): Promise<void> {
     const { context, client, line } = run;
-    const key = normalizeKey(line.positionals[0] ?? line.values['project'] ?? '') || (await defaultProject(client));
+    const typed = line.positionals[0] ?? line.values['project'];
+    const key = typed ? checkKey(typed) : await defaultProject(client);
     const result = await client.board(key);
     if (line.bools.has('json')) return json(run, result);
-    context.writer.writeln(color(context, `${result.project.key}  ${clean(result.project.name)}`, CliForegroundColor.Cyan));
+    context.writer.writeln(color(context, `${clean(result.project.key)}  ${clean(result.project.name)}`, CliForegroundColor.Cyan));
     for (const l of boardLines(context, result)) context.writer.writeln(l);
     context.process.output(result);
 }

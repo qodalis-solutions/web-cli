@@ -74,6 +74,10 @@ export class TasksClient {
         } catch {
             body = undefined;
         }
+        if (response.ok && text && body === undefined && response.status !== 204) {
+            // A proxy, a login page or the SPA fallback answers 200 with something that is not the API
+            throw new TasksApiError(502, 'the server did not answer with JSON (is this the server URL, and does it have the tasks plugin?)', 'not_json');
+        }
         if (!response.ok) {
             const message = (body && (body.message ?? body.error)) || `${response.status} ${response.statusText}`.trim();
             throw new TasksApiError(response.status, String(message), body?.error, body?.field, body);
