@@ -23,6 +23,9 @@ import {
     ICliUserSession,
     ICliKeyValueStore,
     ICliTranslationService,
+    CliCommandResult,
+    CliRunCommand,
+    CliRunOptions,
 } from '@qodalis/cli-core';
 
 import { CliCommandExecutor, ICliExecutionHost } from '../executor/cli-command-executor';
@@ -96,6 +99,7 @@ export class CliTestHarness {
 
     constructor() {
         this.registry = new CliCommandProcessorRegistry();
+        this.registry.translator = this.translator;
         this.executor = new CliCommandExecutor(this.registry);
         this.services = new CliServiceContainer();
         this.processRegistry = new CliProcessRegistry();
@@ -256,6 +260,16 @@ export class CliTestHarness {
         };
     }
 
+    /**
+     * Run a command from code (see `ICliCommandExecutorService.run`) in a fresh context of this harness: the
+     * result has `exitCode`, `data`, `output` and `error`.
+     */
+    async run(command: CliRunCommand, options?: CliRunOptions): Promise<CliCommandResult> {
+        await this.initializeProcessors();
+        const context = this.createContext(createTestWriter());
+        return this.executor.run(command, options, context);
+    }
+
     private createContext(
         writer: TestWriter,
     ): ICliExecutionHost {
@@ -305,6 +319,7 @@ export class CliTestHarness {
             submitCommand: async (command: string) => {
                 await this.executor.executeCommand(command, context);
             },
+            run: (command, options) => this.executor.run(command, options, context),
             notifier: new CliNotifier(),
             createInterval: (cb: () => void, ms: number): ICliManagedInterval => {
                 const id = setInterval(cb, ms);

@@ -224,6 +224,18 @@ export class CapturingTerminalWriter implements ICliTerminalWriter {
         return undefined;
     }
 
+    /**
+     * Everything written as text: stdout lines, then JSON values and tables as JSON text (ANSI removed). Unlike
+     * {@link getCapturedData} it never returns structured data. Empty string when nothing was written.
+     */
+    getCapturedText(): string {
+        const parts: string[] = [];
+        if (this._lines.length > 0) parts.push(this._lines.join('\n').replace(/\r\n/g, '\n'));
+        for (const json of this._jsonValues) parts.push(JSON.stringify(json));
+        for (const table of this._tableObjects) parts.push(JSON.stringify(table));
+        return parts.join('\n').trim();
+    }
+
     /** Whether the command wrote an error message itself. */
     hasErrors(): boolean {
         return this._errorCount > 0;

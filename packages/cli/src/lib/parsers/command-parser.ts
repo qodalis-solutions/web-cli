@@ -1,6 +1,8 @@
 export type ParsedArg = {
     name: string;
     value: any;
+    /** The value as typed (quotes removed), before it was turned into a number or boolean; absent for a bare flag. */
+    raw?: string;
 };
 
 export type ParsedToken =
@@ -9,6 +11,8 @@ export type ParsedToken =
           name: string;
           value: string | number | boolean;
           hasEquals: boolean;
+          /** The value as typed, before coercion (absent for a bare flag). */
+          raw?: string;
           /** Written with one dash (`-rf`), so it may be several short flags */
           short?: boolean;
       }
@@ -202,17 +206,20 @@ export class CommandParser {
                     value = true;
                 }
                 const parsedValue = this.parseValue(value);
-                args.push({
-                    name: key,
-                    value: parsedValue,
-                });
-                tokens.push({
-                    kind: 'flag',
-                    name: key,
-                    value: parsedValue,
-                    hasEquals,
-                    ...(match[1] === '-' ? { short: true } : {}),
-                });
+                const raw = typeof value === 'string' ? value : undefined;
+                args.push(withRaw({ name: key, value: parsedValue }, raw));
+                tokens.push(
+                    withRaw(
+                        {
+                            kind: 'flag',
+                            name: key,
+                            value: parsedValue,
+                            hasEquals,
+                            ...(match[1] === '-' ? { short: true } : {}),
+                        } as ParsedToken,
+                        raw,
+                    ),
+                );
             } else if (match[0] === '-' || !match[0].startsWith('-')) {
                 // A lone `-` is an operand (stdin), not a flag
                 commandParts.push(match[0]);
@@ -233,11 +240,29 @@ export class CommandParser {
      * @returns The parsed value.
      */
     private parseValue(value: any): any {
-        if (typeof value !== 'string') return value;
-        if (value.length > 0 && !isNaN(Number(value))) return Number(value);
-        if (value === 'true' || value === 'false') return value === 'true';
-        return value;
+        return parseOptionValue(value);
     }
+}
+
+/**
+ * Attaches the text of a value as a non-enumerable `raw`, so the shape of the parsed arguments (what `toEqual`,
+ * spreads and JSON see) is unchanged for everything that predates it.
+ */
+export function withRaw<T extends object>(target: T, raw: string | undefined): T {
+    if (raw !== undefined) Object.defineProperty(target, 'raw', { value: raw, enumerable: false });
+    return target;
+}
+
+/**
+ * Turns the text of an option value into a number or boolean when it looks like one, exactly as it always did
+ * (an option that is not declared `string` is converted); the text as typed is available as the argument's `raw`
+ * (and `rawArgs`).
+ */
+export function parseOptionValue(value: any): any {
+    if (typeof value !== 'string') return value;
+    if (value.length > 0 && !isNaN(Number(value))) return Number(value);
+    if (value === 'true' || value === 'false') return value === 'true';
+    return value;
 }
 
 /**

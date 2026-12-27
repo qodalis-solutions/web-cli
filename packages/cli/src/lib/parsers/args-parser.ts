@@ -5,6 +5,30 @@ import {
 import { ParsedArg } from './command-parser';
 
 export class CliArgsParser {
+    /**
+     * The text of every option value as typed, by name and alias (repeated flags give a list). Bare flags have none.
+     */
+    public static collectRaw(
+        args: ParsedArg[],
+        processor: ICliCommandProcessor,
+    ): Record<string, string | string[]> {
+        const result: Record<string, string | string[]> = {};
+        for (const arg of args) {
+            if (arg.raw === undefined) continue;
+            const parameter = processor.parameters?.find(
+                (p) => p.name === arg.name || p.aliases?.some((a) => a === arg.name),
+            );
+            const names = parameter ? [parameter.name, ...(parameter.aliases ?? [])] : [arg.name];
+            for (const name of names) {
+                const previous = result[name];
+                // A repeatable option is always a list, also when it was given once
+                if (previous === undefined) result[name] = parameter?.repeatable ? [arg.raw] : arg.raw;
+                else result[name] = Array.isArray(previous) ? [...previous, arg.raw] : [previous, arg.raw];
+            }
+        }
+        return result;
+    }
+
     public static convertToRecord(
         args: ParsedArg[],
         processor: ICliCommandProcessor,
@@ -41,6 +65,10 @@ export class CliArgsParser {
                         value = [...previousValue, arg.value];
                         break;
                     }
+                    case 'string':
+                        // A string option is text: never a number, whatever it looks like
+                        value = arg.raw !== undefined ? arg.raw : arg.value;
+                        break;
                     case 'boolean':
                         value =
                             value === true ||
@@ -53,6 +81,11 @@ export class CliArgsParser {
                     default:
                         value = arg.value;
                         break;
+                }
+                if (parameter.repeatable && parameter.type !== 'array') {
+                    // A repeatable option collects every value it was given (one element when given once)
+                    const previous = result[parameter.name];
+                    value = [...(Array.isArray(previous) ? previous : []), value];
                 }
                 updateParamValue(parameter, value);
             } else {

@@ -1,11 +1,42 @@
 import {
+    CliCommandDescription,
+    CliDescribeOptions,
+    CliParameterDescription,
     ICliCommandChildProcessor,
     ICliCommandProcessor,
     ICliCommandProcessorRegistry,
+    ICliTranslationService,
+    translateChoiceLabel,
+    translateCommandDescription,
+    translateExample,
+    translateLongDescription,
+    translateOptionDescription,
+    translateOptionExample,
+    translatorForLocale,
+    withLocale,
 } from '@qodalis/cli-core';
+
+/** Deterministic order, whatever the language of the host. */
+function byName(a: string, b: string): number {
+    return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** A value as plain JSON, or `undefined` when it is not data (a function, a cycle, a symbol). */
+function jsonValue(value: unknown): unknown {
+    if (value === undefined || typeof value === 'function' || typeof value === 'symbol') return undefined;
+    try {
+        const text = JSON.stringify(value);
+        return text === undefined ? undefined : JSON.parse(text);
+    } catch {
+        return undefined;
+    }
+}
 
 export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry {
     public readonly processors: ICliCommandProcessor[] = [];
+
+    /** The translator `describe()` reads descriptions through (set by the engine); without one, the literal text. */
+    public translator?: ICliTranslationService;
 
     /**
      * Sub-commands each extension (`extendsProcessor`) merged into an
@@ -248,5 +279,106 @@ export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry
         return this.processors.find(
             (p) => p.command.toLowerCase() === name.toLowerCase(),
         );
+    }
+
+    /**
+     * A JSON-serialisable description of the registered commands (and nested sub-commands): what a program needs to
+     * call them. `options.command` limits it to one command path.
+     */
+    public describe(options: CliDescribeOptions = {}): CliCommandDescription[] {
+        const translator = options.translator ?? this.translator;
+        if (!translator) return this.describeIn(options);
+        // Another language is read through the translator's `tIn`, which leaves its locale alone; a translator
+        // without it is switched for the duration of the read
+        const view = translatorForLocale(translator, options.locale);
+        if (view) return this.describeIn(options, view);
+        return withLocale(translator, options.locale, () => this.describeIn(options, translator));
+    }
+
+    private describeIn(options: CliDescribeOptions, translator?: ICliTranslationService): CliCommandDescription[] {
+        const includeHidden = options.includeHidden === true;
+        const describeAll = (
+            processors: ICliCommandProcessor[],
+            parent: string[],
+            module?: string,
+        ): CliCommandDescription[] =>
+            // Sorted by name, so the order does not depend on which plugin loaded first
+            [...processors]
+                .filter((p) => includeHidden || !p.metadata?.hidden)
+                .sort((a, b) => byName(a.command, b.command))
+                .map((p) => this.describeProcessor(p, parent, module, includeHidden, describeAll, translator));
+
+        const words = (options.command ?? '').split(/\s+/).filter(Boolean);
+        if (words.length === 0) return describeAll(this.processors, []);
+
+        const found = this.findProcessor(words[0], words.slice(1));
+        if (!found) return [];
+        // The path as the processors are named (aliases resolved), so a nested command is described under its parents
+        const path: string[] = [];
+        let level: ICliCommandProcessor[] = this.processors;
+        let current: ICliCommandProcessor | undefined;
+        for (const word of words) {
+            current = level.find(
+                (p) => p.command.toLowerCase() === word.toLowerCase() || p.aliases?.some((a) => a.toLowerCase() === word.toLowerCase()),
+            );
+            if (!current) break;
+            path.push(current.command);
+            level = current.processors ?? [];
+        }
+        if (current !== found) return [];
+        const parentPath = path.slice(0, -1);
+        const root = this.getRootProcessor(found as ICliCommandChildProcessor);
+        return [this.describeProcessor(found, parentPath, root.metadata?.module, includeHidden, describeAll, translator)];
+    }
+
+    private describeProcessor(
+        p: ICliCommandProcessor,
+        parent: string[],
+        inheritedModule: string | undefined,
+        includeHidden: boolean,
+        describeAll: (list: ICliCommandProcessor[], parent: string[], module?: string) => CliCommandDescription[],
+        translator?: ICliTranslationService,
+    ): CliCommandDescription {
+        const path = [...parent, p.command];
+        const text = {
+            description: translator ? translateCommandDescription(translator, path, p) : p.description,
+            longDescription: translator ? translateLongDescription(translator, path, p) : p.longDescription,
+        };
+        const module = p.metadata?.module ?? inheritedModule;
+        const parameters: CliParameterDescription[] = [...(p.parameters ?? [])].sort((a, b) => byName(a.name, b.name)).map((d) => ({
+            name: d.name,
+            ...(d.aliases?.length ? { aliases: [...d.aliases].sort(byName) } : {}),
+            type: d.type,
+            required: d.required === true,
+            ...(jsonValue(d.defaultValue) !== undefined ? { default: jsonValue(d.defaultValue) } : {}),
+            description: translator ? translateOptionDescription(translator, path, d) : d.description,
+            ...(d.allowedValues?.length ? { allowedValues: [...d.allowedValues] } : {}),
+            ...(() => {
+                if (!translator || !d.allowedValues?.length) return {};
+                const labels: Record<string, string> = {};
+                for (const v of d.allowedValues) {
+                    const label = translateChoiceLabel(translator, path, d.name, v);
+                    if (label) labels[v] = label;
+                }
+                return Object.keys(labels).length ? { allowedValueLabels: labels } : {};
+            })(),
+            ...(d.examples?.length ? { examples: translator ? d.examples.map((e, i) => translateOptionExample(translator, path, d.name, i, e)) : [...d.examples] } : {}),
+            repeatable: d.type === 'array' || d.repeatable === true,
+        }));
+        return {
+            name: p.command,
+            path,
+            ...(p.aliases?.length ? { aliases: [...p.aliases].sort(byName) } : {}),
+            ...(text.description ? { description: text.description } : p.description !== undefined ? { description: p.description } : {}),
+            ...(text.longDescription ? { longDescription: text.longDescription } : {}),
+            ...(module ? { module } : {}),
+            ...(p.version ? { version: p.version } : {}),
+            parameters,
+            acceptsValue: p.acceptsRawInput === true || p.valueRequired === true,
+            ...(p.examples?.length ? { examples: translator ? p.examples.map((e, i) => translateExample(translator, path, i, e)) : [...p.examples] } : {}),
+            structuredOutput: p.supportsJsonOutput === true,
+            ...(p.metadata?.hidden ? { hidden: true } : {}),
+            commands: describeAll(p.processors ?? [], path, module),
+        };
     }
 }
