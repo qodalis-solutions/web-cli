@@ -32,10 +32,11 @@ export type Handler = any;
  */
 export function installApi(routes: Record<string, Handler>): Call[] {
     const calls: Call[] = [];
-    spyOn(window, 'fetch').and.callFake(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const spy = jasmine.isSpy(window.fetch) ? (window.fetch as jasmine.Spy) : spyOn(window, 'fetch');
+    spy.and.callFake(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(input));
         const method = (init?.method ?? 'GET').toUpperCase();
-        const path = url.pathname.startsWith(PREFIX) ? url.pathname.slice(PREFIX.length) : url.pathname;
+        const path = url.pathname.startsWith(PREFIX) ? url.pathname.slice(PREFIX.length) : url.pathname.startsWith('/api/v1/qcli/') ? `/..${url.pathname.slice('/api/v1/qcli'.length)}` : url.pathname;
         const call: Call = {
             method,
             url: String(input),
@@ -160,3 +161,6 @@ export async function localMode(s: Setup): Promise<void> {
     const store = (s.harness as any).stateStoreManager.getProcessorStateStore(s.processor);
     store.updateState({ mode: 'local', server: undefined });
 }
+
+/** The server's own answer to "who am I" (the users plugin's current session). */
+export const sessionAs = (id: string, name: string) => ({ user: { id, name, email: `${name}@x.test`, groups: [], createdAt: 0, updatedAt: 0 } });

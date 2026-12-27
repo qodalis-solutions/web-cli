@@ -52,6 +52,8 @@ export interface ProjectView {
     private: boolean;
     archived: boolean;
     role: 'viewer' | 'member' | 'admin';
+    /** True when the account (or one of its groups) is in the members list, as opposed to a role from `tasks:admin`; absent on older servers. */
+    member?: boolean;
     taskCount?: number;
     openCount?: number;
     statuses?: StatusView[];

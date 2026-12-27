@@ -25,7 +25,10 @@ import { LineSpec, readLine } from '../server/line';
 import { ModeState, readMode, requireServerClient, writeMode, TodoModeError, USE_LOCAL_HINT } from '../server/mode';
 import { connectedServerNames, clientFor } from '../server/servers';
 import { PUSH_SPEC, push } from '../server/push';
+import { bumpCaches } from '../server/epoch';
+import { identityOf } from '../server/identity';
 import { TasksApiError } from '../server/tasks-client';
+import { clean } from '../server/text';
 
 const SPECS: Record<Verb | 'push', LineSpec> = {
     ls: LS_SPEC,
@@ -42,6 +45,22 @@ const SPECS: Record<Verb | 'push', LineSpec> = {
     projects: PROJECTS_SPEC,
     push: PUSH_SPEC,
 };
+
+const WRITES = new Set<string>(['add', 'edit', 'done', 'toggle', 'rm', 'move', 'assign']);
+
+/**
+ * Server mode and the server are chosen per browser, but what is done on the server is done as the signed-in server account: when that is not
+ * the account that chose them (another person signed in on this browser), say so once, so nothing is inherited silently.
+ */
+async function announceAccount(context: ICliExecutionContext, client: Awaited<ReturnType<typeof requireServerClient>>): Promise<void> {
+    const state = context.state.getState() as Record<string, any>;
+    const chosenBy = state['modeAccount'] as string | undefined;
+    if (!chosenBy) return;
+    const identity = await identityOf(client);
+    if (!identity?.id || identity.id === chosenBy || state['announcedAccount'] === identity.id) return;
+    context.writer.writeInfo(`Server mode on "${clean(client.serverName)}" was chosen by another account. You are signed in there as ${clean(identity.name)}: your tasks, pushed marks and personal project are your own. "todo use local" goes back to the local list.`);
+    await context.state.update(() => ({ announcedAccount: identity.id }));
+}
 
 /** What a 404 is about, for the message: the task named first, or the project of `add` and `board`. */
 function subjectOf(verb: string, line: { positionals: string[]; values: Record<string, string> }): string | undefined {
@@ -75,7 +94,9 @@ export async function runServerVerb(verb: Verb | 'push', names: readonly string[
         }
         const client = requireServerClient(context);
         server = client.serverName;
+        await announceAccount(context, client);
         await VERBS[verb]({ context, client, line });
+        if (WRITES.has(verb)) bumpCaches();
     } catch (err) {
         fail(context, err, server, subject);
     }
@@ -133,7 +154,14 @@ async function useServer(context: ICliExecutionContext, name: string | undefined
                 : `${describeError(err, server).replace(` ${USE_LOCAL_HINT}`, '')} The mode is unchanged.`,
         );
     }
-    await writeMode(context.state, { mode: 'server', server });
+    // Who is signed in there, when the server says: other accounts are told they did not choose this mode
+    let account: string | undefined;
+    try {
+        account = (await identityOf(client))?.id;
+    } catch {
+        account = undefined;
+    }
+    await writeMode(context.state, { mode: 'server', server, account });
     context.writer.writeSuccess(`Server mode: your tasks are on "${server}" (${waiting} waiting in My work).`);
     context.writer.writeln(`"todo use local" goes back to the local list; "todo push" copies the local list to the server.`);
 }

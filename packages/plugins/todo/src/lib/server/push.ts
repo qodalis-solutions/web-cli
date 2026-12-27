@@ -1,23 +1,26 @@
 import { CliForegroundColor, ICliExecutionContext, ICliStateStore } from '@qodalis/cli-core';
 import { TodoItem, migrateTodoItem } from '../utilities';
 import { localDayOfInstant } from './days';
+import { bumpCaches } from './epoch';
 import { UsageError, describeError } from './errors';
+import { Identity, identityOf } from './identity';
 import { LineSpec, ParsedLine } from './line';
 import { readPersonalKey, writePersonalKey } from './mode';
 import { ProjectView, StatusView } from './models';
-import { firstOfCategory, normalizeKey } from './refs';
+import { BUSY, withPushLock } from './push-lock';
+import { firstOfCategory } from './refs';
 import { TasksApiError, TasksClient, TasksNetworkError } from './tasks-client';
+import { clean } from './text';
+import { checkKey } from './commands';
 
 export const PUSH_SPEC: LineSpec = { values: ['project', 'server'], lists: [], bools: ['yes', 'remove-local'], short: { p: 'project' } };
 
 /** The name of the personal project `todo push` creates. */
 export const PERSONAL_NAME = 'Personal';
 
-const KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}$/;
-
 /**
- * The key of the caller's personal project: the user name in upper-case letters and digits, starting with a
- * letter, at most 8 characters (so a numeric suffix of two digits still fits the 10 of a key). Without a name: `PERSONAL`.
+ * The key of the caller's personal project: the server account's name in upper-case letters and digits, starting with a letter, at most 8
+ * characters (so a numeric suffix of two digits still fits the 10 of a key). Without a name: `PERSONAL`.
  */
 export function personalKeyBase(userName: string | undefined): string {
     let base = String(userName ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^[0-9]+/, '').slice(0, 8);
@@ -34,10 +37,13 @@ export function* personalKeyCandidates(base: string): Generator<string> {
 
 const todosOf = (state: ICliStateStore): TodoItem[] => ((state.getState() as Record<string, any>)['todos'] as TodoItem[] | undefined ?? []).map(migrateTodoItem);
 
-async function markPushed(state: ICliStateStore, id: number, server: string, ref: string): Promise<void> {
-    await state.update((s) => ({
-        todos: ((s['todos'] as TodoItem[] | undefined) ?? []).map((t) => (t.id === id ? { ...migrateTodoItem(t), pushed: { server, ref, at: new Date().toISOString() } } : t)),
-    }));
+/** What a pushed task looked like: if the local task differs later, it was changed after the push. */
+export const fingerprintOf = (t: Pick<TodoItem, 'text' | 'completed' | 'dueDate'>): string => JSON.stringify([t.text, !!t.completed, localDayOfInstant(t.dueDate) ?? '']);
+
+const mine = (t: TodoItem, server: string, account: string): boolean => t.pushed?.server === server && (t.pushed.account ?? '') === account;
+
+async function patchTodo(state: ICliStateStore, id: number, change: (t: TodoItem) => TodoItem): Promise<void> {
+    await state.update((s) => ({ todos: ((s['todos'] as TodoItem[] | undefined) ?? []).map((t) => (t.id === id ? change(migrateTodoItem(t)) : t)) }));
 }
 
 async function removeLocal(state: ICliStateStore, ids: number[]): Promise<void> {
@@ -50,44 +56,58 @@ interface Target {
     key: string;
     /** The personal project does not exist yet: it is created after the confirmation. */
     toCreate: boolean;
-    /** The key the personal project's keys start from (the user name). */
+    /** The key the personal project's keys start from (the server account's name). */
     base?: string;
 }
 
-/** The project the tasks go to: `--project`, or the remembered personal project, one found by its name, or a key still free for a new one. */
-async function resolveTarget(context: ICliExecutionContext, client: TasksClient, line: ParsedLine): Promise<Target> {
+const isNotFound = (err: unknown): boolean => err instanceof TasksApiError && err.isTaskNotFound;
+
+/**
+ * Whether a project is the caller's own personal project: private, not archived, and the account is itself a member with the role admin. Being an
+ * administrator of the plugin gives the role `admin` on every project and says nothing about it: the project answer's `member` (or, on an older
+ * server, the members list) does.
+ */
+async function isOwnPersonal(client: TasksClient, project: ProjectView, identity: Identity): Promise<boolean> {
+    if (!project.private || project.archived || project.role !== 'admin') return false;
+    if (project.member === true) return true;
+    if (project.member === false) return false;
+    const members = await client.getMembers(project.key);
+    return members.some((m) => m.kind === 'user' && m.subjectId === identity.id && m.role === 'admin');
+}
+
+/** The project the tasks go to: `--project` as asked, or the verified personal project, or a free key for a new one. Never a project found by its name. */
+async function resolveTarget(context: ICliExecutionContext, client: TasksClient, line: ParsedLine, identity: Identity | undefined): Promise<Target> {
     if (line.values['project']) {
-        const key = normalizeKey(line.values['project']);
+        const key = checkKey(line.values['project']);
         try {
             return { project: await client.getProject(key), key, toCreate: false };
         } catch (err) {
-            if (err instanceof TasksApiError && err.isTaskNotFound) throw new UsageError(`Project ${key} was not found (or you cannot see it). "todo projects" lists yours.`);
+            if (isNotFound(err)) throw new UsageError(`Project ${key} was not found (or you cannot see it). "todo projects" lists yours.`);
             throw err;
         }
     }
+    if (!identity?.id) {
+        throw new UsageError(`The server "${client.serverName}" does not say which account is signed in, so there is no personal project to choose: push with --project KEY.`);
+    }
     const server = client.serverName;
-    const base = personalKeyBase(context.userSession?.user?.name);
-    const remembered = readPersonalKey(context.state, server);
+    const remembered = readPersonalKey(context.state, server, identity.id);
     if (remembered) {
         try {
             const project = await client.getProject(remembered);
-            if (!project.archived) return { project, key: project.key, toCreate: false };
+            if (await isOwnPersonal(client, project, identity)) return { project, key: project.key, toCreate: false };
         } catch (err) {
-            if (!(err instanceof TasksApiError && err.isTaskNotFound)) throw err;
+            if (!isNotFound(err)) throw err;
         }
+        // It is gone, or not (any more) the account's own: forget it
+        await writePersonalKey(context.state, server, identity.id, undefined);
     }
-    // One of the same name from an earlier push (the remembered key was lost)
-    for (let page = 1; page <= 10; page++) {
-        const found = await client.listProjects({ page, size: 100 });
-        const mine = found.items.find((p) => p.name === PERSONAL_NAME && p.private && !p.archived && p.role === 'admin' && p.key.startsWith(base));
-        if (mine) return { project: await client.getProject(mine.key), key: mine.key, toCreate: false };
-        if (page * 100 >= found.total) break;
-    }
+    const base = personalKeyBase(identity.name);
     for (const key of personalKeyCandidates(base)) {
         try {
+            // A key that exists is a clash, whoever owns the project: only a project this push creates is the account's own
             await client.getProject(key);
         } catch (err) {
-            if (err instanceof TasksApiError && err.isTaskNotFound) return { key, toCreate: true, base };
+            if (isNotFound(err)) return { key, toCreate: true, base };
             throw err;
         }
     }
@@ -119,109 +139,176 @@ async function confirm(context: ICliExecutionContext, line: ParsedLine, question
     return (await context.reader.readConfirm(question, false)) === true;
 }
 
+/** Clock skew between the terminal and the server that a "created after the mark" test tolerates. */
+const SKEW_MS = 2 * 60_000;
+
+/** A task that was sent and whose answer was lost: the one in the project with the same title, made by the caller after the mark. */
+async function findSent(client: TasksClient, project: string, task: TodoItem, identity: Identity | undefined): Promise<string | undefined> {
+    if (!task.sent || !identity?.id) return undefined;
+    const since = Date.parse(task.sent.at) - SKEW_MS;
+    const { title } = titleOf(task.text);
+    const found = await client.listTasks({ project, q: title.slice(0, 200), size: 100 });
+    return found.items.find((t) => t.title === title && t.reporter?.id === identity.id && Date.parse(t.createdAt) >= since)?.ref;
+}
+
 /**
- * `todo push`: copies the local list into a project of the server. Local tasks are never deleted by the push itself;
- * `--remove-local` removes the ones that are on the server, after a second confirmation.
+ * `todo push`: copies the local list into a project of the server. Local tasks are never deleted by the push itself; `--remove-local` removes
+ * the ones that are on the server and unchanged since, after showing what it will remove.
  */
 export async function push(context: ICliExecutionContext, client: TasksClient, line: ParsedLine): Promise<void> {
     const { writer } = context;
     const server = client.serverName;
-    const all = todosOf(context.state);
-    const pending = all.filter((t) => t.pushed?.server !== server);
     const removeLocalToo = line.bools.has('remove-local');
-    let failed = 0;
+    const all = todosOf(context.state);
 
     if (!all.length) {
         writer.writeInfo('The local list is empty: nothing to push.');
         return;
     }
+    const identity = await identityOf(client);
+    const account = identity?.id ?? '';
+
+    let failed = 0;
+    const pendingOf = (list: TodoItem[]) => list.filter((t) => !mine(t, server, account));
+    const pending = pendingOf(all);
 
     if (pending.length) {
-        const target = await resolveTarget(context, client, line);
-        const doneTarget = (target.project?.statuses && firstOfCategory(target.project.statuses, 'done'))?.name ?? 'the first done status';
-        const todoTarget = (target.project?.statuses && firstOfCategory(target.project.statuses, 'todo'))?.name ?? 'the first todo status';
+        const target = await resolveTarget(context, client, line, identity);
+        const doneTarget = clean((target.project?.statuses && firstOfCategory(target.project.statuses, 'done'))?.name ?? 'the first done status');
+        const todoTarget = clean((target.project?.statuses && firstOfCategory(target.project.statuses, 'todo'))?.name ?? 'the first todo status');
         const where = target.toCreate
-            ? `a new private project "${PERSONAL_NAME}" (key ${target.key})`
-            : `${target.key} (${target.project?.name})`;
-        writer.writeln(writer.wrapInColor(`Copy ${pending.length} local task${pending.length === 1 ? '' : 's'} to ${where} on ${server}:`, CliForegroundColor.Cyan));
+            ? `a new private project "${PERSONAL_NAME}" (key ${clean(target.key)})`
+            : `${clean(target.key)} (${clean(target.project?.name)})`;
+        writer.writeln(writer.wrapInColor(`Copy ${pending.length} local task${pending.length === 1 ? '' : 's'} to ${where} on ${clean(server)}:`, CliForegroundColor.Cyan));
         writer.writeTable(
             ['#', 'Task', 'Goes to', 'Due'],
-            pending.map((t) => [String(t.id), t.text.length > 60 ? `${t.text.slice(0, 59)}…` : t.text, t.completed ? doneTarget : todoTarget, localDayOfInstant(t.dueDate) ?? '']),
+            pending.map((t) => [String(t.id), clean(t.text.length > 60 ? `${t.text.slice(0, 59)}…` : t.text), t.completed ? doneTarget : todoTarget, localDayOfInstant(t.dueDate) ?? '']),
         );
-        if (!(await confirm(context, line, `Copy ${pending.length} task${pending.length === 1 ? '' : 's'} to ${target.key}?`, `this copies ${pending.length} tasks to ${server}: add --yes to confirm`))) {
+        if (!(await confirm(context, line, `Copy ${pending.length} task${pending.length === 1 ? '' : 's'} to ${clean(target.key)}?`, `this copies ${pending.length} tasks to ${clean(server)}: add --yes to confirm`))) {
             writer.writeInfo('Cancelled.');
             return;
         }
 
-        let project = target.project;
-        if (target.toCreate) {
-            project = await createPersonal(client, target.base ?? target.key, target.key);
-            await writePersonalKey(context.state, server, project.key);
-            writer.writeSuccess(`Created the private project "${PERSONAL_NAME}" (${project.key}).`);
-        } else if (!line.values['project'] && project) {
-            await writePersonalKey(context.state, server, project.key);
-        }
-        const statuses: StatusView[] = project!.statuses ?? (await client.listStatuses(project!.key));
-        const todoStatus = firstOfCategory(statuses, 'todo');
-        const doneStatus = firstOfCategory(statuses, 'done');
-
-        const problems: string[] = [];
-        let pushed = 0;
-        let unassigned = 0;
-        // Pushed tasks are the caller's own: assigned to them, so they are in "todo ls"
-        const me = context.userSession?.user?.name;
-        for (const [index, task] of pending.entries()) {
-            const status = task.completed ? doneStatus : todoStatus;
-            if (!status) {
-                failed++;
-                problems.push(`#${task.id} ${task.text}: the project has no ${task.completed ? 'done' : 'todo'} status`);
-                continue;
+        const outcome = await withPushLock(context.state, `${server}|${account}`, async () => {
+            let project = target.project;
+            if (target.toCreate) {
+                project = await createPersonal(client, target.base ?? target.key, target.key);
+                await writePersonalKey(context.state, server, account, project.key);
+                writer.writeSuccess(`Created the private project "${PERSONAL_NAME}" (${clean(project.key)}).`);
+            } else if (!line.values['project'] && project) {
+                await writePersonalKey(context.state, server, account, project.key);
             }
-            const day = localDayOfInstant(task.dueDate);
-            try {
-                const body = { project: project!.key, ...titleOf(task.text), statusId: status.id, ...(day ? { dueAt: day } : {}) };
-                let created;
+            const statuses: StatusView[] = project!.statuses ?? (await client.listStatuses(project!.key));
+            const todoStatus = firstOfCategory(statuses, 'todo');
+            const doneStatus = firstOfCategory(statuses, 'done');
+
+            // What is pending now: another tab may have pushed some meanwhile
+            const work = pendingOf(todosOf(context.state));
+            const problems: string[] = [];
+            let pushed = 0;
+            let unassigned = 0;
+            for (const [index, task] of work.entries()) {
+                const status = task.completed ? doneStatus : todoStatus;
+                if (!status) {
+                    failed++;
+                    problems.push(`#${task.id} ${clean(task.text)}: the project has no ${task.completed ? 'done' : 'todo'} status`);
+                    continue;
+                }
+                const day = localDayOfInstant(task.dueDate);
+                const fp = fingerprintOf(task);
+                const markPushed = (ref: string) =>
+                    patchTodo(context.state, task.id, (t) => ({ ...t, sent: undefined, pushed: { server, account, ref, at: new Date().toISOString(), fp } }));
                 try {
-                    created = await client.createTask(me ? { ...body, assignees: [me] } : body);
+                    // An earlier push sent it and lost the answer: it may be on the server already
+                    const adopted = await findSent(client, project!.key, task, identity);
+                    if (adopted) {
+                        await markPushed(adopted);
+                        pushed++;
+                        continue;
+                    }
+                    await patchTodo(context.state, task.id, (t) => ({ ...t, sent: { server, account, at: new Date().toISOString() } }));
+                    const body = { project: project!.key, ...titleOf(task.text), statusId: status.id, ...(day ? { dueAt: day } : {}) };
+                    let created;
+                    try {
+                        created = await client.createTask(identity?.id ? { ...body, assignees: [identity.id] } : body);
+                    } catch (err) {
+                        // The server does not accept the account as an assignee of this project: copy the task unassigned
+                        if (!(identity?.id && err instanceof TasksApiError && err.status === 400 && err.field === 'assignees')) throw err;
+                        created = await client.createTask(body);
+                        unassigned++;
+                    }
+                    await markPushed(created.ref);
+                    pushed++;
                 } catch (err) {
-                    // The server does not know the signed-in name as an account that can see the project: copy the task unassigned
-                    if (!(me && err instanceof TasksApiError && err.status === 400 && err.field === 'assignees')) throw err;
-                    created = await client.createTask(body);
-                    unassigned++;
-                }
-                await markPushed(context.state, task.id, server, created.ref);
-                pushed++;
-            } catch (err) {
-                failed++;
-                problems.push(`#${task.id} ${task.text}: ${describeError(err, server)}`);
-                if (err instanceof TasksNetworkError || (err instanceof TasksApiError && (err.status === 401 || err.status === 403 || err.status >= 500))) {
-                    const rest = pending.length - index - 1;
-                    if (rest > 0) problems.push(`${rest} more not tried`);
-                    failed += rest;
-                    break;
+                    failed++;
+                    problems.push(`#${task.id} ${clean(task.text)}: ${describeError(err, server)}`);
+                    const lost = err instanceof TasksNetworkError;
+                    // A refusal by the server means the task is not there; a lost connection means it may be
+                    if (!lost) await patchTodo(context.state, task.id, (t) => ({ ...t, sent: undefined }));
+                    if (lost || (err instanceof TasksApiError && (err.status === 401 || err.status === 403 || err.status >= 500))) {
+                        const rest = work.length - index - 1;
+                        if (rest > 0) problems.push(`${rest} more not tried`);
+                        failed += rest;
+                        break;
+                    }
                 }
             }
-        }
-        if (pushed) {
-            writer.writeSuccess(`Pushed ${pushed} of ${pending.length} to ${project!.key}.`);
-            if (unassigned) writer.writeWarning(`${unassigned} task${unassigned === 1 ? '' : 's'} could not be assigned to you (the server does not know "${me}" there): see them with todo ls --all --project ${project!.key}`);
-        }
-        for (const p of problems) writer.writeError(`Not pushed: ${p}`);
+            bumpCaches();
+            if (pushed) writer.writeSuccess(`Pushed ${pushed} of ${work.length} to ${clean(project!.key)}.`);
+            if (unassigned) writer.writeWarning(`${unassigned} task${unassigned === 1 ? '' : 's'} could not be assigned to you (the server does not accept your account there): see them with todo ls --all --project ${clean(project!.key)}`);
+            for (const p of problems) writer.writeError(`Not pushed: ${clean(p)}`);
+        });
+        if (outcome === BUSY) throw new UsageError('another push is running (in this or another tab): wait for it, then run todo push again.');
     } else {
-        writer.writeInfo(`Nothing to push: every local task is already on ${server}.`);
+        writer.writeInfo(`Nothing to push: every local task is already on ${clean(server)}.`);
     }
 
-    if (removeLocalToo) {
-        const removable = todosOf(context.state).filter((t) => t.pushed?.server === server);
-        if (!removable.length) {
-            writer.writeInfo('No pushed task to remove from the local list.');
-        } else if (await confirm(context, line, `Remove ${removable.length} pushed task${removable.length === 1 ? '' : 's'} from the local list?`, `this removes ${removable.length} tasks from the local list: add --yes to confirm`)) {
-            await removeLocal(context.state, removable.map((t) => t.id));
-            writer.writeSuccess(`Removed ${removable.length} task${removable.length === 1 ? '' : 's'} from the local list.`);
-        } else {
-            writer.writeInfo('The local list is unchanged.');
-        }
-    }
+    if (removeLocalToo) await removeLocalTasks(context, client, line, server, account);
 
     if (failed) context.process.exit(1, { silent: true });
+}
+
+/**
+ * `--remove-local`: removes from the local list the tasks that are on the server and unchanged since the push. A task changed locally since, or
+ * that the server no longer has (or cannot be asked about), is kept and listed. What will be removed is always shown; `--yes` answers the question.
+ */
+async function removeLocalTasks(context: ICliExecutionContext, client: TasksClient, line: ParsedLine, server: string, account: string): Promise<void> {
+    const { writer } = context;
+    const candidates = todosOf(context.state).filter((t) => mine(t, server, account));
+    if (!candidates.length) {
+        writer.writeInfo('No pushed task to remove from the local list.');
+        return;
+    }
+    const removable: TodoItem[] = [];
+    const kept: string[] = [];
+    for (const t of candidates) {
+        const label = `#${t.id} ${clean(t.text)}`;
+        if (t.pushed?.fp !== undefined && t.pushed.fp !== fingerprintOf(t)) {
+            kept.push(`${label}: changed since the push`);
+            continue;
+        }
+        try {
+            await client.getTask(t.pushed!.ref);
+            removable.push(t);
+        } catch (err) {
+            if (isNotFound(err)) kept.push(`${label}: no longer on the server (${clean(t.pushed!.ref)})`);
+            else kept.push(`${label}: could not be checked on the server (${describeError(err, server).replace(/\. Run "todo use local".*$/, '')})`);
+        }
+    }
+    if (kept.length) {
+        writer.writeWarning(`Kept in the local list (${kept.length}):`);
+        for (const k of kept) writer.writeWarning(`  ${clean(k)}`);
+    }
+    if (!removable.length) {
+        writer.writeInfo('No task can be removed from the local list.');
+        return;
+    }
+    writer.writeln(writer.wrapInColor(`Remove ${removable.length} task${removable.length === 1 ? '' : 's'} from the local list (they are on ${clean(server)} and unchanged):`, CliForegroundColor.Cyan));
+    writer.writeTable(['#', 'Task', 'On the server'], removable.map((t) => [String(t.id), clean(t.text.length > 60 ? `${t.text.slice(0, 59)}…` : t.text), clean(t.pushed!.ref)]));
+    if (await confirm(context, line, `Remove ${removable.length} task${removable.length === 1 ? '' : 's'} from the local list?`, `this removes ${removable.length} tasks from the local list: add --yes to confirm`)) {
+        await removeLocal(context.state, removable.map((t) => t.id));
+        writer.writeSuccess(`Removed ${removable.length} task${removable.length === 1 ? '' : 's'} from the local list.`);
+    } else {
+        writer.writeInfo('The local list is unchanged.');
+    }
 }

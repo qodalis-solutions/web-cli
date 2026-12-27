@@ -53,8 +53,13 @@ export class TasksClient {
         private readonly headers: () => Record<string, string>,
     ) {}
 
-    async request<T>(method: string, path: string, options: { query?: Query; body?: unknown } = {}): Promise<T> {
-        const url = `${this.baseUrl.replace(/\/+$/, '')}${PREFIX}${path}${qs(options.query)}`;
+    /** Tells two sessions of one server apart (the completion cache and the identity are kept per session). */
+    get identityKey(): string {
+        return `${this.serverName}|${this.headers()['Authorization'] ?? ''}`;
+    }
+
+    async request<T>(method: string, path: string, options: { query?: Query; body?: unknown; signal?: AbortSignal; prefix?: string } = {}): Promise<T> {
+        const url = `${this.baseUrl.replace(/\/+$/, '')}${options.prefix ?? PREFIX}${path}${qs(options.query)}`;
         const headers: Record<string, string> = { Accept: 'application/json', ...this.headers() };
         if (options.body !== undefined) headers['Content-Type'] = 'application/json';
         let response: Response;
@@ -63,6 +68,7 @@ export class TasksClient {
                 method,
                 headers,
                 body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+                signal: options.signal,
             });
         } catch (err) {
             throw new TasksNetworkError(err instanceof Error ? err.message : String(err));
@@ -86,8 +92,8 @@ export class TasksClient {
     }
 
     // ---- tasks
-    listTasks(query: Query): Promise<Page<TaskView>> {
-        return this.request('GET', '/tasks', { query });
+    listTasks(query: Query, signal?: AbortSignal): Promise<Page<TaskView>> {
+        return this.request('GET', '/tasks', { query, signal });
     }
     getTask(ref: string): Promise<TaskView> {
         return this.request('GET', `/tasks/${e(ref)}`);
@@ -112,8 +118,8 @@ export class TasksClient {
     }
 
     // ---- projects
-    listProjects(query: Query = {}): Promise<Page<ProjectView>> {
-        return this.request('GET', '/projects', { query });
+    listProjects(query: Query = {}, signal?: AbortSignal): Promise<Page<ProjectView>> {
+        return this.request('GET', '/projects', { query, signal });
     }
     getProject(key: string): Promise<ProjectView> {
         return this.request('GET', `/projects/${e(key)}`);
@@ -129,6 +135,18 @@ export class TasksClient {
     }
     board(key: string): Promise<BoardView> {
         return this.request('GET', `/projects/${e(key)}/board`);
+    }
+
+    async getMembers(key: string): Promise<Array<{ kind: string; subjectId: string; role: string }>> {
+        return (await this.request<Page<{ kind: string; subjectId: string; role: string }>>('GET', `/projects/${e(key)}/members`)).items;
+    }
+
+    // ---- who is signed in (the users plugin of the server)
+    session(): Promise<{ user?: { id?: string; name?: string } } | undefined> {
+        return this.request('GET', '/sessions/current', { prefix: '/api/v1/qcli' });
+    }
+    authMe(): Promise<{ username?: string } | undefined> {
+        return this.request('GET', '/auth/me', { prefix: '/api/v1/qcli' });
     }
 
     // ---- my work

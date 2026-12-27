@@ -5,8 +5,13 @@ export type TodoItem = {
     createdAt: string;
     completedAt?: string;
     dueDate?: string;
-    /** Set when `todo push` copied the task to a server: the server and the task's ref there, so a second push never copies it again. */
-    pushed?: { server: string; ref: string; at: string };
+    /**
+     * Set when `todo push` copied the task to a server: the server (its name here), the server account that pushed it, the task's ref there and
+     * a fingerprint of the task at that moment, so a second push never copies it again and `--remove-local` can tell what changed since.
+     */
+    pushed?: { server: string; account?: string; ref: string; at: string; fp?: string };
+    /** Set before `todo push` sends the task and cleared when the server refuses it: a task still marked was perhaps created and its answer lost. */
+    sent?: { server: string; account?: string; at: string };
 };
 
 const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -106,6 +111,7 @@ export function migrateTodoItem(item: any): TodoItem {
         completedAt: item.completedAt,
         dueDate: item.dueDate,
         ...(item.pushed ? { pushed: item.pushed } : {}),
+        ...(item.sent ? { sent: item.sent } : {}),
     };
 }
 

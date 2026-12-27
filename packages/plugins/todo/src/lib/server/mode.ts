@@ -1,4 +1,5 @@
 import { ICliExecutionContext, ICliStateStore } from '@qodalis/cli-core';
+import { bumpCaches } from './epoch';
 import { clientFor, connectedServerNames } from './servers';
 import { TasksClient } from './tasks-client';
 
@@ -8,6 +9,8 @@ export interface ModeState {
     mode: TodoMode;
     /** The server of server mode. */
     server?: string;
+    /** The server account that chose the mode (`todo use server`); another account signed in later is told. */
+    account?: string;
 }
 
 /** The mode kept in the plugin's state store; `local` when nothing is stored (and never changed by anything but `todo use`). */
@@ -22,17 +25,24 @@ export function readMode(state: ICliStateStore | undefined): ModeState {
 }
 
 export async function writeMode(state: ICliStateStore, mode: ModeState): Promise<void> {
-    await state.update(() => ({ mode: mode.mode, server: mode.server }));
+    await state.update(() => ({ mode: mode.mode, server: mode.server, modeAccount: mode.account, announcedAccount: undefined }));
+    bumpCaches();
 }
 
-/** The personal project remembered for a server (`todo push` without `--project`). */
-export function readPersonalKey(state: ICliStateStore, server: string): string | undefined {
+/** The key under which a server account's own things are kept: the connection name and the server account id. */
+export const accountKey = (server: string, accountId: string | undefined): string => `${server}|${accountId ?? ''}`;
+
+/** The personal project remembered for a server and a server account (`todo push` without `--project`). */
+export function readPersonalKey(state: ICliStateStore, server: string, accountId: string): string | undefined {
     const personal = (state.getState() as Record<string, any>)['personal'] as Record<string, string> | undefined;
-    return personal?.[server];
+    return personal?.[accountKey(server, accountId)];
 }
 
-export async function writePersonalKey(state: ICliStateStore, server: string, key: string): Promise<void> {
-    await state.update((s) => ({ personal: { ...((s['personal'] as Record<string, string> | undefined) ?? {}), [server]: key } }));
+export async function writePersonalKey(state: ICliStateStore, server: string, accountId: string, key: string | undefined): Promise<void> {
+    await state.update((s) => {
+        const { [accountKey(server, accountId)]: _old, ...rest } = ((s['personal'] as Record<string, string> | undefined) ?? {});
+        return { personal: key ? { ...rest, [accountKey(server, accountId)]: key } : rest };
+    });
 }
 
 /** A failure that ends the command with a message for the person (and exit code 1). */
