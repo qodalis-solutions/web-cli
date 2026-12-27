@@ -143,6 +143,20 @@ export const DOCS_NAV: NavItem[] = [
         ],
     },
     {
+        label: 'sidebar.tasks',
+        path: '/docs/tasks',
+        group: true,
+        children: [
+            { label: 'sidebar.tasks-overview', path: '/docs/tasks/overview' },
+            { label: 'sidebar.tasks-permissions', path: '/docs/tasks/permissions' },
+            { label: 'sidebar.tasks-projects-and-tasks', path: '/docs/tasks/projects-and-tasks' },
+            { label: 'sidebar.tasks-my-work', path: '/docs/tasks/my-work-and-notifications' },
+            { label: 'sidebar.tasks-api', path: '/docs/tasks/api' },
+            { label: 'sidebar.tasks-terminal-mcp', path: '/docs/tasks/terminal-and-mcp' },
+            { label: 'sidebar.tasks-console', path: '/docs/tasks/console' },
+        ],
+    },
+    {
         label: 'sidebar.jobs',
         path: '/docs/jobs',
         group: true,

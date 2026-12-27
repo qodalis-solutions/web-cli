@@ -130,6 +130,13 @@ const routes: Routes = [
                     ),
             },
             {
+                path: 'tasks',
+                loadChildren: () =>
+                    import('./pages/tasks/tasks.module').then(
+                        (m) => m.TasksModule,
+                    ),
+            },
+            {
                 path: 'events',
                 loadChildren: () =>
                     import('./pages/events/events.module').then(

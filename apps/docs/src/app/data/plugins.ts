@@ -17,6 +17,8 @@ export interface PluginData {
     examples?: PluginExample[];
     /** Short facts shown under "Good to know" (first sign-in, defaults, caveats) */
     notes?: string[];
+    /** Pages of the docs this plugin needs or goes with, shown under "Good to know" */
+    links?: { text: string; path: string }[];
     /** Module exports to include alongside this plugin in the Try It terminal */
     tryItDeps?: string[];
 }
@@ -221,6 +223,10 @@ export const PLUGINS: PluginData[] = [
             'Server mode needs a connected server with the tasks plugin and the permission tasks:use; "todo use server" checks that first. When the server cannot be reached a command fails and names "todo use local"; it never falls back to the local list.',
             'Server-only commands: show, move, assign, comment, board, projects. Tasks are addressed by ref (DEMO-12); due dates are calendar days.',
             '"todo push" copies the local list to a project (--project KEY, default your private "Personal" project, created when missing and read from the server before every push: it must list your own account as an admin member) and assigns each task to your server account; a second push copies nothing twice, and a task whose answer was lost is adopted when exactly one server task matches, created again when none does, and held back only when it is ambiguous or the list cannot be read (--resend creates it). --remove-local shows and removes only the tasks that are unchanged since the push, still on the server and not claimed twice.',
+        ],
+        links: [
+            { text: 'Tasks plugin: what server mode needs on the server (install, options, permissions, API)', path: '/docs/tasks/overview' },
+            { text: 'Tasks plugin: the server\'s own todo command and its MCP tools', path: '/docs/tasks/terminal-and-mcp' },
         ],
     },
     {

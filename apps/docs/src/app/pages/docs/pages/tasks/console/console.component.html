@@ -1,0 +1,46 @@
+<h1>Tasks in the Console</h1>
+<p>The tasks plugin ships its own page for the <a routerLink="/docs/console">Qodalis Console</a>: <strong>Tasks</strong>, in the <em>Operations</em> group of the left menu, shown to everyone who has <code ngNonBindable>tasks:use</code>. An account without it sees a "no access" state. What you may do on the page follows your role in the project (<code ngNonBindable>viewer</code>, <code ngNonBindable>member</code> or <code ngNonBindable>admin</code>, see <a routerLink="/docs/tasks/permissions">permissions</a>): a viewer has nothing to change, and a member has no delete and no project settings. The page works on a phone too.</p>
+<p>The page has four tabs, <strong>My work</strong>, <strong>Board</strong>, <strong>List</strong> and <strong>Projects</strong>, and a <strong>New task</strong> button. The tab, the project, the filters, the sort and the page are all kept in the URL, under <code ngNonBindable>/x/tasks</code>, so a link opens the same view.</p>
+<h2 id="my-work">My work</h2>
+<p>The first tab groups the items of <code ngNonBindable>GET /my-work</code> by kind, with their counts: <em>Assigned to me</em>, <em>Mentions</em>, <em>Due soon</em>, <em>Watching</em> and the kinds of any plugin that registered a provider. <strong>Mark as read</strong> clears your mentions. A provider that did not answer is named in a quiet note. The number on the tab is the count from <code ngNonBindable>GET /my-work/count</code>. Due dates show as days: <em>today</em>, <em>yesterday</em>, <em>in 3 days</em>. See <a routerLink="/docs/tasks/my-work-and-notifications">My work and notifications</a>.</p>
+<h2 id="board">Board</h2>
+<p>Pick a project (kept in the URL as <code ngNonBindable>/x/tasks/board?project=KEY</code>) to see a column per status with its task count.</p>
+<ul>
+    <li>A <strong>card</strong> shows the reference, the title, the priority, the assignees, the labels, the due date in relative words and the subtask count.</li>
+    <li><strong>Drag</strong> a card between and inside columns with the pointer or by touch. With the keyboard, <em>Space</em> lifts a card, the arrow keys move it, <em>Space</em> drops it and <em>Escape</em> cancels. Or use the card's menu, <em>Move to...</em>, and pick a status and a position.</li>
+    <li>A move shows at once and is undone with a notice when the server refuses it (409 or 404).</li>
+    <li><strong>Load more</strong> reads the next tasks of a column (a column starts with 50), and a <strong>+</strong> at the top of a column adds a task to it.</li>
+    <li>The board follows the <code ngNonBindable>task:*</code> events and reads again the card that changed. Nothing is replaced while a card is lifted.</li>
+</ul>
+<h2 id="list">List</h2>
+<p>The list has every filter of <code ngNonBindable>GET /tasks</code> (project, status, assignee, priority, due, label, and a text search), columns you can sort and a pager. Select rows and the <strong>bulk bar</strong> shows <em>Change...</em>: a dialog to set the status and priority, add or remove assignees and labels, and set or clear the due date of every selected task at once (what you leave as it is stays). The answer is shown for each task, so a task that could not be changed says why.</p>
+<h2 id="drawer">The task drawer</h2>
+<p>Open a task from the board, the list or My work (its own URL, <code ngNonBindable>?task=KEY-12</code>, so it can be linked; a full-screen sheet on a phone). It has:</p>
+<ul>
+    <li>the <strong>title and description</strong>, edited in place: the description is markdown with a preview, and typing <code ngNonBindable>&#64;</code> offers the people who can see the project (from <code ngNonBindable>GET /people</code>);</li>
+    <li>the fields on the right: status, priority, assignees, labels, due date, reporter, created and updated;</li>
+    <li>the <strong>subtasks</strong>, with a box to add one;</li>
+    <li>the tabs <strong>Comments</strong> (add, edit, delete, with mentions) and <strong>History</strong>;</li>
+    <li><strong>Watch</strong>, <strong>Delete</strong> (for a project admin), and a link to what created the task when a plugin did.</li>
+</ul>
+<p>Opening the drawer marks that task's mentions as read.</p>
+<h2 id="projects">Projects</h2>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/console/tasks-projects.webp" alt="The Projects tab of the Tasks page: a card per project with its key, description, open task count, the person's role and buttons for the board, the list and the settings" loading="lazy" />
+    <figcaption>The Projects tab: a card per project, with Board, List and Settings</figcaption>
+</figure>
+<p>The Projects tab lists the projects you see, with <strong>New project</strong> and a switch to show archived ones. Each card shows the key, the name, the description, how many tasks are open, and your role.</p>
+<figure class="guide-shot guide-shot--wide">
+    <img src="assets/console/tasks-project-settings.webp" alt="The settings of a project: General with name, description, the Private checkbox, Archive and Delete project" loading="lazy" />
+    <figcaption>A project's settings, General: name, description, private, archive and delete</figcaption>
+</figure>
+<p><strong>Settings</strong> opens the project (for a project admin):</p>
+<ul>
+    <li><strong>General</strong>: name, description, <em>Private</em>, <em>Archive project</em> (an archived project is frozen until it is unarchived) and <em>Delete project</em> (which asks for the key; it needs <code ngNonBindable>tasks:admin</code>).</li>
+    <li><strong>Members</strong>: people and groups with a role.</li>
+    <li><strong>Statuses</strong>: add, rename, set the category (<em>To do</em>, <em>In progress</em> or <em>Done</em>), drag the handle or use the arrows to reorder, and delete with <em>move its tasks to</em>.</li>
+    <li><strong>Labels</strong>: add, rename and delete.</li>
+</ul>
+<p>Every form disables <strong>Save</strong> while it is invalid, and every list has a pager that is kept in the URL.</p>
+<h2 id="where-it-comes-from">Where the page comes from</h2>
+<p>The page is the Console module <code ngNonBindable>&#64;qodalis/console-module-tasks</code>, built with the Console kit. Each server's tasks package embeds its build and registers it (module <code ngNonBindable>tasks</code>, group <code ngNonBindable>operations</code>, order 25, permission <code ngNonBindable>tasks:use</code>); the server serves it at <code ngNonBindable>/qcli/modules/tasks</code>. A server can leave the page out or use another build: see <a routerLink="/docs/tasks/overview" fragment="the-console-page">install</a>.</p>

@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Docs: the Tasks plugin
+
+- New docs section **Tasks** (`/docs/tasks`, seven pages): overview with install and registration on Node, Python and .NET (memory and database stores, the dialects each server supports, the tables, the options), permissions and project roles, projects and tasks (versions, board order, due dates as calendar days and the tasks time zone, status names, limits), My work and notifications (the providers, the daily digest), the API reference (filters, bulk, events), terminal and MCP, and the Console page. Linked from the sidebar, the "What is Qodalis" page and the Todo plugin page (server mode needs the Tasks plugin).
+- The AI guide has the topics "Tasks plugin: what it is and how to install it", "Tasks: permissions and project roles", "Tasks: projects, tasks, versions and due dates", "Tasks: API, My work and events" and "Tasks: terminal commands and MCP tools" (new file `docs/ai/09-tasks.md`; existing topic headings unchanged), and `llms.txt` links the section.
+
 ### `@qodalis/cli-todo`: server mode
 
 - The todo plugin can also work on the tasks plugin of a connected server. `todo use` prints the mode, `todo use server [name]` and `todo use local` switch it, and nothing switches it by itself. `todo use server` first checks the server (the tasks plugin must be there and the account must have `tasks:use`) and refuses otherwise; with several connected servers and no name it asks (or fails with the list when not interactive).

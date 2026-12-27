@@ -1,0 +1,103 @@
+<h1>Projects and tasks</h1>
+<p>This page describes what the plugin keeps and the rules it follows: projects and their workflow, tasks and their fields, versions and conflicts, the order on the board, and the due dates, which are calendar days in one time zone. The routes that read and write all this are on <a routerLink="/docs/tasks/api">the API page</a>.</p>
+<h2 id="projects">Projects</h2>
+<p>A project has a <strong>key</strong>, a name, a description, a <code ngNonBindable>private</code> flag (see <a routerLink="/docs/tasks/permissions" fragment="private-projects">permissions</a>), <strong>members</strong> (people or groups, each with the role <code ngNonBindable>viewer</code>, <code ngNonBindable>member</code> or <code ngNonBindable>admin</code>), <strong>statuses</strong> and <strong>labels</strong>.</p>
+<ul>
+    <li>The key is 2 to 10 upper-case letters and digits, starts with a letter, and is unique on the server. Tasks are addressed by it.</li>
+    <li>A project is <strong>archived</strong> (<code ngNonBindable>POST /projects/&#123;key&#125;/archive</code>) rather than deleted. An archived project can be read, but every write is refused with 409 <code ngNonBindable>project_archived</code> until it is unarchived. Deleting a project, with its tasks, comments and history, needs <code ngNonBindable>tasks:admin</code> and the key typed as confirmation (<code ngNonBindable>?confirm=&#123;key&#125;</code>).</li>
+    <li>A project and a task carry a <code ngNonBindable>version</code> (see below).</li>
+</ul>
+<h3 id="workflow">The workflow: statuses</h3>
+<p>The statuses of a project are an ordered list. Each has a name, a <strong>category</strong> (<code ngNonBindable>todo</code>, <code ngNonBindable>active</code> or <code ngNonBindable>done</code>), a position and a colour. A new project gets the statuses of the <code ngNonBindable>defaultStatuses</code> option: <em>Backlog</em> (<code ngNonBindable>todo</code>), <em>To do</em> (<code ngNonBindable>todo</code>), <em>In progress</em> (<code ngNonBindable>active</code>), <em>Review</em> (<code ngNonBindable>active</code>), <em>Done</em> (<code ngNonBindable>done</code>) and <em>Cancelled</em> (<code ngNonBindable>done</code>).</p>
+<ul>
+    <li>A project keeps at least one <code ngNonBindable>todo</code> and one <code ngNonBindable>done</code> status, and has at most 20 statuses.</li>
+    <li>Deleting a status needs another status to move its tasks to (<code ngNonBindable>DELETE .../statuses/&#123;id&#125;?moveTo=</code>).</li>
+    <li>A task's <strong><code ngNonBindable>completedAt</code></strong> is set when it enters a <code ngNonBindable>done</code> status and cleared when it leaves. Changing the category of a status sets or clears it for the tasks in that status.</li>
+    <li>In a filter or command a status is a <strong>name or an id</strong>, matched as described in <a href="#status-names">status names</a>.</li>
+</ul>
+<h2 id="tasks">Tasks</h2>
+<table>
+    <thead>
+        <tr><th>Field</th><th>What it holds</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>ref</code></td><td><code ngNonBindable>&lt;KEY&gt;-&lt;number&gt;</code>, for example <code ngNonBindable>RB-42</code>. Written in any case (<code ngNonBindable>rb-42</code>) in a route, command or tool, or the task's id (a UUID) instead. The number comes from the project in the same transaction as the insert, so numbers are never reused and a failed insert takes none</td></tr>
+        <tr><td><code ngNonBindable>title</code></td><td>Up to 300 characters</td></tr>
+        <tr><td><code ngNonBindable>description</code></td><td>Markdown, up to 50,000 characters. The Console renders it through a sanitising renderer, never as HTML from the server</td></tr>
+        <tr><td><code ngNonBindable>status</code></td><td>A status of the project</td></tr>
+        <tr><td><code ngNonBindable>priority</code></td><td><code ngNonBindable>none</code>, <code ngNonBindable>low</code>, <code ngNonBindable>medium</code>, <code ngNonBindable>high</code> or <code ngNonBindable>urgent</code></td></tr>
+        <tr><td><code ngNonBindable>assignees</code></td><td>Up to 20 people</td></tr>
+        <tr><td><code ngNonBindable>reporter</code></td><td>Who created it</td></tr>
+        <tr><td><code ngNonBindable>labels</code></td><td>Up to 10 labels of the project (a project has up to 50)</td></tr>
+        <tr><td><code ngNonBindable>dueAt</code>, <code ngNonBindable>startAt</code></td><td>Dates, see <a href="#due-dates">due dates</a></td></tr>
+        <tr><td><code ngNonBindable>parent</code></td><td>A task of the same project. Subtasks are <strong>one level deep</strong>: a task that has a parent cannot be a parent</td></tr>
+        <tr><td><code ngNonBindable>version</code></td><td>The optimistic lock, see <a href="#versions">versions</a></td></tr>
+        <tr><td><code ngNonBindable>completedAt</code></td><td>When it entered a <code ngNonBindable>done</code> status, or null</td></tr>
+    </tbody>
+</table>
+<p>A task also keeps <code ngNonBindable>source</code> and <code ngNonBindable>sourceRef</code>, which say what created it when it was not a person (a plugin and its reference). They are shown as a link and never decide who may see or change the task.</p>
+<p><strong>Deleting a task is a soft delete.</strong> It is kept <code ngNonBindable>deletedTaskDays</code> (30 by default) and then removed by the daily cleanup job.</p>
+<h3 id="comments">Comments, mentions, history and watchers</h3>
+<ul>
+    <li><strong>Comments</strong> are markdown, up to 50,000 characters. <code ngNonBindable>&#64;name</code> mentions people; each mention is checked when it is added (see <a routerLink="/docs/tasks/permissions" fragment="people">permissions</a>) and shows up in that person's My work until they read it. The author edits and deletes their own comment; a project admin deletes anyone's.</li>
+    <li>The <strong>history</strong> has one row per field change: who, when, the field, the old and the new value.</li>
+    <li><strong>Watchers</strong> are told when the status changes or a comment is added. The reporter and the assignees watch automatically; anyone who can see the task can watch or stop watching.</li>
+</ul>
+<h2 id="versions">Versions and conflicts</h2>
+<p>Every project and task has an integer <code ngNonBindable>version</code> that goes up with each change. A write sends the version it read as <code ngNonBindable>expectedVersion</code>; if someone changed the task meanwhile it is answered with <strong>409 <code ngNonBindable>conflict</code></strong> and the current task, so the client can merge. A few writes are exempt on purpose:</p>
+<ul>
+    <li><strong>A board move</strong> (<code ngNonBindable>POST /tasks/&#123;ref&#125;/move</code>) needs no version. If two people move the same card the later write wins and both boards converge on the event.</li>
+    <li><strong>A bulk change</strong> applies each change to the task's current version, and answers each task on its own.</li>
+    <li>The <code ngNonBindable>todo</code> <strong>commands</strong> write on the version they read, and read again when someone wrote in between. The MCP tool <code ngNonBindable>tasks_update</code> takes <code ngNonBindable>expectedVersion</code> to fail with a conflict.</li>
+</ul>
+<p><strong>Every change of a status is a move</strong>, wherever it comes from: the move route, a <code ngNonBindable>PUT</code> with a new status, a bulk change, a status deleted with <code ngNonBindable>moveTo</code>, or a command. Each raises the task's <code ngNonBindable>version</code> and publishes <code ngNonBindable>task:moved</code>. A write into a status that was deleted meanwhile is refused with 409 <code ngNonBindable>conflict</code>, so no task ever points at a status that does not exist.</p>
+<h2 id="board-order">Order on the board</h2>
+<p>Tasks are ordered inside a status by a <strong>rank</strong>, a fractional index kept as text, so a move writes one row. A move names the neighbours (<code ngNonBindable>before</code> or <code ngNonBindable>after</code>); the rank is planned inside the write transaction, and if a neighbour no longer exists in that status the task goes to the end. When two moves produce the same rank the tie breaks by id, and a rank that grows too long renumbers that column once, in one transaction. Ranks compare as plain text, code unit by code unit, on every database.</p>
+<h2 id="due-dates">Due dates and the time zone</h2>
+<p><strong>A due date is a calendar day, not an instant.</strong> <code ngNonBindable>dueAt</code> has no time of day. It is stored and answered as <code ngNonBindable>YYYY-MM-DDT00:00:00.000Z</code>, which names the day, so everyone sees the same day whatever their time zone.</p>
+<h3 id="what-dueat-takes">What dueAt takes</h3>
+<p>Every input takes the same texts: the routes (<code ngNonBindable>POST /tasks</code>, <code ngNonBindable>PUT /tasks/&#123;ref&#125;</code>, bulk), the MCP tools, the <code ngNonBindable>todo</code> commands and the terminal plugin. The service resolves the text and answers the resolved day.</p>
+<table>
+    <thead>
+        <tr><th>Text</th><th>Means</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>2026-12-30</code></td><td>That day</td></tr>
+        <tr><td><code ngNonBindable>2026-12-30T23:15-08:00</code></td><td>Any ISO date-time: <strong>only the date part is kept, exactly as written</strong> (this is 30 December)</td></tr>
+        <tr><td><code ngNonBindable>today</code>, <code ngNonBindable>tomorrow</code>, <code ngNonBindable>yesterday</code></td><td>Counted from today in the tasks time zone</td></tr>
+        <tr><td><code ngNonBindable>fri</code>, <code ngNonBindable>friday</code></td><td>The next one after today (on a Friday it is in 7 days)</td></tr>
+        <tr><td><code ngNonBindable>+3d</code>, <code ngNonBindable>-2d</code>, <code ngNonBindable>+2w</code></td><td>An offset in days or weeks (up to 4 digits)</td></tr>
+        <tr><td><code ngNonBindable>null</code></td><td>Clears the date</td></tr>
+    </tbody>
+</table>
+<p>Case and surrounding spaces are ignored. Any other text is 400 <code ngNonBindable>invalid_field</code> on <code ngNonBindable>dueAt</code>. The words <code ngNonBindable>none</code>, <code ngNonBindable>clear</code> and <code ngNonBindable>-</code> are only the command line's way to say <code ngNonBindable>null</code>; the API refuses them. <code ngNonBindable>startAt</code> takes the same words and days, but it is still an instant: an ISO date-time keeps its time of day, and a start after the due day is refused.</p>
+<h3 id="time-zone">The tasks time zone</h3>
+<p>The <code ngNonBindable>timeZone</code> option (an IANA name, default the server's zone) decides what "today" is. For everything the plugin judges, today is the calendar day <strong>in that zone</strong>:</p>
+<ul>
+    <li>a task is <strong>overdue</strong> when its day is before today and its status is not in the category <code ngNonBindable>done</code>. A task due today is not overdue;</li>
+    <li><code ngNonBindable>due=today</code> is the day equal to today, <code ngNonBindable>due=week</code> is today up to today plus 6 days;</li>
+    <li>My work's <code ngNonBindable>due</code> kind is every open assigned task due up to today plus 3 days, overdue ones included;</li>
+    <li>the words <code ngNonBindable>today</code>, <code ngNonBindable>tomorrow</code> and the rest are counted from it, and the reminders job runs at 08:00 in it.</li>
+</ul>
+<p><code ngNonBindable>GET /my-work/count</code> answers <code ngNonBindable>timeZone</code> and <code ngNonBindable>today</code>, so a client can label days ("today", "overdue") the way the server counts them.</p>
+<h2 id="status-names">Status names</h2>
+<p>A status in a filter, a command or a tool is a name or an id, matched by one rule everywhere: case is ignored, and spaces, dashes and underscores are the same separator (a run of them counts as one). <code ngNonBindable>in-progress</code>, <code ngNonBindable>IN_PROGRESS</code> and <code ngNonBindable>in  progress</code> are "In progress"; <code ngNonBindable>inprogress</code> is not. It works for one project and across projects (the same name in several projects finds all of them), in memory and in every database. An id matches exactly. <code ngNonBindable>GET /tasks?status=</code>, <code ngNonBindable>tasks_list</code>, <code ngNonBindable>tasks_move</code>, <code ngNonBindable>todo ls --status</code> and <code ngNonBindable>todo move</code> all agree.</p>
+<h2 id="limits">Limits</h2>
+<table>
+    <thead>
+        <tr><th>What</th><th>Limit</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Title</td><td>300 characters</td></tr>
+        <tr><td>Description, comment</td><td>50,000 characters (counted as Unicode code points)</td></tr>
+        <tr><td>Statuses per project</td><td>20</td></tr>
+        <tr><td>Labels per project</td><td>50</td></tr>
+        <tr><td>Assignees per task</td><td>20</td></tr>
+        <tr><td>Labels per task</td><td>10</td></tr>
+        <tr><td>Refs per bulk call</td><td>200</td></tr>
+        <tr><td>A page of a list</td><td>20 by default, at most 100</td></tr>
+    </tbody>
+</table>
+<p>A value over a limit is 400 <code ngNonBindable>invalid_field</code> naming the field. Subtasks are one level deep, in the same project.</p>
+<h2 id="cache">Caching</h2>
+<p>Boards and lists go through the server cache for 10 seconds, under the tag <code ngNonBindable>tasks:project:&lt;id&gt;</code> (lists across projects under <code ngNonBindable>tasks:lists</code>), and the key includes the asking account. The plugin's own writes and the <code ngNonBindable>task:*</code> events drop them. The user directory (names, groups, permissions) is read through the cache for 30 seconds per copy of the server and dropped when a user or group changes, so a bulk of 200 tasks reads it once. See <a routerLink="/docs/cache/overview">the cache</a>. The .NET cache namespace <code ngNonBindable>tasks</code> is private: the Cache page lists its keys and sizes, never the cached lists, which hold titles of private projects.</p>

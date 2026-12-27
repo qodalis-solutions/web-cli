@@ -53,12 +53,17 @@ configure set system.language {{ languageCode }}</code></pre>
         }
       </div>
     }
-    @if (plugin.notes?.length) {
+    @if (plugin.notes?.length || plugin.links?.length) {
       <div>
         <h2>{{ "docs.plugin-detail.notes" | translate }}</h2>
         <ul class="plugin-notes">
           @for (note of plugin.notes; track note) {
             <li>{{ note }}</li>
+          }
+          @for (link of plugin.links; track link.path) {
+            <li>
+              <a [routerLink]="link.path">{{ link.text }}</a>
+            </li>
           }
         </ul>
       </div>
