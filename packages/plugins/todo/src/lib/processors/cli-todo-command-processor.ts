@@ -67,6 +67,20 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
 
     private server: string | null = null;
 
+    private serverEnabled = false;
+
+    /**
+     * Turns on the dispatch to the server (`todo use server`): called by {@link CliTodoServerExtensionProcessor}, which carries the
+     * commands that only exist with a server. A host that registers only this processor never gets server mode.
+     */
+    enableServerMode(): void {
+        this.serverEnabled = true;
+    }
+
+    get hasServerMode(): boolean {
+        return this.serverEnabled;
+    }
+
     /** The mode last seen in the plugin's state: server mode is on only after `todo use server`. */
     getMode(): TodoMode {
         return this.server === null ? 'local' : 'server';
@@ -78,7 +92,7 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
     }
 
     private isServerMode(context: ICliExecutionContext): boolean {
-        return readMode(context.state).mode === 'server';
+        return this.serverEnabled && readMode(context.state).mode === 'server';
     }
 
     getTodos(): TodoItem[] {
@@ -98,6 +112,10 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
 
     writeDescription(context: ICliExecutionContext): void {
         const { writer, translator: t } = context;
+        if (this.serverEnabled && readMode(context.state).mode === 'server') {
+            this.writeServerDescription(context);
+            return;
+        }
         writer.writeln(t.t('cli.todo.description', this.description!));
         writer.writeln();
         writer.writeln(writer.wrapInColor(t.t('cli.todo.help.commands', 'Commands:'), CliForegroundColor.Yellow));
@@ -113,11 +131,13 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
         writer.writeln(`  ${writer.wrapInColor('todo rm <id>', CliForegroundColor.Cyan)}               ${t.t('cli.todo.help.remove', 'Remove a task')}`);
         writer.writeln(`  ${writer.wrapInColor('todo rm --all', CliForegroundColor.Cyan)}              ${t.t('cli.todo.help.remove_all', 'Remove all tasks')}`);
         writer.writeln();
-        writer.writeln(writer.wrapInColor(t.t('cli.todo.help.server_heading', 'Server mode (the tasks plugin of a connected server):'), CliForegroundColor.Yellow));
-        writer.writeln(`  ${writer.wrapInColor('todo use', CliForegroundColor.Cyan)}                    ${t.t('cli.todo.help.use', 'Show the mode; "use server [name]" or "use local" switches')}`);
-        writer.writeln(`  ${writer.wrapInColor('todo push', CliForegroundColor.Cyan)}                   ${t.t('cli.todo.help.push', 'Copy the local list to a project on the server')}`);
-        writer.writeln(`  ${writer.wrapInColor('todo show|move|assign|comment|board|projects', CliForegroundColor.Cyan)}  ${t.t('cli.todo.help.server_only', 'Only in server mode')}`);
-        writer.writeln();
+        if (this.serverEnabled) {
+            writer.writeln(writer.wrapInColor(t.t('cli.todo.help.server_heading', 'Server mode (the tasks plugin of a connected server):'), CliForegroundColor.Yellow));
+            writer.writeln(`  ${writer.wrapInColor('todo use', CliForegroundColor.Cyan)}                    ${t.t('cli.todo.help.use', 'Show the mode; "use server [name]" or "use local" switches')}`);
+            writer.writeln(`  ${writer.wrapInColor('todo push', CliForegroundColor.Cyan)}                   ${t.t('cli.todo.help.push', 'Copy the local list to a project on the server')}`);
+            writer.writeln(`  ${writer.wrapInColor('todo show|move|assign|comment|board|projects', CliForegroundColor.Cyan)}  ${t.t('cli.todo.help.server_only', 'Only in server mode')}`);
+            writer.writeln();
+        }
         writer.writeln(writer.wrapInColor(t.t('cli.todo.help.due_formats', 'Due date formats:'), CliForegroundColor.Yellow));
         writer.writeln(`  today, tomorrow, monday..sunday, next week, next month, YYYY-MM-DD`);
         writer.writeln();
@@ -127,6 +147,33 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
         writer.writeln(`  todo edit 3 Buy organic groceries`);
         writer.writeln(`  todo done 1`);
         writer.writeln(`  todo toggle 2`);
+    }
+
+    /** The help of server mode: the options and the due words of the server (not the local ones). */
+    private writeServerDescription(context: ICliExecutionContext): void {
+        const { writer, translator: t } = context;
+        const row = (cmd: string, text: string) => writer.writeln(`  ${writer.wrapInColor(cmd, CliForegroundColor.Cyan)}  ${text}`);
+        writer.writeln(t.t('cli.todo.description', this.description!));
+        writer.writeln();
+        writer.writeln(writer.wrapInColor('Server mode: the tasks plugin of the server chosen with "todo use server"', CliForegroundColor.Yellow));
+        row('todo ls [text]', 'My open tasks. --project KEY, --all, --status, --label, --assignee @user, --priority, --pending, --completed, --overdue, --due overdue|today|week|none, --page, --size, --json');
+        row('todo add <title>', 'Add. -p/--project KEY, -a @user, -l label, --due, --start, --priority, --status, --description, --parent');
+        row('todo edit <ref> [title]', 'Change. --due, --start, --priority, --status, --description, -l +ui -bug, -a +@ann -@bob');
+        row('todo done|toggle <ref>', 'Finish a task, or switch it between done and todo');
+        row('todo rm <ref> [--yes]', 'Delete a task (asks unless --yes)');
+        row('todo show|move|assign|comment <ref> ...', 'One task; move to a status; add assignees (--only); add a comment');
+        row('todo board [KEY]', 'The columns of a project');
+        row('todo projects [--archived]', 'Your projects');
+        row('todo push [--project KEY]', 'Copy the local list to a project');
+        row('todo use local', 'Back to the local list');
+        writer.writeln();
+        writer.writeln(writer.wrapInColor('Due dates (--due, --start), resolved by the server in its time zone:', CliForegroundColor.Yellow));
+        writer.writeln('  today, tomorrow, yesterday, a day name (fri), +3d, -2d, +2w, YYYY-MM-DD, an ISO date-time; none removes it (edit)');
+        writer.writeln();
+        writer.writeln(writer.wrapInColor(t.t('cli.common.examples', 'Examples:'), CliForegroundColor.Yellow));
+        writer.writeln('  todo add "Fix the login" -p DEMO -a @ann -l bug --due fri --priority high');
+        writer.writeln('  todo ls --project DEMO --overdue');
+        writer.writeln('  todo move DEMO-12 "in progress"');
     }
 
     async initialize(context: ICliExecutionContext): Promise<void> {
@@ -171,81 +218,6 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
                 // Free words reach the processor (the server-mode search text, and the unknown-option message of an option with a value)
                 acceptsRawInput: true,
                 parameters: [
-                    {
-                        name: 'all',
-                        description: 'Every task of the projects you see (server mode)',
-                        type: 'boolean',
-                        required: false,
-                    },
-                    {
-                        name: 'project',
-                        description: 'Only this project (its key) (server mode)',
-                        type: 'string',
-                        aliases: ['p'],
-                        required: false,
-                    },
-                    {
-                        name: 'status',
-                        description: 'Only this status (a name) (server mode)',
-                        type: 'string',
-                        required: false,
-                    },
-                    {
-                        name: 'label',
-                        description: 'Only tasks with this label (server mode)',
-                        type: 'string',
-                        aliases: ['l'],
-                        required: false,
-                    },
-                    {
-                        name: 'assignee',
-                        description: 'Assigned to @user, or me (server mode)',
-                        type: 'string',
-                        aliases: ['a'],
-                        required: false,
-                    },
-                    {
-                        name: 'priority',
-                        description: 'none, low, medium, high or urgent (server mode)',
-                        type: 'string',
-                        required: false,
-                    },
-                    {
-                        name: 'due',
-                        description: 'overdue, today, week or none (server mode)',
-                        type: 'string',
-                        required: false,
-                    },
-                    {
-                        name: 'q',
-                        description: 'Text in the title or description (server mode)',
-                        type: 'string',
-                        required: false,
-                    },
-                    {
-                        name: 'sort',
-                        description: 'created, updated, due, priority, title or number (server mode)',
-                        type: 'string',
-                        required: false,
-                    },
-                    {
-                        name: 'page',
-                        description: 'Page, from 1 (server mode)',
-                        type: 'string',
-                        required: false,
-                    },
-                    {
-                        name: 'size',
-                        description: 'Rows per page (1-100) (server mode)',
-                        type: 'string',
-                        required: false,
-                    },
-                    {
-                        name: 'json',
-                        description: 'Print the result as JSON (server mode)',
-                        type: 'boolean',
-                        required: false,
-                    },
 
                     {
                         name: 'pending',
@@ -328,57 +300,6 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
                 acceptsRawInput: true,
                 valueRequired: true,
                 parameters: [
-                    {
-                        name: 'project',
-                        description: 'The project key (server mode)',
-                        type: 'string',
-                        aliases: ['p'],
-                        required: false,
-                    },
-                    {
-                        name: 'assignee',
-                        description: 'Assign to @user (server mode)',
-                        type: 'string',
-                        aliases: ['a'],
-                        required: false,
-                    },
-                    {
-                        name: 'label',
-                        description: 'A label of the project (server mode)',
-                        type: 'string',
-                        aliases: ['l'],
-                        required: false,
-                    },
-                    {
-                        name: 'priority',
-                        description: 'none, low, medium, high or urgent (server mode)',
-                        type: 'string',
-                        required: false,
-                    },
-                    {
-                        name: 'status',
-                        description: 'A status of the project (server mode)',
-                        type: 'string',
-                        required: false,
-                    },
-                    {
-                        name: 'description',
-                        description: 'The description (server mode)',
-                        type: 'string',
-                        required: false,
-                    },
-                    {
-                        name: 'parent',
-                        description: 'The parent task (server mode)',
-                        type: 'string',
-                        required: false,
-                    },
-                    {
-                        name: 'json',
-                        description: 'Print the result as JSON (server mode)',
-                        type: 'boolean',
-                        required: false,
-                    },
 
                     {
                         name: 'due',
@@ -440,44 +361,6 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
                 acceptsRawInput: true,
                 valueRequired: true,
                 parameters: [
-                    {
-                        name: 'assignee',
-                        description: 'People to add (+@user) or remove (-@user) (server mode)',
-                        type: 'string',
-                        aliases: ['a'],
-                        required: false,
-                    },
-                    {
-                        name: 'label',
-                        description: 'Labels to add (+name) or remove (-name) (server mode)',
-                        type: 'string',
-                        aliases: ['l'],
-                        required: false,
-                    },
-                    {
-                        name: 'priority',
-                        description: 'none, low, medium, high or urgent (server mode)',
-                        type: 'string',
-                        required: false,
-                    },
-                    {
-                        name: 'status',
-                        description: 'Move to a status of the project (server mode)',
-                        type: 'string',
-                        required: false,
-                    },
-                    {
-                        name: 'description',
-                        description: 'Replace the description (server mode)',
-                        type: 'string',
-                        required: false,
-                    },
-                    {
-                        name: 'json',
-                        description: 'Print the result as JSON (server mode)',
-                        type: 'boolean',
-                        required: false,
-                    },
 
                     {
                         name: 'due',
@@ -547,14 +430,6 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
                 description: 'Mark a task as done',
                 acceptsRawInput: true,
                 valueRequired: true,
-                parameters: [
-                    {
-                        name: 'json',
-                        description: 'Print the result as JSON (server mode)',
-                        type: 'boolean',
-                        required: false,
-                    },
-                ],
                 processCommand: async (command, context) => {
                     if (this.isServerMode(context)) {
                         return runServerVerb('done', ['done', 'complete'], command, context);
@@ -595,14 +470,6 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
                 description: 'Toggle a task between done and undone',
                 acceptsRawInput: true,
                 valueRequired: true,
-                parameters: [
-                    {
-                        name: 'json',
-                        description: 'Print the result as JSON (server mode)',
-                        type: 'boolean',
-                        required: false,
-                    },
-                ],
                 processCommand: async (command, context) => {
                     if (this.isServerMode(context)) {
                         return runServerVerb('toggle', ['toggle'], command, context);
@@ -642,18 +509,6 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
                 description: 'Remove a task by ID',
                 acceptsRawInput: true,
                 parameters: [
-                    {
-                        name: 'yes',
-                        description: 'Do not ask for confirmation (server mode)',
-                        type: 'boolean',
-                        required: false,
-                    },
-                    {
-                        name: 'json',
-                        description: 'Print the result as JSON (server mode)',
-                        type: 'boolean',
-                        required: false,
-                    },
 
                     {
                         name: 'all',

@@ -124,7 +124,7 @@ export function setup(servers: ServerSpec[] = [{ name: 'main', headers: { Author
     resetServerToday();
     const harness = new CliTestHarness();
     const processor = new CliTodoCommandProcessor();
-    harness.registerProcessors([processor, new CliTodoServerExtensionProcessor()]);
+    harness.registerProcessors([processor, new CliTodoServerExtensionProcessor(processor)]);
     const connections = new Map<string, any>();
     for (const s of servers) {
         connections.set(s.name, { connected: s.connected ?? true, config: { name: s.name, url: s.url ?? `https://${s.name}.test`, headers: s.headers } });

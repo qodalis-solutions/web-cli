@@ -14,7 +14,7 @@ const completionProvider = new CliTodoIdCompletionProvider(todoProcessor);
 const module: ICliModule = {
     apiVersion: API_VERSION,
     name: '@qodalis/cli-todo',
-    processors: [todoProcessor, new CliTodoServerExtensionProcessor()],
+    processors: [todoProcessor, new CliTodoServerExtensionProcessor(todoProcessor)],
     services: [
         {
             provide: ICliCompletionProvider_TOKEN,

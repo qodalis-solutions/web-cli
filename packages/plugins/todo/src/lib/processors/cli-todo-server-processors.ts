@@ -7,6 +7,7 @@ import {
     ICliExecutionContext,
 } from '@qodalis/cli-core';
 import { LIBRARY_VERSION } from '../version';
+import type { CliTodoCommandProcessor } from './cli-todo-command-processor';
 import {
     ADD_SPEC,
     ASSIGN_SPEC,
@@ -177,14 +178,16 @@ class UseProcessor implements ICliCommandProcessor {
 class ServerVerbProcessor implements ICliCommandProcessor {
     acceptsRawInput = true;
     constructor(
-        readonly command: Verb | 'push',
+        readonly command: string,
         readonly description: string,
         readonly parameters: ICliCommandParameterDescriptor[],
         readonly aliases?: string[],
+        /** The verb it runs, when the name is another one (`delete` runs `rm`). */
+        private readonly verb: Verb | 'push' = command as Verb | 'push',
     ) {}
 
     async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
-        if (this.command === 'push') {
+        if (this.verb === 'push') {
             // `push` also works in local mode when a server is named
             await runServerVerb('push', [this.command], command, context);
             return;
@@ -193,7 +196,7 @@ class ServerVerbProcessor implements ICliCommandProcessor {
             needsServer(context, this.command);
             return;
         }
-        await runServerVerb(this.command, [this.command, ...(this.aliases ?? [])], command, context);
+        await runServerVerb(this.verb, [this.command, ...(this.aliases ?? [])], command, context);
     }
 }
 
@@ -207,6 +210,9 @@ export class CliTodoServerExtensionProcessor implements ICliCommandProcessor {
     author = DefaultLibraryAuthor;
     version = LIBRARY_VERSION;
     extendsProcessor = true;
+    constructor(host: CliTodoCommandProcessor) {
+        host.enableServerMode();
+    }
     metadata?: CliProcessorMetadata = {
         icon: '📝',
         requiredCoreVersion: '>=2.0.0 <3.0.0',
@@ -224,7 +230,9 @@ export class CliTodoServerExtensionProcessor implements ICliCommandProcessor {
                 flag('remove-local', 'Remove the pushed tasks from the local list afterwards (asks again)'),
             ],
         ),
-        new ServerVerbProcessor('show', 'One task with its fields, description and comments (server mode): todo show <ref>', [JSON_PARAM]),
+        new ServerVerbProcessor('show', 'One task with its fields, description and comments (server mode): todo show <ref>', [JSON_PARAM], ['get']),
+        // The server's own `todo` has `delete` as an alias of `rm`; here it is a separate command so the local `rm` keeps its names
+        new ServerVerbProcessor('delete', 'Delete a task (server mode, as "todo rm"): todo delete <ref> [--yes]', [flag('yes', 'Do not ask for confirmation'), JSON_PARAM], undefined, 'rm'),
         new ServerVerbProcessor('move', 'Move a task to a status of its project (server mode): todo move <ref> <status>', [JSON_PARAM]),
         new ServerVerbProcessor(
             'assign',

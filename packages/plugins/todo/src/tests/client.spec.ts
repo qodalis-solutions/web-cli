@@ -66,7 +66,7 @@ describe('todo module and help', () => {
         const harness = new CliTestHarness();
         harness.registerProcessors(todoModule.processors!);
         const root = harness.registry.processors.find((p) => p.command === 'todo')!;
-        expect(root.processors!.map((p) => p.command)).toEqual(['ls', 'add', 'edit', 'done', 'toggle', 'rm', 'use', 'push', 'show', 'move', 'assign', 'comment', 'board', 'projects']);
+        expect(root.processors!.map((p) => p.command)).toEqual(['ls', 'add', 'edit', 'done', 'toggle', 'rm', 'use', 'push', 'show', 'delete', 'move', 'assign', 'comment', 'board', 'projects']);
         const lines: string[] = [];
         const writer = { writeln: (t = '') => void lines.push(t), wrapInColor: (t: string) => t };
         (root as any).writeDescription({ writer, translator: { t: (_k: string, d: string) => d } });
@@ -79,7 +79,7 @@ describe('todo module and help', () => {
         const harness = new CliTestHarness();
         harness.registerProcessors([...todoModule.processors!].reverse());
         const root = harness.registry.processors.find((p) => p.command === 'todo')!;
-        expect(root.processors!.length).toBe(14);
+        expect(root.processors!.length).toBe(15);
     });
 
     it('has the translations of the new descriptions in the language packs\' keys', () => {
