@@ -35,9 +35,17 @@ type CliProcessCommand = {
      */
     positionals?: string[];
     /**
-     * The arguments that were entered
+     * The arguments that were entered. A value is typed by the parameter's descriptor: `type: 'string'` is always
+     * text, `number` and `boolean` are converted, an undeclared option becomes a number or boolean when it looks like
+     * one (an integer beyond `Number.MAX_SAFE_INTEGER` stays text). The text as typed is in {@link rawArgs}.
      */
     args: Record<string, any>;
+    /**
+     * Every option value as typed (quotes removed, nothing converted), by name and by alias; a repeated option gives
+     * a list; a flag written without a value has no entry. Set for command lines; `run()` with the object form sets
+     * it from the values it was given (`String(value)`).
+     */
+    rawArgs?: Record<string, string | string[]>;
 };
 
 declare enum CliForegroundColor {
@@ -388,6 +396,137 @@ interface ICliClipboard {
 }
 
 /**
+ * Calling commands from code: what `run()` takes and gives back, and how a command is described to a program.
+ */
+/** A command to run: a command line, or a command and its arguments given as data (nothing is parsed or coerced). */
+type CliRunCommand = string | {
+    /**
+     * The full command path, as a string (`'data-explorer saved run'`) or as an array of words
+     * (`['data-explorer', 'saved', 'run']`). Every word must name a command or sub-command (or an alias):
+     * a word that does not resolves to exit code 127 and names it. Arguments never go here: they are `args`.
+     */
+    command: string | string[];
+    /**
+     * Positional arguments, one by one and never joined: they reach the command as `command.positionals`
+     * (and as `command.value`, each word quoted so that the word boundaries survive a re-parse).
+     */
+    args?: string[];
+    /**
+     * Option values by name, passed verbatim (`command.args`); a value keeps its type, `'0042'` stays text.
+     * An option declared `repeatable` always arrives as an array (a single value becomes a one-element array).
+     */
+    options?: Record<string, unknown>;
+};
+/** Exit codes `run()` reports for what it ended itself. */
+declare const CliRunExitCode: {
+    /** The command was aborted (the caller's signal, or its parent's abort): the shell convention for SIGINT. */
+    readonly Aborted: 130;
+    /** `timeoutMs` passed: the convention of `timeout(1)`. */
+    readonly Timeout: 124;
+    /** The command does not exist. */
+    readonly NotFound: 127;
+};
+interface CliRunOptions {
+    /** Aborts the command: its `context.signal` fires and `run` ends with `error.code: 'aborted'` and exit code 130. */
+    signal?: AbortSignal;
+    /**
+     * Collect what the command writes into `output` (and `error.message`) instead of printing it.
+     * @default true
+     */
+    capture?: boolean;
+    /**
+     * Whether the command may reach a person. When false, `readLine`, `readConfirm`, `readSelect` and the other
+     * prompts reject with an error (`error.code: 'prompt'`), and entering full-screen mode, entering a context
+     * processor or submitting a line to the terminal is refused (`error.code: 'interactive'`, exit code 1, like any failure): a
+     * non-interactive run never takes over the person's terminal.
+     * @default false
+     */
+    interactive?: boolean;
+    /**
+     * Stop the command after this many milliseconds: `error.code: 'timeout'`, exit code 124. The command is also
+     * aborted. When `interactive` is false and this is not given, the run stops after 60,000 ms; `0` means no
+     * timeout. An interactive run has no default timeout (a person is answering).
+     */
+    timeoutMs?: number;
+    /** Piped input: what the command receives as `command.data`, as if `cmd` followed `input | `. */
+    input?: unknown;
+    /**
+     * Resolve the command among the commands of the person's current context processor (the sub-commands of the
+     * REPL they are in) instead of the root commands. A run is a fresh program call, so the default is the root.
+     * @default false
+     */
+    inContext?: boolean;
+}
+interface CliCommandResult {
+    /** 0 when the command succeeded. 130 aborted, 124 timed out, 127 not found, otherwise what the command exited with (a negative code is reported as 1). */
+    exitCode: number;
+    /**
+     * What the command returned with `context.process.output(...)`, and nothing else: a command that only wrote text
+     * has no `data` (its text is in `output`), so a program never mistakes screen text for a structured value.
+     */
+    data?: unknown;
+    /** What the command wrote to the terminal (stdout and diagnostics), with colours removed; only with `capture`. */
+    output?: string;
+    /** Set when `exitCode` is not 0. */
+    error?: {
+        message: string;
+        /** `aborted`, `timeout`, `not_found`, `prompt`, `interactive`, or the `errorCode` of the command's failure object, else `failed`. */
+        code?: string;
+        /** The `name` of the error a command threw (`'TypeError'`, ...), when it threw one. */
+        name?: string;
+    };
+}
+/** What `describe()` lists for one parameter. */
+interface CliParameterDescription {
+    name: string;
+    aliases?: string[];
+    type: string;
+    required: boolean;
+    default?: unknown;
+    description: string;
+    /** The values it accepts, when declared. */
+    allowedValues?: string[];
+    /** Labels of the allowed values, by value, when the language pack has them. */
+    allowedValueLabels?: Record<string, string>;
+    examples?: string[];
+    /** The option may be given several times (`type: 'array'` or `repeatable`). */
+    repeatable: boolean;
+}
+/** What `describe()` lists for one command and, nested, its sub-commands. JSON-serialisable. */
+interface CliCommandDescription {
+    name: string;
+    /** The full command path: `['data-explorer', 'saved', 'run']`. */
+    path: string[];
+    aliases?: string[];
+    description?: string;
+    longDescription?: string;
+    /** The module or plugin it comes from. */
+    module?: string;
+    version?: string;
+    parameters: CliParameterDescription[];
+    /** The command takes free text after its name (`command.value`, `command.positionals`). */
+    acceptsValue: boolean;
+    examples?: string[];
+    /** `--json` prints exactly one JSON line (see the structured output convention). */
+    structuredOutput: boolean;
+    hidden?: boolean;
+    commands: CliCommandDescription[];
+}
+interface CliDescribeOptions {
+    /**
+     * The language of the descriptions: `'en'` for English (the literal text), another code for that language pack.
+     * Default: the current locale. Names, aliases, types and values are never translated.
+     */
+    locale?: string;
+    /** Read the descriptions through this translator (default: the registry's, set by the engine). */
+    translator?: ICliTranslationService;
+    /** Only this command (its words, `'data-explorer saved'`), with its sub-commands. */
+    command?: string;
+    /** Include commands marked `hidden`. @default false */
+    includeHidden?: boolean;
+}
+
+/**
  * Describes a global parameter (e.g. --help, --version) together with
  * the handler that executes when the parameter is present.
  *
@@ -432,7 +571,19 @@ interface ICliCommandExecutorService {
      */
     executeCommand(command: string, context: ICliExecutionContext, options?: {
         interactive?: boolean;
+        input?: unknown;
     }): Promise<void>;
+    /**
+     * Run a command and get its result back, the way a program calls one. Each call has its own process scope (data,
+     * exit code, abort signal), so concurrent calls never overwrite each other or the caller's `context.process`.
+     * A command line is parsed like a typed one; the object form (`{ command, args, options }`) passes arguments and
+     * option values verbatim, without parsing or conversion. Nothing is asked of a person unless `interactive`.
+     * Never rejects: a failure is `exitCode` not 0 with `error`. Provided by the engine.
+     * @param command A command line, or a command with its arguments
+     * @param options Cancellation, capture, interactivity, timeout and input
+     * @param context The context to run in (its abort is propagated to the command). `context.run(...)` fills it in.
+     */
+    run?(command: CliRunCommand, options?: CliRunOptions, context?: ICliExecutionContext): Promise<CliCommandResult>;
     /**
      * Run a command line and return its output as text instead of showing it
      * (as `$(...)` does); its errors and warnings are still shown.
@@ -489,6 +640,11 @@ interface ICliCommandProcessorRegistry {
      * @param processor
      */
     unregisterProcessor(processor: ICliCommandProcessor): void;
+    /**
+     * A JSON-serialisable description of what can be called: every command and nested sub-command with its
+     * parameters, examples and whether it supports `--json`. Provided by the engine's registry.
+     */
+    describe?(options?: CliDescribeOptions): CliCommandDescription[];
 }
 /**
  * Represents a tracked CLI process entry
@@ -2306,6 +2462,12 @@ type CliProcessorMetadata = Record<string, any> & {
      */
     requireServer?: boolean;
     /**
+     * The processor is the terminal UI of the server command of the same name: it runs that command (as
+     * `<server>:<name>`) and renders its answer. The server's bare name then belongs to it on purpose, so the CLI
+     * does not report the server command as hidden.
+     */
+    extendsServerCommand?: boolean;
+    /**
      * The connected server the command runs on (server commands); help names it.
      */
     server?: string;
@@ -2677,6 +2839,93 @@ interface ICliNotifier {
     readonly change$: Observable<CliNotification | undefined>;
 }
 
+/** What a path is. */
+type CliFileKind = 'file' | 'directory';
+/** Why a file operation failed. */
+type CliFileSystemErrorCode = 'not_found' | 'exists' | 'not_a_directory' | 'is_a_directory' | 'permission' | 'unsupported';
+/**
+ * The one error file systems throw (so callers do not parse messages). It carries a brand property, so it is
+ * recognised with {@link isCliFileSystemError} even when it comes from another bundle's copy of core (a plugin's IIFE
+ * bundle includes its own), where `instanceof` fails.
+ */
+declare class CliFileSystemError extends Error {
+    readonly code: CliFileSystemErrorCode;
+    readonly path: string;
+    /** The brand {@link isCliFileSystemError} looks for. */
+    readonly cliFileSystemError: true;
+    constructor(code: CliFileSystemErrorCode, path: string, message?: string);
+}
+/**
+ * Whether `error` is a {@link CliFileSystemError} (optionally with that code). Checks the brand and a known code, not
+ * `instanceof`: the error may have been created by another copy of core.
+ */
+declare function isCliFileSystemError(error: unknown, code?: CliFileSystemErrorCode): error is CliFileSystemError;
+/** What a path is, how big (bytes) and when it last changed (ms since the epoch). */
+interface CliFileStat {
+    kind: CliFileKind;
+    size: number;
+    modified: number;
+}
+/** One entry of a directory listing. */
+interface CliFileEntry extends CliFileStat {
+    name: string;
+}
+/** How a write treats a file that is already there. */
+interface CliFileWriteOptions {
+    /**
+     * - `overwrite` (default): create the file or replace its content;
+     * - `create`: fail with `exists` when the path is there;
+     * - `append`: add to the end (creates the file when missing).
+     */
+    mode?: 'overwrite' | 'create' | 'append';
+}
+/**
+ * The virtual file system commands read and write files through, whatever provides it (the files plugin, the
+ * desktop app, a test double). Paths are absolute or relative to {@link cwd}. Every method rejects with a
+ * {@link CliFileSystemError} whose `path` is the path as the caller gave it.
+ *
+ * - Paths: `~` and `~/x` are the home directory ({@link home}); the empty path is the current directory; `..` above
+ *   the root stays at the root; a trailing slash is ignored.
+ * - Content is UTF-8 text. A file system that cannot store arbitrary bytes (the files plugin's stores text) refuses
+ *   `writeBytes` of content that is not valid UTF-8 with `unsupported`; one that can, round-trips them.
+ * - `list` of a file is `not_a_directory`; `writeText` with `append` needs the parent like any write.
+ *
+ * - `writeText`/`writeBytes` need the parent directory (`not_found` / `not_a_directory` otherwise) and fail with
+ *   `is_a_directory` on a directory.
+ * - `mkdir` without `recursive` needs the parent and fails with `exists` when the path is there; with `recursive` an
+ *   existing directory is not an error (a file in the way is `not_a_directory`).
+ * - `remove` of a non-empty directory needs `recursive` (else `is_a_directory`); the root cannot be removed (`permission`).
+ * - `rename` fails with `not_found` (source or destination parent) or `exists` (destination there); a directory
+ *   cannot move into itself (`permission`).
+ */
+interface ICliFileSystem {
+    /** The current directory (absolute). */
+    cwd(): string;
+    /** The home directory (absolute): what `~` stands for. */
+    home(): string;
+    /** The absolute, normalised path of `path` (`.`, `..` and repeated slashes resolved; relative to {@link cwd}; `~` is {@link home}). */
+    resolve(path: string): string;
+    readText(path: string): Promise<string>;
+    readBytes(path: string): Promise<Uint8Array>;
+    writeText(path: string, text: string, options?: CliFileWriteOptions): Promise<void>;
+    writeBytes(path: string, bytes: Uint8Array, options?: CliFileWriteOptions): Promise<void>;
+    exists(path: string): Promise<boolean>;
+    /** Rejects with `not_found` when there is nothing at `path`. */
+    stat(path: string): Promise<CliFileStat>;
+    list(path: string): Promise<CliFileEntry[]>;
+    mkdir(path: string, options?: {
+        recursive?: boolean;
+    }): Promise<void>;
+    remove(path: string, options?: {
+        recursive?: boolean;
+    }): Promise<void>;
+    rename(from: string, to: string): Promise<void>;
+    /** Save to the backing storage, when it has one. */
+    flush?(): Promise<void>;
+}
+/** The well-known service key of the file system: the files plugin (or any other provider) registers it. */
+declare const ICliFileSystem_TOKEN: CliToken<ICliFileSystem>;
+
 /**
  * A managed timer handle returned by createInterval/createTimeout.
  * Managed timers are automatically cleared when full-screen mode exits
@@ -2798,6 +3047,12 @@ interface ICliExecutionContext {
      * and programmatic execution to ensure identical behaviour.
      */
     submitCommand(command: string): Promise<void>;
+    /**
+     * Run a command from code and get its result (`exitCode`, `data`, `output`, `error`); see
+     * {@link ICliCommandExecutorService.run}. The command runs in its own process scope and is aborted when this
+     * context is. Provided by the engine; absent on hosts that predate it (use `executor.executeCommand`).
+     */
+    run?(command: CliRunCommand, options?: CliRunOptions): Promise<CliCommandResult>;
     /**
      * Notifier service for displaying status notifications in the panel header bar.
      * Supports severity levels: info, success, warn, error.
@@ -2964,7 +3219,10 @@ interface ICliCommandParameterDescriptor {
      */
     required: boolean;
     /**
-     * The type of the parameter
+     * The type of the parameter. A `string` parameter always arrives as the text that was typed (`--id 0042` gives
+     * `'0042'`, never a number or a boolean). A `number` parameter is converted with JavaScript's `Number`, so an
+     * integer beyond 2^53 loses digits: read `command.rawArgs` for the exact text. A parameter without a declared
+     * type, and an option that is not declared at all, are converted as they always were.
      */
     type: 'string' | 'number' | 'boolean' | 'array' | 'object' | string;
     /**
@@ -2977,6 +3235,16 @@ interface ICliCommandParameterDescriptor {
      * values (server commands get one that ignores case).
      */
     allowedValues?: string[];
+    /**
+     * The option may be given several times (`--tag a --tag b`). `type: 'array'` is repeatable too. The command
+     * receives the values as an array in `args` (one element when it was given once), in the typed line and in the
+     * object form of `run()` alike; an option that is not repeatable keeps the last value.
+     */
+    repeatable?: boolean;
+    /**
+     * Translation key of {@link description}, used when no `cli.<command path>.options.<name>.description` is translated.
+     */
+    descriptionKey?: string;
     /**
      * Example values of the parameter (e.g. `Paris`, `New York`). Help lists
      * them after the description.
@@ -3058,6 +3326,23 @@ interface ICliCommandProcessor {
      * A description of the command
      */
     description?: string;
+    /**
+     * Translation key of {@link description}, used when no `cli.<command path>.description` is translated.
+     */
+    descriptionKey?: string;
+    /**
+     * A longer description, shown by `help <command>` and listed by `describe()`
+     */
+    longDescription?: string;
+    /**
+     * Example command lines, shown by `help <command>` and listed by `describe()`
+     */
+    examples?: string[];
+    /**
+     * The command prints exactly one JSON line with `--json` (see `isJsonOutput`, `writeJsonResult`), so a program
+     * can call it. Listed by `describe()` as `structuredOutput`.
+     */
+    supportsJsonOutput?: boolean;
     /**
      * The author of the command
      */
@@ -3363,6 +3648,12 @@ interface ICliTranslationService {
      * @param params Optional interpolation parameters for `{param}` placeholders
      */
     t(key: string, defaultValue: string, params?: Record<string, string | number>): string;
+    /**
+     * Translate a key to another locale without changing the current one (`describe({ locale })` reads text this
+     * way). Optional: a translator without it is read by switching its locale for the duration of the read.
+     * @param locale The locale code to read (`'en'` gives the default value unless English texts are registered)
+     */
+    tIn?(locale: string, key: string, defaultValue: string, params?: Record<string, string | number>): string;
     /**
      * Get the current locale code (e.g. 'en', 'es', 'fr').
      */
@@ -4520,6 +4811,135 @@ declare function quoteShellWord(value: string): string;
 declare function unquoteRawArgument(text: string): string;
 
 /**
+ * The structured output convention of commands:
+ *
+ * - the option is `--json` (`CLI_JSON_OPTION`); `--output json` is accepted too;
+ * - the command returns its data with `context.process.output(data)`, the one way a pipe, a script or `run()` reads it;
+ * - in JSON mode it prints exactly one JSON line to stdout and nothing else (no colours, spinners, banners);
+ * - success is exit code 0; a failure is `context.process.exit(code, { silent: true })` after printing and returning
+ *   `{ success: false, error, errorCode }` the same way.
+ */
+declare const CLI_JSON_OPTION = "json";
+/**
+ * Whether the command was asked for JSON output (`--json`, or `--output json`). A command whose `--output` names a
+ * file (not a format) passes `{ output: false }`, so only `--json` counts.
+ */
+declare function isJsonOutput(args: Record<string, any> | undefined, options?: {
+    output?: boolean;
+}): boolean;
+/** JSON text that cannot move a terminal's cursor; the same JSON. (C0 controls are escaped by JSON itself.) */
+declare function escapeJsonForTerminal(text: string): string;
+/**
+ * Returns `data` and prints it as one JSON line. `text` is the JSON text to print when the command passes a server's
+ * answer through untouched (default: `JSON.stringify(data)`). With a non-zero `exitCode` the exit code is recorded
+ * silently (no generic "Process exited" message) but the command is NOT stopped: `return` right after calling it.
+ */
+declare function writeJsonResult(context: Pick<ICliExecutionContext, 'writer' | 'process'>, data: unknown, options?: {
+    text?: string;
+    exitCode?: number;
+}): void;
+
+/**
+ * Calls a command from code and returns its result. Uses the engine's `context.run` when it has one; on a host that
+ * predates it, falls back to running the command line through the executor and capturing its text (the result then
+ * has `exitCode` and `output` only, the command shares the caller's process, and an option given as data is turned
+ * into text on the line). Prefer this to `context.run?.(...) ?? ...`.
+ */
+declare function runCommand(context: Pick<ICliExecutionContext, 'run' | 'executor' | 'process'>, command: CliRunCommand, options?: CliRunOptions): Promise<CliCommandResult>;
+
+/**
+ * The file system registered for this CLI (see {@link ICliFileSystem_TOKEN}), or `undefined` when no plugin provides
+ * one. A command run through `run()` sees the same one: it resolves from the shared services.
+ */
+declare function getFileSystem(context: Pick<ICliExecutionContext, 'services'>): ICliFileSystem | undefined;
+/**
+ * The file system, or an error that tells the person to add the files plugin (translatable:
+ * `cli.files.required`).
+ */
+declare function requireFileSystem(context: Pick<ICliExecutionContext, 'services' | 'translator'>): ICliFileSystem;
+/**
+ * Splits `path` into its parts and removes `.`/`..`/empty ones, relative to `cwd` when it is not absolute. `~` and
+ * `~/x` are relative to `home` (default: the root); `..` above the root stays at the root.
+ */
+declare function normalizePath(path: string, cwd?: string, home?: string): string;
+
+/**
+ * A file system in memory, for tests and hosts without the files plugin. Obeys the {@link ICliFileSystem}
+ * contract; `files` seeds it (`{ '/a/b.txt': 'text' }`, directories are created as needed).
+ */
+declare class CliMemoryFileSystem implements ICliFileSystem {
+    private readonly root;
+    private dir;
+    private readonly homeDir;
+    constructor(files?: Record<string, string | Uint8Array>, cwd?: string, home?: string);
+    /** Create or replace a file at once, with its parent directories (a test helper; not part of the contract). */
+    put(path: string, content: string | Uint8Array): void;
+    /** Every file as `path -> text` (a test helper). */
+    snapshot(): Record<string, string>;
+    /** Change the current directory (a test helper; not part of the contract). */
+    chdir(path: string): void;
+    cwd(): string;
+    home(): string;
+    resolve(path: string): string;
+    /** Runs `operation`; an error it throws carries the path as the caller gave it, not the resolved one. */
+    private given;
+    readText(path: string): Promise<string>;
+    readBytes(path: string): Promise<Uint8Array>;
+    writeText(path: string, text: string, options?: CliFileWriteOptions): Promise<void>;
+    writeBytes(path: string, bytes: Uint8Array, options?: CliFileWriteOptions): Promise<void>;
+    exists(path: string): Promise<boolean>;
+    stat(path: string): Promise<CliFileStat>;
+    list(path: string): Promise<CliFileEntry[]>;
+    mkdir(path: string, options?: {
+        recursive?: boolean;
+    }): Promise<void>;
+    remove(path: string, options?: {
+        recursive?: boolean;
+    }): Promise<void>;
+    rename(from: string, to: string): Promise<void>;
+    flush(): Promise<void>;
+    private find;
+    /** The node at `resolved`, or `not_found`; with `kind`, also `not_a_directory` / `is_a_directory`. */
+    private need;
+    private file;
+    private split;
+    private putNode;
+    private mkdirSync;
+}
+
+/** A command's or sub-command's description. */
+declare function translateCommandDescription(translator: ICliTranslationService, path: string[], command: {
+    description?: string;
+    descriptionKey?: string;
+}): string;
+/** A command's long description. */
+declare function translateLongDescription(translator: ICliTranslationService, path: string[], command: {
+    longDescription?: string;
+}): string | undefined;
+/** One example line of a command. */
+declare function translateExample(translator: ICliTranslationService, path: string[], index: number, text: string): string;
+/** An option's description. */
+declare function translateOptionDescription(translator: ICliTranslationService, path: string[], option: {
+    name: string;
+    description: string;
+    descriptionKey?: string;
+}): string;
+/** One example value of an option. */
+declare function translateOptionExample(translator: ICliTranslationService, path: string[], optionName: string, index: number, text: string): string;
+/** The label of one value an option accepts, or `undefined` when no language pack has one. */
+declare function translateChoiceLabel(translator: ICliTranslationService, path: string[], optionName: string, value: string): string | undefined;
+/**
+ * Run `read` with the translator switched to `locale` (when it is not the current one), then switch back; the one
+ * place that reads another language's text, e.g. `describe({ locale: 'en' })`.
+ */
+declare function withLocale<T>(translator: ICliTranslationService, locale: string | undefined, read: () => T): T;
+/**
+ * A translator that reads `locale` while leaving the real one's locale alone (it uses `tIn`), or `undefined` when
+ * `locale` is the current one (use the translator itself) or the translator has no `tIn` (use {@link withLocale}).
+ */
+declare function translatorForLocale(translator: ICliTranslationService, locale: string | undefined): ICliTranslationService | undefined;
+
+/**
  * Retrieve a parameter's value from the parsed arguments, checking aliases.
  * @param p The parameter descriptor
  * @param args The parsed command arguments
@@ -4672,7 +5092,7 @@ interface CliThemeInfo {
 
 declare const DefaultThemeInfos: Record<string, CliThemeInfo>;
 
-declare const LIBRARY_VERSION = "2.14.1";
+declare const LIBRARY_VERSION = "2.15.0";
 declare const API_VERSION = 2;
 
 /**
@@ -4733,5 +5153,5 @@ declare class BrowserFileTransferService implements ICliFileTransferService {
     private _pickFile;
 }
 
-export { API_VERSION, BrowserFileTransferService, CANCELLATION_ERROR_MESSAGE, CLI_CONFIGURE_STORE_NAME, CLI_WS_TICKET_PATH, CancellablePromise, CliAccessDeniedError, CliBackgroundColor, CliForegroundColor, CliHttpError, CliIcon, CliKeyData, CliLogLevel, CliModuleRegistry, CliPanelPalettes, CliServerPermissions, CliUsersPermissions, DEFAULT_DIR_PERMISSIONS, DEFAULT_FILE_PERMISSIONS, DefaultLibraryAuthor, DefaultThemeInfos, DefaultThemes, ICliAuditService_TOKEN, ICliAuthService_TOKEN, ICliAuthorizationService_TOKEN, ICliCommandGuard_TOKEN, ICliCompletionProvider_TOKEN, ICliDragDropService_TOKEN, ICliEventBus_TOKEN, ICliFilePickerProvider_TOKEN, ICliFileTransferService_TOKEN, ICliGroupsStoreService_TOKEN, ICliHttpClient_TOKEN, ICliKeyValueStore_TOKEN, ICliPermissionRegistry_TOKEN, ICliPermissionService_TOKEN, ICliSecretStore_TOKEN, ICliServerAuthService_TOKEN, ICliServerAuthTokenProvider_TOKEN, ICliServerManager_TOKEN, ICliSessionsService_TOKEN, ICliTranslationService_TOKEN, ICliUserEventService_TOKEN, ICliUserSessionService_TOKEN, ICliUsersStoreService_TOKEN, LIBRARY_VERSION, ObjectDescriber, PANEL_CUSTOM_COLOR_KEYS, PANEL_CUSTOM_THEME, PANEL_THEME_MODES, ServerVersionNegotiator, appendQueryParams, bootCliModule, buildAuthenticatedWebSocketUrl, buildServerWebSocketUrl, clearTerminalLine, cliAccessMetadataGuards, cliAuthorize, cliCanAccess, cliDefaultServer, cliEvaluateAccess, cliHasPermission, cliMergePermissions, cliMissingPermissions, cliPermissionMatches, cliRequireAuthGuard, cliRequiredGroupsGuard, cliRequiredPermissionsGuard, colorFirstWord, colorSchemeOf, colorizeJson, compareVersions, constants, createCliToken, createWorkerService, customPanelTheme, delay, derivePanelColors, derivePanelThemeStyles, enums, formatJson, getConfigValue, getParameterValue, getPluginConfigValue, getRightOfWord, highlightTextWithBg, initializeBrowserEnvironment, isCliAccessDeniedError, isPanelThemeChoice, joinShellWords, loadPanelCustomColors, loadPanelPosition, loadPanelTheme, minVersionOfRange, nextPanelPosition, normalizeHexColor, normalizePanelCustomColors, panelColorStyles, prefersDarkScheme, quoteShellWord, resolveConfigurationCategories, resolveHeaders, resolvePanelTheme, resolveServerHeaders, resolveServerWebSocketUrl, satisfiesMinVersion, satisfiesVersionRange, savePanelCustomColors, savePanelPosition, savePanelTheme, splitShellWords, stripAnsi, toQueryString, truncateToWidth, unquoteRawArgument, utils, visibleLength, writeExamples, writeHint, writeUsage, writeWrapped };
-export type { CliAccessAction, CliAddUser, CliBackgroundServiceStatus, CliBackgroundServiceType, CliBootOptions, CliBranding, CliCommandGuardResult, CliDateOptions, CliEmitOptions, CliEngineSnapshot, CliEvent, CliEventData, CliEventHandler, CliEventMap, CliEventType, CliFactoryProvider, CliFilePickerOptions, CliFileResult, CliFullScreenOptions, CliHeadersProvider, CliHelpRow, CliHttpRequestOptions, CliLineOptions, CliMultiSelectOption, CliMultiSelectOptions, CliNotification, CliNotificationLevel, CliNumberOptions, CliOptions, CliPackageSource, CliPanelColorScheme, CliPanelColors, CliPanelConfig, CliPanelCustomColors, CliPanelHideAlignment, CliPanelPaneState, CliPanelPosition, CliPanelState, CliPanelTabState, CliPanelTheme, CliPanelThemeChange, CliPanelThemeInput, CliPercentageProgressBarUpdateValueOptions, CliPermissionDefinition, CliProcessCommand, CliProcessorMetadata, CliProvider, CliResolvedPanelTheme, CliSelectOption, CliSelectOptions, CliServerAction, CliServerCapabilities, CliServerCellValue, CliServerColumn, CliServerColumnType, CliServerCommandDescriptor, CliServerConfig, CliServerHealthCheckOptions, CliServerIconName, CliServerKeyValueEntry, CliServerOutput, CliServerPrompt, CliServerPromptAnswer, CliServerPromptKind, CliServerResponse, CliServerSpan, CliServerTablePage, CliServerTone, CliServerTreeNode, CliServiceEventHandler, CliServiceExecutionMode, CliServiceLogLevel, CliState, CliStateConfiguration, CliStateScope, CliStateStoreOptions, CliTableOptions, CliTextAnimatorOptions, CliTheme, CliThemeCategory, CliThemeInfo, CliToken, CliTypeProvider, CliUpdateUser, CliValueProvider, CliWebSocketAuthOptions, CliWorkerInboundMessage, CliWorkerOutboundMessage, CustomEventType, DefaultThemesType, ICliAuditEntry, ICliAuditService, ICliAuthService, ICliAuthorizationService, ICliBackgroundService, ICliBackgroundServiceInfo, ICliBackgroundServiceRegistry, ICliClipboard, ICliCommandAuthor, ICliCommandChildProcessor, ICliCommandControls, ICliCommandExecutorService, ICliCommandGuard, ICliCommandKey, ICliCommandParameterDescriptor, ICliCommandProcessor, ICliCommandProcessorRegistry, ICliCompletionContext, ICliCompletionProvider, ICliConfigurableModule, ICliConfigurationOption, ICliDragDropService, ICliEventBus, ICliExecutionContext, ICliExecutionProcess, ICliFileEntry, ICliFilePickerProvider, ICliFileTransferService, ICliGlobalParameterHandler, ICliGroup, ICliGroupsStoreService, ICliHttpClient, ICliInputReader, ICliKeyValueStore, ICliLogger, ICliManagedInterval, ICliManagedTimer, ICliModule, ICliNotifier, ICliOwnership, ICliPanelRef, ICliPercentageProgressBar, ICliPermissionRegistry, ICliPermissionService, ICliPingServerService, ICliPrincipal, ICliProcessEntry, ICliProcessRegisterOptions, ICliProcessRegistry, ICliProcessorHook, ICliProgressBar, ICliProtectedResource, ICliSecretStore, ICliServerAuthService, ICliServerAuthTokenProvider, ICliServerManager, ICliServiceContext, ICliServiceEvent, ICliServiceLogEntry, ICliServiceProvider, ICliSessionInfo, ICliSessionsService, ICliSpinner, ICliStateStore, ICliTerminalWriter, ICliTextAnimator, ICliTranslationService, ICliUser, ICliUserCredentials, ICliUserEvent, ICliUserEventService, ICliUserSession, ICliUserSessionService, ICliUsersStoreService, ISyntaxHighlightRule, ISyntaxHighlighter, ISyntaxTheme, LineState, Package, ServerVersionInfo, WorkerServiceContext };
+export { API_VERSION, BrowserFileTransferService, CANCELLATION_ERROR_MESSAGE, CLI_CONFIGURE_STORE_NAME, CLI_JSON_OPTION, CLI_WS_TICKET_PATH, CancellablePromise, CliAccessDeniedError, CliBackgroundColor, CliFileSystemError, CliForegroundColor, CliHttpError, CliIcon, CliKeyData, CliLogLevel, CliMemoryFileSystem, CliModuleRegistry, CliPanelPalettes, CliRunExitCode, CliServerPermissions, CliUsersPermissions, DEFAULT_DIR_PERMISSIONS, DEFAULT_FILE_PERMISSIONS, DefaultLibraryAuthor, DefaultThemeInfos, DefaultThemes, ICliAuditService_TOKEN, ICliAuthService_TOKEN, ICliAuthorizationService_TOKEN, ICliCommandGuard_TOKEN, ICliCompletionProvider_TOKEN, ICliDragDropService_TOKEN, ICliEventBus_TOKEN, ICliFilePickerProvider_TOKEN, ICliFileSystem_TOKEN, ICliFileTransferService_TOKEN, ICliGroupsStoreService_TOKEN, ICliHttpClient_TOKEN, ICliKeyValueStore_TOKEN, ICliPermissionRegistry_TOKEN, ICliPermissionService_TOKEN, ICliSecretStore_TOKEN, ICliServerAuthService_TOKEN, ICliServerAuthTokenProvider_TOKEN, ICliServerManager_TOKEN, ICliSessionsService_TOKEN, ICliTranslationService_TOKEN, ICliUserEventService_TOKEN, ICliUserSessionService_TOKEN, ICliUsersStoreService_TOKEN, LIBRARY_VERSION, ObjectDescriber, PANEL_CUSTOM_COLOR_KEYS, PANEL_CUSTOM_THEME, PANEL_THEME_MODES, ServerVersionNegotiator, appendQueryParams, bootCliModule, buildAuthenticatedWebSocketUrl, buildServerWebSocketUrl, clearTerminalLine, cliAccessMetadataGuards, cliAuthorize, cliCanAccess, cliDefaultServer, cliEvaluateAccess, cliHasPermission, cliMergePermissions, cliMissingPermissions, cliPermissionMatches, cliRequireAuthGuard, cliRequiredGroupsGuard, cliRequiredPermissionsGuard, colorFirstWord, colorSchemeOf, colorizeJson, compareVersions, constants, createCliToken, createWorkerService, customPanelTheme, delay, derivePanelColors, derivePanelThemeStyles, enums, escapeJsonForTerminal, formatJson, getConfigValue, getFileSystem, getParameterValue, getPluginConfigValue, getRightOfWord, highlightTextWithBg, initializeBrowserEnvironment, isCliAccessDeniedError, isCliFileSystemError, isJsonOutput, isPanelThemeChoice, joinShellWords, loadPanelCustomColors, loadPanelPosition, loadPanelTheme, minVersionOfRange, nextPanelPosition, normalizeHexColor, normalizePanelCustomColors, normalizePath, panelColorStyles, prefersDarkScheme, quoteShellWord, requireFileSystem, resolveConfigurationCategories, resolveHeaders, resolvePanelTheme, resolveServerHeaders, resolveServerWebSocketUrl, runCommand, satisfiesMinVersion, satisfiesVersionRange, savePanelCustomColors, savePanelPosition, savePanelTheme, splitShellWords, stripAnsi, toQueryString, translateChoiceLabel, translateCommandDescription, translateExample, translateLongDescription, translateOptionDescription, translateOptionExample, translatorForLocale, truncateToWidth, unquoteRawArgument, utils, visibleLength, withLocale, writeExamples, writeHint, writeJsonResult, writeUsage, writeWrapped };
+export type { CliAccessAction, CliAddUser, CliBackgroundServiceStatus, CliBackgroundServiceType, CliBootOptions, CliBranding, CliCommandDescription, CliCommandGuardResult, CliCommandResult, CliDateOptions, CliDescribeOptions, CliEmitOptions, CliEngineSnapshot, CliEvent, CliEventData, CliEventHandler, CliEventMap, CliEventType, CliFactoryProvider, CliFileEntry, CliFileKind, CliFilePickerOptions, CliFileResult, CliFileStat, CliFileSystemErrorCode, CliFileWriteOptions, CliFullScreenOptions, CliHeadersProvider, CliHelpRow, CliHttpRequestOptions, CliLineOptions, CliMultiSelectOption, CliMultiSelectOptions, CliNotification, CliNotificationLevel, CliNumberOptions, CliOptions, CliPackageSource, CliPanelColorScheme, CliPanelColors, CliPanelConfig, CliPanelCustomColors, CliPanelHideAlignment, CliPanelPaneState, CliPanelPosition, CliPanelState, CliPanelTabState, CliPanelTheme, CliPanelThemeChange, CliPanelThemeInput, CliParameterDescription, CliPercentageProgressBarUpdateValueOptions, CliPermissionDefinition, CliProcessCommand, CliProcessorMetadata, CliProvider, CliResolvedPanelTheme, CliRunCommand, CliRunOptions, CliSelectOption, CliSelectOptions, CliServerAction, CliServerCapabilities, CliServerCellValue, CliServerColumn, CliServerColumnType, CliServerCommandDescriptor, CliServerConfig, CliServerHealthCheckOptions, CliServerIconName, CliServerKeyValueEntry, CliServerOutput, CliServerPrompt, CliServerPromptAnswer, CliServerPromptKind, CliServerResponse, CliServerSpan, CliServerTablePage, CliServerTone, CliServerTreeNode, CliServiceEventHandler, CliServiceExecutionMode, CliServiceLogLevel, CliState, CliStateConfiguration, CliStateScope, CliStateStoreOptions, CliTableOptions, CliTextAnimatorOptions, CliTheme, CliThemeCategory, CliThemeInfo, CliToken, CliTypeProvider, CliUpdateUser, CliValueProvider, CliWebSocketAuthOptions, CliWorkerInboundMessage, CliWorkerOutboundMessage, CustomEventType, DefaultThemesType, ICliAuditEntry, ICliAuditService, ICliAuthService, ICliAuthorizationService, ICliBackgroundService, ICliBackgroundServiceInfo, ICliBackgroundServiceRegistry, ICliClipboard, ICliCommandAuthor, ICliCommandChildProcessor, ICliCommandControls, ICliCommandExecutorService, ICliCommandGuard, ICliCommandKey, ICliCommandParameterDescriptor, ICliCommandProcessor, ICliCommandProcessorRegistry, ICliCompletionContext, ICliCompletionProvider, ICliConfigurableModule, ICliConfigurationOption, ICliDragDropService, ICliEventBus, ICliExecutionContext, ICliExecutionProcess, ICliFileEntry, ICliFilePickerProvider, ICliFileSystem, ICliFileTransferService, ICliGlobalParameterHandler, ICliGroup, ICliGroupsStoreService, ICliHttpClient, ICliInputReader, ICliKeyValueStore, ICliLogger, ICliManagedInterval, ICliManagedTimer, ICliModule, ICliNotifier, ICliOwnership, ICliPanelRef, ICliPercentageProgressBar, ICliPermissionRegistry, ICliPermissionService, ICliPingServerService, ICliPrincipal, ICliProcessEntry, ICliProcessRegisterOptions, ICliProcessRegistry, ICliProcessorHook, ICliProgressBar, ICliProtectedResource, ICliSecretStore, ICliServerAuthService, ICliServerAuthTokenProvider, ICliServerManager, ICliServiceContext, ICliServiceEvent, ICliServiceLogEntry, ICliServiceProvider, ICliSessionInfo, ICliSessionsService, ICliSpinner, ICliStateStore, ICliTerminalWriter, ICliTextAnimator, ICliTranslationService, ICliUser, ICliUserCredentials, ICliUserEvent, ICliUserEventService, ICliUserSession, ICliUserSessionService, ICliUsersStoreService, ISyntaxHighlightRule, ISyntaxHighlighter, ISyntaxTheme, LineState, Package, ServerVersionInfo, WorkerServiceContext };
