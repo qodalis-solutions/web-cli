@@ -250,11 +250,12 @@ export class CliTodoServerExtensionProcessor implements ICliCommandProcessor {
         new UseProcessor(),
         new ServerVerbProcessor(
             'push',
-            'Copy the local list to a project on a server: todo push [--project KEY] [--server name] [--yes] [--remove-local]',
+            'Copy the local list to a project on a server: todo push [--project KEY] [--server name] [--yes] [--remove-local] [--resend]',
             [
                 param('project', 'The project key (default: your personal project, created when missing)', ['p']),
                 param('server', 'The server (default: the server of server mode)'),
                 flag('yes', 'Do not ask for confirmation'),
+                flag('resend', 'Create the tasks that may already exist on the server (an earlier push may have created them)'),
                 flag('remove-local', 'Remove the pushed tasks from the local list afterwards (asks again)'),
             ],
         ),

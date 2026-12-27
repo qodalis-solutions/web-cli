@@ -13,6 +13,7 @@ import {
 } from '@qodalis/cli-core';
 import { LIBRARY_VERSION } from '../version';
 import { readMode, TodoMode } from '../server/mode';
+import { withServerOptions } from '../server/options';
 import { runServerVerb } from './cli-todo-server-processors';
 import {
     TodoItem,
@@ -209,6 +210,8 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
     }
 
     private registerSubProcessors(): void {
+        // Read when the engine asks for the options: the options of the server mode are listed only while it is on
+        const inServerMode = (): boolean => this.getMode() === 'server';
         this.processors = [
             // ── ls ──────────────────────────────────────────────
             {
@@ -217,27 +220,29 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
                 description: 'List TODO items',
                 // Free words reach the processor (the server-mode search text, and the unknown-option message of an option with a value)
                 acceptsRawInput: true,
-                parameters: [
+                get parameters() {
+                    return withServerOptions('ls', [
 
-                    {
-                        name: 'pending',
-                        description: 'Show only pending tasks',
-                        type: 'boolean',
-                        required: false,
-                    },
-                    {
-                        name: 'completed',
-                        description: 'Show only completed tasks',
-                        type: 'boolean',
-                        required: false,
-                    },
-                    {
-                        name: 'overdue',
-                        description: 'Show only overdue tasks',
-                        type: 'boolean',
-                        required: false,
-                    },
-                ],
+                        {
+                            name: 'pending',
+                            description: 'Show only pending tasks',
+                            type: 'boolean',
+                            required: false,
+                        },
+                        {
+                            name: 'completed',
+                            description: 'Show only completed tasks',
+                            type: 'boolean',
+                            required: false,
+                        },
+                        {
+                            name: 'overdue',
+                            description: 'Show only overdue tasks',
+                            type: 'boolean',
+                            required: false,
+                        },
+                    ], inServerMode());
+                },
                 processCommand: async (command, context) => {
                     if (this.isServerMode(context)) {
                         return runServerVerb('ls', ['ls', 'list'], command, context);
@@ -299,15 +304,17 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
                 description: 'Add a new task',
                 acceptsRawInput: true,
                 valueRequired: true,
-                parameters: [
+                get parameters() {
+                    return withServerOptions('add', [
 
-                    {
-                        name: 'due',
-                        description: 'Due date (today, tomorrow, monday..sunday, next week, next month, YYYY-MM-DD)',
-                        type: 'string',
-                        required: false,
-                    },
-                ],
+                        {
+                            name: 'due',
+                            description: 'Due date (today, tomorrow, monday..sunday, next week, next month, YYYY-MM-DD)',
+                            type: 'string',
+                            required: false,
+                        },
+                    ], inServerMode());
+                },
                 processCommand: async (command, context) => {
                     if (this.isServerMode(context)) {
                         return runServerVerb('add', ['add'], command, context);
@@ -360,15 +367,17 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
                 description: 'Edit a task\'s text or due date',
                 acceptsRawInput: true,
                 valueRequired: true,
-                parameters: [
+                get parameters() {
+                    return withServerOptions('edit', [
 
-                    {
-                        name: 'due',
-                        description: 'New due date (or "none" to remove)',
-                        type: 'string',
-                        required: false,
-                    },
-                ],
+                        {
+                            name: 'due',
+                            description: 'New due date (or "none" to remove)',
+                            type: 'string',
+                            required: false,
+                        },
+                    ], inServerMode());
+                },
                 processCommand: async (command, context) => {
                     if (this.isServerMode(context)) {
                         return runServerVerb('edit', ['edit'], command, context);

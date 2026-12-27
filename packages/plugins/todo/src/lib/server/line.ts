@@ -31,7 +31,7 @@ export interface Signed {
 }
 
 const LONG = /^--([A-Za-z][\w-]*)(?:=([\s\S]*))?$/;
-const SHORT = /^-([A-Za-z])$/;
+const SHORT = /^-([A-Za-z])(?:=([\s\S]*))?$/;
 /** A word that is a signed list value (`+ui`, `-bug`, `-@ann`), as opposed to a flag. */
 const SIGNED = /^[+-][^\s-]/;
 
@@ -48,12 +48,13 @@ export function parseLine(words: readonly string[], spec: LineSpec): ParsedLine 
         const m = SHORT.exec(w);
         return !!m && m[1] in spec.short;
     };
+    // `-p=DEMO` is `--project=DEMO`
     const stops = (w: string): boolean => w === '--' || LONG.test(w) || isShortFlag(w);
     const flagOf = (word: string): { name: string; inline?: string } | undefined => {
         const l = LONG.exec(word);
         if (l) return { name: l[1].toLowerCase(), inline: l[2] };
         const s = SHORT.exec(word);
-        return s && s[1] in spec.short ? { name: spec.short[s[1]] } : undefined;
+        return s && s[1] in spec.short ? { name: spec.short[s[1]], inline: s[2] } : undefined;
     };
     for (let i = 0; i < words.length; i++) {
         const word = words[i];
@@ -110,27 +111,46 @@ export function signed(list: readonly string[] | undefined, person = false): Sig
 
 const truthy = (v: unknown): boolean => v === true || v === 'true';
 
-/**
- * What the line says: parsed from the raw line (repeated and signed values survive); for a caller
- * that sent only structured `args` and `positionals` (a script, another plugin), read from those.
- */
-export function readLine(command: CliProcessCommand, names: readonly string[], spec: LineSpec): ParsedLine {
-    const words = wordsAfter(command.rawCommand, names);
-    if (words.length || (!Object.keys(command.args ?? {}).length && !command.positionals?.length)) {
-        return parseLine(words, spec);
-    }
+/** The long name of an option key as the engine hands it over (`p` is `project`, `--Due` is `due`). */
+const nameOf = (key: string, spec: LineSpec): string => spec.short[key] ?? key.toLowerCase();
+
+/** Reads the options of a command that was called from code: `run({ command, args, options })` puts them in `command.args`. */
+function fromArgs(command: CliProcessCommand, spec: LineSpec): ParsedLine {
     const parsed: ParsedLine = { positionals: [...(command.positionals ?? [])], values: {}, lists: {}, bools: new Set(), unknown: [] };
     for (const [key, raw] of Object.entries(command.args ?? {})) {
-        const name = spec.short[key] ?? key;
+        if (raw === undefined || raw === null) continue;
+        const name = nameOf(key, spec);
         if (spec.bools.includes(name)) {
             if (truthy(raw)) parsed.bools.add(name);
         } else if (spec.lists.includes(name)) {
             parsed.lists[name] = (Array.isArray(raw) ? raw : [raw]).map(String);
         } else if (spec.values.includes(name)) {
-            if (raw !== true && raw !== false && raw !== undefined) parsed.values[name] = String(raw);
+            if (raw !== true && raw !== false) parsed.values[name] = String(raw);
         } else {
             parsed.unknown.push(`--${key}`);
         }
     }
     return parsed;
+}
+
+/**
+ * What the line says. A typed line is parsed from the raw line (repeated and signed values survive, as
+ * the person wrote them). A call from code (`run({ command, args, options })`, a script, another plugin)
+ * has no flags in the raw line, only the words and positionals: its options are in `args`, so when
+ * `args` holds an option the raw line does not, the options and positionals are read from the structured
+ * call instead.
+ */
+export function readLine(command: CliProcessCommand, names: readonly string[], spec: LineSpec): ParsedLine {
+    const words = wordsAfter(command.rawCommand, names);
+    const parsed = parseLine(words, spec);
+    const seen = new Set<string>([...Object.keys(parsed.values), ...Object.keys(parsed.lists), ...parsed.bools, ...parsed.unknown.map((u) => u.slice(2).toLowerCase())]);
+    // The engine also makes options of a typed `-bug` (the letters b, u and g): a key the words explain is not a sign of a call from code
+    const explained = (key: string): boolean =>
+        words.some((w) => {
+            if (w.startsWith('--')) return w.slice(2).split('=')[0].toLowerCase() === key.toLowerCase();
+            const letters = w.slice(1).split('=')[0];
+            return w.startsWith('-') && (letters === key || (key.length === 1 && letters.includes(key)));
+        });
+    const structured = Object.entries(command.args ?? {}).some(([key, v]) => v !== undefined && v !== null && !seen.has(nameOf(key, spec)) && !explained(key));
+    return structured ? fromArgs(command, spec) : parsed;
 }
