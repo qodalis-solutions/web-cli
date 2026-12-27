@@ -419,7 +419,7 @@ cli.EnableShell(o =&gt; &#123; o.Token = builder.Configuration["Shell:Token"]; o
 <h2 id="default-server">Choosing a server from your own commands</h2>
 <p>
     Commands that talk to a server without the user naming one (for example <code>server logs</code>,
-    <code>data-explorer</code>, <code>scp</code>) should not simply take the first configured server: it may be down,
+    <code>data</code>, <code>scp</code>) should not simply take the first configured server: it may be down,
     or protected by the users plugin while the user has not signed in to it. Use
     <code>cliDefaultServer(context)</code> from <code>&#64;qodalis/cli-core</code>. It returns the default server
     (<code>server default &lt;name&gt;</code>) when connected, otherwise the first connected server, and falls back to the
