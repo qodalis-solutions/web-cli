@@ -13,6 +13,21 @@ export class CliExecutionProcess implements ICliExecutionProcess {
      */
     outputCalled = false;
 
+    /**
+     * When set (by `run()`), a command that fails its parameter validation exits with code 1 instead of ending
+     * quietly with 0, so a program sees the failure.
+     */
+    failOnInvalid = false;
+
+    /** What the command threw, when it threw (the message and name `run()` reports in `error`). */
+    failure?: { message: string; name: string };
+
+    /** The process-registry entries of the commands this process ran (`run()` ends them when it stops early). */
+    readonly pids: number[] = [];
+
+    /** Set when the command to run does not exist (so `run()` reports `not_found` whatever the language). */
+    notFound = false;
+
     constructor(private readonly context: ICliExecutionContext) {}
 
     exit(
@@ -42,6 +57,7 @@ export class CliExecutionProcess implements ICliExecutionProcess {
         this.exitCode = undefined;
         this.data = undefined;
         this.outputCalled = false;
+        this.failure = undefined;
         this.running = true;
     }
 

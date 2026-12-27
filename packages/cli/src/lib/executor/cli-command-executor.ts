@@ -16,7 +16,13 @@ import {
     isCliAccessDeniedError,
     CliCommandGuardResult,
     splitShellWords,
+    quoteShellWord,
+    CliCommandResult,
+    CliRunCommand,
+    CliRunExitCode,
+    CliRunOptions,
 } from '@qodalis/cli-core';
+import { RunStop, createRunScope, rootOf } from './cli-run-scope';
 import { CliProcessRegistry_TOKEN } from '../services/cli-process-registry';
 import { CommandParser, CommandPart } from '../parsers';
 import { flagTakesNextWord, reconcileArgs } from '../parsers/reconcile-args';
@@ -98,7 +104,20 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
     public async executeCommand(
         command: string,
         context: ICliExecutionContext,
-        options?: { interactive?: boolean },
+        options?: { interactive?: boolean; input?: unknown },
+    ): Promise<void> {
+        await this.executeLine(command, context, options, true);
+    }
+
+    /**
+     * Runs a command line. `track` records its status as the person's (`$?`, the last command's result): a line
+     * typed or submitted by code does, a `run()` does not.
+     */
+    private async executeLine(
+        command: string,
+        context: ICliExecutionContext,
+        options: { interactive?: boolean; input?: unknown } | undefined,
+        track: boolean,
     ): Promise<void> {
         // A loop or condition typed at the prompt (`for f in *.md; do ...;
         // done`) runs like a one-line script, without stopping on errors
@@ -133,7 +152,7 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
         let shouldRunNext = true;
         // Data flowing through the pipeline — explicitly tracked so it survives
         // process.start() resets and failed commands.
-        let pipelineData: any = undefined;
+        let pipelineData: any = options?.input;
         // The capturing writer from the last executed command, used for stderr redirects.
         let lastCapturingWriter: CapturingTerminalWriter | undefined;
 
@@ -231,22 +250,26 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
                 lastExitSuccess =
                     context.process.exitCode === undefined ||
                     context.process.exitCode === 0;
-                this.lastExitCode = toExitStatus(context.process.exitCode);
+                if (track) {
+                    this.lastExitCode = toExitStatus(context.process.exitCode);
 
-                rootContext.lastCommandResult = {
-                    command: part.value,
-                    success: lastExitSuccess,
-                };
+                    rootContext.lastCommandResult = {
+                        command: part.value,
+                        success: lastExitSuccess,
+                    };
+                }
 
                 // Capture output for the next command in the chain
                 pipelineData = context.process.data;
             } catch (e) {
                 lastExitSuccess = false;
-                this.lastExitCode = 1;
-                rootContext.lastCommandResult = {
-                    command: part.value,
-                    success: false,
-                };
+                if (track) {
+                    this.lastExitCode = 1;
+                    rootContext.lastCommandResult = {
+                        command: part.value,
+                        success: false,
+                    };
+                }
                 // Failed command didn't produce usable output — preserve
                 // whatever data was available before the failure so that
                 // a >> redirect after || can still access it.
@@ -266,6 +289,195 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
                 rootContext.notifier?.clear();
             }
         }
+    }
+
+    /**
+     * Runs a command and returns its result (see {@link ICliCommandExecutorService.run}). The command gets its own
+     * process scope, so nothing it sets (data, exit code, abort) is seen by the caller or by another run.
+     */
+    public async run(
+        command: CliRunCommand,
+        options: CliRunOptions = {},
+        context?: ICliExecutionContext,
+    ): Promise<CliCommandResult> {
+        const parent = context;
+        if (!parent) {
+            return {
+                exitCode: 1,
+                error: { message: 'run() needs the context to run in: call context.run(...) or pass it as the third argument.', code: 'failed' },
+            };
+        }
+        const translator = rootOf(parent).translator;
+        const tr = (key: string, text: string, params?: Record<string, string | number>): string =>
+            translator ? translator.t(key, text, params) : text.replace(/\{(\w+)\}/g, (_m, k) => String(params?.[k] ?? _m));
+        // The scope links the caller's signal, the parent's and the timeout BEFORE anything is awaited: an abort
+        // that arrives while guards run is seen by the command (its signal is already aborted)
+        const scope = createRunScope(parent, options);
+        const scoped = scope.context as ICliExecutionHost;
+        const interactive = options.interactive === true;
+
+        let failure: unknown;
+        let settled: Promise<void> = Promise.resolve();
+        // Already aborted: the command is not started at all
+        if (!scope.stopReason()) {
+            const execution = (async (): Promise<void> => {
+                if (typeof command === 'string') {
+                    await this.executeLine(command, scoped, { interactive, input: options.input }, false);
+                } else {
+                    await this.runStructured(command, scoped, scope.process, interactive, options.input, options.inContext === true);
+                }
+            })();
+            settled = execution.then(
+                () => undefined,
+                (e) => {
+                    failure = e;
+                },
+            );
+        }
+
+        const stop: RunStop | undefined = await Promise.race([settled.then(() => undefined), scope.stopped]);
+        scope.dispose();
+        // The command may still be unwinding after an abort; whatever it does later is ignored
+        settled.catch(() => undefined);
+        if (stop) this.endProcesses(scoped, scope.process);
+
+        const stderr = scope.capture?.getCapturedStderr();
+        const output = scope.capture
+            ? [scope.capture.getCapturedText(), stderr].filter((x) => !!x).join('\n')
+            : undefined;
+        const base = { ...(output !== undefined ? { output } : {}) };
+
+        if (stop === 'aborted') {
+            return { exitCode: CliRunExitCode.Aborted, ...base, error: { message: tr('cli.run.aborted', 'The command was aborted.'), code: 'aborted' } };
+        }
+        if (stop === 'timeout') {
+            return {
+                exitCode: CliRunExitCode.Timeout,
+                ...base,
+                error: { message: tr('cli.run.timeout', 'The command did not finish within {ms} ms.', { ms: scope.timeoutMs }), code: 'timeout' },
+            };
+        }
+
+        // A throw that is only the command's exit (`process.exit(n)`) is not a failure of its own
+        if (failure instanceof ProcessExitedError) failure = undefined;
+        let exitCode = scope.process.exitCode ?? 0;
+        if (failure !== undefined) exitCode = exitCode || 1;
+        // `data` is what the command returned with `process.output(...)`: its terminal text is `output`
+        const data = scope.process.outputCalled ? scope.process.data : undefined;
+        if (exitCode === 0) return { exitCode: 0, ...(data !== undefined ? { data } : {}), ...base };
+
+        const notFound = scope.process.notFound;
+        if (exitCode < 0) exitCode = notFound ? CliRunExitCode.NotFound : 1;
+        const failed = data && typeof data === 'object' ? (data as { error?: unknown; errorCode?: unknown }) : undefined;
+        let code: string = typeof failed?.errorCode === 'string' ? failed.errorCode : 'failed';
+        if (notFound) code = 'not_found';
+        if (scope.promptAttempted()) code = 'prompt';
+        if (scope.interactiveAttempted()) code = 'interactive';
+        const thrown = scope.process.failure ?? (failure instanceof Error ? { message: failure.message, name: failure.name } : undefined);
+        const message =
+            (typeof failed?.error === 'string' ? failed.error : undefined) ??
+            thrown?.message ??
+            stderr ??
+            tr('cli.run.exited', 'The command exited with code {code}.', { code: exitCode });
+        return {
+            exitCode,
+            ...(data !== undefined ? { data } : {}),
+            ...base,
+            error: { message, code, ...(thrown?.name ? { name: thrown.name } : {}) },
+        };
+    }
+
+    /** After an abort or a timeout the run's process entries are over: `ps` must not list them as running. */
+    private endProcesses(context: ICliExecutionHost, process: CliExecutionProcess): void {
+        if (!process.pids.length) return;
+        const registry = context.services.get<ICliProcessRegistry>(CliProcessRegistry_TOKEN);
+        for (const pid of process.pids) registry?.kill(pid);
+    }
+
+    /**
+     * The object form of `run()`: the command words pick the processor (every word must name a command or
+     * sub-command), `args` reach it as positionals and `options` as given. Nothing is parsed, guessed or joined.
+     */
+    private async runStructured(
+        spec: { command: string | string[]; args?: string[]; options?: Record<string, unknown> },
+        context: ICliExecutionHost,
+        process: CliExecutionProcess,
+        interactive: boolean,
+        input: unknown,
+        inContext: boolean,
+    ): Promise<void> {
+        const words = (Array.isArray(spec.command) ? spec.command : spec.command.split(/\s+/))
+            .map((w) => String(w))
+            .filter((w) => w !== '');
+        process.start();
+
+        let level: ICliCommandProcessor[] =
+            inContext && context.contextProcessor ? (context.contextProcessor.processors ?? []) : this.registry.processors;
+        let processor: ICliCommandProcessor | undefined;
+        let unknown: string | undefined = words.length ? undefined : '';
+        let reached = 0;
+        for (const word of words) {
+            const lower = word.toLowerCase();
+            const next = level.find((p) => p.command.toLowerCase() === lower || p.aliases?.some((a) => a.toLowerCase() === lower));
+            if (!next) {
+                unknown = word;
+                break;
+            }
+            processor = next;
+            level = next.processors ?? [];
+            reached++;
+        }
+        if (!processor || unknown !== undefined) {
+            process.notFound = true;
+            const named = unknown ? [...words.slice(0, reached), unknown].join(' ') : words.join(' ');
+            context.writer.writeError(
+                context.translator.t('cli.run.command_not_found', 'Command not found: {command}', { command: named }),
+            );
+            process.exit(-1, { silent: true });
+            return;
+        }
+
+        const positionals = (spec.args ?? []).map((a) => String(a));
+        const args: Record<string, any> = {};
+        const rawArgs: Record<string, string | string[]> = {};
+        const declaredOf = (key: string) =>
+            processor!.parameters?.find((p) => p.name === key || p.aliases?.includes(key));
+        for (const [key, given] of Object.entries(spec.options ?? {})) {
+            const declared = declaredOf(key);
+            let value = given;
+            // A repeatable option always arrives as a list, as when it is typed
+            if ((declared?.repeatable || declared?.type === 'array') && value !== undefined && !Array.isArray(value)) value = [value];
+            const names = declared ? [declared.name, ...(declared.aliases ?? [])] : [key];
+            for (const name of names) {
+                args[name] = value;
+                if (value === undefined || value === null || typeof value === 'boolean') continue;
+                rawArgs[name] = Array.isArray(value) ? value.map((v) => String(v)) : String(value);
+            }
+        }
+        const procRegistry = context.services.get<ICliProcessRegistry>(CliProcessRegistry_TOKEN);
+        const display = [...words, ...positionals.map((a) => quoteShellWord(a))].join(' ');
+        const processEntry = procRegistry?.register(display);
+        if (processEntry) process.pids.push(processEntry.pid);
+        const commandToProcess: CliProcessCommand = {
+            command: words.join(' '),
+            chainCommands: words.slice(1).map((w) => w.toLowerCase()),
+            rawCommand: display,
+            args,
+            rawArgs,
+            data: input,
+        };
+        await this.executeProcessor(
+            processor,
+            commandToProcess,
+            words.join(' '),
+            context,
+            process,
+            processEntry,
+            false,
+            interactive,
+            // `value` is the positionals as a typed line would carry them (quoted, so the words survive a re-parse)
+            { value: positionals.length ? positionals.map((a) => quoteShellWord(a)).join(' ') : undefined, positionals },
+        );
     }
 
     /** Whether the command named first on the line takes literal input. */
@@ -351,6 +563,7 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
         const procRegistry = context.services.get<ICliProcessRegistry>(CliProcessRegistry_TOKEN);
         if (procRegistry) {
             processEntry = procRegistry.register(command);
+            process.pids.push(processEntry.pid);
         }
 
         const parsed = this.commandParser.parse(command);
@@ -421,6 +634,7 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
                 }
             }
 
+            process.notFound = true;
             context.writer.writeError(
                 `Command not found: ${context.writer.wrapInColor(commandName, CliForegroundColor.Cyan)}`,
             );
@@ -450,8 +664,41 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
             chainCommands: chainCommands,
             rawCommand: command,
             args: args,
+            rawArgs: CliArgsParser.collectRaw(parsedArgs, processor),
             data: data,
         };
+
+        return this.executeProcessor(
+            processor,
+            commandToProcess,
+            commandName,
+            context,
+            process,
+            processEntry,
+            muted,
+            interactive,
+        );
+    }
+
+    /**
+     * Runs a resolved processor: global parameters, positional value, guards,
+     * validation, hooks, the command itself, and its exit handling. Shared by
+     * command lines (parsed) and `run()` with the object form (not parsed).
+     * `preset` gives the positional value and words when nothing was parsed.
+     */
+    private async executeProcessor(
+        processor: ICliCommandProcessor,
+        commandToProcess: CliProcessCommand,
+        commandName: string,
+        context: ICliExecutionHost,
+        process: CliExecutionProcess,
+        processEntry: { pid: number; abortController: AbortController } | undefined,
+        muted: boolean,
+        interactive: boolean,
+        preset?: { value?: string; positionals: string[] },
+    ): Promise<CapturingTerminalWriter | undefined> {
+        const args = commandToProcess.args;
+        const data = commandToProcess.data;
 
         for (const handler of this.globalParameters) {
             // Skip global handler if the processor declares its own parameter
@@ -468,16 +715,20 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
 
         // Extract positional value BEFORE parameter validation so that
         // we can distinguish positional-mode from named-arg-mode.
-        const value =
-            processor.acceptsRawInput || processor.valueRequired
-                ? this.extractPositionalValue(commandName, processor)
-                : undefined;
+        const value = preset
+            ? preset.value
+            : processor.acceptsRawInput || processor.valueRequired
+              ? this.extractPositionalValue(commandName, processor)
+              : undefined;
 
         commandToProcess.value = value;
-        // Arguments as a shell splits them, for every command
-        commandToProcess.positionals = splitShellWords(
-            value ?? this.extractPositionalValue(commandName, processor) ?? '',
-        );
+        // Arguments as a shell splits them, for every command (verbatim when
+        // the caller gave them as a list)
+        commandToProcess.positionals = preset
+            ? preset.positionals
+            : splitShellWords(
+                  value ?? this.extractPositionalValue(commandName, processor) ?? '',
+              );
 
         // Global guards (auth, permissions, ...): registered once, run before
         // validation, hooks and the command itself.
@@ -507,7 +758,12 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
         // Required parameter validation only applies in named-arg mode.
         // When positional input is present the processor parses it internally.
         if (!this.validateBeforeExecution(context, processor, args, hasPositionalInput)) {
-            process.end();
+            if (process.failOnInvalid) {
+                this.failProcess(processEntry, context);
+                process.exit(1, { silent: true });
+            } else {
+                process.end();
+            }
             return;
         }
 
@@ -543,9 +799,21 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
         commandContext.signal = commandAbortController.signal;
         commandContext.http = new CliHttpClient(commandAbortController.signal);
 
+        // An abort that already happened (while guards ran, say) counts: the command's signal starts aborted
         const abortSub = context.onAbort.subscribe(() => {
             commandAbortController.abort();
         });
+        const outerSignal = context.signal;
+        const onOuterAbort = (): void => commandAbortController.abort();
+        if (outerSignal?.aborted) commandAbortController.abort();
+        else outerSignal?.addEventListener('abort', onOuterAbort, { once: true });
+        const neverStarted = (): boolean => {
+            if (!commandAbortController.signal.aborted) return false;
+            // Aborted before the command could start: it is not invoked at all
+            this.failProcess(processEntry, context);
+            process.exit(CliRunExitCode.Aborted, { silent: true });
+            return true;
+        };
 
         // Wrap the writer to capture stdout-equivalent output.
         // If the command doesn't call process.output() explicitly,
@@ -557,6 +825,8 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
         commandContext.writer = capturingWriter;
 
         try {
+            if (neverStarted()) return capturingWriter;
+
             // The command's saved state is loaded before it first runs
             // (done once per store; later calls return at once)
             await commandContext.state.initialize();
@@ -564,8 +834,12 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
             const hooks = processor.hooks ?? [];
 
             for (const hook of hooks.filter((h) => h.when === 'before')) {
+                if (neverStarted()) return capturingWriter;
                 await hook.execute(commandContext);
             }
+
+            // The last look before the command is invoked
+            if (neverStarted()) return capturingWriter;
 
             cancellable = new CancellablePromise<void>(
                 async (resolve, reject) => {
@@ -629,15 +903,23 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
             } else if (isCliAccessDeniedError(e)) {
                 // Authorization failures are expected outcomes: print the message only
                 this.failProcess(processEntry, context);
+                process.failure = { message: e.message, name: e.name };
                 context.writer.writeError(e.message);
                 context.process.exit(-1);
             } else {
                 this.failProcess(processEntry, context);
+                // What the command threw is what a program reads from the result
+                const thrown = e as { message?: unknown; name?: unknown } | undefined;
+                process.failure = {
+                    message: typeof thrown?.message === 'string' ? thrown.message : String(e),
+                    name: typeof thrown?.name === 'string' ? thrown.name : 'Error',
+                };
                 context.writer.writeError(`Error executing command: ${e}`);
                 context.process.exit(-1);
             }
         } finally {
             abortSub.unsubscribe();
+            outerSignal?.removeEventListener('abort', onOuterAbort);
         }
 
         return capturingWriter;
@@ -703,14 +985,20 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
 
             if (missingParams?.length) {
                 context.writer.writeError(
-                    `Missing required parameters: ${missingParams
-                        .map((p) =>
-                            context.writer.wrapInColor(
-                                `--${p.name}`,
-                                CliForegroundColor.Cyan,
-                            ),
-                        )
-                        .join(', ')}`,
+                    context.translator.t(
+                        'cli.validation.missing_required',
+                        'Missing required parameters: {names}',
+                        {
+                            names: missingParams
+                                .map((p) =>
+                                    context.writer.wrapInColor(
+                                        `--${p.name}`,
+                                        CliForegroundColor.Cyan,
+                                    ),
+                                )
+                                .join(', '),
+                        },
+                    ),
                 );
 
                 return false;

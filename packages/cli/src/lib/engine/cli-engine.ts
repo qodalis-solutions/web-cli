@@ -310,6 +310,7 @@ export class CliEngine {
             pendingServices: this.pendingServices,
             dragDropService: this.dragDropService,
         });
+        this.registry.translator = translator;
 
         this.bootService = new CliBoot(this.registry, services);
         // Debug/introspection commands and `pkg` use the module registry

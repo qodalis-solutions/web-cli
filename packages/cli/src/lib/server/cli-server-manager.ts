@@ -343,6 +343,8 @@ export class CliServerManager implements DefaultServerProvider {
                 existingProcessor &&
                 !this._bareAliases.has(existingProcessor)
             ) {
+                // A local UI of the server command (it runs `<server>:<command>`) hides nothing
+                if (existingProcessor.metadata?.extendsServerCommand) continue;
                 for (const server of servers) {
                     this.recordHidden(
                         server,

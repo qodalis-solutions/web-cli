@@ -16,11 +16,20 @@ export class CliTranslationService implements ICliTranslationService {
         defaultValue: string,
         params?: Record<string, string | number>,
     ): string {
+        return this.tIn(this.locale, key, defaultValue, params);
+    }
+
+    tIn(
+        locale: string,
+        key: string,
+        defaultValue: string,
+        params?: Record<string, string | number>,
+    ): string {
         let result: string | undefined;
 
-        // 1. Try current locale
-        if (this.locale !== 'en') {
-            result = this.translations.get(this.locale)?.[key];
+        // 1. Try the locale
+        if (locale !== 'en') {
+            result = this.translations.get(locale)?.[key];
         }
 
         // 2. Try 'en' translations (if explicitly registered)
@@ -36,9 +45,10 @@ export class CliTranslationService implements ICliTranslationService {
         // 4. Interpolate params
         if (params) {
             for (const [paramKey, paramValue] of Object.entries(params)) {
+                // A function, so `$&` or `$1` in a value is text, not a replacement pattern
                 result = result.replace(
                     new RegExp(`\\{${paramKey}\\}`, 'g'),
-                    String(paramValue),
+                    () => String(paramValue),
                 );
             }
         }

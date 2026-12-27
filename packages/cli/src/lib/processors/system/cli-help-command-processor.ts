@@ -7,6 +7,14 @@ import {
     CliIcon,
     ICliCommandProcessorRegistry,
     writeWrapped,
+    isJsonOutput,
+    writeJsonResult,
+    translateCommandDescription,
+    translateLongDescription,
+    translateExample,
+    translateOptionDescription,
+    translateOptionExample,
+    translateChoiceLabel,
 } from '@qodalis/cli-core';
 import { DefaultLibraryAuthor } from '@qodalis/cli-core';
 import { CliProcessorsRegistry_TOKEN } from '../../tokens';
@@ -25,6 +33,19 @@ export class CliHelpCommandProcessor implements ICliCommandProcessor {
     description = 'Displays help for a command';
 
     acceptsRawInput?: boolean | undefined = true;
+
+    supportsJsonOutput = true;
+
+    examples = ['help --json', 'help data-explorer saved --json'];
+
+    parameters = [
+        {
+            name: 'json',
+            description: 'Print the command tree (or one command) as JSON: names, parameters, examples',
+            required: false,
+            type: 'boolean',
+        },
+    ];
 
     author = DefaultLibraryAuthor;
 
@@ -45,6 +66,29 @@ export class CliHelpCommandProcessor implements ICliCommandProcessor {
         );
 
         const [_, ...commandsToHelp] = command.command.split(' ');
+
+        // `help --json`: what can be called, as data (see `ICliCommandProcessorRegistry.describe`)
+        if (isJsonOutput(command.args)) {
+            const tree = registry.describe?.({ command: commandsToHelp.join(' '), translator: context.translator });
+            if (!tree) {
+                writeJsonResult(
+                    context,
+                    { success: false, error: t.t('cli.help.json_unsupported', 'This engine cannot describe its commands.'), errorCode: 'not_supported' },
+                    { exitCode: 1 },
+                );
+            } else if (commandsToHelp.length === 0) {
+                writeJsonResult(context, tree);
+            } else if (tree.length === 0) {
+                writeJsonResult(
+                    context,
+                    { success: false, error: t.t('cli.help.unknown_command', 'Unknown command: {command}', { command: commandsToHelp.join(' ') }), errorCode: 'not_found' },
+                    { exitCode: 1 },
+                );
+            } else {
+                writeJsonResult(context, tree[0]);
+            }
+            return;
+        }
 
         if (commandsToHelp.length === 0) {
             await context.executor.executeCommand('version', context);
@@ -82,6 +126,7 @@ export class CliHelpCommandProcessor implements ICliCommandProcessor {
                         processor.description,
                         processor.command,
                         context,
+                        processor.descriptionKey,
                     );
                     if (narrow) {
                         writer.writeln(`  ${icon} ${name}${aliasText}`);
@@ -158,11 +203,12 @@ export class CliHelpCommandProcessor implements ICliCommandProcessor {
         description: string | undefined,
         processorCommand: string,
         context: ICliExecutionContext,
+        descriptionKey?: string,
     ): string {
-        if (!description) return '';
-        return context.translator.t(
-            `cli.${processorCommand}.description`,
-            description,
+        return translateCommandDescription(
+            context.translator,
+            processorCommand.split('.'),
+            { description, descriptionKey },
         );
     }
 
@@ -206,7 +252,7 @@ export class CliHelpCommandProcessor implements ICliCommandProcessor {
 
         if (processor.description) {
             headerLines.push(
-                this.translateDescription(processor.description, keyPath, context),
+                this.translateDescription(processor.description, keyPath, context, processor.descriptionKey),
             );
         }
 
@@ -242,9 +288,24 @@ export class CliHelpCommandProcessor implements ICliCommandProcessor {
         }
 
         // ── Description ──────────────────────────────────────────
+        const path = keyPath.split('.');
+        const longDescription = translateLongDescription(t, path, processor);
+        if (longDescription) {
+            writer.writeln();
+            writeWrapped(context, longDescription, 2);
+        }
         if (processor.writeDescription) {
             writer.writeln();
             processor.writeDescription(context);
+        }
+        if (processor.examples?.length) {
+            writer.writeln();
+            writer.writeln(
+                `  ${BOLD}${writer.wrapInColor(t.t('cli.common.examples', 'Examples:').replace(/:$/, ''), CliForegroundColor.Yellow)}${RESET}`,
+            );
+            processor.examples.forEach((example, index) => {
+                writer.writeln(`    ${translateExample(t, path, index, example)}`);
+            });
         }
 
         // ── Subcommands ──────────────────────────────────────────
@@ -267,6 +328,7 @@ export class CliHelpCommandProcessor implements ICliCommandProcessor {
                     sub.description,
                     `${keyPath}.${sub.command}`,
                     context,
+                    sub.descriptionKey,
                 );
                 if (narrow) {
                     writer.writeln(`    ${subName}${subAliases}`);
@@ -290,7 +352,7 @@ export class CliHelpCommandProcessor implements ICliCommandProcessor {
             );
 
             commandParams.forEach((param) => {
-                this.writeParameter(param, context, isNarrow(context));
+                this.writeParameter(param, context, isNarrow(context), path);
             });
         }
 
@@ -355,9 +417,10 @@ export class CliHelpCommandProcessor implements ICliCommandProcessor {
     }
 
     private writeParameter(
-        param: { name: string; aliases?: string[]; type: string; description: string; required: boolean; defaultValue?: any; allowedValues?: string[]; examples?: string[] },
+        param: { name: string; aliases?: string[]; type: string; description: string; descriptionKey?: string; required: boolean; defaultValue?: any; allowedValues?: string[]; examples?: string[] },
         context: ICliExecutionContext,
         narrow = false,
+        path?: string[],
     ) {
         const { writer, translator } = context;
         const aliases = param.aliases?.length
@@ -367,6 +430,10 @@ export class CliHelpCommandProcessor implements ICliCommandProcessor {
             `--${param.name}${aliases}`,
             CliForegroundColor.Cyan,
         );
+        // Command options are translated (`cli.<path>.options.<name>.*`); global ones are passed translated
+        const description = path
+            ? translateOptionDescription(translator, path, param)
+            : param.description;
         const typeStr = `${DIM}<${param.type}>${RESET}`;
         const required = param.required
             ? writer.wrapInColor(` ${translator.t('cli.help.required', '(required)')}`, CliForegroundColor.Red)
@@ -376,20 +443,23 @@ export class CliHelpCommandProcessor implements ICliCommandProcessor {
                 ? `${DIM} [${param.defaultValue}]${RESET}`
                 : '';
         const allowed = param.allowedValues?.length
-            ? `${DIM}${translator.t('cli.help.one_of', 'one of:')}${RESET} ${param.allowedValues.map((v) => writer.wrapInColor(v, CliForegroundColor.Magenta)).join(', ')}`
+            ? `${DIM}${translator.t('cli.help.one_of', 'one of:')}${RESET} ${param.allowedValues.map((v) => {
+                const label = path ? translateChoiceLabel(translator, path, param.name, v) : undefined;
+                return writer.wrapInColor(label ? `${v} (${label})` : v, CliForegroundColor.Magenta);
+            }).join(', ')}`
             : '';
         const examples = param.examples?.length
-            ? `${DIM}${translator.t('cli.help.for_example', 'e.g.')}${RESET} ${param.examples.map((v) => writer.wrapInColor(v, CliForegroundColor.Magenta)).join(', ')}`
+            ? `${DIM}${translator.t('cli.help.for_example', 'e.g.')}${RESET} ${param.examples.map((v, i) => writer.wrapInColor(path ? translateOptionExample(translator, path, param.name, i, v) : v, CliForegroundColor.Magenta)).join(', ')}`
             : '';
         if (narrow) {
             writer.writeln(`    ${nameStr} ${typeStr}${required}${defaultVal}`);
-            writeWrapped(context, param.description, 6);
+            writeWrapped(context, description, 6);
             if (allowed) writer.writeln(`      ${allowed}`);
             if (examples) writer.writeln(`      ${examples}`);
             return;
         }
         writer.writeln(
-            `    ${nameStr} ${typeStr}  ${param.description}${required}${defaultVal}`,
+            `    ${nameStr} ${typeStr}  ${description}${required}${defaultVal}`,
         );
         if (allowed) {
             writer.writeln(`      ${allowed}`);

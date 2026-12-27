@@ -137,4 +137,32 @@ describe('CliServerManager hidden server commands', () => {
         expect(registry.findProcessor('users', [])).toBe(listusers);
         expect(registry.findProcessor('ratebell:users', [])).toBeDefined();
     });
+
+    it('does not report a server command whose local UI declares extendsServerCommand', async () => {
+        const registry = new CliCommandProcessorRegistry();
+        const ui: any = {
+            command: 'data',
+            metadata: { extendsServerCommand: true },
+            processCommand: async () => undefined,
+        };
+        registry.registerProcessor(ui);
+        const connection: any = {
+            connected: true,
+            commands: [{ command: 'data', description: 'Data explorer' }],
+            connect: async () => undefined,
+            stopHealthCheck: () => undefined,
+            startHealthCheck: () => undefined,
+        };
+        const manager = new CliServerManager(registry);
+        const logger = { warn: jasmine.createSpy('warn'), info: () => undefined };
+        (manager as any)._logger = logger;
+        manager.connections.set('node', connection);
+
+        await manager.reconnect('node');
+
+        expect(manager.hiddenCommands).toEqual([]);
+        expect(logger.warn).not.toHaveBeenCalled();
+        expect(registry.findProcessor('data', [])).toBe(ui);
+        expect(registry.findProcessor('node:data', [])).toBeDefined();
+    });
 });

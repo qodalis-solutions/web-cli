@@ -23,6 +23,9 @@ import {
     CliFullScreenOptions,
     ICliNotifier,
     ICliEventBus,
+    CliCommandResult,
+    CliRunCommand,
+    CliRunOptions,
 } from '@qodalis/cli-core';
 import { Terminal } from '@xterm/xterm';
 import { Subject } from 'rxjs';
@@ -96,6 +99,15 @@ export class CliCommandExecutionContext implements ICliExecutionContext {
     submitCommand: (command: string) => Promise<void>;
 
     events?: ICliEventBus;
+
+    /** Runs a command in its own scope; it is aborted with this command (see ICliExecutionContext.run). */
+    run = (command: CliRunCommand, options?: CliRunOptions): Promise<CliCommandResult> =>
+        this.executor.run
+            ? this.executor.run(command, options, this)
+            : Promise.resolve({
+                  exitCode: 1,
+                  error: { message: this.translator.t('cli.run.unsupported', 'This engine cannot run commands from code.'), code: 'failed' },
+              });
 
     /** Set by the executor: typed at the prompt, output shown (see ICliExecutionContext.interactive) */
     interactive = false;

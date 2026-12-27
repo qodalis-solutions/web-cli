@@ -27,6 +27,9 @@ import {
     ICliNotifier,
     ICliEventBus,
     ICliEventBus_TOKEN,
+    CliCommandResult,
+    CliRunCommand,
+    CliRunOptions,
 } from '@qodalis/cli-core';
 import { CliBackgroundServiceRegistry } from '../services/background';
 import { CliHttpClient } from '../services/cli-http-client';
@@ -460,6 +463,16 @@ export class CliExecutionContext
         if (this.releaseHeldInputAtPrompt) {
             this.replayHeldInput();
         }
+    }
+
+    /** Runs a command in its own scope and returns its result (see ICliExecutionContext.run). */
+    run(command: CliRunCommand, options?: CliRunOptions): Promise<CliCommandResult> {
+        return this.executor.run
+            ? this.executor.run(command, options, this)
+            : Promise.resolve({
+                  exitCode: 1,
+                  error: { message: this.translator.t('cli.run.unsupported', 'This engine cannot run commands from code.'), code: 'failed' },
+              });
     }
 
     /**

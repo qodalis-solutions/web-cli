@@ -1,5 +1,5 @@
 import { ICliCommandParameterDescriptor, splitShellWords } from '@qodalis/cli-core';
-import { ParsedArg, ParsedToken } from './command-parser';
+import { ParsedArg, ParsedToken, parseOptionValue, withRaw } from './command-parser';
 
 /**
  * Re-interprets parsed tokens using processor parameter descriptors to support
@@ -45,7 +45,10 @@ export function reconcileArgs(
                 tokens[i + 1].kind === 'word'
             ) {
                 const nextToken = tokens[i + 1] as { kind: 'word'; value: string };
-                args.push({ name: last.name, value: parseValue(unquote(nextToken.value)) });
+                {
+                    const raw = unquote(nextToken.value);
+                    args.push(withRaw({ name: last.name, value: parseOptionValue(raw) }, raw));
+                }
                 i++;
             } else {
                 args.push({ name: last.name, value: true });
@@ -59,7 +62,7 @@ export function reconcileArgs(
             : null;
         const stuckDescriptor = stuck ? findDescriptor(stuck[1], descriptors) : undefined;
         if (stuck && stuckDescriptor && stuckDescriptor.type !== 'boolean') {
-            args.push({ name: stuck[1], value: parseValue(stuck[2]) });
+            args.push(withRaw({ name: stuck[1], value: parseOptionValue(stuck[2]) }, stuck[2]));
             continue;
         }
 
@@ -72,13 +75,11 @@ export function reconcileArgs(
         ) {
             // Consume the next word token as this flag's value
             const nextToken = tokens[i + 1] as { kind: 'word'; value: string };
-            args.push({
-                name: token.name,
-                value: parseValue(unquote(nextToken.value)),
-            });
+            const raw = unquote(nextToken.value);
+            args.push(withRaw({ name: token.name, value: parseOptionValue(raw) }, raw));
             i++; // skip consumed word
         } else {
-            args.push({ name: token.name, value: token.value });
+            args.push(withRaw({ name: token.name, value: token.value }, token.raw));
         }
     }
 
@@ -138,10 +139,4 @@ function expandShortFlags(
 /** A value as one shell word: `"a b"` -> `a b`, `my\\ file` -> `my file`. */
 function unquote(value: string): string {
     return splitShellWords(value).join(' ');
-}
-
-function parseValue(value: string): string | number | boolean {
-    if (value.length > 0 && !isNaN(Number(value))) return Number(value);
-    if (value === 'true' || value === 'false') return value === 'true';
-    return value;
 }
