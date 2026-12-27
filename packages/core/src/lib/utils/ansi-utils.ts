@@ -108,7 +108,7 @@ function isWideCharacter(cp: number): boolean {
  * OSC and other string sequences (`ESC ] ... BEL|ST`, also DCS, SOS, PM, APC), two-character escapes, and every C0/C1 control
  * character (newline and tab included) and DEL.
  */
-const CONTROL_SEQUENCES = /\x1b\[[0-?]*[ -\/]*[@-~]|\x1b[\]PX^_][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-Z\\-_]|\x9b[0-?]*[ -\/]*[@-~]|[\x00-\x1f\x7f-\x9f]/g;
+const CONTROL_SEQUENCES = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b[\]PX^_][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-Z\\-_]|\x9b[0-?]*[ -/]*[@-~]|[\x00-\x1f\x7f-\x9f]/g;
 
 /**
  * Make text from a server safe to print on one line of the terminal: remove escape sequences (colors included) and control

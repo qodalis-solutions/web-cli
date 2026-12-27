@@ -35,7 +35,7 @@ export class FlowExampleComponent {
             const from = lines.findIndex((l) => new RegExp(`^  - id: ${this.step}\\s*$`).test(l));
             if (from < 0) throw new Error(`no step ${this.step} in ${this.file}`);
             let to = from + 1;
-            while (to < lines.length && !/^  - /.test(lines[to]) && !/^\S/.test(lines[to])) to++;
+            while (to < lines.length && !/^ {2}- /.test(lines[to]) && !/^\S/.test(lines[to])) to++;
             return lines.slice(from, to).join('\n').replace(/\s+$/, '');
         }
         return lines.join('\n');
