@@ -176,8 +176,8 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 </div>
 <div class="code-block">
     <span class="code-label">python</span>
-    <pre ngNonBindable><code>event_bus.subscribe("invoice:paid", record, CliEventSubscribeOptions(
-    group="billing.ledger", parallel=4, rate_per_second=5))</code></pre>
+    <pre ngNonBindable><code>options = CliEventSubscribeOptions(group="billing.ledger", parallel=4, rate_per_second=5)
+event_bus.subscribe("invoice:paid", record, options)</code></pre>
 </div>
 <div class="code-block">
     <span class="code-label">csharp</span>
