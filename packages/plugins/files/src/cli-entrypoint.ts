@@ -6,7 +6,7 @@ import {
 import { API_VERSION } from './lib/version';
 import { IFileSystemService_TOKEN } from './lib/interfaces';
 import { IFileSystemService } from './lib/interfaces';
-import { IndexedDbFileSystemService } from './lib/services';
+import { IndexedDbFileSystemService, VirtualFsFileTransferService, cliFileSystemProvider } from './lib/services';
 import { FilePathCompletionProvider } from './lib/completion/file-path-completion-provider';
 import { CliLsCommandProcessor } from './lib/processors/cli-ls-command-processor';
 import { CliCdCommandProcessor } from './lib/processors/cli-cd-command-processor';
@@ -55,6 +55,8 @@ const module: ICliModule = {
             provide: IFileSystemService_TOKEN,
             useClass: IndexedDbFileSystemService,
         },
+        // The same file system through core's contract (`getFileSystem(context)`); the plugin's own token keeps working
+        cliFileSystemProvider,
         {
             provide: ICliCompletionProvider_TOKEN,
             useClass: FilePathCompletionProvider,

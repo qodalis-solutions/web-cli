@@ -8,7 +8,7 @@ import { ICliModule, ICliConfigurableModule, ICliCompletionProvider_TOKEN, ICliF
 import { Subscription } from 'rxjs';
 import { API_VERSION } from './lib/version';
 import { IFileSystemService_TOKEN } from './lib/interfaces';
-import { IndexedDbFileSystemService, VirtualFsFileTransferService } from './lib/services';
+import { IndexedDbFileSystemService, VirtualFsFileTransferService, cliFileSystemProvider } from './lib/services';
 import { IFileSystemService } from './lib/interfaces';
 import { CliFilesPermissions, createFileAccessPolicy, followUserAccounts, followUserSession } from './lib/services/files-access';
 import { FilePathCompletionProvider } from './lib/completion/file-path-completion-provider';
@@ -123,6 +123,8 @@ export const filesModule: ICliFilesModule = {
             provide: IFileSystemService_TOKEN,
             useValue: fsService,
         },
+        // The same file system through core's contract (`getFileSystem(context)`), over whichever service is registered
+        cliFileSystemProvider,
         {
             provide: ICliCompletionProvider_TOKEN,
             useValue: new FilePathCompletionProvider(fsService),

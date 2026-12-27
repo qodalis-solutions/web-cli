@@ -53,6 +53,7 @@ filesModule.configure({ showPathInPrompt: false });
 - Paths complete with Tab.
 - The module registers the file transfer service that other plugins (`wget`, `scp`) use to read and write local files.
 - With an auth module such as `@qodalis/cli-users`, files get owners and rwx checks, and each user gets a home directory. The permissions `files:admin` (bypass checks) and `files:chown` (chmod/chown files owned by others) can be granted.
+- The module registers the same file system through core's contract (`ICliFileSystem_TOKEN`, an `ICliFileSystem` adapter, `FilesCliFileSystem`) however it is installed: `filesModule` from npm (Angular, React, Vue, plain `engine.registerModules`) and the `pkg add files` bundle alike. Other plugins read and write files with `getFileSystem(context)` / `requireFileSystem(context)` from `@qodalis/cli-core` without depending on this package. Its own service (`IFileSystemService_TOKEN`) is unchanged. The adapter follows the contract: `~` is the home directory, the empty path is the current directory, errors carry the path as given, and `writeBytes` of content that is not valid UTF-8 is refused with `unsupported` (the files are text).
 - The package also exports `ServerFileSystemService`, an `IFileSystemService` backed by a server's `/api/qcli/fs/*` API. `filesModule` itself always uses IndexedDB.
 
 ## Commands
