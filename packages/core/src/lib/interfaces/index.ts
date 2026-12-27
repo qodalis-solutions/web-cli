@@ -59,3 +59,4 @@ export * from './notifier';
 export * from './user-events';
 
 export * from './audit';
+export * from './file-system';

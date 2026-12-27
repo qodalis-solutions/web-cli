@@ -51,7 +51,12 @@ Hosts register the module through the `modules` input/prop, `resolveCliModulePro
 | `ICliExecutionContext` | Passed to every command: `writer`, `reader`, `state`, `http`, `clipboard`, `spinner`, `progressBar`, `services`, full-screen mode, abort signal |
 | `ICliTerminalWriter` | Output: `writeln`, `writeSuccess`, `writeError`, `writeTable`, `writeJson`, `writeBox`, `wrapInColor`, ... |
 | `ICliInputReader` | Prompts: `readLine`, `readPassword`, `readConfirm`, `readSelect`, `readMultiSelect`, `readNumber`, `readDate`, `readFile` |
-| `CliProcessCommand` | The parsed command: `command`, `value`, `args`, `rawCommand` |
+| `CliProcessCommand` | The parsed command: `command`, `value`, `positionals`, `args` (typed by the parameter descriptors), `rawArgs` (every option value as typed), `rawCommand` |
+| `CliRunOptions`, `CliCommandResult`, `runCommand` | Calling a command from code: `context.run(command, { signal, timeoutMs, capture, interactive, inContext, input })` gives `{ exitCode, data, output, error }`; `runCommand(context, command, options)` is `context.run` with a fallback for hosts that predate it |
+| `CliCommandDescription` | What `registry.describe()` and `help --json` list: every command, sub-command and parameter, as JSON |
+| `ICliFileSystem`, `ICliFileSystem_TOKEN` | The file-system contract commands use (promise-based, typed `CliFileSystemError`); `getFileSystem(context)` / `requireFileSystem(context)` resolve it, `CliMemoryFileSystem` is an in-memory one for tests, `runCliFileSystemContract` (in `@qodalis/cli`'s testing helpers) checks a provider; `~` is `home()`, errors carry the path as given and are recognised by `isCliFileSystemError` (a brand, not `instanceof`) |
+| `translateOptionDescription` and friends | The lookup of translated command, option, example and choice texts (`cli.<path>.options.<name>.description`, then `descriptionKey`, then the literal) |
+| `isJsonOutput(args, { output? })`, `writeJsonResult`, `runCommand`, `translatorForLocale` | The `--json` convention (one JSON line, data through `process.output`; `{ output: false }` for a command whose `--output` names a file), calling another command from a command, and a translator for another language than the current one (`translatorForLocale`, over the optional `ICliTranslationService.tIn`; `withLocale` is the fallback) |
 | `CliOptions` | Options shared by the engine and wrappers (`servers`, `logLevel`, `packageSources`, ...) |
 | `API_VERSION` | The module API version a plugin is built against |
 

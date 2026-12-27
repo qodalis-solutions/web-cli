@@ -2,6 +2,7 @@ import type {
     ICliCommandChildProcessor,
     ICliCommandProcessor,
 } from './command-processor';
+import type { CliCommandDescription, CliDescribeOptions } from '../models/run';
 
 /**
  * Represents a registry for command processors
@@ -52,6 +53,12 @@ export interface ICliCommandProcessorRegistry {
      * @param processor
      */
     unregisterProcessor(processor: ICliCommandProcessor): void;
+
+    /**
+     * A JSON-serialisable description of what can be called: every command and nested sub-command with its
+     * parameters, examples and whether it supports `--json`. Provided by the engine's registry.
+     */
+    describe?(options?: CliDescribeOptions): CliCommandDescription[];
 }
 
 /**

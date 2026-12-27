@@ -251,6 +251,13 @@ export type CliProcessorMetadata = Record<string, any> & {
     requireServer?: boolean;
 
     /**
+     * The processor is the terminal UI of the server command of the same name: it runs that command (as
+     * `<server>:<name>`) and renders its answer. The server's bare name then belongs to it on purpose, so the CLI
+     * does not report the server command as hidden.
+     */
+    extendsServerCommand?: boolean;
+
+    /**
      * The connected server the command runs on (server commands); help names it.
      */
     server?: string;
