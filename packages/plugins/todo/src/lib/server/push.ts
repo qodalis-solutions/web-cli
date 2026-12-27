@@ -63,14 +63,12 @@ interface Target {
 const isNotFound = (err: unknown): boolean => err instanceof TasksApiError && err.isTaskNotFound;
 
 /**
- * Whether a project is the caller's own personal project: private, not archived, and the account is itself a member with the role admin. Being an
- * administrator of the plugin gives the role `admin` on every project and says nothing about it: the project answer's `member` (or, on an older
- * server, the members list) does.
+ * Whether a project is the caller's own personal project: private, not archived, and the members list has an entry for the account ITSELF
+ * (kind user, its id) with the role admin. A role from `tasks:admin`, a membership through a group and the project answer's `member` flag
+ * (which counts groups and any role) do not count: the members list is always read.
  */
 async function isOwnPersonal(client: TasksClient, project: ProjectView, identity: Identity): Promise<boolean> {
-    if (!project.private || project.archived || project.role !== 'admin') return false;
-    if (project.member === true) return true;
-    if (project.member === false) return false;
+    if (!project.private || project.archived || !identity.id) return false;
     const members = await client.getMembers(project.key);
     return members.some((m) => m.kind === 'user' && m.subjectId === identity.id && m.role === 'admin');
 }

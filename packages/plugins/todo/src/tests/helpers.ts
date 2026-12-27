@@ -46,7 +46,13 @@ export function installApi(routes: Record<string, Handler>): Call[] {
             headers: (init?.headers as Record<string, string>) ?? {},
         };
         calls.push(call);
-        const handler = routes[`${method} ${path}`];
+        let handler = routes[`${method} ${path}`];
+        if (handler === undefined) {
+            // `GET /projects/:key/members`: a route with a parameter
+            for (const [pattern, value] of Object.entries(routes)) {
+                if (pattern.includes(':') && new RegExp(`^${pattern.replace(/:[a-z]+/gi, '[^/]+')}$`).test(`${method} ${path}`)) handler = value;
+            }
+        }
         if (handler === undefined) {
             return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
         }

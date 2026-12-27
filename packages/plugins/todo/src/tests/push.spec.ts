@@ -7,8 +7,10 @@ const sig = (c: Call) => `${c.method} ${c.path}`;
 const ME = { id: 'u-nico', name: 'Nicolae Lupei' };
 
 /** The routes every push needs: who am I, and a Personal project that is mine (or not there yet). */
+const ownMembers = { items: [{ kind: 'user', subjectId: ME.id, name: 'x', role: 'admin' }], total: 1 };
 const base = (extra: Record<string, any> = {}) => ({
     'GET /../sessions/current': sessionAs(ME.id, ME.name),
+    'GET /projects/:key/members': ownMembers,
     ...extra,
 });
 
@@ -101,10 +103,13 @@ describe('todo push', () => {
 
     it('with only a name from /auth/me (no id) it still refuses the personal project', async () => {
         await addLocal('add One');
-        const calls = installApi({ 'GET /../sessions/current': notFound(), 'GET /../auth/me': { username: 'root' } });
+        // the project does not exist, so only the missing account id can stop the push
+        const calls = installApi({ 'GET /../sessions/current': notFound(), 'GET /../auth/me': { username: 'root' }, 'GET /projects/ROOT': notFound(), 'POST /projects': personal('ROOT'), 'POST /tasks': taskView('ROOT-1') });
         const r = await s.harness.execute('todo push --yes');
         expect(r.exitCode).toBe(1);
+        expect(r.stderr.join('\n')).toContain('--project KEY');
         expect(calls.some((c) => c.method === 'POST')).toBe(false);
+        expect(calls.some((c) => c.path === '/projects/ROOT')).toBe(false);
     });
 
     it('shows what will be copied and does nothing without a confirmation when nobody can be asked', async () => {
@@ -139,83 +144,47 @@ describe('todo push', () => {
         expect(texts()).toEqual(['One']);
     });
 
-    it('verifies the remembered project on every push: it is private, not archived, and the account is an admin member', async () => {
+    /** Pushes once (so the personal project is remembered), then adds a task for the next push. */
+    async function rememberPersonal(): Promise<void> {
         await addLocal('add One');
-        const calls = installApi(personalRoutes());
+        installApi(personalRoutes());
         await s.harness.execute('todo push --yes');
         await addLocal('add Two');
-        calls.length = 0;
-        (window.fetch as jasmine.Spy).and.callFake(async (input: any, init?: any) => {
-            const url = new URL(String(input));
-            const path = url.pathname.replace('/api/v1/qcli/tasks', '');
-            const method = init?.method ?? 'GET';
-            calls.push({ method, url: String(input), path, query: {}, body: init?.body ? JSON.parse(init.body) : undefined, headers: {} });
-            if (url.pathname.endsWith('/sessions/current')) return new Response(JSON.stringify(sessionAs(ME.id, ME.name)), { status: 200 });
-            if (method === 'GET' && path === '/projects/NICOLAEL') return new Response(JSON.stringify(personal('NICOLAEL')), { status: 200 });
-            return new Response(JSON.stringify(taskView('NICOLAEL-2', { reporter: { id: ME.id, name: ME.name } })), { status: 201 });
-        });
+    }
+
+    it('verifies the remembered project on every push by reading its members list, and reuses it when it is the account\'s own', async () => {
+        await rememberPersonal();
+        const calls = installApi(base({ 'GET /projects/NICOLAEL': personal('NICOLAEL'), 'POST /tasks': taskView('NICOLAEL-2', { reporter: { id: ME.id, name: ME.name } }) }));
         const r = await s.harness.execute('todo push --yes');
         expect(r.output).toContain('Pushed 1 of 1 to NICOLAEL.');
-        expect(calls.filter((c) => c.method === 'POST').map(sig)).toEqual(['POST /tasks']);
+        expect(calls.map(sig).filter((x) => x.startsWith('GET /projects/NICOLAEL'))).toContain('GET /projects/NICOLAEL/members');
         expect(calls.some((c) => c.method === 'POST' && c.path === '/projects')).toBe(false);
     });
 
-    for (const [why, project] of [
-        ['it is not private', personal('NICOLAEL', { private: false })],
-        ['it is archived', personal('NICOLAEL', { archived: true })],
-        ['the account is only an administrator of the plugin (member false)', personal('NICOLAEL', { member: false })],
-        ['the account is a member but not an admin', personal('NICOLAEL', { role: 'member' })],
+    for (const [why, project, members] of [
+        ['it is not private', personal('NICOLAEL', { private: false }), ownMembers],
+        ['it is archived', personal('NICOLAEL', { archived: true }), ownMembers],
+        ['the account is in it only through a group (member true, a group entry as admin)', personal('NICOLAEL', { member: true }), { items: [{ kind: 'group', subjectId: 'g-it', name: 'it', role: 'admin' }], total: 1 }],
+        ['the account is a tasks:admin who sees it through a group as viewer (member true, role admin)', personal('NICOLAEL', { member: true, role: 'admin' }), { items: [{ kind: 'group', subjectId: 'g-it', name: 'it', role: 'viewer' }, { kind: 'user', subjectId: 'anna', name: 'anna', role: 'admin' }], total: 2 }],
+        ['the account is a member but not an admin', personal('NICOLAEL', { role: 'member' }), { items: [{ kind: 'user', subjectId: ME.id, name: 'x', role: 'member' }], total: 1 }],
+        ['the account is not in the members list (member false, an administrator of the plugin)', personal('NICOLAEL', { member: false }), { items: [{ kind: 'user', subjectId: 'anna', name: 'anna', role: 'admin' }], total: 1 }],
     ] as const) {
         it(`forgets the remembered project and creates a new one when ${why}`, async () => {
-            await addLocal('add One');
-            const routes = personalRoutes();
-            const calls = installApi(routes);
-            await s.harness.execute('todo push --yes');
-            await addLocal('add Two');
-            calls.length = 0;
-            (window.fetch as jasmine.Spy).and.callFake(async (input: any, init?: any) => {
-                const url = new URL(String(input));
-                const path = url.pathname.replace('/api/v1/qcli/tasks', '');
-                const method = init?.method ?? 'GET';
-                const body = init?.body ? JSON.parse(init.body) : undefined;
-                calls.push({ method, url: String(input), path, query: {}, body, headers: {} });
-                if (url.pathname.endsWith('/sessions/current')) return new Response(JSON.stringify(sessionAs(ME.id, ME.name)), { status: 200 });
-                if (method === 'GET' && path === '/projects/NICOLAEL') return new Response(JSON.stringify(project), { status: 200 });
-                if (method === 'GET' && path === '/projects/NICOLAEL2') return new Response(JSON.stringify({ error: 'not_found', message: 'not found' }), { status: 404 });
-                if (method === 'POST' && path === '/projects') return new Response(JSON.stringify(personal(body.key)), { status: 201 });
-                return new Response(JSON.stringify(taskView('NICOLAEL2-1', { reporter: { id: ME.id, name: ME.name } })), { status: 201 });
-            });
+            await rememberPersonal();
+            const calls = installApi(
+                base({
+                    'GET /projects/NICOLAEL': project,
+                    'GET /projects/NICOLAEL/members': members,
+                    'GET /projects/NICOLAEL2': notFound(),
+                    'POST /projects': (c: Call) => personal(c.body.key),
+                    'POST /tasks': taskView('NICOLAEL2-1', { reporter: { id: ME.id, name: ME.name } }),
+                }),
+            );
             const r = await s.harness.execute('todo push --yes');
             expect(r.output).toContain('Pushed 1 of 1 to NICOLAEL2.');
             expect(calls.find((c) => c.method === 'POST' && c.path === '/projects')!.body.key).toBe('NICOLAEL2');
         });
     }
-
-    it('checks the members list when an older server has no member field', async () => {
-        await addLocal('add One');
-        const first = installApi(personalRoutes({ 'POST /projects': (c: Call) => { const p = personal(c.body.key); delete p.member; return p; } }));
-        await s.harness.execute('todo push --yes');
-        expect(first.length).toBeGreaterThan(0);
-        await addLocal('add Two');
-        const old = personal('NICOLAEL');
-        delete old.member;
-        let admins = [{ kind: 'user', subjectId: ME.id, name: 'x', role: 'admin' }];
-        (window.fetch as jasmine.Spy).and.callFake(async (input: any, init?: any) => {
-            const url = new URL(String(input));
-            const path = url.pathname.replace('/api/v1/qcli/tasks', '');
-            const method = init?.method ?? 'GET';
-            if (url.pathname.endsWith('/sessions/current')) return new Response(JSON.stringify(sessionAs(ME.id, ME.name)), { status: 200 });
-            if (method === 'GET' && path === '/projects/NICOLAEL') return new Response(JSON.stringify(old), { status: 200 });
-            if (method === 'GET' && path === '/projects/NICOLAEL/members') return new Response(JSON.stringify({ items: admins, total: 1 }), { status: 200 });
-            if (method === 'GET' && path === '/projects/NICOLAEL2') return new Response('{"error":"not_found","message":"not found"}', { status: 404 });
-            if (method === 'POST' && path === '/projects') return new Response(JSON.stringify(personal(JSON.parse(init.body).key)), { status: 201 });
-            return new Response(JSON.stringify(taskView('NICOLAEL-2', { reporter: { id: ME.id, name: ME.name } })), { status: 201 });
-        });
-        expect((await s.harness.execute('todo push --yes')).output).toContain('Pushed 1 of 1 to NICOLAEL.');
-        await addLocal('add Three');
-        admins = [{ kind: 'user', subjectId: 'someone-else', name: 'y', role: 'admin' }];
-        expect((await s.harness.execute('todo push --yes')).output).toContain('to NICOLAEL2.');
-    });
 
     it('never adopts another person\'s project by name or key prefix: an admin of the plugin gets a project of their own', async () => {
         await addLocal('add Mine');
