@@ -47,7 +47,7 @@
 <p>Every project and task has an integer <code ngNonBindable>version</code> that goes up with each change. A write sends the version it read as <code ngNonBindable>expectedVersion</code>; if someone changed the task meanwhile it is answered with <strong>409 <code ngNonBindable>conflict</code></strong> and the current task, so the client can merge. A few writes are exempt on purpose:</p>
 <ul>
     <li><strong>A board move</strong> (<code ngNonBindable>POST /tasks/&#123;ref&#125;/move</code>) needs no version. If two people move the same card the later write wins and both boards converge on the event.</li>
-    <li><strong>A bulk change</strong> applies each change to the task's current version, and answers each task on its own.</li>
+    <li><strong>A bulk change</strong> applies each change to the task's current version (one retry on a version conflict, then that item is <code ngNonBindable>conflict</code>), and answers each task on its own.</li>
     <li>The <code ngNonBindable>todo</code> <strong>commands</strong> write on the version they read, and read again when someone wrote in between. The MCP tool <code ngNonBindable>tasks_update</code> takes <code ngNonBindable>expectedVersion</code> to fail with a conflict.</li>
 </ul>
 <p><strong>Every change of a status is a move</strong>, wherever it comes from: the move route, a <code ngNonBindable>PUT</code> with a new status, a bulk change, a status deleted with <code ngNonBindable>moveTo</code>, or a command. Each raises the task's <code ngNonBindable>version</code> and publishes <code ngNonBindable>task:moved</code>. A write into a status that was deleted meanwhile is refused with 409 <code ngNonBindable>conflict</code>, so no task ever points at a status that does not exist.</p>
