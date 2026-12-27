@@ -324,7 +324,7 @@ had to count the day in its own time zone, against section 17.
 - `GET /my-work/count` also answers `timeZone` (the tasks time zone, IANA name) and `today` (`YYYY-MM-DD`), so
   a client can label days ("today", "overdue") the way the server counts them.
 - **`startAt` takes the same words as `dueAt`**, resolved the same way; the shared `dueTexts` cases apply to both.
-- **The status filter matches names like the commands do.** `GET /tasks?status=`, the bulk route and the tools
+- **The status filter matches names like the commands do.** `GET /tasks?status=`, the tool `tasks_list` and `todo ls --status`
   compare a status name with the commands' matcher: case is ignored, and spaces, dashes and underscores are one
   separator (`in-progress` and `IN_PROGRESS` find "In progress"; `inprogress` does not, as the `statusTargets`
   vectors say), in both stores, for one project or across projects. A status id still matches exactly.
