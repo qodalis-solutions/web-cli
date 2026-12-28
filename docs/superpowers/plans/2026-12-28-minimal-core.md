@@ -4,7 +4,7 @@
 
 **Goal:** Shrink `@qodalis/cli` to an engine with the shell commands, move every other built-in command into plugin packages that load on first use, and ship it as a clean 3.0.0.
 
-**Architecture:** A plugin registers command stubs generated from its real processors (`lazyCommands(manifest, () => import('./commands'))`); the registry swaps a module's stubs for the real processors on first use. Plugins depend on `@qodalis/cli-core` only and reach engine services through tokens. The server client becomes the module `@qodalis/cli-remote`, which owns connecting at boot.
+**Architecture:** A plugin registers command stubs generated from its real processors (`lazyCommands(manifest, () => import('./commands'))`); the registry swaps a module's stubs for the real processors on first use. Plugins depend on `@qodalis/cli-core` only and reach engine services through tokens. The server client becomes the module `@qodalis/cli-server`, which owns connecting at boot.
 
 **Tech Stack:** TypeScript, tsup (esbuild), pnpm workspaces, Nx 24, Jasmine on Karma (ChromeHeadless), Playwright (new, for the time-to-prompt report), Angular 22 docs site.
 
@@ -15,7 +15,7 @@
 - Branch `feature/minimal-core`, based on `develop`. Linear history: rebase, never merge. No push and no PR unless the owner asks.
 - A plugin package imports from `@qodalis/cli-core` only, never from `@qodalis/cli`. Exceptions: `@qodalis/cli-panel` and `@qodalis/cli-testing`, which keep `@qodalis/cli` external.
 - Command names, aliases, parameters, sub-commands, output and translation keys do not change. The golden list (Task 1) is the check.
-- Package names and contents are exactly those of spec section 5.1. Module `name` equals the npm name. Exported module constant: `<group>Module` (`textModule`, `datetimeModule`, `convertModule`, `browserModule`, `systemModule`, `debugModule`, `nanoModule`, `htopModule`, `remoteModule`).
+- Package names and contents are exactly those of spec section 5.1. Module `name` equals the npm name. Exported module constant: `<group>Module` (`textModule`, `datetimeModule`, `convertModule`, `browserModule`, `systemModule`, `debugModule`, `nanoModule`, `htopModule`, `serverModule`).
 - Budgets, gzipped, eager code only: core (engine plus cli-core) 75 KB; core plus `fullPreset` 100 KB; each command package's stub entry 3 KB.
 - `API_VERSION` is `3` from Task 14 on. Versions become `3.0.0` only in Task 17.
 - TypeScript: 4 spaces, single quotes, semicolons. Specs in `src/tests/*.spec.ts`, Jasmine.
@@ -30,8 +30,8 @@ Conditions the spec implies and that are easy to miss. Each has its test in the 
 
 1. **Two commands of one package used at once** (`lorem | json`, or two tabs' worth of quick typing) while the chunk is still loading: it loads once and both run. Task 4.
 2. **A lazy command anywhere a command can appear**: in a pipe, after `&&`, with output redirection, inside a script, behind an alias, with `--help` and `--json`. Same result as an eager command. Task 4.
-3. **A browser that used 2.x opens 3.0**: saved theme applied before the first prompt, aliases and snippets intact, linked servers kept in storage when `cli-remote` is absent and restored when it is present, a 2.x package installed with `pkg add` refused with the message of spec section 10 and no exception. Tasks 6 and 14.
-4. **`servers` set without `cli-remote`**: one boot warning naming the package, the prompt appears, `server-logs` is skipped with the existing missing-dependency message. Task 11.
+3. **A browser that used 2.x opens 3.0**: saved theme applied before the first prompt, aliases and snippets intact, linked servers kept in storage when `cli-server` is absent and restored when it is present, a 2.x package installed with `pkg add` refused with the message of spec section 10 and no exception. Tasks 6 and 14.
+4. **`servers` set without `cli-server`**: one boot warning naming the package, the prompt appears, `server-logs` is skipped with the existing missing-dependency message. Task 11.
 5. **The same plugin twice**: in the host's `modules` and again through `pkg add` (or listed twice): registered once, no duplicate commands, no second chunk load. Task 4.
 
 ---
@@ -116,7 +116,7 @@ Still one package. After this task nothing under `packages/cli/src/lib` outside 
 - Consumes: boot-log access from a module. If `ICliExecutionContext` does not expose it, add `ICliBootLog_TOKEN` in cli-core with the three methods the server module calls (`setCurrent`, `ok`, `warn`, `completeStep`).
 
 - [ ] **Step 1: Failing spec** `history-redactor.spec.ts`: with a redactor registered that replaces `secret` by `***`, a command `echo secret` is stored in history as `echo ***`; after calling the returned remove function it is stored unchanged; with none registered, history is unchanged.
-- [ ] **Step 2: Failing spec** `server-module-boot.spec.ts`: an engine built with `servers: [{ name: 'a', url: 'http://localhost:1' }]` and a module with `onInit` that records `context.services.get(ICliServerManager_TOKEN) !== undefined` records `true` (servers are set up **before** host modules boot). An engine built with `servers` and a test-only option that omits the server module shows a boot warning containing `@qodalis/cli-remote`, and `start()` resolves.
+- [ ] **Step 2: Failing spec** `server-module-boot.spec.ts`: an engine built with `servers: [{ name: 'a', url: 'http://localhost:1' }]` and a module with `onInit` that records `context.services.get(ICliServerManager_TOKEN) !== undefined` records `true` (servers are set up **before** host modules boot). An engine built with `servers` and a test-only option that omits the server module shows a boot warning containing `@qodalis/cli-server`, and `start()` resolves.
   The test-only way to omit it: `CliEngineOptions` gets no new field; the spec constructs `CliEngine` with `modulesToBoot` overridden through a subclass.
 - [ ] **Step 3: Run.** `npx nx test cli`. Expected: the new specs fail.
 - [ ] **Step 4: Implement** the moves of the table in spec section 7. `help` groups server commands by `processor.metadata` (the proxy processors already set `module` and a server name; read `packages/cli/src/lib/server/cli-server-proxy-processor.ts` for the field) and no longer asks the manager.
@@ -309,31 +309,31 @@ The procedure of Task 8, one commit per package, with these specifics.
 - [ ] **Extra for `debug`:** the server section of `debug` uses `context.services.get(ICliServerManager_TOKEN)` and prints `No server client installed` when absent (spec for both cases).
 - [ ] **After the fourth commit:** `packages/cli/src/lib/processors/system/index.ts` exports only `help`, `history`, `hotkeys`, `version` and the `pkg` files; `miscProcessors`, `systemProcessors`, `builtinProcessors` are deleted and `buildCoreModule` lists its processors itself. Run `pnpm run build && pnpm test`. Cleanup. Commit `Engine: no command lists left to export`.
 
-### Task 10: `@qodalis/cli-remote`
+### Task 10: `@qodalis/cli-server`
 
 **Files:**
-- Create: `packages/plugins/remote/` (scaffolded)
+- Create: `packages/plugins/server/` (scaffolded)
 - Move: all of `packages/cli/src/lib/server/` and `packages/cli/src/lib/services/cli-server-auth.service.ts`; the 12 server specs listed in spec section 15
-- Modify: `packages/cli/src/lib/engine/cli-engine.ts` (no server import left; `modulesToBoot` no longer adds a server module), `packages/cli/src/lib/services/cli-boot.ts` (permission `shell:execute` moves to `remoteModule.permissions`)
-- Modify: `packages/plugins/server-logs`, `server-jobs`, `data-explorer`: module `dependencies: ['@qodalis/cli-remote']`, `package.json` `peerDependencies` `"@qodalis/cli-remote": "workspace:^"`
+- Modify: `packages/cli/src/lib/engine/cli-engine.ts` (no server import left; `modulesToBoot` no longer adds a server module), `packages/cli/src/lib/services/cli-boot.ts` (permission `shell:execute` moves to `serverModule.permissions`)
+- Modify: `packages/plugins/server-logs`, `server-jobs`, `data-explorer`: module `dependencies: ['@qodalis/cli-server']`, `package.json` `peerDependencies` `"@qodalis/cli-server": "workspace:^"`
 
 **Interfaces:**
 - Consumes: Task 3's `createServerModule` shape, `ICliHistoryRedactors_TOKEN`, the syntax highlighter and wasm tokens of Task 9, `lazyCommands`.
-- Produces: `remoteModule: ICliModule` with `name: '@qodalis/cli-remote'`, `priority: -100`, `onInit` from Task 3, and `processors: lazyCommands(manifest, () => import('./commands'))` for `server` and `ssh`.
+- Produces: `serverModule: ICliModule` with `name: '@qodalis/cli-server'`, `priority: -100`, `onInit` from Task 3, and `processors: lazyCommands(manifest, () => import('./commands'))` for `server` and `ssh`.
 - Produces: two more lazy boundaries inside the package: the shell session (`shell-session.ts`, used by `ssh`) rides with the commands chunk; the output renderers `output/table.ts`, `output/pager.ts`, `output/live.ts`, `output/blocks.ts` are imported with `import()` from the proxy processor the first time a server returns a block that needs them. Plain text output needs no renderer chunk.
 - Produces: exports `CliServerManager` and the other public classes from the `./processors`-style second entry point `./internals`, for hosts and specs that used them from `@qodalis/cli`.
 
-- [ ] **Step 1: Failing spec** in `packages/plugins/remote/src/tests/remote-module.spec.ts`:
-  - with `remoteModule` and `servers` set, a module depending on it sees the manager in `onInit` (moved from Task 3's spec);
-  - Review Focus 4: an engine with `servers` set and **no** `remoteModule` boots, shows exactly one warning `servers are configured, but @qodalis/cli-remote is not installed. Add remoteModule (or fullPreset) to modules.`, and a `server-logs` module in the list is skipped with the existing missing-dependency message;
+- [ ] **Step 1: Failing spec** in `packages/plugins/server/src/tests/server-module.spec.ts`:
+  - with `serverModule` and `servers` set, a module depending on it sees the manager in `onInit` (moved from Task 3's spec);
+  - Review Focus 4: an engine with `servers` set and **no** `serverModule` boots, shows exactly one warning `servers are configured, but @qodalis/cli-server is not installed. Add serverModule (or fullPreset) to modules.`, and a `server-logs` module in the list is skipped with the existing missing-dependency message;
   - Review Focus 3: linked servers stored by 2.16 (fixture captured as in Task 6 Step 2, with `server add`) are restored when the module is present; when it is absent the stored keys are untouched after boot;
-  - registering `remoteModule` **after** boot (what `pkg add remote` does) connects to `context.options.servers`.
+  - registering `serverModule` **after** boot (what `pkg add server` does) connects to `context.options.servers`.
 - [ ] **Step 2: Run.** Expected: fails, package empty.
 - [ ] **Step 3: Move**, following Task 8's procedure Steps 2 to 4. The moved code's imports of `../processors/system/packages/package-help` (`writeExamples`, `writeUsage`, `writeWrapped`): move those three helpers to cli-core `utils`.
 - [ ] **Step 4: The warning** lives in the engine: after modules boot, `options.servers?.length` and no `ICliServerManager_TOKEN` service.
-- [ ] **Step 5: Budget.** `size-budget.json`: `{ "name": "remote-eager", "entry": "tools/size-entries/remote.ts", "budgetGzip": 25600 }`.
-- [ ] **Step 6: Run.** `npx nx build remote && npx nx test remote && npx nx run-many -t test -p cli server-logs server-jobs data-explorer todo users` pass; `grep -rn "server/" packages/cli/src/lib --include='*.ts' -l` prints nothing. Cleanup.
-- [ ] **Step 7: Commit.** `Plugins: @qodalis/cli-remote, the server client, leaves the engine`
+- [ ] **Step 5: Budget.** `size-budget.json`: `{ "name": "server-eager", "entry": "tools/size-entries/server.ts", "budgetGzip": 25600 }`.
+- [ ] **Step 6: Run.** `npx nx build server && npx nx test server && npx nx run-many -t test -p cli server-logs server-jobs data-explorer todo users` pass; `grep -rn "server/" packages/cli/src/lib --include='*.ts' -l` prints nothing. Cleanup.
+- [ ] **Step 7: Commit.** `Plugins: @qodalis/cli-server, the server client, leaves the engine`
 
 ### Task 11: `@qodalis/cli-panel` and the wrappers
 
@@ -357,8 +357,8 @@ The procedure of Task 8, one commit per package, with these specifics.
 - Test: `packages/cli/src/tests/moved-commands.spec.ts`, `packages/preset-full/src/tests/golden.spec.ts`
 
 **Interfaces:**
-- Produces: `export const standardPreset: ICliModule[]` = `[nanoModule, htopModule, textModule, datetimeModule, convertModule, browserModule, systemModule, debugModule]`; `export const fullPreset: ICliModule[]` = `[...standardPreset, remoteModule]`.
-- Produces: `export const MOVED_COMMANDS: Readonly<Record<string, string>>` mapping each of the 28 moved commands (and `string` is **not** in it: it was never built in) to its short package name, e.g. `cal: 'datetime'`, `server: 'remote'`.
+- Produces: `export const standardPreset: ICliModule[]` = `[nanoModule, htopModule, textModule, datetimeModule, convertModule, browserModule, systemModule, debugModule]`; `export const fullPreset: ICliModule[]` = `[...standardPreset, serverModule]`.
+- Produces: `export const MOVED_COMMANDS: Readonly<Record<string, string>>` mapping each of the 28 moved commands (and `string` is **not** in it: it was never built in) to its short package name, e.g. `cal: 'datetime'`, `server: 'server'`.
 - Produces: when a command is not found and is in the table, the message
   ```
   <command>: command not found. It is part of @qodalis/cli-<name>.
@@ -366,7 +366,7 @@ The procedure of Task 8, one commit per package, with these specifics.
   ```
   translation key `cli.run.command_moved`. `help <command>` prints the same.
 
-- [ ] **Step 1: Failing spec** `moved-commands.spec.ts`: `cal` on a core-only harness prints the two lines with `@qodalis/cli-datetime` and `pkg add datetime`; `help ssh` prints them with `remote`; an unknown command `zzz` prints the existing not-found text; a user alias named `cal` wins over the message; every key of `MOVED_COMMANDS` is a command in `commands-2.16.json` and every command there is either registered by the core or a key of `MOVED_COMMANDS`.
+- [ ] **Step 1: Failing spec** `moved-commands.spec.ts`: `cal` on a core-only harness prints the two lines with `@qodalis/cli-datetime` and `pkg add datetime`; `help ssh` prints them with `server`; an unknown command `zzz` prints the existing not-found text; a user alias named `cal` wins over the message; every key of `MOVED_COMMANDS` is a command in `commands-2.16.json` and every command there is either registered by the core or a key of `MOVED_COMMANDS`.
 - [ ] **Step 2: Failing spec** `golden.spec.ts`: a harness with the core module's processors plus `fullPreset`, all stubs resolved, `describe({ includeHidden: true })` compared with `commands-2.16.json` on `name`, `aliases`, `parameters` (name, aliases, type, required), `acceptsValue` and nested `commands`. The only allowed difference is the `module` field.
 - [ ] **Step 3: Run.** Expected: fail.
 - [ ] **Step 4: Implement** the presets, the table, the message, the nine names in `KNOWN_PLUGIN_SHORT_NAMES`. Set `core-full` in `size-budget.json` to import `fullPreset`.
@@ -410,7 +410,7 @@ Everything in spec section 13a. One commit per row keeps reverts easy.
 - [ ] **Step 1:** The five demos and the docs site's terminals add `...fullPreset` (they pass `servers` or want every command). The built-in-commands Try-It (`tryItModules: []`) gets `...standardPreset`. The playground exposes `@qodalis/cli`, `@qodalis/cli-core` and the presets to snippets.
 - [ ] **Step 2: Angular budgets.** `angular.json`: leave the docs and demo budgets; if the build warns, lower nothing and raise nothing, report the numbers.
 - [ ] **Step 3: Run each host once.** `pnpm run build`, then for each of the three framework demos: start it (`pnpm run serve:<x>-demo` in the background, record the PID), load it with the Playwright config of Task 2 in a one-off script, type `cal`, `nano x.txt` (then Ctrl+X), `server ls`, `help`, assert no console error and that each printed output; **kill the PID** and verify with `ps aux | grep "nx.js\|vite"`.
-- [ ] **Step 4: `pkg add` of a moved package.** Serve `apps/demo-minimal` (core only) with the local package source that `demo-angular` uses (`packageSources`, served by `tools/serve-local.js`; record both PIDs). In the page: `cal` prints the not-installed message; `pkg add datetime`; `cal` prints a calendar; reload; `cal` still works. Repeat with `pkg add nano` and `pkg add remote` (then `server ls` prints the empty list). **Kill both PIDs.**
+- [ ] **Step 4: `pkg add` of a moved package.** Serve `apps/demo-minimal` (core only) with the local package source that `demo-angular` uses (`packageSources`, served by `tools/serve-local.js`; record both PIDs). In the page: `cal` prints the not-installed message; `pkg add datetime`; `cal` prints a calendar; reload; `cal` still works. Repeat with `pkg add nano` and `pkg add server` (then `server ls` prints the empty list). **Kill both PIDs.**
 - [ ] **Step 5: Commit.** `Demos and docs site use the presets`
 
 ### Task 16: Documentation
@@ -430,7 +430,7 @@ Everything in spec section 13a. One commit per row keeps reverts easy.
 | `arch-boot` | From `new CliEngine` to the first prompt, and what loads later | Spec 8 |
 | `arch-first-use` | A command on first use | Spec 6.1 |
 | `arch-pkg-add` | Store or CDN, bundle, registration, command available | `package-installer.ts` flow |
-| `arch-remote` | Terminal, `cli-remote`, REST and WebSocket, output rendering | Spec 7 |
+| `arch-server` | Terminal, `cli-server`, REST and WebSocket, output rendering | Spec 7 |
 
 - [ ] **Step 1:** The Architecture page with the six figures and, under each, two or three sentences. Text in `en.json` first.
 - [ ] **Step 2:** Translate the new keys into the other ten languages (same keys in each file; `node tools/check-docs-code-blocks.js` must pass).
@@ -443,12 +443,12 @@ Everything in spec section 13a. One commit per row keeps reverts easy.
 
 ### Task 17: Budgets on, version 3.0.0
 
-- [ ] **Step 1: Set the budgets** in `size-budget.json`: `core` 76800, `core-full` 102400 (bytes; the stub and `remote-eager` entries already have theirs). Run `node tools/check-size.mjs`.
+- [ ] **Step 1: Set the budgets** in `size-budget.json`: `core` 76800, `core-full` 102400 (bytes; the stub and `server-eager` entries already have theirs). Run `node tools/check-size.mjs`.
   - If `core` is over 75 KB: the report lists the largest eager inputs (add `--why <entry>` printing the top 15 inputs by bytes from the metafile). Move the next candidates behind `import()` in this order: `help`'s long-form rendering, the welcome message art, `cli-boot-log` rendering, the glob expander. Do not raise the budget; if it cannot be met after these, stop and report the numbers to the owner.
 - [ ] **Step 2: Baseline** `e2e/baseline.json` re-recorded on the final build of `demo-minimal`; add a second page with `fullPreset` to the report.
 - [ ] **Step 3: Versions.** Every `package.json` under `packages/` to `3.0.0` (they share one version); internal ranges stay `workspace:^`; `pnpm run inject-versions`; `pnpm install` to refresh the lockfile.
 - [ ] **Step 4: Everything.** `pnpm run build && pnpm test && pnpm run lint && node tools/check-size.mjs && node tools/build-command-manifest.mjs --check && node tools/copy-readmes.js --check && pnpm run bench:boot`. All pass.
-- [ ] **Step 5: Pack check.** For `cli`, `text`, `remote`, `panel`, `preset-full`: `cd dist/<name> && npm pack --dry-run`; the chunk files are in the list and `package.json` `exports` point at files that exist.
+- [ ] **Step 5: Pack check.** For `cli`, `text`, `server`, `panel`, `preset-full`: `cd dist/<name> && npm pack --dry-run`; the chunk files are in the list and `package.json` `exports` point at files that exist.
 - [ ] **Step 6: Final sweep.** `ps aux | grep "nx.js\|karma\|ChromeHeadless\|vite\|playwright" | grep -v grep` prints nothing.
 - [ ] **Step 7: Commit.** `Release v3.0.0`. Stop here: pushing, the PR and the release are the owner's call.
 
@@ -457,6 +457,6 @@ Everything in spec section 13a. One commit per row keeps reverts easy.
 1. PR `feature/minimal-core` into `develop` (rebase merge), then `pnpm run release`.
 2. On npm after publishing: `npm deprecate @qodalis/create-cli-plugin "Use: npx qodalis init"`, `npm deprecate @qodalis/cli-string "Moved to @qodalis/cli-text"`.
 3. cli-games: peer `^3.0.0`, API 3, major release.
-4. Plugin store: 2.x versions show as not installable on API 3; list the nine packages; check `pkg add nano` and `pkg add remote` live.
-5. Console (add `remoteModule`), pwa-cli (`standardPreset`), the four examples, `mcp-cli` `npm run sync-docs`.
+4. Plugin store: 2.x versions show as not installable on API 3; list the nine packages; check `pkg add nano` and `pkg add server` live.
+5. Console (add `serverModule`), pwa-cli (`standardPreset`), the four examples, `mcp-cli` `npm run sync-docs`.
 6. Workspace `CLAUDE.md`: the package table and the plugin list.
