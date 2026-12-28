@@ -186,7 +186,7 @@ const writerDemoProcessor: ICliCommandProcessor = {
 // ── Module & Bootstrap ─────────────────────────────────────────
 
 const writerDemoModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'writer-demo',
     processors: [writerDemoProcessor],
 };

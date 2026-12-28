@@ -59,7 +59,7 @@ export const embeddedUsersModule = usersModule.configure({
 //
 // The event bus works the same in both modes.
 const greeterModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'greeter',
     processors: [],
     async onAfterBoot(context) {

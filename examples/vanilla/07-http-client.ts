@@ -184,7 +184,7 @@ const progressDemoProcessor: ICliCommandProcessor = {
 // ── Module & Bootstrap ─────────────────────────────────────────
 
 const httpDemoModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'http-demo',
     processors: [
         fetchTodosProcessor,

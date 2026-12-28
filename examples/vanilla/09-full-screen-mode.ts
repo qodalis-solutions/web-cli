@@ -190,7 +190,7 @@ const replProcessor: ICliCommandProcessor = {
 // ── Module & Bootstrap ─────────────────────────────────────────
 
 const fullScreenModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'fullscreen-demo',
     processors: [bouncingBallProcessor, replProcessor],
 };

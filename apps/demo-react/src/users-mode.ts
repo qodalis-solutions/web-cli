@@ -111,7 +111,7 @@ const whoCanProcessor: ICliCommandProcessor = {
 };
 
 export const accessDemoModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'access-demo',
     description: 'Guards and access metadata demo',
     processors: [maintenanceProcessor, deployProcessor, whoCanProcessor],

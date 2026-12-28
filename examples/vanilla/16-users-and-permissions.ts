@@ -53,7 +53,7 @@ const rollback: ICliCommandProcessor = {
 };
 
 const deployModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'deploy',
     processors: [deploy, rollback],
     permissions: [

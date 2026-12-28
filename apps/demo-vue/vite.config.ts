@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import path from 'path';
+import { presetAliases } from '../../tools/vite-workspace-aliases';
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -35,6 +36,8 @@ export default defineConfig({
         alias: {
             '@qodalis/cli-core': path.resolve(import.meta.dirname, '../../dist/core'),
             '@qodalis/cli': path.resolve(import.meta.dirname, '../../dist/cli'),
+            ...presetAliases(import.meta.dirname),
+            '@qodalis/cli-panel': path.resolve(import.meta.dirname, '../../dist/panel'),
             '@qodalis/vue-cli': path.resolve(
                 import.meta.dirname,
                 '../../packages/vue-cli/src/index.ts',
@@ -58,10 +61,6 @@ export default defineConfig({
             '@qodalis/cli-browser-storage': path.resolve(
                 import.meta.dirname,
                 '../../dist/browser-storage/public-api.mjs',
-            ),
-            '@qodalis/cli-string': path.resolve(
-                import.meta.dirname,
-                '../../dist/string/public-api.mjs',
             ),
             '@qodalis/cli-todo': path.resolve(
                 import.meta.dirname,

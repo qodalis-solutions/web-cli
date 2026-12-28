@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { onMounted } from 'vue';
 import { Cli, CliPanel, CliConfigProvider, type CliPanelOptions } from '@qodalis/vue-cli';
-import '@qodalis/cli/assets/cli-panel.css';
+import '@qodalis/cli-panel/assets/cli-panel.css';
 import { guidModule } from '@qodalis/cli-guid';
 import { regexModule } from '@qodalis/cli-regex';
 import { textToImageModule } from '@qodalis/cli-text-to-image';
 import { speedTestModule } from '@qodalis/cli-speed-test';
 import { browserStorageModule } from '@qodalis/cli-browser-storage';
-import { stringModule } from '@qodalis/cli-string';
+import { fullPreset } from '@qodalis/cli-preset-full';
 import { todoModule } from '@qodalis/cli-todo';
 import { curlModule } from '@qodalis/cli-curl';
 import { passwordGeneratorModule } from '@qodalis/cli-password-generator';
@@ -52,7 +52,7 @@ import { CliInputDemoCommandProcessor } from './processors/cli-input-demo-comman
  *   - "ticker" runs in a Web Worker (uses workerFactory)
  */
 const backgroundServicesDemo: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'background-services-demo',
     description: 'Demonstrates background services on main thread and in a Web Worker',
     async onAfterBoot(context: ICliExecutionContext) {
@@ -109,7 +109,7 @@ const modules: ICliModule[] = [
     textToImageModule,
     speedTestModule,
     browserStorageModule,
-    stringModule,
+    ...fullPreset,
     todoModule,
     curlModule,
     passwordGeneratorModule,
@@ -132,7 +132,7 @@ const modules: ICliModule[] = [
     ...demoUsersModules(),
     accessDemoModule,
     {
-        apiVersion: 2,
+        apiVersion: 3,
         name: 'input-demo',
         processors: [new CliInputDemoCommandProcessor()],
     },

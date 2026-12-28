@@ -170,7 +170,7 @@ const inputDemoProcessor: ICliCommandProcessor = {
 // ── Module & Bootstrap ─────────────────────────────────────────
 
 const inputDemoModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'input-demo',
     processors: [inputDemoProcessor],
 };

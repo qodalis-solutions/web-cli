@@ -17,7 +17,7 @@ import { CliLogLevel } from '@qodalis/cli-core';
 
 // Import plugin modules
 import { guidModule } from '@qodalis/cli-guid';
-import { stringModule } from '@qodalis/cli-string';
+import { fullPreset } from '@qodalis/cli-preset-full';
 import { passwordGeneratorModule } from '@qodalis/cli-password-generator';
 import { qrModule } from '@qodalis/cli-qr';
 import { todoModule } from '@qodalis/cli-todo';
@@ -40,7 +40,7 @@ const options: CliOptions = {
 // ---------- Modules ----------
 
 const customModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'custom-commands',
     description: 'Custom commands for the vanilla demo',
     processors: [new GreetCommandProcessor()],
@@ -48,7 +48,7 @@ const customModule: ICliModule = {
 
 const modules: ICliModule[] = [
     guidModule,
-    stringModule,
+    ...fullPreset,
     passwordGeneratorModule,
     qrModule,
     todoModule,

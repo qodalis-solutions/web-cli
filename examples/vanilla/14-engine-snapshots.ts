@@ -105,7 +105,7 @@ const clearCommand: ICliCommandProcessor = {
 // ── Module ────────────────────────────────────────────────────
 
 const sessionModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'session-demo',
     description: 'Save and restore CLI sessions',
     processors: [saveCommand, restoreCommand, clearCommand],

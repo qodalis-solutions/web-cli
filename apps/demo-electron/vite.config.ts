@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { presetAliases } from '../../tools/vite-workspace-aliases';
 
 export default defineConfig({
     plugins: [react()],
@@ -26,6 +27,8 @@ export default defineConfig({
         alias: {
             '@qodalis/cli-core': path.resolve(import.meta.dirname, '../../dist/core'),
             '@qodalis/cli': path.resolve(import.meta.dirname, '../../dist/cli'),
+            ...presetAliases(import.meta.dirname),
+            '@qodalis/cli-panel': path.resolve(import.meta.dirname, '../../dist/panel'),
             '@qodalis/react-cli': path.resolve(
                 import.meta.dirname,
                 '../../packages/react-cli',
@@ -53,10 +56,6 @@ export default defineConfig({
             '@qodalis/cli-browser-storage': path.resolve(
                 import.meta.dirname,
                 '../../dist/browser-storage/public-api.mjs',
-            ),
-            '@qodalis/cli-string': path.resolve(
-                import.meta.dirname,
-                '../../dist/string/public-api.mjs',
             ),
             '@qodalis/cli-todo': path.resolve(
                 import.meta.dirname,

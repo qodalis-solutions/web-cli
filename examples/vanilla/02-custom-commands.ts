@@ -244,7 +244,7 @@ const clockProcessor: ICliCommandProcessor = {
 // ── 7. Module — bundle processors with lifecycle hooks ─────────
 
 const myModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'my-custom-commands',
     description: 'Demo custom commands module',
     processors: [

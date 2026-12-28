@@ -32,7 +32,7 @@ const loaders: (() => Promise<ICliModule>)[] = [
     () => import('@qodalis/cli-markdown').then((m) => m.markdownModule),
     () => import('@qodalis/cli-data-explorer').then((m) => m.dataExplorerModule),
     () => import('./processors/cli-input-demo-command-processor').then((m) => ({
-        apiVersion: 2,
+        apiVersion: 3,
         name: 'input-demo',
         processors: [new m.CliInputDemoCommandProcessor()],
     })),

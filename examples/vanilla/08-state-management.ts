@@ -154,7 +154,7 @@ const counterProcessor: ICliCommandProcessor = {
 // ── Module & Bootstrap ─────────────────────────────────────────
 
 const stateDemoModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'state-demo',
     processors: [counterProcessor],
 };

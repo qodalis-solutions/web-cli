@@ -11,7 +11,7 @@ import { regexModule } from '@qodalis/cli-regex';
 import { textToImageModule } from '@qodalis/cli-text-to-image';
 import { speedTestModule } from '@qodalis/cli-speed-test';
 import { browserStorageModule } from '@qodalis/cli-browser-storage';
-import { stringModule } from '@qodalis/cli-string';
+import { fullPreset } from '@qodalis/cli-preset-full';
 import { todoModule } from '@qodalis/cli-todo';
 import { accessDemoModule, demoUsersModules, setDemoUsersDefault } from './users-mode';
 import {
@@ -25,7 +25,7 @@ import {
  *   - "ticker" runs in a Web Worker (uses workerFactory)
  */
 const backgroundServicesDemo: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'background-services-demo',
     description: 'Demonstrates background services on main thread and in a Web Worker',
     async onAfterBoot(context: ICliExecutionContext) {
@@ -120,7 +120,7 @@ setDemoUsersDefault({ mode: 'server', server: 'node' });
         resolveCliModuleProvider(textToImageModule),
         resolveCliModuleProvider(speedTestModule),
         resolveCliModuleProvider(browserStorageModule),
-        resolveCliModuleProvider(stringModule),
+        ...fullPreset.map((m) => resolveCliModuleProvider(m)),
         resolveCliModuleProvider(todoModule),
         // Users/auth wiring is chosen from the URL (?users=none|local|server&server=node),
         // see ./users-mode.ts. Every variant must keep the rest of the CLI working.

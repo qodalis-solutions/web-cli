@@ -25,6 +25,7 @@
 <stop offset="100%" style="stop-color:rgb(168,222,242)"/>
 </linearGradient>
 </defs>
+<circle cx="130" cy="143.5" r="58.5" fill="#16212f"/>
 <g transform="translate(130,130)">
 <g>
 <g transform="matrix(0.46330791258560483 0 0 0.46330791258560483 -0.3002433947563077 -65.4721794159936)">
@@ -47,4 +48,6 @@
 </g>
 </g>
 </g>
+<circle cx="130" cy="143.5" r="12.05" fill="none" stroke="#9bcfea" stroke-width="7.2"/>
+<path d="M131.2 145.7 L142.1 158.0" fill="none" stroke="#9bcfea" stroke-width="7"/>
 </svg>

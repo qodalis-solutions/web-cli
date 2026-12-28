@@ -5,7 +5,7 @@ import { regexModule } from '@qodalis/cli-regex';
 import { textToImageModule } from '@qodalis/cli-text-to-image';
 import { speedTestModule } from '@qodalis/cli-speed-test';
 import { browserStorageModule } from '@qodalis/cli-browser-storage';
-import { stringModule } from '@qodalis/cli-string';
+import { fullPreset } from '@qodalis/cli-preset-full';
 import { todoModule } from '@qodalis/cli-todo';
 import { curlModule } from '@qodalis/cli-curl';
 import { passwordGeneratorModule } from '@qodalis/cli-password-generator';
@@ -34,7 +34,7 @@ const modules: ICliModule[] = [
     textToImageModule,
     speedTestModule,
     browserStorageModule,
-    stringModule,
+    ...fullPreset,
     todoModule,
     curlModule,
     passwordGeneratorModule,
