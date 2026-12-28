@@ -15,7 +15,7 @@ export class CliCsvCommandProcessor implements ICliCommandProcessor {
     description = 'Parse, filter, sort, and convert CSV data';
     author = DefaultLibraryAuthor;
     version = LIBRARY_VERSION;
-    metadata = { icon: CliIcon.Database };
+    metadata = { module: 'text', icon: CliIcon.Database };
 
     processors: ICliCommandChildProcessor[] = [
         {

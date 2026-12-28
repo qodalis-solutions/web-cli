@@ -2,6 +2,9 @@
   "name": "server-jobs",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "packages/plugins/server-jobs/src",
+  "implicitDependencies": [
+    "server"
+  ],
   "targets": {
     "build": {
       "executor": "nx:run-commands",

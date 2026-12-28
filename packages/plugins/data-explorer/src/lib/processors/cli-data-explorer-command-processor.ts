@@ -68,9 +68,6 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     /** `data`: the terminal UI of the server's `data` command. */
     command = 'data';
 
-    /** The name this plugin was published under; the same command, kept working. */
-    aliases = ['data-explorer'];
-
     controls: ICliCommandControls = {
         textInput: true,
         keys: [
@@ -84,18 +81,18 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         ],
     };
 
-    description = "Query console and data commands for the server's data sources (data-explorer is the old name of this command)";
+    description = "Query console and data commands for the server's data sources";
 
     author: ICliCommandAuthor = DefaultLibraryAuthor;
 
     version = LIBRARY_VERSION;
 
-    /** The scriptable sub-commands (`data-explorer query`, `objects`, `saved run`, ...); bare `data-explorer` is the console. */
+    /** The scriptable sub-commands (`data query`, `objects`, `saved run`, ...); bare `data` is the console. */
     processors?: ICliCommandChildProcessor[] | undefined = automationCommands();
 
     metadata?: CliProcessorMetadata = {
         icon: '\uD83D\uDD0D',
-        module: 'data-explorer',
+        module: 'server',
         requireServer: true,
         // The UI of the server's own `data` command: it runs `<server>:data ...` and renders the answer
         extendsServerCommand: true,
@@ -181,10 +178,6 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         this.serverConfig = server;
         // Needed by getServerHeaders() for the first request (auth providers)
         this.context = context;
-
-        if (command.command?.toLowerCase() === 'data-explorer') {
-            context.writer.writeInfo(say(context.translator, msg('deprecated_name')));
-        }
 
         // Fetch sources
         const sources = await this.fetchSources(context);
@@ -493,7 +486,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         );
         writer.writeln();
         writer.writeln(
-            "The terminal UI of the server's `data` command (without this plugin `data ...` still runs on the server). `data-explorer` is the old name of this command: use `data`.",
+            "The terminal UI of the server's `data` command (without this plugin `data ...` still runs on the server).",
         );
         writer.writeln('Requires a configured server with the data explorer plugin.');
     }

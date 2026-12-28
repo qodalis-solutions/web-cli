@@ -1,3 +1,6 @@
+import { NgStyle } from '@angular/common';
+import { CliPanelIconComponent } from './cli-panel-icon.component';
+import { CliComponent } from '../cli/cli.component';
 import {
     AfterViewInit,
     ChangeDetectorRef,
@@ -23,9 +26,8 @@ import {
     ICliModule,
     ICliPanelRef,
 } from '@qodalis/cli-core';
+import { CliEngine, CliEngineOptions } from '@qodalis/cli';
 import {
-    CliEngine,
-    CliEngineOptions,
     CliPanelController,
     CliPanelControlledState,
     CliPanelPane,
@@ -80,7 +82,7 @@ import {
     themeIcon,
     themeOptions,
     statusIndicators,
-} from '@qodalis/cli';
+} from '@qodalis/cli-panel';
 import { Subscription } from 'rxjs';
 
 export type CliPanelOptions = CliEngineOptions & CliPanelConfig;
@@ -118,7 +120,8 @@ const CONTROLLED_INPUTS: Array<keyof CliPanelControlledState> = [
  * this component renders it.
  */
 @Component({
-    standalone: false,
+    standalone: true,
+    imports: [NgStyle, CliComponent, CliPanelIconComponent],
     selector: 'cli-panel',
     templateUrl: './cli-panel.component.html',
 })

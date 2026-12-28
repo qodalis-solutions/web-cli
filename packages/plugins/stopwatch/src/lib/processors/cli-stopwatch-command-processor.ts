@@ -256,6 +256,7 @@ class CliStopwatchTimerCommandProcessor implements ICliCommandProcessor {
 
 export class CliStopwatchCommandProcessor implements ICliCommandProcessor {
     command = 'stopwatch';
+    metadata = { module: 'productivity' };
 
     controls: ICliCommandControls = {
         keys: [

@@ -21,6 +21,7 @@ const completionProvider = new CliJobNameCompletionProvider();
 export const jobsModule: ICliModule = {
     apiVersion: API_VERSION,
     name: '@qodalis/cli-server-jobs',
+    dependencies: ['@qodalis/cli-server'],
     processors: [new CliJobsCommandProcessor()],
     services: [
         {

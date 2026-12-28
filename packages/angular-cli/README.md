@@ -51,6 +51,35 @@ export const appConfig: ApplicationConfig = {
 };
 ```
 
+## Terminal only
+
+The components are standalone. A host that shows only a terminal imports `CliComponent` and does not load the panel (`@qodalis/cli-panel`):
+
+```typescript
+import { Component } from '@angular/core';
+import { CliComponent } from '@qodalis/angular-cli';
+
+@Component({
+    selector: 'app-root',
+    imports: [CliComponent],
+    template: `<cli [options]="options" height="100vh" />`,
+})
+export class AppComponent {
+    options = {};
+}
+```
+
+`CliModule` also provides the default ping-server service (`resolveCliProviders()`). A standalone host gets the same by adding it to its providers; without it the commands that ping the server find no service:
+
+```typescript
+import { ApplicationConfig } from '@angular/core';
+import { resolveCliProviders } from '@qodalis/angular-cli';
+
+export const appConfig: ApplicationConfig = {
+    providers: [resolveCliProviders()],
+};
+```
+
 ## Components
 
 | Selector | Inputs | Outputs |
@@ -75,7 +104,7 @@ export const appConfig: ApplicationConfig = {
 
 - [Getting started](https://cli.qodalis.com/docs/getting-started), [Configuration](https://cli.qodalis.com/docs/configuration), [Panel API](https://cli.qodalis.com/docs/panel-api)
 - [Plugins](https://cli.qodalis.com/docs/plugins) and [creating a plugin](https://cli.qodalis.com/docs/create-plugin)
-- [Migrating to 2.0](https://cli.qodalis.com/docs/migration)
+- [Migrating to 2.0](https://cli.qodalis.com/docs/migrations/v2)
 - Example app: [qodalis-cli-angular-example](https://github.com/qodalis-solutions/qodalis-cli-angular-example)
 
 ## License

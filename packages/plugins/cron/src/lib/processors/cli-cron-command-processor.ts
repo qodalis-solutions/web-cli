@@ -43,7 +43,7 @@ export class CliCronCommandProcessor implements ICliCommandProcessor {
     command = 'cron';
     description = 'Schedule commands to run on a repeating interval';
     author: ICliCommandAuthor = DefaultLibraryAuthor;
-    metadata: CliProcessorMetadata = { icon: CliIcon.Clock };
+    metadata: CliProcessorMetadata = { module: 'datetime', icon: CliIcon.Clock };
 
     stateConfiguration: CliStateConfiguration = {
         storeName: 'cron',

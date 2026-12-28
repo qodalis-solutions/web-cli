@@ -26,9 +26,14 @@ test('init standalone, non-interactive: files, valid package.json with the store
         assert.equal(pkg.name, 'weather-qodalis-plugin');
         assert.equal(pkg.description, 'Weather forecasts');
         assert.ok(pkg.keywords.includes('qodalis-cli-plugin'));
-        assert.equal(pkg.qodalis.apiVersion, 2);
+        assert.equal(pkg.qodalis.apiVersion, 3);
+        assert.match(fs.readFileSync(path.join(dir, 'src/lib/version.ts'), 'utf-8'), /API_VERSION = 3;/);
+        assert.match(fs.readFileSync(path.join(dir, 'src/public-api.ts'), 'utf-8'), /apiVersion: API_VERSION/);
+        assert.match(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf-8'), /from '@qodalis\/cli-testing'/);
         assert.match(pkg.unpkg, /\.js$/, 'the store reads the bundle from unpkg/umd/main');
         assert.match(fs.readFileSync(path.join(dir, 'src/lib/processors/cli-weather-command-processor.ts'), 'utf-8'), /CliWeatherCommandProcessor/);
+        const processor = fs.readFileSync(path.join(dir, 'src/lib/processors/cli-weather-command-processor.ts'), 'utf-8');
+        assert.match(processor, /module: '(shell|settings|files|text|network|encoding|generators|datetime|browser|system|server|productivity|games)' satisfies CliCommandCategory/, 'a help category (the check in the monorepo needs one)');
         assert.match(r.out, /created package\.json/);
         assert.match(r.out, /qd login/);
         assert.match(r.out, /qd publish/);

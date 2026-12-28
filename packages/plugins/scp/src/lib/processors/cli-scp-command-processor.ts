@@ -28,7 +28,7 @@ export class CliScpCommandCommandProcessor implements ICliCommandProcessor {
 
     version = LIBRARY_VERSION;
 
-    metadata = { icon: '📁', module: 'file management' };
+    metadata = { icon: '📁', module: 'network' };
 
     acceptsRawInput = true;
 

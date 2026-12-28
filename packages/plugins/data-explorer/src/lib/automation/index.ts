@@ -12,7 +12,7 @@ import { cancelCommand, exportCommand, explainCommand, queryCommand } from './cm
 import { savedCommand } from './cmd-saved';
 import { accessCommand, relationsCommand } from './cmd-relations';
 
-/** The sub-commands of `data` (and its old name `data-explorer`): every operation of the server's data explorer API, scriptable. */
+/** The sub-commands of `data`: every operation of the server's data explorer API, scriptable. */
 export function automationCommands(): ICliCommandChildProcessor[] {
     return [
         sourcesCommand,

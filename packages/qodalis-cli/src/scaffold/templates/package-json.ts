@@ -1,5 +1,6 @@
 import { TemplateVars } from './types';
 import { LIBRARY_VERSION } from '../../lib/version';
+import { WEB_API_VERSION } from '../../web-api';
 
 export function packageJsonTemplate(vars: TemplateVars, monorepo: boolean): string {
     // Standalone plugins depend on the core released with this scaffolder (all @qodalis packages share one version)
@@ -35,7 +36,7 @@ export function packageJsonTemplate(vars: TemplateVars, monorepo: boolean): stri
             sideEffects: false,
             // Read by the plugin marketplace: module API the bundle needs, category
             qodalis: {
-                apiVersion: 2,
+                apiVersion: WEB_API_VERSION,
                 category: 'tools',
             },
             main: `${out}/public-api.js`,

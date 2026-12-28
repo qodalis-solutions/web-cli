@@ -2,6 +2,9 @@
   "name": "server-logs",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "packages/plugins/server-logs/src",
+  "implicitDependencies": [
+    "server"
+  ],
   "targets": {
     "build": {
       "executor": "nx:run-commands",

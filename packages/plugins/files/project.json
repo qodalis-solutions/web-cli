@@ -2,7 +2,7 @@
   "name": "files",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "packages/plugins/files/src",
-  "implicitDependencies": ["lang-de"],
+  "implicitDependencies": ["lang-de", "testing"],
   "targets": {
     "build": {
       "executor": "nx:run-commands",

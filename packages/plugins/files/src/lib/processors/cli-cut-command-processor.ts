@@ -18,7 +18,7 @@ export class CliCutCommandProcessor implements ICliCommandProcessor {
     version = LIBRARY_VERSION;
     acceptsRawInput = true;
     valueRequired = true;
-    metadata = { icon: '\u2702\uFE0F', module: 'file management' };
+    metadata = { icon: '\u2702\uFE0F', module: 'text' };
 
     parameters = [
         {

@@ -52,7 +52,7 @@ export function usersServices(context: ICliExecutionContext): CliUsersCommandSer
 }
 
 /** Metadata shared by every users command */
-export const USERS_METADATA: CliProcessorMetadata = { sealed: true, module: 'users', icon: CliIcon.User };
+export const USERS_METADATA: CliProcessorMetadata = { sealed: true, module: 'server', icon: CliIcon.User };
 
 /** Common shape of every users command. */
 export abstract class CliUsersCommand implements ICliCommandProcessor {

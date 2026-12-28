@@ -26,7 +26,7 @@ export class CliWgetCommandCommandProcessor implements ICliCommandProcessor {
 
     metadata = {
         icon: '⬇',
-        module: 'file management',
+        module: 'network',
     };
 
     parameters: ICliCommandParameterDescriptor[] = [

@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/angular-cli",
-  "version": "2.16.0",
+  "version": "3.0.0",
   "description": "Angular wrapper for the @qodalis CLI terminal engine.",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",
@@ -19,12 +19,16 @@
   ],
   "peerDependencies": {
     "@angular/common": ">=22.0.0",
-    "@angular/core": ">=22.0.0"
+    "@angular/core": ">=22.0.0",
+    "@qodalis/cli-panel": "workspace:^"
   },
   "dependencies": {
     "tslib": "^2.3.0",
     "@qodalis/cli-core": "workspace:^",
     "@qodalis/cli": "workspace:^"
   },
-  "sideEffects": false
+  "sideEffects": false,
+  "devDependencies": {
+    "@qodalis/cli-panel": "workspace:^"
+  }
 }

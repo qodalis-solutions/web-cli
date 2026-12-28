@@ -5,7 +5,7 @@
  */
 
 @import '@xterm/xterm/css/xterm.css';
-@import '@qodalis/cli/assets/cli-panel.css';
+@import '@qodalis/cli-panel/assets/cli-panel.css';
 
 /* ─── xterm overrides — scoped to CLI containers ─────────── */
 

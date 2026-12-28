@@ -1,4 +1,4 @@
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliPasswordGeneratorCommandProcessor } from '../lib/processors/cli-password-generator-command-processor';
 
 describe('CliPasswordGeneratorCommandProcessor', () => {

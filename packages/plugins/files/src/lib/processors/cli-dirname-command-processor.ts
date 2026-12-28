@@ -17,7 +17,7 @@ export class CliDirnameCommandProcessor implements ICliCommandProcessor {
     version = LIBRARY_VERSION;
     acceptsRawInput = true;
     valueRequired = true;
-    metadata = { icon: '📂', module: 'file management' };
+    metadata = { icon: '📂', module: 'files' };
 
     writeDescription(context: ICliExecutionContext): void {
         const t = context.translator;

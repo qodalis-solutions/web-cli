@@ -23,7 +23,7 @@ import {
 } from './tokens';
 
 @Component({
-    standalone: false,
+    standalone: true,
     selector: 'cli',
     template: `<div
         #terminal

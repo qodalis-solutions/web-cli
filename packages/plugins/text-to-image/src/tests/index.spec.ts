@@ -43,7 +43,7 @@ describe('CliTextToImageCommandProcessor', () => {
         });
 
         it('should have metadata with module name', () => {
-            expect(processor.metadata!.module).toBe('text-to-image');
+            expect(processor.metadata!.module).toBe('generators');
         });
     });
 

@@ -62,7 +62,7 @@ describe('tasks client', () => {
 
 describe('todo module and help', () => {
     it('registers the local plugin and the server commands as one tree', async () => {
-        const { CliTestHarness } = await import('@qodalis/cli');
+        const { CliTestHarness } = await import('@qodalis/cli-testing');
         const harness = new CliTestHarness();
         harness.registerProcessors(todoModule.processors!);
         const root = harness.registry.processors.find((p) => p.command === 'todo')!;
@@ -75,7 +75,7 @@ describe('todo module and help', () => {
     });
 
     it('registers in either order', async () => {
-        const { CliTestHarness } = await import('@qodalis/cli');
+        const { CliTestHarness } = await import('@qodalis/cli-testing');
         const harness = new CliTestHarness();
         harness.registerProcessors([...todoModule.processors!].reverse());
         const root = harness.registry.processors.find((p) => p.command === 'todo')!;

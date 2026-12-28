@@ -7,6 +7,7 @@ import type {
 import { ICliFileTransferService_TOKEN, joinShellWords } from '@qodalis/cli-core';
 import { ElectronFileTransferService } from './services/electron-file-transfer.service';
 import { ElectronClipboardService } from './services/electron-clipboard.service';
+import { API_VERSION } from './version';
 
 /**
  * Command processor that overrides the built-in `open` command to use
@@ -17,6 +18,7 @@ const electronOpenProcessor: ICliCommandProcessor = {
     description: 'Open a URL in the system default browser',
     acceptsRawInput: true,
     extendsProcessor: true,
+    metadata: { module: 'browser' },
     parameters: [
         {
             name: 'url',
@@ -59,7 +61,7 @@ const electronOpenProcessor: ICliCommandProcessor = {
  * ```
  */
 export const electronModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: API_VERSION,
     name: '@qodalis/electron-cli',
     version: '1.0.0',
     description: 'Electron-native file transfer, clipboard, and shell integration',

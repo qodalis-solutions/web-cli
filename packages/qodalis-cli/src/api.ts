@@ -1,6 +1,6 @@
 /**
  * What other tools may import: `require('qodalis/api')`. No side effects, no process access.
- * The docs generator reads the table; the create-cli-plugin wrapper calls `run`.
+ * The docs generator reads the table.
  */
 export { run, programName } from './main';
 export { commandTable, globalFlags, envVars, errorCodes, exitCodes } from './command-table';

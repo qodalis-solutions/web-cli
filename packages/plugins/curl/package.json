@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-curl",
-  "version": "2.16.0",
+  "version": "3.0.0",
   "description": "@qodalis/cli extension for making HTTP requests via a curl-like interface.",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",
@@ -25,6 +25,10 @@
     "@qodalis/cli-core": "workspace:^"
   },
   "sideEffects": false,
+  "qodalis": {
+    "apiVersion": 3,
+    "category": "tools"
+  },
   "main": "./public-api.js",
   "module": "./public-api.mjs",
   "types": "./public-api.d.ts",

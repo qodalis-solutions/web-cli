@@ -1,4 +1,5 @@
-import { CliTestHarness, CliHelpCommandProcessor } from '@qodalis/cli';
+import { CliHelpCommandProcessor } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliCommandDescription } from '@qodalis/cli-core';
 import { deTranslations } from '@qodalis/cli-lang-de';
 import { esTranslations } from '@qodalis/cli-lang-es';
@@ -121,16 +122,16 @@ describe('data-explorer in German', () => {
         rig.harness.registerProcessor(new CliHelpCommandProcessor());
         rig.harness.translator.addTranslations('de', deTranslations);
         rig.harness.translator.setLocale('de');
-        const help = (await rig.run('help data-explorer query')).output;
+        const help = (await rig.run('help data query')).output;
         expect(help).toContain(deTranslations['cli.data.query.description']);
         expect(help).toContain(deTranslations['cli.data.options.source.description']);
         expect(help).toContain('--source');
         rig.on('POST', '/execute', json({ success: true, source: 'main', columns: [], rows: [], rowCount: 0, truncated: false, error: null }));
-        const result = JSON.parse((await rig.run('data-explorer query --json')).stdout[0]);
+        const result = JSON.parse((await rig.run('data query --json')).stdout[0]);
         expect(result.errorCode).toBe('usage');
         expect(result.error).toBe(deTranslations['cli.data-explorer.messages.no_query']);
         rig.harness.translator.setLocale('en');
-        expect(JSON.parse((await rig.run('data-explorer query --json')).stdout[0]).error).toBe(MESSAGES.no_query);
+        expect(JSON.parse((await rig.run('data query --json')).stdout[0]).error).toBe(MESSAGES.no_query);
     });
 
     it('describe({ locale: "en" }) is English for an AI plugin, whatever the current language', async () => {

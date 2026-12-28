@@ -4,8 +4,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { detectPackageManager, renderWorkflow } from '../src/commands/ci';
 import { SpawnResult } from '../src/deps';
+import { checkManifest } from '../src/publish/manifest';
+import { LIBRARY_VERSION } from '../src/lib/version';
 import { oneJson, withStore } from './helpers/with-store';
 
+// the workflow pins the tool's own major, as commands/ci.ts derives it
+const MAJOR = LIBRARY_VERSION.split('.')[0];
 const workflowOf = (cwd: string) => fs.readFileSync(path.join(cwd, '.github/workflows/publish.yml'), 'utf-8');
 
 test('ci github writes the workflow (npm): tag trigger, build, npm publish with NPM_TOKEN, then qodalis publish --skip-npm', async () => {
@@ -20,7 +24,8 @@ test('ci github writes the workflow (npm): tag trigger, build, npm publish with 
         assert.match(yml, /run: npm ci\n/);
         assert.match(yml, /run: npm run build --if-present/);
         assert.match(yml, /run: npm publish --access public\n {8}env:\n {10}NODE_AUTH_TOKEN: \$\{\{ secrets\.NPM_TOKEN \}\}/);
-        assert.match(yml, /run: npx qodalis@2 publish --skip-npm\n {8}env:\n {10}QODALIS_TOKEN: \$\{\{ secrets\.QODALIS_TOKEN \}\}/);
+        assert.match(yml, /run: npx qodalis@\d+ publish --skip-npm\n {8}env:\n {10}QODALIS_TOKEN: \$\{\{ secrets\.QODALIS_TOKEN \}\}/);
+        assert.ok(yml.includes(`npx qodalis@${MAJOR} publish --skip-npm`), 'pins the tool major');
         assert.doesNotMatch(yml, /id-token|provenance|pnpm/);
         assert.match(out, /Wrote \.github\/workflows\/publish\.yml \(npm\)\./);
         assert.ok(out.includes(`${store.url}/account/tokens`));
@@ -48,7 +53,8 @@ test('ci github --trusted-publishing: OIDC permission, provenance, no NPM_TOKEN;
     const trusted = renderWorkflow('npm', true);
     assert.match(trusted, /permissions:\n {6}contents: read\n {6}id-token: write/);
     assert.match(trusted, /npm install -g npm@latest/);
-    assert.match(trusted, /run: npm publish --access public --provenance\n {6}- run: npx qodalis@2 publish --skip-npm/);
+    assert.ok(trusted.includes(`npx qodalis@${MAJOR} publish --skip-npm`));
+    assert.match(trusted, /run: npm publish --access public --provenance\n {6}- run: npx qodalis@\d+ publish --skip-npm/);
     assert.doesNotMatch(trusted, /NPM_TOKEN|NODE_AUTH_TOKEN/);
     assert.match(trusted, /QODALIS_TOKEN: \$\{\{ secrets\.QODALIS_TOKEN \}\}/);
 
@@ -88,7 +94,7 @@ test('doctor: all ok (signed in, package fine, claimed)', async () => {
         signIn({ claims: [{ ownerKey: '@ada', package: '@ada/x', version: '1.0.0', claimedAt: '2026-12-01T00:00:00Z' }] });
         fs.mkdirSync(path.join(h.cwd, 'umd'));
         fs.writeFileSync(path.join(h.cwd, 'umd/i.js'), '');
-        fs.writeFileSync(path.join(h.cwd, 'package.json'), JSON.stringify({ name: '@ada/x', version: '1.0.0', description: 'd', keywords: ['qodalis-cli-plugin'], unpkg: 'umd/i.js', files: ['umd'], peerDependencies: { '@qodalis/cli-core': '^2' } }));
+        fs.writeFileSync(path.join(h.cwd, 'package.json'), JSON.stringify({ name: '@ada/x', version: '1.0.0', description: 'd', keywords: ['qodalis-cli-plugin'], unpkg: 'umd/i.js', files: ['umd'], peerDependencies: { '@qodalis/cli-core': '^3' } }));
         const { code, out } = await run(['doctor'], { spawn: spawnWith({ stdout: 'ada-npm\n' }), nodeVersion: '22.1.0' });
         assert.equal(code, 0, out);
         assert.match(out, /ok\s+Node\s+22\.1\.0/);
@@ -102,6 +108,17 @@ test('doctor: all ok (signed in, package fine, claimed)', async () => {
         const json = oneJson((await run(['doctor', '--json'], { spawn: spawnWith({ stdout: 'x' }) })).out) as { ok: boolean; checks: { name: string; status: string; detail: string }[] };
         assert.equal(json.ok, true);
         assert.ok(json.checks.every((c) => c.status === 'ok'));
+    });
+});
+
+test('doctor: a package built for CLI 2 fails the Package check and says to rebuild for 3', async () => {
+    await withStore({}, async ({ h, run }) => {
+        fs.mkdirSync(path.join(h.cwd, 'umd'));
+        fs.writeFileSync(path.join(h.cwd, 'umd/i.js'), '');
+        fs.writeFileSync(path.join(h.cwd, 'package.json'), JSON.stringify({ name: '@ada/x', version: '1.0.0', description: 'd', keywords: ['qodalis-cli-plugin'], unpkg: 'umd/i.js', files: ['umd'], peerDependencies: { '@qodalis/cli-core': '^2' }, qodalis: { apiVersion: 2 } }));
+        const { code, out } = await run(['doctor'], { spawn: spawnWith({ stdout: 'x' }) });
+        assert.equal(code, 1, out);
+        assert.match(out, /fail\s+Package\s+.*qodalis\.apiVersion: the plugin is built for CLI 2.*rebuild it against @qodalis\/cli-core 3/);
     });
 });
 
@@ -147,4 +164,18 @@ test('doctor: env token wins over the saved token (warn); manifest errors fail; 
         assert.match(out, /fail\s+Package\s+@ada\/x@1\.0\.0 \(web\): keywords:/);
         assert.match(out, /warn\s+Claim\s+@ada is not claimed yet: qd publish claims it \(or run qd owner claim @ada\/x\)/);
     });
+});
+
+test('manifest check: a core range that admits 3.x is not flagged as built for an older CLI', () => {
+    const warnsOlder = (range: string) =>
+        checkManifest(
+            { name: '@ada/x', version: '1.0.0', description: 'd', keywords: ['qodalis-cli-plugin'], unpkg: 'umd/i.js', peerDependencies: { '@qodalis/cli-core': range } },
+            () => true,
+        ).problems.some((p) => p.field === 'qodalis.apiVersion');
+    assert.equal(warnsOlder('^2'), true);
+    assert.equal(warnsOlder('~2.5.0'), true);
+    assert.equal(warnsOlder('^2.0.0 || ^2.4'), true);
+    assert.equal(warnsOlder('^2.0.0 || ^3'), false);
+    assert.equal(warnsOlder('^3'), false);
+    assert.equal(warnsOlder('>=2 <4'), false);
 });

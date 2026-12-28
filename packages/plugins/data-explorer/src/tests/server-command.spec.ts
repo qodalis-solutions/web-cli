@@ -1,5 +1,6 @@
 import { CommandRig, ServerAnswer, ServerCall, SERVER_TREE, registerServerWithoutData } from './server-command-rig';
-import { CliServerManager, CliTestHarness } from '@qodalis/cli';
+import { CliServerManager } from '@qodalis/cli-server/internals';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliDataExplorerCommandProcessor } from '../lib/processors/cli-data-explorer-command-processor';
 import { Rig, json, makeSource } from './automation-rig';
 
@@ -283,26 +284,25 @@ describe('data through the server data command: the alias, several servers and s
     let rig: Rig;
     afterEach(() => rig?.dispose());
 
-    it('data-explorer is the same tree: it runs the server command too', async () => {
+    it('data-explorer is not a command any more (removed in 3.0): it is not found, data still runs the server command', async () => {
         const commandRig = new CommandRig();
         rig = commandRig;
         commandRig.answer('query', { body: RESULT });
-        const viaAlias = await commandRig.run('data-explorer query "SELECT 1" --source main --json');
+        expect(commandRig.harness.registry.findProcessor('data-explorer', [])).toBeUndefined();
+        const gone = await commandRig.run('data-explorer query "SELECT 1" --source main --json');
+        expect(gone.exitCode).not.toBe(0);
+        expect(commandRig.callsOf('query').length).toBe(0);
         const viaData = await commandRig.run('data query "SELECT 1" --source main --json');
-        expect(viaAlias.exitCode).toBe(0);
-        expect(commandRig.json(viaAlias)).toEqual(commandRig.json(viaData));
-        expect(commandRig.callsOf('query').length).toBe(2);
-        expect(commandRig.calls.length).toBe(0);
-        expect(commandRig.harness.registry.findProcessor('data-explorer', [])).toBe(commandRig.harness.registry.findProcessor('data', []));
+        expect(viaData.exitCode).toBe(0);
+        expect(commandRig.callsOf('query').length).toBe(1);
     });
 
-    it('the description names data as the command to use and data-explorer as the old name', async () => {
+    it('the description does not mention an old name and the command has no alias', async () => {
         rig = new CommandRig();
         const root = rig.harness.registry.describe({ locale: 'en' }).find((c) => c.name === 'data')!;
-        expect(root.aliases).toEqual(['data-explorer']);
-        expect(root.description).toContain('old name');
-        const hint = await rig.run('data-explorer query --json');
-        expect(hint.exitCode).toBe(1);
+        expect(root.aliases ?? []).toEqual([]);
+        expect(root.description).not.toContain('old name');
+        expect(root.description).not.toContain('data-explorer');
     });
 
     it('--server names the server: its data command is the one that runs (srv2:data), the other is not called', async () => {

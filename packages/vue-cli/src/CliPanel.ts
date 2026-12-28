@@ -3,6 +3,10 @@ import { ICliModule, CliPanelConfig, CliPanelPosition, ICliPanelRef } from '@qod
 import {
     CliEngine,
     CliEngineOptions,
+    mergeCliOptions,
+    resolveCliHostConfig,
+} from '@qodalis/cli';
+import {
     CliPanelController,
     CliPanelSnapshot,
     CLOSE_GLYPH,
@@ -30,7 +34,6 @@ import {
     headerMenuStyle,
     hideTabChevronIcon,
     joinClasses,
-    mergeCliOptions,
     openStatusDropdown,
     paneClass,
     paneStyle,
@@ -42,7 +45,6 @@ import {
     panesContainerWidth,
     positionIcon,
     positionOptions,
-    resolveCliHostConfig,
     runContextMenuAction,
     runHeaderMenuAction,
     runThemeOption,
@@ -53,7 +55,7 @@ import {
     statusIndicators,
     svgAttrs,
     PanelStatusIndicator,
-} from '@qodalis/cli';
+} from '@qodalis/cli-panel';
 import { Cli } from './Cli';
 import { CliConfigKey } from './CliConfigProvider';
 

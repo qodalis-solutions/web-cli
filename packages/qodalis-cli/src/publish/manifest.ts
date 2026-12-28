@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { WEB_API_VERSION } from '../web-api';
 import { NUGET_ID, PYPI_NAME, SERVER_PLUGIN_ID, isReservedServerPackage, isValidNpmName } from '../store/names';
 
 // The rules below mirror the store's strict reader (cli-marketplace server/src/marketplace/metadata.ts):
@@ -10,6 +11,7 @@ export const CONSOLE_KEYWORD = 'qodalis-console-plugin';
 export const DASHBOARD_KEYWORD = 'qodalis-dashboard-plugin';
 export const SERVER_KEYWORD = 'qodalis-server-plugin';
 export const CORE_PACKAGE = '@qodalis/cli-core';
+export { WEB_API_VERSION };
 export const DEFAULT_EXTENSION_JS = 'dist/extension.js';
 export const DEFAULT_EXTENSION_CSS = 'dist/extension.css';
 const OFFICIAL_CONSOLE_PREFIXES = ['@qodalis/console-module-', '@qodalis/cli-dashboard-module-'];
@@ -237,6 +239,16 @@ const hasDependency = (manifest: Manifest, name: string) =>
         return value !== null && typeof value === 'object' && name in (value as object);
     });
 
+/** The range a manifest gives `@qodalis/cli-core` (peer, else regular dependency). */
+function coreRangeOf(manifest: Manifest): string | undefined {
+    for (const field of ['peerDependencies', 'dependencies']) {
+        const value = manifest[field];
+        const range = value !== null && typeof value === 'object' ? (value as Record<string, unknown>)[CORE_PACKAGE] : undefined;
+        if (typeof range === 'string') return range;
+    }
+    return undefined;
+}
+
 /** Runs every check on a parsed package.json. `exists` tells whether a path inside the package is a file. */
 export function checkManifest(manifest: Manifest, exists: FileExists): ManifestReport {
     const problems: Problem[] = [];
@@ -273,6 +285,25 @@ export function checkManifest(manifest: Manifest, exists: FileExists): ManifestR
                 if (!patterns.some((pattern) => filesPatternCovers(pattern, bundle.path))) {
                     warn('files', `"files" does not include the bundle "${bundle.path}": it would be left out of the npm package`);
                 }
+            }
+        }
+        const api = blockOf(manifest).apiVersion;
+        const rebuild = `rebuild it against @qodalis/cli-core ${WEB_API_VERSION} (module \`apiVersion: API_VERSION\`), then set "qodalis.apiVersion": ${WEB_API_VERSION}`;
+        if (typeof api === 'number' && api < WEB_API_VERSION) {
+            error('qodalis.apiVersion', `the plugin is built for CLI ${api}, but the CLI loads plugins for ${WEB_API_VERSION} and up: ${rebuild}`);
+        } else if (api === undefined) {
+            // No declared API: the core range it depends on says which CLI it was built for
+            const range = coreRangeOf(manifest);
+            // only a plain `^2` / `~2.5` / `2.x` range says which CLI it was built for; `>=2 <4` does not. A range
+            // that admits 3.x (`^2.0.0 || ^3`) is fine: every alternative of it has to point at an older CLI to warn
+            const olderOnly =
+                !!range &&
+                range.split('||').every((alt) => {
+                    const major = Number(/^[\^~]?\s*v?(\d+)(?:\.|$)/.exec(alt.trim())?.[1]);
+                    return Number.isFinite(major) && major < WEB_API_VERSION;
+                });
+            if (olderOnly) {
+                warn('qodalis.apiVersion', `no qodalis.apiVersion, and ${CORE_PACKAGE} "${range}" points at a CLI older than ${WEB_API_VERSION}: ${rebuild}`);
             }
         }
         if (!hasDependency(manifest, CORE_PACKAGE)) warn('peerDependencies', `${CORE_PACKAGE} is not in peerDependencies: the store uses its range to check compatibility`);

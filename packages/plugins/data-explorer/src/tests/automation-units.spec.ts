@@ -1,5 +1,5 @@
 import { CliProcessCommand, quoteShellWord, splitShellWords } from '@qodalis/cli-core';
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { parseOptions, OptionSpec, OptionsError, ParsedOptions, toDescriptors } from '../lib/automation/options';
 import { parseParam, readParameters } from '../lib/automation/params';
 import { RawJson, serializeBody } from '../lib/raw-json';

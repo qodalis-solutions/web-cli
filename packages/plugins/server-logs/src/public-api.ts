@@ -11,6 +11,7 @@ import { API_VERSION } from './lib/version';
 export const serverLogsModule: ICliModule = {
     apiVersion: API_VERSION,
     name: '@qodalis/cli-server-logs',
+    dependencies: ['@qodalis/cli-server'],
     processors: [new CliLogsCommandProcessor()],
     translations: {
         es: { 'cli.server-logs.description': 'Mostrar registros en tiempo real' },

@@ -28,9 +28,9 @@ export class CliTextToImageCommandProcessor implements ICliCommandProcessor {
 
     metadata?: CliProcessorMetadata | undefined = {
         icon: '🖼️',
-        module: 'text-to-image',
-        requiredCoreVersion: '>=2.0.0 <3.0.0',
-        requiredCliVersion: '>=2.0.0 <3.0.0',
+        module: 'generators',
+        requiredCoreVersion: '>=3.0.0 <4.0.0',
+        requiredCliVersion: '>=3.0.0 <4.0.0',
     };
 
     configurationOptions?: ICliConfigurationOption[] = [

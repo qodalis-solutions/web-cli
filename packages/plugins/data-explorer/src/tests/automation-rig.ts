@@ -1,4 +1,4 @@
-import { CliTestHarness, CliTestResult } from '@qodalis/cli';
+import { CliTestHarness, CliTestResult } from '@qodalis/cli-testing';
 import { ICliFileSystem_TOKEN, CliMemoryFileSystem, ICliFileTransferService_TOKEN } from '@qodalis/cli-core';
 import { CliDataExplorerCommandProcessor } from '../lib/processors/cli-data-explorer-command-processor';
 import { DataExplorerSourceInfo } from '../lib/models/data-explorer-types';

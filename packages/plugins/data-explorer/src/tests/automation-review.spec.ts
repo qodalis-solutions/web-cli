@@ -42,7 +42,7 @@ function enforcing() {
     };
 }
 
-describe('data-explorer review fixes', () => {
+describe('data review fixes', () => {
     let rig: Rig;
     afterEach(() => rig?.dispose());
 
@@ -53,7 +53,7 @@ describe('data-explorer review fixes', () => {
 
         it('--yes sends the second call with the token of the answer and the identical request; never `confirmed` alone', async () => {
             rig.on('POST', '/execute', enforcing());
-            const r = await rig.run('data-explorer query "DELETE FROM users WHERE id = 5" --yes --json');
+            const r = await rig.run('data query "DELETE FROM users WHERE id = 5" --yes --json');
             const [first, second] = rig.callsTo('/execute');
             expect(rig.callsTo('/execute').length).toBe(2);
             expect(first.body.confirmationToken).toBeUndefined();
@@ -65,7 +65,7 @@ describe('data-explorer review fixes', () => {
 
         it('a script without --yes stops with exit 2 and the server\'s answer (the token included), asking nobody', async () => {
             rig.on('POST', '/execute', enforcing());
-            const r = await rig.run('data-explorer query "DELETE FROM users WHERE id = 5" --json');
+            const r = await rig.run('data query "DELETE FROM users WHERE id = 5" --json');
             expect(r.exitCode).toBe(2);
             expect(rig.json(r)).toEqual(confirmation('tok-1'));
             expect(rig.callsTo('/execute').length).toBe(1);
@@ -76,20 +76,20 @@ describe('data-explorer review fixes', () => {
             rig.on('POST', '/execute', enforcing());
             rig.interactive = true;
             rig.harness.setReaderResponses(true);
-            const yes = await rig.run('data-explorer query "DELETE FROM users WHERE id = 5"');
+            const yes = await rig.run('data query "DELETE FROM users WHERE id = 5"');
             expect(yes.output).toContain('DELETE users: DELETE FROM users WHERE id = 5');
             expect(rig.callsTo('/execute')[1].body.confirmationToken).toBe('tok-1');
             expect(yes.exitCode).toBe(0);
             rig.calls.length = 0;
             rig.harness.setReaderResponses(false);
-            const no = await rig.run('data-explorer query "DELETE FROM users WHERE id = 5"');
+            const no = await rig.run('data query "DELETE FROM users WHERE id = 5"');
             expect(rig.callsTo('/execute').length).toBe(1);
             expect(no.exitCode).toBe(1);
         });
 
         it('a token the server does not accept is not retried in a loop: the answer is reported, exit 2', async () => {
             rig.on('POST', '/execute', () => json(confirmation('always-new')));
-            const r = await rig.run('data-explorer query "DELETE FROM users WHERE id = 5" --yes --json');
+            const r = await rig.run('data query "DELETE FROM users WHERE id = 5" --yes --json');
             expect(rig.callsTo('/execute').length).toBe(2);
             expect(r.exitCode).toBe(2);
             expect(rig.json(r).errorCode).toBe('confirmation_required');
@@ -98,9 +98,9 @@ describe('data-explorer review fixes', () => {
         it('saved run goes through the same token flow', async () => {
             rig.on('GET', `/saved-queries/${UUID}`, { id: UUID, name: 'purge', source: 'main', language: 'sql', query: 'DELETE FROM users WHERE id = 5', shared: false, version: 1 });
             rig.on('POST', '/execute', enforcing());
-            const stopped = await rig.run(`data-explorer saved run ${UUID} --json`);
+            const stopped = await rig.run(`data saved run ${UUID} --json`);
             expect(stopped.exitCode).toBe(2);
-            const done = await rig.run(`data-explorer saved run ${UUID} --yes --json`);
+            const done = await rig.run(`data saved run ${UUID} --yes --json`);
             const calls = rig.callsTo('/execute');
             expect(calls[calls.length - 1].body.confirmationToken).toBe('tok-2');
             expect(done.exitCode).toBe(0);
@@ -115,52 +115,52 @@ describe('data-explorer review fixes', () => {
         });
 
         it('a statement that is not clearly a read needs --yes BEFORE anything is sent (exit 2, says so)', async () => {
-            const r = await rig.run('data-explorer query "DELETE FROM users WHERE id = 5" --json');
+            const r = await rig.run('data query "DELETE FROM users WHERE id = 5" --json');
             expect(r.exitCode).toBe(2);
             expect(rig.callsTo('/execute').length).toBe(0);
             const answer = rig.json(r);
             expect(answer.errorCode).toBe('confirmation_required');
             expect(answer.error).toContain('does not preview writes');
-            const human = await rig.run('data-explorer query "DELETE FROM users WHERE id = 5"');
+            const human = await rig.run('data query "DELETE FROM users WHERE id = 5"');
             expect(human.exitCode).toBe(2);
             expect(human.stderr.join('\n')).toContain('does not preview writes');
             expect(rig.callsTo('/execute').length).toBe(0);
         });
 
         it('--yes sends it; a clear read is sent without --yes', async () => {
-            expect((await rig.run('data-explorer query "DELETE FROM users" --yes --json')).exitCode).toBe(0);
+            expect((await rig.run('data query "DELETE FROM users" --yes --json')).exitCode).toBe(0);
             expect(rig.callsTo('/execute').length).toBe(1);
-            expect((await rig.run('data-explorer query "SELECT 1" --json')).exitCode).toBe(0);
+            expect((await rig.run('data query "SELECT 1" --json')).exitCode).toBe(0);
             expect(rig.callsTo('/execute').length).toBe(2);
         });
 
         it('a person is asked before anything is sent: yes sends, no sends nothing', async () => {
             rig.interactive = true;
             rig.harness.setReaderResponses(false);
-            const no = await rig.run('data-explorer query "DROP TABLE users"');
+            const no = await rig.run('data query "DROP TABLE users"');
             expect(rig.callsTo('/execute').length).toBe(0);
             expect(rig.prompts).toEqual(['readConfirm']);
             expect(no.output + no.stderr.join('\n')).toContain('does not preview writes');
             expect(no.exitCode).toBe(1);
             rig.harness.setReaderResponses(true);
-            const yes = await rig.run('data-explorer query "DROP TABLE users"');
+            const yes = await rig.run('data query "DROP TABLE users"');
             expect(rig.callsTo('/execute').length).toBe(1);
             expect(yes.exitCode).toBe(0);
         });
 
         it('saved run is guarded the same way', async () => {
             rig.on('GET', `/saved-queries/${UUID}`, { id: UUID, name: 'purge', source: 'main', language: 'sql', query: 'UPDATE users SET a = 1', shared: false, version: 1 });
-            const stopped = await rig.run(`data-explorer saved run ${UUID} --json`);
+            const stopped = await rig.run(`data saved run ${UUID} --json`);
             expect(stopped.exitCode).toBe(2);
             expect(rig.callsTo('/execute').length).toBe(0);
-            expect((await rig.run(`data-explorer saved run ${UUID} --yes --json`)).exitCode).toBe(0);
+            expect((await rig.run(`data saved run ${UUID} --yes --json`)).exitCode).toBe(0);
             expect(rig.callsTo('/execute').length).toBe(1);
         });
 
         it('a read-only source and a server that sends capabilities are not guarded here (the server decides)', async () => {
             rig = new Rig({ sources: [makeOldSource({ readOnly: true })] });
             rig.on('POST', '/execute', json({ success: false, error: 'read only', errorCode: 'read_only' }));
-            expect(rig.json(await rig.run('data-explorer query "DELETE FROM x" --json')).errorCode).toBe('read_only');
+            expect(rig.json(await rig.run('data query "DELETE FROM x" --json')).errorCode).toBe('read_only');
             expect(rig.callsTo('/execute').length).toBe(1);
         });
     });
@@ -221,7 +221,7 @@ describe('data-explorer review fixes', () => {
         it('delete: a name that merely contains the text deletes nothing and lists the similar names', async () => {
             notAnId('user');
             rig.on('GET', '/saved-queries', list(['active users']));
-            const r = await rig.run('data-explorer saved delete user --yes --json');
+            const r = await rig.run('data saved delete user --yes --json');
             expect(rig.json(r).errorCode).toBe('not_found');
             expect(rig.json(r).error).toContain('"active users"');
             expect(rig.calls.some((c) => c.method === 'DELETE')).toBeFalse();
@@ -231,10 +231,10 @@ describe('data-explorer review fixes', () => {
         it('run and update: the same, nothing runs or changes', async () => {
             notAnId('cleanup');
             rig.on('GET', '/saved-queries', list(['cleanup old orders']));
-            const run = await rig.run('data-explorer saved run cleanup --yes --json');
+            const run = await rig.run('data saved run cleanup --yes --json');
             expect(rig.json(run).errorCode).toBe('not_found');
             expect(rig.callsTo('/execute').length).toBe(0);
-            const update = await rig.run('data-explorer saved update cleanup "SELECT 1" --json');
+            const update = await rig.run('data saved update cleanup "SELECT 1" --json');
             expect(rig.json(update).errorCode).toBe('not_found');
             expect(rig.calls.some((c) => c.method === 'PUT')).toBeFalse();
         });
@@ -242,14 +242,14 @@ describe('data-explorer review fixes', () => {
         it('the same-case exact name wins over a different-case one, then any case; several exact ones are listed, none acted on', async () => {
             notAnId('report');
             rig.on('GET', '/saved-queries', list(['Report', 'report', 'report 2']));
-            expect(rig.json(await rig.run('data-explorer saved show report --json')).id).toBe('id1');
+            expect(rig.json(await rig.run('data saved show report --json')).id).toBe('id1');
             rig.on('GET', '/saved-queries', list(['Report', 'REPORT']));
-            expect(rig.json(await rig.run('data-explorer saved show report --json')).errorCode).toBe('ambiguous');
-            const ambiguous = await rig.run('data-explorer saved delete report --yes --json');
+            expect(rig.json(await rig.run('data saved show report --json')).errorCode).toBe('ambiguous');
+            const ambiguous = await rig.run('data saved delete report --yes --json');
             expect(rig.json(ambiguous).error).toContain('"Report", "REPORT"');
             expect(rig.calls.some((c) => c.method === 'DELETE')).toBeFalse();
             rig.on('GET', '/saved-queries', list(['REPORT']));
-            expect(rig.json(await rig.run('data-explorer saved show report --json')).id).toBe('id0');
+            expect(rig.json(await rig.run('data saved show report --json')).id).toBe('id0');
         });
 
         it('an exact match among many similar ones is found (the pages are followed)', async () => {
@@ -261,7 +261,7 @@ describe('data-explorer review fixes', () => {
                 const size = Number(call.query.get('size'));
                 return json({ items: list(all).items.slice((page - 1) * size, page * size), total: all.length });
             });
-            expect(rig.json(await rig.run('data-explorer saved show q1 --json')).name).toBe('q1');
+            expect(rig.json(await rig.run('data saved show q1 --json')).name).toBe('q1');
         });
     });
 
@@ -271,14 +271,14 @@ describe('data-explorer review fixes', () => {
         it('prefixes a quote to text that starts with = + - @ tab or CR; numbers and plain numeric text stay', async () => {
             rig = new Rig();
             rig.on('POST', '/execute', rows);
-            const r = await rig.run('data-explorer query "SELECT 1" --output csv');
+            const r = await rig.run('data query "SELECT 1" --output csv');
             expect(r.stdout.join('\n')).toBe("a,b\n'=1+1,-5\n'@SUM(A1),'+x");
         });
 
         it('--raw turns it off', async () => {
             rig = new Rig();
             rig.on('POST', '/execute', rows);
-            const r = await rig.run('data-explorer query "SELECT 1" --output csv --raw');
+            const r = await rig.run('data query "SELECT 1" --output csv --raw');
             expect(r.stdout.join('\n')).toBe('a,b\n=1+1,-5\n@SUM(A1),+x');
         });
 
@@ -309,9 +309,9 @@ describe('data-explorer review fixes', () => {
             rig = new Rig();
             rig.on('POST', '/execute', json(DONE));
             rig.on('GET', `/saved-queries/${UUID}`, { id: UUID, name: 'q', source: 'main', language: 'sql', query: 'SELECT @id, @b', shared: false, version: 1, parameters: { b: 1 } });
-            await rig.run(`data-explorer saved run ${UUID} --params '{"id":9007199254740993}' --json`);
+            await rig.run(`data saved run ${UUID} --params '{"id":9007199254740993}' --json`);
             expect((rig.callsTo('/execute')[0] as any).rawBody).toContain('"id":9007199254740993');
-            await rig.run(`data-explorer query "SELECT @id" --params '{"id":9007199254740993}' --param b:number=2 --json`);
+            await rig.run(`data query "SELECT @id" --params '{"id":9007199254740993}' --param b:number=2 --json`);
             expect((rig.callsTo('/execute')[1] as any).rawBody).toContain('"id":9007199254740993');
         });
     });
@@ -320,7 +320,7 @@ describe('data-explorer review fixes', () => {
         it('a server answer that spans several lines is printed as one JSON line', async () => {
             rig = new Rig();
             rig.on('POST', '/execute', '{\n  "success": true,\n  "source": "main",\n  "executionTime": 1,\n  "columns": ["a"],\n  "rows": [[1]],\n  "rowCount": 1,\n  "truncated": false,\n  "error": null\n}');
-            const r = await rig.run('data-explorer query "SELECT 1" --json');
+            const r = await rig.run('data query "SELECT 1" --json');
             expect(r.stdout.length).toBe(1);
             expect(JSON.parse(r.stdout[0]).rows).toEqual([[1]]);
         });
@@ -333,9 +333,9 @@ describe('data-explorer review fixes', () => {
                 parameter: { name: 'trace', aliases: ['tr'], type: 'boolean', description: 't', required: false },
                 handle: async () => false,
             });
-            const ok = await rig.run('data-explorer sources --trace --json');
+            const ok = await rig.run('data sources --trace --json');
             expect(rig.json(ok).errorCode).toBeUndefined();
-            const unknown = rig.json(await rig.run('data-explorer sources --nonsense --json'));
+            const unknown = rig.json(await rig.run('data sources --nonsense --json'));
             expect(unknown.errorCode).toBe('usage');
         });
     });
@@ -354,7 +354,7 @@ describe('write guard holes (N2, N3)', () => {
         const rig = new Rig({ sources: [makeOldSource()] });
         try {
             rig.on('POST', '/execute', json(DONE));
-            const r = await rig.run('data-explorer query "-- nothing" --yes --json');
+            const r = await rig.run('data query "-- nothing" --yes --json');
             expect(rig.json(r).errorCode).toBe('usage');
             expect(rig.callsTo('/execute').length).toBe(0);
         } finally {
@@ -377,7 +377,7 @@ describe('calling data-explorer from code with run() (review)', () => {
 
     it('the bare console is refused in a run: it never opens', async () => {
         rig = new Rig();
-        const result = await rig.harness.run('data-explorer');
+        const result = await rig.harness.run('data');
         expect(result.exitCode).not.toBe(0);
         expect(result.output).toContain('interactive console');
     });
@@ -385,10 +385,10 @@ describe('calling data-explorer from code with run() (review)', () => {
     it('the object form with the full command path as an array', async () => {
         rig = new Rig();
         rig.on('POST', '/execute', json(DONE));
-        const result = await rig.harness.run({ command: ['data-explorer', 'query'], args: ['SELECT 1'], options: { json: true } });
+        const result = await rig.harness.run({ command: ['data', 'query'], args: ['SELECT 1'], options: { json: true } });
         expect(result.exitCode).toBe(0);
         expect((result.data as any).success).toBeTrue();
-        const unknown = await rig.harness.run({ command: ['data-explorer', 'quary'], args: ['SELECT 1'] });
+        const unknown = await rig.harness.run({ command: ['data', 'quary'], args: ['SELECT 1'] });
         expect(unknown.exitCode).toBe(127);
         expect(unknown.error?.message).toContain('quary');
     });
@@ -396,10 +396,10 @@ describe('calling data-explorer from code with run() (review)', () => {
     it('a query with the token flow through run()', async () => {
         rig = new Rig();
         rig.on('POST', '/execute', enforcing());
-        const stopped = await rig.harness.run({ command: ['data-explorer', 'query'], args: ['DELETE FROM users WHERE id = 5'], options: { json: true } });
+        const stopped = await rig.harness.run({ command: ['data', 'query'], args: ['DELETE FROM users WHERE id = 5'], options: { json: true } });
         expect(stopped.exitCode).toBe(2);
         expect(stopped.error?.code).toBe('confirmation_required');
-        const done = await rig.harness.run({ command: ['data-explorer', 'query'], args: ['DELETE FROM users WHERE id = 5'], options: { json: true, yes: true } });
+        const done = await rig.harness.run({ command: ['data', 'query'], args: ['DELETE FROM users WHERE id = 5'], options: { json: true, yes: true } });
         expect(done.exitCode).toBe(0);
     });
 });

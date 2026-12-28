@@ -1,4 +1,5 @@
-import { CliTestHarness, CliTestCommandProcessor, CliTrueCommandProcessor, CliFalseCommandProcessor } from '@qodalis/cli';
+import { CliTestCommandProcessor, CliTrueCommandProcessor, CliFalseCommandProcessor } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { IndexedDbFileSystemService } from '../lib/services';
 import { IFileSystemService_TOKEN } from '../lib/interfaces';
 import { CliEchoCommandProcessor as FilesEchoProcessor } from '../lib/processors/cli-echo-command-processor';

@@ -1,4 +1,4 @@
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliBase64CommandProcessor } from '../lib/processors/cli-base64-command-processor';
 import { CliHexCommandProcessor } from '../lib/processors/cli-hex-command-processor';
 import { CliUrlCommandProcessor } from '../lib/processors/cli-url-command-processor';

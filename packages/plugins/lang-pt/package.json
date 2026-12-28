@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-lang-pt",
-  "version": "2.16.0",
+  "version": "3.0.0",
   "description": "Portuguese language pack for Qodalis CLI",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",
@@ -11,6 +11,10 @@
   "unpkg": "./umd/index.global.js",
   "dependencies": { "@qodalis/cli-core": "workspace:^" },
   "sideEffects": false,
+  "qodalis": {
+    "apiVersion": 3,
+    "category": "language"
+  },
   "main": "./public-api.js",
   "module": "./public-api.mjs",
   "types": "./public-api.d.ts",

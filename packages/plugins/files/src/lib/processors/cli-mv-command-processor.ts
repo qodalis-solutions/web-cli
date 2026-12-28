@@ -17,7 +17,7 @@ export class CliMvCommandProcessor implements ICliCommandProcessor {
     author = DefaultLibraryAuthor;
     version = LIBRARY_VERSION;
     acceptsRawInput = true;
-    metadata = { icon: '📦', module: 'file management' };
+    metadata = { icon: '📦', module: 'files' };
 
     writeDescription(context: ICliExecutionContext): void {
         const t = context.translator;

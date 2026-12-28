@@ -1,4 +1,4 @@
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliLocalStorageCommandProcessor } from '../lib/processors/cli-local-storage-command-processor';
 
 describe('local-storage with quoted arguments', () => {

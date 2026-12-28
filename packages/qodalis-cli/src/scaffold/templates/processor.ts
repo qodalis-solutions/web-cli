@@ -3,7 +3,9 @@ import { TemplateVars } from './types';
 
 export function processorTemplate(vars: TemplateVars): string {
     return `import {
+    CliCommandCategory,
     CliProcessCommand,
+    CliProcessorMetadata,
     DefaultLibraryAuthor,
     ICliCommandProcessor,
     ICliExecutionContext,
@@ -20,6 +22,12 @@ export class Cli${vars.processorName}CommandProcessor implements ICliCommandProc
     version = LIBRARY_VERSION;
 
     processors?: ICliCommandProcessor[] | undefined = [];
+
+    // The help category: shell, settings, files, text, network, encoding, generators, datetime, browser, system,
+    // server, productivity or games
+    metadata: CliProcessorMetadata = {
+        module: 'productivity' satisfies CliCommandCategory,
+    };
 
     async processCommand(
         command: CliProcessCommand,

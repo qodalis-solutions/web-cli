@@ -1,4 +1,4 @@
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliCronCommandProcessor } from '../lib/processors/cli-cron-command-processor';
 
 describe('cron with quoted arguments', () => {

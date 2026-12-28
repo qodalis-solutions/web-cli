@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-files",
-  "version": "2.16.0",
+  "version": "3.0.0",
   "description": "@qodalis/cli extension for Linux file management commands with in-memory filesystem.",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",
@@ -27,6 +27,10 @@
     "@qodalis/cli-core": "workspace:^"
   },
   "sideEffects": false,
+  "qodalis": {
+    "apiVersion": 3,
+    "category": "tools"
+  },
   "main": "./public-api.js",
   "module": "./public-api.mjs",
   "types": "./public-api.d.ts",

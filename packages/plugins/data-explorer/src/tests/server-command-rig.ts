@@ -1,5 +1,5 @@
 import { CliProcessCommand, ICliCommandProcessor, ICliExecutionContext } from '@qodalis/cli-core';
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { DataExplorerSourceInfo } from '../lib/models/data-explorer-types';
 import { Rig, makeSource } from './automation-rig';
 import { ALL_CAPABILITIES } from './fake-console';

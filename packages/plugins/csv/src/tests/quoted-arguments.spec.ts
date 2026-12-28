@@ -1,4 +1,4 @@
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliCsvCommandProcessor } from '../lib/processors/cli-csv-command-processor';
 
 describe('csv with quoted arguments', () => {

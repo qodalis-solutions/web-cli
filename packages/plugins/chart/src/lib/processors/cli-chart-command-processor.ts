@@ -20,7 +20,7 @@ export class CliChartCommandProcessor implements ICliCommandProcessor {
     version = LIBRARY_VERSION;
     metadata: CliProcessorMetadata = {
         icon: CliIcon.Growth,
-        module: 'chart',
+        module: 'text',
     };
 
     processors: ICliCommandChildProcessor[] = [

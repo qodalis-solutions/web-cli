@@ -20,7 +20,7 @@ export class CliXargsCommandProcessor implements ICliCommandProcessor {
     version = LIBRARY_VERSION;
     acceptsRawInput = true;
     valueRequired = true;
-    metadata = { icon: '⚡', module: 'file management' };
+    metadata = { icon: '⚡', module: 'shell' };
 
     parameters = [
         {

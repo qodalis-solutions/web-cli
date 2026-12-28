@@ -2,7 +2,7 @@
   "name": "data-explorer",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "packages/plugins/data-explorer/src",
-  "implicitDependencies": ["lang-de", "lang-es", "lang-fr", "lang-it", "lang-ja", "lang-ko", "lang-pt", "lang-ro", "lang-ru", "lang-zh"],
+  "implicitDependencies": ["lang-de", "lang-es", "lang-fr", "lang-it", "lang-ja", "lang-ko", "lang-pt", "lang-ro", "lang-ru", "lang-zh", "testing", "server"],
   "targets": {
     "build": {
       "executor": "nx:run-commands",

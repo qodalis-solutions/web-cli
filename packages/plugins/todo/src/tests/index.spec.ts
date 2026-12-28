@@ -352,7 +352,7 @@ describe('CliTodoCommandProcessor', () => {
 
 describe('todo through the engine', () => {
     it('stores quoted text without its quotes, flags inside quotes included', async () => {
-        const { CliTestHarness } = await import('@qodalis/cli');
+        const { CliTestHarness } = await import('@qodalis/cli-testing');
         const harness = new CliTestHarness();
         harness.registerProcessors([new CliTodoCommandProcessor()]);
         const first = await harness.execute('todo add "buy milk --urgent"');
@@ -366,7 +366,7 @@ describe('todo through the engine', () => {
     });
 
     it('edits with quoted text and takes a quoted id', async () => {
-        const { CliTestHarness } = await import('@qodalis/cli');
+        const { CliTestHarness } = await import('@qodalis/cli-testing');
         const harness = new CliTestHarness();
         harness.registerProcessors([new CliTodoCommandProcessor()]);
         await harness.execute('todo add first');

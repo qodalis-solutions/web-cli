@@ -142,14 +142,7 @@ More on each code: https://cli.qodalis.com/docs/qd/troubleshooting
 
 ## Migrating from @qodalis/create-cli-plugin
 
-`qd init` replaces `@qodalis/create-cli-plugin`, whose scaffolding moved here. The old package is now a thin wrapper that forwards every argument to `qd init` and prints a notice; it will be deprecated after a release or two.
-
-| Before | Now |
-| --- | --- |
-| `npx @qodalis/create-cli-plugin` | `npx qodalis init` (or `qd init`) |
-| `npm create @qodalis/cli-plugin` | `npx qodalis init` |
-| `... --name weather -d "..." -p Weather` | `qd init weather -d "..." -p Weather` (`--name`, `-d`, `-p` work the same) |
-| `pnpm run create-plugin -- --name <name>` (web-cli monorepo) | unchanged |
+`qd init` replaces `@qodalis/create-cli-plugin`; the old package was removed in 3.0 (its last 2.x version stays on npm, deprecated). Use `npx -y qodalis@latest init`, or `pnpm run qd init` in the web-cli monorepo.
 
 ## Links
 

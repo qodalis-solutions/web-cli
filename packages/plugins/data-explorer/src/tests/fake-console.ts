@@ -175,7 +175,7 @@ export class FakeConsole {
     async open(sources: DataExplorerSourceInfo[] = [makeSource()]): Promise<void> {
         this.on('GET', '/sources', sources);
         await this.processor.processCommand(
-            { command: 'data-explorer', args: {} } as any,
+            { command: 'data', args: {} } as any,
             this.context,
         );
     }

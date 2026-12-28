@@ -15,7 +15,7 @@ export class CliPwdCommandProcessor implements ICliCommandProcessor {
     description = 'Print the current working directory';
     author = DefaultLibraryAuthor;
     version = LIBRARY_VERSION;
-    metadata = { icon: '📂', module: 'file management' };
+    metadata = { icon: '📂', module: 'files' };
 
     writeDescription(context: ICliExecutionContext): void {
         const t = context.translator;

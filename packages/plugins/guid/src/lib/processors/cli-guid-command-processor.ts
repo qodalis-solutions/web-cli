@@ -44,7 +44,7 @@ export class CliGuidCommandProcessor implements ICliCommandProcessor {
 
     metadata?: CliProcessorMetadata = {
         icon: '🆔',
-        module: 'guid',
+        module: 'generators',
     };
 
     configurationOptions?: ICliConfigurationOption[] = [

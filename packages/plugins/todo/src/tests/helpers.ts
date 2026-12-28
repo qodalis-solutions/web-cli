@@ -1,4 +1,4 @@
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliTodoCommandProcessor } from '../lib/processors/cli-todo-command-processor';
 import { CliTodoServerExtensionProcessor } from '../lib/processors/cli-todo-server-processors';
 import { CliTodoIdCompletionProvider } from '../lib/completion/cli-todo-id-completion-provider';

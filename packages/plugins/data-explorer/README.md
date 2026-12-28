@@ -6,7 +6,7 @@ The terminal UI of the server's `data` command: a full-screen query console, ric
 
 When the data explorer plugin is installed on a Qodalis CLI server, the server has a **`data` command** (`data sources`, `data query <source> <text>`, `data relations <source>`, ... each with `--json` that prints exactly what the REST route answers; writes ask for confirmation with exit code 2 and run with `--confirm <token>`). It runs from **any terminal connected to that server**, with or without this plugin: `data sources`, or `node:data sources` to name the server.
 
-This plugin **extends that command**. It registers `data` in the browser (the published name `data-explorer` stays as a deprecated alias of the same tree) and, for every operation the server command covers, runs the server command (`<server>:data <path> ... --json`, through the engine, with your server's authentication) and renders the answer itself. It adds only what a terminal UI adds:
+This plugin **extends that command**. It registers `data` in the browser and, for every operation the server command covers, runs the server command (`<server>:data <path> ... --json`, through the engine, with your server's authentication) and renders the answer itself. It adds only what a terminal UI adds:
 
 - the interactive console (REPL) and the pickers (source, saved query);
 - rich tables and paging, the masking tag and the restriction hint;

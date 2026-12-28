@@ -1,4 +1,5 @@
-import { CliTestHarness, miscProcessors } from '@qodalis/cli';
+import { CliEchoCommandProcessor } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import {
     CliMarkdownCommandProcessor,
     interpretEscapes,
@@ -13,10 +14,7 @@ describe('CliMarkdownCommandProcessor', () => {
 
     beforeEach(() => {
         harness = new CliTestHarness();
-        const echo = miscProcessors.find((p) => p.command === 'echo');
-        if (echo) {
-            harness.registerProcessor(echo);
-        }
+        harness.registerProcessor(new CliEchoCommandProcessor());
         harness.registerProcessor(new CliMarkdownCommandProcessor());
     });
 

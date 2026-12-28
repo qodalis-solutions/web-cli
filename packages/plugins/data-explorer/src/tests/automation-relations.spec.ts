@@ -40,13 +40,13 @@ describe('data-explorer relations', () => {
         rig = new Rig({ sources: [source()] });
         const withTotal = JSON.stringify(relations({ total: 3 }));
         rig.on('GET', '/relations', withTotal);
-        const a = await rig.run('data-explorer relations --json');
+        const a = await rig.run('data relations --json');
         expect(a.stdout).toEqual([withTotal]);
         expect(a.exitCode).toBe(0);
         expect(a.data.total).toBe(3);
         const old = JSON.stringify(relations());
         rig.on('GET', '/relations', old);
-        const b = await rig.run('data-explorer relations --json');
+        const b = await rig.run('data relations --json');
         expect(b.stdout).toEqual([old]);
         expect(b.data.total).toBeUndefined();
         expect(rig.prompts).toEqual([]);
@@ -55,10 +55,10 @@ describe('data-explorer relations', () => {
     it('sends the source, namespace, q (also the first word) and limit', async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/relations', relations());
-        await rig.run('data-explorer relations --namespace sales --q ord --limit 20 --json');
+        await rig.run('data relations --namespace sales --q ord --limit 20 --json');
         const q = rig.callsTo('/relations')[0].query;
         expect([q.get('source'), q.get('namespace'), q.get('q'), q.get('limit')]).toEqual(['main', 'sales', 'ord', '20']);
-        await rig.run('data-explorer relations cust --json');
+        await rig.run('data relations cust --json');
         expect(rig.callsTo('/relations')[1].query.get('q')).toBe('cust');
         expect(rig.callsTo('/relations')[1].query.has('limit')).toBeFalse();
     });
@@ -66,7 +66,7 @@ describe('data-explorer relations', () => {
     it('prints a table of relations and a count line', async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/relations', relations({ total: 3 }));
-        const r = await rig.run('data-explorer relations');
+        const r = await rig.run('data relations');
         expect(r.tables[0].headers).toEqual(['from', 'to', 'rule']);
         expect(r.tables[0].rows).toEqual([
             ['order items.order_id', 'sales.orders.id', 'on delete cascade, on update no action'],
@@ -79,11 +79,11 @@ describe('data-explorer relations', () => {
     it('says "first N of M" when truncated, and without a number on a server that sends no total', async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/relations', relations({ truncated: true, total: 1200 }));
-        const a = await rig.run('data-explorer relations --limit 3');
+        const a = await rig.run('data relations --limit 3');
         expect(a.output).toContain('first 3 of 1,200 tables, 2 relations');
         expect(a.output).toContain('--limit');
         rig.on('GET', '/relations', relations({ truncated: true }));
-        const b = await rig.run('data-explorer relations --limit 3');
+        const b = await rig.run('data relations --limit 3');
         expect(b.output).toContain('first 3 tables (there are more), 2 relations');
         expect(b.output).not.toContain(' of ');
         expect(rig.calls.filter((c) => c.path === '/objects').length).toBe(0);
@@ -92,17 +92,17 @@ describe('data-explorer relations', () => {
     it('one relation and one table are singular; none prints only the count', async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/relations', { source: 'main', truncated: false, total: 1, objects: [relations().objects[0]], relations: [] });
-        const r = await rig.run('data-explorer relations');
+        const r = await rig.run('data relations');
         expect(r.tables.length).toBe(0);
         expect(r.output).toContain('1 table, 0 relations');
         rig.on('GET', '/relations', { ...relations(), relations: [relations().relations[1]], objects: [relations().objects[0]] });
-        expect((await rig.run('data-explorer relations')).output).toContain('1 table, 1 relation');
+        expect((await rig.run('data relations')).output).toContain('1 table, 1 relation');
     });
 
     it('--format mermaid prints an erDiagram, only that', async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/relations', relations());
-        const r = await rig.run('data-explorer relations --format mermaid');
+        const r = await rig.run('data relations --format mermaid');
         expect(r.stdout.join('\n')).toBe([
             'erDiagram',
             '    customers {',
@@ -125,7 +125,7 @@ describe('data-explorer relations', () => {
     it('--format dot prints a Graphviz graph', async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/relations', relations({ truncated: true, total: 9 }));
-        const r = await rig.run('data-explorer relations --format dot');
+        const r = await rig.run('data relations --format dot');
         const text = r.stdout.join('\n');
         expect(text.startsWith('// first 3 of 9 objects\ndigraph relations {')).toBeTrue();
         expect(text).toContain('"order items" [label="order items\\l  order_id (FK)\\l"];'.replace('  ', '').replace('order items\\lorder_id', 'order items\\lid (PK)\\lorder_id'));
@@ -136,52 +136,52 @@ describe('data-explorer relations', () => {
     it('--format is for people: bad values and a machine mode are usage errors, nothing is sent', async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/relations', relations());
-        const bad = rig.json(await rig.run('data-explorer relations --format svg --json'));
+        const bad = rig.json(await rig.run('data relations --format svg --json'));
         expect(bad.errorCode).toBe('usage');
         expect(bad.error).toContain('table, mermaid, dot');
-        const mix = await rig.run('data-explorer relations --format mermaid --json');
+        const mix = await rig.run('data relations --format mermaid --json');
         expect(rig.json(mix).errorCode).toBe('usage');
         expect(mix.exitCode).toBe(1);
-        expect((await rig.run('data-explorer relations --limit 0 --json')).exitCode).toBe(1);
-        expect((await rig.run('data-explorer relations --limit 501 --json')).exitCode).toBe(1);
+        expect((await rig.run('data relations --limit 0 --json')).exitCode).toBe(1);
+        expect((await rig.run('data relations --limit 501 --json')).exitCode).toBe(1);
         expect(rig.callsTo('/relations').length).toBe(0);
     });
 
     it('--output ndjson prints one relation per line', async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/relations', relations());
-        const r = await rig.run('data-explorer relations --output ndjson');
+        const r = await rig.run('data relations --output ndjson');
         expect(r.stdout.length).toBe(2);
         expect(JSON.parse(r.stdout[0]).from.object).toBe('order items');
     });
 
     it('is not supported by the source, an older server, or a server without the route', async () => {
         rig = new Rig({ sources: [source({ capabilities: { ...CAPS, relations: false } })] });
-        const a = rig.json(await rig.run('data-explorer relations --json'));
+        const a = rig.json(await rig.run('data relations --json'));
         expect(a.errorCode).toBe('not_supported');
         expect(a.error).toContain("source 'main'");
         expect(rig.callsTo('/relations').length).toBe(0);
         rig = new Rig({ sources: [makeOldSource()] });
-        expect(rig.json(await rig.run('data-explorer relations --json')).error).toContain('older than this plugin');
+        expect(rig.json(await rig.run('data relations --json')).error).toContain('older than this plugin');
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/relations', json({ error: 'Not found' }, 404));
-        const c = await rig.run('data-explorer relations --json');
+        const c = await rig.run('data relations --json');
         expect(rig.json(c).errorCode).toBe('not_supported');
         expect(c.exitCode).toBe(1);
-        const human = await rig.run('data-explorer relations');
+        const human = await rig.run('data relations');
         expect(human.stderr.join('\n')).toContain('not supported');
     });
 
     it("the server's own refusals keep their codes (400 not_supported, 403, 404 unknown_source, 429)", async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/relations', json({ error: 'This source cannot list relations', errorCode: 'not_supported' }, 400));
-        expect(rig.json(await rig.run('data-explorer relations --json')).errorCode).toBe('not_supported');
+        expect(rig.json(await rig.run('data relations --json')).errorCode).toBe('not_supported');
         rig.on('GET', '/relations', json({ error: 'forbidden' }, 403));
-        expect(rig.json(await rig.run('data-explorer relations --json')).errorCode).toBe('forbidden');
+        expect(rig.json(await rig.run('data relations --json')).errorCode).toBe('forbidden');
         rig.on('GET', '/relations', json({ error: 'Unknown source', errorCode: 'unknown_source' }, 404));
-        expect(rig.json(await rig.run('data-explorer relations --json')).errorCode).toBe('unknown_source');
+        expect(rig.json(await rig.run('data relations --json')).errorCode).toBe('unknown_source');
         rig.on('GET', '/relations', json({ error: 'slow down' }, 429));
-        expect(rig.json(await rig.run('data-explorer relations --json')).errorCode).toBe('rate_limited');
+        expect(rig.json(await rig.run('data relations --json')).errorCode).toBe('rate_limited');
     });
 
     it('hostile names are written as plain text in every format', async () => {
@@ -189,7 +189,7 @@ describe('data-explorer relations', () => {
         const evil = { name: 'evil\x1b[2J\x07', type: 'table', fields: [{ name: 'a\x1b[0m', type: 't', key: 'primary' }] };
         rig.on('GET', '/relations', { source: 'main', truncated: false, objects: [evil], relations: [{ from: { object: evil.name, fields: ['a\x1b[0m'] }, to: { object: evil.name, fields: ['a\x1b[0m'] } }] });
         for (const format of ['table', 'mermaid', 'dot']) {
-            const r = await rig.run(`data-explorer relations --format ${format}`);
+            const r = await rig.run(`data relations --format ${format}`);
             expect(r.output).not.toMatch(/\x1b/);
             expect(r.output).not.toContain('\x07');
         }
@@ -282,22 +282,22 @@ describe('data-explorer access', () => {
         rig = new Rig({ sources: [source()] });
         const hidden = JSON.stringify(access({ grantsHidden: true }));
         rig.on('GET', '/access', hidden);
-        const a = await rig.run('data-explorer access --json');
+        const a = await rig.run('data access --json');
         expect(a.stdout).toEqual([hidden]);
         expect(a.data.grantsHidden).toBeTrue();
         const old = JSON.stringify(access());
         rig.on('GET', '/access', old);
-        expect((await rig.run('data-explorer access --json')).stdout).toEqual([old]);
+        expect((await rig.run('data access --json')).stdout).toEqual([old]);
         expect(rig.prompts).toEqual([]);
     });
 
     it('sends source, q (also the first word), page, size and refresh', async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/access', access());
-        await rig.run('data-explorer access --q ord --page 2 --size 20 --refresh --json');
+        await rig.run('data access --q ord --page 2 --size 20 --refresh --json');
         const q = rig.callsTo('/access')[0].query;
         expect([q.get('source'), q.get('q'), q.get('page'), q.get('size'), q.get('refresh')]).toEqual(['main', 'ord', '2', '20', 'true']);
-        await rig.run('data-explorer access cust --json');
+        await rig.run('data access cust --json');
         const q2 = rig.callsTo('/access')[1].query;
         expect(q2.get('q')).toBe('cust');
         expect(q2.has('refresh')).toBeFalse();
@@ -307,7 +307,7 @@ describe('data-explorer access', () => {
     it('human output: account, server, summary, the two layers, notes, privileges table and paging hint', async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/access', access({ grants: ["GRANT SELECT ON `shop`.* TO `app_ro`@`%`"] }));
-        const r = await rig.run('data-explorer access --size 50');
+        const r = await rig.run('data access --size 50');
         expect(r.output).toContain('app_ro (host %, database shop)');
         expect(r.output).toContain('readers');
         expect(r.output).toContain('MySQL 8.4.0');
@@ -328,15 +328,15 @@ describe('data-explorer access', () => {
     it('says the grants are hidden only when the server says so; an older server says nothing', async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/access', access({ roles: undefined, grantsHidden: true }));
-        const hidden = await rig.run('data-explorer access');
+        const hidden = await rig.run('data access');
         expect(hidden.output).toContain('hidden');
         expect(hidden.output).toContain('data:manage');
         rig.on('GET', '/access', access({ roles: undefined }));
-        const none = await rig.run('data-explorer access');
+        const none = await rig.run('data access');
         expect(none.output).not.toContain('hidden');
         expect(none.output).not.toContain('Grants');
         rig.on('GET', '/access', access({ grantsHidden: true, grants: ['GRANT x'] }));
-        const both = await rig.run('data-explorer access');
+        const both = await rig.run('data access');
         expect(both.output).toContain('GRANT x');
         expect(both.output).not.toContain('hidden');
     });
@@ -348,7 +348,7 @@ describe('data-explorer access', () => {
             summary: { read: 'all', write: 'all', ddl: 'no', admin: 'yes' }, objects: { items: [], total: 0 },
             grants: ['flags: on', 'keys: ~*'], notes: ['Redis has no per-object list.'],
         });
-        const r = await rig.run('data-explorer access');
+        const r = await rig.run('data access');
         expect(r.output).toContain('default (superuser)');
         expect(r.output).toContain('no privileges on any listed object');
         expect(r.output).toContain('keys: ~*');
@@ -358,35 +358,35 @@ describe('data-explorer access', () => {
     it('--output ndjson prints the per-object rows, one per line', async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/access', access());
-        const r = await rig.run('data-explorer access --output ndjson');
+        const r = await rig.run('data access --output ndjson');
         expect(r.stdout.map((l) => JSON.parse(l).object)).toEqual(['customers', 'orders']);
     });
 
     it('usage errors send nothing; unsupported source, older server and missing route are not_supported', async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/access', access());
-        expect(rig.json(await rig.run('data-explorer access --size 101 --json')).errorCode).toBe('usage');
-        expect(rig.json(await rig.run('data-explorer access --page 0 --json')).errorCode).toBe('usage');
-        expect(rig.json(await rig.run('data-explorer access --refresh=maybe --json')).errorCode).toBe('usage');
+        expect(rig.json(await rig.run('data access --size 101 --json')).errorCode).toBe('usage');
+        expect(rig.json(await rig.run('data access --page 0 --json')).errorCode).toBe('usage');
+        expect(rig.json(await rig.run('data access --refresh=maybe --json')).errorCode).toBe('usage');
         expect(rig.callsTo('/access').length).toBe(0);
         rig.on('GET', '/access', json({ error: 'Not found' }, 404));
-        const miss = await rig.run('data-explorer access --json');
+        const miss = await rig.run('data access --json');
         expect(rig.json(miss).errorCode).toBe('not_supported');
         expect(miss.exitCode).toBe(1);
         rig = new Rig({ sources: [source({ capabilities: { ...CAPS, access: false } })] });
-        expect(rig.json(await rig.run('data-explorer access --json')).error).toContain("source 'main'");
+        expect(rig.json(await rig.run('data access --json')).error).toContain("source 'main'");
         rig = new Rig({ sources: [makeOldSource()] });
-        expect(rig.json(await rig.run('data-explorer access --json')).error).toContain('older than this plugin');
+        expect(rig.json(await rig.run('data access --json')).error).toContain('older than this plugin');
     });
 
     it('forbidden and rate limited keep their codes and say so in words', async () => {
         rig = new Rig({ sources: [source()] });
         rig.on('GET', '/access', json({ error: 'forbidden: data:query' }, 403));
-        const r = await rig.run('data-explorer access');
+        const r = await rig.run('data access');
         expect(r.exitCode).toBe(1);
         expect(r.stderr.join('\n')).toContain('forbidden');
         rig.on('GET', '/access', json({ error: 'Too many' }, 429));
-        expect((await rig.run('data-explorer access')).stderr.join('\n')).toContain('Too many queries');
+        expect((await rig.run('data access')).stderr.join('\n')).toContain('Too many queries');
     });
 
     it('both commands are listed in help --json with examples and JSON support', async () => {
