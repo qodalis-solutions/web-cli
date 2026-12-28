@@ -9,9 +9,11 @@ import {
     ICliDiagnostics_TOKEN,
 } from '@qodalis/cli-core';
 import { LIBRARY_VERSION as Core_Version } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliUnameCommandProcessor implements ICliCommandProcessor {
     command = 'uname';
+    version = LIBRARY_VERSION;
 
     aliases = ['sysinfo'];
 

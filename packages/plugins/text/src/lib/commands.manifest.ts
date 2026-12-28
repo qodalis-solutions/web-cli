@@ -326,6 +326,7 @@ export const manifest: CliLazyCommandManifest[] = [
     {
         command: 'diff',
         description: 'Show colored diff between two text inputs',
+        version: '3.0.1',
         metadata: {
             icon: '✏',
             module: 'text',
