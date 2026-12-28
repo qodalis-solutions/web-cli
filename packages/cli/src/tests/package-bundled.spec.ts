@@ -19,7 +19,7 @@ describe('pkg bundled modules', () => {
     beforeEach(async () => {
         moduleRegistry = new CliModuleRegistry();
         await moduleRegistry.register({
-            apiVersion: 2,
+            apiVersion: 3,
             name: '@qodalis/cli-guid',
             version: '2.6.0',
             processors: [],

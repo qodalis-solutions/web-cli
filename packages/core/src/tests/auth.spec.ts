@@ -1,5 +1,4 @@
 import { resolveHeaders, resolveServerHeaders } from '../lib/models/server';
-import { buildAuthenticatedWebSocketUrl } from '../lib/utils/websocket-auth';
 import { ICliServiceProvider } from '../lib/interfaces/services';
 
 // ---------------------------------------------------------------------------
@@ -26,66 +25,6 @@ describe('resolveHeaders', () => {
 
         expect(resolveHeaders(provider)).toEqual({ 'X-Count': '1' });
         expect(resolveHeaders(provider)).toEqual({ 'X-Count': '2' });
-    });
-});
-
-// ---------------------------------------------------------------------------
-// buildAuthenticatedWebSocketUrl
-// ---------------------------------------------------------------------------
-describe('buildAuthenticatedWebSocketUrl', () => {
-    it('should return original URL when no headers', () => {
-        expect(buildAuthenticatedWebSocketUrl('ws://localhost/ws')).toBe(
-            'ws://localhost/ws',
-        );
-    });
-
-    it('should return original URL when headers are empty', () => {
-        expect(buildAuthenticatedWebSocketUrl('ws://localhost/ws', {})).toBe(
-            'ws://localhost/ws',
-        );
-    });
-
-    it('should append headers as _header_ prefixed query params', () => {
-        const url = buildAuthenticatedWebSocketUrl('ws://localhost/ws', {
-            Authorization: 'Bearer token123',
-        });
-        expect(url).toBe(
-            'ws://localhost/ws?_header_Authorization=Bearer%20token123',
-        );
-    });
-
-    it('should append multiple headers', () => {
-        const url = buildAuthenticatedWebSocketUrl('ws://localhost/ws', {
-            Authorization: 'Bearer abc',
-            'X-Api-Key': 'key123',
-        });
-        expect(url).toContain('_header_Authorization=Bearer%20abc');
-        expect(url).toContain('_header_X-Api-Key=key123');
-    });
-
-    it('should use & separator when URL already has query params', () => {
-        const url = buildAuthenticatedWebSocketUrl(
-            'ws://localhost/ws?existing=true',
-            { Authorization: 'Bearer abc' },
-        );
-        expect(url).toContain('?existing=true&_header_Authorization=');
-        expect(url).not.toMatch(/\?.*\?/); // no double ?
-    });
-
-    it('should resolve function headers provider', () => {
-        const url = buildAuthenticatedWebSocketUrl(
-            'ws://localhost/ws',
-            () => ({ 'X-Token': 'dynamic' }),
-        );
-        expect(url).toBe('ws://localhost/ws?_header_X-Token=dynamic');
-    });
-
-    it('should encode special characters in header keys and values', () => {
-        const url = buildAuthenticatedWebSocketUrl('ws://localhost/ws', {
-            'X-Special Key': 'value with spaces & symbols=yes',
-        });
-        expect(url).toContain('_header_X-Special%20Key=');
-        expect(url).toContain('value%20with%20spaces%20%26%20symbols%3Dyes');
     });
 });
 

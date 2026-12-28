@@ -1,5 +1,5 @@
-import { CliTestHarness } from '../lib/testing';
-import { CliSnippetCommandProcessor } from '../lib/processors';
+import { CliTestHarness } from '@qodalis/cli-testing';
+import { CliSnippetCommandProcessor } from '../lib/processors/cli-snippet-command-processor';
 import { ICliCommandChildProcessor } from '@qodalis/cli-core';
 
 /**

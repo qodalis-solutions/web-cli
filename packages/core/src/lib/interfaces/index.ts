@@ -34,6 +34,7 @@ export * from './sessions';
 export * from './users';
 
 export * from './engine-snapshot';
+export * from './diagnostics';
 
 export * from './background-service';
 export * from './event-bus';
@@ -49,6 +50,7 @@ export * from './drag-drop';
 export * from './file-picker';
 
 export * from './syntax-highlighting';
+export * from './wasm-accelerator';
 
 export * from './cli-panel-ref';
 

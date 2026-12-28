@@ -1,8 +1,7 @@
-import { createCliToken } from '@qodalis/cli-core';
+import { ICliProcessRegistry_TOKEN, createCliToken } from '@qodalis/cli-core';
 import { ICliProcessEntry, ICliProcessRegistry, ICliProcessRegisterOptions } from '@qodalis/cli-core';
 
-export const CliProcessRegistry_TOKEN =
-    createCliToken<CliProcessRegistry>('cli-process-registry');
+export const CliProcessRegistry_TOKEN = createCliToken<CliProcessRegistry>(ICliProcessRegistry_TOKEN);
 
 interface InternalEntry extends ICliProcessEntry {
     abortController: AbortController;

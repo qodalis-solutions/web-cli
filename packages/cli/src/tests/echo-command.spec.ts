@@ -1,4 +1,4 @@
-import { CliTestHarness } from '../lib/testing';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { joinShellWords } from '@qodalis/cli-core';
 import { CliEchoCommandProcessor } from '../lib/processors/cli-echo-command-processor';
 

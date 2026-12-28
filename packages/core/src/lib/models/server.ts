@@ -81,18 +81,6 @@ export type CliServerConfig = {
     timeout?: number;
 
     /**
-     * Copy `headers` into WebSocket URLs as `_header_<name>` query params
-     * (the behaviour up to 2.0.0). Off by default: tokens in URLs end up in
-     * access, proxy and CDN logs and in browser history. Without it, sockets
-     * authenticate with a single-use ticket from
-     * `POST /api/v1/qcli/sessions/ws-ticket` (users plugin) fetched with these
-     * headers. Only for servers that still read `_header_Authorization`, such
-     * as a shell `accessToken` without the users plugin.
-     * @deprecated use the users plugin's WebSocket tickets
-     */
-    unsafeHeadersInWebSocketUrl?: boolean;
-
-    /**
      * How the server is watched (the `server-health:<name>` background
      * service): pinged every `interval` while connected, retried with a
      * capped backoff while down. `false` turns polling off: the server is then

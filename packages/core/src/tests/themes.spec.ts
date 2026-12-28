@@ -1,4 +1,41 @@
-import { DefaultThemes, DefaultThemeInfos } from '../lib/themes';
+import {
+    BuiltInThemeAliases,
+    BuiltInThemeNames,
+    CliTheme,
+    CliThemeInfo,
+    DefaultTheme,
+    LightTheme,
+    getBuiltInThemes,
+    loadBuiltInThemes,
+} from '../lib/themes';
+import { builtInThemeChunks } from '../lib/themes/built-in-themes';
+
+let DefaultThemes: Record<string, CliTheme>;
+let DefaultThemeInfos: Record<string, CliThemeInfo>;
+
+beforeAll(async () => {
+    const loaded = await loadBuiltInThemes();
+    DefaultThemes = loaded.themes;
+    DefaultThemeInfos = loaded.infos;
+});
+
+describe('built-in theme loading', () => {
+    it('knows only default and light before the chunk is loaded, then every theme', async () => {
+        const chunks = builtInThemeChunks.data;
+        const loaded = await loadBuiltInThemes();
+        expect(Object.keys(getBuiltInThemes())).toEqual(Object.keys(loaded.themes));
+        expect(loaded.themes['default']).toBe(DefaultTheme);
+        expect(loaded.themes['light']).toBe(LightTheme);
+        expect(builtInThemeChunks.data).toBe(chunks);
+    });
+
+    it('lists the names of every loaded theme, aliases included', () => {
+        expect([...BuiltInThemeNames].sort()).toEqual(Object.keys(DefaultThemes).sort());
+        for (const [alias, target] of Object.entries(BuiltInThemeAliases)) {
+            expect(DefaultThemes[alias]).toBe(DefaultThemes[target]);
+        }
+    });
+});
 
 describe('DefaultThemes', () => {
     it('should have at least 25 themes', () => {
@@ -38,8 +75,8 @@ describe('DefaultThemes', () => {
     });
 
     it('should have yellow as alias for highContrastLight', () => {
-        expect(DefaultThemes.yellow).toBe(
-            DefaultThemes.highContrastLight,
+        expect(DefaultThemes['yellow']).toBe(
+            DefaultThemes['highContrastLight'],
         );
     });
 

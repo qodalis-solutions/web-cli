@@ -1,6 +1,6 @@
 import type { ITheme } from '@xterm/xterm';
 import type { CliPanelCustomColors, CliPanelTheme } from '../models/options';
-import { DefaultThemes } from '../themes/default-themes';
+import { BuiltInThemeNames, DefaultTheme, LightTheme } from '../themes/built-in-themes';
 import { colorSchemeOf } from './panel-theme-sync';
 
 const STORAGE_KEY = 'cli-panel-theme';
@@ -19,7 +19,7 @@ export const PANEL_CUSTOM_COLOR_KEYS: ReadonlyArray<keyof CliPanelCustomColors> 
 export function isPanelThemeChoice(theme: unknown): theme is string {
     return (
         typeof theme === 'string' &&
-        (PANEL_THEME_MODES.includes(theme) || Object.prototype.hasOwnProperty.call(DefaultThemes, theme))
+        (PANEL_THEME_MODES.includes(theme) || BuiltInThemeNames.includes(theme))
     );
 }
 
@@ -93,7 +93,7 @@ export function savePanelCustomColors(colors: CliPanelCustomColors): void {
  * ANSI colors of the light or dark terminal theme, whichever suits the background.
  */
 export function customPanelTheme(colors: CliPanelCustomColors, terminal?: ITheme): CliPanelTheme {
-    const base = terminal ?? (colorSchemeOf(colors.background) === 'light' ? DefaultThemes.light : DefaultThemes.default);
+    const base = terminal ?? (colorSchemeOf(colors.background) === 'light' ? LightTheme : DefaultTheme);
     return {
         terminal: {
             ...base,

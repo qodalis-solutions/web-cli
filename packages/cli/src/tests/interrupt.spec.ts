@@ -1,4 +1,20 @@
+import { ICliCommandProcessor } from '@qodalis/cli-core';
 import { CliEngine } from '../lib/engine/cli-engine';
+
+/** A command that runs until Ctrl+C, like a watch: it announces itself and waits for the abort signal. */
+const waitUntilInterrupted: ICliCommandProcessor = {
+    command: 'wait-for-ctrl-c',
+    description: 'Waits for Ctrl+C',
+    processCommand: async (_command, context) => {
+        context.writer.writeInfo('Waiting — press Ctrl+C to stop');
+        await new Promise<void>((resolve) => {
+            const sub = context.onAbort.subscribe(() => {
+                sub.unsubscribe();
+                resolve();
+            });
+        });
+    },
+};
 
 /** Whole terminal buffer as text. */
 function bufferText(engine: CliEngine): string {
@@ -40,14 +56,15 @@ describe('CliExecutionContext.interrupt', () => {
 
     it('stops the running command as Ctrl+C does', async () => {
         const cli = (engine = new CliEngine(container, { welcome: false }));
+        cli.registerModule({ apiVersion: 3, name: 'wait-for-ctrl-c', processors: [waitUntilInterrupted] });
         await cli.start();
         const context = cli.getContext();
 
-        const done = engine.execute('events watch');
+        const done = engine.execute('wait-for-ctrl-c');
         // The command is waiting for Ctrl+C once its first line is on screen
         await until(
             () => bufferText(cli).includes('press Ctrl+C to stop'),
-            'events watch to start',
+            'the command to start',
         );
         expect(context.isExecuting).toBeTrue();
 

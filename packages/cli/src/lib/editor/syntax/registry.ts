@@ -1,6 +1,9 @@
-import { ISyntaxHighlighter } from '@qodalis/cli-core';
+import { ICliSyntaxHighlightEngine, ICliSyntaxHighlighterRegistry, ISyntaxHighlighter } from '@qodalis/cli-core';
+import { getAccelerator } from '../../wasm';
+import { SyntaxHighlightEngine } from './engine';
+import { defaultSyntaxTheme } from './theme';
 
-export class SyntaxHighlighterRegistry {
+export class SyntaxHighlighterRegistry implements ICliSyntaxHighlighterRegistry {
     private highlighters = new Map<string, ISyntaxHighlighter>();
     private extensionMap = new Map<string, string>();
 
@@ -24,6 +27,11 @@ export class SyntaxHighlighterRegistry {
     getByExtension(ext: string): ISyntaxHighlighter | null {
         const id = this.extensionMap.get(ext);
         return id ? this.highlighters.get(id) ?? null : null;
+    }
+
+    createEngine(ext: string): ICliSyntaxHighlightEngine | null {
+        const highlighter = this.getByExtension(ext);
+        return highlighter ? new SyntaxHighlightEngine(highlighter, defaultSyntaxTheme, getAccelerator()) : null;
     }
 
     getRegisteredLanguages(): string[] {

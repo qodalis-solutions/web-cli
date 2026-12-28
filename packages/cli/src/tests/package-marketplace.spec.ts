@@ -1,5 +1,7 @@
 import {
+    API_VERSION,
     CliModuleRegistry,
+    ICliModule,
     ICliExecutionContext,
     ICliCommandProcessor,
     LIBRARY_VERSION as CORE_VERSION,
@@ -27,9 +29,9 @@ import { CliPackagesCommandProcessor } from '../lib/processors/system/cli-packag
 const BASE = 'https://plugins.example.com/';
 const API = `${BASE}api/v1/qcli/marketplace`;
 /** Query string of a request that carries the running CLI's API and core versions. */
-const RT = `apiVersion=2&coreVersion=${encodeURIComponent(CORE_VERSION)}`;
+const RT = `apiVersion=3&coreVersion=${encodeURIComponent(CORE_VERSION)}`;
 /** A runtime pinned for the version-choice specs. */
-const RUNTIME_2_8 = { apiVersion: 2, coreVersion: '2.8.0' };
+const RUNTIME_API_3_CORE_2_8 = { apiVersion: 3, coreVersion: '2.8.0' };
 
 type Route = { status: number; body?: unknown } | 'hang' | 'network-error';
 
@@ -73,8 +75,8 @@ function version(
 ): MarketplaceVersion {
     return {
         version: v,
-        apiVersion: 2,
-        coreRange: '^2.0.0',
+        apiVersion: 3,
+        coreRange: '>=2.0.0',
         bundle: 'umd/index.global.js',
         integrity: 'sha384-none',
         size: 10,
@@ -130,7 +132,9 @@ function fakeContext(cols = 120): {
     lines: string[];
     errors: string[];
     warnings: string[];
+    exit: jasmine.Spy;
 } {
+    const exit = jasmine.createSpy('exit');
     const lines: string[] = [];
     const errors: string[] = [];
     const warnings: string[] = [];
@@ -161,6 +165,7 @@ function fakeContext(cols = 120): {
         notifier: { info: () => {} },
         onAbort: { subscribe: () => ({ unsubscribe: () => {} }) },
         services: { get: () => undefined },
+        process: { exit },
         progressBar: jasmine.createSpyObj('progressBar', [
             'show',
             'hide',
@@ -176,7 +181,7 @@ function fakeContext(cols = 120): {
             'log',
         ]),
     } as unknown as ICliExecutionContext;
-    return { context, lines, errors, warnings };
+    return { context, lines, errors, warnings, exit };
 }
 
 describe('pkg marketplace', () => {
@@ -235,60 +240,60 @@ describe('pkg marketplace', () => {
 
     describe('version choice', () => {
         const p = plugin('@acme/cli-x', [
-            version('3.0.0', { apiVersion: 3 }),
+            version('3.0.0', { apiVersion: 4 }),
             version('2.1.0', { status: 'flagged', note: 'leaks tokens' }),
             version('2.0.0'),
             version('1.0.0', { apiVersion: 1 }),
         ]);
 
-        it('picks the newest listed version that fits', () => {
-            const choice = chooseMarketplaceVersion(p, undefined, RUNTIME_2_8);
+        it('picks the newest listed version that fits', async () => {
+            const choice = await chooseMarketplaceVersion(p, undefined, RUNTIME_API_3_CORE_2_8);
             expect(choice.ok && choice.version.version).toBe('2.0.0');
         });
 
-        it('refuses an incompatible version with the newest working one', () => {
-            const choice = chooseMarketplaceVersion(p, '3.0.0', RUNTIME_2_8);
+        it('refuses an incompatible version with the newest working one', async () => {
+            const choice = await chooseMarketplaceVersion(p, '3.0.0', RUNTIME_API_3_CORE_2_8);
             expect(choice.ok).toBeFalse();
             if (!choice.ok) {
                 expect(choice.reason).toContain(
-                    'needs CLI API 3 (this CLI has 2)',
+                    'needs CLI API 4 (this CLI has 3)',
                 );
                 expect(choice.suggestion?.version).toBe('2.0.0');
             }
         });
 
-        it('refuses flagged and unlisted versions', () => {
-            const flagged = chooseMarketplaceVersion(p, '2.1.0', RUNTIME_2_8);
-            const missing = chooseMarketplaceVersion(p, '0.9.0', RUNTIME_2_8);
+        it('refuses flagged and unlisted versions', async () => {
+            const flagged = await chooseMarketplaceVersion(p, '2.1.0', RUNTIME_API_3_CORE_2_8);
+            const missing = await chooseMarketplaceVersion(p, '0.9.0', RUNTIME_API_3_CORE_2_8);
             expect(!flagged.ok && flagged.reason).toContain('leaks tokens');
             expect(!missing.ok && missing.reason).toContain('not listed');
         });
 
-        it('checks the core peer range: ^, ~, >=, <, x-ranges, || and prereleases', () => {
-            expect(coreRangeFits('^2.7.0', '2.8.0')).toBeTrue();
-            expect(coreRangeFits('^2.9.0', '2.8.0')).toBeFalse();
-            expect(coreRangeFits('~2.8.1', '2.8.0')).toBeFalse();
-            expect(coreRangeFits('~2.8.0', '2.8.5')).toBeTrue();
-            expect(coreRangeFits('>=2.0.0 <3', '2.8.0')).toBeTrue();
-            expect(coreRangeFits('<2.0.0', '2.8.0')).toBeFalse();
-            expect(coreRangeFits('2.x', '2.8.0')).toBeTrue();
-            expect(coreRangeFits('1.x || ^2.8.0', '2.8.0')).toBeTrue();
-            expect(coreRangeFits('^3.0.0 || ^4.0.0', '2.8.0')).toBeFalse();
-            expect(coreRangeFits('>=2.8.0-beta.1', '2.8.0')).toBeTrue();
-            expect(coreRangeFits('^2.8.0', '2.8.0-beta.3')).toBeTrue();
-            expect(coreRangeFits(null, '2.8.0')).toBeTrue();
-            expect(coreRangeFits('*', '2.8.0')).toBeTrue();
+        it('checks the core peer range: ^, ~, >=, <, x-ranges, || and prereleases', async () => {
+            expect(await coreRangeFits('^2.7.0', '2.8.0')).toBeTrue();
+            expect(await coreRangeFits('^2.9.0', '2.8.0')).toBeFalse();
+            expect(await coreRangeFits('~2.8.1', '2.8.0')).toBeFalse();
+            expect(await coreRangeFits('~2.8.0', '2.8.5')).toBeTrue();
+            expect(await coreRangeFits('>=2.0.0 <3', '2.8.0')).toBeTrue();
+            expect(await coreRangeFits('<2.0.0', '2.8.0')).toBeFalse();
+            expect(await coreRangeFits('2.x', '2.8.0')).toBeTrue();
+            expect(await coreRangeFits('1.x || ^2.8.0', '2.8.0')).toBeTrue();
+            expect(await coreRangeFits('^3.0.0 || ^4.0.0', '2.8.0')).toBeFalse();
+            expect(await coreRangeFits('>=2.8.0-beta.1', '2.8.0')).toBeTrue();
+            expect(await coreRangeFits('^2.8.0', '2.8.0-beta.3')).toBeTrue();
+            expect(await coreRangeFits(null, '2.8.0')).toBeTrue();
+            expect(await coreRangeFits('*', '2.8.0')).toBeTrue();
         });
 
-        it('refuses a version whose core range needs a newer CLI', () => {
+        it('refuses a version whose core range needs a newer CLI', async () => {
             const q = plugin('@acme/cli-q', [
                 version('1.2.0', { coreRange: '^2.9.0' }),
                 version('1.1.0', { coreRange: '^2.7.0' }),
             ]);
-            const newest = chooseMarketplaceVersion(q, undefined, RUNTIME_2_8);
+            const newest = await chooseMarketplaceVersion(q, undefined, RUNTIME_API_3_CORE_2_8);
             expect(newest.ok && newest.version.version).toBe('1.1.0');
 
-            const refused = chooseMarketplaceVersion(q, '1.2.0', RUNTIME_2_8);
+            const refused = await chooseMarketplaceVersion(q, '1.2.0', RUNTIME_API_3_CORE_2_8);
             expect(refused.ok).toBeFalse();
             if (!refused.ok) {
                 expect(refused.reason).toContain(
@@ -346,9 +351,19 @@ describe('pkg marketplace', () => {
         let manager: jasmine.SpyObj<CliPackageManagerService>;
         let loader: ScriptLoaderService;
         let installer: CliPackageInstaller;
+        let modules: CliModuleRegistry;
+        let lastBundle: string;
+        let registersModule: boolean;
+        let moduleName: string | undefined;
+        let bundleApiVersion: number;
+        let bundleModuleName: string | undefined;
 
         beforeEach(() => {
             installed = [];
+            registersModule = true;
+            moduleName = undefined;
+            bundleApiVersion = API_VERSION;
+            bundleModuleName = undefined;
             manager = jasmine.createSpyObj<CliPackageManagerService>(
                 'CliPackageManagerService',
                 [
@@ -375,6 +390,7 @@ describe('pkg marketplace', () => {
                     if (path.endsWith('package.json')) {
                         throw new Error('404');
                     }
+                    lastBundle = path;
                     return {
                         xhr: {
                             responseURL: `https://unpkg.com/${path}`,
@@ -383,13 +399,19 @@ describe('pkg marketplace', () => {
                     };
                 },
             );
-            spyOn(loader, 'injectBodyScript');
+            modules = new CliModuleRegistry();
+            // A bundle registers itself through the module registry (`bootCliModule`)
+            spyOn(loader, 'injectBodyScript').and.callFake(async () => {
+                if (!registersModule) return;
+                const name = moduleName ?? lastBundle.match(/^(@[^/]+\/[^@/]+|[^@/]+)/)![0];
+                await modules.register({ name: bundleModuleName ?? name, apiVersion: bundleApiVersion } as ICliModule);
+            });
             spyOn(loader, 'injectScriptWithFallback').and.resolveTo();
 
             installer = new CliPackageInstaller(loader, manager);
             installer.attach(
                 jasmine.createSpyObj('registry', ['unregisterProcessor']),
-                new CliModuleRegistry(),
+                modules,
             );
         });
 
@@ -408,6 +430,89 @@ describe('pkg marketplace', () => {
                 },
             });
         }
+
+        describe('two engines on one page', () => {
+            const w = window as any;
+            let other: CliModuleRegistry;
+            let before: unknown;
+
+            beforeEach(() => {
+                before = w.__cliModuleRegistry;
+                other = new CliModuleRegistry();
+                w.__cliModuleRegistry = other;
+            });
+            afterEach(() => {
+                w.__cliModuleRegistry = before;
+            });
+
+            it('lets the bundle register into this engine, then gives the global back', async () => {
+                await listed('@acme/cli-x', [version('1.0.0', { integrity: await sha384Integrity(CODE) })]);
+                let seen: unknown;
+                (loader.injectBodyScript as jasmine.Spy).and.callFake(async () => {
+                    seen = w.__cliModuleRegistry;
+                    await (seen as CliModuleRegistry).register({ name: '@acme/cli-x', apiVersion: 3 } as ICliModule);
+                });
+                const { context, errors } = fakeContext();
+
+                await installer.install('x', context);
+
+                expect(errors).toEqual([]);
+                expect(seen).toBe(modules);
+                expect(modules.getModule('@acme/cli-x')).toBeDefined();
+                expect(other.getModule('@acme/cli-x')).toBeUndefined();
+                expect(w.__cliModuleRegistry).toBe(other);
+            });
+
+            it('gives the global back when the bundle throws', async () => {
+                await listed('@acme/cli-x', [version('1.0.0', { integrity: await sha384Integrity(CODE) })]);
+                let seen: unknown;
+                (loader.injectBodyScript as jasmine.Spy).and.callFake(async () => {
+                    seen = w.__cliModuleRegistry;
+                    throw new Error('boom');
+                });
+                const { context } = fakeContext();
+
+                await installer.install('x', context).catch(() => undefined);
+
+                // pointed at this engine while the bundle ran, and given back after it threw
+                expect(seen).toBe(modules);
+                expect(w.__cliModuleRegistry).toBe(other);
+            });
+
+            it('runs the injections of two engines on a page one at a time, each with its own registry', async () => {
+                const second = new CliModuleRegistry();
+                const otherInstaller = new CliPackageInstaller(loader, manager);
+                otherInstaller.attach(jasmine.createSpyObj('registry', ['unregisterProcessor']), second);
+                let active = 0;
+                let peak = 0;
+                const seen: unknown[] = [];
+                (loader.injectBodyScript as jasmine.Spy).and.callFake(async () => {
+                    active++;
+                    peak = Math.max(peak, active);
+                    seen.push(w.__cliModuleRegistry);
+                    await new Promise((r) => setTimeout(r, 10));
+                    active--;
+                });
+
+                await Promise.all([(installer as any).inject('a'), (otherInstaller as any).inject('b')]);
+
+                expect(peak).toBe(1);
+                expect(seen).toEqual([modules, second]);
+                // the page global is the one from before both
+                expect(w.__cliModuleRegistry).toBe(other);
+            });
+
+            it('leaves a registry that another engine set meanwhile', async () => {
+                const newer = new CliModuleRegistry();
+                (loader.injectBodyScript as jasmine.Spy).and.callFake(async () => {
+                    w.__cliModuleRegistry = newer;
+                });
+
+                await (installer as any).inject('a');
+
+                expect(w.__cliModuleRegistry).toBe(newer);
+            });
+        });
 
         it('installs a listed version whose bundle matches the hash', async () => {
             await listed('@acme/cli-x', [
@@ -447,16 +552,186 @@ describe('pkg marketplace', () => {
             expect(manager.addPackage).not.toHaveBeenCalled();
         });
 
+        it('a bundle that only sets a window global installs nothing: it did not register a module', async () => {
+            registersModule = false;
+            await listed('@acme/cli-x', [
+                version('1.0.0', { integrity: await sha384Integrity(CODE) }),
+            ]);
+            const { context, errors } = fakeContext();
+
+            await installer.install('x', context);
+
+            expect(loader.injectBodyScript).toHaveBeenCalled();
+            expect(errors.join('\n')).toContain('@acme/cli-x did not register a module');
+            expect(manager.addPackage).not.toHaveBeenCalled();
+            // nothing of the bundle stays: no module, no command
+            expect(modules.getAll()).toEqual([]);
+            expect((installer as any).registry.unregisterProcessor).not.toHaveBeenCalled();
+        });
+
+        it('a bundle whose module is named differently from its package installs and is saved', async () => {
+            moduleName = 'acme-tools';
+            await listed('@acme/cli-x', [
+                version('1.0.0', { integrity: await sha384Integrity(CODE) }),
+            ]);
+            const { context, errors } = fakeContext();
+
+            await installer.install('x', context);
+
+            expect(errors).toEqual([]);
+            expect(modules.getModule('acme-tools')).toBeDefined();
+            expect(manager.addPackage).toHaveBeenCalledWith(
+                jasmine.objectContaining({ name: '@acme/cli-x' }),
+            );
+        });
+
+        it('refuses a plugin built for CLI 2: its text is the error, the exit code is 1, nothing is saved', async () => {
+            bundleApiVersion = 2;
+            await listed('@acme/cli-x', [
+                version('1.0.0', { integrity: await sha384Integrity(CODE) }),
+            ]);
+            const { context, errors, exit } = fakeContext();
+
+            await expectAsync(installer.install('x', context)).toBeResolved();
+
+            expect(errors.join('\n')).toContain(
+                'Plugin "@acme/cli-x" was built for CLI 2. Install a version for CLI 3.',
+            );
+            expect(exit).toHaveBeenCalledWith(1, { silent: true });
+            expect(manager.addPackage).not.toHaveBeenCalled();
+            expect(modules.getModule('@acme/cli-x')).toBeUndefined();
+        });
+
+        const SENTENCE =
+            'Plugin "@acme/cli-x" was built for CLI 2. Install a version for CLI 3.';
+
+        it('a listed plugin with only API 2 versions: the boot sentence, exit 1, nothing saved, no download', async () => {
+            // the real store always sends a reason of its own for a plugin with no working version
+            fakeMarketplace({
+                [`GET /resolve?name=${encodeURIComponent('x')}`]: {
+                    status: 200,
+                    body: { matches: [summary('@acme/cli-x')] },
+                },
+                [`GET /plugins/${encodeURIComponent('@acme/cli-x')}?${RT}`]: {
+                    status: 200,
+                    body: plugin('@acme/cli-x', [version('1.0.0', { apiVersion: 2 })], {
+                        compatible: false,
+                        reason: 'built for CLI API 2 (this CLI has 3)',
+                    } as Partial<MarketplacePlugin>),
+                },
+            });
+            const { context, errors, exit } = fakeContext();
+
+            await installer.install('x', context);
+
+            expect(errors).toEqual([SENTENCE]);
+            expect(exit).toHaveBeenCalledWith(1, { silent: true });
+            expect(loader.injectBodyScript).not.toHaveBeenCalled();
+            expect(manager.addPackage).not.toHaveBeenCalled();
+        });
+
+        it('a listed plugin with a 2.x and a 3.x version installs the 3.x one', async () => {
+            await listed('@acme/cli-x', [
+                version('2.0.0', { integrity: await sha384Integrity(CODE) }),
+                version('1.0.0', { apiVersion: 2 }),
+            ]);
+            const { context, errors, exit } = fakeContext();
+
+            await installer.install('x', context);
+
+            expect(errors).toEqual([]);
+            expect(exit).not.toHaveBeenCalled();
+            expect(manager.addPackage).toHaveBeenCalledWith(
+                jasmine.objectContaining({ name: '@acme/cli-x', version: '2.0.0' }),
+            );
+        });
+
+        it('asking for a 2.x version of a listed plugin gives the sentence too', async () => {
+            await listed('@acme/cli-x', [
+                version('2.0.0'),
+                version('1.0.0', { apiVersion: 2 }),
+            ]);
+            const { context, errors, exit } = fakeContext();
+
+            await installer.install('x', context, undefined, '1.0.0');
+
+            expect(errors.join('\n')).toContain(SENTENCE);
+            expect(exit).toHaveBeenCalledWith(1, { silent: true });
+            expect(manager.addPackage).not.toHaveBeenCalled();
+        });
+
+        it('a refused bundle whose module is named differently still gets the sentence, not "did not register"', async () => {
+            bundleApiVersion = 2;
+            bundleModuleName = 'acme-tools';
+            await listed('@acme/cli-x', [
+                version('1.0.0', { integrity: await sha384Integrity(CODE) }),
+            ]);
+            const { context, errors, exit } = fakeContext();
+
+            await installer.install('x', context);
+
+            expect(errors.join('\n')).toContain('Plugin "acme-tools" was built for CLI 2. Install a version for CLI 3.');
+            expect(errors.join('\n')).not.toContain('did not register');
+            expect(exit).toHaveBeenCalledWith(1, { silent: true });
+            expect(manager.addPackage).not.toHaveBeenCalled();
+        });
+
+        it('a refusal from an earlier install does not refuse the fixed version of the package', async () => {
+            await listed('@acme/cli-x', [
+                version('1.0.0', { integrity: await sha384Integrity(CODE) }),
+            ]);
+            bundleApiVersion = 2;
+            const first = fakeContext();
+            await installer.install('x', first.context);
+            expect(first.errors.join('\n')).toContain(SENTENCE);
+
+            bundleApiVersion = API_VERSION;
+            bundleModuleName = 'acme-tools'; // the fixed build names its module differently
+            const second = fakeContext();
+            await installer.install('x', second.context);
+
+            expect(second.errors).toEqual([]);
+            expect(manager.addPackage).toHaveBeenCalledTimes(1);
+        });
+
+        it('pkg update of a package that is not installed exits 1', async () => {
+            const { context, errors, exit } = fakeContext();
+            const result = await installer.update('@acme/cli-nope', context);
+            expect(result).toBe('failed');
+            expect(errors.join('\n')).toContain('is not installed');
+            expect(exit).toHaveBeenCalledWith(1, { silent: true });
+        });
+
+        it('pkg remove of a package that is not installed exits 1', async () => {
+            manager.hasPackage.and.resolveTo(false);
+            const { context, errors, exit } = fakeContext();
+            await installer.remove('@acme/cli-nope', context);
+            expect(errors.join('\n')).toContain('is not installed');
+            expect(exit).toHaveBeenCalledWith(1, { silent: true });
+        });
+
+        it('removing a package does not look for a window global', () => {
+            (window as any)['@acme/cli-legacy'] = { processors: [{ command: 'legacy' }] };
+            try {
+                expect(installer.unload('@acme/cli-legacy')).toEqual([]);
+                expect(
+                    (installer as any).registry.unregisterProcessor,
+                ).not.toHaveBeenCalled();
+            } finally {
+                delete (window as any)['@acme/cli-legacy'];
+            }
+        });
+
         it('refuses a version that needs a newer CLI', async () => {
             await listed('@acme/cli-x', [
-                version('2.0.0', { apiVersion: 3 }),
+                version('2.0.0', { apiVersion: 4 }),
                 version('1.0.0'),
             ]);
             const { context, errors, lines } = fakeContext();
 
             await installer.install('x', context, undefined, '2.0.0');
 
-            expect(errors[0]).toContain('needs CLI API 3 (this CLI has 2)');
+            expect(errors[0]).toContain('needs CLI API 4 (this CLI has 3)');
             expect(lines.join('\n')).toContain('pkg add @acme/cli-x@1.0.0');
             expect(loader.getScriptWithFallback).not.toHaveBeenCalled();
         });
@@ -619,7 +894,7 @@ describe('pkg marketplace', () => {
                 [`GET /plugins/%40acme%2Fcli-x?${RT}`]: {
                     status: 200,
                     body: plugin('@acme/cli-x', [
-                        version('3.0.0', { apiVersion: 3 }),
+                        version('3.0.0', { apiVersion: 4 }),
                         version('2.0.0', { coreRange: '^99.0.0' }),
                         version('1.1.0'),
                         version('1.0.0', {
@@ -645,7 +920,7 @@ describe('pkg marketplace', () => {
                 [`GET /plugins/%40acme%2Fcli-x?${RT}`]: {
                     status: 200,
                     body: plugin('@acme/cli-x', [
-                        version('3.0.0', { apiVersion: 3 }),
+                        version('3.0.0', { apiVersion: 4 }),
                         version('2.0.0', { coreRange: '>=99.0.0' }),
                         version('1.1.0', {
                             integrity: await sha384Integrity(CODE),
@@ -660,6 +935,39 @@ describe('pkg marketplace', () => {
 
             expect(errors).toEqual([]);
             expect(result).toBe('updated');
+            expect(manager.updatePackage).toHaveBeenCalledWith(
+                jasmine.objectContaining({
+                    version: '1.1.0',
+                    integrity: await sha384Integrity(CODE),
+                }),
+            );
+        });
+
+        it('updates a package whose module is already registered (it boots again)', async () => {
+            installed = [{ name: '@acme/cli-x', version: '1.0.0', url: '' }];
+            fakeMarketplace({
+                [`GET /plugins/%40acme%2Fcli-x?${RT}`]: {
+                    status: 200,
+                    body: plugin('@acme/cli-x', [
+                        version('3.0.0', { apiVersion: 4 }),
+                        version('2.0.0', { coreRange: '>=99.0.0' }),
+                        version('1.1.0', {
+                            integrity: await sha384Integrity(CODE),
+                        }),
+                        version('1.0.0'),
+                    ]),
+                },
+            });
+            await modules.register({ name: '@acme/cli-x', apiVersion: API_VERSION } as ICliModule);
+            const first = modules.getModule('@acme/cli-x');
+            const { context, errors } = fakeContext();
+
+            const result = await installer.update('@acme/cli-x', context);
+
+            expect(errors).toEqual([]);
+            expect(result).toBe('updated');
+            expect(modules.getModule('@acme/cli-x')).toBeDefined();
+            expect(modules.getModule('@acme/cli-x')).not.toBe(first);
             expect(manager.updatePackage).toHaveBeenCalledWith(
                 jasmine.objectContaining({
                     version: '1.1.0',
@@ -743,6 +1051,24 @@ describe('pkg marketplace', () => {
             } as any);
         });
 
+        it('pkg add of a built-in package says so and exits 1', async () => {
+            const modules = new CliModuleRegistry();
+            await modules.register({ apiVersion: API_VERSION, name: '@qodalis/cli-guid', processors: [] } as ICliModule);
+            modules.markBundled(['@qodalis/cli-guid']);
+            (processor as any).installer.attach(
+                jasmine.createSpyObj('registry', ['unregisterProcessor']),
+                modules,
+            );
+            const { context, errors, exit } = fakeContext();
+            (context as any).notifier = { info: () => {} };
+            (context as any).backgroundServices = { register: () => { throw new Error('not reached'); } };
+
+            await sub('add').processCommand({ value: 'guid' } as any, context);
+
+            expect(errors).toEqual(['Package @qodalis/cli-guid is built in and cannot be installed with pkg']);
+            expect(exit).toHaveBeenCalledWith(1, { silent: true });
+        });
+
         it('pkg search lists plugins with version, category, verified mark and fit', async () => {
             fakeMarketplace({
                 [`GET /plugins?query=chart&${RT}&pageSize=50`]: {
@@ -762,7 +1088,7 @@ describe('pkg marketplace', () => {
                                 compatible: false,
                                 version: null,
                                 latest: '3.0.0',
-                                reason: 'needs CLI API 3 (this CLI has 2)',
+                                reason: 'needs CLI API 4 (this CLI has 3)',
                             }),
                         ],
                         total: 2,
@@ -784,7 +1110,7 @@ describe('pkg marketplace', () => {
                 /chart ✓\s+v2\.8\.0\s+\[tools\]\s+📥 not installed/,
             );
             expect(output).toMatch(
-                /@acme\/cli-chart3\s+v3\.0\.0\s+\[data\]\s+✖ needs CLI API 3/,
+                /@acme\/cli-chart3\s+v3\.0\.0\s+\[data\]\s+✖ needs CLI API 4/,
             );
         });
 
@@ -864,7 +1190,7 @@ describe('pkg marketplace', () => {
                     status: 200,
                     body: plugin(
                         '@acme/cli-x',
-                        [version('2.0.0', { apiVersion: 3 }), version('1.0.0')],
+                        [version('2.0.0', { apiVersion: 4 }), version('1.0.0')],
                         {
                             repository: 'https://github.com/acme/x',
                             serverPackages: [
@@ -885,7 +1211,7 @@ describe('pkg marketplace', () => {
             const output = lines.join('\n');
             expect(output).toContain('@acme/cli-x v1.0.0');
             expect(output).toContain('(not verified)');
-            expect(output).toContain('needs CLI API 3');
+            expect(output).toContain('needs CLI API 4');
             expect(output).toContain('npm install @acme/server-x');
             expect(output).toContain('pkg add @acme/cli-x');
         });

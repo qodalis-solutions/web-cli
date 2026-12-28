@@ -73,16 +73,16 @@ export function marketplaceRows(
 }
 
 /** `pkg info` from the marketplace. */
-export function writeMarketplaceInfo(
+export async function writeMarketplaceInfo(
     context: ICliExecutionContext,
     plugin: MarketplacePlugin,
     prefix: string,
     installedVersion: string | undefined,
-): void {
+): Promise<void> {
     const { writer } = context;
     const label = (text: string) =>
         writer.wrapInColor(text.padEnd(12), CliForegroundColor.Yellow);
-    const newest = newestWorkingVersion(plugin);
+    const newest = await newestWorkingVersion(plugin);
 
     writer.writeln(
         `📦 ${writer.wrapInColor(plugin.name, CliForegroundColor.Cyan)}${newest ? ` ${writer.wrapInColor(`v${newest.version}`, CliForegroundColor.Green)}` : ''}`,
@@ -133,7 +133,7 @@ export function writeMarketplaceInfo(
         );
         const width = Math.max(...versions.map((v) => v.version.length)) + 3;
         for (const v of versions) {
-            const fits = versionFits(v);
+            const fits = await versionFits(v);
             const state =
                 v.status === 'flagged'
                     ? writer.wrapInColor(
@@ -143,7 +143,7 @@ export function writeMarketplaceInfo(
                     : fits
                       ? writer.wrapInColor('✓ fits', CliForegroundColor.Green)
                       : writer.wrapInColor(
-                            `✖ ${incompatibilityReason(v)}`,
+                            `✖ ${await incompatibilityReason(v)}`,
                             CliForegroundColor.Red,
                         );
             const tags = [

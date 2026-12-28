@@ -120,3 +120,42 @@ export function stripControlChars(text: unknown): string {
     if (text === null || text === undefined) return '';
     return String(text).replace(CONTROL_SEQUENCES, '');
 }
+
+/**
+ * Cut a string to at most `maxCols` visible characters, keeping ANSI escape
+ * sequences whole. A cut string that holds a color gets a closing reset.
+ * (One column per character; see {@link visibleLength} for wide characters.)
+ */
+export function truncateAnsi(str: string, maxCols: number): string {
+    let visible = 0;
+    let i = 0;
+    let result = '';
+    let hasActiveColor = false;
+
+    while (i < str.length && visible < maxCols) {
+        if (str[i] === '\x1b' && i + 1 < str.length && str[i + 1] === '[') {
+            let j = i + 2;
+            while (j < str.length && !(str.charCodeAt(j) >= 0x40 && str.charCodeAt(j) <= 0x7e)) {
+                j++;
+            }
+            if (j < str.length) {
+                const seq = str.slice(i, j + 1);
+                result += seq;
+                hasActiveColor = seq !== '\x1b[0m';
+                i = j + 1;
+            } else {
+                break;
+            }
+        } else {
+            result += str[i];
+            visible++;
+            i++;
+        }
+    }
+
+    if (hasActiveColor) {
+        result += '\x1b[0m';
+    }
+
+    return result;
+}

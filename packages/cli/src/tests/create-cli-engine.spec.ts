@@ -2,7 +2,7 @@ import { ICliModule } from '@qodalis/cli-core';
 import { CLI_FRAMEWORK_SERVICE, createCliEngine, mergeCliOptions, resolveCliHostConfig } from '../lib/engine';
 
 describe('createCliEngine', () => {
-    const module = { apiVersion: 2, name: 'm' } as ICliModule;
+    const module = { apiVersion: 3, name: 'm' } as ICliModule;
 
     it('registers framework, services and modules in order', () => {
         const engine = createCliEngine(document.createElement('div'), {

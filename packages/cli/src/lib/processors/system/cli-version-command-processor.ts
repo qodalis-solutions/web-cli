@@ -31,7 +31,7 @@ export class CliVersionCommandProcessor implements ICliCommandProcessor {
     metadata?: CliProcessorMetadata | undefined = {
         sealed: true,
         icon: CliIcon.Settings,
-        module: 'system',
+        module: 'shell',
     };
 
     async processCommand(

@@ -66,7 +66,7 @@ The package also holds the built-in themes, the panel and server models, and hel
 
 - [Core concepts](https://cli.qodalis.com/docs/core-concepts) and [creating a plugin](https://cli.qodalis.com/docs/create-plugin)
 - [AI plugin development](https://cli.qodalis.com/docs/ai-plugin-development) and the API guide at [llms-full.txt](https://cli.qodalis.com/llms-full.txt)
-- [Migrating to 2.0](https://cli.qodalis.com/docs/migration)
+- [Migrating to 2.0](https://cli.qodalis.com/docs/migrations/v2)
 
 ## License
 

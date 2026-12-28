@@ -104,7 +104,7 @@ function createMockContext(writer: ReturnType<typeof createMockWriter>): any {
 function createModule(
     name: string,
     dependencies?: string[],
-    apiVersion = 2,
+    apiVersion = 3,
 ): ICliModule {
     return {
         name,
@@ -401,7 +401,7 @@ describe('CliBoot', () => {
             let bootCount = 0;
             const module: ICliModule = {
                 name: 'test-module',
-                apiVersion: 2,
+                apiVersion: 3,
                 version: '1.0.0',
                 description: 'test',
                 onInit: async () => {
@@ -419,7 +419,7 @@ describe('CliBoot', () => {
         it('should skip module with unsatisfied dependency', async () => {
             const module: ICliModule = {
                 name: 'dependent',
-                apiVersion: 2,
+                apiVersion: 3,
                 version: '1.0.0',
                 description: 'test',
                 dependencies: ['missing-dep'],
@@ -447,7 +447,7 @@ describe('CliBoot', () => {
 
             const module: ICliModule = {
                 name: 'i18n-module',
-                apiVersion: 2,
+                apiVersion: 3,
                 version: '1.0.0',
                 description: 'test',
                 translations: {
@@ -470,7 +470,7 @@ describe('CliBoot', () => {
 
             const module: ICliModule = {
                 name: 'bad-init',
-                apiVersion: 2,
+                apiVersion: 3,
                 version: '1.0.0',
                 description: 'test',
                 onInit: async () => {
@@ -495,7 +495,7 @@ describe('CliBoot', () => {
 
             const module: ICliModule = {
                 name: 'service-module',
-                apiVersion: 2,
+                apiVersion: 3,
                 version: '1.0.0',
                 description: 'test',
                 services: [{ provide: 'my-service', useValue: 42 }],
@@ -516,7 +516,7 @@ describe('CliBoot', () => {
 
             const module: ICliModule = {
                 name: 'guard-module',
-                apiVersion: 2,
+                apiVersion: 3,
                 version: '1.0.0',
                 description: 'test',
                 guards: [guardA, guardB],
@@ -538,7 +538,7 @@ describe('CliBoot', () => {
             await (boot as any).bootModule(
                 {
                     name: 'plain',
-                    apiVersion: 2,
+                    apiVersion: 3,
                     version: '1.0.0',
                     description: 'test',
                     processors: [],
@@ -553,7 +553,7 @@ describe('CliBoot', () => {
     describe('module setup spinner', () => {
         const setupModule = (): ICliModule => ({
             name: 'needs-setup',
-            apiVersion: 2,
+            apiVersion: 3,
             processors: [],
             onSetup: async () => true,
         });
@@ -602,7 +602,7 @@ describe('CliBoot', () => {
             } as ICliCommandProcessor;
             const module: ICliModule = {
                 name: '@qodalis/cli-demo',
-                apiVersion: 2,
+                apiVersion: 3,
                 processors: [processor],
                 onInit: async () => {
                     bootCount++;
@@ -642,7 +642,7 @@ describe('CliBoot', () => {
             const guard = { name: `guard-${version}`, canActivate: () => true };
             return {
                 name: '@qodalis/cli-plugin',
-                apiVersion: 2,
+                apiVersion: 3,
                 version,
                 services: [
                     { provide: 'plugin-service', useValue: version },

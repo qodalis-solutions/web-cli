@@ -1,4 +1,3 @@
-import { restoreLinkedServers } from '../server/linked/cli-linked-servers-runtime';
 import {
     ITerminalOptions,
     ITerminalInitOnlyOptions,
@@ -9,23 +8,27 @@ import { FitAddon } from '@xterm/addon-fit';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import {
     CliOptions,
-    DefaultThemes,
+    readThemeCache,
+    writeThemeCache,
     ICliStateStore,
     CliProvider,
     CliEngineSnapshot,
     ICliModule,
-    ICliServerAuthService_TOKEN,
-    ICliEventBus_TOKEN,
+    ICliServerManager_TOKEN,
     prefersDarkScheme,
     resolvePanelTheme,
+    CliBootMetrics,
+    ICliBootMetricsProvider,
+    ICliBootMetrics_TOKEN,
+    isApiVersionRefused,
 } from '@qodalis/cli-core';
-import { CliServerAuthService } from '../services/cli-server-auth.service';
 import { CliCommandExecutor } from '../executor/cli-command-executor';
 import { CliCommandProcessorRegistry } from '../registry/cli-command-processor-registry';
 import {
     CLI_TERMINAL_READY_EVENT,
     applyUserTerminalTheme,
     hasUserTerminalTheme,
+    initTerminalTheme,
     resetTerminalTheme,
     setHostTerminalTheme,
 } from '../processors/theme/terminal-theme';
@@ -37,6 +40,7 @@ import {
 } from '../services/cli-environment';
 import { ICliStateStoreManager } from '../state/cli-state-store-manager';
 import { CliBoot } from '../services/cli-boot';
+import { cancelThemeRequests, isLatestThemeRequest, needsThemeChunk, savedThemeSource, startThemeRequest } from '../services/cli-theme-restore';
 import { CliBootLog } from '../services/cli-boot-log';
 import { LIBRARY_VERSION } from '../version';
 import { resolveCliBranding } from '../constants';
@@ -49,16 +53,10 @@ import {
     CliBackgroundServiceRegistry_TOKEN,
     CliModuleRegistry_TOKEN,
     CliBootLog_TOKEN,
-    CliProcessorsRegistry_TOKEN,
     CliStateStoreManager_TOKEN,
 } from '../tokens';
 import { CliBackgroundServiceRegistry } from '../services/background/cli-background-service-registry';
 import { CliDragDropService } from '../services/cli-drag-drop.service';
-import {
-    CliServerManager,
-    CliServerManager_TOKEN,
-} from '../server/cli-server-manager';
-import { createServerModule } from '../server/cli-server-module';
 import { initWasmAccelerator } from '../wasm';
 import {
     getTerminalOptions,
@@ -119,7 +117,7 @@ interface EngineCore {
     executor: CliCommandExecutor;
 }
 
-export class CliEngine {
+export class CliEngine implements ICliBootMetricsProvider {
     private terminal!: Terminal;
     private fitAddon!: FitAddon;
     private serializeAddon!: SerializeAddon;
@@ -143,10 +141,20 @@ export class CliEngine {
         this.resolveBooted = resolve;
     });
 
+    private bootStartMark: PerformanceMark | undefined;
+    private bootLog?: CliBootLog;
+    private _bootMetrics: CliBootMetrics | undefined;
+
+    /** Boot timings; `undefined` until the first prompt is shown. */
+    get bootMetrics(): CliBootMetrics | undefined {
+        return this._bootMetrics;
+    }
+
     constructor(
         private readonly container: HTMLElement,
         private readonly options?: CliEngineOptions,
     ) {
+        this.bootStartMark = performance.mark('qcli:boot:start');
         this.registry = new CliCommandProcessorRegistry();
     }
 
@@ -181,15 +189,13 @@ export class CliEngine {
      *  1. terminal         xterm.js in the container
      *  2. services         service container, executor, execution context
      *  3. boot report      hold typed keys, show the boot log
-     *  4. runtime          environment, background services, servers
-     *  5. modules          core + welcome + server + user modules
+     *  4. runtime          environment, background services
+     *  5. modules          core + welcome + user modules
      *  6. completion       tab-completion providers
      *  7. ready            clear the report, replay typed keys, `isBooted`
      *  8. after boot       `onAfterBoot` hooks (welcome message), snapshot
      */
     async start(): Promise<void> {
-        // Optional accelerator, fire-and-forget (JS fallback when unavailable)
-        initWasmAccelerator(this.options?.wasmUrl).catch(() => {});
         const startedAt = Date.now();
 
         await this.setupTerminal();
@@ -198,14 +204,13 @@ export class CliEngine {
 
         let modules: ICliModule[];
         try {
-            const serverManager = this.registerRuntimeServices(core);
-            await this.connectServers(serverManager, bootLog);
+            this.registerRuntimeServices(core);
             modules = this.modulesToBoot();
             // The host's modules count as bundled: `pkg` neither installs a
             // second copy of them nor removes them. Marked before booting,
             // since `pkg` loads its installed packages while it initializes.
             this.bootService!.getModuleRegistry().markBundled(
-                this.userModules.map((m) => m.name),
+                this.userModules.filter((m) => !isApiVersionRefused(m)).map((m) => m.name),
             );
             await this.bootService!.boot(
                 this.executionContext,
@@ -215,11 +220,11 @@ export class CliEngine {
             // Plugins loaded from scripts (`pkg`) boot asynchronously, setup
             // prompts included: boot is complete only when they are done.
             await this.bootService!.getModuleRegistry().whenIdle();
+            this.warnWhenServersAreIgnored(core, bootLog);
             this.executionContext.completionEngine.setProviders(
                 createCompletionProviders({
                     ...core,
                     registry: this.registry,
-                    serverManager,
                     backgroundServices:
                         this.executionContext.backgroundServices,
                 }),
@@ -230,6 +235,11 @@ export class CliEngine {
         }
 
         await this.completeBoot(bootLog);
+        // The first prompt (the welcome hook's, or the engine's below) ends
+        // the time to prompt, not the hooks that follow it (the greeting)
+        if (!this.options?.snapshot) {
+            this.executionContext.onNextPrompt = () => this.recordBootMetrics();
+        }
         await this.runAfterBootHooks(modules);
         // The welcome banner shows the first prompt; without it (and without a
         // snapshot, which restores its own screen) the engine does
@@ -240,6 +250,9 @@ export class CliEngine {
         if (this.options?.snapshot) {
             await this.restoreSnapshot(this.options.snapshot);
         }
+        // Nothing showed a prompt (snapshot, or the welcome hook skipped it)
+        this.executionContext.onNextPrompt = undefined;
+        this.recordBootMetrics();
         this._startedAt = Date.now();
 
         // No prompt was drawn (e.g. restored snapshot): hand over typed keys now
@@ -249,6 +262,40 @@ export class CliEngine {
         // so cell metrics are stable.
         this.safeFit();
     }
+
+    /** The first prompt is up: mark it and keep the timings for `bootMetrics`. */
+    private recordBootMetrics(): void {
+        if (this._bootMetrics) return;
+        const prompt = performance.mark('qcli:boot:prompt');
+        const start = this.bootStartMark?.startTime ?? prompt.startTime;
+        this._bootMetrics = {
+            timeToPromptMs: Math.max(0, prompt.startTime - start),
+            steps: (this.bootLog?.steps ?? []).map((s) => ({ ...s })),
+        };
+        this.scheduleWasmAccelerator();
+    }
+
+    /**
+     * Optional accelerator: the browser fetches it when it is idle after the
+     * first prompt, not during boot. Until it arrives (or when it is missing)
+     * the JavaScript fallback serves, as `getAccelerator()` always answers.
+     */
+    private scheduleWasmAccelerator(): void {
+        const load = () => {
+            this.cancelWasmAccelerator = undefined;
+            initWasmAccelerator(this.options?.wasmUrl).catch(() => {});
+        };
+        if (typeof requestIdleCallback === 'function') {
+            const id = requestIdleCallback(load, { timeout: 5000 });
+            this.cancelWasmAccelerator = () => cancelIdleCallback(id);
+        } else {
+            const id = setTimeout(load, 2000);
+            this.cancelWasmAccelerator = () => clearTimeout(id);
+        }
+    }
+
+    /** Stops the scheduled accelerator load (the engine was destroyed first). */
+    private cancelWasmAccelerator?: () => void;
 
     // ── Start phases ──
 
@@ -263,17 +310,32 @@ export class CliEngine {
             this.options?.theme !== undefined &&
             !this.options?.terminalOptions?.theme
         ) {
+            // A built-in theme named by the host loads before the terminal's first paint (nothing loads for the default)
+            const host = this.options.theme;
+            const named = typeof host === 'string' ? host : typeof host === 'object' ? host.terminal : undefined;
+            if (needsThemeChunk(named) && !savedThemeSource.isLoaded()) {
+                try {
+                    await savedThemeSource.load();
+                } catch {
+                    // The palette's own terminal theme stands in
+                }
+            }
             this.terminalOptions.theme = resolvePanelTheme(
                 this.options.theme,
                 prefersDarkScheme(),
             ).terminal;
         }
+        // The theme applied last time paints first (read synchronously); the restore step corrects it if the saved state differs
+        const cached = readThemeCache();
+        const baseTheme = this.terminalOptions.theme ?? {};
+        if (cached) this.terminalOptions.theme = cached.theme;
         const setup = initializeTerminal(
             this.container,
             this.terminalOptions,
             this.options?.autoFocus !== false,
         );
         this.terminal = setup.terminal;
+        if (cached) initTerminalTheme(this.terminal, baseTheme);
         this.fitAddon = setup.fitAddon;
         this.serializeAddon = setup.serializeAddon;
         this.dragDropService = setup.dragDropService;
@@ -352,13 +414,23 @@ export class CliEngine {
                 startedAt,
             },
         );
-        core.services.set([{ provide: CliBootLog_TOKEN, useValue: bootLog }]);
+        this.bootLog = bootLog;
+        const engine = this;
+        core.services.set([
+            { provide: CliBootLog_TOKEN, useValue: bootLog },
+            {
+                provide: ICliBootMetrics_TOKEN,
+                useValue: {
+                    get bootMetrics() {
+                        return engine.bootMetrics;
+                    },
+                } satisfies ICliBootMetricsProvider,
+            },
+        ]);
 
-        // Terminal/services + one per server; the boot service adds the modules
-        const serverCount = (this.options?.servers ?? []).filter(
-            (s) => s.enabled !== false,
-        ).length;
-        bootLog.addSteps(1 + serverCount);
+        // Terminal/services; the boot service adds the modules, the server
+        // module its servers
+        bootLog.addSteps(1);
         bootLog.info(
             `Starting ${resolveCliBranding(this.options?.branding).name} ${LIBRARY_VERSION}`,
         );
@@ -366,13 +438,13 @@ export class CliEngine {
             `Terminal and services ready · ${this.terminal.cols}×${this.terminal.rows}`,
             bootLog.elapsedMs,
         );
-        bootLog.completeStep();
+        bootLog.completeStep('Terminal and services');
 
         return bootLog;
     }
 
-    /** 4. Environment variables, background services, server auth and manager. */
-    private registerRuntimeServices(core: EngineCore): CliServerManager {
+    /** 4. Environment variables and background services. */
+    private registerRuntimeServices(core: EngineCore): void {
         const { services, processRegistry } = core;
         const ctx = this.executionContext;
 
@@ -398,82 +470,37 @@ export class CliEngine {
                 useValue: ctx.backgroundServices,
             },
         ]);
-
-        services.set([
-            {
-                provide: ICliServerAuthService_TOKEN,
-                useValue: new CliServerAuthService(services),
-                sealed: true,
-            },
-        ]);
-        services.set([
-            {
-                provide: CliServerManager_TOKEN,
-                useClass: CliServerManager,
-                deps: [
-                    CliProcessorsRegistry_TOKEN,
-                    ICliServerAuthService_TOKEN,
-                    ICliEventBus_TOKEN,
-                ],
-            },
-        ]);
-        return services.getRequired<CliServerManager>(CliServerManager_TOKEN);
     }
 
     /**
-     * 4. Connect to the configured servers, one boot step each, then to the
-     * servers the user linked (`server add`).
+     * Servers are connected by the server module (`@qodalis/cli-server`).
+     * Without it the configured servers are ignored: say so once, so a host
+     * that upgraded does not silently lose its server commands.
      */
-    private async connectServers(
-        serverManager: CliServerManager,
-        bootLog: CliBootLog,
-    ): Promise<void> {
-        const ctx = this.executionContext;
-        // The same logger reports reconnects (and servers linked later); the
-        // boot log ignores entries once boot is finished.
-        const logger = {
-            warn: (msg: string) => {
-                ctx.logger.warn(msg);
-                bootLog.warn(msg);
-                bootLog.completeStep();
-            },
-            info: (msg: string) => {
-                ctx.logger.info(msg);
-                bootLog.ok(msg);
-                bootLog.completeStep();
-            },
-        };
-        serverManager.configure(logger, ctx.backgroundServices, ctx.logger);
-
+    private warnWhenServersAreIgnored(core: EngineCore, bootLog: CliBootLog): void {
         const servers = this.options?.servers;
-        if (servers && servers.length > 0) {
-            bootLog.setCurrent('Connecting to servers');
-            await serverManager.connectAll(
-                servers,
-                logger,
-                ctx.backgroundServices,
-                ctx.logger,
-            );
-        }
-        await restoreLinkedServers(ctx, serverManager, logger.warn);
+        if (!servers || servers.length === 0) return;
+        if (core.services.has(ICliServerManager_TOKEN)) return;
+        const message =
+            'servers are configured, but @qodalis/cli-server is not installed. Add serverModule (or fullPreset) to modules.';
+        this.executionContext.logger.warn(message);
+        bootLog.warn(message);
     }
 
     /**
-     * 5. Built-in welcome and server modules, the app's modules, and the
+     * 5. Built-in welcome module, the app's modules, and the
      * greeting, which runs after every other `onAfterBoot` hook.
      */
-    private modulesToBoot(): ICliModule[] {
-        const serverModule = createServerModule();
+    protected modulesToBoot(): ICliModule[] {
         // A restored snapshot already contains the welcome screen
         if (!this.showsWelcome) {
-            return [serverModule, ...this.userModules];
+            return [...this.userModules];
         }
         const welcome = this.options?.welcome;
         return [
             typeof welcome === 'object'
                 ? welcomeModule.configure(welcome)
                 : welcomeModule,
-            serverModule,
             ...this.userModules,
             greetingModule,
         ];
@@ -539,6 +566,12 @@ export class CliEngine {
      * Clean up terminal and event listeners.
      */
     destroy(): void {
+        cancelThemeRequests(this.terminal);
+        // Remounted engines would pile the marks up (this engine keeps its own). Page-wide: marks of other live engines go too
+        performance.clearMarks('qcli:boot:start');
+        performance.clearMarks('qcli:boot:prompt');
+        this.cancelWasmAccelerator?.();
+        this.cancelWasmAccelerator = undefined;
         // 1. Dispose execution context (stops background services, cleans up managed timers)
         this.executionContext?.dispose();
         (
@@ -612,13 +645,25 @@ export class CliEngine {
      * (`theme apply <name>`) or custom colors (`theme set`). It shows here,
      * is saved in the command's state (`theme current` reports it) and the
      * other terminals and browser tabs follow. Returns false for an unknown
-     * name or before the terminal exists.
+     * name or before the terminal exists. A built-in name whose colors are not loaded yet waits for them; a newer
+     * `applyUserTheme`, `clearUserTheme` or `theme` command, or `destroy()`, makes it give up (false).
      */
-    applyUserTheme(theme: string | ITheme): boolean {
-        const themes: Record<string, ITheme> = DefaultThemes;
-        const colors = typeof theme === 'string' ? themes[theme] : theme;
-        if (!this.terminal || !colors) return false;
-        applyUserTerminalTheme(this.terminal, colors);
+    async applyUserTheme(theme: string | ITheme): Promise<boolean> {
+        const terminal = this.terminal;
+        const request = terminal ? startThemeRequest(terminal) : -1;
+        if (request < 0) return false;
+        if (typeof theme === 'string' && needsThemeChunk(theme) && !savedThemeSource.isLoaded()) {
+            try {
+                await savedThemeSource.load();
+            } catch {
+                return false;
+            }
+            if (!isLatestThemeRequest(terminal!, request)) return false;
+        }
+        const colors = typeof theme === 'string' ? savedThemeSource.themes()[theme] : theme;
+        if (!colors) return false;
+        applyUserTerminalTheme(terminal!, colors);
+        writeThemeCache(typeof theme === 'string' ? theme : '', colors);
         this.saveThemeState((store) =>
             store.updateState(
                 typeof theme === 'string'
@@ -635,10 +680,11 @@ export class CliEngine {
      * again. Returns false when the terminal had no user theme.
      */
     clearUserTheme(): boolean {
-        if (!this.terminal || !hasUserTerminalTheme(this.terminal)) {
+        if (!this.terminal || !hasUserTerminalTheme(this.terminal) || startThemeRequest(this.terminal) < 0) {
             return false;
         }
         resetTerminalTheme(this.terminal);
+        writeThemeCache('');
         this.saveThemeState((store) => store.reset());
         return true;
     }

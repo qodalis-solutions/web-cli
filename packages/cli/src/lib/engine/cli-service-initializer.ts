@@ -1,3 +1,4 @@
+import { offerNumberedCommands } from '../context/command-offer';
 import {
     cliAccessMetadataGuards,
     ICliCommandGuard_TOKEN,
@@ -10,7 +11,14 @@ import {
     ICliEventBus_TOKEN,
     ICliDragDropService_TOKEN,
     ICliTranslationService_TOKEN,
+    ICliCommandOffers_TOKEN,
+    ICliHistoryRedactors_TOKEN,
+    ICliWasmAccelerator,
+    ICliWasmAccelerator_TOKEN,
+    ICliDiagnostics_TOKEN,
 } from '@qodalis/cli-core';
+import { CliDiagnostics } from '../services/cli-diagnostics';
+import { getAccelerator } from '../wasm';
 import { SyntaxHighlighterRegistry } from '../editor/syntax/registry';
 import {
     JsonHighlighter,
@@ -22,6 +30,7 @@ import { CliCommandProcessorRegistry } from '../registry/cli-command-processor-r
 import { CliServiceContainer } from '../services/cli-service-container';
 import { CliLogger } from '../services/cli-logger';
 import { CliCommandHistory } from '../services/cli-command-history';
+import { CliHistoryRedactors } from '../services/cli-history-redactors';
 import { CliStateStoreManager } from '../state/cli-state-store-manager';
 import { CliKeyValueStore } from '../storage/cli-key-value-store';
 import {
@@ -79,7 +88,8 @@ export async function initializeServices(
     // Build service container
     const services = new CliServiceContainer();
     const logger = new CliLogger();
-    const commandHistory = new CliCommandHistory(store);
+    const historyRedactors = new CliHistoryRedactors();
+    const commandHistory = new CliCommandHistory(store, historyRedactors);
     await commandHistory.initialize();
 
     services.set([
@@ -98,6 +108,16 @@ export async function initializeServices(
         {
             provide: CliProcessorsRegistry_TOKEN,
             useValue: registry,
+            sealed: true,
+        },
+        {
+            provide: ICliCommandOffers_TOKEN,
+            useValue: { offer: offerNumberedCommands },
+            sealed: true,
+        },
+        {
+            provide: ICliHistoryRedactors_TOKEN,
+            useValue: historyRedactors,
             sealed: true,
         },
         {
@@ -140,6 +160,13 @@ export async function initializeServices(
         {
             provide: SyntaxHighlighterRegistry_TOKEN,
             useValue: syntaxRegistry,
+            sealed: true,
+        },
+        { provide: ICliDiagnostics_TOKEN, useValue: new CliDiagnostics(services), sealed: true },
+        {
+            // Always the current accelerator: the WebAssembly one replaces the JavaScript one once it loaded
+            provide: ICliWasmAccelerator_TOKEN,
+            useValue: liveAccelerator(),
             sealed: true,
         },
     ]);
@@ -212,5 +239,17 @@ export async function initializeServices(
         stateStoreManager,
         processRegistry,
         translator,
+    };
+}
+
+/** What `getAccelerator()` returns, looked up at every call. */
+function liveAccelerator(): ICliWasmAccelerator {
+    return {
+        textSearch: (...args) => getAccelerator().textSearch(...args),
+        textReplaceAll: (...args) => getAccelerator().textReplaceAll(...args),
+        prefixMatch: (...args) => getAccelerator().prefixMatch(...args),
+        commonPrefix: (...args) => getAccelerator().commonPrefix(...args),
+        registerRuleSet: (...args) => getAccelerator().registerRuleSet(...args),
+        tokenizeLine: (...args) => getAccelerator().tokenizeLine(...args),
     };
 }

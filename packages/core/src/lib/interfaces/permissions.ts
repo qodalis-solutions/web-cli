@@ -1,9 +1,6 @@
 import type { ICliUser } from '../models';
 import type { ICliOwnership } from '../models/permissions';
 
-// Re-export from central tokens for backward compatibility
-export { ICliPermissionService_TOKEN } from '../tokens';
-
 /**
  * Abstract permission service for checking rwx permissions on resources.
  * The default implementation lives in @qodalis/cli-users; consumers can

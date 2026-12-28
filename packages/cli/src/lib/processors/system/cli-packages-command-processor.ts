@@ -1,26 +1,19 @@
 import {
     CliForegroundColor,
-    CliModuleRegistry,
     CliProcessCommand,
     CliProcessorMetadata,
     CliStateConfiguration,
     DefaultLibraryAuthor,
     ICliCommandProcessor,
-    ICliCommandProcessorRegistry,
     ICliExecutionContext,
-    ICliKeyValueStore,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { CliPackageRestorer_TOKEN } from '../../tokens';
+import { ScriptLoaderService } from '../../services/script-loader';
 import {
-    CliKeyValueStore_TOKEN,
-    CliModuleRegistry_TOKEN,
-    CliPackageManagerService_TOKEN,
-    CliProcessorsRegistry_TOKEN,
-} from '../../tokens';
-import {
-    CdnSourceName,
-    ScriptLoaderService,
-} from '../../services/script-loader';
+    CliPackageRestorer,
+    restoreInstalledPackages,
+} from '../../services/cli-installed-packages-restore';
 import { CliPackageManagerService } from '../../services/cli-package-manager';
 import {
     CliPackageInstaller,
@@ -35,7 +28,6 @@ import {
     PackageRegistryDocument,
 } from './packages/package-search';
 import {
-    applyMarketplaceOptions,
     CLI_RUNTIME,
     MarketplaceClient,
     MarketplacePluginSummary,
@@ -106,7 +98,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
     readonly metadata?: CliProcessorMetadata | undefined = {
         sealed: true,
         icon: '📦',
-        module: 'system',
+        module: 'settings',
         // Enforced only when an auth module is loaded
         requiredPermissions: ['system:packages'],
     };
@@ -117,12 +109,23 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
         },
     };
 
-    private readonly loader = new ScriptLoaderService();
-    private readonly manager = new CliPackageManagerService();
-    private readonly installer = new CliPackageInstaller(
-        this.loader,
-        this.manager,
-    );
+    /** Made on first use, or taken over from the engine's boot restore in `initialize()`. */
+    private current?: CliPackageInstaller;
+
+    private get installer(): CliPackageInstaller {
+        return (this.current ??= new CliPackageInstaller(
+            new ScriptLoaderService(),
+            new CliPackageManagerService(),
+        ));
+    }
+
+    private get loader(): ScriptLoaderService {
+        return this.installer.loader;
+    }
+
+    private get manager(): CliPackageManagerService {
+        return this.installer.manager;
+    }
 
     constructor() {
         this.processors = [
@@ -254,46 +257,17 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
     }
 
     async initialize(context: ICliExecutionContext): Promise<void> {
-        this.installer.attach(
-            context.services.getRequired<ICliCommandProcessorRegistry>(
-                CliProcessorsRegistry_TOKEN,
-            ),
-            context.services.get<CliModuleRegistry>(CliModuleRegistry_TOKEN),
+        // The engine restored the saved packages at boot (cli-installed-packages-restore); continue with its sources and list
+        const restorer = context.services.get<CliPackageRestorer>(
+            CliPackageRestorer_TOKEN,
         );
-        this.manager.setStore(
-            context.services.getRequired<ICliKeyValueStore>(
-                CliKeyValueStore_TOKEN,
-            ),
-        );
-
-        // Expose the package manager so the completion provider can access it
-        context.services.set([
-            { provide: CliPackageManagerService_TOKEN, useValue: this.manager },
-        ]);
-
-        // Custom package sources from options
-        const packageSources = context.options?.packageSources;
-        for (const source of packageSources?.sources ?? []) {
-            this.loader.addSource(
-                source.name,
-                source.url,
-                source.kind || 'file',
-            );
+        if (restorer) {
+            this.current = new CliPackageInstaller(restorer.loader, restorer.manager);
+            this.current.adopt(restorer);
+            return;
         }
-        applyMarketplaceOptions(this.loader, packageSources);
-        this.installer.marketplaceOnly = !!packageSources?.marketplaceOnly;
-        // Primary source from options (persisted state overrides it below)
-        if (packageSources?.primary) {
-            this.loader.setCdnSource(packageSources.primary);
-        }
-
-        context.state
-            .select<CdnSourceName>((s) => s['cdnSource'])
-            .subscribe((cdnSource) => {
-                if (cdnSource) this.loader.setCdnSource(cdnSource);
-            });
-
-        await this.installer.loadInstalled(context);
+        // Without an engine boot (the command used on its own): do the whole restore here
+        await restoreInstalledPackages(context, context.state, this.installer);
     }
 
     // ── Sub-commands ──
@@ -1284,7 +1258,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                         const installed = await this.manager.getPackage(
                             plugin.name,
                         );
-                        writeMarketplaceInfo(
+                        await writeMarketplaceInfo(
                             context,
                             plugin,
                             this.installer.prefix,
@@ -1402,6 +1376,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             context.writer.writeError(
                 `Package ${bundled} is built in and cannot be installed with pkg`,
             );
+            context.process?.exit(1, { silent: true });
             return;
         }
         const installed = await this.manager.getPackage(name);

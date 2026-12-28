@@ -8,9 +8,6 @@ export interface ICliFileEntry {
     modified: string;
 }
 
-// Re-export from central tokens for backward compatibility
-export { ICliFileTransferService_TOKEN } from '../tokens';
-
 /**
  * Abstraction for file transfer operations.
  * Default implementation uses browser-native APIs (file picker, download dialog).

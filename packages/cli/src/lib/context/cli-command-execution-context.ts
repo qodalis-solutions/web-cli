@@ -98,7 +98,7 @@ export class CliCommandExecutionContext implements ICliExecutionContext {
     createTimeout: (callback: () => void, ms: number) => ICliManagedTimer;
     submitCommand: (command: string) => Promise<void>;
 
-    events?: ICliEventBus;
+    events: ICliEventBus;
 
     /** Runs a command in its own scope; it is aborted with this command (see ICliExecutionContext.run). */
     run = (command: CliRunCommand, options?: CliRunOptions): Promise<CliCommandResult> =>
@@ -112,7 +112,7 @@ export class CliCommandExecutionContext implements ICliExecutionContext {
     /** Set by the executor: typed at the prompt, output shown (see ICliExecutionContext.interactive) */
     interactive = false;
 
-    get isBooted(): boolean | undefined {
+    get isBooted(): boolean {
         return this.context.isBooted;
     }
 

@@ -1,4 +1,4 @@
-import { CliTestHarness } from '../lib/testing';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliHotKeysCommandProcessor } from '../lib/processors/system/cli-hot-keys-command-processor';
 
 describe('hotkeys command', () => {

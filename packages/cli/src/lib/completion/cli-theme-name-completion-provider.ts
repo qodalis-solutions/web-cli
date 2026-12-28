@@ -1,7 +1,7 @@
 import {
     ICliCompletionProvider,
     ICliCompletionContext,
-    DefaultThemes,
+    BuiltInThemeNames,
 } from '@qodalis/cli-core';
 
 const THEME_NAME_SUBCOMMANDS = new Set(['preview', 'apply']);
@@ -22,7 +22,7 @@ export class CliThemeNameCompletionProvider
 {
     priority = 50;
 
-    private readonly themeNames = Object.keys(DefaultThemes);
+    private readonly themeNames = BuiltInThemeNames;
 
     getCompletions(context: ICliCompletionContext): string[] {
         const { tokens, tokenIndex, token } = context;

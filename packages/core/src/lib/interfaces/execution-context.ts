@@ -77,21 +77,22 @@ export interface ICliExecutionContext {
 
     /**
      * The terminal's event bus: emit and subscribe to events shared by the
-     * system, modules and commands. Optional for backward compatibility.
+     * system, modules and commands.
      */
-    readonly events?: ICliEventBus;
+    readonly events: ICliEventBus;
 
     /**
      * `true` once the CLI has finished booting (modules set up, terminal
-     * ready). Optional for backward compatibility; `undefined` means unknown.
+     * ready).
      */
-    readonly isBooted?: boolean;
+    readonly isBooted: boolean;
 
     /**
      * `true` when the command was typed at the prompt (or run with
      * `engine.execute()`) and a person can answer questions: not piped or
-     * redirected, not in a script, a snippet or `$(...)`. `undefined` (older
-     * hosts) means not known: treat it as not interactive.
+     * redirected, not in a script, a snippet or `$(...)`. `undefined` (a
+     * context nobody marked, such as a test double) means not known: treat it
+     * as not interactive.
      */
     interactive?: boolean;
 

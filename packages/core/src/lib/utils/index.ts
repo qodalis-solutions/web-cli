@@ -183,7 +183,7 @@ export * from './delay';
 
 export * from './terminal-utils';
 
-export * from './version-utils';
+export { compareVersions, satisfiesMinVersion, satisfiesVersionRange, minVersionOfRange, satisfiesRangeOffline } from './version-utils';
 
 export * from './config-utils';
 
@@ -197,6 +197,8 @@ export * from './panel-position-store';
 export * from './panel-theme-store';
 
 export * from './ansi-utils';
+
+export * from './escape-control';
 
 export const utils = {
     getParameterValue,

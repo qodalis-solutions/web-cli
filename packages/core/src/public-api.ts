@@ -23,3 +23,5 @@ export * from './lib/tokens';
 export * from './lib/worker';
 
 export * from './lib/services';
+
+export * from './lib/lazy/lazy-commands';

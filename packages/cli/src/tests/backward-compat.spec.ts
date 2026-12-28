@@ -13,6 +13,13 @@ class MockHost implements InputModeHost {
     popMode(): void { this.pushedModes.pop(); }
 }
 
+/** The heavier prompts load on first use: wait until one reached the host. */
+async function settle(host: { pushedModes: unknown[] }): Promise<void> {
+    for (let i = 0; i < 400 && host.pushedModes.length === 0; i++) {
+        await new Promise((r) => setTimeout(r, 5));
+    }
+}
+
 describe('Backward Compatibility', () => {
     let host: MockHost;
     let reader: CliInputReader;
@@ -27,18 +34,21 @@ describe('Backward Compatibility', () => {
         expect(host.pushedModes.length).toBe(1);
     });
 
-    it('readSelect with 2 args (no selectOptions)', () => {
+    it('readSelect with 2 args (no selectOptions)', async () => {
         reader.readSelect('Pick:', [{ label: 'A', value: 'a' }]);
+        await settle(host);
         expect(host.pushedModes.length).toBe(1);
     });
 
-    it('readMultiSelect with 2 args', () => {
+    it('readMultiSelect with 2 args', async () => {
         reader.readMultiSelect('Select:', [{ label: 'A', value: 'a' }]);
+        await settle(host);
         expect(host.pushedModes.length).toBe(1);
     });
 
-    it('readNumber with just prompt', () => {
+    it('readNumber with just prompt', async () => {
         reader.readNumber('Count:');
+        await settle(host);
         expect(host.pushedModes.length).toBe(1);
     });
 

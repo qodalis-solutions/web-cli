@@ -1,12 +1,14 @@
 import { Terminal } from '@xterm/xterm';
 import {
     CliProvider,
+    ICliEventBus_TOKEN,
     ICliServiceProvider,
 } from '@qodalis/cli-core';
 import {
     CliExecutionContext,
     CliExecutionContextDeps,
 } from '../lib/context/cli-execution-context';
+import { CliEventBus } from '../lib/services/cli-event-bus';
 import { CliCommandHistory } from '../lib/services/cli-command-history';
 import { CliStateStoreManager } from '../lib/state/cli-state-store-manager';
 import { CliCommandProcessorRegistry } from '../lib/registry';
@@ -80,7 +82,10 @@ class MockServiceProvider implements ICliServiceProvider {
     getAll<T>(_token: any): T[] {
         return [];
     }
-    getRequired<T>(_token: any): T {
+    private readonly events = new CliEventBus();
+    getRequired<T>(token: any): T {
+        // The engine always provides the event bus
+        if (token === ICliEventBus_TOKEN) return this.events as unknown as T;
         throw new Error('Service not found');
     }
     has(_token: any): boolean {

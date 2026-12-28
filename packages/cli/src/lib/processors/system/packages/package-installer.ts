@@ -1,15 +1,11 @@
 import {
+    apiVersionRefusal,
     CliForegroundColor,
-    CliModuleRegistry,
-    ICliCommandProcessorRegistry,
     ICliExecutionContext,
     ICliModule,
     Package,
 } from '@qodalis/cli-core';
-import { ScriptLoaderService } from '../../../services/script-loader';
-import { CliBootLog } from '../../../services/cli-boot-log';
-import { CliBootLog_TOKEN } from '../../../tokens';
-import { CliPackageManagerService } from '../../../services/cli-package-manager';
+import { CliPackageRestorer } from '../../../services/cli-installed-packages-restore';
 import { isNewerVersion, toFullPackageName } from './package-utils';
 import {
     chooseMarketplaceVersion,
@@ -64,46 +60,14 @@ type InstallTarget =
     /** Today's CDN lookup; `warn`: the marketplace answered and does not list it. */
     | { listed: false; warn: boolean };
 
-const DEPENDENCY_GLOBAL_TIMEOUT_MS = 3000;
-
 /**
  * Downloads, injects, saves and unloads `pkg` packages. Shared by the
  * `add`, `update` and `remove` sub-commands and by startup loading.
  */
-export class CliPackageInstaller {
-    private readonly loadedDependencies = new Set<string>();
-    private registry?: ICliCommandProcessorRegistry;
-    private moduleRegistry?: CliModuleRegistry;
-
-    /** Refuse packages the marketplace does not list (`packageSources.marketplaceOnly`). */
-    marketplaceOnly = false;
-
-    constructor(
-        readonly loader: ScriptLoaderService,
-        readonly manager: CliPackageManagerService,
-    ) {}
-
-    get prefix(): string {
-        return this.manager.QODALIS_COMMAND_PREFIX;
-    }
-
-    attach(
-        registry: ICliCommandProcessorRegistry,
-        moduleRegistry?: CliModuleRegistry,
-    ): void {
-        this.registry = registry;
-        this.moduleRegistry = moduleRegistry;
-    }
-
-    /**
-     * Full name of a module the host provides (bundled with the app) for a
-     * short or full package name, or `undefined` when it is not bundled.
-     */
-    bundledName(name: string): string | undefined {
-        const fullName = toFullPackageName(name, this.prefix);
-        if (this.moduleRegistry?.isBundled(fullName)) return fullName;
-        if (this.moduleRegistry?.isBundled(name)) return name;
-        return undefined;
+export class CliPackageInstaller extends CliPackageRestorer {
+    /** Run a bundle with the page's global registry pointing at this engine's (see `withOwnRegistry`). */
+    private inject(code: string): Promise<void> {
+        return this.withOwnRegistry(() => this.loader.injectBodyScript(code));
     }
 
     /** Modules the host provides (bundled with the app), with their versions. */
@@ -146,44 +110,6 @@ export class CliPackageInstaller {
         return JSON.parse(response.content || '{}');
     }
 
-    /** Inject every saved package (startup). */
-    async loadInstalled(context: ICliExecutionContext): Promise<void> {
-        const packages = await this.manager.getPackages();
-        const bootLog = context.services.get<CliBootLog>(CliBootLog_TOKEN);
-        bootLog?.addSteps(packages.length);
-
-        for (const pkg of packages) {
-            if (this.bundledName(pkg.name)) {
-                // Installed before the app bundled it: the app's copy wins
-                context.logger.info(
-                    `Package ${pkg.name} is built in, not loading the installed copy`,
-                );
-                bootLog?.completeStep();
-                continue;
-            }
-            bootLog?.setCurrent(`Loading ${pkg.name}@${pkg.version}`);
-            const startedAt = Date.now();
-            try {
-                await this.loadDependencies(pkg, context);
-                await this.injectFromUrl(pkg.url, pkg.integrity);
-                bootLog?.ok(
-                    `Loaded package ${pkg.name}@${pkg.version}`,
-                    Date.now() - startedAt,
-                );
-            } catch (e: any) {
-                // One broken package must not stop the others from loading
-                const message = `Could not load package ${pkg.name}@${pkg.version}: ${e?.message ?? e}`;
-                if (bootLog?.enabled) {
-                    bootLog.error(message);
-                } else {
-                    context.logger.error(message);
-                }
-            } finally {
-                bootLog?.completeStep();
-            }
-        }
-    }
-
     /** Install `name` (short or full), optionally at `version`. */
     async install(
         name: string,
@@ -200,6 +126,7 @@ export class CliPackageInstaller {
             writer.writeError(
                 `Package ${bundled} is built in and cannot be installed with pkg`,
             );
+            context.process?.exit(1, { silent: true });
             return;
         }
 
@@ -216,6 +143,8 @@ export class CliPackageInstaller {
             );
             if (!target || signal?.aborted) {
                 progressBar.complete();
+                // A refusal or a missing package is a failure; only an abort is not
+                if (!signal?.aborted) context.process?.exit(1, { silent: true });
                 return;
             }
 
@@ -276,6 +205,7 @@ export class CliPackageInstaller {
             if (signal?.aborted) return;
             progressBar.complete();
             writer.writeError(e?.message || e?.toString() || 'Unknown error');
+            context.process?.exit(1, { silent: true });
         }
     }
 
@@ -380,13 +310,15 @@ export class CliPackageInstaller {
             return { listed: false, warn: plugin === null };
         }
 
-        const choice = chooseMarketplaceVersion(plugin, version);
+        const choice = await chooseMarketplaceVersion(plugin, version);
         if (!choice.ok) {
             progressBar.complete();
             writeRefusal(
                 context,
                 `${plugin.name}${version ? `@${version}` : ''}`,
                 choice.reason,
+                choice.builtForApi,
+                plugin.name,
                 choice.suggestion &&
                     `pkg add ${packageArg(plugin, this.prefix)}@${choice.suggestion.version}`,
                 choice.suggestion?.version,
@@ -414,7 +346,7 @@ export class CliPackageInstaller {
         if (plugin) {
             return {
                 pkg,
-                latest: newestWorkingVersion(plugin)?.version,
+                latest: (await newestWorkingVersion(plugin))?.version,
                 failed: false,
                 warning: installedVersionWarning(plugin, pkg),
             };
@@ -459,6 +391,7 @@ export class CliPackageInstaller {
                 writer.writeError(
                     `Package ${name} is not installed. Use ${writer.wrapInColor(`pkg add ${name}`, CliForegroundColor.Cyan)} to install it`,
                 );
+                context.process?.exit(1, { silent: true });
                 return 'failed';
             }
 
@@ -477,6 +410,7 @@ export class CliPackageInstaller {
                         ? `Package ${current.name} is not listed in the plugin store, and this CLI installs listed packages only`
                         : `Cannot update ${current.name}: the plugin store is unreachable, and this CLI installs listed packages only`,
                 );
+                context.process?.exit(1, { silent: true });
                 return 'failed';
             }
 
@@ -491,7 +425,7 @@ export class CliPackageInstaller {
 
                 let target: MarketplaceVersion | undefined;
                 if (targetVersion) {
-                    const choice = chooseMarketplaceVersion(
+                    const choice = await chooseMarketplaceVersion(
                         plugin,
                         targetVersion,
                     );
@@ -501,15 +435,18 @@ export class CliPackageInstaller {
                             context,
                             `${current.name}@${targetVersion}`,
                             choice.reason,
+                            choice.builtForApi,
+                            current.name,
                             choice.suggestion &&
                                 `pkg update ${packageArg(plugin, this.prefix)}@${choice.suggestion.version}`,
                             choice.suggestion?.version,
                         );
+                        // writeRefusal already set the exit code
                         return 'failed';
                     }
                     target = choice.version;
                 } else {
-                    target = newestWorkingVersion(plugin);
+                    target = await newestWorkingVersion(plugin);
                 }
 
                 const upToDate = !target
@@ -601,6 +538,7 @@ export class CliPackageInstaller {
             if (signal?.aborted) return 'failed';
             progressBar.complete();
             writer.writeError(e?.message || e?.toString() || 'Unknown error');
+            context.process?.exit(1, { silent: true });
             return 'failed';
         }
     }
@@ -616,6 +554,7 @@ export class CliPackageInstaller {
                     ? `Package ${bundled} is built in and cannot be removed`
                     : `Package ${name} is not installed`,
             );
+            context.process?.exit(1, { silent: true });
             return;
         }
 
@@ -647,18 +586,21 @@ export class CliPackageInstaller {
         } catch (e) {
             progressBar.complete();
             writer.writeError(e?.toString() || 'Unknown error');
+            context.process?.exit(1, { silent: true });
         }
     }
 
     /**
      * Remove a loaded package's commands. Bundles register through the module
-     * registry; the window global is a fallback for legacy UMD bundles.
+     * registry (`bootCliModule`); a window global is not looked at.
      * Returns the commands that could not be removed (sealed processors).
      */
     unload(packageName: string): string[] {
         const module = this.moduleRegistry?.getModule(packageName);
-        const legacy = (window as any)[packageName] as ICliModule | undefined;
-        const processors = module?.processors ?? legacy?.processors ?? [];
+        const processors = module?.processors ?? [];
+
+        // Commands a lazy package's chunk delivered are registered in place of its stubs
+        const delivered = processors.flatMap((p) => this.registry?.loadedProcessorsOf?.(p) ?? []);
 
         if (module) {
             this.moduleRegistry!.unregister(packageName);
@@ -669,9 +611,8 @@ export class CliPackageInstaller {
         }
 
         const registered = this.registry?.processors ?? [];
-        return processors
-            .filter((p) => registered.includes(p))
-            .map((p) => p.command);
+        const stillRegistered = [...processors, ...delivered].filter((p) => registered.includes(p));
+        return [...new Set(stillRegistered.map((p) => p.command))];
     }
 
     /**
@@ -722,68 +663,39 @@ export class CliPackageInstaller {
 
         progressBar.setText(`Injecting package ${pkg.name}`);
         beforeInject?.();
+        // The modules there are before the bundle runs: a module the bundle
+        // registers (even one of the same name, as on `pkg update`) is a new object
+        const modulesBefore = new Map(
+            (this.moduleRegistry?.getAll() ?? []).map((m) => [m.name, m]),
+        );
+        const refusalMark = this.moduleRegistry?.refusalMark() ?? 0;
         if (response.content) {
-            await this.loader.injectBodyScript(response.content);
+            // The bundle registers into the page's global registry: `inject` points
+            // it at this engine's (a page can host two engines)
+            const code = response.content;
+            await this.inject(code);
+        }
+
+        // A bundle registers itself through the module registry; one that only
+        // sets a window global has loaded nothing, so it is not saved
+        if (this.moduleRegistry) {
+            await this.moduleRegistry.whenIdle();
+            const registered = this.moduleRegistry
+                .getAll()
+                .filter((m) => modulesBefore.get(m.name) !== m);
+            // Refusals this injection caused only (an older one is not this bundle's)
+            const refusal = this.moduleRegistry.refusalsSince(refusalMark)[0];
+            if (registered.length === 0 && refusal) {
+                throw new Error(`${refusal} Nothing was installed`);
+            }
+            if (registered.length === 0) {
+                throw new Error(
+                    `Package ${pkg.name} did not register a module: its bundle must call bootCliModule (a bundle that only sets a window global is not supported). Nothing was installed`,
+                );
+            }
         }
 
         return pkg;
-    }
-
-    private async loadDependencies(
-        pkg: Package,
-        { logger }: ICliExecutionContext,
-    ): Promise<void> {
-        if (!pkg.dependencies?.length) {
-            logger.info(`Package ${pkg.name} has no dependencies`);
-            return;
-        }
-
-        logger.info(`Injecting package ${pkg.name} dependencies`);
-        for (const dependency of pkg.dependencies) {
-            if (this.loadedDependencies.has(dependency.name)) {
-                logger.info(
-                    `Dependency ${dependency.globalName} already registered`,
-                );
-                continue;
-            }
-
-            await this.injectFromUrl(dependency.url);
-
-            if (dependency.globalName) {
-                if (
-                    !(await waitForGlobal(
-                        dependency.globalName,
-                        DEPENDENCY_GLOBAL_TIMEOUT_MS,
-                    ))
-                ) {
-                    logger.error(
-                        `Dependency ${dependency.globalName} not found in global scope within timeout`,
-                    );
-                    return;
-                }
-                logger.info(
-                    `Dependency ${dependency.globalName} is available in global scope`,
-                );
-            }
-
-            this.loadedDependencies.add(dependency.name);
-        }
-    }
-
-    /** Inject a saved URL, re-resolving it against the current sources so fallbacks apply. */
-    private async injectFromUrl(
-        url: string,
-        integrity?: string,
-    ): Promise<void> {
-        let packagePath = url;
-        for (const name of this.loader.getSources()) {
-            const baseUrl = this.loader.getSourceUrl(name);
-            if (baseUrl && packagePath.startsWith(baseUrl)) {
-                packagePath = packagePath.slice(baseUrl.length);
-                break;
-            }
-        }
-        await this.loader.injectScriptWithFallback(packagePath, integrity);
     }
 }
 
@@ -839,11 +751,19 @@ function writeRefusal(
     context: ICliExecutionContext,
     what: string,
     reason: string,
+    builtForApi: number | undefined,
+    pluginName: string,
     command: string | undefined,
     suggestion: string | undefined,
 ): void {
     const { writer } = context;
-    writer.writeError(`Cannot install ${what}: ${reason}`);
+    // A version built for an older plugin API: the sentence the boot log shows
+    writer.writeError(
+        builtForApi !== undefined
+            ? apiVersionRefusal(pluginName, builtForApi)
+            : `Cannot install ${what}: ${reason}`,
+    );
+    context.process?.exit(1, { silent: true });
     if (suggestion && command) {
         writer.writeInfo(
             `💡 Newest version that works with this CLI: ${suggestion} (${writer.wrapInColor(command, CliForegroundColor.Cyan)})`,
@@ -863,22 +783,4 @@ export function resolveBundlePath(
     return entryPoint
         ? `${basePath}/${entryPoint.replace(/^\.\//, '')}`
         : basePath;
-}
-
-function waitForGlobal(globalName: string, timeout: number): Promise<boolean> {
-    return new Promise((resolve) => {
-        const interval = 50;
-        let elapsed = 0;
-        const check = () => {
-            if ((window as any)[globalName]) {
-                resolve(true);
-            } else if (elapsed >= timeout) {
-                resolve(false);
-            } else {
-                elapsed += interval;
-                setTimeout(check, interval);
-            }
-        };
-        check();
-    });
 }

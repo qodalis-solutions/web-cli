@@ -481,7 +481,7 @@ describe('CliModuleRegistry', () => {
     let registry: CliModuleRegistry;
 
     const createModule = (name: string): ICliModule => ({
-        apiVersion: 2,
+        apiVersion: 3,
         name,
         version: '1.0.0',
         description: `Module ${name}`,

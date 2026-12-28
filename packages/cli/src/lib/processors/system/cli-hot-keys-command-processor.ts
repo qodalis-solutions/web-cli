@@ -25,7 +25,7 @@ export class CliHotKeysCommandProcessor implements ICliCommandProcessor {
     metadata?: CliProcessorMetadata | undefined = {
         sealed: true,
         icon: '🔥',
-        module: 'system',
+        module: 'shell',
     };
 
     async processCommand(

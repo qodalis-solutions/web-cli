@@ -123,7 +123,7 @@ describe('CliEngine system events', () => {
         let commandEvent: any;
         engine = new CliEngine(container);
         engine.registerModule({
-            apiVersion: 2,
+            apiVersion: 3,
             name: 'listener',
             onInit: async (ctx) => {
                 ctx.events!.on('*', (e) => {
@@ -153,22 +153,30 @@ describe('CliEngine system events', () => {
         });
     });
 
-    it('lists and emits events with the events command', async () => {
+    it('gives the commands a bus they emit on and read the history of', async () => {
+        // The `events` command lives in `@qodalis/cli-debug` (its spec covers emit, log and watch); a command of the
+        // test stands in for it here
         engine = new CliEngine(container);
+        engine.registerModule({
+            apiVersion: 3,
+            name: 'emitter',
+            processors: [
+                {
+                    command: 'emit-demo',
+                    description: 'Emits demo:ping',
+                    processCommand: async (_command, context) => {
+                        context.events!.emit('demo:ping', { n: 1 });
+                    },
+                },
+            ],
+        });
         await engine.start();
         const bus = engine.getContext().events!;
         let received: unknown;
         bus.on('demo:ping', (e) => (received = e.data));
 
-        await engine.execute('events emit demo:ping {"n": 1}');
+        await engine.execute('emit-demo');
         expect(received).toEqual({ n: 1 });
-
-        await engine.execute('events log demo:*');
-        await new Promise<void>((r) => engine!.getTerminal().write('', r));
-        const buffer = engine.getTerminal().buffer.active;
-        let text = '';
-        for (let i = 0; i < buffer.length; i++)
-            text += buffer.getLine(i)?.translateToString(true) + '\n';
-        expect(text).toMatch(/demo:ping\s+\[events\]\s+\{"n":1\}/);
+        expect(bus.history('demo:*').map((e) => e.data)).toEqual([{ n: 1 }]);
     });
 });

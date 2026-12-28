@@ -19,7 +19,7 @@ export class CliSleepCommandProcessor implements ICliCommandProcessor {
 
     metadata?: CliProcessorMetadata | undefined = {
         sealed: true,
-        module: 'misc',
+        module: 'shell',
         icon: CliIcon.Timer,
     };
 

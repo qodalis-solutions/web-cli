@@ -9,8 +9,8 @@ export type CliRunCommand =
     | string
     | {
           /**
-           * The full command path, as a string (`'data-explorer saved run'`) or as an array of words
-           * (`['data-explorer', 'saved', 'run']`). Every word must name a command or sub-command (or an alias):
+           * The full command path, as a string (`'data saved run'`) or as an array of words
+           * (`['data', 'saved', 'run']`). Every word must name a command or sub-command (or an alias):
            * a word that does not resolves to exit code 127 and names it. Arguments never go here: they are `args`.
            */
           command: string | string[];
@@ -108,7 +108,7 @@ export interface CliParameterDescription {
 /** What `describe()` lists for one command and, nested, its sub-commands. JSON-serialisable. */
 export interface CliCommandDescription {
     name: string;
-    /** The full command path: `['data-explorer', 'saved', 'run']`. */
+    /** The full command path: `['data', 'saved', 'run']`. */
     path: string[];
     aliases?: string[];
     description?: string;
@@ -134,7 +134,7 @@ export interface CliDescribeOptions {
     locale?: string;
     /** Read the descriptions through this translator (default: the registry's, set by the engine). */
     translator?: ICliTranslationService;
-    /** Only this command (its words, `'data-explorer saved'`), with its sub-commands. */
+    /** Only this command (its words, `'data saved'`), with its sub-commands. */
     command?: string;
     /** Include commands marked `hidden`. @default false */
     includeHidden?: boolean;

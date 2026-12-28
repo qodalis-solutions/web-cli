@@ -2,9 +2,4 @@ export { InputModeBase } from './input-mode-base';
 export { LineInputMode } from './line-input-mode';
 export { PasswordInputMode } from './password-input-mode';
 export { ConfirmInputMode } from './confirm-input-mode';
-export { NumberInputMode } from './number-input-mode';
-export { SelectInputMode } from './select-input-mode';
-export { InlineSelectInputMode } from './inline-select-input-mode';
-export { MultiSelectInputMode } from './multi-select-input-mode';
-export { DateInputMode } from './date-input-mode';
-export { FileInputMode } from './file-input-mode';
+// The number, select, inline select, multi-select, date and file modes load on first use (CliInputReader), so they are not exported here

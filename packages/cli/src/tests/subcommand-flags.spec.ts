@@ -1,4 +1,4 @@
-import { CliTestHarness } from '../lib/testing';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import {
     CliProcessCommand,
     DefaultLibraryAuthor,

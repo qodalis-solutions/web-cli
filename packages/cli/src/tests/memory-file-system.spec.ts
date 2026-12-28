@@ -1,5 +1,5 @@
 import { CliMemoryFileSystem } from '@qodalis/cli-core';
-import { runCliFileSystemContract } from '../lib/testing';
+import { runCliFileSystemContract } from '@qodalis/cli-testing';
 
 // The shared contract every ICliFileSystem obeys; the files plugin runs the same suite on its adapter
 runCliFileSystemContract({ describe, it, expect: expect as any }, 'CliMemoryFileSystem (root)', () => ({

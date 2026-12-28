@@ -1,7 +1,9 @@
 import {
     ICliCompletionContext,
     ICliCompletionProvider,
+    ICliCommandProcessor,
     ICliCommandProcessorRegistry,
+    isLazyCommand,
 } from '@qodalis/cli-core';
 import { getAccelerator } from '../wasm';
 import { findParameter, resolveCompletionPath } from './cli-completion-path';
@@ -16,24 +18,49 @@ export class CliParameterValueCompletionProvider implements ICliCompletionProvid
 
     constructor(private readonly registry: ICliCommandProcessorRegistry) {}
 
-    getCompletions(context: ICliCompletionContext): string[] {
-        const { tokens, tokenIndex, token } = context;
+    async getCompletions(context: ICliCompletionContext): Promise<string[]> {
+        const { tokens, token } = context;
         if (tokens.length === 0) return [];
+        // Not a value: a parameter name, or nothing to complete
+        if (token.startsWith('-') && !/^(--?)([^\s=]+)=(.*)$/.test(token)) return [];
+
+        const found = this.complete(context);
+        if (found.values?.length) return found.matches;
+        // A command that loads on first use (a stub) may declare the values only in its code
+        if (!found.lazy) return found.matches;
+        try {
+            await this.registry.resolveProcessor(found.lazy);
+        } catch {
+            return [];
+        }
+        return this.complete(context).matches;
+    }
+
+    /** The matches for the value at the cursor, the values they come from and the stub that declares the parameter, if any. */
+    private complete(context: ICliCompletionContext): {
+        matches: string[];
+        values?: string[];
+        lazy?: ICliCommandProcessor;
+    } {
+        const { tokens, tokenIndex, token } = context;
+        const lazyOf = (processor?: ICliCommandProcessor) => (processor && isLazyCommand(processor) ? processor : undefined);
 
         // --name=value: complete the value inside the word
         const inline = /^(--?)([^\s=]+)=(.*)$/.exec(token);
         if (inline) {
             const path = resolveCompletionPath(tokens, tokenIndex, this.registry.processors, token);
             const values = findParameter(inline[2], path.descriptors)?.allowedValues;
-            if (!values?.length) return [];
+            if (!values?.length) return { matches: [], lazy: lazyOf(path.processor) };
             const prefix = `${inline[1]}${inline[2]}=`;
-            return matchIgnoringCase(values, inline[3]).map((v) => `${prefix}${v}`);
+            return { matches: matchIgnoringCase(values, inline[3]).map((v) => `${prefix}${v}`), values };
         }
 
-        if (token.startsWith('-')) return [];
         const path = resolveCompletionPath(tokens, tokenIndex, this.registry.processors, token);
-        const values = path.isFlagValue ? path.flag?.allowedValues : undefined;
-        return values?.length ? matchIgnoringCase(values, token) : [];
+        if (!path.isFlagValue) return { matches: [] };
+        const values = path.flag?.allowedValues;
+        return values?.length
+            ? { matches: matchIgnoringCase(values, token), values }
+            : { matches: [], lazy: lazyOf(path.processor) };
     }
 }
 

@@ -48,6 +48,10 @@ export class CliBootLog {
     private totalSteps = 0;
     private completedSteps = 0;
     private current = '';
+    /** Name of the step in progress (`setCurrent`), cleared when it completes. */
+    private stepName = '';
+    private stepStartedAt: number;
+    private readonly stepTimings: { name: string; ms: number }[] = [];
     private barVisible = false;
     private cursorHidden = false;
     private suspended = false;
@@ -67,6 +71,12 @@ export class CliBootLog {
     ) {
         this.slowStepMs = options?.slowStepMs ?? 500;
         this.startedAt = options?.startedAt ?? Date.now();
+        this.stepStartedAt = this.startedAt;
+    }
+
+    /** Completed steps in order with their durations (`setCurrent` to `completeStep`). */
+    get steps(): readonly { name: string; ms: number }[] {
+        return this.stepTimings;
     }
 
     /** Milliseconds since boot started. */
@@ -99,12 +109,21 @@ export class CliBootLog {
     setCurrent(text: string): void {
         if (this.finished) return;
         this.current = text;
+        this.stepName = text;
+        this.stepStartedAt = Date.now();
         this.drawBar();
     }
 
-    /** Mark one planned step as done (successfully or not). */
-    completeStep(): void {
+    /** Mark one planned step as done (successfully or not), named `name` or after `setCurrent`. */
+    completeStep(name?: string): void {
         if (this.finished) return;
+        const now = Date.now();
+        this.stepTimings.push({
+            name: name ?? (this.stepName || `Step ${this.stepTimings.length + 1}`),
+            ms: now - this.stepStartedAt,
+        });
+        this.stepStartedAt = now;
+        this.stepName = '';
         this.completedSteps = Math.min(
             this.totalSteps,
             this.completedSteps + 1,

@@ -11,9 +11,9 @@ describe('runCommand: context.run, with a fallback for hosts that predate it', (
     it('falls back to the executor\'s capture, turning the object form into a quoted line', async () => {
         const lines: string[] = [];
         const context = { process: { exitCode: undefined }, executor: { capture: async (l: string) => (lines.push(l), 'text') } } as any;
-        const result = await runCommand(context, { command: ['data-explorer', 'query'], args: ['SELECT 1', "it's"], options: { json: true, source: 'a b', tag: ['x', 'y'], off: false } });
+        const result = await runCommand(context, { command: ['data', 'query'], args: ['SELECT 1', "it's"], options: { json: true, source: 'a b', tag: ['x', 'y'], off: false } });
         expect(result).toEqual({ exitCode: 0, output: 'text' });
-        expect(lines[0]).toBe(`data-explorer query 'SELECT 1' "it's" --json --source 'a b' --tag x --tag y`);
+        expect(lines[0]).toBe(`data query 'SELECT 1' "it's" --json --source 'a b' --tag x --tag y`);
     });
 
     it('reports a failing exit code and a throw, and an engine that cannot capture', async () => {

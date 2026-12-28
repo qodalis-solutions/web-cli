@@ -55,6 +55,24 @@ export interface ICliCommandProcessorRegistry {
     unregisterProcessor(processor: ICliCommandProcessor): void;
 
     /**
+     * The real processor for `processor`: itself, or, for a lazy command stub, the one loaded in its place. The first
+     * call for a stub loads the chunk and replaces every stub of that chunk (even a sealed processor may replace its
+     * stub); a failed load rejects and leaves the stubs, so a later call tries again.
+     */
+    resolveProcessor(processor: ICliCommandProcessor): Promise<ICliCommandProcessor>;
+
+    /**
+     * The top-level processors the chunk of a lazy command stub put in the registry (in place of its stubs or
+     * beside them); empty for a real processor or before the load. Unloading a module removes them too.
+     */
+    loadedProcessorsOf?(processor: ICliCommandProcessor): ICliCommandProcessor[];
+
+    /**
+     * Called with the processors a chunk delivered, before `resolveProcessor` returns, so the host can initialize them.
+     */
+    onProcessorsLoaded?: (processors: ICliCommandProcessor[]) => Promise<void>;
+
+    /**
      * A JSON-serialisable description of what can be called: every command and nested sub-command with its
      * parameters, examples and whether it supports `--json`. Provided by the engine's registry.
      */

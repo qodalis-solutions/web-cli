@@ -1,6 +1,7 @@
 import { of } from 'rxjs';
-import { CliTestHarness } from '../lib/testing';
-import { CliFontSizeCommandProcessor } from '../lib/processors';
+import { CliTestHarness } from '@qodalis/cli-testing';
+import { CliFontSizeCommandProcessor } from '../lib/processors/cli-font-size-command-processor';
+import { restoreSavedFontSize } from '../lib/services/cli-font-size-restore';
 import { ICliCommandChildProcessor } from '@qodalis/cli-core';
 
 /**
@@ -86,9 +87,9 @@ describe('CliFontSizeCommandProcessor', () => {
         expect(result.stderr.some((l) => l.includes('between 8 and 40'))).toBe(true);
     });
 
-    it('should restore a non-default font size from state on initialize()', async () => {
+    it('should restore a non-default font size from state at boot', async () => {
         // Build a minimal context with state = { fontSize: 14 } and a terminal
-        // that has an options object so initialize() can write into it.
+        // that has an options object so the restore can write into it.
         const terminalOptions: { fontSize?: number } = {};
         const fakeContext = {
             state: {
@@ -102,7 +103,7 @@ describe('CliFontSizeCommandProcessor', () => {
             terminal: { options: terminalOptions },
         } as any;
 
-        await processor.initialize(fakeContext);
+        restoreSavedFontSize(fakeContext.terminal, fakeContext.state);
 
         expect(terminalOptions.fontSize).toBe(14);
     });
@@ -121,8 +122,8 @@ describe('CliFontSizeCommandProcessor', () => {
             }) as any;
         const small = fakeContext(13);
         const large = fakeContext(18);
-        await processor.initialize(small);
-        await processor.initialize(large);
+        restoreSavedFontSize(small.terminal, small.state);
+        restoreSavedFontSize(large.terminal, large.state);
 
         small.terminal.options.fontSize = 30;
         const reset = processor.processors!.find((p) => p.command === 'reset')!;

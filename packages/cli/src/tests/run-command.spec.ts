@@ -4,7 +4,7 @@ import {
     ICliCommandProcessor,
     ICliExecutionContext,
 } from '@qodalis/cli-core';
-import { CliTestHarness } from '../lib/testing';
+import { CliTestHarness } from '@qodalis/cli-testing';
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

@@ -30,6 +30,9 @@ import {
     CliCommandResult,
     CliRunCommand,
     CliRunOptions,
+    escapeControl,
+    ICliHistoryRedactors,
+    ICliHistoryRedactors_TOKEN,
 } from '@qodalis/cli-core';
 import { CliBackgroundServiceRegistry } from '../services/background';
 import { CliHttpClient } from '../services/cli-http-client';
@@ -42,7 +45,6 @@ import { CliTerminalProgressBar } from '../services/progress-bars/cli-terminal-p
 import { CliTerminalTextAnimator } from '../services/progress-bars/cli-terminal-text-animator';
 import { CliClipboard } from '../services/cli-clipboard';
 import { CliCommandHistory } from '../services/cli-command-history';
-import { redactSecrets } from '../server/linked/cli-linked-servers';
 import { CliExecutionProcess } from './cli-execution-process';
 import { CliStateStoreManager } from '../state/cli-state-store-manager';
 import { CliInputReader } from '../services/cli-input-reader';
@@ -61,8 +63,7 @@ import {
     CliTerminalLineRenderer,
     PromptOptions,
 } from '../input';
-import { takeOfferedCommand } from '../server/output/command-offer';
-import { escapeControl } from '../server/output/text';
+import { takeOfferedCommand } from './command-offer';
 
 export interface CliExecutionContextDeps {
     services: ICliServiceProvider;
@@ -93,7 +94,7 @@ export class CliExecutionContext
     }
 
     /** The terminal's event bus. */
-    public readonly events?: ICliEventBus;
+    public readonly events: ICliEventBus;
 
     public contextProcessor?: ICliCommandProcessor;
 
@@ -178,7 +179,7 @@ export class CliExecutionContext
     ) {
         //initialize services
         this.services = deps.services;
-        this.events = deps.services.get<ICliEventBus>(ICliEventBus_TOKEN);
+        this.events = deps.services.getRequired<ICliEventBus>(ICliEventBus_TOKEN);
         this.translator = deps.translator;
 
         //initialize state store
@@ -314,6 +315,9 @@ export class CliExecutionContext
     get isBooted(): boolean {
         return this._isBooted;
     }
+
+    /** Runs once, when the next prompt has been drawn (set by the engine for the first one). */
+    onNextPrompt?: () => void;
 
     /** Called by the engine when boot has completed. */
     markBooted(): void {
@@ -460,6 +464,10 @@ export class CliExecutionContext
             this.getPromptOptions(),
         );
 
+        const promptShown = this.onNextPrompt;
+        this.onNextPrompt = undefined;
+        promptShown?.();
+
         if (this.releaseHeldInputAtPrompt) {
             this.replayHeldInput();
         }
@@ -495,7 +503,10 @@ export class CliExecutionContext
             await this.executor.executeCommand(command, this, { interactive: true });
             this.events?.emit('command:executed', {
                 // As in the history: `--token`/`--password` values never leave
-                command: redactSecrets(command),
+                command:
+                    this.services
+                        .get<ICliHistoryRedactors>(ICliHistoryRedactors_TOKEN)
+                        ?.redact(command) ?? command,
                 exitCode:
                     (this.executor as { exitStatus?: number }).exitStatus ?? 0,
                 durationMs: Date.now() - startedAt,

@@ -9,7 +9,6 @@ import { CliBootLog } from '../services/cli-boot-log';
 import { ICliStateStoreManager } from '../state/cli-state-store-manager';
 import { CliCommandExecutor } from '../executor/cli-command-executor';
 import { CliCommandProcessorRegistry } from '../registry/cli-command-processor-registry';
-import { CliServerManager } from '../server/cli-server-manager';
 import { CliExecutionContext } from '../context/cli-execution-context';
 import { InitializeServicesResult } from './cli-service-initializer';
 import { CliCommandCompletionProvider } from '../completion/cli-command-completion-provider';
@@ -19,7 +18,6 @@ import { CliServiceNameCompletionProvider } from '../completion/cli-service-name
 import { CliPackageNameCompletionProvider } from '../completion/cli-package-name-completion-provider';
 import { CliThemeNameCompletionProvider } from '../completion/cli-theme-name-completion-provider';
 import { CliAliasNameCompletionProvider } from '../completion/cli-alias-name-completion-provider';
-import { CliServerNameCompletionProvider } from '../completion/cli-server-name-completion-provider';
 import { CliConfigKeyCompletionProvider } from '../completion/cli-config-key-completion-provider';
 
 /**
@@ -77,7 +75,6 @@ export function createCompletionProviders(deps: {
     registry: CliCommandProcessorRegistry;
     executor: CliCommandExecutor;
     stateStoreManager: InitializeServicesResult['stateStoreManager'];
-    serverManager: CliServerManager;
     backgroundServices: CliExecutionContext['backgroundServices'];
 }): ICliCompletionProvider[] {
     const {
@@ -85,7 +82,6 @@ export function createCompletionProviders(deps: {
         registry,
         executor,
         stateStoreManager,
-        serverManager,
         backgroundServices,
     } = deps;
 
@@ -94,7 +90,6 @@ export function createCompletionProviders(deps: {
         new CliPackageNameCompletionProvider(services),
         new CliThemeNameCompletionProvider(),
         new CliAliasNameCompletionProvider(stateStoreManager),
-        new CliServerNameCompletionProvider(serverManager),
         new CliConfigKeyCompletionProvider(registry),
         new CliCommandCompletionProvider(registry),
         new CliParameterValueCompletionProvider(registry),

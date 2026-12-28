@@ -8,7 +8,7 @@ import {
     ICliExecutionContext,
     splitShellWords,
 } from '@qodalis/cli-core';
-import { CliTestHarness } from '../lib/testing';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliProcessRegistry, CliProcessRegistry_TOKEN } from '../lib/services/cli-process-registry';
 import { CliArgsParser } from '../lib/parsers/args-parser';
 

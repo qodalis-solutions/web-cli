@@ -171,7 +171,7 @@ describe('ICliWasmAccelerator (JsFallback)', () => {
 });
 
 describe('wasmCandidates', () => {
-    const load = () => import('../lib/wasm/wasm-loader');
+    const load = () => import('../lib/wasm/wasm-binding');
 
     it('looks next to the page first for apps under a sub-path', async () => {
         const { wasmCandidates } = await load();

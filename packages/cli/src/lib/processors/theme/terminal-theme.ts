@@ -82,7 +82,8 @@ export function baseTerminalTheme(terminal: Terminal): ITheme {
 /** Show a theme the user chose; host themes no longer replace it. */
 export function applyUserTerminalTheme(terminal: Terminal, theme: ITheme): void {
     recordOf(terminal).userChosen = true;
-    terminal.options.theme = theme;
+    // Already showing it (painted from the theme cache): nothing to correct
+    if (JSON.stringify(terminal.options.theme) !== JSON.stringify(theme)) terminal.options.theme = theme;
     paintTerminalBackground(terminal);
 }
 
@@ -105,7 +106,8 @@ export function previewTerminalTheme(terminal: Terminal, theme: ITheme): void {
     paintTerminalBackground(terminal);
 }
 
-/** Record the terminal's current theme as its base, unless the host already set one. */
-export function initTerminalTheme(terminal: Terminal): void {
-    recordOf(terminal);
+/** Record the terminal's current theme as its base, unless the host already set one; `base` names it when the terminal shows a cached theme. */
+export function initTerminalTheme(terminal: Terminal, base?: ITheme): void {
+    const record = recordOf(terminal);
+    if (base) record.base = base;
 }

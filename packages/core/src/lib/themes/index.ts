@@ -1,4 +1,14 @@
 export * from './cli-theme';
-export * from './default-themes';
-export * from './default-theme-infos';
+export {
+    DefaultTheme,
+    LightTheme,
+    BuiltInThemeNames,
+    BuiltInThemeAliases,
+    loadBuiltInThemes,
+    getBuiltInThemes,
+    builtInThemesLoaded,
+    readThemeCache,
+    writeThemeCache,
+} from './built-in-themes';
+export type { CliBuiltInThemes } from './built-in-themes';
 export * from './theme-info';

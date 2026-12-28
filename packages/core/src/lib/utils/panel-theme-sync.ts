@@ -5,7 +5,7 @@
  */
 import type { ITheme } from '@xterm/xterm';
 import type { CliPanelColorScheme, CliPanelColors, CliPanelThemeInput } from '../models/options';
-import { DefaultThemes } from '../themes/default-themes';
+import { DefaultTheme, LightTheme, getBuiltInThemes } from '../themes/built-in-themes';
 
 interface ThemeLike {
     background?: string;
@@ -85,8 +85,8 @@ export const CliPanelPalettes: Readonly<Record<CliPanelColorScheme, Readonly<Cli
 
 /** The terminal theme of each built-in palette. */
 const PALETTE_TERMINALS: Record<CliPanelColorScheme, ITheme> = {
-    dark: DefaultThemes.default,
-    light: DefaultThemes.light,
+    dark: DefaultTheme,
+    light: LightTheme,
 };
 
 /** Panel colors that match a terminal theme. */
@@ -149,12 +149,13 @@ export interface CliResolvedPanelTheme {
 
 /**
  * Resolve `CliPanelConfig.theme`. `prefersDark` decides `'auto'`;
- * `themes` are the terminal themes a name can refer to.
+ * `themes` are the terminal themes a name can refer to (default: the built-in ones loaded so far; `await
+ * loadBuiltInThemes()` first to resolve any built-in name).
  */
 export function resolvePanelTheme(
     input: CliPanelThemeInput | undefined,
     prefersDark: boolean,
-    themes: Record<string, ITheme> = DefaultThemes,
+    themes: Record<string, ITheme> = getBuiltInThemes(),
 ): CliResolvedPanelTheme {
     const pick = (scheme: CliPanelColorScheme | 'auto'): CliPanelColorScheme =>
         scheme === 'auto' ? (prefersDark ? 'dark' : 'light') : scheme;

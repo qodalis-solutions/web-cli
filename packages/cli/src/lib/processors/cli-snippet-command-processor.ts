@@ -24,7 +24,7 @@ export class CliSnippetCommandProcessor implements ICliCommandProcessor {
     description = 'Save and reuse parameterized command templates';
     aliases = ['snip'];
     author: ICliCommandAuthor = DefaultLibraryAuthor;
-    metadata: CliProcessorMetadata = { icon: CliIcon.Code, module: 'system' };
+    metadata: CliProcessorMetadata = { icon: CliIcon.Code, module: 'productivity' };
 
     stateConfiguration: CliStateConfiguration = {
         storeName: 'snippets',

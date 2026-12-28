@@ -25,7 +25,7 @@ export class CliAliasCommandProcessor implements ICliCommandProcessor {
 
     metadata?: CliProcessorMetadata | undefined = {
         icon: '🔥',
-        module: 'misc',
+        module: 'shell',
         sealed: true,
     };
 
