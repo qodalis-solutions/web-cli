@@ -1,0 +1,43 @@
+{
+  "name": "@qodalis/cli-panel",
+  "version": "3.0.0",
+  "description": "The collapsible, tabbed, resizable terminal panel for @qodalis CLI hosts (used by the Angular, React and Vue wrappers).",
+  "author": "Nicolae Lupei, Qodalis Solutions",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qodalis-solutions/web-cli"
+  },
+  "homepage": "https://qodalis.com",
+  "keywords": [
+    "cli",
+    "qodalis",
+    "terminal",
+    "panel",
+    "tabs",
+    "xterm"
+  ],
+  "main": "./public-api.js",
+  "module": "./public-api.mjs",
+  "types": "./public-api.d.ts",
+  "exports": {
+    ".": {
+      "types": "./public-api.d.ts",
+      "import": "./public-api.mjs",
+      "require": "./public-api.js"
+    },
+    "./assets/*": "./assets/*"
+  },
+  "peerDependencies": {
+    "@qodalis/cli": "workspace:^",
+    "@qodalis/cli-core": "workspace:^",
+    "@xterm/xterm": "^6.0.0"
+  },
+  "devDependencies": {
+    "@qodalis/cli": "workspace:^",
+    "@qodalis/cli-core": "workspace:^"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ]
+}

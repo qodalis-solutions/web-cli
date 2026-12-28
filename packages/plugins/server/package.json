@@ -1,0 +1,46 @@
+{
+  "name": "@qodalis/cli-server",
+  "version": "3.0.0",
+  "description": "The server client: connect to Qodalis servers, run their commands, link and shell into them",
+  "author": "Nicolae Lupei, Qodalis Solutions",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qodalis-solutions/web-cli"
+  },
+  "homepage": "https://qodalis.com",
+  "keywords": [
+    "qodalis-cli-plugin",
+    "cli",
+    "qodalis",
+    "terminal",
+    "server",
+    "remote",
+    "ssh"
+  ],
+  "umd": "./umd/index.global.js",
+  "unpkg": "./umd/index.global.js",
+  "dependencies": {
+    "@qodalis/cli-core": "workspace:^"
+  },
+  "sideEffects": false,
+  "qodalis": {
+    "apiVersion": 3,
+    "category": "server"
+  },
+  "main": "./public-api.js",
+  "module": "./public-api.mjs",
+  "types": "./public-api.d.ts",
+  "exports": {
+    ".": {
+      "types": "./public-api.d.ts",
+      "import": "./public-api.mjs",
+      "require": "./public-api.js"
+    },
+    "./internals": {
+      "types": "./internals.d.ts",
+      "import": "./internals.mjs",
+      "require": "./internals.js"
+    }
+  }
+}
