@@ -7,12 +7,15 @@ import {
 } from '@qodalis/cli-core';
 import { DefaultLibraryAuthor } from '@qodalis/cli-core';
 import { hotkeysInfo } from '../../constants';
+import { LIBRARY_VERSION } from '../../version';
 
 const DIM = '\x1b[2m';
 const RESET = '\x1b[0m';
 
 export class CliHotKeysCommandProcessor implements ICliCommandProcessor {
     command = 'hotkeys';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['shortcuts', 'keys'];
 

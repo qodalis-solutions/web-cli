@@ -7,9 +7,12 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliJwtCommandProcessor implements ICliCommandProcessor {
     command = 'jwt';
+
+    version = LIBRARY_VERSION;
 
     description = 'Decode and inspect JWT tokens';
 

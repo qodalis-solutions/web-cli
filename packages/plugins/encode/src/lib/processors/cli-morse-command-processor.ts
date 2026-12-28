@@ -7,6 +7,7 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 const CHAR_TO_MORSE: Record<string, string> = {
     A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.',
@@ -32,6 +33,8 @@ for (const [char, morse] of Object.entries(CHAR_TO_MORSE)) {
 
 export class CliMorseCommandProcessor implements ICliCommandProcessor {
     command = 'morse';
+
+    version = LIBRARY_VERSION;
 
     description = 'Encode or decode Morse code';
 

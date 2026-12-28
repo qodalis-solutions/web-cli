@@ -10,6 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - A command that shows its help (`time`, `timestamp`, `base64`, `hash`, `qr`, `todo` and the others that print their help when you give them no subcommand) no longer prints the next prompt before the help box. The engine now waits for the help a command asked for before the command ends, so plugins that do not await `context.executor.showHelp(...)` are fixed too. The built-in commands and the `qd init` plugin template await it.
 - `time` and `date` alone print the time, like `time now`. `time --help` still shows the help.
 - The demos and docs use the games 3.0.0.
+- A command shows its package version in its help (`base64 v3.0.1`) instead of an invented `v1.0.0`, and a command that has no version (a plugin that sets none) shows none.
 
 ## v3.0.0
 

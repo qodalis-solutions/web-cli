@@ -32,6 +32,7 @@ import {
     ServerRemoveProcessor,
     linkedTokenLabels,
 } from './linked/cli-server-link-processors';
+import { LIBRARY_VERSION } from './version';
 
 /** Saved across reloads (the default server). */
 interface ServerState {
@@ -45,6 +46,8 @@ interface ServerState {
  */
 export class CliServerCommandProcessor implements ICliCommandProcessor {
     command = 'server';
+
+    version = LIBRARY_VERSION;
     aliases = ['servers', 'srv'];
     description = 'Manage remote CLI server connections';
     metadata = {

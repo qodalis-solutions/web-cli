@@ -13,6 +13,7 @@ import {
     writeWrapped,
 } from '@qodalis/cli-core';
 import { defaultTerminalFontSize, FontSizeState } from '../services/cli-font-size-restore';
+import { LIBRARY_VERSION } from '../version';
 
 const MIN_FONT_SIZE = 8;
 const MAX_FONT_SIZE = 40;
@@ -20,6 +21,8 @@ const STEP = 2;
 
 export class CliFontSizeCommandProcessor implements ICliCommandProcessor {
     command = 'font-size';
+
+    version = LIBRARY_VERSION;
     description = 'Adjust the terminal font size';
     aliases = ['fontsize'];
     author: ICliCommandAuthor = DefaultLibraryAuthor;

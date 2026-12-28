@@ -7,6 +7,7 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 type ConversionMap = Record<string, Record<string, number>>;
 
@@ -178,6 +179,8 @@ const categories: ConversionCategory[] = [
 
 export class CliConvertCommandProcessor implements ICliCommandProcessor {
     command = 'convert';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['conv'];
 

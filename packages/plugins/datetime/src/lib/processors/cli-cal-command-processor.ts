@@ -6,9 +6,12 @@ import {
     ICliCommandProcessor,
     ICliExecutionContext,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliCalCommandProcessor implements ICliCommandProcessor {
     command = 'cal';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['calendar'];
 

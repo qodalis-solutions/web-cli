@@ -6,9 +6,12 @@ import {
     ICliCommandProcessor,
     ICliExecutionContext,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliUptimeCommandProcessor implements ICliCommandProcessor {
     command = 'uptime';
+
+    version = LIBRARY_VERSION;
 
     description = 'Show session uptime';
 

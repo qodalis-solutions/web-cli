@@ -8,6 +8,7 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 /**
  * Format an uptime value (in milliseconds) as a human-readable string.
@@ -54,6 +55,8 @@ function colorStatus(
 
 export class CliServicesCommandProcessor implements ICliCommandProcessor {
     command = 'services';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['svc'];
 

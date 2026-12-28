@@ -9,9 +9,12 @@ import {
     writeWrapped,
     ICliProcessRegistry_TOKEN,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliKillCommandProcessor implements ICliCommandProcessor {
     command = 'kill';
+
+    version = LIBRARY_VERSION;
     description = 'Terminate a running process by PID';
     author = DefaultLibraryAuthor;
     valueRequired = true;

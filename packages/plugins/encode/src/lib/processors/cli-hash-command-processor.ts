@@ -7,9 +7,12 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliHashCommandProcessor implements ICliCommandProcessor {
     command = 'hash';
+
+    version = LIBRARY_VERSION;
 
     description = 'Generate hash digests of text';
 

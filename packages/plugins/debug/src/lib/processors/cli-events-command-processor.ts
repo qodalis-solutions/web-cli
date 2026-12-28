@@ -13,6 +13,7 @@ import {
     matchesEventPattern,
     unquoteRawArgument,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 const DATA_PREVIEW_LENGTH = 120;
 
@@ -171,7 +172,7 @@ export class CliEventsCommandProcessor implements ICliCommandProcessor {
 
     author = DefaultLibraryAuthor;
 
-    version = '1.0.0';
+    version = LIBRARY_VERSION;
 
     metadata?: CliProcessorMetadata = {
         sealed: true,

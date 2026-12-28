@@ -16,6 +16,7 @@ import {
     ICliEnvironment,
     ICliEnvironment_TOKEN,
 } from '../services/cli-environment';
+import { LIBRARY_VERSION } from '../version';
 
 interface EnvironmentState {
     /** Each user's own variables ('' when signed out). */
@@ -93,6 +94,8 @@ export function parseAssignments(raw: string): { name: string; value?: string }[
  */
 export class CliExportCommandProcessor implements ICliCommandProcessor {
     command = 'export';
+
+    version = LIBRARY_VERSION;
     description = 'Set environment variables';
     author = DefaultLibraryAuthor;
     acceptsRawInput = true;
@@ -223,6 +226,8 @@ export class CliExportCommandProcessor implements ICliCommandProcessor {
  */
 export class CliUnsetCommandProcessor implements ICliCommandProcessor {
     command = 'unset';
+
+    version = LIBRARY_VERSION;
     description = 'Remove environment variables';
     author = DefaultLibraryAuthor;
     acceptsRawInput = true;
@@ -274,6 +279,8 @@ export class CliUnsetCommandProcessor implements ICliCommandProcessor {
  */
 export class CliEnvCommandProcessor implements ICliCommandProcessor {
     command = 'env';
+
+    version = LIBRARY_VERSION;
     aliases = ['printenv'];
     description = 'Display environment variables';
     author = DefaultLibraryAuthor;

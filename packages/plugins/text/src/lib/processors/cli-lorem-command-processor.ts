@@ -6,6 +6,7 @@ import {
     ICliCommandProcessor,
     ICliExecutionContext,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 const LOREM_WORDS = [
     'lorem',
@@ -74,6 +75,8 @@ const LOREM_WORDS = [
 
 export class CliLoremCommandProcessor implements ICliCommandProcessor {
     command = 'lorem';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['lipsum'];
 

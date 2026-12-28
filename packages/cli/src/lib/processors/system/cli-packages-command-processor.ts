@@ -59,6 +59,7 @@ import {
     packageDisplayName,
     writePackageList,
 } from './packages/package-list';
+import { LIBRARY_VERSION } from '../../version';
 
 /** The docs page on publishing a plugin to the marketplace. */
 export const PUBLISHING_GUIDE_URL =
@@ -91,7 +92,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
 
     author = DefaultLibraryAuthor;
 
-    readonly version = '1.1.0';
+    readonly version = LIBRARY_VERSION;
 
     readonly processors: ICliCommandProcessor[];
 

@@ -20,6 +20,8 @@ const RESET = '\x1b[0m';
 export class CliVersionCommandProcessor implements ICliCommandProcessor {
     command = 'version';
 
+    version = LIBRARY_VERSION;
+
     aliases = ['ver'];
 
     description?: string | undefined = 'Prints the version information';

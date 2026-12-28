@@ -12,9 +12,12 @@ import {
     writeWrapped,
 } from '@qodalis/cli-core';
 import { ITheme } from '@xterm/xterm';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliCaptureCommandProcessor implements ICliCommandProcessor {
     command = 'capture';
+
+    version = LIBRARY_VERSION;
     description = 'Export terminal output to a downloadable file';
     aliases = ['export-output'];
     author: ICliCommandAuthor = DefaultLibraryAuthor;

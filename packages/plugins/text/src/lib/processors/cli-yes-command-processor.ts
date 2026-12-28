@@ -7,9 +7,12 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliYesCommandProcessor implements ICliCommandProcessor {
     command = 'yes';
+
+    version = LIBRARY_VERSION;
 
     description = 'Output a string repeatedly';
 

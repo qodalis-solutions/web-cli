@@ -6,9 +6,12 @@ import {
     ICliCommandProcessor,
     ICliExecutionContext,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliRandomCommandProcessor implements ICliCommandProcessor {
     command = 'random';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['rand'];
 

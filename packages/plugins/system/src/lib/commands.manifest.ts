@@ -6,6 +6,7 @@ export const manifest: CliLazyCommandManifest[] = [
     {
         command: 'ps',
         description: 'List running and recent processes',
+        version: '3.0.1',
         metadata: {
             module: 'system',
             icon: '📋',
@@ -15,6 +16,7 @@ export const manifest: CliLazyCommandManifest[] = [
     {
         command: 'kill',
         description: 'Terminate a running process by PID',
+        version: '3.0.1',
         valueRequired: true,
         metadata: {
             module: 'system',
@@ -26,6 +28,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'services',
         aliases: ['svc'],
         description: 'Manage background services and jobs',
+        version: '3.0.1',
         metadata: {
             sealed: true,
             icon: '⚙',
@@ -78,6 +81,7 @@ export const manifest: CliLazyCommandManifest[] = [
     {
         command: 'uptime',
         description: 'Show session uptime',
+        version: '3.0.1',
         metadata: {
             icon: '⏱️',
             module: 'system',
@@ -87,6 +91,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'screen',
         aliases: ['display'],
         description: 'Display screen and terminal information',
+        version: '3.0.1',
         metadata: {
             icon: '🖥️',
             module: 'settings',

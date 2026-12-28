@@ -6,6 +6,7 @@ export const manifest: CliLazyCommandManifest[] = [
     {
         command: 'debug',
         description: 'Displays detailed system diagnostics and CLI internals',
+        version: '3.0.1',
         metadata: {
             sealed: true,
             icon: '🐞',
@@ -94,7 +95,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'events',
         description:
             'Watch, list and emit events of the terminal and the connected servers',
-        version: '1.0.0',
+        version: '3.0.1',
         metadata: {
             sealed: true,
             icon: '📡',
@@ -167,6 +168,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'feedback',
         aliases: ['support'],
         description: 'Allows users to report bugs or request features',
+        version: '3.0.1',
         metadata: {
             sealed: true,
             icon: '🐞',

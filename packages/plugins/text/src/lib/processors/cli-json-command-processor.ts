@@ -7,9 +7,12 @@ import {
     ICliExecutionContext,
     unquoteRawArgument,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliJsonCommandProcessor implements ICliCommandProcessor {
     command = 'json';
+
+    version = LIBRARY_VERSION;
 
     description = 'Format, minify, or validate JSON';
 

@@ -7,9 +7,12 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliTimestampCommandProcessor implements ICliCommandProcessor {
     command = 'timestamp';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['ts', 'epoch'];
 

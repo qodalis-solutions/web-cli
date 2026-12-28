@@ -12,6 +12,7 @@ import {
 } from '@qodalis/cli-core';
 
 import { DefaultLibraryAuthor } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 const openLink = (link: string) => {
     try {
@@ -204,6 +205,8 @@ async function runInteractiveFlow(
 
 export class CliFeedbackCommandProcessor implements ICliCommandProcessor {
     command = 'feedback';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['support'];
 

@@ -9,6 +9,7 @@ import {
     writeWrapped,
 } from '@qodalis/cli-core';
 import { renderMarkdown } from '../markdown-renderer';
+import { LIBRARY_VERSION } from '../version';
 
 /** Verbs accepted before the text: `md render "# x"` is the same as `md "# x"`. */
 const RENDER_VERBS = ['render', 'preview', 'view'];
@@ -99,6 +100,8 @@ export function resolveMarkdownInput(value: string | undefined, data: unknown): 
 
 export class CliMarkdownCommandProcessor implements ICliCommandProcessor {
     command = 'md';
+
+    version = LIBRARY_VERSION;
     description = 'Render Markdown in the terminal';
     aliases = ['markdown'];
     author = DefaultLibraryAuthor;

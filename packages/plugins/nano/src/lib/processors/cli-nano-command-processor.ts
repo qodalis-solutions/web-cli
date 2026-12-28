@@ -14,6 +14,7 @@ import {
 } from '@qodalis/cli-core';
 import { NanoEditorBuffer } from '../editor/nano-editor-buffer';
 import { NanoEditorRenderer } from '../editor/nano-editor-renderer';
+import { LIBRARY_VERSION } from '../version';
 
 /** Token string for IFileSystemService — avoid hard dependency on files plugin. */
 const FS_TOKEN = 'cli-file-system-service';
@@ -43,6 +44,8 @@ type InputMode =
 
 export class CliNanoCommandProcessor implements ICliCommandProcessor {
     command = 'nano';
+
+    version = LIBRARY_VERSION;
     aliases = ['edit'];
     description = 'Open the built-in text editor';
     author = DefaultLibraryAuthor;

@@ -7,9 +7,12 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliHexCommandProcessor implements ICliCommandProcessor {
     command = 'hex';
+
+    version = LIBRARY_VERSION;
 
     description = 'Hex encode/decode and number base conversions';
 

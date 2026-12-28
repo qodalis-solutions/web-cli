@@ -8,9 +8,12 @@ import {
     ICliCommandProcessor,
     ICliExecutionContext,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliUnAliasCommandProcessor implements ICliCommandProcessor {
     command = 'unalias';
+
+    version = LIBRARY_VERSION;
 
     author = DefaultLibraryAuthor;
 

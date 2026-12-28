@@ -9,9 +9,12 @@ import {
     ICliCommandProcessor,
     ICliExecutionContext,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliEvalCommandProcessor implements ICliCommandProcessor {
     command = 'eval';
+
+    version = LIBRARY_VERSION;
     aliases = ['calc', 'js'];
     description = 'Evaluate a JavaScript expression';
     author = DefaultLibraryAuthor;

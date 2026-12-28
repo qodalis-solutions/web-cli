@@ -7,6 +7,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'cal',
         aliases: ['calendar'],
         description: 'Display a calendar',
+        version: '3.0.1',
         metadata: {
             icon: '📅',
             module: 'datetime',
@@ -49,6 +50,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'timestamp',
         aliases: ['ts', 'epoch'],
         description: 'Convert between Unix timestamps and dates',
+        version: '3.0.1',
         metadata: {
             icon: '🕐',
             module: 'datetime',

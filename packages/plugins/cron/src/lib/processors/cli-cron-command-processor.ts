@@ -15,6 +15,7 @@ import {
     joinShellWords,
 } from '@qodalis/cli-core';
 import { parseInterval, formatInterval } from '../cron-utils';
+import { LIBRARY_VERSION } from '../version';
 
 interface CronJob {
     id: string;
@@ -41,6 +42,8 @@ function textAfterWords(text: string, count: number): string {
 
 export class CliCronCommandProcessor implements ICliCommandProcessor {
     command = 'cron';
+
+    version = LIBRARY_VERSION;
     description = 'Schedule commands to run on a repeating interval';
     author: ICliCommandAuthor = DefaultLibraryAuthor;
     metadata: CliProcessorMetadata = { module: 'datetime', icon: CliIcon.Clock };
