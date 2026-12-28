@@ -96,7 +96,7 @@ const wipeProcessor: ICliCommandProcessor = {
 // ── Module & Bootstrap ────────────────────────────────────────
 
 const guardsModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'guards-demo',
     description: 'Global command guards demo',
     processors: [maintenanceProcessor, deployProcessor, wipeProcessor],

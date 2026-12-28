@@ -8,7 +8,7 @@
  *   - ViewChild access for programmatic control
  *
  * Remember to add the panel stylesheet to your angular.json styles array:
- *   "node_modules/@qodalis/cli/assets/cli-panel.css"
+ *   "node_modules/@qodalis/cli-panel/assets/cli-panel.css"
  *
  * @see https://qodalis-solutions.github.io/web-cli/
  */

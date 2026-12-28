@@ -163,7 +163,7 @@ function delay(ms: number): Promise<void> {
 }
 
 const progressModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'progress-demo',
     description: 'Spinner, progress bar, and text animator demos',
     processors: [spinnerDemo, progressDemo, animatorDemo, deployDemo],

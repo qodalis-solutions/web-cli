@@ -74,7 +74,7 @@ const teamReport: ICliCommandProcessor = {
 };
 
 const teamModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'team',
     processors: [onboard, teamReport],
     async onAfterBoot(context) {

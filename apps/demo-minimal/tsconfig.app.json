@@ -4,7 +4,8 @@
     "paths": {
       "@qodalis/react-cli": ["../../packages/react-cli/dist"],
       "@qodalis/cli-core": ["../../dist/core"],
-      "@qodalis/cli": ["../../dist/cli"]
+      "@qodalis/cli": ["../../dist/cli"],
+      "@qodalis/cli-panel": ["../../dist/panel"]
     },
     "target": "ES2022",
     "useDefineForClassFields": true,

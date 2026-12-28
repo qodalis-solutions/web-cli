@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import path from 'path';
+import { presetAliases } from '../../tools/vite-workspace-aliases';
 
 export default defineConfig({
     server: {
@@ -20,13 +21,10 @@ export default defineConfig({
         alias: {
             '@qodalis/cli-core': path.resolve(import.meta.dirname, '../../dist/core'),
             '@qodalis/cli': path.resolve(import.meta.dirname, '../../dist/cli'),
+            ...presetAliases(import.meta.dirname),
             '@qodalis/cli-guid': path.resolve(
                 import.meta.dirname,
                 '../../dist/guid/public-api.mjs',
-            ),
-            '@qodalis/cli-string': path.resolve(
-                import.meta.dirname,
-                '../../dist/string/public-api.mjs',
             ),
             '@qodalis/cli-password-generator': path.resolve(
                 import.meta.dirname,

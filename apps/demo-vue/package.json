@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@qodalis/cli": "workspace:*",
-    "@qodalis/cli-2048": "^2.4.2",
+    "@qodalis/cli-2048": "^2.4.3",
     "@qodalis/cli-browser-storage": "workspace:*",
     "@qodalis/cli-core": "workspace:*",
     "@qodalis/cli-curl": "workspace:*",
@@ -29,33 +29,33 @@
     "@qodalis/cli-lang-ru": "workspace:*",
     "@qodalis/cli-lang-zh": "workspace:*",
     "@qodalis/cli-markdown": "workspace:*",
-    "@qodalis/cli-minesweeper": "^2.4.2",
+    "@qodalis/cli-minesweeper": "^2.4.3",
     "@qodalis/cli-password-generator": "workspace:*",
+    "@qodalis/cli-preset-full": "workspace:*",
     "@qodalis/cli-qr": "workspace:*",
     "@qodalis/cli-regex": "workspace:*",
     "@qodalis/cli-scp": "workspace:*",
     "@qodalis/cli-server-jobs": "workspace:*",
     "@qodalis/cli-server-logs": "workspace:*",
-    "@qodalis/cli-snake": "^2.4.2",
+    "@qodalis/cli-snake": "^2.4.3",
     "@qodalis/cli-speed-test": "workspace:*",
-    "@qodalis/cli-string": "workspace:*",
-    "@qodalis/cli-sudoku": "^2.4.2",
-    "@qodalis/cli-tetris": "^2.4.2",
+    "@qodalis/cli-sudoku": "^2.4.3",
+    "@qodalis/cli-tetris": "^2.4.3",
     "@qodalis/cli-text-to-image": "workspace:*",
     "@qodalis/cli-todo": "workspace:*",
     "@qodalis/cli-users": "workspace:*",
     "@qodalis/cli-wget": "workspace:*",
-    "@qodalis/cli-wordle": "^2.4.2",
+    "@qodalis/cli-wordle": "^2.4.3",
     "@qodalis/cli-yesno": "workspace:*",
     "@qodalis/vue-cli": "workspace:*",
-    "vue": "^3.5.44"
+    "vue": "^3.5.48"
   },
   "devDependencies": {
-    "@types/node": "^24.10.1",
-    "@vitejs/plugin-vue": "^6.0.10",
+    "@types/node": "^24.19.5",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vue/tsconfig": "^0.9.1",
     "typescript": "~6.0.3",
-    "vite": "^8.3.4",
-    "vue-tsc": "^3.3.13"
+    "vite": "^8.4.6",
+    "vue-tsc": "^3.4.5"
   }
 }

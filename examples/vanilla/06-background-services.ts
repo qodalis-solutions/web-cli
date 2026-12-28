@@ -98,7 +98,7 @@ const workerDaemon: ICliBackgroundService = {
 // ── Module with lifecycle hooks ────────────────────────────────
 
 const backgroundServicesModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'background-services-demo',
     description: 'Demonstrates background service patterns',
 

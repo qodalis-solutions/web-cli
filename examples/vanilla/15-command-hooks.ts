@@ -177,7 +177,7 @@ const loggedProcessor: ICliCommandProcessor = {
 // ── Module & Bootstrap ────────────────────────────────────────
 
 const hooksModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'hooks-demo',
     description: 'Command hooks and validation demos',
     processors: [greetProcessor, slowProcessor, dangerProcessor, loggedProcessor],

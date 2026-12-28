@@ -208,7 +208,7 @@ function formatSize(bytes: number): string {
 // ── Module & Bootstrap ────────────────────────────────────────
 
 const clipboardModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'clipboard-demo',
     description: 'Clipboard and drag-and-drop demos',
     processors: [clipboardDemo, dropDemo, importDemo],

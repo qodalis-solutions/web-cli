@@ -9,6 +9,7 @@ export default defineConfig({
         alias: {
             '@qodalis/cli-core': path.resolve(import.meta.dirname, '../../dist/core'),
             '@qodalis/cli': path.resolve(import.meta.dirname, '../../dist/cli'),
+            '@qodalis/cli-panel': path.resolve(import.meta.dirname, '../../dist/panel'),
             '@qodalis/react-cli': path.resolve(
                 import.meta.dirname,
                 '../../packages/react-cli',

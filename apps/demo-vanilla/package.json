@@ -14,13 +14,13 @@
     "@qodalis/cli-guid": "workspace:*",
     "@qodalis/cli-markdown": "workspace:*",
     "@qodalis/cli-password-generator": "workspace:*",
+    "@qodalis/cli-preset-full": "workspace:*",
     "@qodalis/cli-qr": "workspace:*",
-    "@qodalis/cli-string": "workspace:*",
     "@qodalis/cli-todo": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^24.10.1",
+    "@types/node": "^24.19.5",
     "typescript": "~6.0.3",
-    "vite": "^8.3.4"
+    "vite": "^8.4.6"
   }
 }

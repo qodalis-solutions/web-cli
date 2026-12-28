@@ -17,7 +17,7 @@ import { CliEngineOptions } from '@qodalis/cli';
 // Plugin modules
 import { guidModule } from '@qodalis/cli-guid';
 import { filesModule } from '@qodalis/cli-files';
-import { stringModule } from '@qodalis/cli-string';
+import { textModule } from '@qodalis/cli-text';
 import { usersModule } from '@qodalis/cli-users';
 import { todoModule } from '@qodalis/cli-todo';
 import { regexModule } from '@qodalis/cli-regex';
@@ -55,7 +55,7 @@ const configuredUsersModule = usersModule.configure({
     providers: [
         ...resolveCliModuleProvider(guidModule),
         ...resolveCliModuleProvider(filesModule),
-        ...resolveCliModuleProvider(stringModule),
+        ...resolveCliModuleProvider(textModule),
         ...resolveCliModuleProvider(configuredUsersModule),
         ...resolveCliModuleProvider(todoModule),
         ...resolveCliModuleProvider(regexModule),
@@ -93,7 +93,7 @@ export class TerminalPluginsTemplateComponent {
     modules: ICliModule[] = [
         guidModule,
         filesModule,
-        stringModule,
+        textModule,
         configuredUsersModule,
         todoModule,
         regexModule,

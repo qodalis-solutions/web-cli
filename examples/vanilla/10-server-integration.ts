@@ -85,7 +85,7 @@ class OAuthTokenProvider implements ICliServerAuthTokenProvider {
 }
 
 const authModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'my-auth',
     description: 'OAuth2 auth provider for server requests',
     processors: [],

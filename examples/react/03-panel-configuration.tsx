@@ -16,7 +16,7 @@ import { ICliPanelRef, CliPanelPosition, CliLogLevel } from '@qodalis/cli-core';
 import { CliEngine } from '@qodalis/cli';
 
 // Required CSS for panel chrome (header, tabs, resize handles, hide tab)
-import '@qodalis/cli/assets/cli-panel.css';
+import '@qodalis/cli-panel/assets/cli-panel.css';
 
 // ---------------------------------------------------------------------------
 // 1. Full panel options

@@ -143,7 +143,7 @@ const searchProcessor: ICliCommandProcessor = {
 // ── Module with completion providers ──────────────────────────
 
 const completionModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'completion-demo',
     description: 'Custom tab-completion demos',
     processors: [deployProcessor, teamProcessor, searchProcessor],

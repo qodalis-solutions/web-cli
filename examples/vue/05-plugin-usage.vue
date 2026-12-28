@@ -15,7 +15,7 @@ import { API_VERSION, CliLogLevel } from '@qodalis/cli-core';
 
 import { guidModule } from '@qodalis/cli-guid';
 import { regexModule } from '@qodalis/cli-regex';
-import { stringModule } from '@qodalis/cli-string';
+import { textModule } from '@qodalis/cli-text';
 import { todoModule } from '@qodalis/cli-todo';
 import { passwordGeneratorModule } from '@qodalis/cli-password-generator';
 import { usersModule } from '@qodalis/cli-users';
@@ -93,7 +93,7 @@ const customServices: Record<string, any> = {
 const modules: ICliModule[] = [
     guidModule,
     regexModule,
-    stringModule,
+    textModule,
     todoModule,
     passwordGeneratorModule,
     configuredUsersModule,
