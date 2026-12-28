@@ -8,6 +8,12 @@
       "@qodalis/cli": [
         "./dist/cli"
       ],
+      "@qodalis/cli-testing": [
+        "./dist/testing"
+      ],
+      "@qodalis/cli-panel": [
+        "./dist/panel"
+      ],
       "@qodalis/angular-cli": [
         "./dist/angular-cli"
       ],
@@ -28,9 +34,6 @@
       ],
       "@qodalis/cli-browser-storage": [
         "./dist/browser-storage"
-      ],
-      "@qodalis/cli-string": [
-        "./dist/string"
       ],
       "@qodalis/cli-todo": [
         "./dist/todo"
@@ -151,6 +154,42 @@
       ],
       "@qodalis/cli-data-explorer": [
         "./dist/data-explorer"
+      ],
+      "@qodalis/cli-text": [
+        "./dist/text"
+      ],
+      "@qodalis/cli-datetime": [
+        "./dist/datetime"
+      ],
+      "@qodalis/cli-convert": [
+        "./dist/convert"
+      ],
+      "@qodalis/cli-browser": [
+        "./dist/browser"
+      ],
+      "@qodalis/cli-nano": [
+        "./dist/nano"
+      ],
+      "@qodalis/cli-system": [
+        "./dist/system"
+      ],
+      "@qodalis/cli-htop": [
+        "./dist/htop"
+      ],
+      "@qodalis/cli-debug": [
+        "./dist/debug"
+      ],
+      "@qodalis/cli-server": [
+        "./dist/server"
+      ],
+      "@qodalis/cli-server/internals": [
+        "./dist/server/internals"
+      ],
+      "@qodalis/cli-preset-standard": [
+        "./dist/preset-standard"
+      ],
+      "@qodalis/cli-preset-full": [
+        "./dist/preset-full"
       ]
     },
     "outDir": "./dist/out-tsc",

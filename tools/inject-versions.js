@@ -37,7 +37,7 @@ function updateLibrariesVersions() {
     const versionFileContent = `
 // Automatically generated during build
 export const LIBRARY_VERSION = '${version}';
-export const API_VERSION = 2;
+export const API_VERSION = 3;
   `;
 
     // Skip projects that don't use the src/lib/version.ts pattern (e.g. react-cli, vue-cli)
