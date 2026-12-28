@@ -248,6 +248,23 @@
         }
       }
     },
+    "panel": {
+      "projectType": "library",
+      "root": "packages/panel",
+      "sourceRoot": "packages/panel/src",
+      "architect": {
+        "test": {
+          "builder": "@angular-devkit/build-angular:karma",
+          "options": {
+            "tsConfig": "packages/panel/tsconfig.spec.json",
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ]
+          }
+        }
+      }
+    },
     "guid": {
       "projectType": "library",
       "root": "packages/plugins/guid",
@@ -342,23 +359,6 @@
           "builder": "@angular-devkit/build-angular:karma",
           "options": {
             "tsConfig": "packages/plugins/browser-storage/tsconfig.spec.json",
-            "polyfills": [
-              "zone.js",
-              "zone.js/testing"
-            ]
-          }
-        }
-      }
-    },
-    "string": {
-      "projectType": "library",
-      "root": "packages/plugins/string",
-      "sourceRoot": "packages/plugins/string/src",
-      "architect": {
-        "test": {
-          "builder": "@angular-devkit/build-angular:karma",
-          "options": {
-            "tsConfig": "packages/plugins/string/tsconfig.spec.json",
             "polyfills": [
               "zone.js",
               "zone.js/testing"
@@ -660,6 +660,176 @@
           "builder": "@angular-devkit/build-angular:karma",
           "options": {
             "tsConfig": "packages/plugins/server-jobs/tsconfig.spec.json",
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ]
+          }
+        }
+      }
+    },
+    "text": {
+      "projectType": "library",
+      "root": "packages/plugins/text",
+      "sourceRoot": "packages/plugins/text/src",
+      "architect": {
+        "test": {
+          "builder": "@angular-devkit/build-angular:karma",
+          "options": {
+            "tsConfig": "packages/plugins/text/tsconfig.spec.json",
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ]
+          }
+        }
+      }
+    },
+    "datetime": {
+      "projectType": "library",
+      "root": "packages/plugins/datetime",
+      "sourceRoot": "packages/plugins/datetime/src",
+      "architect": {
+        "test": {
+          "builder": "@angular-devkit/build-angular:karma",
+          "options": {
+            "tsConfig": "packages/plugins/datetime/tsconfig.spec.json",
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ]
+          }
+        }
+      }
+    },
+    "convert": {
+      "projectType": "library",
+      "root": "packages/plugins/convert",
+      "sourceRoot": "packages/plugins/convert/src",
+      "architect": {
+        "test": {
+          "builder": "@angular-devkit/build-angular:karma",
+          "options": {
+            "tsConfig": "packages/plugins/convert/tsconfig.spec.json",
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ]
+          }
+        }
+      }
+    },
+    "browser": {
+      "projectType": "library",
+      "root": "packages/plugins/browser",
+      "sourceRoot": "packages/plugins/browser/src",
+      "architect": {
+        "test": {
+          "builder": "@angular-devkit/build-angular:karma",
+          "options": {
+            "tsConfig": "packages/plugins/browser/tsconfig.spec.json",
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ]
+          }
+        }
+      }
+    },
+    "nano": {
+      "projectType": "library",
+      "root": "packages/plugins/nano",
+      "sourceRoot": "packages/plugins/nano/src",
+      "architect": {
+        "test": {
+          "builder": "@angular-devkit/build-angular:karma",
+          "options": {
+            "tsConfig": "packages/plugins/nano/tsconfig.spec.json",
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ]
+          }
+        }
+      }
+    },
+    "system": {
+      "projectType": "library",
+      "root": "packages/plugins/system",
+      "sourceRoot": "packages/plugins/system/src",
+      "architect": {
+        "test": {
+          "builder": "@angular-devkit/build-angular:karma",
+          "options": {
+            "tsConfig": "packages/plugins/system/tsconfig.spec.json",
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ]
+          }
+        }
+      }
+    },
+    "htop": {
+      "projectType": "library",
+      "root": "packages/plugins/htop",
+      "sourceRoot": "packages/plugins/htop/src",
+      "architect": {
+        "test": {
+          "builder": "@angular-devkit/build-angular:karma",
+          "options": {
+            "tsConfig": "packages/plugins/htop/tsconfig.spec.json",
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ]
+          }
+        }
+      }
+    },
+    "debug": {
+      "projectType": "library",
+      "root": "packages/plugins/debug",
+      "sourceRoot": "packages/plugins/debug/src",
+      "architect": {
+        "test": {
+          "builder": "@angular-devkit/build-angular:karma",
+          "options": {
+            "tsConfig": "packages/plugins/debug/tsconfig.spec.json",
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ]
+          }
+        }
+      }
+    },
+    "preset-full": {
+      "projectType": "library",
+      "root": "packages/preset-full",
+      "sourceRoot": "packages/preset-full/src",
+      "architect": {
+        "test": {
+          "builder": "@angular-devkit/build-angular:karma",
+          "options": {
+            "tsConfig": "packages/preset-full/tsconfig.spec.json",
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ]
+          }
+        }
+      }
+    },
+    "server": {
+      "projectType": "library",
+      "root": "packages/plugins/server",
+      "sourceRoot": "packages/plugins/server/src",
+      "architect": {
+        "test": {
+          "builder": "@angular-devkit/build-angular:karma",
+          "options": {
+            "tsConfig": "packages/plugins/server/tsconfig.spec.json",
             "polyfills": [
               "zone.js",
               "zone.js/testing"

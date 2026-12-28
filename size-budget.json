@@ -1,0 +1,147 @@
+{
+  "entries": [
+    {
+      "name": "core",
+      "entry": "tools/size-entries/core.ts",
+      "external": [
+        "@xterm/*",
+        "rxjs",
+        "rxjs/*"
+      ],
+      "budgetGzip": 77824
+    },
+    {
+      "name": "core-full",
+      "entry": "tools/size-entries/core-full.ts",
+      "external": [
+        "@xterm/*",
+        "rxjs",
+        "rxjs/*"
+      ],
+      "budgetGzip": 102400
+    },
+    {
+      "name": "text-stub",
+      "entry": "tools/size-entries/text.ts",
+      "external": [
+        "@qodalis/cli-core"
+      ],
+      "budgetGzip": 3072
+    },
+    {
+      "name": "nano-stub",
+      "entry": "tools/size-entries/nano.ts",
+      "external": [
+        "@qodalis/cli-core"
+      ],
+      "budgetGzip": 3072
+    },
+    {
+      "name": "system-stub",
+      "entry": "tools/size-entries/system.ts",
+      "external": [
+        "@qodalis/cli-core"
+      ],
+      "budgetGzip": 3072
+    },
+    {
+      "name": "htop-stub",
+      "entry": "tools/size-entries/htop.ts",
+      "external": [
+        "@qodalis/cli-core"
+      ],
+      "budgetGzip": 3072
+    },
+    {
+      "name": "server-eager",
+      "entry": "tools/size-entries/server.ts",
+      "external": [
+        "@qodalis/cli-core"
+      ],
+      "budgetGzip": 25600
+    },
+    {
+      "name": "debug-stub",
+      "entry": "tools/size-entries/debug.ts",
+      "external": [
+        "@qodalis/cli-core"
+      ],
+      "budgetGzip": 3072
+    },
+    {
+      "name": "datetime-stub",
+      "entry": "tools/size-entries/datetime.ts",
+      "external": [
+        "@qodalis/cli-core"
+      ],
+      "budgetGzip": 3072
+    },
+    {
+      "name": "convert-stub",
+      "entry": "tools/size-entries/convert.ts",
+      "external": [
+        "@qodalis/cli-core"
+      ],
+      "budgetGzip": 3072
+    },
+    {
+      "name": "browser-stub",
+      "entry": "tools/size-entries/browser.ts",
+      "external": [
+        "@qodalis/cli-core"
+      ],
+      "budgetGzip": 3072
+    },
+    {
+      "name": "react-cli-terminal-only",
+      "entry": "tools/size-entries/react-cli-terminal-only.ts",
+      "external": [
+        "@qodalis/cli",
+        "@qodalis/cli-core",
+        "react",
+        "react/*",
+        "react-dom",
+        "react-dom/*"
+      ],
+      "budgetGzip": 10240
+    },
+    {
+      "name": "vue-cli-terminal-only",
+      "entry": "tools/size-entries/vue-cli-terminal-only.ts",
+      "external": [
+        "@qodalis/cli",
+        "@qodalis/cli-core",
+        "vue"
+      ],
+      "budgetGzip": 10240
+    },
+    {
+      "name": "angular-cli-terminal-only",
+      "entry": "tools/size-entries/angular-cli-terminal-only.ts",
+      "external": [
+        "@angular/*",
+        "rxjs",
+        "rxjs/*",
+        "@qodalis/cli",
+        "@qodalis/cli-core",
+        "@xterm/*"
+      ],
+      "budgetGzip": 10240,
+      "angularOptimize": true
+    },
+    {
+      "name": "angular-cli-with-panel",
+      "entry": "tools/size-entries/angular-cli-with-panel.ts",
+      "external": [
+        "@angular/*",
+        "rxjs",
+        "rxjs/*",
+        "@qodalis/cli",
+        "@qodalis/cli-core",
+        "@xterm/*"
+      ],
+      "budgetGzip": null,
+      "angularOptimize": true
+    }
+  ]
+}
