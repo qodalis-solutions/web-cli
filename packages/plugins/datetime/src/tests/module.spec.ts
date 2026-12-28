@@ -51,6 +51,20 @@ describe('datetimeModule', () => {
         expect(result.output).toContain('UTC Time');
     });
 
+    it('time and date alone print the time, like time now', async () => {
+        for (const line of ['time', 'date']) {
+            const result = await harness.execute(line);
+            expect(result.stderr).withContext(line).toEqual([]);
+            expect(result.output).withContext(line).toContain('Local Time');
+            expect(result.output).withContext(line).toContain('UTC Time');
+        }
+    });
+
+    it('time --help asks for the help and does not print the time', async () => {
+        const result = await harness.execute('time --help');
+        expect(result.output).not.toContain('Local Time');
+    });
+
     it('timestamp now prints the seconds since the epoch', async () => {
         const result = await harness.execute('timestamp now');
         expect(result.stderr).toEqual([]);

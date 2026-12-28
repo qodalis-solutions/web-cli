@@ -99,7 +99,7 @@ export class CliClipboardCommandProcessor implements ICliCommandProcessor {
         command: CliProcessCommand,
         context: ICliExecutionContext,
     ): Promise<void> {
-        context.executor.showHelp(command, context);
+        await context.executor.showHelp(command, context);
     }
 
     writeDescription(context: ICliExecutionContext): void {

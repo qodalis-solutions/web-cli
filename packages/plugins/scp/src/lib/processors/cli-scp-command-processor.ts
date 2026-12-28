@@ -77,7 +77,7 @@ export class CliScpCommandCommandProcessor implements ICliCommandProcessor {
         }
 
         // No shorthand matched — show help
-        context.executor.showHelp(command, context);
+        await context.executor.showHelp(command, context);
     }
 
     writeDescription(context: ICliExecutionContext): void {
