@@ -1,6 +1,6 @@
 {
     "name": "qodalis",
-    "version": "3.0.0",
+    "version": "3.0.1",
     "description": "qd, the Qodalis command-line tool: scaffold, publish and manage Qodalis CLI plugins",
     "author": "Nicolae Lupei, Qodalis Solutions",
     "license": "MIT",

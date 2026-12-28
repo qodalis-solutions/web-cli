@@ -32,7 +32,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'time',
         aliases: ['date'],
         description: 'Display the current local and UTC time',
-        version: '3.0.0',
+        version: '3.0.1',
         metadata: {
             sealed: true,
             module: 'datetime',

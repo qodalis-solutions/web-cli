@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-text-to-image",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "@qodalis/cli extension for converting text to images.",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",

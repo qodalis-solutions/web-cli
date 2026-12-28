@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/vue-cli",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Vue 3 wrapper for the @qodalis CLI terminal engine.",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",
