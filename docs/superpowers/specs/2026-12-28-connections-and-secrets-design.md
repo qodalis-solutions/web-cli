@@ -582,6 +582,10 @@ Console (`ConfigEditor`, `ConfigSectionCard`, `ConfigInput`, the plugin settings
 - Inline validation as the person types, Save disabled while anything is invalid (shared form components).
 - A choice select shows label, description and badge of each option, searches through `q` beyond 20 options, and
   for `allowCustom` accepts typed text.
+- Flows, jobs and page filters (3c): `SchemaForm` draws `choices` properties as selects in every module; the
+  variables menu lists the saved secrets; the webhook trigger picks its secret; `users.notify` uses the actors
+  picker; the flow filters (runs, human tasks), the Events history filter, the job editor's event and the message
+  log's template filter are selects.
 
 Forms reworked with these (same keys and stored values, so nothing migrates):
 
@@ -593,6 +597,63 @@ Forms reworked with these (same keys and stored values, so nothing migrates):
 | `flows`, `jobs` | groups Storage / Definitions / Limits; `unit` on the limits; `definitionMode` visible when definitions are set; `cacheNamespaces` a choice |
 | `data-explorer` | `database` visible when `savedQueries` is `auto` or `database`; `unit` on the limits |
 | `databases`, `events-database`, `events-rabbitmq`, `content`, `messaging`, `cache-redis`, `users-postgres` | the connection picker; placeholders |
+
+---
+
+## 3c. Choices inside plugins: flows, jobs, tasks and page filters
+
+Owner's note (2026-12-28): "make sure flows, tasks get that too". Their settings are covered by 2.6 and 3b; this
+section covers the **inside**: flow step inputs, triggers, job definitions and page filters. A survey found that the
+tasks pages already select everything from the server, and that the flow editor does so for events, permissions,
+jobs, flows, reports, task fields, but through loaders that live in the flows module only, keyed by a schema `format`.
+Still typed by hand: the users and groups of `users.notify`, the messaging template, the cache namespace, the docker
+host, the report format, the webhook secret name, every `{{ secrets.NAME }}`, the flow filters of the runs and
+human-tasks pages, the event filters of jobs and Events history. Three defects make it worse: the `databases.query`
+database picker never loads on Node (it reads `{ items }`, the server answers `{ databases }`), the step catalog
+drops the `secrets` flag so the variables menu never offers secrets, and the jobs editor (which draws the same step
+forms) has none of the flows module's loaders because each module bundles its own kit.
+
+### 3c.1 One mechanism
+
+- The **choices** keyword of 3b.1 is also valid on a property of a flow step's `configSchema` and on a parameter of
+  the shared parameter model (`trigger.manual` params, `human.task` forms, custom action inputs, job params: type
+  `select` with `choices` instead of static `options`): `choices: { provider, params?, paramsFrom?, allowCustom? }`.
+  `paramsFrom: { <param>: "<sibling key>" }` takes a parameter from another input of the same form (the project of a
+  task status, the host of a docker container).
+- The choices route moves to the core and is open to every signed-in caller:
+  `GET /api/v1/qcli/choices/{provider}?q=&<params>`; `/api/v1/qcli/config/choices/{provider}` stays as an alias.
+  A provider is registered with the permission its list needs
+  (`addChoiceProvider(id, provider, { permission? })`); without it the answer is an empty list, not an error, so a
+  form degrades to free text.
+- The kit's `SchemaForm` renders any property with `choices` as a `ChoiceSelect`. In a step form a typed value is
+  always accepted (a template such as `{{ trigger.data.project }}` is valid there), so the client treats step inputs
+  as `allowCustom`; the server validates a literal at run time as today.
+- The module-side loaders (`blockChoices`, `taskChoices`, `jobChoices`, `flowChoices`) are replaced by `choices` on
+  the server's schemas, so the jobs editor and any future host of a step form get the selects with no code of their
+  own. The `format` keywords stay in the schemas for older Consoles.
+- The step catalog (`GET /flows/steps`) carries `secrets` and each schema's `choices`.
+
+### 3c.2 Providers and the inputs they feed
+
+| Provider (params) | Supplied by | Permission | Inputs |
+|---|---|---|---|
+| `connections` (`kind`, `types`) | core | `connections:read`, `config:read` or `data:admin`; with `kind=sql` also `databases:query` | `databases.query.connection` (empty = the default SQL connection) |
+| `secrets` | core | `secrets:read` | `trigger.webhook.secret`; the "Secrets" group of the variables menu on template fields of steps that allow secrets (inserts `{{ secrets.<name> }}`) |
+| `event-types` | core | signed in | `trigger.event.event`, `control.waitForEvent.event`, `action.publishEvent.event`, the job editor's "on event", the Events history filter (server search instead of the first 100) |
+| `users`, `groups` | users plugin | `users:read` (the plugin's existing read permission) | `users.notify.actors` (the same picker as `human.task`), report schedule recipients `user:` |
+| `permissions` | core | signed in (only the caller's) | custom event type's permission |
+| `flows` | flows plugin | its read permission | `control.subflow.flow`, custom action's flow, the runs and human-tasks flow filters, job kind flow |
+| `flows.cache-namespaces` | flows plugin | its read permission | `cache.invalidate.namespace` (`flows.steps` plus the `cacheNamespaces` setting) |
+| `jobs` | jobs plugin | its read permission | `jobs.trigger.job` |
+| `reports`, `reports.formats` | reports plugin | its read permission | `reports.generate.report`, `.format` |
+| `messaging.templates`, `messaging.channels` | messaging plugin | its read permission | `messaging.send.template`, the message log's template filter, report schedule channel |
+| `docker.hosts`, `docker.containers` (`host`) | docker plugin | its read permission | `docker.container.host`, `.container` (`paramsFrom: { host: 'host' }`) |
+| `tasks.projects`, `tasks.statuses` (`project`), `tasks.people` (`project`), `tasks.labels` (`project`), `tasks.tasks` (`project`, `allowCustom`) | tasks plugin | its read permission, limited to the projects the caller sees | `tasks.*` step inputs and `trigger.task` (project, status, assignees, labels, ref, parent) |
+| `time-zones` | core | signed in | `trigger.schedule.timeZone` |
+
+Not in this round: a folder picker for `filesystem.*.path`; completion of server lists in the YAML editor; "use a
+saved secret" for messaging provider credentials and docker registry passwords (the same follow-up as their move
+into the vault).
 
 ---
 

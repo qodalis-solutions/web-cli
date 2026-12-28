@@ -412,6 +412,21 @@ Defaults: `readOnly: true`, `timeoutMs: 30000`, `maxRows: 1000`. Admin router at
 - [ ] **Step 4: Run** `npm test`, `npm run build`; kill leftovers.
 - [ ] **Step 5: Commit** per plugin group.
 
+### Task A12b: Choices inside flows, jobs and tasks (server)
+
+**Spec:** §3c.
+
+**Files:** `src/config/cli-config-choices.ts` (provider permission; `paramsFrom` is client-side only), a core router `src/config/choices-controller.ts` mounted at `/api/v1/qcli/choices` (the admin route becomes an alias calling the same handler), `src/create-cli-server.ts` (providers `event-types`; `connections` also readable with `databases:query` for `kind=sql`), `packages/abstractions/src/config/config-choices.ts` (`paramsFrom`), `packages/abstractions/src/definitions/parameters.ts` (`choices` on a `select` parameter; `parametersToSchema` carries it), `packages/abstractions/src/flows/flow-step.ts` (doc), `plugins/flows/steps/registry.ts` (catalog carries `secrets`; built-in steps declare `choices`; providers `flows`, `flows.cache-namespaces`), `plugins/databases/flow-steps.ts` (`connection`: empty = default SQL connection, `choices: { provider: 'connections', params: { kind: 'sql' } }`), `plugins/jobs/flow-steps.ts` + provider `jobs`, `plugins/reports/flow-steps.ts` + providers `reports`, `reports.formats`, `plugins/messaging/flow-steps.ts` + providers `messaging.templates`, `messaging.channels`, `plugins/docker/flow-steps.ts` (providers from A12), `plugins/users/flow-steps.ts` + providers `users`, `groups` (A12 added `groups`), `plugins/tasks/flow-steps.ts` + providers `tasks.projects|statuses|people|labels|tasks`
+- Test: `src/__tests__/choices-in-flows.test.ts`
+
+**Interfaces:** `CliConfigChoicesDeclaration` gains `paramsFrom?: Record<string, string>`; `CliConfigChoices.add(id, provider, options?: { permission?: string | string[] })` (any one of the listed permissions; the route answers `{ items: [], total: 0 }` without it); route answer unchanged `{ items, total }`.
+
+- [ ] **Step 1: Failing tests**: `GET /api/v1/qcli/choices/{provider}` works for a signed-in caller without config:read and the /config alias answers the same`; `a provider with a permission answers an empty list to a caller without it`; one test per row of the §3c.2 table that the provider lists what exists on a test server and honours its params (`tasks.statuses?project=`, `docker.containers?host=`, `tasks.projects` shows only the caller's projects); `GET /flows/steps` entries carry secrets: true for http, command, messaging.send, databases.query and the declared choices of each input in the table`; `databases.query with an empty connection runs on the default SQL connection, and with no default fails with the existing "unknown database" error`; `a select parameter with choices passes through parametersToSchema`; `the format keywords are still present`.
+- [ ] **Step 2: Run**; expected: fail.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** `npm test`, `npm run build`; kill leftovers.
+- [ ] **Step 5: Commit** `Choices for flow step inputs, parameters and page filters; the step catalog carries secrets`.
+
 ### Task A13: Vectors, parity run, documentation
 
 **Files:** copy the finished fixture to `wt-conn-web-cli/docs/superpowers/specs/2026-12-28-connections-and-secrets-vectors.json`; `src/__tests__/integration/data-explorer-parity.test.ts` and its spec JSON (new routes); `README.md` (environment variables table, Connections, Secrets, upgrade note), `demo/`
@@ -463,6 +478,15 @@ Contract: the spec's §1.5, §2.4, §3.4, §3b.1 and §4. Before the Node branch
 - [ ] e2e spec `adds a source from the page and queries it` (run by hand against the Node demo, as the existing specs).
 - [ ] Implement, build, commit `Data Explorer: add and manage data sources from the page`.
 
+### Task B6: Choices in step forms, the jobs editor and page filters
+
+**Spec:** §3c, §4.3 (last bullet).
+
+**Files:** `kit/src/form/schema/*` (`SchemaForm` draws a property with `choices` as `ChoiceSelect`, with `paramsFrom` read from sibling values and typed text always accepted), `kit/src/form/ChoiceSelect.tsx` (route `/api/v1/qcli/choices/{provider}`, falling back to `/api/v1/qcli/config/choices/{provider}` on 404; an empty answer degrades to a text input), the variables menu in `kit/src/form/schema/fields.tsx` (a "Secrets" group listing saved secrets when the step allows secrets), `modules/flows/src` (`SettingsPanel.tsx` `WebhookSecret` as a secret select; `users.notify` through `ActorsPicker`; `RunsTab.tsx` and `tasks/TasksPage.tsx` flow filters as selects; `blockChoices.ts`, `taskChoices.ts`, `jobChoices.ts`, `actions/flowChoices.ts` kept only as the fallback for a server whose schemas carry no `choices`, and `blockChoices.ts` fixed to read `{ databases }`), `modules/jobs/src/definitions/JobEditorPage.tsx` ("on event" as an event select; step forms get selects through the kit), `src/pages/events` (History filter, custom type permission), `modules/messaging/src/LogTab.tsx` (template filter), `modules/reports/src/SchedulesTab.tsx` (channel), messages in 11 languages.
+
+- [ ] Tests: `SchemaForm` renders a `choices` property as a select, passes `paramsFrom` values, accepts a typed template; an old schema with only `format` still uses the registered loader; the database picker reads `{ databases }`, a bare array and `{ items }`; the variables menu lists secrets only for steps with `secrets: true` and inserts `{{ secrets.<name> }}`; the webhook secret select stores `{{ secrets.<name> }}`; the jobs editor shows a select for `databases.query.connection` and `tasks.create.project` from a catalog carrying `choices`; each converted filter queries its provider with `q`.
+- [ ] Implement, build, lint, whole suite, commit `Step forms, the jobs editor and page filters select from the server`.
+
 ---
 
 # Part C: Python server (`cli-server-python`)
@@ -487,4 +511,4 @@ Tests in `tests/Qodalis.Cli.Tests` (xUnit), same names in PascalCase; `dotnet te
 
 ## Execution order
 
-A1 → A2 → A3 → A4 → A5 → A6 → A7 → A8 → A9 → A10 → A11 → A12 → A13, each reviewed before the next. B1 may start with A1; B2 after B1; B3, B4, B5 after B1 (B5 after A10's routes are stable). C and D start after A13, each in order, the two in parallel. E last. Release (versions, changelogs, PRs) is a separate step the owner asks for.
+A1 → A2 → A3 → A4 → A5 → A6 → A7 → A8 → A9 → A10 → A11 → A12 → A12b → A13, each reviewed before the next. B1 may start with A1; B2 after B1; B3, B4, B5 after B1 (B5 after A10's routes are stable); B6 after B2. C and D start after A13, each in order, the two in parallel. E last. Release (versions, changelogs, PRs) is a separate step the owner asks for.
