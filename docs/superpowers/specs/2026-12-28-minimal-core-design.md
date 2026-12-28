@@ -1,6 +1,6 @@
 # Minimal core, everything else as plugins: design of web-cli 3.0
 
-Date: 2026-12-28. Status: proposed, waiting for approval.
+Date: 2026-12-28. Status: accepted 2026-12-28.
 Issue: web-cli#247 (web CLI part). The servers (cli-server-node#105, cli-server-python#110,
 cli-server-dotnet#130) and the Console (qodalis-console#80) get their own designs later.
 
@@ -10,6 +10,12 @@ cli-server-dotnet#130) and the Console (qodalis-console#80) get their own design
 moves into a plugin package with the same command names and the same behavior. A host chooses what it loads; a
 preset gives back the 2.x set in one line. Commands that are installed but not used yet cost almost nothing,
 because their code loads on first use.
+
+Two packages have "core" in their story, and they are different things. In this document **the core** is the
+engine package, `@qodalis/cli`: that is what shrinks. **`@qodalis/cli-core`** is the contracts package
+(interfaces, tokens, models, small helpers, no engine and no commands). It stays, every plugin keeps depending
+on it and only on it, and what changes in it is additive: the `lazyCommands` helper, a larger
+`ICliServerManager` interface, the plugin compatibility rule; `semver` leaves its startup path.
 
 This is a breaking release, **3.0.0**, done in one step (decided 2026-12-28: no intermediate 2.x release with
 lazy loading only).
