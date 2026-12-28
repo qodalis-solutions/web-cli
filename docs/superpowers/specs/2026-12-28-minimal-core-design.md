@@ -110,7 +110,7 @@ flowchart TB
     wrappers["@qodalis/angular-cli, react-cli, vue-cli"]
     apps["Apps: cli-nano, cli-htop"]
     groups["Command groups: cli-text, cli-datetime,<br/>cli-convert, cli-browser, cli-system, cli-debug"]
-    remote["@qodalis/cli-remote"]
+    server["@qodalis/cli-server"]
     other["the other 34 plugins, games,<br/>Plugin store plugins"]
     std["@qodalis/cli-preset-standard"]
     full["@qodalis/cli-preset-full"]
@@ -122,12 +122,12 @@ flowchart TB
     wrappers --> panel
     apps --> core
     groups --> core
-    remote --> core
+    server --> core
     other --> core
     std --> apps
     std --> groups
     full --> std
-    full --> remote
+    full --> server
 ```
 
 The rule the picture shows: **a plugin depends on `@qodalis/cli-core` only, never on `@qodalis/cli`.** What a
@@ -158,9 +158,9 @@ Three rules decide where a command goes:
 | `@qodalis/cli-browser` (new) | `browser` | `open`, `clipboard`, `capture`, `ping`, `eval` | What the browser does for the terminal: tabs, clipboard, downloads, requests, JavaScript |
 | `@qodalis/cli-system` (new) | `system` | `ps`, `kill`, `services`, `uname`, `uptime`, `screen` | Processes and information about this terminal |
 | `@qodalis/cli-debug` (new) | `debug` | `debug`, `events`, `feedback` | Look inside the CLI and report a problem |
-| `@qodalis/cli-remote` (new) | `remote` | `server`, `ssh` | The server client (section 7) |
+| `@qodalis/cli-server` (new) | `server` | `server`, `ssh` | The server client (section 7) |
 
-Everything in the new packages loads on first use, except the boot part of `cli-remote`.
+Everything in the new packages loads on first use, except the boot part of `cli-server`.
 
 Not command packages:
 
@@ -169,7 +169,7 @@ Not command packages:
 | `@qodalis/cli-panel` (new) | Everything under `panel/` today. Imported by the wrappers' panel components only |
 | `@qodalis/cli-testing` (new) | `CliTestHarness`, `runCliFileSystemContract`. A dev dependency |
 | `@qodalis/cli-preset-standard` (new) | `standardPreset`: nano, htop, text, datetime, convert, browser, system, debug. Every 2.x command that needs no server |
-| `@qodalis/cli-preset-full` (new) | `fullPreset`: standard plus remote. Exactly what 2.x had built in |
+| `@qodalis/cli-preset-full` (new) | `fullPreset`: standard plus the server client. Exactly what 2.x had built in |
 
 Why the core keeps what it keeps: `echo` is extended by the files plugin (redirection), `test`/`true`/`false`
 and `sleep` are what scripts are written with, `export`/`unset`/`env` are the face of the environment service,
@@ -275,24 +275,25 @@ The CommonJS build and the `pkg add` bundles cannot split; there `import()` beco
 the same file. That is fine: CommonJS is used by tests and Node tools, and a `pkg add` bundle is itself loaded
 on demand.
 
-## 7. The server client: `@qodalis/cli-remote`
+## 7. The server client: `@qodalis/cli-server`
 
-The largest piece and the one with the most hidden users. The package is named `cli-remote` (decided
-2026-12-28) because every other `@qodalis/cli-server-*` name on npm is a server; the commands keep their names
-(`server`, `ssh`). The module's name changes with it, from the built-in `'@qodalis/cli-server'` to
-`'@qodalis/cli-remote'`; that string is what dependents put in `dependencies`.
+The largest piece and the one with the most hidden users. The package is named `cli-server` (decided by the
+owner 2026-12-28, replacing the earlier `cli-remote`): the name is free on npm, and the servers' own packages
+(`@qodalis/cli-server-node` and the others) are to lose the `cli` part later. The commands keep their names
+(`server`, `ssh`). The module's name stays `'@qodalis/cli-server'`, the name the built-in module already has in
+2.x; that string is what dependents put in `dependencies`.
 
 - `CliEngineOptions.servers` stays where it is, with the same shape. The engine no longer reads it. The server
   module's boot hook does: it connects to the configured servers, restores the linked ones and adds its steps
   to the boot log, as the engine does today.
 - When `servers` is set and no module provides the server manager, the boot log shows a warning that names
-  `@qodalis/cli-remote` and the fix. Without that, a 2.x host that upgrades would silently lose its server
+  `@qodalis/cli-server` and the fix. Without that, a 2.x host that upgrades would silently lose its server
   commands.
 - The server manager is reached through `ICliServerManager_TOKEN` in cli-core (it exists; the value is the
   string `'cli-server-manager'`, which data-explorer, todo, server-jobs and the panel status already use). The
   interface in cli-core grows to what those callers need, so none of them imports the plugin.
 - `server-logs` and `server-jobs` extend the `server` command; `data-explorer` has its own `data` command and
-  extends the server's `data` proxy command. All three declare `dependencies: ['@qodalis/cli-remote']` in their
+  extends the server's `data` proxy command. All three declare `dependencies: ['@qodalis/cli-server']` in their
   module (boot skips a module whose dependency is missing, with a message), and their `package.json` lists it
   as a peer.
 - **The order at boot does not change**: servers are connected before any other module's `onInit` runs, so
@@ -345,7 +346,7 @@ Install it for this browser:  pkg add datetime
 
 `help <command>` answers the same way. `pkg add` asks the Plugin store first and then tries
 `@qodalis/cli-<name>` on the CDNs, so the nine packages must be listed in the store. The not-installed message for `server` and `ssh` says
-`pkg add remote`. `KNOWN_PLUGIN_SHORT_NAMES` (used by `pkg` search and browse) gets
+`pkg add server`. `KNOWN_PLUGIN_SHORT_NAMES` (used by `pkg` search and browse) gets
 the nine names too. Loaded with `pkg add`, the server module connects to the configured servers when it
 registers, not only at boot.
 
@@ -430,7 +431,7 @@ The diagrams in this document (sections 5, 6.1, 8) are the sources for figures 1
 | `servers: [...]` is enough | Add `serverModule` (or the full preset). A boot warning says so |
 | `import { CliPanelController, ... } from '@qodalis/cli'` | `from '@qodalis/cli-panel'` |
 | `import { CliTestHarness } from '@qodalis/cli'` | `from '@qodalis/cli-testing'` |
-| `import { CliServerManager } from '@qodalis/cli'` | `ICliServerManager_TOKEN` from cli-core, or the class from `@qodalis/cli-remote` |
+| `import { CliServerManager } from '@qodalis/cli'` | `ICliServerManager_TOKEN` from cli-core, or the class from `@qodalis/cli-server` |
 | `import { CliCalCommandProcessor, ... } from '@qodalis/cli'` | From the package that now owns the command (section 5.1) |
 | `builtinProcessors`, `miscProcessors`, `systemProcessors` | Removed; use the modules |
 
@@ -473,7 +474,7 @@ One branch, `feature/minimal-core`, one commit or a few per step; each step buil
    `configure`, `theme`, the input modes, the script runner and the wasm helper become lazy.
 4. **Move**, one package per commit, scaffolded with `qd init`, specs moving with their code:
    `cli-testing` (first, so the others' specs can use it), `cli-text`, `cli-datetime`, `cli-convert`,
-   `cli-browser`, `cli-nano`, `cli-system`, `cli-htop`, `cli-debug`, `cli-remote`, `cli-panel` (with the
+   `cli-browser`, `cli-nano`, `cli-system`, `cli-htop`, `cli-debug`, `cli-server`, `cli-panel` (with the
    three wrappers re-pointed in the same commit).
 5. **Removals** of section 13a.
 5a. **Presets**, the not-installed message, `KNOWN_PLUGIN_SHORT_NAMES`, the publish order in `deploy.yml`.
@@ -488,7 +489,7 @@ Downstream, in this order:
   `inject-versions`, a major release. Until then the games do not load on 3.0.
 - **Plugin store** (cli-marketplace), right after 3.0.0 is on npm: check that it reports the 2.x versions as
   not installable for a CLI on API 3 (its own `compatible` flag), list the nine new command packages, and
-  check `pkg add nano` and `pkg add remote` against the live store.
+  check `pkg add nano` and `pkg add server` against the live store.
 - **Console**: add the server module (its terminal has `servers` set), keep the wasm copy script.
 - **pwa-cli**: add the standard preset (its tests and store screenshots use `nano`, `cal` and
   `events watch`).
@@ -531,4 +532,4 @@ Downstream, in this order:
 10. Refusing 2.x plugins is done by raising `API_VERSION` to 3, not by version ranges alone (section 10).
 
 Decided by the owner: straight to 3.0 (section 4), 3.0 does not run plugins built for 2.x (section 10), the
-server client is `@qodalis/cli-remote` (section 7).
+server client is `@qodalis/cli-server` (section 7).
