@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { CliOptions, ICliModule } from '@qodalis/cli-core';
+import { standardPreset } from '@qodalis/cli-preset-standard';
 import { COMMAND_CATEGORIES, CommandCategory, TOTAL_COMMAND_COUNT } from '../../../../data/commands';
 
 @Component({
@@ -27,6 +28,6 @@ export class BuiltInCommandsComponent {
         { keys: 'Ctrl+D, Delete', action: 'k-delete' },
     ];
 
-    tryItModules: ICliModule[] = [];
+    tryItModules: ICliModule[] = [...standardPreset];
     tryItOptions: CliOptions = {};
 }

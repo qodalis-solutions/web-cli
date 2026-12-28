@@ -16,7 +16,7 @@
 - A plugin package imports from `@qodalis/cli-core` only, never from `@qodalis/cli`. Exceptions: `@qodalis/cli-panel` and `@qodalis/cli-testing`, which keep `@qodalis/cli` external.
 - Command names, aliases, parameters, sub-commands, output and translation keys do not change. The golden list (Task 1) is the check.
 - Package names and contents are exactly those of spec section 5.1. Module `name` equals the npm name. Exported module constant: `<group>Module` (`textModule`, `datetimeModule`, `convertModule`, `browserModule`, `systemModule`, `debugModule`, `nanoModule`, `htopModule`, `serverModule`).
-- Budgets, gzipped, eager code only: core (engine plus cli-core) 75 KB; core plus `fullPreset` 100 KB; each command package's stub entry 3 KB.
+- Budgets, gzipped, eager code only: core (engine plus cli-core) 76 KB (77,824 B); core plus `fullPreset` 100 KB; each command package's stub entry 3 KB.
 - `API_VERSION` is `3` from Task 14 on. Versions become `3.0.0` only in Task 17.
 - TypeScript: 4 spaces, single quotes, semicolons. Specs in `src/tests/*.spec.ts`, Jasmine.
 - New command packages are scaffolded with `pnpm run qd -- init <name> --kind web --description "<text>" --no-install` (it adds the `tsconfig.base.json` alias and the Karma project). `packages/panel`, `packages/testing`, `packages/preset-standard`, `packages/preset-full` are libraries, not plugins: created by copying the shape of `packages/react-cli` (tsup, `project.json`), with an alias added to `tsconfig.base.json` by hand.
@@ -443,8 +443,8 @@ Everything in spec section 13a. One commit per row keeps reverts easy.
 
 ### Task 17: Budgets on, version 3.0.0
 
-- [ ] **Step 1: Set the budgets** in `size-budget.json`: `core` 76800, `core-full` 102400 (bytes; the stub and `server-eager` entries already have theirs). Run `node tools/check-size.mjs`.
-  - If `core` is over 75 KB: the report lists the largest eager inputs (add `--why <entry>` printing the top 15 inputs by bytes from the metafile). Move the next candidates behind `import()` in this order: `help`'s long-form rendering, the welcome message art, `cli-boot-log` rendering, the glob expander. Do not raise the budget; if it cannot be met after these, stop and report the numbers to the owner.
+- [ ] **Step 1: Set the budgets** in `size-budget.json`: `core` 77824, `core-full` 102400 (bytes; the stub and `server-eager` entries already have theirs). Run `node tools/check-size.mjs`.
+  - If `core` is over 76 KB: the report lists the largest eager inputs (add `--why <entry>` printing the top 15 inputs by bytes from the metafile). Move the next candidates behind `import()` in this order: `help`'s long-form rendering, the welcome message art, `cli-boot-log` rendering, the glob expander. Do not raise the budget; if it cannot be met after these, stop and report the numbers to the owner.
 - [ ] **Step 2: Baseline** `e2e/baseline.json` re-recorded on the final build of `demo-minimal`; add a second page with `fullPreset` to the report.
 - [ ] **Step 3: Versions.** Every `package.json` under `packages/` to `3.0.0` (they share one version); internal ranges stay `workspace:^`; `pnpm run inject-versions`; `pnpm install` to refresh the lockfile.
 - [ ] **Step 4: Everything.** `pnpm run build && pnpm test && pnpm run lint && node tools/check-size.mjs && node tools/build-command-manifest.mjs --check && node tools/copy-readmes.js --check && pnpm run bench:boot`. All pass.

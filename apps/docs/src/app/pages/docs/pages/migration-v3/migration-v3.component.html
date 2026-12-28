@@ -1,0 +1,271 @@
+<h1>{{ "docs.migration-v3.title" | translate }}</h1>
+<p [innerHTML]="'docs.migration-v3.intro' | translate: sizes"></p>
+
+<h2 id="short">{{ "docs.migration-v3.short" | translate }}</h2>
+<p [innerHTML]="'docs.migration-v3.short-desc' | translate"></p>
+<div class="code-block">
+  <span class="code-label">npm</span>
+  <pre><code>npm install &#64;qodalis/cli&#64;^3 &#64;qodalis/cli-core&#64;^3 &#64;qodalis/cli-preset-full&#64;^3
+# with the Angular, React or Vue wrapper also: npm install &#64;qodalis/cli-panel&#64;^3</code></pre>
+</div>
+<div class="code-block">
+  <span class="code-label">TypeScript</span>
+  <pre><code>import &#123; CliEngine &#125; from '&#64;qodalis/cli';
+import &#123; fullPreset &#125; from '&#64;qodalis/cli-preset-full';
+import &#123; guidModule &#125; from '&#64;qodalis/cli-guid';
+
+const engine = new CliEngine(document.getElementById('terminal')!);
+engine.registerModules([...fullPreset, guidModule]);
+await engine.start();</code></pre>
+</div>
+<div class="code-block">
+  <span class="code-label">React / Vue / Angular</span>
+  <pre><code>&lt;Cli modules=&#123;[...fullPreset, guidModule]&#125; options=&#123;options&#125; /&gt;
+&lt;!-- Vue: &lt;Cli :modules="[...fullPreset, guidModule]" /&gt; --&gt;
+&lt;!-- Angular: &lt;cli [modules]="[...fullPreset, guidModule]" /&gt; --&gt;</code></pre>
+</div>
+
+<h2 id="presets">{{ "docs.migration-v3.presets" | translate }}</h2>
+<p [innerHTML]="'docs.migration-v3.presets-desc' | translate"></p>
+<table>
+  <thead>
+    <tr>
+      <th>{{ "docs.migration-v3.th-package" | translate }}</th>
+      <th>{{ "docs.migration-v3.th-role" | translate }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>&#64;qodalis/cli-preset-standard</code> (<code>standardPreset</code>)</td>
+      <td [innerHTML]="'docs.migration-v3.preset-standard' | translate"></td>
+    </tr>
+    <tr>
+      <td><code>&#64;qodalis/cli-preset-full</code> (<code>fullPreset</code>)</td>
+      <td [innerHTML]="'docs.migration-v3.preset-full' | translate"></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="hosts">{{ "docs.migration-v3.hosts" | translate }}</h2>
+<table>
+  <thead>
+    <tr>
+      <th>2.x</th>
+      <th>3.0</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td [innerHTML]="'docs.migration-v3.h-nomodules' | translate"></td>
+      <td [innerHTML]="'docs.migration-v3.h-nomodules-to' | translate"></td>
+    </tr>
+    <tr>
+      <td><code>servers: [...]</code></td>
+      <td [innerHTML]="'docs.migration-v3.h-servers-to' | translate"></td>
+    </tr>
+    <tr>
+      <td [innerHTML]="'docs.migration-v3.h-apiversion' | translate"></td>
+      <td [innerHTML]="'docs.migration-v3.h-apiversion-to' | translate"></td>
+    </tr>
+    <tr>
+      <td><code>import &#123; CliPanelController, ... &#125; from '&#64;qodalis/cli'</code></td>
+      <td><code>from '&#64;qodalis/cli-panel'</code></td>
+    </tr>
+    <tr>
+      <td><code>import '&#64;qodalis/cli/assets/cli-panel.css'</code></td>
+      <td [innerHTML]="'docs.migration-v3.h-panelcss-to' | translate"></td>
+    </tr>
+    <tr>
+      <td><code>import &#123; CliTestHarness &#125; from '&#64;qodalis/cli'</code></td>
+      <td><code>from '&#64;qodalis/cli-testing'</code> ({{ "docs.migration-v3.h-testing-dev" | translate }})</td>
+    </tr>
+    <tr>
+      <td><code>import &#123; CliServerManager &#125; from '&#64;qodalis/cli'</code></td>
+      <td [innerHTML]="'docs.migration-v3.h-manager-to' | translate"></td>
+    </tr>
+    <tr>
+      <td><code>import &#123; CliCalCommandProcessor, ... &#125; from '&#64;qodalis/cli'</code></td>
+      <td [innerHTML]="'docs.migration-v3.h-classes-to' | translate"></td>
+    </tr>
+    <tr>
+      <td><code>renderSingleOutput</code>, <code>renderServerResponse</code> from <code>&#64;qodalis/cli</code></td>
+      <td [innerHTML]="'docs.migration-v3.h-render-to' | translate"></td>
+    </tr>
+    <tr>
+      <td><code>builtinProcessors</code>, <code>miscProcessors</code>, <code>systemProcessors</code></td>
+      <td>{{ "docs.migration-v3.h-processors-to" | translate }}</td>
+    </tr>
+  </tbody>
+</table>
+<p [innerHTML]="'docs.migration-v3.unchanged' | translate"></p>
+
+<h2 id="commands">{{ "docs.migration-v3.commands" | translate }}</h2>
+<p [innerHTML]="'docs.migration-v3.commands-desc' | translate"></p>
+<table>
+  <thead>
+    <tr>
+      <th>{{ "docs.migration-v3.th-command" | translate }}</th>
+      <th>{{ "docs.migration-v3.th-aliases" | translate }}</th>
+      <th>{{ "docs.migration-v3.th-package" | translate }}</th>
+      <th>{{ "docs.migration-v3.th-install" | translate }}</th>
+    </tr>
+  </thead>
+  <tbody>
+            <tr><td><code>nano</code></td><td><code>edit</code></td><td><code>&#64;qodalis/cli-nano</code></td><td><code>pkg add nano</code></td></tr>
+            <tr><td><code>htop</code></td><td></td><td><code>&#64;qodalis/cli-htop</code></td><td><code>pkg add htop</code></td></tr>
+            <tr><td><code>json</code></td><td></td><td><code>&#64;qodalis/cli-text</code></td><td><code>pkg add text</code></td></tr>
+            <tr><td><code>diff</code></td><td></td><td><code>&#64;qodalis/cli-text</code></td><td><code>pkg add text</code></td></tr>
+            <tr><td><code>lorem</code></td><td><code>lipsum</code></td><td><code>&#64;qodalis/cli-text</code></td><td><code>pkg add text</code></td></tr>
+            <tr><td><code>random</code></td><td><code>rand</code></td><td><code>&#64;qodalis/cli-text</code></td><td><code>pkg add text</code></td></tr>
+            <tr><td><code>seq</code></td><td><code>sequence</code></td><td><code>&#64;qodalis/cli-text</code></td><td><code>pkg add text</code></td></tr>
+            <tr><td><code>yes</code></td><td></td><td><code>&#64;qodalis/cli-text</code></td><td><code>pkg add text</code></td></tr>
+            <tr><td><code>cal</code></td><td><code>calendar</code></td><td><code>&#64;qodalis/cli-datetime</code></td><td><code>pkg add datetime</code></td></tr>
+            <tr><td><code>time</code></td><td><code>date</code></td><td><code>&#64;qodalis/cli-datetime</code></td><td><code>pkg add datetime</code></td></tr>
+            <tr><td><code>timestamp</code></td><td><code>epoch, ts</code></td><td><code>&#64;qodalis/cli-datetime</code></td><td><code>pkg add datetime</code></td></tr>
+            <tr><td><code>convert</code></td><td><code>conv</code></td><td><code>&#64;qodalis/cli-convert</code></td><td><code>pkg add convert</code></td></tr>
+            <tr><td><code>color</code></td><td><code>colour</code></td><td><code>&#64;qodalis/cli-convert</code></td><td><code>pkg add convert</code></td></tr>
+            <tr><td><code>open</code></td><td></td><td><code>&#64;qodalis/cli-browser</code></td><td><code>pkg add browser</code></td></tr>
+            <tr><td><code>clipboard</code></td><td><code>cb, pbcopy</code></td><td><code>&#64;qodalis/cli-browser</code></td><td><code>pkg add browser</code></td></tr>
+            <tr><td><code>capture</code></td><td><code>export-output</code></td><td><code>&#64;qodalis/cli-browser</code></td><td><code>pkg add browser</code></td></tr>
+            <tr><td><code>ping</code></td><td></td><td><code>&#64;qodalis/cli-browser</code></td><td><code>pkg add browser</code></td></tr>
+            <tr><td><code>eval</code></td><td><code>calc, js</code></td><td><code>&#64;qodalis/cli-browser</code></td><td><code>pkg add browser</code></td></tr>
+            <tr><td><code>ps</code></td><td></td><td><code>&#64;qodalis/cli-system</code></td><td><code>pkg add system</code></td></tr>
+            <tr><td><code>kill</code></td><td></td><td><code>&#64;qodalis/cli-system</code></td><td><code>pkg add system</code></td></tr>
+            <tr><td><code>services</code></td><td><code>svc</code></td><td><code>&#64;qodalis/cli-system</code></td><td><code>pkg add system</code></td></tr>
+            <tr><td><code>uname</code></td><td><code>sysinfo</code></td><td><code>&#64;qodalis/cli-system</code></td><td><code>pkg add system</code></td></tr>
+            <tr><td><code>uptime</code></td><td></td><td><code>&#64;qodalis/cli-system</code></td><td><code>pkg add system</code></td></tr>
+            <tr><td><code>screen</code></td><td><code>display</code></td><td><code>&#64;qodalis/cli-system</code></td><td><code>pkg add system</code></td></tr>
+            <tr><td><code>debug</code></td><td></td><td><code>&#64;qodalis/cli-debug</code></td><td><code>pkg add debug</code></td></tr>
+            <tr><td><code>events</code></td><td></td><td><code>&#64;qodalis/cli-debug</code></td><td><code>pkg add debug</code></td></tr>
+            <tr><td><code>feedback</code></td><td><code>support</code></td><td><code>&#64;qodalis/cli-debug</code></td><td><code>pkg add debug</code></td></tr>
+            <tr><td><code>server</code></td><td><code>servers, srv</code></td><td><code>&#64;qodalis/cli-server</code></td><td><code>pkg add server</code></td></tr>
+            <tr><td><code>ssh</code></td><td><code>shell</code></td><td><code>&#64;qodalis/cli-server</code></td><td><code>pkg add server</code></td></tr>
+  </tbody>
+</table>
+<p [innerHTML]="'docs.migration-v3.string-note' | translate"></p>
+
+<h3 id="not-installed">{{ "docs.migration-v3.not-installed" | translate }}</h3>
+<p>{{ "docs.migration-v3.not-installed-desc" | translate }}</p>
+<div class="code-block">
+  <span class="code-label">Terminal</span>
+  <pre><code>cal: command not found. It is part of &#64;qodalis/cli-datetime.
+Install it for this browser:  pkg add datetime</code></pre>
+</div>
+
+<h2 id="removed">{{ "docs.migration-v3.removed" | translate }}</h2>
+<p>{{ "docs.migration-v3.removed-desc" | translate }}</p>
+<table>
+  <thead>
+    <tr>
+      <th>{{ "docs.migration-v3.th-removed" | translate }}</th>
+      <th>{{ "docs.migration-v3.th-instead" | translate }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>&#64;qodalis/create-cli-plugin</code>, <code>pnpm run create-plugin</code>, <code>tools/create-library.js</code></td>
+      <td [innerHTML]="'docs.migration-v3.r-create' | translate"></td>
+    </tr>
+    <tr>
+      <td><code>&#64;qodalis/cli-string</code> (<code>stringModule</code>)</td>
+      <td [innerHTML]="'docs.migration-v3.r-string' | translate"></td>
+    </tr>
+    <tr>
+      <td>{{ "docs.migration-v3.r-classes" | translate }}</td>
+      <td>{{ "docs.migration-v3.r-classes-to" | translate }}</td>
+    </tr>
+    <tr>
+      <td><code>parseScript</code>, <code>CliScriptSyntaxError</code></td>
+      <td>{{ "docs.migration-v3.r-script-to" | translate }}</td>
+    </tr>
+    <tr>
+      <td><code>/assets/cli-panel.css</code> in <code>&#64;qodalis/cli</code>; the panel rules in <code>assets/styles.css</code></td>
+      <td><code>&#64;qodalis/cli-panel/assets/cli-panel.css</code></td>
+    </tr>
+    <tr>
+      <td><code>buildAuthenticatedWebSocketUrl</code>, <code>CliWebSocketAuthOptions</code> (cli-core)</td>
+      <td><code>buildServerWebSocketUrl</code>, <code>resolveServerWebSocketUrl</code> (<code>&#64;qodalis/cli-core</code>)</td>
+    </tr>
+    <tr>
+      <td><code>DefaultThemes</code>, <code>DefaultThemeInfos</code>, <code>DefaultThemesType</code> (cli-core); <code>themes</code>, <code>themeInfos</code>, <code>loadThemes</code> (<code>&#64;qodalis/cli</code>)</td>
+      <td [innerHTML]="'docs.migration-v3.r-themes-to' | translate"></td>
+    </tr>
+    <tr>
+      <td><code>expandGlobs</code>, <code>expandBraces</code>, <code>matchGlob</code> (<code>&#64;qodalis/cli</code>)</td>
+      <td>{{ "docs.migration-v3.r-globs-to" | translate }}</td>
+    </tr>
+    <tr>
+      <td><code>satisfiesRangeSync</code>, <code>minVersionOfRange</code> (cli-core, synchronous)</td>
+      <td [innerHTML]="'docs.migration-v3.r-range-to' | translate"></td>
+    </tr>
+    <tr>
+      <td [innerHTML]="'docs.migration-v3.r-module' | translate"></td>
+      <td [innerHTML]="'docs.migration-v3.r-module-to' | translate"></td>
+    </tr>
+    <tr>
+      <td><code>CliServerOptions.unsafeHeadersInWebSocketUrl</code></td>
+      <td>{{ "docs.migration-v3.r-tickets" | translate }}</td>
+    </tr>
+    <tr>
+      <td [innerHTML]="'docs.migration-v3.r-angular' | translate"></td>
+      <td [innerHTML]="'docs.migration-v3.r-angular-to' | translate"></td>
+    </tr>
+    <tr>
+      <td><code>ICliUserSessionService_TOKEN</code>, <code>ICliUsersStoreService_TOKEN</code> from <code>&#64;qodalis/cli</code></td>
+      <td><code>&#64;qodalis/cli-core</code></td>
+    </tr>
+    <tr>
+      <td><code>requireAuthGuard</code>, <code>requiredGroupsGuard</code>, <code>requiredPermissionsGuard</code>, <code>usersGuards</code></td>
+      <td>{{ "docs.migration-v3.r-guards-to" | translate }}</td>
+    </tr>
+    <tr>
+      <td>{{ "docs.migration-v3.r-dataexplorer" | translate }}</td>
+      <td><code>data</code></td>
+    </tr>
+    <tr>
+      <td>{{ "docs.migration-v3.r-window" | translate }}</td>
+      <td>{{ "docs.migration-v3.r-window-to" | translate }}</td>
+    </tr>
+    <tr>
+      <td>{{ "docs.migration-v3.r-optional" | translate }}</td>
+      <td>{{ "docs.migration-v3.r-optional-to" | translate }}</td>
+    </tr>
+  </tbody>
+</table>
+<p [innerHTML]="'docs.migration-v3.r-new' | translate"></p>
+
+<h2 id="authors">{{ "docs.migration-v3.authors" | translate }}</h2>
+<p [innerHTML]="'docs.migration-v3.authors-desc' | translate"></p>
+<div class="code-block">
+  <span class="code-label">package.json</span>
+  <pre><code>"qodalis": &#123; "apiVersion": 3 &#125;,
+"peerDependencies": &#123; "&#64;qodalis/cli-core": "^3.0.0" &#125;</code></pre>
+</div>
+<div class="code-block">
+  <span class="code-label">my-module.ts</span>
+  <pre><code>export const myModule: ICliModule = &#123;
+    apiVersion: 3,
+    name: 'my-commands',
+    requiredCoreVersion: '&gt;=3.0.0 &lt;4.0.0',
+    processors: [new GreetCommandProcessor()],
+&#125;;</code></pre>
+</div>
+<p [innerHTML]="'docs.migration-v3.authors-test' | translate"></p>
+<div class="code-block">
+  <span class="code-label">TypeScript</span>
+  <pre><code>// before: import &#123; CliTestHarness &#125; from '&#64;qodalis/cli';
+import &#123; CliTestHarness &#125; from '&#64;qodalis/cli-testing';</code></pre>
+</div>
+<p [innerHTML]="'docs.migration-v3.authors-refuse' | translate"></p>
+<div class="code-block">
+  <span class="code-label">Terminal</span>
+  <pre><code>Plugin "acme-tools" was built for CLI 2. Install a version for CLI 3.</code></pre>
+</div>
+<p [innerHTML]="'docs.migration-v3.authors-cli' | translate"></p>
+<p [innerHTML]="'docs.migration-v3.games' | translate"></p>
+
+<h2 id="scaffolding">{{ "docs.migration-v3.scaffolding" | translate }}</h2>
+<p [innerHTML]="'docs.migration-v3.scaffolding-desc' | translate"></p>
+
+<h2 id="deprecation">{{ "docs.migration-v3.deprecation" | translate }}</h2>
+<p [innerHTML]="'docs.migration-v3.deprecation-desc' | translate"></p>

@@ -1,0 +1,233 @@
+<h1>{{ "docs.architecture.title" | translate }}</h1>
+<p [innerHTML]="'docs.architecture.intro' | translate"></p>
+
+<h2 id="packages">{{ "docs.architecture.packages.h" | translate }}</h2>
+<p [innerHTML]="'docs.architecture.packages.p' | translate"></p>
+<figure class="diagram" id="arch-packages">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="The packages and what depends on what (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 740 510" role="img" aria-labelledby="arch-packages-t arch-packages-d" style="min-width: 640px">
+            <title id="arch-packages-t">The packages and what depends on what</title>
+            <desc id="arch-packages-d">The wrappers depend on the engine and the panel. The panel and the testing package depend on the engine. The engine, every command package, the server package and all other plugins depend on cli-core. The two presets depend on the command packages and the server package. A plugin never depends on the engine.</desc>
+            <defs><marker id="arch-packages-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="0" y="0" width="330" height="58" rx="6" class="dg-box "/>
+            <text x="165.0" y="25.25" text-anchor="middle"><tspan x="165.0" dy="0" class="dg-b">Wrappers</tspan><tspan x="165.0" dy="16.5" class="dg-s">&#64;qodalis/angular-cli, react-cli, vue-cli</tspan></text>
+            <rect x="0" y="110" width="200" height="58" rx="6" class="dg-box "/>
+            <text x="100.0" y="135.25" text-anchor="middle"><tspan x="100.0" dy="0" class="dg-b">&#64;qodalis/cli-panel</tspan><tspan x="100.0" dy="16.5" class="dg-s">tabs, panes, panel controller</tspan></text>
+            <rect x="250" y="110" width="240" height="58" rx="6" class="dg-box dg-key"/>
+            <text x="370.0" y="135.25" text-anchor="middle"><tspan x="370.0" dy="0" class="dg-b">&#64;qodalis/cli</tspan><tspan x="370.0" dy="16.5" class="dg-s">the engine and the shell</tspan></text>
+            <rect x="540" y="110" width="200" height="58" rx="6" class="dg-box "/>
+            <text x="640.0" y="135.25" text-anchor="middle"><tspan x="640.0" dy="0" class="dg-b">&#64;qodalis/cli-testing</tspan><tspan x="640.0" dy="16.5" class="dg-s">CliTestHarness (a dev dependency)</tspan></text>
+            <rect x="200" y="230" width="340" height="58" rx="6" class="dg-box dg-key"/>
+            <text x="370.0" y="255.25" text-anchor="middle"><tspan x="370.0" dy="0" class="dg-b">&#64;qodalis/cli-core</tspan><tspan x="370.0" dy="16.5" class="dg-s">interfaces, tokens, models, helpers</tspan></text>
+            <path d="M100,58 L100,108" class="dg-line " marker-end="url(#arch-packages-a)"/>
+            <path d="M200,58 L300,108" class="dg-line " marker-end="url(#arch-packages-a)"/>
+            <path d="M200,139 L248,139" class="dg-line " marker-end="url(#arch-packages-a)"/>
+            <path d="M540,139 L492,139" class="dg-line " marker-end="url(#arch-packages-a)"/>
+            <path d="M370,168 L370,228" class="dg-line " marker-end="url(#arch-packages-a)"/>
+            <rect x="0" y="340" width="250" height="58" rx="6" class="dg-box "/>
+            <text x="125.0" y="365.25" text-anchor="middle"><tspan x="125.0" dy="0" class="dg-b">Command packages</tspan><tspan x="125.0" dy="16.5" class="dg-s">the eight of the standard preset</tspan></text>
+            <rect x="270" y="340" width="200" height="58" rx="6" class="dg-box "/>
+            <text x="370.0" y="365.25" text-anchor="middle"><tspan x="370.0" dy="0" class="dg-b">&#64;qodalis/cli-server</tspan><tspan x="370.0" dy="16.5" class="dg-s">the server client</tspan></text>
+            <rect x="490" y="340" width="250" height="58" rx="6" class="dg-box "/>
+            <text x="615.0" y="365.25" text-anchor="middle"><tspan x="615.0" dy="0" class="dg-b">Every other plugin</tspan><tspan x="615.0" dy="16.5" class="dg-s">files, users, guid, games, language packs...</tspan></text>
+            <path d="M125,340 L260,290" class="dg-line " marker-end="url(#arch-packages-a)"/>
+            <path d="M370,340 L370,290" class="dg-line " marker-end="url(#arch-packages-a)"/>
+            <path d="M615,340 L480,290" class="dg-line " marker-end="url(#arch-packages-a)"/>
+            <rect x="0" y="440" width="470" height="58" rx="6" class="dg-box dg-system"/>
+            <text x="235.0" y="465.25" text-anchor="middle"><tspan x="235.0" dy="0" class="dg-b">Presets</tspan><tspan x="235.0" dy="16.5" class="dg-s">&#64;qodalis/cli-preset-standard and -full: arrays of modules</tspan></text>
+            <path d="M125,440 L125,400" class="dg-line " marker-end="url(#arch-packages-a)"/>
+            <path d="M370,440 L370,400" class="dg-line " marker-end="url(#arch-packages-a)"/>
+            <text x="0" y="215" text-anchor="start" class="dg-muted"><tspan x="0" dy="0" class="dg-s">Rule: a plugin depends on cli-core only,</tspan><tspan x="0" dy="16" class="dg-s">never on the engine.</tspan></text>
+        </svg>
+    </div>
+    <figcaption>{{ "docs.architecture.packages.caption" | translate }}</figcaption>
+</figure>
+
+<h2 id="commands">{{ "docs.architecture.commands.h" | translate }}</h2>
+<p [innerHTML]="'docs.architecture.commands.p' | translate"></p>
+<figure class="diagram" id="arch-commands">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="Each command in its package, and the two presets (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 740 430" role="img" aria-labelledby="arch-commands-t arch-commands-d" style="min-width: 640px">
+            <title id="arch-commands-t">Each command in its package, and the two presets</title>
+            <desc id="arch-commands-d">The engine package holds the shell commands, fifteen of them at once and five on first use. Eight command packages (nano, htop, text, datetime, convert, browser, system, debug) form the standard preset. The server package added to the standard preset forms the full preset.</desc>
+            <defs><marker id="arch-commands-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="0" y="0" width="740" height="66" rx="6" class="dg-box dg-key"/>
+            <text x="370.0" y="21" text-anchor="middle"><tspan x="370.0" dy="0" class="dg-b">&#64;qodalis/cli: always there</tspan><tspan x="370.0" dy="16.5" class="dg-s">at once: help clear echo history version alias unalias export unset env test true false sleep hotkeys</tspan><tspan x="370.0" dy="16.5" class="dg-s">on first use: pkg configure theme font-size snippet</tspan></text>
+            <rect x="0" y="86" width="740" height="318" rx="10" class="dg-ghost"/>
+            <text x="12" y="104" text-anchor="start" class="dg-muted"><tspan x="12" dy="0" class="dg-s">fullPreset (&#64;qodalis/cli-preset-full)</tspan></text>
+            <rect x="8" y="114" width="724" height="190" rx="10" class="dg-lane"/>
+            <text x="20" y="132" text-anchor="start" class="dg-muted"><tspan x="20" dy="0" class="dg-s">standardPreset (&#64;qodalis/cli-preset-standard)</tspan></text>
+            <rect x="16" y="146" width="170" height="64" rx="6" class="dg-box "/>
+            <text x="101.0" y="174.25" text-anchor="middle"><tspan x="101.0" dy="0" class="dg-b">cli-nano</tspan><tspan x="101.0" dy="16.5" class="dg-s">nano</tspan></text>
+            <rect x="198" y="146" width="170" height="64" rx="6" class="dg-box "/>
+            <text x="283.0" y="174.25" text-anchor="middle"><tspan x="283.0" dy="0" class="dg-b">cli-htop</tspan><tspan x="283.0" dy="16.5" class="dg-s">htop</tspan></text>
+            <rect x="381" y="146" width="170" height="64" rx="6" class="dg-box "/>
+            <text x="466.0" y="166" text-anchor="middle"><tspan x="466.0" dy="0" class="dg-b">cli-text</tspan><tspan x="466.0" dy="16.5" class="dg-s">string json diff</tspan><tspan x="466.0" dy="16.5" class="dg-s">lorem random seq yes</tspan></text>
+            <rect x="563" y="146" width="170" height="64" rx="6" class="dg-box "/>
+            <text x="648.0" y="174.25" text-anchor="middle"><tspan x="648.0" dy="0" class="dg-b">cli-datetime</tspan><tspan x="648.0" dy="16.5" class="dg-s">cal time timestamp</tspan></text>
+            <rect x="16" y="226" width="170" height="64" rx="6" class="dg-box "/>
+            <text x="101.0" y="254.25" text-anchor="middle"><tspan x="101.0" dy="0" class="dg-b">cli-convert</tspan><tspan x="101.0" dy="16.5" class="dg-s">convert color</tspan></text>
+            <rect x="198" y="226" width="170" height="64" rx="6" class="dg-box "/>
+            <text x="283.0" y="246" text-anchor="middle"><tspan x="283.0" dy="0" class="dg-b">cli-browser</tspan><tspan x="283.0" dy="16.5" class="dg-s">open clipboard capture</tspan><tspan x="283.0" dy="16.5" class="dg-s">ping eval</tspan></text>
+            <rect x="381" y="226" width="170" height="64" rx="6" class="dg-box "/>
+            <text x="466.0" y="246" text-anchor="middle"><tspan x="466.0" dy="0" class="dg-b">cli-system</tspan><tspan x="466.0" dy="16.5" class="dg-s">ps kill services</tspan><tspan x="466.0" dy="16.5" class="dg-s">uname uptime screen</tspan></text>
+            <rect x="563" y="226" width="170" height="64" rx="6" class="dg-box "/>
+            <text x="648.0" y="254.25" text-anchor="middle"><tspan x="648.0" dy="0" class="dg-b">cli-debug</tspan><tspan x="648.0" dy="16.5" class="dg-s">debug events feedback</tspan></text>
+            <rect x="16" y="330" width="170" height="64" rx="6" class="dg-box "/>
+            <text x="101.0" y="358.25" text-anchor="middle"><tspan x="101.0" dy="0" class="dg-b">cli-server</tspan><tspan x="101.0" dy="16.5" class="dg-s">server ssh</tspan></text>
+            <text x="210" y="360" text-anchor="start" class="dg-muted"><tspan x="210" dy="0" class="dg-s">Each name after pkg add is the short name: pkg add datetime.</tspan></text>
+        </svg>
+    </div>
+    <figcaption>{{ "docs.architecture.commands.caption" | translate }}</figcaption>
+</figure>
+
+<h2 id="boot">{{ "docs.architecture.boot.h" | translate }}</h2>
+<p [innerHTML]="'docs.architecture.boot.p' | translate"></p>
+<figure class="diagram" id="arch-boot">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="From new CliEngine to the first prompt (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 740 300" role="img" aria-labelledby="arch-boot-t arch-boot-d" style="min-width: 640px">
+            <title id="arch-boot-t">From new CliEngine to the first prompt</title>
+            <desc id="arch-boot-d">The engine marks the boot start, sets up the terminal and services, lets the server module connect to the servers first, registers the core module with its eager commands and stubs, boots the host modules in dependency order, then shows the welcome text and the first prompt. Later, when the browser is idle, the WebAssembly helper loads, and a command loads its code on first use.</desc>
+            <defs><marker id="arch-boot-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="0" y="20" width="104" height="110" rx="6" class="dg-box "/>
+            <text x="52.0" y="63" text-anchor="middle"><tspan x="52.0" dy="0" class="dg-b">new CliEngine</tspan><tspan x="52.0" dy="16.5" class="dg-s">marks the</tspan><tspan x="52.0" dy="16.5" class="dg-s">boot start</tspan></text>
+            <rect x="127" y="20" width="104" height="110" rx="6" class="dg-box "/>
+            <text x="179.0" y="71.25" text-anchor="middle"><tspan x="179.0" dy="0" class="dg-b">Terminal</tspan><tspan x="179.0" dy="16.5" class="dg-s">and services</tspan></text>
+            <path d="M104,75 L126,75" class="dg-line " marker-end="url(#arch-boot-a)"/>
+            <rect x="254" y="20" width="104" height="110" rx="6" class="dg-box "/>
+            <text x="306.0" y="54.75" text-anchor="middle"><tspan x="306.0" dy="0" class="dg-b">Server module</tspan><tspan x="306.0" dy="16.5" class="dg-s">(if present)</tspan><tspan x="306.0" dy="16.5" class="dg-s">connects to</tspan><tspan x="306.0" dy="16.5" class="dg-s">the servers</tspan></text>
+            <path d="M231,75 L253,75" class="dg-line " marker-end="url(#arch-boot-a)"/>
+            <rect x="381" y="20" width="104" height="110" rx="6" class="dg-box "/>
+            <text x="433.0" y="63" text-anchor="middle"><tspan x="433.0" dy="0" class="dg-b">Core module</tspan><tspan x="433.0" dy="16.5" class="dg-s">eager commands</tspan><tspan x="433.0" dy="16.5" class="dg-s">and stubs</tspan></text>
+            <path d="M358,75 L380,75" class="dg-line " marker-end="url(#arch-boot-a)"/>
+            <rect x="508" y="20" width="104" height="110" rx="6" class="dg-box "/>
+            <text x="560.0" y="54.75" text-anchor="middle"><tspan x="560.0" dy="0" class="dg-b">Host modules</tspan><tspan x="560.0" dy="16.5" class="dg-s">in dependency</tspan><tspan x="560.0" dy="16.5" class="dg-s">order: stubs,</tspan><tspan x="560.0" dy="16.5" class="dg-s">onInit</tspan></text>
+            <path d="M485,75 L507,75" class="dg-line " marker-end="url(#arch-boot-a)"/>
+            <rect x="635" y="20" width="104" height="110" rx="6" class="dg-box dg-key"/>
+            <text x="687.0" y="63" text-anchor="middle"><tspan x="687.0" dy="0" class="dg-b">Welcome and</tspan><tspan x="687.0" dy="16.5" class="dg-s">first prompt</tspan><tspan x="687.0" dy="16.5" class="dg-s">marks the prompt</tspan></text>
+            <path d="M612,75 L634,75" class="dg-line " marker-end="url(#arch-boot-a)"/>
+            <rect x="380" y="200" width="170" height="60" rx="6" class="dg-box dg-system"/>
+            <text x="465.0" y="218" text-anchor="middle"><tspan x="465.0" dy="0" class="dg-b">Idle</tspan><tspan x="465.0" dy="16.5" class="dg-s">the WebAssembly</tspan><tspan x="465.0" dy="16.5" class="dg-s">helper loads</tspan></text>
+            <rect x="570" y="200" width="170" height="60" rx="6" class="dg-box dg-system"/>
+            <text x="655.0" y="218" text-anchor="middle"><tspan x="655.0" dy="0" class="dg-b">First use</tspan><tspan x="655.0" dy="16.5" class="dg-s">a command loads</tspan><tspan x="655.0" dy="16.5" class="dg-s">its chunk</tspan></text>
+            <path d="M670,130 L670,165 L465,165 L465,198" class="dg-line dg-dash" marker-end="url(#arch-boot-a)"/>
+            <path d="M705,130 L705,198" class="dg-line dg-dash" marker-end="url(#arch-boot-a)"/>
+            <text x="0" y="205" text-anchor="start" class="dg-muted"><tspan x="0" dy="0" class="dg-s">Boot order: bootPriority, lower first.</tspan><tspan x="0" dy="16" class="dg-s">The server module is -100 and the core</tspan><tspan x="0" dy="16" class="dg-s">module 0, so server commands exist</tspan><tspan x="0" dy="16" class="dg-s">before the rest starts.</tspan></text>
+        </svg>
+    </div>
+    <figcaption>{{ "docs.architecture.boot.caption" | translate }}</figcaption>
+</figure>
+
+<h2 id="first-use">{{ "docs.architecture.first-use.h" | translate }}</h2>
+<p [innerHTML]="'docs.architecture.first-use.p' | translate"></p>
+<figure class="diagram" id="arch-first-use">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="A command on first use (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 740 470" role="img" aria-labelledby="arch-first-use-t arch-first-use-d" style="min-width: 640px">
+            <title id="arch-first-use-t">A command on first use</title>
+            <desc id="arch-first-use-d">The user types cal 2027. The executor asks the registry, which answers with the stub. The executor resolves the stub, which imports the package chunk. The chunk returns the real processors, the stub replaces the module stubs in the registry, and the executor initializes, validates and runs the real command and prints the output.</desc>
+            <defs><marker id="arch-first-use-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="0" y="0" width="130" height="34" rx="6" class="dg-box "/>
+            <text x="65.0" y="21.5" text-anchor="middle"><tspan x="65.0" dy="0" class="dg-b">User</tspan></text>
+            <path d="M65,34 L65,452" class="dg-lane"/>
+            <rect x="152" y="0" width="130" height="34" rx="6" class="dg-box dg-key"/>
+            <text x="217.0" y="21.5" text-anchor="middle"><tspan x="217.0" dy="0" class="dg-b">Executor</tspan></text>
+            <path d="M217,34 L217,452" class="dg-lane"/>
+            <rect x="305" y="0" width="130" height="34" rx="6" class="dg-box "/>
+            <text x="370.0" y="21.5" text-anchor="middle"><tspan x="370.0" dy="0" class="dg-b">Registry</tspan></text>
+            <path d="M370,34 L370,452" class="dg-lane"/>
+            <rect x="457" y="0" width="130" height="34" rx="6" class="dg-box "/>
+            <text x="522.0" y="21.5" text-anchor="middle"><tspan x="522.0" dy="0" class="dg-b">Stub</tspan></text>
+            <path d="M522,34 L522,452" class="dg-lane"/>
+            <rect x="610" y="0" width="130" height="34" rx="6" class="dg-box "/>
+            <text x="675.0" y="21.5" text-anchor="middle"><tspan x="675.0" dy="0" class="dg-b">Chunk</tspan></text>
+            <path d="M675,34 L675,452" class="dg-lane"/>
+            <path d="M69,70 L212,70" class="dg-line " marker-end="url(#arch-first-use-a)"/>
+            <text x="141.0" y="64" text-anchor="middle" class="dg-muted"><tspan x="141.0" dy="0" class="dg-s">cal 2027</tspan></text>
+            <path d="M221,110 L365,110" class="dg-line " marker-end="url(#arch-first-use-a)"/>
+            <text x="293.5" y="104" text-anchor="middle" class="dg-muted"><tspan x="293.5" dy="0" class="dg-s">find "cal"</tspan></text>
+            <path d="M366,150 L222,150" class="dg-line dg-dash" marker-end="url(#arch-first-use-a)"/>
+            <text x="293.5" y="144" text-anchor="middle" class="dg-muted"><tspan x="293.5" dy="0" class="dg-s">the stub</tspan></text>
+            <path d="M221,190 L517,190" class="dg-line " marker-end="url(#arch-first-use-a)"/>
+            <text x="369.5" y="184" text-anchor="middle" class="dg-muted"><tspan x="369.5" dy="0" class="dg-s">resolve()</tspan></text>
+            <path d="M526,230 L670,230" class="dg-line " marker-end="url(#arch-first-use-a)"/>
+            <text x="598.5" y="224" text-anchor="middle" class="dg-muted"><tspan x="598.5" dy="0" class="dg-s">import()</tspan></text>
+            <path d="M671,270 L527,270" class="dg-line dg-dash" marker-end="url(#arch-first-use-a)"/>
+            <text x="598.5" y="264" text-anchor="middle" class="dg-muted"><tspan x="598.5" dy="0" class="dg-s">real processors</tspan></text>
+            <path d="M518,310 L375,310" class="dg-line " marker-end="url(#arch-first-use-a)"/>
+            <text x="446.0" y="304" text-anchor="middle" class="dg-muted"><tspan x="446.0" dy="0" class="dg-s">replace its stubs</tspan></text>
+            <rect x="110" y="338" width="214" height="36" rx="6" class="dg-box "/>
+            <text x="217.0" y="360.5" text-anchor="middle"><tspan x="217.0" dy="0" class="dg-b">initialize, validate, run</tspan></text>
+            <path d="M212,400 L70,400" class="dg-line " marker-end="url(#arch-first-use-a)"/>
+            <text x="141" y="394" text-anchor="middle" class="dg-muted"><tspan x="141" dy="0" class="dg-s">output</tspan></text>
+        </svg>
+    </div>
+    <figcaption>{{ "docs.architecture.first-use.caption" | translate }}</figcaption>
+</figure>
+
+<h2 id="pkg-add">{{ "docs.architecture.pkg-add.h" | translate }}</h2>
+<p [innerHTML]="'docs.architecture.pkg-add.p' | translate"></p>
+<figure class="diagram" id="arch-pkg-add">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="What pkg add does (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 740 380" role="img" aria-labelledby="arch-pkg-add-t arch-pkg-add-d" style="min-width: 640px">
+            <title id="arch-pkg-add-t">What pkg add does</title>
+            <desc id="arch-pkg-add-d">pkg add asks the Plugin store for the package and checks that its versions fit this CLI. If the store does not answer or does not list it, npm and the CDNs are tried. The newest version that fits is chosen, its bundle is downloaded and compared with the recorded hash, registered through the module registry, and its commands are then available.</desc>
+            <defs><marker id="arch-pkg-add-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="0" y="30" width="150" height="80" rx="6" class="dg-box "/>
+            <text x="75.0" y="66.25" text-anchor="middle"><tspan x="75.0" dy="0" class="dg-b">pkg add text</tspan><tspan x="75.0" dy="16.5" class="dg-s">the name you typed</tspan></text>
+            <rect x="197" y="30" width="150" height="80" rx="6" class="dg-box dg-key"/>
+            <text x="272.0" y="58" text-anchor="middle"><tspan x="272.0" dy="0" class="dg-b">Plugin store</tspan><tspan x="272.0" dy="16.5" class="dg-s">versions, hash</tspan><tspan x="272.0" dy="16.5" class="dg-s">and fit</tspan></text>
+            <rect x="393" y="30" width="150" height="80" rx="6" class="dg-box "/>
+            <text x="468.0" y="58" text-anchor="middle"><tspan x="468.0" dy="0" class="dg-b">Fit check</tspan><tspan x="468.0" dy="16.5" class="dg-s">built for CLI 3?</tspan><tspan x="468.0" dy="16.5" class="dg-s">cli-core range fits?</tspan></text>
+            <rect x="590" y="30" width="150" height="80" rx="6" class="dg-box "/>
+            <text x="665.0" y="58" text-anchor="middle"><tspan x="665.0" dy="0" class="dg-b">Download</tspan><tspan x="665.0" dy="16.5" class="dg-s">the bundle, check</tspan><tspan x="665.0" dy="16.5" class="dg-s">its SHA-384 hash</tspan></text>
+            <path d="M150,70 L195,70" class="dg-line " marker-end="url(#arch-pkg-add-a)"/>
+            <path d="M347,70 L391,70" class="dg-line " marker-end="url(#arch-pkg-add-a)"/>
+            <path d="M543,70 L588,70" class="dg-line " marker-end="url(#arch-pkg-add-a)"/>
+            <rect x="197" y="190" width="150" height="80" rx="6" class="dg-box dg-system"/>
+            <text x="272.0" y="218" text-anchor="middle"><tspan x="272.0" dy="0" class="dg-b">npm and the CDNs</tspan><tspan x="272.0" dy="16.5" class="dg-s">&#64;qodalis/cli-text</tspan><tspan x="272.0" dy="16.5" class="dg-s">when the store has none</tspan></text>
+            <path d="M272,110 L272,188" class="dg-line dg-dash" marker-end="url(#arch-pkg-add-a)"/>
+            <path d="M347,230 L468,230 L468,112" class="dg-line dg-dash" marker-end="url(#arch-pkg-add-a)"/>
+            <rect x="590" y="190" width="150" height="80" rx="6" class="dg-box "/>
+            <text x="665.0" y="218" text-anchor="middle"><tspan x="665.0" dy="0" class="dg-b">Registration</tspan><tspan x="665.0" dy="16.5" class="dg-s">through the module</tspan><tspan x="665.0" dy="16.5" class="dg-s">registry, then boot</tspan></text>
+            <path d="M665,110 L665,188" class="dg-line " marker-end="url(#arch-pkg-add-a)"/>
+            <rect x="590" y="300" width="150" height="60" rx="6" class="dg-box dg-key"/>
+            <text x="665.0" y="326.25" text-anchor="middle"><tspan x="665.0" dy="0" class="dg-b">Commands are there</tspan><tspan x="665.0" dy="16.5" class="dg-s">help, tab completion</tspan></text>
+            <path d="M665,270 L665,298" class="dg-line " marker-end="url(#arch-pkg-add-a)"/>
+            <rect x="0" y="300" width="543" height="60" rx="6" class="dg-box dg-warn"/>
+            <text x="271.5" y="326.25" text-anchor="middle"><tspan x="271.5" dy="0" class="dg-b">Refused: a plugin built for CLI 2, or a hash that differs</tspan><tspan x="271.5" dy="16.5" class="dg-s">Plugin "name" was built for CLI 2. Install a version for CLI 3.</tspan></text>
+        </svg>
+    </div>
+    <figcaption>{{ "docs.architecture.pkg-add.caption" | translate }}</figcaption>
+</figure>
+
+<h2 id="server">{{ "docs.architecture.server.h" | translate }}</h2>
+<p [innerHTML]="'docs.architecture.server.p' | translate"></p>
+<figure class="diagram" id="arch-server">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="A server command (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 740 360" role="img" aria-labelledby="arch-server-t arch-server-d" style="min-width: 640px">
+            <title id="arch-server-t">A server command</title>
+            <desc id="arch-server-d">The terminal sends a line to the server module. The module sends it to the server over REST, or opens a WebSocket for the shell and for events. The server answers with output blocks. The module renders them with its output renderers, which load on first use, and the terminal prints the result.</desc>
+            <defs><marker id="arch-server-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="0" y="60" width="150" height="120" rx="6" class="dg-box "/>
+            <text x="75.0" y="108" text-anchor="middle"><tspan x="75.0" dy="0" class="dg-b">Terminal</tspan><tspan x="75.0" dy="16.5" class="dg-s">you type:</tspan><tspan x="75.0" dy="16.5" class="dg-s">echo hello</tspan></text>
+            <rect x="215" y="40" width="220" height="160" rx="6" class="dg-box dg-key"/>
+            <text x="325.0" y="83.25" text-anchor="middle"><tspan x="325.0" dy="0" class="dg-b">&#64;qodalis/cli-server</tspan><tspan x="325.0" dy="16.5" class="dg-s">eager: connections,</tspan><tspan x="325.0" dy="16.5" class="dg-s">proxy commands, auth,</tspan><tspan x="325.0" dy="16.5" class="dg-s">health monitor</tspan><tspan x="325.0" dy="16.5" class="dg-s">on first use: server, ssh,</tspan><tspan x="325.0" dy="16.5" class="dg-s">and the renderers</tspan></text>
+            <rect x="520" y="40" width="220" height="70" rx="6" class="dg-box "/>
+            <text x="630.0" y="71.25" text-anchor="middle"><tspan x="630.0" dy="0" class="dg-b">A Qodalis CLI server</tspan><tspan x="630.0" dy="16.5" class="dg-s">Node.js, .NET or Python</tspan></text>
+            <path d="M150,100 L213,100" class="dg-line " marker-end="url(#arch-server-a)"/>
+            <path d="M435,75 L518,75" class="dg-line " marker-end="url(#arch-server-a)"/>
+            <text x="477" y="63" text-anchor="middle" class="dg-muted"><tspan x="477" dy="0" class="dg-s">REST</tspan></text>
+            <path d="M435,125 L518,125" class="dg-line dg-dash" marker-end="url(#arch-server-a)"/>
+            <text x="477" y="148" text-anchor="middle" class="dg-muted"><tspan x="477" dy="0" class="dg-s">WebSocket</tspan></text>
+            <rect x="520" y="130" width="220" height="70" rx="6" class="dg-box "/>
+            <text x="630.0" y="153" text-anchor="middle"><tspan x="630.0" dy="0" class="dg-b">Output blocks</tspan><tspan x="630.0" dy="16.5" class="dg-s">text, tables, live</tspan><tspan x="630.0" dy="16.5" class="dg-s">blocks, files</tspan></text>
+            <path d="M520,165 L437,165" class="dg-line " marker-end="url(#arch-server-a)"/>
+            <rect x="215" y="250" width="220" height="60" rx="6" class="dg-box dg-system"/>
+            <text x="325.0" y="276.25" text-anchor="middle"><tspan x="325.0" dy="0" class="dg-b">Output renderers</tspan><tspan x="325.0" dy="16.5" class="dg-s">tables, pager, live</tspan></text>
+            <path d="M325,200 L325,248" class="dg-line dg-dash" marker-end="url(#arch-server-a)"/>
+            <path d="M215,280 L75,280 L75,182" class="dg-line " marker-end="url(#arch-server-a)"/>
+            <text x="0" y="340" text-anchor="start" class="dg-muted"><tspan x="0" dy="0" class="dg-s">POST /api/v1/qcli/execute and WS /ws/v1/qcli/shell and /events</tspan></text>
+        </svg>
+    </div>
+    <figcaption>{{ "docs.architecture.server.caption" | translate }}</figcaption>
+</figure>

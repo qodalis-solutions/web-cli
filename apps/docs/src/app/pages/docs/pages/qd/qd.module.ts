@@ -9,10 +9,9 @@ import { QdClaimingComponent } from './claiming/claiming.component';
 import { QdTokensComponent } from './tokens/tokens.component';
 import { QdReferenceComponent } from './reference/reference.component';
 import { QdTroubleshootingComponent } from './troubleshooting/troubleshooting.component';
-import { QdMigratingComponent } from './migrating/migrating.component';
 
 @NgModule({
-    declarations: [QdInstallComponent, QdQuickStartComponent, QdPublishComponent, QdClaimingComponent, QdTokensComponent, QdReferenceComponent, QdTroubleshootingComponent, QdMigratingComponent],
+    declarations: [QdInstallComponent, QdQuickStartComponent, QdPublishComponent, QdClaimingComponent, QdTokensComponent, QdReferenceComponent, QdTroubleshootingComponent],
     imports: [
         CommonModule,
         SharedModule,
@@ -24,7 +23,6 @@ import { QdMigratingComponent } from './migrating/migrating.component';
             { path: 'tokens', component: QdTokensComponent },
             { path: 'reference', component: QdReferenceComponent },
             { path: 'troubleshooting', component: QdTroubleshootingComponent },
-            { path: 'migrating', component: QdMigratingComponent },
         ]),
     ],
 })

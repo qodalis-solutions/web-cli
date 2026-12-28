@@ -1,11 +1,15 @@
 import * as cliCore from '@qodalis/cli-core';
 import * as cli from '@qodalis/cli';
+import * as presetStandard from '@qodalis/cli-preset-standard';
+import * as presetFull from '@qodalis/cli-preset-full';
 import { ICliCommandProcessor, ICliModule } from '@qodalis/cli-core';
 
-/** Packages the playground code can import; both are already loaded by the docs. */
+/** Packages the playground code can import; all are already loaded by the docs. */
 const PACKAGES: Record<string, unknown> = {
     '@qodalis/cli-core': cliCore,
     '@qodalis/cli': cli,
+    '@qodalis/cli-preset-standard': presetStandard,
+    '@qodalis/cli-preset-full': presetFull,
 };
 
 export class PlaygroundError extends Error {}
@@ -34,7 +38,7 @@ export function evaluatePlayground(js: string): ICliModule[] {
         else if (isProcessor(value)) processors.push(value);
     }
     if (processors.length) {
-        modules.unshift({ apiVersion: 2, name: 'playground', processors });
+        modules.unshift({ apiVersion: 3, name: 'playground', processors });
     }
     if (!modules.length) {
         throw new PlaygroundError(

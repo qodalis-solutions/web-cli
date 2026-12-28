@@ -6,12 +6,12 @@
     <h2>{{ "docs.server-detail.node.installation" | translate }}</h2>
     <div class="code-block">
       <span class="code-label">npm</span>
-      <pre><code>npm install &#64;qodalis/cli-server</code></pre>
+      <pre><code>npm install &#64;qodalis/cli-server-node</code></pre>
     </div>
     <h2>{{ "docs.server-detail.node.basic-setup" | translate }}</h2>
     <div class="code-block">
       <span class="code-label">server.ts</span>
-      <pre><code>import &#123; createCliServer &#125; from '&#64;qodalis/cli-server';
+      <pre><code>import &#123; createCliServer &#125; from '&#64;qodalis/cli-server-node';
 
 const &#123; app, builder, mountPlugin &#125; = createCliServer();
 builder.addProcessor(new MyProcessor());

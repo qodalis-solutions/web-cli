@@ -1,6 +1,6 @@
 <h1 align="center">Qodalis CLI</h1>
 
-<p align="center">The terminal of Qodalis: a web terminal for Angular, React, Vue and plain TypeScript, and the command line of every Qodalis server.</p>
+<p align="center">The terminal for your web app: a command line you embed in Angular, React, Vue or plain TypeScript, extend with plugins, and connect to a server (Node.js, .NET or Python). By Qodalis.</p>
 
 <div align="center">
 
@@ -14,21 +14,24 @@
 [Documentation](https://cli.qodalis.com/docs) &middot;
 [Live demo](https://cli.qodalis.com/) &middot;
 [Playground](https://cli.qodalis.com/docs/playground) &middot;
-[Migrating to 2.0](https://cli.qodalis.com/docs/migration)
+[Migrating to 2.0](https://cli.qodalis.com/docs/migrations/v2)
 
 </div>
 
-**Qodalis** is a platform for building and running the back office of an application or a site. It has three parts:
+**Qodalis CLI** is a terminal for web applications: a command line you embed in Angular, React, Vue or plain TypeScript, extend with plugins, and connect to a server (Node.js, .NET or Python) to run commands there. It also works with no server at all.
 
-- **The server** (Node.js, .NET or Python, the same API on all three) runs inside your application or on its own. Plugins add what a back office needs: users and sign-in, jobs, flows (automation with a visual builder), content, reports, messaging, files, databases, Docker, a public API, and your own.
-- **Qodalis Console** is the web interface of a server: pages for every plugin, permissions per person and group, 11 languages, light and dark themes.
-- **Qodalis CLI** is the terminal: a web terminal you embed in Angular, React, Vue or plain TypeScript, where every server feature is also a command. It also works with no server at all, as a terminal with its own plugins.
+Its parts:
 
-Qodalis runs on your own machines: on premise, in your cloud account, or in a container next to your app. A hosted service with a private instance per organization is planned and is not available yet. Read more in [What is Qodalis](https://cli.qodalis.com/docs/what-is-qodalis).
+- **The terminal engine** (`@qodalis/cli`) and the **Angular, React and Vue components** put the terminal in your app.
+- **Plugins** add commands: install them with `pkg add` or bundle them.
+- **The CLI servers** (Node.js, .NET, Python, the same API on all three) run commands on a machine behind your app, with their own server plugins.
+- **`qd`** is the developer tool: scaffold, publish and check plugins.
+
+Qodalis Console is the web interface for the same servers. It is a separate product by Qodalis with its own documentation.
 
 ![Help command](https://raw.githubusercontent.com/qodalis-solutions/web-cli/main/assets/help_command.gif)
 
-**This repository is the terminal**: the engine, the Angular, React and Vue components, the plugins and the docs site. Qodalis CLI renders an [xterm.js](https://xtermjs.org/) terminal in your app with a shell-like command line, built-in commands, themes and a runtime package manager. You add commands as **modules** (`ICliModule`): the 40 official plugins (34 here, 6 games in [cli-games](https://github.com/qodalis-solutions/cli-games)), your own commands, or packages installed at runtime with `pkg add`. It can also connect to a Qodalis server (Node.js, .NET or Python) to run server-side commands.
+**This repository is the terminal**: the engine, the Angular, React and Vue components, the plugins and the docs site. Qodalis CLI renders an [xterm.js](https://xtermjs.org/) terminal in your app with a shell-like command line, built-in commands, themes and a runtime package manager. You add commands as **modules** (`ICliModule`): the 40 official plugins (34 here, 6 games in [cli-games](https://github.com/qodalis-solutions/cli-games)), your own commands, or packages installed at runtime with `pkg add`. It can also connect to a Qodalis CLI server (Node.js, .NET or Python) to run server-side commands.
 
 ## Try it online
 
@@ -54,6 +57,20 @@ Or try the terminal and write your own commands in the [docs playground](https:/
 | Electron   | [`@qodalis/electron-cli`](https://www.npmjs.com/package/@qodalis/electron-cli) | `npm install @qodalis/electron-cli` (with a wrapper above) |
 
 Plugins are separate packages, for example `npm install @qodalis/cli-guid`.
+
+Since 3.0 the engine is small: it has the shell commands (`help`, `echo`, `alias`, `export`, `pkg`, `theme`, ...) and nothing else. The other built-in commands are packages. Add them all with a preset, or one package at a time:
+
+| Preset | Install | What it adds |
+| --- | --- | --- |
+| `standardPreset` | `npm install @qodalis/cli-preset-standard` | nano, htop, text, datetime, convert, browser, system, debug: every command that needs no server |
+| `fullPreset` | `npm install @qodalis/cli-preset-full` | the standard preset and the server client (`@qodalis/cli-server`): the command set of 2.x |
+
+```typescript
+import { fullPreset } from '@qodalis/cli-preset-full';
+// <Cli modules={[...fullPreset, guidModule]} />
+```
+
+Plugins (and the command packages) depend on `@qodalis/cli-core` only. See [Architecture](https://cli.qodalis.com/docs/architecture) and, when upgrading, [Migrating to 3.0](https://cli.qodalis.com/docs/migrations/v3).
 
 ## Quick start
 
@@ -178,7 +195,7 @@ All options are listed in [Configuration](https://cli.qodalis.com/docs/configura
 ## Features
 
 - **Shell-like command line**: `&&`, `||`, `;`, pipes, `>`/`>>` redirects, aliases, history search, tab completion and readline shortcuts (`hotkeys` lists them).
-- **Built-in commands**: `help`, `theme`, `pkg`, `history`, `alias`, `json`, `diff`, `random`, `timestamp`, `convert`, `color`, `clipboard`, `ps`/`kill`, `htop` and more. See [Built-in commands](https://cli.qodalis.com/docs/built-in-commands).
+- **Built-in commands**: `help`, `theme`, `pkg`, `history`, `alias` in the engine; `json`, `diff`, `random`, `timestamp`, `convert`, `color`, `clipboard`, `ps`/`kill`, `htop` and more in the packages of the presets, loaded on first use. See [Built-in commands](https://cli.qodalis.com/docs/built-in-commands).
 - **Runtime packages**: `pkg add guid` installs a plugin from npm (unpkg or jsdelivr) without rebuilding the app. `pkg browse`, `pkg search` and `pkg info` read the [plugin store](https://plugins.qodalis.com), which checks that a version fits the CLI and pins the hash of its bundle; [publish yours](https://cli.qodalis.com/docs/publishing-plugins) with `pkg publish`.
 - **Interactive input**: line, password, confirm, select, multi-select and number prompts, progress bars, spinners and a full-screen mode for editors and games.
 - **Themes**: 29 built-in themes, custom colors and fonts.
@@ -199,19 +216,24 @@ Install from npm and pass the module, or run `pkg add <name>` in the terminal.
 | [`@qodalis/cli-csv`](https://www.npmjs.com/package/@qodalis/cli-csv) | `csvModule` | `csv` |
 | [`@qodalis/cli-curl`](https://www.npmjs.com/package/@qodalis/cli-curl) | `curlModule` | `curl` |
 | [`@qodalis/cli-data-explorer`](https://www.npmjs.com/package/@qodalis/cli-data-explorer) | `dataExplorerModule` | `data-explorer` (SQL, MongoDB, Redis, Elasticsearch via a server) |
+| [`@qodalis/cli-debug`](https://www.npmjs.com/package/@qodalis/cli-debug) | `debugModule` | `debug`, `events`, `feedback` |
 | [`@qodalis/cli-encode`](https://www.npmjs.com/package/@qodalis/cli-encode) | `encodeModule` | `base64`, `hex`, `url`, `jwt`, `hash`, `rot`, `morse`, `binary` |
 | [`@qodalis/cli-files`](https://www.npmjs.com/package/@qodalis/cli-files) | `filesModule` | `ls`, `cd`, `cat`, `nano`, `mkdir`, `touch`, `rm`, `cp`, `grep`, `tree` |
 | [`@qodalis/cli-guid`](https://www.npmjs.com/package/@qodalis/cli-guid) | `guidModule` | `guid` |
+| [`@qodalis/cli-htop`](https://www.npmjs.com/package/@qodalis/cli-htop) | `htopModule` | `htop` |
 | [`@qodalis/cli-markdown`](https://www.npmjs.com/package/@qodalis/cli-markdown) | `markdownModule` | `md` |
+| [`@qodalis/cli-nano`](https://www.npmjs.com/package/@qodalis/cli-nano) | `nanoModule` | `nano` |
 | [`@qodalis/cli-password-generator`](https://www.npmjs.com/package/@qodalis/cli-password-generator) | `passwordGeneratorModule` | `generate-password` |
 | [`@qodalis/cli-qr`](https://www.npmjs.com/package/@qodalis/cli-qr) | `qrModule` | `qr` |
 | [`@qodalis/cli-regex`](https://www.npmjs.com/package/@qodalis/cli-regex) | `regexModule` | `regex` |
 | [`@qodalis/cli-scp`](https://www.npmjs.com/package/@qodalis/cli-scp) | `scpModule` | `scp` |
+| [`@qodalis/cli-server`](https://www.npmjs.com/package/@qodalis/cli-server) | `serverModule` | `server`, `ssh` (and the connection to Qodalis CLI servers) |
 | [`@qodalis/cli-server-jobs`](https://www.npmjs.com/package/@qodalis/cli-server-jobs) | `jobsModule` | `server jobs` |
 | [`@qodalis/cli-server-logs`](https://www.npmjs.com/package/@qodalis/cli-server-logs) | `serverLogsModule` | `server logs` |
 | [`@qodalis/cli-speed-test`](https://www.npmjs.com/package/@qodalis/cli-speed-test) | `speedTestModule` | `speed-test` |
 | [`@qodalis/cli-stopwatch`](https://www.npmjs.com/package/@qodalis/cli-stopwatch) | `stopwatchModule` | `stopwatch` |
-| [`@qodalis/cli-string`](https://www.npmjs.com/package/@qodalis/cli-string) | `stringModule` | `string` |
+| [`@qodalis/cli-system`](https://www.npmjs.com/package/@qodalis/cli-system) | `systemModule` | `ps`, `kill`, `services`, `uname`, `uptime`, `screen` |
+| [`@qodalis/cli-text`](https://www.npmjs.com/package/@qodalis/cli-text) | `textModule` | `string`, `json`, `diff`, `lorem`, `random`, `seq`, `yes` |
 | [`@qodalis/cli-text-to-image`](https://www.npmjs.com/package/@qodalis/cli-text-to-image) | `textToImageModule` | `text-to-image` |
 | [`@qodalis/cli-todo`](https://www.npmjs.com/package/@qodalis/cli-todo) | `todoModule` | `todo` |
 | [`@qodalis/cli-users`](https://www.npmjs.com/package/@qodalis/cli-users) | `usersModule` | `login`, `su`, `whoami`, `adduser`, `perms`, `sessions`, ... |
@@ -230,10 +252,10 @@ The other parts of Qodalis live in their own repositories:
 
 | Repository | What it is |
 | --- | --- |
-| [cli-games](https://github.com/qodalis-solutions/cli-games) | The six game plugins (`@qodalis/cli-2048`, `-minesweeper`, `-snake`, `-sudoku`, `-tetris`, `-wordle`) |
-| [cli-server-node](https://github.com/qodalis-solutions/cli-server-node) | Qodalis server for Node.js (`@qodalis/cli-server-node`): server commands, shell, filesystem, data explorer, jobs, MCP |
-| [cli-server-dotnet](https://github.com/qodalis-solutions/cli-server-dotnet) | The Qodalis server for ASP.NET Core (NuGet `Qodalis.Cli`) |
-| [cli-server-python](https://github.com/qodalis-solutions/cli-server-python) | The Qodalis server for FastAPI (PyPI `qodalis-cli-server`) |
+| [cli-games](https://github.com/qodalis-solutions/cli-games) | The game plugins (`@qodalis/cli-2048`, `-minesweeper` and the others) |
+| [cli-server-node](https://github.com/qodalis-solutions/cli-server-node) | Qodalis CLI server for Node.js (`@qodalis/cli-server-node`): server commands, shell, filesystem, data explorer, jobs, MCP |
+| [cli-server-dotnet](https://github.com/qodalis-solutions/cli-server-dotnet) | The Qodalis CLI server for ASP.NET Core (NuGet `Qodalis.Cli`) |
+| [cli-server-python](https://github.com/qodalis-solutions/cli-server-python) | The Qodalis CLI server for FastAPI (PyPI `qodalis-cli-server`) |
 | [qodalis-console](https://github.com/qodalis-solutions/qodalis-console) | Qodalis Console, the web interface of a server, served at `/qcli/admin` |
 | [mcp-cli](https://github.com/qodalis-solutions/mcp-cli) | `@qodalis/mcp-cli`: MCP server for Claude Code and other AI clients |
 | [pwa-cli](https://github.com/qodalis-solutions/pwa-cli) | The terminal as an installable PWA and an [Android app](https://play.google.com/store/apps/details?id=com.qodalis.cli) |
@@ -265,7 +287,7 @@ pnpm exec nx test <project>   # Jasmine + Karma (ChromeHeadless), e.g. nx test g
 pnpm run lint
 pnpm run serve:docs           # docs site on http://localhost:4300
 pnpm run serve:angular-demo   # also serve:react-demo, serve:vue-demo, serve:vanilla-demo
-pnpm run create-plugin -- --name <name> --description "<desc>" --processor-name <Name>
+pnpm run qd init <name> --description "<desc>" --processor-name <Name>
 ```
 
 | Path | Contents |
@@ -274,8 +296,7 @@ pnpm run create-plugin -- --name <name> --description "<desc>" --processor-name 
 | `packages/cli` | `@qodalis/cli`: the engine and built-in commands |
 | `packages/angular-cli`, `react-cli`, `vue-cli`, `electron-cli` | Framework wrappers |
 | `packages/qodalis-cli` | `qodalis`: the `qd` command-line tool (scaffold, sign in, publish plugins) |
-| `packages/create-cli-plugin` | Deprecated wrapper around `qd init` |
-| `packages/plugins/*` | The 34 plugins (the 6 games live in [cli-games](https://github.com/qodalis-solutions/cli-games)) |
+| `packages/plugins/*` | The 34 plugins (the games live in [cli-games](https://github.com/qodalis-solutions/cli-games)) |
 | `apps/` | Docs site and demo apps |
 
 [CONTRIBUTING.md](https://github.com/qodalis-solutions/web-cli/blob/main/CONTRIBUTING.md) covers branches and pull requests, [DEVELOPER.md](https://github.com/qodalis-solutions/web-cli/blob/main/DEVELOPER.md) the architecture and build details.

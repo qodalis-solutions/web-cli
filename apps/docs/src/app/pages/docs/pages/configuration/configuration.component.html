@@ -291,18 +291,6 @@
       <td>Request timeout in milliseconds</td>
     </tr>
     <tr>
-      <td><code>unsafeHeadersInWebSocketUrl</code></td>
-      <td><code>boolean</code></td>
-      <td><code>false</code></td>
-      <td>
-        Deprecated. Copy <code>headers</code> into WebSocket URLs as
-        <code>_header_&lt;name&gt;</code> query parameters, as up to 2.0.0.
-        Tokens in URLs end up in access, proxy and CDN logs and in browser
-        history; use it only for a server that still needs it, such as a shell
-        token without the users plugin.
-      </td>
-    </tr>
-    <tr>
       <td><code>healthCheck</code></td>
       <td>
         <code
@@ -344,6 +332,7 @@
     &#125;,
 ]</code></pre>
 </div>
+<p [innerHTML]="'docs.configuration.servers-note' | translate"></p>
 
 <!-- CliPanelConfig -->
 <h2>Panel Configuration</h2>

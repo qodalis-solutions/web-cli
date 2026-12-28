@@ -5,6 +5,7 @@
   "sourceRoot": "apps/docs/src",
   "prefix": "app",
   "implicitDependencies": [
+    "server",
     "angular-cli",
     "browser-storage",
     "chart",
@@ -37,7 +38,9 @@
     "server-logs",
     "speed-test",
     "stopwatch",
-    "string",
+    "text",
+    "preset-full",
+    "preset-standard",
     "text-to-image",
     "todo",
     "users",

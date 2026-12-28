@@ -43,7 +43,7 @@ export class CliDiceCommandProcessor implements ICliCommandProcessor {
     author = { name: 'Jane Doe', email: 'jane@example.com' };
     version = LIBRARY_VERSION;
     processors = [new DiceRollProcessor()];
-    metadata = { icon: '🎲' };
+    metadata = { icon: '🎲', module: 'generators' };
 
     async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
         await context.executor.showHelp(command, context);
@@ -70,7 +70,7 @@ export const diceModule: ICliModule = {
 
 ```typescript
 // src/tests/index.spec.ts
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliDiceCommandProcessor } from '../lib/processors/cli-dice-command-processor';
 
 describe('dice', () => {
@@ -105,7 +105,7 @@ import { diceModule } from '@qodalis/cli-dice';
 export const App = () => <Cli modules={[diceModule]} />;
 ```
 
-- `CliTestHarness` comes from `@qodalis/cli` (add it as a dev dependency together with a test runner in a standalone project; the monorepo already runs Jasmine/Karma).
+- `CliTestHarness` comes from `@qodalis/cli-testing` (add it as a dev dependency together with a test runner in a standalone project; the monorepo already runs Jasmine/Karma).
 - The validator error is printed by the engine (`Invalid parameters:` + message), so the command never runs with bad input.
 
 ### Recipe: a server command used from the browser terminal
@@ -156,13 +156,17 @@ app.listen(8047, () => console.log('CLI server on http://localhost:8047'));
 ```
 
 ```typescript
-// Web app: tell the terminal about the server (CliOptions.servers)
+// Web app: tell the terminal about the server (CliOptions.servers). Since 3.0 the engine does not read
+// `servers`: the server client is a module (serverModule, or fullPreset which includes it).
 import { CliOptions } from '@qodalis/cli-core';
+import { fullPreset } from '@qodalis/cli-preset-full';
 
 export const options: CliOptions = {
     servers: [{ name: 'node', url: 'http://localhost:8047' }],
 };
-// Angular: <cli [options]="options"></cli>   React: <Cli options={options} />   Vue: <Cli :options="options" />
+export const modules = [...fullPreset];
+// Angular: <cli [options]="options" [modules]="modules"></cli>
+// React: <Cli options={options} modules={modules} />   Vue: <Cli :options="options" :modules="modules" />
 ```
 
 ```bash

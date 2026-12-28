@@ -190,7 +190,7 @@ const roll: ICliCommandProcessor = {
 
 // A module groups commands (and services, settings, translations) under one name
 export const diceModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'dice',
     processors: [
         {

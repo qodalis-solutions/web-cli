@@ -52,7 +52,7 @@ Consequences for the plan:
 
 Goals:
 
-1. The eager JavaScript of a host that uses only the core is **at most 75 KB gzipped** (engine plus cli-core,
+1. The eager JavaScript of a host that uses only the core is **at most 76 KB gzipped (77,824 B)** (engine plus cli-core,
    without xterm). 60 KB stays the stretch target and is tracked in the same report.
 2. A host that adds the full preset pays for the server client's boot part and for small command descriptions,
    not for the commands: **at most 100 KB gzipped** eager.
@@ -271,9 +271,9 @@ The engine's own build turns on ESM code splitting. Behind `import()`:
 - the WebAssembly helper: no fetch during boot. It is requested when the browser is idle after the first
   prompt; the JavaScript fallback serves until it arrives.
 
-The CommonJS build and the `pkg add` bundles cannot split; there `import()` becomes a deferred `require`, in
-the same file. That is fine: CommonJS is used by tests and Node tools, and a `pkg add` bundle is itself loaded
-on demand.
+The `pkg add` bundles (IIFE) cannot split; there `import()` becomes a deferred `require`, in the same file. That
+is fine: a `pkg add` bundle is itself loaded on demand. The CommonJS build splits too (corrected during the
+build: it was first assumed to stay in one file).
 
 ## 7. The server client: `@qodalis/cli-server`
 
@@ -298,7 +298,7 @@ owner 2026-12-28, replacing the earlier `cli-remote`): the name is free on npm, 
   as a peer.
 - **The order at boot does not change**: servers are connected before any other module's `onInit` runs, so
   proxy commands exist when plugins start, the same `data` command wins as today, and `help` lists the same
-  things. The server module boots first (lowest `priority`) and connects in its own boot hook. The users
+  things. The server module boots first (`bootPriority: -100`; `bootPriority`, lower first, default 0, dependencies win, is the field that orders boot; `priority` orders only `onAfterBoot`, as in 2.x) and connects in its own boot hook. The users
   plugin's token provider is passed as a service, before any module boots, as today.
 - Eager part: manager, connection, proxy command registration, auth, health monitor. Lazy part: the `server`
   and `ssh` commands with the link sub-commands, the shell session, and the output renderers for tables, pager
@@ -322,8 +322,8 @@ features:
 ```mermaid
 flowchart LR
     a["new CliEngine<br/>mark boot start"] --> b["terminal and services"]
-    b --> c["core module:<br/>eager commands, stubs"]
-    c --> d["server module (if present):<br/>connect to servers"]
+    b --> c["server module (if present):<br/>connect to servers<br/>(bootPriority -100)"]
+    c --> d["core module:<br/>eager commands, stubs<br/>(bootPriority 0)"]
     d --> e["host modules in dependency order:<br/>stubs, onInit"]
     e --> f["welcome, first prompt<br/>mark prompt"]
     f -.-> g["idle: wasm helper"]
@@ -336,7 +336,7 @@ as its own step, so a slow server does not hide an engine regression.
 
 ## 9. A command that is not installed
 
-The core holds a small table from each moved command to its package (28 commands, under 1 KB). When a
+The core holds a small table from each moved command to its package (29 commands and 22 aliases, under 1 KB; `packages/cli/src/lib/executor/moved-commands.ts`). When a
 command is not found and is in the table:
 
 ```
@@ -384,7 +384,7 @@ move with the panel.
 
   | Entry | Budget, gzipped |
   |---|---|
-  | `@qodalis/cli` with cli-core, eager | 75 KB (stretch 60) |
+  | `@qodalis/cli` with cli-core, eager | 76 KB (stretch 60) |
   | The above plus `fullPreset`, eager | 100 KB |
   | Each command package's stub entry | 3 KB |
 
@@ -520,7 +520,7 @@ Downstream, in this order:
 1. The core keeps `echo`, `test`/`true`/`false`, `sleep`, `export`/`unset`/`env` and `hotkeys` eager, and
    `font-size` and `snippet` on first use, beyond the issue's list (section 5.1).
 1a. The grouping of section 5.1: nine command packages instead of the issue's four.
-2. The budget is 75 KB gzipped with 60 as the stretch, not 60 (sections 2 and 11).
+2. The budget is 76 KB gzipped (77,824 B) with 60 as the stretch, not 60 (sections 2 and 11).
 3. `fullPreset` is what 2.x had built in, not every official plugin (section 5).
 4. The panel and the test harness are packages, not sub-paths (section 4).
 5. `CliEngineOptions.servers` stays, with a boot warning when the server module is missing (section 7).

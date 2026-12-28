@@ -1,5 +1,5 @@
 <h1>Security and deployment</h1>
-<p>How to run a Qodalis server so that only the right people reach it: with sign-in, without sign-in under a domain name, and as several copies behind one address. The server is meant to run on your own machines or in your own cloud.</p>
+<p>How to run a Qodalis CLI server so that only the right people reach it: with sign-in, without sign-in under a domain name, and as several copies behind one address. The server is meant to run on your own machines or in your own cloud.</p>
 <h2 id="signin">Run with sign-in</h2>
 <p>Mount the users plugin. It protects the whole server: every route and every socket needs a signed-in user or a token, and permissions decide what each may do. A person who signs in gets a session; scripts and tools use API tokens (<code ngNonBindable>qcli_pat_...</code>) that carry only the permissions you give them. The plugin option <code ngNonBindable>serverAccessPermission</code> makes one permission the key to the server at all: an account without it gets <code ngNonBindable>403 server_access</code> everywhere except the self-service routes. With sign-in on:</p>
 <ul>

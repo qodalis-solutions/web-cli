@@ -10,7 +10,7 @@ export interface NavItem {
 }
 
 export const DOCS_NAV: NavItem[] = [
-    { label: 'sidebar.what-is-qodalis', path: '/docs/what-is-qodalis' },
+    { label: 'sidebar.what-is-qodalis', path: '/docs/what-is-qodalis-cli' },
     { label: 'sidebar.getting-started', path: '/docs/getting-started' },
     {
         label: 'sidebar.android-app',
@@ -19,7 +19,15 @@ export const DOCS_NAV: NavItem[] = [
             { label: 'sidebar.connect-your-server', path: '/docs/android-app/connect-your-server' },
         ],
     },
-    { label: 'sidebar.migration', path: '/docs/migration' },
+    {
+        label: 'sidebar.migrations',
+        path: '/docs/migrations',
+        group: true,
+        children: [
+            { label: 'sidebar.migration-v3', path: '/docs/migrations/v3' },
+            { label: 'sidebar.migration-v2', path: '/docs/migrations/v2' },
+        ],
+    },
     { label: 'sidebar.built-in-commands', path: '/docs/built-in-commands' },
     { label: 'sidebar.configuration', path: '/docs/configuration' },
     {
@@ -27,6 +35,7 @@ export const DOCS_NAV: NavItem[] = [
         path: '/docs/core-concepts',
         group: true,
         children: [
+            { label: 'sidebar.architecture', path: '/docs/architecture' },
             { label: 'sidebar.command-line', path: '/docs/core-concepts/command-line' },
             { label: 'sidebar.command-processors', path: '/docs/core-concepts/command-processors' },
             { label: 'sidebar.execution-context', path: '/docs/core-concepts/execution-context' },
@@ -72,7 +81,6 @@ export const DOCS_NAV: NavItem[] = [
             { label: 'sidebar.qd-tokens', path: '/docs/qd/tokens' },
             { label: 'sidebar.qd-reference', path: '/docs/qd/reference' },
             { label: 'sidebar.qd-troubleshooting', path: '/docs/qd/troubleshooting' },
-            { label: 'sidebar.qd-migrating', path: '/docs/qd/migrating' },
         ],
     },
     { label: 'sidebar.ai-plugin-development', path: '/docs/ai-plugin-development' },

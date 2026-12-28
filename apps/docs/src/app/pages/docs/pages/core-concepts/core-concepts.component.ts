@@ -12,7 +12,7 @@ import { guidModule } from '@qodalis/cli-guid';
 import { filesModule } from '@qodalis/cli-files';
 import { yesnoModule } from '@qodalis/cli-yesno';
 import { todoModule } from '@qodalis/cli-todo';
-import { stringModule } from '@qodalis/cli-string';
+import { standardPreset } from '@qodalis/cli-preset-standard';
 
 export interface TocEntry {
     id: string;
@@ -34,7 +34,7 @@ export class CoreConceptsComponent implements OnInit, OnDestroy {
         filesModule,
         yesnoModule,
         todoModule,
-        stringModule,
+        ...standardPreset,
     ];
 
     tryItOptions: CliOptions = {};

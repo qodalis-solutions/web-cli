@@ -4,7 +4,7 @@ import { CliEngine } from '@qodalis/cli';
 import { CliOptions, ICliModule } from '@qodalis/cli-core';
 import { guidModule } from '@qodalis/cli-guid';
 import { todoModule } from '@qodalis/cli-todo';
-import { stringModule } from '@qodalis/cli-string';
+import { textModule } from '@qodalis/cli-text';
 
 @Component({
     standalone: false,
@@ -17,7 +17,7 @@ export class EngineApiComponent {
     commandText = 'help';
     stateLog: string[] = [];
 
-    demoModules: ICliModule[] = [guidModule, todoModule, stringModule];
+    demoModules: ICliModule[] = [guidModule, todoModule, textModule];
     demoOptions: CliOptions = {};
 
     @ViewChild('demoCli') demoCli!: CliComponent;

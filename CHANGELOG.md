@@ -3,6 +3,92 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v3.0.0
+
+3.0 makes the engine small. `@qodalis/cli` with `@qodalis/cli-core` is about 77.0 KB (75.2 KiB) gzipped, against 187 KB in 2.16 (same measurement: the whole public API, xterm and rxjs left out), under the 76 KiB budget; with the full preset it is 99.8 KB (97.5 KiB) against a budget of 100 KiB. The commands that were built in moved into packages that load on first use, the panel and the test harness have their own packages, and the plugin API is version 3. The 2.x versions of the `@qodalis/*` packages will be deprecated on npm once 3.0.0 is published.
+
+### Moved: commands in packages
+
+The engine keeps `help`, `clear`, `echo`, `history`, `version`, `alias`, `unalias`, `export`, `unset`, `env`, `test`, `true`, `false`, `sleep` and `hotkeys`, and loads `pkg`, `configure`, `theme`, `font-size` and `snippet` on first use. These 29 commands (and 22 aliases) are in a package now:
+
+| Package (`pkg add <name>`) | Commands |
+|---|---|
+| `@qodalis/cli-nano` | `nano` |
+| `@qodalis/cli-htop` | `htop` |
+| `@qodalis/cli-text` | `json`, `diff`, `lorem`, `random`, `seq`, `yes` |
+| `@qodalis/cli-datetime` | `cal`, `time`, `timestamp` |
+| `@qodalis/cli-convert` | `convert`, `color` |
+| `@qodalis/cli-browser` | `open`, `clipboard`, `capture`, `ping`, `eval` |
+| `@qodalis/cli-system` | `ps`, `kill`, `services`, `uname`, `uptime`, `screen` |
+| `@qodalis/cli-debug` | `debug`, `events`, `feedback` |
+| `@qodalis/cli-server` | `server`, `ssh` |
+
+- New packages `@qodalis/cli-nano`, `-htop`, `-text`, `-datetime`, `-convert`, `-browser`, `-system`, `-debug` and `-server` (the server client: `serverModule`, `server`, `ssh`). The default entry of each exports its module (`<name>Module`) and the version only; the classes are at `@qodalis/cli-<name>/processors` (`@qodalis/cli-server/internals`).
+- `@qodalis/cli-text` replaces `@qodalis/cli-string`: the `string` command is unchanged. The last 2.x version of `@qodalis/cli-string` stays on npm.
+- **Presets.** `@qodalis/cli-preset-standard` exports `standardPreset` (nano, htop, text, datetime, convert, browser, system, debug) and `@qodalis/cli-preset-full` exports `fullPreset` (the standard preset and `serverModule`): exactly what 2.x had built in. Pass them as the modules (the wrappers' `modules` input or prop, or `engine.registerModules([...fullPreset, ...yourModules])` in plain TypeScript); the wrappers need no new option.
+- **A command that moved and is not installed** prints `<command>: command not found. It is part of @qodalis/cli-<name>.` and `pkg add <name>`; `help <command>` answers the same way.
+- Every command of a package is registered as a stub (name, aliases, description, parameters) and its code is imported once on first use (`lazyCommands`, the registry's `resolve`). `help` and tab completion read the stubs; while a chunk loads for more than about 150 ms the terminal shows the spinner, and a failed import leaves the stub so a retry works.
+
+### Moved: panel, test harness, server client
+
+- `@qodalis/cli-panel` (new) holds the panel (`CliPanelController`, the view helpers, the icons). The Angular, React and Vue wrappers need it as a peer dependency; a terminal-only host does not load it. The stylesheet is `@qodalis/cli-panel/assets/cli-panel.css` (the wrappers' all-in-one stylesheets import it); `@qodalis/cli/assets/cli-panel.css` is gone and `@qodalis/cli/assets/styles.css` no longer styles the panel.
+- `@qodalis/cli-testing` (new, a dev dependency) holds `CliTestHarness` and `runCliFileSystemContract`.
+- **`servers` needs the server module.** The engine no longer reads `CliEngineOptions.servers`: add `serverModule` from `@qodalis/cli-server` (or use `fullPreset`). The module has `bootPriority: -100`, so servers are connected before other modules start, as in 2.x. Without it the boot log warns that `@qodalis/cli-server` is not installed. `server-logs`, `server-jobs` and `data-explorer` declare it as a dependency. Plugins reach the manager through `ICliServerManager_TOKEN` (cli-core). With `pkg add server` the module connects to the configured servers when it registers.
+- The server client's output renderers `renderSingleOutput` and `renderServerResponse` are in `@qodalis/cli-server/internals` and are asynchronous now: a 2.x caller that imported them from `@qodalis/cli` and does not `await` gets a Promise.
+- New `ICliModule.bootPriority` (lower boots first, default 0, dependencies win); `priority` orders only `onAfterBoot`, as in 2.x.
+
+### Plugin API 3
+
+- `API_VERSION` is 3. A module built for CLI 2 is refused at boot: `Plugin "<name>" was built for CLI 2. Install a version for CLI 3.` `pkg add` and `pkg update` refuse it with the same sentence, and every `pkg` failure now exits with a non-zero code. New public methods `refusalMark()` and `refusalsSince()` on the core module registry, engine-internal `setPageRegistry(registry)` and `holdPageRegistry(registry)` (plugins must not call them; who owns the page's global registry while a bundle is injected, so an engine that boots meanwhile cannot take the bundle), and `reject(name, message)`: the engine drops a module whose provider was refused (a sealed token) and records the refusal, so `pkg add` reports it ("Nothing was installed") and saves nothing.
+- The shape of the API did not change: raise `apiVersion` to 3, accept `@qodalis/cli-core` `^3.0.0` (`requiredCoreVersion: '>=3.0.0 <4.0.0'`) and republish. `qd init` templates do this; `qd publish` and `qd doctor` flag a plugin that still targets 2.
+- A plugin depends on `@qodalis/cli-core` only, never on `@qodalis/cli`.
+- The game plugins on npm (`@qodalis/cli-2048`, `-minesweeper` and the others) are still built for CLI 2 and are skipped at boot until they are released for 3.
+- Every official plugin now declares `qodalis.apiVersion: 3` and a store category in its `package.json`, so the Plugin store lists its 3.0 versions as API 3 and `pkg add` accepts them. `tools/check-plugin-api.mjs` (a CI step) fails a plugin that lacks it. `@qodalis/cli-testing` and the two presets are not plugins and no longer carry the `qodalis-cli-plugin` keyword.
+
+### Removed
+
+- The package `@qodalis/create-cli-plugin`, the root script `create-plugin` and `tools/create-library.js`: use `qd init`.
+- From `@qodalis/cli`: the classes of the commands `pkg`, `configure`, `theme`, `font-size` and `snippet`, six input-mode classes, `parseScript` and `CliScriptSyntaxError` (internal now); `builtinProcessors`, `miscProcessors` and `systemProcessors`; the re-exports of `ICliUserSessionService_TOKEN` and `ICliUsersStoreService_TOKEN` (import them from `@qodalis/cli-core`).
+- The Angular wrapper's re-exports of engine classes (`ScriptLoaderService`, `CdnSourceName`, `CliPackageManagerService`, `CliCommandHistory`, `CliCommandExecutor`, `CommandParser` and its types, `openLink`, `getGreetingBasedOnTime`): import them from `@qodalis/cli`.
+- **Breaking: the shell of a server in token mode.** `CliServerOptions.unsafeHeadersInWebSocketUrl` (use WebSocket tickets) is removed and headers are never copied into a WebSocket URL. A browser terminal 3.0 opens the shell, events and logs sockets with a single-use ticket from `POST /api/v1/qcli/sessions/ws-ticket`, an endpoint of the users plugin. A server that protects its shell with a static token and has no users plugin (token mode) has no ticket endpoint, so its shell cannot be opened from a 3.0 browser: it needs the users plugin's WebSocket tickets (users mode). The terminal logs one warning per server. Also removed: the cli-core helpers `buildAuthenticatedWebSocketUrl` and `CliWebSocketAuthOptions` (use `buildServerWebSocketUrl` or `resolveServerWebSocketUrl`), the users plugin's guard aliases (`requireAuthGuard`, `requiredGroupsGuard`, `requiredPermissionsGuard`, `usersGuards`: use the guards of cli-core), the command name `data-explorer` (use `data`), and `pkg`'s fallback that read a plugin from a `window` global.
+- `DefaultThemes`, `DefaultThemeInfos` and `DefaultThemesType` (eager exports of `@qodalis/cli-core`): use `DefaultTheme`, `LightTheme`, `getBuiltInThemes()` and `loadBuiltInThemes()`. From `@qodalis/cli`: `themes`, `themeInfos` and `loadThemes`.
+- From `@qodalis/cli`: `expandGlobs`, `expandBraces` and `matchGlob` (glob expansion is internal now).
+- cli-core `satisfiesRangeSync`: use the asynchronous `satisfiesRangeOffline`; `minVersionOfRange` is asynchronous too.
+- Interface members marked "optional for backward compatibility" in cli-core (`ICliExecutionContext`, progress bars) are required now, and cli-core's "re-export for backward compatibility" lines are gone (the tokens are exported once, from `tokens`).
+
+### Changed
+
+- **`describe()` and `metadata.module` of the built-in commands** return the new category ids (`shell`, `settings`, `files`, `text`, ...) where 2.x returned `misc`, `system`, `file management` and so on. A host that filters on the old strings must use the new ids.
+- A later registration of a command wins between a lazy stub and an eager processor of the same name. `pkg add` of a bundle that registers no module fails with "did not register a module" and saves nothing. The Angular wrapper's `CliComponent` and `CliPanelComponent` are standalone (additive; `CliModule` still exports them).
+- History redaction of `--token`, `--password`, `--secret` and `--api-key` values (also as `--flag=value`) moved out of the engine: `@qodalis/cli-system` (in the standard and full presets) and `@qodalis/cli-server` register it through `ICliHistoryRedactors_TOKEN`. A host with neither module keeps those values in the history unless it registers its own redactor.
+- **`help` groups commands into fixed categories** instead of free text; "Misc" and "Uncategorized" are gone. The id is the command's `metadata.module`: `shell` (Shell), `settings` (Settings), `files` (Files), `text` (Text and data), `network` (Network), `encoding` (Encoding), `generators` (Generators), `datetime` (Date and time), `browser` (Browser), `system` (System), `server` (Server), `productivity` (Productivity), `games` (Games). Plugin authors: set one of these ids on your commands (type `CliCommandCategory`). A command that sets none is listed under its plugin's name; a custom string still works and is shown as its own group. Order: Shell, Settings, the other categories alphabetically, custom groups, then connected servers. The names are translated by the language packs.
+- `CliEngine.applyUserTheme` returns `Promise<boolean>`; `resolvePanelTheme` resolves built-in theme names only after `loadBuiltInThemes()` has been awaited.
+- `minVersionOfRange` (cli-core) is asynchronous. A plugin whose required core version range cannot be checked because the range reader cannot load is accepted, with a warning in the boot log.
+- `help`, `test` / `[`, glob expansion, the built-in themes other than the default and light ones, the WebAssembly glue and the version-range reader load on demand.
+
+### New
+
+- `engine.bootMetrics` (`timeToPromptMs` and the duration of each boot step); the `debug` command shows it.
+- `@qodalis/cli` exports `CliTranslationService`, `CliBackgroundServiceRegistry`, `CliEventBus` and the events `CLI_TERMINAL_READY_EVENT`, `CLI_TERMINAL_THEME_EVENT` and `CLI_TERMINAL_THEME_RESET_EVENT`. cli-core exports `DefaultTheme`, `LightTheme`, `BuiltInThemeNames`, `BuiltInThemeAliases`, `getBuiltInThemes()`, `builtInThemesLoaded()`, `loadBuiltInThemes()` (async: loads the other built-in themes on demand), the type `CliBuiltInThemes`, and `readThemeCache()` / `writeThemeCache(name, theme?)`, which replace the eager `DefaultThemes` and `DefaultThemeInfos`. Only the default and light themes ship in the first download, the others load when first used, and the colours of the last applied theme are cached in `localStorage`, so a saved theme shows from the first paint.
+- cli-core exports the type `CliCommandCategory` (the ids of the help categories).
+- The engine's build splits code (the heavier input modes, the script runner and the WebAssembly helper load when needed; the helper is requested when the browser is idle after the first prompt); the CommonJS build splits too. `tools/check-size.mjs` and `size-budget.json` hold the size budgets, and `tools/build-command-manifest.mjs` writes each package's `commands.manifest.ts` (CI checks it is current).
+
+### How to migrate
+
+1. Install `@qodalis/cli@^3`, `@qodalis/cli-core@^3` and `@qodalis/cli-preset-full@^3`, and pass `[...fullPreset, ...yourModules]` as the modules (`modules` input or prop, or `engine.registerModules(...)`). This brings every 2.x command back.
+2. Move `CliPanelController` and friends to `@qodalis/cli-panel`, `CliTestHarness` to `@qodalis/cli-testing`, and the removed re-exports to the packages named above.
+3. Raise your own inline modules (the `ICliModule`s of your host) to `apiVersion: API_VERSION` (exported by `@qodalis/cli-core`, it is 3). A module without it, or with a lower one, is refused at boot with a line in the boot log (`Plugin "<name>" was built for CLI 2. Install a version for CLI 3.`) and its commands are missing.
+4. A server in token mode (a shell token without the users plugin) needs the users plugin's WebSocket tickets before its shell works from a 3.0 browser.
+5. Plugin authors: `apiVersion: 3`, cli-core `^3.0.0`, republish.
+
+The migration page (`/docs/migrations/v3`) has the full table. The new Architecture page (`/docs/architecture`) explains the packages, boot, loading on first use, `pkg add` and the server client in six figures.
+
+### Docs
+
+- New page **Architecture** with six inline SVG figures (packages, commands by package and the two presets, boot, a command on first use, `pkg add`, a server command), in all 11 languages.
+- **Built-in commands** and the home page count are grouped by package, with the preset and the `pkg add` name of each. The plugins list has the nine new packages. The migration page is rewritten for 3.0 (the 2.0 sections are gone) and the qd page "Migrating from create-cli-plugin" is removed.
+- The Engine API, Panel API, Configuration, Getting started, Server integration and Connect your server pages say where the panel, the test harness and the server client are now. The AI guide has the section "Minimal core and plugins" and the updated package table, registration, testing and server recipes (topic headings unchanged).
+
 ## v2.16.0
 
 ### Docs: flows and tasks together, extension points, Console
@@ -457,7 +543,7 @@ The plugin runs with every server that has the data explorer, and uses the serve
 
 ## v2.0.0
 
-The first stable release of the 2.0 line: the same packages as 2.0.0-rc.4. Upgrading from 1.x: see [Upgrading to 2.0](https://cli.qodalis.com/docs/migration). The sections below list every change since 1.0.39.
+The first stable release of the 2.0 line: the same packages as 2.0.0-rc.4. Upgrading from 1.x: see [Upgrading to 2.0](https://cli.qodalis.com/docs/migrations/v2). The sections below list every change since 1.0.39.
 
 - **Framework-agnostic engine**: `@qodalis/cli` runs the terminal in any page (`CliEngine`); `@qodalis/angular-cli`, `@qodalis/react-cli` and `@qodalis/vue-cli` wrap it with a terminal and a collapsible panel, and `@qodalis/electron-cli` adds native dialogs, clipboard and file transfer.
 - **Modules**: commands are registered through `ICliModule` (the `modules` input/prop, `resolveCliModuleProvider()` or `engine.registerModule()`), with lifecycle hooks, dependencies, configuration and translations; the deprecated processor-only APIs are gone.
@@ -538,7 +624,7 @@ Second release candidate: fixes found while testing rc.1, plugin-development hel
 
 ## v2.0.0-rc.1
 
-Release candidate for 2.0.0: the API is frozen, only fixes go in until 2.0.0. Upgrading from 1.x or an earlier beta: see [Upgrading to 2.0](https://cli.qodalis.com/docs/migration).
+Release candidate for 2.0.0: the API is frozen, only fixes go in until 2.0.0. Upgrading from 1.x or an earlier beta: see [Upgrading to 2.0](https://cli.qodalis.com/docs/migrations/v2).
 
 ### Breaking: deprecated APIs removed
 
@@ -550,7 +636,7 @@ Release candidate for 2.0.0: the API is frozen, only fixes go in until 2.0.0. Up
 
 ### Docs site
 
-- New page **Upgrading to 2.0** (`/docs/migration`): packages, registering commands through modules in each framework, every removed or renamed API with its replacement, and the server versions to use.
+- New page **Upgrading to 2.0** (`/docs/migrations/v2`): packages, registering commands through modules in each framework, every removed or renamed API with its replacement, and the server versions to use.
 - READMEs register commands through modules and use the `welcome` option (they still showed `registerProcessors()`, the `processors` prop and the removed `welcomeMessage` option).
 
 ### Dependencies

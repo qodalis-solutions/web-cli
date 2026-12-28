@@ -3,7 +3,7 @@ import { CliOptions, ICliModule } from '@qodalis/cli-core';
 import { guidModule } from '@qodalis/cli-guid';
 import { filesModule } from '@qodalis/cli-files';
 import { todoModule } from '@qodalis/cli-todo';
-import { stringModule } from '@qodalis/cli-string';
+import { standardPreset } from '@qodalis/cli-preset-standard';
 
 @Component({
     standalone: false,
@@ -17,7 +17,7 @@ export class GettingStartedComponent {
         guidModule,
         filesModule,
         todoModule,
-        stringModule,
+        ...standardPreset,
     ];
 
     tryItOptions: CliOptions = {};

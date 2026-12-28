@@ -16,17 +16,31 @@ The npm, NuGet and PyPI packages a plugin author uses, by role.
 | Package | Role |
 |---|---|
 | `@qodalis/cli-core` | Web plugin API: `ICliModule`, `ICliCommandProcessor`, `ICliExecutionContext`, `CliProcessCommand`, `API_VERSION`, `DefaultLibraryAuthor`, `bootCliModule`, colors, tokens. The only runtime dependency of a web plugin. |
-| `@qodalis/cli` | Framework-agnostic engine: `CliEngine`, `CliTestHarness` (for tests). |
+| `@qodalis/cli` | Framework-agnostic engine: `CliEngine` and the shell commands (`help`, `echo`, `alias`, `export`, `pkg`, `configure`, `theme`, ...). Since 3.0 it holds only these; a plugin never depends on it. |
+| `@qodalis/cli-panel` | The tabbed, resizable panel (`CliPanelController`, the stylesheet `@qodalis/cli-panel/assets/cli-panel.css`). A peer dependency of the three wrappers. |
+| `@qodalis/cli-testing` | `CliTestHarness` and `runCliFileSystemContract`, for plugin tests (a dev dependency). |
+| `@qodalis/cli-nano`, `-htop`, `-text`, `-datetime`, `-convert`, `-browser`, `-system`, `-debug`, `-server` | The commands that were built into the 2.x engine, one package per group (`pkg add nano`, `pkg add text`, ...). Each exports `<name>Module`; classes are at `@qodalis/cli-<name>/processors` (`@qodalis/cli-server/internals`). `cli-server` is the server client (`serverModule`). |
+| `@qodalis/cli-preset-standard`, `-full` | `standardPreset` (the eight packages that need no server) and `fullPreset` (standard plus `serverModule`, the 2.x command set): arrays of modules, spread into `modules`. |
 | `@qodalis/angular-cli` | Angular wrapper: `CliModule`, `<cli>`, `<cli-panel>`, `resolveCliModuleProvider`. |
 | `@qodalis/react-cli` | React wrapper: `Cli`, `CliPanel`, `CliProvider`, `CliConfigProvider`. |
 | `@qodalis/vue-cli` | Vue 3 wrapper: `Cli`, `CliPanel`, `CliConfigProvider`. |
 | `qodalis` | The `qd` / `qodalis` command-line tool: scaffold (`qd init`), sign in, publish to npm and the plugin store (`npm i -g qodalis`). |
-| `@qodalis/create-cli-plugin` | Deprecated wrapper around `qd init`. |
 | `@qodalis/cli-<name>` | Published web plugins (`@qodalis/cli-guid`, `@qodalis/cli-todo`, ...). Each exports `<name>Module`. |
 | `@qodalis/cli-server-abstractions` (npm) | Node server plugin API. Server: `@qodalis/cli-server-node`. |
 | `Qodalis.Cli.Abstractions` (NuGet) | .NET server plugin API. Server: `Qodalis.Cli`. |
 | `qodalis-cli-server-abstractions` (PyPI, import `qodalis_cli_server_abstractions`) | Python server plugin API. Server: `qodalis-cli-server` (import `qodalis_cli`). |
 | `@qodalis/mcp-cli` | MCP server for AI assistants: docs search, API lookup, plugin scaffolding, and (with `QCLI_URL`) driving a CLI server. |
+
+### Minimal core and plugins
+
+Since 3.0 the engine is small and everything else is a plugin. The engine `@qodalis/cli` has the shell and the commands every script needs (`help`, `clear`, `echo`, `history`, `version`, `alias`, `unalias`, `export`, `unset`, `env`, `test`, `true`, `false`, `sleep`, `hotkeys`; `pkg`, `configure`, `theme`, `font-size`, `snippet` load on first use). The other commands live in packages (`nano`, `htop`, `text`, `datetime`, `convert`, `browser`, `system`, `debug`, `server`) that a host lists in `modules` (or installs at run time with `pkg add <name>`); the presets `standardPreset` and `fullPreset` are ready-made lists.
+
+- **A plugin depends on `@qodalis/cli-core` only, never on `@qodalis/cli`.** What it needs from the engine it gets at run time through a token and an interface from cli-core. An engine import would put a second engine in the page, because a `pkg add` bundle inlines its dependencies.
+- **Commands load on first use.** A module registers stubs (name, aliases, description, parameters, no command code); `help` and completion read the stubs, and the first run of a command imports the package's chunk once. Boot work (restoring a theme, connecting to servers) stays in the module's `onInit` or an eager service. `help`, `test` / `[`, glob expansion, the built-in themes other than the default and light ones, the WebAssembly helper and the version-range reader load on demand too.
+- **`servers` needs the server module.** The engine no longer reads `CliEngineOptions.servers`; add `serverModule` from `@qodalis/cli-server` (or use `fullPreset`). The module has `bootPriority: -100`, so servers are connected before other modules start. `bootPriority` (lower first, default 0, dependencies win) orders boot; `priority` orders only `onAfterBoot`.
+- **A moved command that is not installed** prints which package has it (`cal: command not found. It is part of @qodalis/cli-datetime. Install it for this browser:  pkg add datetime`).
+- **Plugin API 3.** `API_VERSION` is 3. A module built for 2 is refused at boot (`Plugin "<name>" was built for CLI 2. Install a version for CLI 3.`), and `pkg add` and `pkg update` refuse it too. The shape of the API did not change: raise `apiVersion` to 3, accept cli-core `^3.0.0` (and `requiredCoreVersion: '>=3.0.0 <4.0.0'`) and republish.
+- `engine.bootMetrics` has the time to the first prompt and each boot step; the `debug` command shows it.
 
 ### Shipping the CLI under your own name
 
@@ -68,8 +82,8 @@ const { dark } = useAppSettings();
 - The host's `theme` is the default. A theme the user applies with the `theme` command (`theme apply dracula`, `theme set`, `theme import`) wins over it, is saved, and restyles the panel too; `theme reset` returns to the host's theme, which follows the host again from then on. Without a host `theme`, the terminals keep the user's saved theme and the panel uses the dark palette (or, with `syncTheme: true`, colors derived from the terminal).
 - **Theme picker**: the panel's header has a theme button (a Theme group in the ⋮ menu of a narrow panel) with Auto, Light, Dark, Custom and, under "More themes", the terminal themes. A pick restyles the panel and all its terminals, is remembered in `localStorage` and wins over the host's `theme` on the next load; the host's next `theme` change (or `setTheme()`) applies again and forgets it. **Custom** shows color pickers for background, text and accent (starting from the current look, kept for the next time). The picker and the `theme` command share the command's saved state: a terminal theme is saved as `theme apply <name>`, Custom as custom colors, Auto/Light/Dark clear it as `theme reset` does; `theme apply` checks that theme in the picker, `theme set` shows its colors under Custom, `theme reset` returns the panel to the host's theme. The panel reports a pick as `{ theme, scheme, colors? }`: `(themeChange)` in Angular, `onThemeChange` in React, `@theme-change` in Vue, `callbacks.onThemeChange` on `CliPanelController` (`controller.pickTheme(name, colors?)` and `setCustomThemeColor(key, '#rrggbb')` pick from code). The host's own theme changes do not fire it. `themePicker: false` hides the picker.
 - **Send key** (phones): the panel's keyboard button (Send key in the ⋮ menu of a narrow panel) lists the keys phone keyboards lack: Ctrl+C, Ctrl+L, Ctrl+A/E/U/K/W/Y/D, Esc, Tab, Shift+Tab, ↑/↓ (history), and "Ctrl + key" (the next letter typed gets Ctrl; the button shows it). The keys of the full-screen command running (its `controls.keys`, e.g. nano's Save and Exit) come first. Keys are sent as real keydowns to the active terminal, which keeps the focus. `sendKeys: false` hides it. The same helpers are exported for hosts with their own key bars: `sendTerminalKey`, `sendTerminalKeyPress`, `CLI_SEND_KEYS`, `CLI_KEY_PRESSES`, `ctrlLetterPress`, `CliStickyModifier`, `applyStickyCtrlToKeyboard`.
-- The dropdowns and the context menu use the theme too. Stylesheets can override the CSS variables (`--cli-panel-bg`, `--cli-panel-accent`, `--cli-panel-font`, `--cli-panel-radius`, ... listed at the top of `@qodalis/cli/assets/cli-panel.css`).
-- `resolvePanelTheme(theme, prefersDark)` and `CliPanelPalettes` (from `@qodalis/cli-core`) give the resolved CSS variables and terminal theme, for hosts that style other parts of the page to match.
+- The dropdowns and the context menu use the theme too. Stylesheets can override the CSS variables (`--cli-panel-bg`, `--cli-panel-accent`, `--cli-panel-font`, `--cli-panel-radius`, ... listed at the top of `@qodalis/cli-panel/assets/cli-panel.css`).
+- `resolvePanelTheme(theme, prefersDark)` and `CliPanelPalettes` (from `@qodalis/cli-core`) give the resolved CSS variables and terminal theme, for hosts that style other parts of the page to match. Only the default and light themes ship in the first download: `await loadBuiltInThemes()` (cli-core) before `resolvePanelTheme` resolves any other built-in name, and `getBuiltInThemes()`, `BuiltInThemeNames` and `DefaultTheme`/`LightTheme` replace the removed `DefaultThemes`/`DefaultThemeInfos`. The last applied theme's colours are cached in `localStorage`, so a saved theme shows from the first paint.
 
 ### Phones
 

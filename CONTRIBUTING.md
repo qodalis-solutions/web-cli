@@ -57,7 +57,7 @@ CI runs lint, build and test on the projects your change affects.
 - TypeScript, 4-space indent, single quotes, semicolons (see `.editorconfig`).
 - Tests live in `src/tests/` of each package as `*.spec.ts`.
 - New plugins are scaffolded, never hand-made:
-  `pnpm run create-plugin -- --name <name> --description "<desc>" --processor-name <PascalCase>`.
+  `pnpm run qd init <name> --description "<desc>" --processor-name <PascalCase>`.
 - Public interfaces in `packages/core` carry JSDoc; they end up in the TypeDoc site.
 - User-visible strings in the engine go through the translation service
   (`context.services.translation.t(key, fallback)`), with keys added to the
