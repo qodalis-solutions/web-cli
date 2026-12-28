@@ -20,6 +20,24 @@
     The app lists its servers in the CLI options. Each one is connected at startup; a server that cannot be reached
     is retried every 30 seconds and its commands appear when it comes back.
 </p>
+<p>
+    Since 3.0 the server client is a package of its own, <code>&#64;qodalis/cli-server</code>, and the engine no longer
+    reads <code>servers</code> itself. Add its module next to the option, or use the full preset (the standard preset plus the
+    server client):
+</p>
+<pre><code class="language-typescript">import &#123; serverModule &#125; from '&#64;qodalis/cli-server';
+// or: import &#123; fullPreset &#125; from '&#64;qodalis/cli-preset-full';
+
+// the wrappers' `modules` input or prop, or engine.registerModules([...]):
+modules: [serverModule, ...otherModules]   // or [...fullPreset, ...otherModules]</code></pre>
+<p>
+    Without it the boot log warns that servers are configured but <code>&#64;qodalis/cli-server</code> is not installed, and
+    no server command exists. The module connects before any other module starts, so the commands of the servers exist when
+    plugins boot. <code>server-logs</code>, <code>server-jobs</code> and <code>data-explorer</code> need it too (they declare it as a
+    dependency). In a terminal that has none, <code>pkg add server</code> installs it and connects to the configured servers.
+    The classes (<code>CliServerManager</code> and the rest) are in <code>&#64;qodalis/cli-server/internals</code>; plugins
+    reach the manager through <code>ICliServerManager_TOKEN</code> from <code>&#64;qodalis/cli-core</code>.
+</p>
 <pre><code class="language-typescript">servers: [
     &#123; name: 'node', url: 'http://localhost:8047' &#125;,
     &#123; name: 'ops', url: 'https://ops.example.com', headers: &#123; Authorization: 'Bearer ' + token &#125; &#125;,
@@ -400,12 +418,14 @@ CliServerOptions(enable_shell=True, shell=CliShellOptions(token=os.environ["QCLI
 <pre><code class="language-csharp">// .NET
 cli.EnableShell(o =&gt; &#123; o.Token = builder.Configuration["Shell:Token"]; o.IdleTimeout = TimeSpan.FromMinutes(15); &#125;);</code></pre>
 <p>
-    Client side, token mode needs the header on the server entry and, because the shell socket reads the token from the
-    URL, <code>unsafeHeadersInWebSocketUrl</code> (the token then shows in access and proxy logs; prefer users mode for
-    anything beyond a private network):
+    Client side, token mode needs the token as a header on the server entry (<code>headers: &#123; Authorization: 'Bearer ' + shellToken &#125;</code>).
+    A browser cannot send headers on a WebSocket, and since 3.0 the terminal never copies them into the socket URL
+    (<code>unsafeHeadersInWebSocketUrl</code> is gone): it asks the server for a single-use ticket
+    (<code>POST /api/v1/qcli/sessions/ws-ticket</code>, an endpoint of the users plugin) and opens the socket with
+    <code>?ticket=</code>. A server in token mode has no users plugin and so no ticket endpoint: <strong>a 3.0 browser
+    terminal cannot open its shell</strong> (the socket connects without credentials and is refused, and the console warns once).
+    Use users mode for a shell that is opened from a browser.
 </p>
-<pre><code class="language-typescript">servers: [&#123; name: 'ops', url: 'https://ops.example.com', headers: &#123; Authorization: 'Bearer ' + shellToken &#125;,
-    unsafeHeadersInWebSocketUrl: true &#125;]</code></pre>
 <p>In every mode:</p>
 <ul>
     <li><strong>Session-bound</strong> (users mode): logout, expiry, an administrator revoking the session, disabling the user or removing <code>shell:execute</code> closes open shells immediately.</li>

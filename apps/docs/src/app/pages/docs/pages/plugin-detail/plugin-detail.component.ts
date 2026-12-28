@@ -9,7 +9,7 @@ import { regexModule } from '@qodalis/cli-regex';
 import { textToImageModule } from '@qodalis/cli-text-to-image';
 import { speedTestModule } from '@qodalis/cli-speed-test';
 import { browserStorageModule } from '@qodalis/cli-browser-storage';
-import { stringModule } from '@qodalis/cli-string';
+import { textModule } from '@qodalis/cli-text';
 import { todoModule } from '@qodalis/cli-todo';
 import { curlModule } from '@qodalis/cli-curl';
 import { passwordGeneratorModule } from '@qodalis/cli-password-generator';
@@ -32,15 +32,31 @@ import { stopwatchModule } from '@qodalis/cli-stopwatch';
 import { wgetModule } from '@qodalis/cli-wget';
 import { jobsModule } from '@qodalis/cli-server-jobs';
 import { dataExplorerModule } from '@qodalis/cli-data-explorer';
+import { nanoModule } from '@qodalis/cli-nano';
+import { htopModule } from '@qodalis/cli-htop';
+import { datetimeModule } from '@qodalis/cli-datetime';
+import { convertModule } from '@qodalis/cli-convert';
+import { browserModule } from '@qodalis/cli-browser';
+import { systemModule } from '@qodalis/cli-system';
+import { debugModule } from '@qodalis/cli-debug';
+import { serverModule } from '@qodalis/cli-server';
 
-const MODULE_MAP: Record<string, ICliModule> = {
+export const MODULE_MAP: Record<string, ICliModule> = {
+    serverModule,
+    nanoModule,
+    htopModule,
+    datetimeModule,
+    convertModule,
+    browserModule,
+    systemModule,
+    debugModule,
     dataExplorerModule,
     guidModule,
     regexModule,
     textToImageModule,
     speedTestModule,
     browserStorageModule,
-    stringModule,
+    textModule,
     todoModule,
     curlModule,
     passwordGeneratorModule,
@@ -64,6 +80,15 @@ const MODULE_MAP: Record<string, ICliModule> = {
     wgetModule,
     jobsModule,
 };
+
+/** The modules the Try It terminal of a plugin boots: its own and its `tryItDeps`. */
+export function resolveTryItModules(plugin: PluginData): ICliModule[] {
+    const mod = MODULE_MAP[plugin.moduleExport];
+    const deps = (plugin.tryItDeps ?? [])
+        .map((name) => MODULE_MAP[name])
+        .filter(Boolean);
+    return mod ? [mod, ...deps] : [];
+}
 
 @Component({
     standalone: false,
@@ -95,11 +120,7 @@ export class PluginDetailComponent implements OnInit {
 
             this.plugin = PLUGINS.find((p) => p.id === params['pluginId']);
             if (this.plugin) {
-                const mod = MODULE_MAP[this.plugin.moduleExport];
-                const deps = (this.plugin.tryItDeps ?? [])
-                    .map((name) => MODULE_MAP[name])
-                    .filter(Boolean);
-                this.tryItModules = mod ? [mod, ...deps] : [];
+                this.tryItModules = resolveTryItModules(this.plugin);
             }
             this.cdr.markForCheck();
         });

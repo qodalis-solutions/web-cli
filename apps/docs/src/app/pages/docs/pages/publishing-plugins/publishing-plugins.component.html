@@ -50,9 +50,9 @@
   "name": "&#64;acme/cli-weather",
   "keywords": ["qodalis-cli-plugin"],
   "unpkg": "dist/umd/index.global.js",
-  "peerDependencies": &#123; "&#64;qodalis/cli-core": "^2.8.0" &#125;,
+  "peerDependencies": &#123; "&#64;qodalis/cli-core": "^3.0.0" &#125;,
   "qodalis": &#123;
-    "apiVersion": 2,
+    "apiVersion": 3,
     "category": "tools",
     "icon": "assets/icon.svg",
     "screenshots": ["assets/shot-1.png"],
@@ -72,9 +72,9 @@
       <td><code>apiVersion</code></td>
       <td>
         The module API the bundle needs (the <code>apiVersion</code> of your
-        <code>ICliModule</code>, today <code>2</code>). Without it the
-        plugin store takes the major of the core peer range (<code>^2.8.0</code>
-        → 2), then 2.
+        <code>ICliModule</code>, today <code>3</code>). Without it the
+        plugin store takes the major of the core peer range (<code>^3.0.0</code>
+        → 3), then 2, and a CLI 3 terminal refuses that version.
       </td>
     </tr>
     <tr>
@@ -155,8 +155,8 @@ npm publish --access public</code></pre>
   <strong
     >The <code>&#64;qodalis/cli-core</code> peer range decides which CLIs a
     version runs on, so set it honestly</strong
-  >: to the oldest core you built and tested against (<code>^2.8.0</code> when
-  you use an API added in 2.8.0), not to <code>*</code>. The plugin store and
+  >: to the oldest core you built and tested against (<code>^3.1.0</code> when
+  you use an API added in 3.1.0), not to <code>*</code>. The plugin store and
   <code>pkg</code> trust it.
 </p>
 <ul>
@@ -166,7 +166,7 @@ npm publish --access public</code></pre>
     range accepts the running <code>&#64;qodalis/cli-core</code> version
     (<code>^</code>, <code>~</code>, <code>&gt;=</code>, <code>&lt;</code>,
     x-ranges and <code>||</code>). A version that does not fit is refused with
-    the reason (<code>needs CLI 2.9.0 or newer</code>) and the newest one that
+    the reason (<code>needs CLI 3.1.0 or newer</code>) and the newest one that
     works; <code>pkg check</code> and <code>pkg update</code> never offer it.
   </li>
   <li>
@@ -353,7 +353,7 @@ npm publish --access public</code></pre>
   <span class="code-label">TypeScript</span>
   <pre><code>interface MarketplaceVersion &#123;
   version: string;           // semver
-  apiVersion: number;        // module API the bundle needs (today 2)
+  apiVersion: number;        // module API the bundle needs (today 3)
   coreRange: string | null;  // peer range on &#64;qodalis/cli-core
   bundle: string;            // path inside the package, e.g. "umd/index.global.js"
   integrity: string;         // "sha384-&lt;base64&gt;" of the bundle's bytes

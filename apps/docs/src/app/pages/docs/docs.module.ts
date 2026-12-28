@@ -13,11 +13,17 @@ const routes: Routes = [
         children: [
             {
                 path: '',
-                redirectTo: 'what-is-qodalis',
+                redirectTo: 'what-is-qodalis-cli',
                 pathMatch: 'full',
             },
             {
+                // The page was called what-is-qodalis before it was renamed
                 path: 'what-is-qodalis',
+                redirectTo: 'what-is-qodalis-cli',
+                pathMatch: 'full',
+            },
+            {
+                path: 'what-is-qodalis-cli',
                 loadChildren: () =>
                     import('./pages/what-is-qodalis/what-is-qodalis.module').then(
                         (m) => m.WhatIsQodalisModule,
@@ -38,11 +44,37 @@ const routes: Routes = [
                     ),
             },
             {
-                path: 'migration',
+                path: 'architecture',
                 loadChildren: () =>
-                    import('./pages/migration/migration.module').then(
-                        (m) => m.MigrationModule,
+                    import('./pages/architecture/architecture.module').then(
+                        (m) => m.ArchitectureModule,
                     ),
+            },
+            {
+                path: 'migrations/v3',
+                loadChildren: () =>
+                    import('./pages/migration-v3/migration-v3.module').then(
+                        (m) => m.MigrationV3Module,
+                    ),
+            },
+            {
+                path: 'migrations/v2',
+                loadChildren: () =>
+                    import('./pages/migration-v2/migration-v2.module').then(
+                        (m) => m.MigrationV2Module,
+                    ),
+            },
+            {
+                // A group of pages without a page of its own: open the newest
+                path: 'migrations',
+                redirectTo: 'migrations/v3',
+                pathMatch: 'full',
+            },
+            {
+                // The single migration page became "Migrating to 3.0"
+                path: 'migration',
+                redirectTo: 'migrations/v3',
+                pathMatch: 'full',
             },
             {
                 path: 'built-in-commands',

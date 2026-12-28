@@ -2,7 +2,7 @@
 
 ### Scaffolding a web plugin with create-cli-plugin
 
-`qd init` (the `qodalis` package; `@qodalis/create-cli-plugin` is a wrapper around it) generates a ready-to-build web plugin, either standalone (its own npm project) or inside the web-cli monorepo.
+`qd init` (the `qodalis` package; the old package `@qodalis/create-cli-plugin` was removed in 3.0) generates a ready-to-build web plugin, either standalone (its own npm project) or inside the web-cli monorepo.
 
 ```bash
 # Standalone, interactive (npm i -g qodalis; or: npx qodalis init)
@@ -12,7 +12,7 @@ qd init
 qd init weather --description "Weather forecasts" --processor-name Weather
 
 # Inside the web-cli monorepo (builds the scaffolder first)
-pnpm run create-plugin -- --name weather --description "Weather forecasts" --processor-name Weather
+pnpm run qd -- init weather --description "Weather forecasts" --processor-name Weather
 ```
 
 - Flags: `-n, --name <name>` (lowercase; becomes the command; the package is `@qodalis/cli-<name>` in the monorepo, `<scope>/cli-<name>` elsewhere), `-d, --description <description>` (default `CLI extension for <name>`), `-p, --processor-name <name>` (PascalCase; default: PascalCase of the name; the class is `Cli<ProcessorName>CommandProcessor`). Without `--name` it prompts.
@@ -27,7 +27,7 @@ src/
   cli-entrypoint.ts                    # UMD entry: bootCliModule(module) for `pkg add`
   lib/
     index.ts                           # barrel
-    version.ts                         # LIBRARY_VERSION, API_VERSION = 2
+    version.ts                         # LIBRARY_VERSION, API_VERSION = 3
     processors/cli-<name>-command-processor.ts
   tests/index.spec.ts                  # Jasmine-style describe/it/expect
 tsup.config.ts                         # CJS + ESM + d.ts, plus IIFE bundle in dist/umd
@@ -42,7 +42,7 @@ package.json                           # name @qodalis/cli-<name> (monorepo) or 
 import { API_VERSION, ICliModule } from '@qodalis/cli-core';
 
 export const weatherModule: ICliModule = {
-    apiVersion: API_VERSION,          // required; modules below the runtime's API_VERSION (2) are rejected at boot
+    apiVersion: API_VERSION,          // required; modules below the runtime's API_VERSION (3) are rejected at boot
     name: '@qodalis/cli-weather',     // required; unique id
     version: '1.0.0',
     description: 'Weather forecasts',
@@ -61,7 +61,7 @@ export const weatherModule: ICliModule = {
 ```
 
 - `config?: Record<string, any>` and `configure?(config): ICliModule` support configurable modules; implement `ICliConfigurableModule<TConfig>` and return a copy: `configure(config) { return { ...this, config }; }`. Hosts then pass `weatherModule.configure({ units: 'metric' })`.
-- Only `apiVersion` and `name` are required. Use the `API_VERSION` constant (core exports `API_VERSION = 2`; scaffolded plugins keep their own copy in `src/lib/version.ts`).
+- Only `apiVersion` and `name` are required. Use the `API_VERSION` constant (core exports `API_VERSION = 3`; scaffolded plugins keep their own copy in `src/lib/version.ts`).
 - Removed in 2.0.0-rc.1: `ICliUmdModule`, `bootUmdModule`, `registerProcessor(s)`, `resolveCommandProcessorProvider`, `CliCommandProcessor_TOKEN` and the `processors` input/prop. Always wrap processors in a module.
 
 ### ICliCommandProcessor
@@ -82,7 +82,7 @@ export class CliHelloCommandProcessor implements ICliCommandProcessor {
     author = { name: 'Jane Doe', email: 'jane@example.com' };
     version = '1.0.0';
     acceptsRawInput = true;           // text after the command -> command.value / command.positionals
-    metadata = { icon: '👋', module: '@acme/cli-hello' };
+    metadata = { icon: '👋', module: 'text' };  // help category, see "Help categories"
     parameters = [
         { name: 'shout', aliases: ['s'], description: 'Upper-case the greeting', required: false, type: 'boolean' },
     ];
@@ -237,12 +237,12 @@ export class CliNotesCommandProcessor implements ICliCommandProcessor {
 ```typescript
 metadata = {
     icon: '🌦',                       // string or CliIcon, shown in help
-    module: '@qodalis/cli-weather',  // owning module name
+    module: 'network',               // help category (one of the ids in "Help categories")
     hidden: false,                   // true: not listed by `help`, still runnable
     sealed: false,                   // true: cannot be replaced/removed (can still be extended)
     requireServer: false,            // the command needs a connected server
-    requiredCoreVersion: '2.0.0',    // skip the processor at boot if @qodalis/cli-core is older
-    requiredCliVersion: '2.0.0',     // same for @qodalis/cli
+    requiredCoreVersion: '3.0.0',    // skip the processor at boot if @qodalis/cli-core is older
+    requiredCliVersion: '3.0.0',     // same for @qodalis/cli (a plugin states what it needs; it never imports @qodalis/cli)
     literalInput: false,             // true: pass the whole line verbatim (no pipes, ;, &&, $VAR expansion)
     requireAuth: true,               // a signed-in user is required
     requiredGroups: ['admin'],       // user must be in one of these groups (implies requireAuth)
@@ -253,6 +253,22 @@ metadata = {
 - `requireAuth`, `requiredGroups` and `requiredPermissions` are enforced by core guards only when an auth module registers an `ICliAuthorizationService` (e.g. `@qodalis/cli-users`); without one they are informational.
 - Declare the permission names your module uses in `ICliModule.permissions` (`{ name: 'weather:write', description: 'Change weather settings' }`) so admins can list and grant them.
 - Inside a command, check ad hoc with the authorization service: `context.services.get(ICliAuthorizationService_TOKEN)?.can('weather:write')`.
+
+### Help categories
+
+`help` groups commands into fixed categories. Set `metadata.module` to one of these ids (the type `CliCommandCategory` from `@qodalis/cli-core`); pick one for your command.
+
+| Id | Name | Id | Name |
+|---|---|---|---|
+| `shell` | Shell | `system` | System |
+| `settings` | Settings | `server` | Server |
+| `files` | Files | `productivity` | Productivity |
+| `text` | Text and data | `games` | Games |
+| `network` | Network | `encoding` | Encoding |
+| `generators` | Generators | `datetime` | Date and time |
+| `browser` | Browser | | |
+
+A command that sets none is listed under its plugin's name; a custom string still works and is shown as its own group. Order: Shell, Settings, the other categories alphabetically, custom groups, then connected servers. "Misc" and "Uncategorized" no longer exist. Sub-commands inherit their parent's category, so set it on the root processor only.
 
 ### Command guards
 
@@ -640,7 +656,7 @@ export class EchoTimestampProcessor implements ICliCommandProcessor {
 
 ### Registering a module in a host app
 
-Hosts pass plugin modules to the terminal: Angular DI or `[modules]`, React/Vue `modules` prop, or `CliEngine.registerModule` in plain TypeScript.
+Hosts pass plugin modules to the terminal: Angular DI or `[modules]`, React/Vue `modules` prop, or `CliEngine.registerModule` in plain TypeScript. Since 3.0 the engine has only the shell commands: a host adds `...standardPreset` (`@qodalis/cli-preset-standard`: nano, htop, text, datetime, convert, browser, system, debug) or `...fullPreset` (`@qodalis/cli-preset-full`: standard plus `serverModule` from `@qodalis/cli-server`) to `modules` for the other built-in commands. The option `servers` needs `serverModule` (or `fullPreset`) in `modules`: the engine no longer reads it, and the boot log warns when it is set without the module.
 
 ```typescript
 // Angular (NgModule)
@@ -658,8 +674,9 @@ export class AppModule {}
 ```tsx
 // React
 import { Cli, CliConfigProvider } from '@qodalis/react-cli';
+import { fullPreset } from '@qodalis/cli-preset-full';
 
-<Cli modules={[guidModule, weatherModule]} />
+<Cli modules={[...fullPreset, guidModule, weatherModule]} />
 // or share config: <CliConfigProvider modules={modules} options={options}><Cli /></CliConfigProvider>
 ```
 
@@ -667,7 +684,8 @@ import { Cli, CliConfigProvider } from '@qodalis/react-cli';
 <!-- Vue 3 -->
 <script setup lang="ts">
 import { Cli } from '@qodalis/vue-cli';
-const modules = [guidModule, weatherModule];
+import { fullPreset } from '@qodalis/cli-preset-full';
+const modules = [...fullPreset, guidModule, weatherModule];
 </script>
 <template>
   <Cli :modules="modules" />
@@ -679,9 +697,10 @@ const modules = [guidModule, weatherModule];
 import '@xterm/xterm/css/xterm.css';
 import { CliEngine } from '@qodalis/cli';
 import { CliLogLevel } from '@qodalis/cli-core';
+import { standardPreset } from '@qodalis/cli-preset-standard';
 
 const engine = new CliEngine(document.getElementById('terminal')!, { logLevel: CliLogLevel.INFO });
-engine.registerModule(weatherModule);          // or registerModules([...]); before start()
+engine.registerModules([...standardPreset, weatherModule]);   // or registerModule(weatherModule); before start()
 await engine.start();
 ```
 
@@ -726,9 +745,9 @@ The plugin store (`https://plugins.qodalis.com/`, the built-in `pkg` source `qod
   "name": "@acme/cli-weather",
   "keywords": ["qodalis-cli-plugin"],
   "unpkg": "dist/umd/index.global.js",
-  "peerDependencies": { "@qodalis/cli-core": "^2.8.0" },
+  "peerDependencies": { "@qodalis/cli-core": "^3.0.0" },
   "qodalis": {
-    "apiVersion": 2,
+    "apiVersion": 3,
     "category": "tools",
     "serverPackages": [{ "ecosystem": "npm", "name": "@acme/cli-server-plugin-weather" }]
   }
@@ -744,16 +763,16 @@ pkg add weather                  # short names resolve through the plugin store
 ```
 
 - The keyword `qodalis-cli-plugin` is how the indexer finds the package; `qd init` writes it and the `qodalis` block; `qd publish` checks them and submits the package (see "qd: publishing and claiming a package").
-- `qodalis.apiVersion` is the module API the bundle needs (falls back to the major of the `@qodalis/cli-core` peer range, then 2). The `@qodalis/cli-core` peer range decides which CLIs a version runs on: set it to the oldest core you built against (`^2.8.0`), never `*`. `category`: `tools`, `data`, `games`, `language`, `server` or `other`. `icon` / `screenshots` are package paths or URLs.
-- `pkg add` installs the newest listed version whose API matches the CLI and whose core peer range accepts the running `@qodalis/cli-core`, refuses one that does not (`needs CLI 2.9.0 or newer`) or was flagged/unlisted (naming the newest that works), and refuses a bundle whose SHA-384 differs from the recorded one. The hash is saved (`Package.integrity`) and the bundle is loaded with the `integrity` attribute at every start.
+- `qodalis.apiVersion` is the module API the bundle needs (this CLI refuses a plugin whose API version is missing or lower than 3: `Plugin "<name>" was built for CLI 2. Install a version for CLI 3.`). The `@qodalis/cli-core` peer range decides which CLIs a version runs on: set it to the oldest core you built against (`^3.0.0`), never `*`. `category`: `tools`, `data`, `games`, `language`, `server` or `other`. `icon` / `screenshots` are package paths or URLs.
+- `pkg add` installs the newest listed version whose API matches the CLI and whose core peer range accepts the running `@qodalis/cli-core`, refuses one that does not (`needs CLI 3.1.0 or newer`) or was flagged/unlisted (naming the newest that works), and refuses a bundle whose SHA-384 differs from the recorded one. The hash is saved (`Package.integrity`) and the bundle is loaded with the `integrity` attribute at every start.
 - A package the plugin store does not list installs by full name with a warning, unless the host set `packageSources.marketplaceOnly: true`. `packageSources.marketplace` takes the base URL of any server implementing the plugin store HTTP API (public endpoints under `<base>api/v1/qcli/marketplace`: `GET /plugins`, `/plugins/{name}`, `/plugins/{name}/versions/{version}`, `/resolve?name=`, `/categories`, `/stats`, `POST /submissions`; documented on the Publishing a plugin page) or `false` (off). When the plugin store does not answer within 4 s, `pkg` prints `Plugin store unreachable, searching npm` and uses npm and the CDNs.
 
 ### Testing with CliTestHarness
 
-`CliTestHarness` (from `@qodalis/cli`) runs commands through the real parser and executor without xterm or DOM, capturing output.
+`CliTestHarness` (from `@qodalis/cli-testing`, a dev dependency; it was in `@qodalis/cli` before 3.0) runs commands through the real parser and executor without xterm or DOM, capturing output.
 
 ```typescript
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliNotesCommandProcessor } from '../lib/processors/cli-notes-command-processor';
 import { CliGreetCommandProcessor } from '../lib/processors/cli-greet-command-processor';
 
@@ -847,7 +866,7 @@ async processCommand(command, context) {
 - **Methods**: `cwd()`, `home()`, `resolve(path)`, `readText`, `readBytes`, `writeText`, `writeBytes` (`{ mode }`), `exists`, `stat` (`kind`, `size` in bytes, `modified` in ms), `list`, `mkdir({ recursive })`, `remove({ recursive })`, `rename`, optional `flush()`. Relative paths use `cwd()`; `~` and `~/x` are `home()`, the empty path is `cwd()`, `..` stops at the root and a trailing slash is ignored. An error's `path` is the path as the caller gave it. `isCliFileSystemError(error, code?)` recognises the error by a brand property, not `instanceof`, so it works when the file system comes from another bundle's copy of core (the `pkg add` bundles include their own).
 - **Errors**: every method rejects with `CliFileSystemError` and a `code`: `not_found`, `exists`, `not_a_directory`, `is_a_directory`, `permission`, `unsupported` (the files plugin stores text, so `writeBytes` of content that is not valid UTF-8 is `unsupported`). Writing needs the parent directory; `mkdir` without `recursive` fails with `exists`; removing a non-empty directory needs `recursive`.
 - **Providers**: the files plugin registers it over its own service whichever way it is installed (`filesModule` from npm in Angular, React, Vue and plain hosts, and the `pkg add` bundle); `IFileSystemService_TOKEN` keeps working for code that needs permissions, `chmod`, `getNode`. With the server-backed service the tree and file contents are loaded once at start and read from that cache; writes reach the server without being awaited, so `flush()` does not report a server-side failure. A host or plugin that has its own storage registers an `ICliFileSystem` under `ICliFileSystem_TOKEN`.
-- **Tests**: `new CliMemoryFileSystem({ '/home/q.sql': 'SELECT 1' }, '/home')` is an in-memory implementation; register it with `harness.registerService(ICliFileSystem_TOKEN, fs)`. A provider checks itself against the shared contract (in `@qodalis/cli`, the testing helpers, not in the runtime bundle of core): `import { runCliFileSystemContract } from '@qodalis/cli'; runCliFileSystemContract({ describe, it, expect }, 'my fs', () => ({ fs, root: '/' }))`. Binary content either round-trips or is refused with `unsupported`.
+- **Tests**: `new CliMemoryFileSystem({ '/home/q.sql': 'SELECT 1' }, '/home')` is an in-memory implementation; register it with `harness.registerService(ICliFileSystem_TOKEN, fs)`. A provider checks itself against the shared contract (in `@qodalis/cli-testing`, not in the runtime bundle of core): `import { runCliFileSystemContract } from '@qodalis/cli-testing'; runCliFileSystemContract({ describe, it, expect }, 'my fs', () => ({ fs, root: '/' }))`. Binary content either round-trips or is refused with `unsupported`.
 
 ### Translating a plugin's commands and options
 
@@ -893,7 +912,7 @@ pnpm nx lint <name>
 Naming, structure and API-version rules that official and third-party web plugins follow.
 
 - Package `@qodalis/cli-<name>` for official plugins (any scope for third-party); module export `<camelName>Module`; processor class `Cli<Name>CommandProcessor` in `src/lib/processors/cli-<name>-command-processor.ts`; module name = package name.
-- Always set `apiVersion: API_VERSION` (2). Plugins depend only on `@qodalis/cli-core` (never on Angular/React/Vue).
+- Always set `apiVersion: API_VERSION` (3). Plugins depend only on `@qodalis/cli-core` (never on Angular/React/Vue).
 - Translation keys: `cli.<command path>.<key>`; always pass the English default to `t()`.
 - Use `context.writer` for output (never `console.log`), `context.http` for requests (abort on Ctrl+C), `context.reader` for prompts, `createInterval`/`createTimeout` for timers in full-screen apps.
 - Check `null` from every reader method (user aborted). Exit with `context.process.exit(1)` on failure so pipes and `&&` stop (it throws to end the command; code after it does not run).

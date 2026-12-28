@@ -284,8 +284,11 @@ export class PlaygroundComponent implements AfterViewInit, OnDestroy {
         if (coreTypes) {
             ts.typescriptDefaults.addExtraLib(coreTypes, 'file:///node_modules/@qodalis/cli-core/index.d.ts');
         }
-        // The engine package is available at runtime; its types are not loaded
-        ts.typescriptDefaults.addExtraLib("declare module '@qodalis/cli';", 'file:///node_modules/@types/qodalis-cli/index.d.ts');
+        // The engine package and the presets are available at runtime; their types are not loaded
+        ts.typescriptDefaults.addExtraLib(
+            "declare module '@qodalis/cli';\ndeclare module '@qodalis/cli-preset-standard' { export const standardPreset: import('@qodalis/cli-core').ICliModule[]; }\ndeclare module '@qodalis/cli-preset-full' { export const fullPreset: import('@qodalis/cli-core').ICliModule[]; }",
+            'file:///node_modules/@types/qodalis-cli/index.d.ts',
+        );
     }
 
     /** Examples copied from the docs often leave out their imports: add the cli-core ones. */

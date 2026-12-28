@@ -265,7 +265,8 @@ if [ -f notes.md ]; then cat notes.md; else echo "no notes"; fi</code></pre>
           <td><code>metadata</code></td>
           <td><code>CliProcessorMetadata</code></td>
           <td>
-            Additional metadata: <code>sealed</code>, <code>hidden</code>,
+            Additional metadata: <code>module</code> (the help category, see
+            below), <code>sealed</code>, <code>hidden</code>,
             <code>icon</code>, <code>requireServer</code>,
             <code>requiredCoreVersion</code>, <code>requiredCliVersion</code>,
             <code>literalInput</code> (the whole line goes to the command as typed)
@@ -306,6 +307,34 @@ if [ -f notes.md ]; then cat notes.md; else echo "no notes"; fi</code></pre>
         </tr>
       </tbody>
     </table>
+    <h2>{{ "docs.core-concepts.categories.title" | translate }}</h2>
+    <p [innerHTML]="'docs.core-concepts.categories.p' | translate"></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Id</th>
+          <th>{{ "docs.core-concepts.categories.name" | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>shell</code></td><td>Shell</td></tr>
+        <tr><td><code>settings</code></td><td>Settings</td></tr>
+        <tr><td><code>files</code></td><td>Files</td></tr>
+        <tr><td><code>text</code></td><td>Text and data</td></tr>
+        <tr><td><code>network</code></td><td>Network</td></tr>
+        <tr><td><code>encoding</code></td><td>Encoding</td></tr>
+        <tr><td><code>generators</code></td><td>Generators</td></tr>
+        <tr><td><code>datetime</code></td><td>Date and time</td></tr>
+        <tr><td><code>browser</code></td><td>Browser</td></tr>
+        <tr><td><code>system</code></td><td>System</td></tr>
+        <tr><td><code>server</code></td><td>Server</td></tr>
+        <tr><td><code>productivity</code></td><td>Productivity</td></tr>
+        <tr><td><code>games</code></td><td>Games</td></tr>
+      </tbody>
+    </table>
+    <div class="code-block">
+      <pre><code>metadata = &#123; icon: '🎲', module: 'generators' &#125;;</code></pre>
+    </div>
     <h2>Lifecycle Methods</h2>
     <table>
       <thead>
@@ -2407,7 +2436,7 @@ context.state.subscribe(state =&gt; &#123;
 export const ITodoStore_TOKEN = createCliToken&lt;ITodoStore&gt;('todo-store');
 
 const myModule: ICliModule = &#123;
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'todo',
     services: [
         &#123; provide: ITodoStore_TOKEN, useClass: TodoStore, deps: [ICliHttpClient_TOKEN] &#125;,
@@ -2506,7 +2535,7 @@ context.services.remove?.(ICliHttpClient_TOKEN, mine); // the default client is 
     </p>
     <div class="code-block">
       <pre><code>const myModule: ICliModule = &#123;
-  apiVersion: 2,
+  apiVersion: 3,
   name: 'my-plugin',
   async onInit(context) &#123;
     // Typed: the payload type comes from CliEventMap
@@ -2886,7 +2915,7 @@ const ICliCommandGuard_TOKEN = 'cli-command-guard';</code></pre>
 const maintenanceGuard: ICliCommandGuard = &#123;
     name: 'maintenance',
     priority: -50,
-    appliesTo: (processor) =&gt; processor.metadata?.module === 'billing',
+    appliesTo: (processor) =&gt; processor.command.startsWith('billing'),
     canActivate: (_command, processor, context) =&gt; &#123;
         const status = context.services.get&lt;MaintenanceStatus&gt;(MaintenanceStatus_TOKEN);
         return status?.active
@@ -2896,7 +2925,7 @@ const maintenanceGuard: ICliCommandGuard = &#123;
 &#125;;
 
 export const billingModule: ICliModule = &#123;
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'billing',
     processors: [new InvoiceProcessor()],
     services: [&#123; provide: MaintenanceStatus_TOKEN, useValue: &#123; active: false &#125; &#125;],
@@ -2949,7 +2978,7 @@ export const billingModule: ICliModule = &#123;
 &#125;;
 
 export const deployModule: ICliModule = &#123;
-    apiVersion: 2,
+    apiVersion: 3,
     name: 'deploy',
     processors: [deployProcessor],
     // Declared permissions appear in `perms --list` and can be granted to groups

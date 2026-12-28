@@ -43,7 +43,7 @@ describe('Playground runner', () => {
         const modules = evaluatePlayground(`
             exports.default = { command: 'a', processCommand() {} };
             exports.b = { command: 'b', processCommand() {} };
-            exports.mod = { apiVersion: 2, name: 'mine', processors: [] };`);
+            exports.mod = { apiVersion: 3, name: 'mine', processors: [] };`);
 
         expect(modules.map((m) => m.name)).toEqual(['playground', 'mine']);
         expect(modules[0].processors?.map((p) => p.command)).toEqual(['a', 'b']);
@@ -54,7 +54,7 @@ describe('Playground runner', () => {
             const core = require('@qodalis/cli-core');
             exports.p = { command: 'v', version: core.API_VERSION, processCommand() {} };`);
 
-        expect((modules[0].processors?.[0] as unknown as { version: number }).version).toBe(2);
+        expect((modules[0].processors?.[0] as unknown as { version: number }).version).toBe(3);
     });
 
     it('explains what to export when nothing runnable is exported', () => {

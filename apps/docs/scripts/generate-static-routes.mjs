@@ -66,6 +66,7 @@ function introFor(path, en) {
     const keys = [];
     if (slug.startsWith('core-concepts/')) keys.push(`docs.core-concepts.${slug.split('/')[1]}.intro`);
     else if (slug.startsWith('server-integration/')) keys.push(`docs.server-detail.${slug.split('/')[1]}.intro`);
+    else if (slug.startsWith('migrations/')) keys.push(`docs.migration-${slug.split('/')[1]}.intro`);
     else if (slug === 'plugins/create-your-own') keys.push('docs.create-plugin.intro');
     else keys.push(`docs.${slug}.intro`);
     for (const key of keys) {
@@ -80,7 +81,7 @@ function collectRoutes({ DOCS_NAV, PLUGINS }, en, defaultDescription) {
     const plugins = new Map(PLUGINS.map((p) => [`/docs/plugins/${p.id}`, p]));
     const label = (key) => (key.startsWith('sidebar.') ? (en[key] ?? key) : key);
     const routes = [
-        { path: '/', title: 'Qodalis — a server, a web Console and a terminal for your back office', description: defaultDescription, priority: '1.0' },
+        { path: '/', title: 'Qodalis CLI — the terminal for your web app', description: defaultDescription, priority: '1.0' },
     ];
     const seen = new Set(['/']);
     const add = (item) => {
@@ -141,7 +142,7 @@ async function main() {
     const template = readFileSync(indexFile, 'utf8').replace(/\s*<!-- seo -->[\s\S]*?<!-- \/seo -->/, '');
     const en = JSON.parse(readFileSync(join(appDir, 'src/assets/i18n/en.json'), 'utf8'));
     const defaultDescription =
-        template.match(/<meta\s+name="description"\s+content="([^"]*)"/)?.[1] ?? 'Qodalis is a server you extend with plugins, a web Console to operate it, and a terminal for everything the Console does. It runs on your own machines.';
+        template.match(/<meta\s+name="description"\s+content="([^"]*)"/)?.[1] ?? 'Qodalis CLI is a terminal for web applications: a command line you embed in Angular, React, Vue or plain TypeScript, extend with plugins, and connect to a server (Node.js, .NET or Python) to run commands there. It also works with no server at all.';
 
     const routes = collectRoutes(await loadData(), en, defaultDescription);
 
@@ -156,10 +157,10 @@ async function main() {
             write(join(distDir, route.path.slice(1), 'index.html'), html);
         }
     }
-    // /docs redirects to what-is-qodalis in the app; point crawlers at the real page
-    const docsRoot = routes.find((r) => r.path === '/docs/what-is-qodalis');
+    // /docs redirects to what-is-qodalis-cli in the app; point crawlers at the real page
+    const docsRoot = routes.find((r) => r.path === '/docs/what-is-qodalis-cli');
     if (docsRoot) {
-        const html = renderPage(template, { ...docsRoot, canonical: `${site}/docs/what-is-qodalis` });
+        const html = renderPage(template, { ...docsRoot, canonical: `${site}/docs/what-is-qodalis-cli` });
         write(join(distDir, 'docs.html'), html);
         write(join(distDir, 'docs', 'index.html'), html);
     }

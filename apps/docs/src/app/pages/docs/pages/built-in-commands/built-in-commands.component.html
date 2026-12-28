@@ -1,14 +1,18 @@
 <h1>{{ "docs.built-in-commands.title" | translate }}</h1>
-<p>
-  {{
-    "docs.built-in-commands.intro"
+<p
+  [innerHTML]="
+    'docs.built-in-commands.intro'
       | translate: { count: totalCount, categories: commandCategories.length }
-  }}
-</p>
+  "
+></p>
 
 @for (cat of commandCategories; track cat) {
   <div class="command-category">
     <h2>{{ cat.label }}</h2>
+    <p class="command-package">
+      {{ cat.summary }}
+      <em>{{ "docs.built-in-commands.preset-" + cat.preset | translate }}</em>@if (cat.pkg) {. <code>{{ "docs.built-in-commands.pkg-add" | translate: { cmd: "pkg add " + cat.pkg } }}</code>}
+    </p>
     <table>
       <thead>
         <tr>

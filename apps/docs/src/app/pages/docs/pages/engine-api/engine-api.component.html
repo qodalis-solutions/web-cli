@@ -1,5 +1,6 @@
 <h1>{{ "docs.engine-api.title" | translate }}</h1>
 <p>{{ "docs.engine-api.intro" | translate }}</p>
+<p [innerHTML]="'docs.engine-api.preset-note' | translate"></p>
 
 <!-- Live Demo -->
 <h2 id="live-demo">{{ "docs.engine-api.live-demo" | translate }}</h2>
@@ -271,6 +272,7 @@ async function runOnPanel(command) &#123;
       <pre><code>import '&#64;qodalis/cli/assets/styles.css';
 import &#123; CliEngine &#125; from '&#64;qodalis/cli';
 import &#123; guidModule &#125; from '&#64;qodalis/cli-guid';
+import &#123; standardPreset &#125; from '&#64;qodalis/cli-preset-standard';
 
 const container = document.getElementById('terminal')!;
 
@@ -278,7 +280,7 @@ const engine = new CliEngine(container, &#123;
     welcomeMessage: 'Ready!',
 &#125;);
 
-engine.registerModules([guidModule]);
+engine.registerModules([...standardPreset, guidModule]);
 
 await engine.start();
 engine.focus();
@@ -317,6 +319,11 @@ await engine.execute('guid');</code></pre>
       <td><code>focus()</code></td>
       <td><code>void</code></td>
       <td>{{ "docs.engine-api.method-focus" | translate }}</td>
+    </tr>
+    <tr>
+      <td><code>bootMetrics</code></td>
+      <td><code>CliBootMetrics | undefined</code></td>
+      <td>{{ "docs.engine-api.method-boot-metrics" | translate }}</td>
     </tr>
     <tr>
       <td><code>snapshot()</code></td>

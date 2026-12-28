@@ -14,7 +14,7 @@ pnpm exec nx test <project>         # Jasmine on Karma, ChromeHeadless, single r
 pnpm exec nx lint <project>         # ESLint 9 (eslint.config.mjs)
 pnpm exec nx run-many -t build lint test -p <a> <b>
 pnpm run build:affected             # only changed projects
-pnpm run create-plugin -- --name <name> --description "<desc>" --processor-name <PascalName>
+pnpm run qd init <name> --description "<desc>" --processor-name <PascalName>
 node tools/check-docs-code-blocks.js   # after editing docs templates
 ```
 
@@ -29,7 +29,6 @@ node tools/check-docs-code-blocks.js   # after editing docs templates
 | `packages/cli` | `@qodalis/cli`: framework-agnostic engine (`CliEngine`), executor, parsers, built-in commands, `CliTestHarness` |
 | `packages/angular-cli`, `react-cli`, `vue-cli`, `electron-cli` | Framework wrappers |
 | `packages/qodalis-cli` | `qodalis` (`qd` / `qodalis`): the plugin author's command-line tool (scaffold, login, publish, ...); see its `ARCHITECTURE.md`. The command reference of the docs is generated: `pnpm run qd:reference` |
-| `packages/create-cli-plugin` | `@qodalis/create-cli-plugin`: deprecated wrapper around `qd init` |
 | `packages/plugins/<name>` | Plugins published as `@qodalis/cli-<name>` |
 | `apps/docs` | Docs site (https://cli.qodalis.com); pages in `src/app/pages/docs/pages/`, nav in `src/app/data/navigation.ts`, text in `src/assets/i18n/en.json` |
 | `apps/demo-*` | Demo apps (Angular, React, Vue, vanilla, minimal, Electron) |
@@ -39,7 +38,7 @@ Build order is `core` -> `cli` -> `angular-cli` -> plugins -> wrappers -> apps. 
 
 ## Writing plugins
 
-- Never create a plugin directory by hand. Use `pnpm run create-plugin`. It creates `packages/plugins/<name>`, the tsconfig path alias and the Karma test entry in `angular.json`.
+- Never create a plugin directory by hand. Use `pnpm run qd init`. It creates `packages/plugins/<name>`, the tsconfig path alias and the Karma test entry in `angular.json`.
 - A plugin exports an `ICliModule` (`<name>Module`) with `apiVersion: API_VERSION`, `name: '@qodalis/cli-<name>'` and `processors`. Commands are registered only through modules. These were removed in 2.0.0-rc.1: `registerProcessor(s)`, `resolveCommandProcessorProvider`, `CliCommandProcessor_TOKEN`, `ICliUmdModule`, `bootUmdModule`, and the `processors` input/prop.
 - Processors implement `ICliCommandProcessor` (`packages/core/src/lib/interfaces/command-processor.ts`). Write output through `context.writer`, prompts through `context.reader`, requests through `context.http`, and state through `context.state` with `stateConfiguration`.
 - Plugins depend only on `@qodalis/cli-core`, never on a framework.

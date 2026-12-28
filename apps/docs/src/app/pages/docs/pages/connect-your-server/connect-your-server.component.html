@@ -3,6 +3,8 @@
 <p>
     You need three things: a Qodalis CLI server, an <code>https</code> address for it, and the app's origin allowed on the
     server. Then <code>server add</code> links it in a minute. The same steps work for the PWA and for this site's terminal.
+    The <code>server</code> command belongs to <code>&#64;qodalis/cli-server</code>: an app adds <code>serverModule</code> (or the
+    full preset) to its modules, and a terminal without it can run <code>pkg add server</code>.
     For the options apps and servers offer developers, see
     <a routerLink="/docs/server-integration" fragment="connect-your-own-server">{{ 'sidebar.server-integration' | translate }}</a>.
 </p>
