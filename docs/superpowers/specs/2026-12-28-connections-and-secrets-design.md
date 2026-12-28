@@ -41,8 +41,8 @@ Reported by the owner while using a server set up from the Plugin store:
 
 ## Non-goals (this round)
 
-- External vault backends (HashiCorp Vault / OpenBao, AWS, Azure, GCP, environment, Docker/Kubernetes secret files),
-  rotation reminders per secret. They stay in #109; the backend interface below is what they will implement.
+- Vault backends beyond the three of section 1b.8 (GCP, environment, Docker/Kubernetes secret files), and changing
+  a password at the database or service itself on rotation. They stay in #109.
 - Dedicated database tables for secrets and connections. Their records live in a JSON file, or in the server's
   shared settings store when there is one (section 0); a host can supply its own store in code.
 - The settings stores themselves (`config-redis`, .NET `config-efcore`, Node/Python `CliDatabaseConfigStore`): they are
@@ -248,6 +248,180 @@ Server command `secrets` (each sub-command checks the permission of its route):
 `secrets set` must not put the value in the command line when it can be avoided: the builder checks whether the server
 command protocol offers a hidden prompt and uses it; if it does not, the value comes from `--value` and the help text
 warns that the terminal history keeps it. Help texts in English (as the `data` command).
+
+---
+
+## 1b. Vault, second round
+
+Owner's note (2026-12-28, after seeing the first vault run): "for the secrets vault I wanted something more advanced,
+looks simple now", and, asked which parts: **all of** versions and rollback, expiry and rotation, folders and access
+rules, access log and usage, structured secrets, import and export, environments, external backends. The same day:
+Connections, Secrets and API tokens are tabs of the System page, not menu entries (4.0). External backends therefore
+leave the non-goals. Everything in section 1 stays true; this section adds to it. A store written by the first round
+(record `format` absent) is read as it is and rewritten in the new shape on its first change.
+
+### 1b.1 Names are paths, secrets have a type
+
+- A name is a path: segments of `[A-Za-z0-9._-]` (1 to 64 characters) joined by `/`, at most 8 segments and 200
+  characters; a first-round name is a one-segment path. The managed names (`config:…`, `connection:…`) keep their
+  form and are shown under two built-in folders, "Settings" and "Connections", that cannot hold other secrets.
+- `type`: `text` (default; one value), `login` (`username`, `password`, `url`, `notes`), `keyvalue` (any keys
+  matching `[A-Za-z_][A-Za-z0-9_.-]{0,63}`, at most 100), `json` (any JSON document), `certificate` (`certificate`,
+  `privateKey`, `chain`, `passphrase`; PEM), `file` (`content` as base64, `fileName`, `contentType`).
+- What is sealed is always one string: the text, or for the other types the canonical JSON of the fields (keys in
+  insertion order). Limit: 65536 bytes for `text`, `login`, `keyvalue`, `json`; 262144 for `certificate` and `file`.
+- A field is addressed with `#`: `secret://prod/db#password`; `json` takes a dot path (`#smtp.user`). Without `#`:
+  `text` gives the text; `login` its `password`; the others the JSON text. In a flow:
+  `{{ secrets["prod/db"].password }}` beside the existing `{{ secrets.NAME }}`. A reference to a field that does not
+  exist is unresolved (the same handling as a missing secret).
+- A record carries, unencrypted, what a list needs: `type`, `fields` (the field names; for `json` the top-level
+  keys), and for `certificate` the parsed `subject`, `issuer`, `notBefore`, `notAfter`, `fingerprint256`.
+  A certificate that does not parse, or a private key that does not match it, is refused with a field error.
+- A secret's type cannot change; its fields can.
+
+### 1b.2 Versions
+
+- Every change of the value makes version `n + 1`; the replaced envelope moves to `history`
+  (`{ version, kid, wrappedKey, value, createdAt, createdBy, comment?, fields }`), newest first, at most
+  `keepVersions` entries (setting `secrets.keepVersions`, default 10, 0 to 50; 0 keeps none). A change of metadata
+  only makes no version. A write whose value equals the current one makes no version.
+- `GET /{name}/versions` lists `{ version, createdAt, createdBy, comment?, current, fields, changedFields }` and
+  never a value; `changedFields` (names only) compares with the version before it.
+  `POST /{name}/versions/{v}/reveal` (permission `secrets:reveal`, audited, same rate limit as reveal).
+  `POST /{name}/versions/{v}/restore` makes a new version with that value (comment "restored from v<v>").
+  `DELETE /{name}/versions/{v}` removes one from the history (`secrets:admin`).
+- `secrets rekey` re-wraps the history too; a history entry that cannot be read is listed as `unreadable` and can be
+  deleted, and never blocks the current value.
+
+### 1b.3 Expiry, rotation, generation
+
+- `expiresAt?`, `rotateEveryDays?` (1 to 3650), `onExpiry: 'warn' | 'block'` (default `warn`). A certificate's
+  `expiresAt` defaults to its `notAfter`. Derived: `rotationDueAt = rotatedAt + rotateEveryDays`, and
+  `status`: `ok`, `due_soon` (within `secrets.dueSoonDays`, default 14, of either date), `overdue` (rotation date
+  passed), `expired`. An expired secret still resolves, unless `onExpiry` is `block` (then it is unresolved and the
+  consumer reports it by name).
+- A check runs at start and every hour: one notification per secret and state change to the holders of
+  `secrets:admin` (the server's notifications), the event `secrets:expiring` `{ name, status, at }`, and an entry
+  in the server health list ("3 secrets expired, 2 due for rotation"). No value in any of them.
+- `POST /secrets/generate` `{ kind: 'password' | 'token' | 'hex' | 'base64' | 'uuid' | 'passphrase', length?,
+  upper?, lower?, digits?, symbols?, excludeAmbiguous?, words? }` answers `{ value, entropyBits }`; nothing is
+  stored or logged (`secrets:write`). Defaults: password 24 characters of all four classes; token 32 bytes as
+  base64url; passphrase 5 words from a built-in list of 2048.
+- `POST /{name}/rotate` `{ generate?, field?, value?, comment? }` makes a new version, generated on the server when
+  `generate` is given (the value never passes through the browser), and sets `rotatedAt`. The Console says what
+  rotation does not do: the password of the database or service itself is not changed.
+
+### 1b.4 Folders and access rules
+
+- A folder is a path prefix with a record of its own: `{ path, description, rules, inherit }`. Folders are made
+  explicitly or implied by a secret's path; an empty folder can be deleted; a folder can be renamed (its secrets and
+  the references to them, in settings and connections, are rewritten in one operation; references in flow
+  definitions and code are reported, not rewritten).
+- A rule: `{ subject: { kind: 'user' | 'group' | 'plugin' | 'flow' | 'token', id }, actions }` with actions from
+  `use` (resolve at run time), `read` (see it listed), `reveal`, `write`, `admin` (rules and deletion). Rules sit
+  on a folder or on a secret; a secret's effective rules are its own plus those of every folder above it, unless
+  `inherit: false` cuts the chain at that level.
+- People: the global permissions (`secrets:read|write|reveal|admin`) stay the ceiling. A path with no rule for
+  people anywhere above it behaves as in section 1. Once any rule for a user or group applies to a path, a person
+  needs the global permission **and** a matching rule. A holder of `secrets:admin` always passes, so nobody locks
+  the vault. A secret a person may not read is absent from lists and counts and answers 404.
+- Plugins and flows: without rules, section 1.2 holds (a plugin reads what it owns and what is shared; a flow reads
+  shared secrets). A rule can grant a plugin or a named flow `use` on a folder or secret it does not own, and
+  `inherit: false` with no `use` rule denies it. Managed secrets take no rules.
+- `GET /{name}/access` answers the effective rules with where each comes from, and `GET /secrets/access/check?
+  name=&subject=` answers yes or no with the reason, for the "who can use this" view.
+
+### 1b.5 Access log and usage
+
+- Audited, with the secret's name and never a value: create, change of value, change of metadata, reveal (current
+  or a version), restore, rotate, delete, rule change, import, export, rekey, mount change.
+- Run-time use is counted, not audited one by one: per secret and consumer (`plugin:<id>`, `flow:<name>`,
+  `setting:<provider>/<section>/<key>`, `connection:<name>`) the first and last use and a count per day, kept 90
+  days, in memory and flushed every minute and at stop to `<dataDir>/secrets-usage.json` (or the shared store). The
+  record itself is not rewritten by use.
+- `GET /{name}/activity?page=&size=&kind=` merges the audit entries of that secret with its usage per consumer.
+  `GET /secrets/overview` answers counts for the page header: total, by type, by status, unreadable, never used in
+  90 days, plain-text settings, mounts and their state, the key (`keySource`, `kid`, `needsRekey`).
+
+### 1b.6 Environments
+
+- The server has an environment name: `QCLI_ENVIRONMENT` or the host option `environment` (lower case,
+  `[a-z0-9-]{1,32}`); none set: the base. The known ones are the setting `secrets.environments`
+  (default `dev, staging, prod`) plus the current.
+- A secret has a base value and, optionally, a value per environment. Each is a record of its own, identified by
+  (name, environment), with its own versions, expiry and rotation; type, description, rules and folder are shared.
+  The envelope's AAD is unchanged for the base and `qcli-secret:<name>@<env>:<version>` (and
+  `qcli-secret-key:<name>@<env>`) for an environment.
+- Resolving `secret://name` gives the value of the current environment, else the base. A reference cannot name an
+  environment. The API takes `?env=` on the secret routes; a list shows a secret once with `environments`.
+- This matters when several servers share one store, and for export and restore between servers.
+
+### 1b.7 Import, export, restore
+
+- Import: `POST /secrets/import/preview` `{ format: 'env' | 'json', content, folder?, env?, type? }` answers one
+  row per entry `{ name, action: 'create' | 'update' | 'same' | 'invalid', reason?, type, fields }` and no value;
+  `POST /secrets/import` takes the same body with `names` (the rows chosen) and `comment`. `.env` rules: `KEY=value`,
+  `export` prefix, quotes, `#` comments; a key becomes a name by lower-casing and `_` → `-` unless `keepNames`.
+  With `type: 'keyvalue'` the whole file becomes one secret. Content is never logged and never kept.
+- Export: `POST /secrets/export` `{ paths?, passphrase, history?: boolean }` answers a file
+  (`application/vnd.qcli.secrets`, name `secrets-<date>.qcli`): JSON `{ format: 1, kdf: { name: 'pbkdf2-sha256',
+  iterations: 600000, salt }, iv, data }` where `data` is AES-256-GCM over the JSON of the records with their values
+  (and history when asked). Permission `secrets:admin`, audited with the count and never the passphrase, at most 3
+  an hour per person; the passphrase needs 12 characters. There is no plain export.
+- Restore: `POST /secrets/restore/preview` and `/restore` with the file and passphrase: the same preview rows, then
+  the chosen ones are written under this server's key. A wrong passphrase is one error, whatever is wrong.
+
+### 1b.8 External backends
+
+- A backend keeps values somewhere else: `ICliSecretBackend { id, title, settings, capabilities: { write,
+  versions, list }, health(), list(prefix), get(name), put?(name, value), delete?(name) }`, registered by a plugin
+  (`builder.addSecretBackend`). Three plugins: `secrets-hashicorp` (KV version 2; token or AppRole; over HTTP, no
+  SDK), `secrets-aws` (Secrets Manager; the AWS SDK the `aws` plugin already uses), `secrets-azure` (Key Vault;
+  client credentials over HTTP).
+- A backend is used through a **mount**: a folder of the vault bound to a backend with settings
+  (`{ path, backend, settings, refreshSeconds, readOnly }`; secret settings are built-in secrets). Under a mount the
+  names, references, rules, usage and audit work as everywhere; the values, and the versions when the backend has
+  them, live in the backend. The built-in store is the root. Mounts do not nest.
+- Synchronous reads hold: at start and every `refreshSeconds` (default 300, at least 30) the mount's secrets are
+  read into memory; "Refresh now" does it on demand. A value from a backend is never written to this server's
+  disk. While a backend cannot be reached its secrets keep the last value read in this run and are marked `stale`;
+  at a start without the backend they are unresolved and the mount is `error` (health list, notification).
+- Expiry, rotation dates and types are kept for mounted secrets in the local metadata; a secret that disappears
+  from the backend is listed as `missing` until its metadata is removed.
+
+### 1b.9 Commands, permissions, events
+
+- Commands: `secrets versions|restore|rotate|generate|folders|access|activity|import|export|restore-file|mounts`,
+  each with `--json`; a value is read from a prompt or a file, never from an argument.
+- Permissions stay the four of section 1; rules narrow them. Events: `secrets:changed` gains `kind`
+  (`value`, `metadata`, `rules`, `mount`, `folder`); `secrets:expiring` is new.
+- The fixture gains the sections `secretPaths`, `secretFields`, `envelopeEnv`, `exportFile`, `dotenv`, `generate`
+  (lengths and classes, with a fixed random), `accessRules`, so the three servers agree byte for byte.
+
+### 1b.10 Console (the Secrets tab of the System page)
+
+- Header: the overview as cards that are also filters (all, expiring, due for rotation, unreadable, never used,
+  plain-text settings), the key and backend state with "Rekey" and "Refresh".
+- Left: the folder tree (the two built-in folders, mounts with their backend's name and state), with new, rename,
+  delete and "Access" on a folder. Right: the list (name, type, environments, status, last used, used by),
+  paginated, searched on the server, sortable.
+- A secret opens in a side panel with tabs: **Value** (each field masked, reveal and copy per field, hidden again
+  after 30 seconds, the certificate's subject and dates, download for a file), **Versions** (timeline, who and
+  when, changed fields, reveal, restore), **Access** (rules with where they come from, "who can use this"),
+  **Activity** (the log, usage per consumer with a small chart per day), **Used by** (settings, connections,
+  flows, with links).
+- New secret: type cards, then the type's form (a generator with length, classes and a strength line; rows for
+  key/value with paste of `KEY=value` lines; a JSON editor that validates; a certificate by file or paste, shown
+  parsed before saving), then folder, environment, expiry and rotation. Import and export are dialogs with the
+  preview table. Mounts are added from the tree ("Connect a vault"), each backend with its own form and a test.
+
+### 4.0 Where the pages are
+
+Connections, Secrets and API tokens are tabs of the **System** page (`/system/connections`, `/system/secrets`,
+`/system/tokens`), not entries of the side menu; `/connections`, `/secrets` and `/x/tokens` redirect. Sections 4.1
+and 4.2 describe their content. The connection dialog is guided: type cards by kind, then the details with a
+connection string paste that fills the fields, advanced fields collapsed, a test result panel, errors only after a
+field was touched.
 
 ---
 
