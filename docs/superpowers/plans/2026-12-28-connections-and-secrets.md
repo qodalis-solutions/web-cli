@@ -509,6 +509,40 @@ Tests in `tests/Qodalis.Cli.Tests` (xUnit), same names in PascalCase; `dotnet te
 - [ ] `docs/ai/` topics: Connections, Secrets, data sources, the `connection` setting type and `choices` for plugin authors (keep existing topic headings stable); docs site pages; then `npm run sync-docs` in `mcp-cli` on its own feature branch.
 - [ ] Follow-up issues (text only, filed at release time): Docker registry passwords and messaging secrets in the vault; external vault backends (already #109); a folder browser for path settings; database tables for the records.
 
+# Part F: Vault, second round (spec §1b, §4.0)
+
+Order: F1 → F2 → F3 → F4 → F5 → F6 on Node (each: failing tests first, whole suite, one commit); the Console tasks
+G1 after F2's routes, G2 after F4, G3 after F5; then the same six as Python C14–C19 and .NET D14–D19, each reading
+the Node commit and the fixture. Every task adds its fixture section before its code.
+
+### Task F1: Paths, types, fields, versions (§1b.1, §1b.2)
+Files: `packages/abstractions/src/secrets.ts` (path pattern, `CliSecretType`, `fields`, `history`, `ICliSecrets.versions|revealVersion|restore|deleteVersion`, `resolveSync` with `#field`), `src/secrets/{secret-types,secret-versions}.ts` (new), `cli-secrets.ts`, `secret-stores.ts` (format 2, first-round records read), `secret-settings.ts`, `secrets-controller.ts`, `secrets-command.ts`, the flows plugin's secrets lookup (`secrets["a/b"].field`). Tests `secrets-types.test.ts`, `secrets-versions.test.ts`; fixture `secretPaths`, `secretFields`.
+Tests: every row of the path rules; each type's validation and limit; canonical JSON bytes; `#field` and dot paths incl. missing; certificate parse, mismatch of key and certificate; a first-round store loads and is rewritten on change; version made only on a value change; `keepVersions` 0, 10, trimmed order; restore; reveal of a version audited and rate limited; rekey re-wraps history; an unreadable history entry does not block the current value; no value in any list, audit entry or error.
+
+### Task F2: Expiry, rotation, generator, usage, activity, overview (§1b.3, §1b.5)
+Files: `src/secrets/{secret-expiry,secret-generate,secret-usage}.ts` (new), service, controller, command, `core-event-declarations.ts`, the health list and notifications hooks, settings `secrets.keepVersions|dueSoonDays`. Tests `secrets-expiry.test.ts`, `secrets-generate.test.ts`, `secrets-usage.test.ts`; fixture `generate`.
+Tests: each status at its boundaries with a fake clock; `onExpiry: block` unresolved by name; one notification per state change, not per check; generator lengths, classes, `excludeAmbiguous`, entropy, fixed-random vectors, nothing logged; `rotate` with `generate` never returns the value; usage counted per consumer and day, flushed, trimmed at 90 days, record not rewritten by use; activity merges and pages; overview counts.
+
+### Task F3: Folders, access rules, environments (§1b.4, §1b.6)
+Files: `src/secrets/{secret-folders,secret-access,secret-environments}.ts` (new), store (folders, rules; records keyed by name and environment), crypto AAD for an environment, service, controller, command, `create-cli-server.ts` (`environment`, `QCLI_ENVIRONMENT`). Tests `secrets-access.test.ts`, `secrets-folders.test.ts`, `secrets-environments.test.ts`; fixture `accessRules`, `envelopeEnv`.
+Tests: the fixture's rule table (inheritance, `inherit: false`, admin always passes, hidden secrets are 404 and absent from counts); plugin and flow `use` grants and denials; managed secrets refuse rules; folder rename rewrites references in settings and connections atomically and reports flow references; environment resolution order; envelopes of an environment do not open as the base (AAD); per-environment versions; `?env=` on every route.
+
+### Task F4: Import, export, restore (§1b.7)
+Files: `src/secrets/{secret-import,secret-export}.ts` (new), controller, command. Tests `secrets-import.test.ts`, `secrets-export.test.ts`; fixture `dotenv`, `exportFile`.
+Tests: the `.env` grammar cases of the fixture; preview rows without values; import applies only chosen rows; one keyvalue secret from a file; export file opens with the fixture's passphrase on every server; wrong passphrase and a tampered file give the same error; rate limit; audit without passphrase or values; restore under another master key.
+
+### Task F5: Backends and mounts; `secrets-hashicorp` (§1b.8)
+Files: `packages/abstractions/src/secret-backends.ts` (new), `src/secrets/secret-mounts.ts` (new), service, controller, command, builder `addSecretBackend`; `plugins/secrets-hashicorp/` (scaffold as the other plugins; HTTP only). Tests `secrets-mounts.test.ts` (a fake backend), `secrets-hashicorp.test.ts` (a fake HTTP server).
+Tests: values under a mount never reach a file of the data folder; refresh interval and "refresh now"; `stale` while unreachable, unresolved at a start without the backend; write-through and read-only; versions from the backend; a mount inside a mount refused; mount settings' secrets are built-in secrets; token and AppRole sign-in, token renewal, KV v2 paths with awkward names.
+
+### Task F6: `secrets-aws`, `secrets-azure`
+Files: `plugins/secrets-aws/`, `plugins/secrets-azure/`. Tests against fakes of each API: list with paging, get, put, delete, versions, throttling answered with a retry, credentials never in an error.
+
+### Task G1 (Console): the vault page (§1b.10 header, tree, list, Value and Versions tabs, new-secret wizard with types and generator)
+### Task G2 (Console): Access, Activity and Used-by tabs, folders and rules, environments, import and export dialogs
+### Task G3 (Console): mounts ("Connect a vault"), backend forms, states
+Each: tests first, all 11 languages, build, lint, whole suite, the page checked against the running Node demo.
+
 ## Next, after this plan (owner, 2026-12-28)
 
 A **first-run wizard for a plugin installed from the Plugin store**: when such a plugin starts for the first time, the
