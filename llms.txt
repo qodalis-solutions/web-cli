@@ -1,6 +1,6 @@
 # Qodalis CLI
 
-> Qodalis is a platform for building and running the back office of an application or a site: a server you extend with plugins, the Qodalis Console to operate it, and the Qodalis CLI as its terminal. It runs on your own machines. The Qodalis CLI is a web terminal (xterm.js) for Angular, React, Vue and plain TypeScript, extended with plugins: web plugins (TypeScript `ICliModule`s from `@qodalis/cli-core` running in the browser) and server plugins (command processors for the Node.js, .NET and Python CLI servers).
+> Qodalis CLI is a terminal for web applications: a command line you embed in Angular, React, Vue or plain TypeScript, extend with plugins, and connect to a server (Node.js, .NET or Python) to run commands there. It also works with no server at all. Qodalis Console, the web interface for the same servers, is a separate product with its own documentation. Under the hood, the engine is an xterm.js terminal extended with plugins: web plugins (TypeScript `ICliModule`s from `@qodalis/cli-core` running in the browser) and server plugins (command processors for the Node.js, .NET and Python CLI servers).
 
 Commands are registered through modules: a web plugin exports an `ICliModule` whose `processors` implement `ICliCommandProcessor`. Scaffold and publish plugins with `qd` (`npm i -g qodalis`, then `qd init` and `qd publish`). AI assistants can use the `@qodalis/mcp-cli` MCP server (`claude mcp add qcli -- npx -y @qodalis/mcp-cli`) for docs search, API lookup and plugin scaffolding.
 
@@ -27,7 +27,8 @@ Commands are registered through modules: a web plugin exports an `ICliModule` wh
 - [Tasks](https://cli.qodalis.com/docs/tasks): Tasks plugin: projects, boards, My work, notifications, flows and tasks (steps, trigger, a flow as a project member), `todo` commands, MCP tools, permissions, API
 - [Android app](https://cli.qodalis.com/docs/android-app): The terminal on Google Play (`com.qodalis.cli`) and as a PWA
 - [Connect your own server from the app](https://cli.qodalis.com/docs/android-app/connect-your-server): https address, allowed origins, `server add`, troubleshooting
-- [Migration to 2.0](https://cli.qodalis.com/docs/migration): Removed and renamed APIs
+- [Migration to 3.0](https://cli.qodalis.com/docs/migrations/v3): Where each command went, what was removed, plugin authors
+- [Migration to 2.0](https://cli.qodalis.com/docs/migrations/v2): Removed and renamed APIs
 
 ## Optional
 

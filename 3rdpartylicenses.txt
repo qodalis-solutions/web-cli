@@ -207,10 +207,16 @@ MIT
 @qodalis/cli-2048
 MIT
 
+@qodalis/cli-browser
+MIT
+
 @qodalis/cli-browser-storage
 MIT
 
 @qodalis/cli-chart
+MIT
+
+@qodalis/cli-convert
 MIT
 
 @qodalis/cli-core
@@ -228,10 +234,19 @@ MIT
 @qodalis/cli-data-explorer
 MIT
 
+@qodalis/cli-datetime
+MIT
+
+@qodalis/cli-debug
+MIT
+
 @qodalis/cli-files
 MIT
 
 @qodalis/cli-guid
+MIT
+
+@qodalis/cli-htop
 MIT
 
 @qodalis/cli-lang-de
@@ -270,7 +285,19 @@ MIT
 @qodalis/cli-minesweeper
 MIT
 
+@qodalis/cli-nano
+MIT
+
+@qodalis/cli-panel
+MIT
+
 @qodalis/cli-password-generator
+MIT
+
+@qodalis/cli-preset-full
+MIT
+
+@qodalis/cli-preset-standard
 MIT
 
 @qodalis/cli-qr
@@ -280,6 +307,9 @@ MIT
 MIT
 
 @qodalis/cli-scp
+MIT
+
+@qodalis/cli-server
 MIT
 
 @qodalis/cli-server-jobs
@@ -297,13 +327,16 @@ MIT
 @qodalis/cli-stopwatch
 MIT
 
-@qodalis/cli-string
-MIT
-
 @qodalis/cli-sudoku
 MIT
 
+@qodalis/cli-system
+MIT
+
 @qodalis/cli-tetris
+MIT
+
+@qodalis/cli-text
 MIT
 
 @qodalis/cli-text-to-image

@@ -1,5 +1,5 @@
-<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Qodalis CLI - v2.16.0</title><meta name="description" content="Documentation for Qodalis CLI"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css"/><link rel="stylesheet" href="assets/highlight.css"/><script defer src="assets/main.js"></script><script async src="assets/icons.js" id="tsd-icons-script"></script><script async src="assets/search.js" id="tsd-search-script"></script><script async src="assets/navigation.js" id="tsd-nav-script"></script><script async src="assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
-<div class="tsd-toolbar-contents container"><a href="index.html" class="title">Qodalis CLI - v2.16.0</a>
+<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>Qodalis CLI - v3.0.0</title><meta name="description" content="Documentation for Qodalis CLI"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css"/><link rel="stylesheet" href="assets/highlight.css"/><script defer src="assets/main.js"></script><script async src="assets/icons.js" id="tsd-icons-script"></script><script async src="assets/search.js" id="tsd-search-script"></script><script async src="assets/navigation.js" id="tsd-nav-script"></script><script async src="assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="index.html" class="title">Qodalis CLI - v3.0.0</a>
 <div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
 <ul role="listbox" id="tsd-search-results"></ul>
 <div id="tsd-search-status" aria-live="polite" aria-atomic="true">
@@ -7,9 +7,9 @@
 <div class="container container-main">
 <div class="col-content">
 <div class="tsd-page-title">
-<h1>Qodalis CLI - v2.16.0</h1></div>
+<h1>Qodalis CLI - v3.0.0</h1></div>
 <div class="tsd-panel tsd-typography"><h1 align="center">Qodalis CLI</h1>
-<p align="center">The terminal of Qodalis: a web terminal for Angular, React, Vue and plain TypeScript, and the command line of every Qodalis server.</p>
+<p align="center">The terminal for your web app: a command line you embed in Angular, React, Vue or plain TypeScript, extend with plugins, and connect to a server (Node.js, .NET or Python). By Qodalis.</p>
 <div align="center">
 <p><a href="https://www.npmjs.com/package/@qodalis/cli"><img src="https://img.shields.io/npm/v/@qodalis/cli.svg?label=%40qodalis%2Fcli" alt="npm"></a>
 <a href="https://www.npmjs.com/package/@qodalis/angular-cli"><img src="https://img.shields.io/npm/v/@qodalis/angular-cli.svg?label=angular" alt="npm"></a>
@@ -20,17 +20,19 @@
 <p><a href="https://cli.qodalis.com/docs">Documentation</a> ·
 <a href="https://cli.qodalis.com/">Live demo</a> ·
 <a href="https://cli.qodalis.com/docs/playground">Playground</a> ·
-<a href="https://cli.qodalis.com/docs/migration">Migrating to 2.0</a></p>
+<a href="https://cli.qodalis.com/docs/migrations/v2">Migrating to 2.0</a></p>
 </div>
-<p><strong>Qodalis</strong> is a platform for building and running the back office of an application or a site. It has three parts:</p>
+<p><strong>Qodalis CLI</strong> is a terminal for web applications: a command line you embed in Angular, React, Vue or plain TypeScript, extend with plugins, and connect to a server (Node.js, .NET or Python) to run commands there. It also works with no server at all.</p>
+<p>Its parts:</p>
 <ul>
-<li><strong>The server</strong> (Node.js, .NET or Python, the same API on all three) runs inside your application or on its own. Plugins add what a back office needs: users and sign-in, jobs, flows (automation with a visual builder), content, reports, messaging, files, databases, Docker, a public API, and your own.</li>
-<li><strong>Qodalis Console</strong> is the web interface of a server: pages for every plugin, permissions per person and group, 11 languages, light and dark themes.</li>
-<li><strong>Qodalis CLI</strong> is the terminal: a web terminal you embed in Angular, React, Vue or plain TypeScript, where every server feature is also a command. It also works with no server at all, as a terminal with its own plugins.</li>
+<li><strong>The terminal engine</strong> (<code>@qodalis/cli</code>) and the <strong>Angular, React and Vue components</strong> put the terminal in your app.</li>
+<li><strong>Plugins</strong> add commands: install them with <code>pkg add</code> or bundle them.</li>
+<li><strong>The CLI servers</strong> (Node.js, .NET, Python, the same API on all three) run commands on a machine behind your app, with their own server plugins.</li>
+<li><strong><code>qd</code></strong> is the developer tool: scaffold, publish and check plugins.</li>
 </ul>
-<p>Qodalis runs on your own machines: on premise, in your cloud account, or in a container next to your app. A hosted service with a private instance per organization is planned and is not available yet. Read more in <a href="https://cli.qodalis.com/docs/what-is-qodalis">What is Qodalis</a>.</p>
+<p>Qodalis Console is the web interface for the same servers. It is a separate product by Qodalis with its own documentation.</p>
 <p><img src="https://raw.githubusercontent.com/qodalis-solutions/web-cli/main/assets/help_command.gif" alt="Help command"></p>
-<p><strong>This repository is the terminal</strong>: the engine, the Angular, React and Vue components, the plugins and the docs site. Qodalis CLI renders an <a href="https://xtermjs.org/">xterm.js</a> terminal in your app with a shell-like command line, built-in commands, themes and a runtime package manager. You add commands as <strong>modules</strong> (<code>ICliModule</code>): the 40 official plugins (34 here, 6 games in <a href="https://github.com/qodalis-solutions/cli-games">cli-games</a>), your own commands, or packages installed at runtime with <code>pkg add</code>. It can also connect to a Qodalis server (Node.js, .NET or Python) to run server-side commands.</p>
+<p><strong>This repository is the terminal</strong>: the engine, the Angular, React and Vue components, the plugins and the docs site. Qodalis CLI renders an <a href="https://xtermjs.org/">xterm.js</a> terminal in your app with a shell-like command line, built-in commands, themes and a runtime package manager. You add commands as <strong>modules</strong> (<code>ICliModule</code>): the 40 official plugins (34 here, 6 games in <a href="https://github.com/qodalis-solutions/cli-games">cli-games</a>), your own commands, or packages installed at runtime with <code>pkg add</code>. It can also connect to a Qodalis CLI server (Node.js, .NET or Python) to run server-side commands.</p>
 <h2 id="try-it-online" class="tsd-anchor-link">Try it online<a href="#try-it-online" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>Starter projects for each framework, using the published npm packages:</p>
 <table>
@@ -113,20 +115,46 @@
 </tbody>
 </table>
 <p>Plugins are separate packages, for example <code>npm install @qodalis/cli-guid</code>.</p>
+<p>Since 3.0 the engine is small: it has the shell commands (<code>help</code>, <code>echo</code>, <code>alias</code>, <code>export</code>, <code>pkg</code>, <code>theme</code>, ...) and nothing else. The other built-in commands are packages. Add them all with a preset, or one package at a time:</p>
+<table>
+<thead>
+<tr>
+<th>Preset</th>
+<th>Install</th>
+<th>What it adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>standardPreset</code></td>
+<td><code>npm install @qodalis/cli-preset-standard</code></td>
+<td>nano, htop, text, datetime, convert, browser, system, debug: every command that needs no server</td>
+</tr>
+<tr>
+<td><code>fullPreset</code></td>
+<td><code>npm install @qodalis/cli-preset-full</code></td>
+<td>the standard preset and the server client (<code>@qodalis/cli-server</code>): the command set of 2.x</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="typescript"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">fullPreset</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@qodalis/cli-preset-full&#39;</span><span class="hl-1">;</span><br/><span class="hl-4">// &lt;Cli modules={[...fullPreset, guidModule]} /&gt;</span>
+</code><button type="button">Copy</button></pre>
+
+<p>Plugins (and the command packages) depend on <code>@qodalis/cli-core</code> only. See <a href="https://cli.qodalis.com/docs/architecture">Architecture</a> and, when upgrading, <a href="https://cli.qodalis.com/docs/migrations/v3">Migrating to 3.0</a>.</p>
 <h2 id="quick-start" class="tsd-anchor-link">Quick start<a href="#quick-start" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>Each example shows a terminal with the <code>guid</code> plugin. Pass any number of modules.</p>
 <h3 id="angular" class="tsd-anchor-link">Angular<a href="#angular" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>Angular 22 or later. Add the stylesheet to <code>angular.json</code>:</p>
-<pre><code class="json"><span class="hl-0">&quot;styles&quot;</span><span class="hl-1">: [</span><span class="hl-0">&quot;node_modules/@qodalis/angular-cli/src/assets/styles.css&quot;</span><span class="hl-1">]</span>
+<pre><code class="json"><span class="hl-3">&quot;styles&quot;</span><span class="hl-1">: [</span><span class="hl-3">&quot;node_modules/@qodalis/angular-cli/src/assets/styles.css&quot;</span><span class="hl-1">]</span>
 </code><button type="button">Copy</button></pre>
 
-<pre><code class="typescript"><span class="hl-2">import</span><span class="hl-1"> { </span><span class="hl-3">Component</span><span class="hl-1"> } </span><span class="hl-2">from</span><span class="hl-1"> </span><span class="hl-0">&#39;@angular/core&#39;</span><span class="hl-1">;</span><br/><span class="hl-2">import</span><span class="hl-1"> { </span><span class="hl-3">CliModule</span><span class="hl-1"> } </span><span class="hl-2">from</span><span class="hl-1"> </span><span class="hl-0">&#39;@qodalis/angular-cli&#39;</span><span class="hl-1">;</span><br/><span class="hl-2">import</span><span class="hl-1"> { </span><span class="hl-3">ICliModule</span><span class="hl-1"> } </span><span class="hl-2">from</span><span class="hl-1"> </span><span class="hl-0">&#39;@qodalis/cli-core&#39;</span><span class="hl-1">;</span><br/><span class="hl-2">import</span><span class="hl-1"> { </span><span class="hl-3">guidModule</span><span class="hl-1"> } </span><span class="hl-2">from</span><span class="hl-1"> </span><span class="hl-0">&#39;@qodalis/cli-guid&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-1">@</span><span class="hl-4">Component</span><span class="hl-1">({</span><br/><span class="hl-1">    </span><span class="hl-3">selector:</span><span class="hl-1"> </span><span class="hl-0">&#39;app-root&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-3">imports:</span><span class="hl-1"> [</span><span class="hl-3">CliModule</span><span class="hl-1">],</span><br/><span class="hl-1">    </span><span class="hl-3">template:</span><span class="hl-1"> </span><span class="hl-0">`&lt;cli [modules]=&quot;modules&quot; height=&quot;100vh&quot; /&gt;`</span><span class="hl-1">,</span><br/><span class="hl-1">})</span><br/><span class="hl-2">export</span><span class="hl-1"> </span><span class="hl-5">class</span><span class="hl-1"> </span><span class="hl-6">AppComponent</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-3">modules</span><span class="hl-1">: </span><span class="hl-6">ICliModule</span><span class="hl-1">[] = [</span><span class="hl-3">guidModule</span><span class="hl-1">];</span><br/><span class="hl-1">}</span>
+<pre><code class="typescript"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">Component</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@angular/core&#39;</span><span class="hl-1">;</span><br/><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">CliModule</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@qodalis/angular-cli&#39;</span><span class="hl-1">;</span><br/><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">ICliModule</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@qodalis/cli-core&#39;</span><span class="hl-1">;</span><br/><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">guidModule</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@qodalis/cli-guid&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-1">@</span><span class="hl-5">Component</span><span class="hl-1">({</span><br/><span class="hl-1">    </span><span class="hl-2">selector:</span><span class="hl-1"> </span><span class="hl-3">&#39;app-root&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">imports:</span><span class="hl-1"> [</span><span class="hl-2">CliModule</span><span class="hl-1">],</span><br/><span class="hl-1">    </span><span class="hl-2">template:</span><span class="hl-1"> </span><span class="hl-3">`&lt;cli [modules]=&quot;modules&quot; height=&quot;100vh&quot; /&gt;`</span><span class="hl-1">,</span><br/><span class="hl-1">})</span><br/><span class="hl-0">export</span><span class="hl-1"> </span><span class="hl-6">class</span><span class="hl-1"> </span><span class="hl-7">AppComponent</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-2">modules</span><span class="hl-1">: </span><span class="hl-7">ICliModule</span><span class="hl-1">[] = [</span><span class="hl-2">guidModule</span><span class="hl-1">];</span><br/><span class="hl-1">}</span>
 </code><button type="button">Copy</button></pre>
 
 <p><code>&lt;cli-panel&gt;</code> is a collapsible panel docked to the page. To register modules app-wide through DI instead of the <code>modules</code> input, add <code>resolveCliModuleProvider(guidModule)</code> to your providers.</p>
 <h3 id="react" class="tsd-anchor-link">React<a href="#react" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>React 18 or 19.</p>
-<pre><code class="tsx"><span class="hl-2">import</span><span class="hl-1"> </span><span class="hl-0">&#39;@qodalis/react-cli/styles.css&#39;</span><span class="hl-1">;</span><br/><span class="hl-2">import</span><span class="hl-1"> { </span><span class="hl-3">Cli</span><span class="hl-1"> } </span><span class="hl-2">from</span><span class="hl-1"> </span><span class="hl-0">&#39;@qodalis/react-cli&#39;</span><span class="hl-1">;</span><br/><span class="hl-2">import</span><span class="hl-1"> { </span><span class="hl-3">guidModule</span><span class="hl-1"> } </span><span class="hl-2">from</span><span class="hl-1"> </span><span class="hl-0">&#39;@qodalis/cli-guid&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-2">export</span><span class="hl-1"> </span><span class="hl-5">function</span><span class="hl-1"> </span><span class="hl-4">App</span><span class="hl-1">() {</span><br/><span class="hl-1">    </span><span class="hl-2">return</span><span class="hl-1"> </span><span class="hl-7">&lt;</span><span class="hl-6">Cli</span><span class="hl-1"> </span><span class="hl-8">modules</span><span class="hl-1">=</span><span class="hl-5">{</span><span class="hl-9">[</span><span class="hl-3">guidModule</span><span class="hl-9">]</span><span class="hl-5">}</span><span class="hl-1"> </span><span class="hl-8">style</span><span class="hl-1">=</span><span class="hl-5">{</span><span class="hl-9">{ </span><span class="hl-3">height:</span><span class="hl-9"> </span><span class="hl-0">&#39;100vh&#39;</span><span class="hl-9"> }</span><span class="hl-5">}</span><span class="hl-1"> </span><span class="hl-7">/&gt;</span><span class="hl-1">;</span><br/><span class="hl-1">}</span>
+<pre><code class="tsx"><span class="hl-0">import</span><span class="hl-1"> </span><span class="hl-3">&#39;@qodalis/react-cli/styles.css&#39;</span><span class="hl-1">;</span><br/><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">Cli</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@qodalis/react-cli&#39;</span><span class="hl-1">;</span><br/><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">guidModule</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@qodalis/cli-guid&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-0">export</span><span class="hl-1"> </span><span class="hl-6">function</span><span class="hl-1"> </span><span class="hl-5">App</span><span class="hl-1">() {</span><br/><span class="hl-1">    </span><span class="hl-0">return</span><span class="hl-1"> </span><span class="hl-8">&lt;</span><span class="hl-7">Cli</span><span class="hl-1"> </span><span class="hl-9">modules</span><span class="hl-1">=</span><span class="hl-6">{</span><span class="hl-10">[</span><span class="hl-2">guidModule</span><span class="hl-10">]</span><span class="hl-6">}</span><span class="hl-1"> </span><span class="hl-9">style</span><span class="hl-1">=</span><span class="hl-6">{</span><span class="hl-10">{ </span><span class="hl-2">height:</span><span class="hl-10"> </span><span class="hl-3">&#39;100vh&#39;</span><span class="hl-10"> }</span><span class="hl-6">}</span><span class="hl-1"> </span><span class="hl-8">/&gt;</span><span class="hl-1">;</span><br/><span class="hl-1">}</span>
 </code><button type="button">Copy</button></pre>
 
 <h3 id="vue" class="tsd-anchor-link">Vue<a href="#vue" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
@@ -143,25 +171,25 @@ import { guidModule } from '@qodalis/cli-guid';
 
 <p>React and Vue also export <code>CliPanel</code>, and <code>CliConfigProvider</code> to share <code>modules</code> and <code>options</code> with every terminal below it.</p>
 <h3 id="vanilla-typescript" class="tsd-anchor-link">Vanilla TypeScript<a href="#vanilla-typescript" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<pre><code class="typescript"><span class="hl-2">import</span><span class="hl-1"> </span><span class="hl-0">&#39;@qodalis/cli/assets/styles.css&#39;</span><span class="hl-1">;</span><br/><span class="hl-2">import</span><span class="hl-1"> { </span><span class="hl-3">CliEngine</span><span class="hl-1"> } </span><span class="hl-2">from</span><span class="hl-1"> </span><span class="hl-0">&#39;@qodalis/cli&#39;</span><span class="hl-1">;</span><br/><span class="hl-2">import</span><span class="hl-1"> { </span><span class="hl-3">guidModule</span><span class="hl-1"> } </span><span class="hl-2">from</span><span class="hl-1"> </span><span class="hl-0">&#39;@qodalis/cli-guid&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-10">engine</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-4">CliEngine</span><span class="hl-1">(</span><span class="hl-3">document</span><span class="hl-1">.</span><span class="hl-4">getElementById</span><span class="hl-1">(</span><span class="hl-0">&#39;terminal&#39;</span><span class="hl-1">)!);</span><br/><span class="hl-3">engine</span><span class="hl-1">.</span><span class="hl-4">registerModule</span><span class="hl-1">(</span><span class="hl-3">guidModule</span><span class="hl-1">);</span><br/><span class="hl-2">await</span><span class="hl-1"> </span><span class="hl-3">engine</span><span class="hl-1">.</span><span class="hl-4">start</span><span class="hl-1">();</span>
+<pre><code class="typescript"><span class="hl-0">import</span><span class="hl-1"> </span><span class="hl-3">&#39;@qodalis/cli/assets/styles.css&#39;</span><span class="hl-1">;</span><br/><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">CliEngine</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@qodalis/cli&#39;</span><span class="hl-1">;</span><br/><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">guidModule</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@qodalis/cli-guid&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-6">const</span><span class="hl-1"> </span><span class="hl-11">engine</span><span class="hl-1"> = </span><span class="hl-6">new</span><span class="hl-1"> </span><span class="hl-5">CliEngine</span><span class="hl-1">(</span><span class="hl-2">document</span><span class="hl-1">.</span><span class="hl-5">getElementById</span><span class="hl-1">(</span><span class="hl-3">&#39;terminal&#39;</span><span class="hl-1">)!);</span><br/><span class="hl-2">engine</span><span class="hl-1">.</span><span class="hl-5">registerModule</span><span class="hl-1">(</span><span class="hl-2">guidModule</span><span class="hl-1">);</span><br/><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">engine</span><span class="hl-1">.</span><span class="hl-5">start</span><span class="hl-1">();</span>
 </code><button type="button">Copy</button></pre>
 
 <h2 id="your-own-commands" class="tsd-anchor-link">Your own commands<a href="#your-own-commands" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>A command is an <code>ICliCommandProcessor</code>; a module groups processors (and optional services, translations and lifecycle hooks):</p>
-<pre><code class="typescript"><span class="hl-2">import</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-3">API_VERSION</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-3">CliProcessCommand</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-3">ICliCommandProcessor</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-3">ICliExecutionContext</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-3">ICliModule</span><span class="hl-1">,</span><br/><span class="hl-1">} </span><span class="hl-2">from</span><span class="hl-1"> </span><span class="hl-0">&#39;@qodalis/cli-core&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">class</span><span class="hl-1"> </span><span class="hl-6">GreetCommandProcessor</span><span class="hl-1"> </span><span class="hl-5">implements</span><span class="hl-1"> </span><span class="hl-6">ICliCommandProcessor</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-3">command</span><span class="hl-1"> = </span><span class="hl-0">&#39;greet&#39;</span><span class="hl-1">;</span><br/><span class="hl-1">    </span><span class="hl-3">description</span><span class="hl-1"> = </span><span class="hl-0">&#39;Greet someone by name&#39;</span><span class="hl-1">;</span><br/><span class="hl-1">    </span><span class="hl-3">valueRequired</span><span class="hl-1"> = </span><span class="hl-5">true</span><span class="hl-1">;</span><br/><br/><span class="hl-1">    </span><span class="hl-5">async</span><span class="hl-1"> </span><span class="hl-4">processCommand</span><span class="hl-1">(</span><span class="hl-3">command</span><span class="hl-1">: </span><span class="hl-6">CliProcessCommand</span><span class="hl-1">, </span><span class="hl-3">context</span><span class="hl-1">: </span><span class="hl-6">ICliExecutionContext</span><span class="hl-1">): </span><span class="hl-6">Promise</span><span class="hl-1">&lt;</span><span class="hl-6">void</span><span class="hl-1">&gt; {</span><br/><span class="hl-1">        </span><span class="hl-3">context</span><span class="hl-1">.</span><span class="hl-3">writer</span><span class="hl-1">.</span><span class="hl-4">writeSuccess</span><span class="hl-1">(</span><span class="hl-0">`Hello, </span><span class="hl-5">${</span><span class="hl-3">command</span><span class="hl-9">.</span><span class="hl-3">value</span><span class="hl-5">}</span><span class="hl-0">!`</span><span class="hl-1">);</span><br/><span class="hl-1">    }</span><br/><span class="hl-1">}</span><br/><br/><span class="hl-2">export</span><span class="hl-1"> </span><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-10">greetModule</span><span class="hl-1">: </span><span class="hl-6">ICliModule</span><span class="hl-1"> = {</span><br/><span class="hl-1">    </span><span class="hl-3">apiVersion:</span><span class="hl-1"> </span><span class="hl-10">API_VERSION</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-3">name:</span><span class="hl-1"> </span><span class="hl-0">&#39;my-app-commands&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-3">processors:</span><span class="hl-1"> [</span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-4">GreetCommandProcessor</span><span class="hl-1">()],</span><br/><span class="hl-1">};</span>
+<pre><code class="typescript"><span class="hl-0">import</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-2">API_VERSION</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">CliProcessCommand</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">ICliCommandProcessor</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">ICliExecutionContext</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">ICliModule</span><span class="hl-1">,</span><br/><span class="hl-1">} </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@qodalis/cli-core&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-6">class</span><span class="hl-1"> </span><span class="hl-7">GreetCommandProcessor</span><span class="hl-1"> </span><span class="hl-6">implements</span><span class="hl-1"> </span><span class="hl-7">ICliCommandProcessor</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-2">command</span><span class="hl-1"> = </span><span class="hl-3">&#39;greet&#39;</span><span class="hl-1">;</span><br/><span class="hl-1">    </span><span class="hl-2">description</span><span class="hl-1"> = </span><span class="hl-3">&#39;Greet someone by name&#39;</span><span class="hl-1">;</span><br/><span class="hl-1">    </span><span class="hl-2">valueRequired</span><span class="hl-1"> = </span><span class="hl-6">true</span><span class="hl-1">;</span><br/><br/><span class="hl-1">    </span><span class="hl-6">async</span><span class="hl-1"> </span><span class="hl-5">processCommand</span><span class="hl-1">(</span><span class="hl-2">command</span><span class="hl-1">: </span><span class="hl-7">CliProcessCommand</span><span class="hl-1">, </span><span class="hl-2">context</span><span class="hl-1">: </span><span class="hl-7">ICliExecutionContext</span><span class="hl-1">): </span><span class="hl-7">Promise</span><span class="hl-1">&lt;</span><span class="hl-7">void</span><span class="hl-1">&gt; {</span><br/><span class="hl-1">        </span><span class="hl-2">context</span><span class="hl-1">.</span><span class="hl-2">writer</span><span class="hl-1">.</span><span class="hl-5">writeSuccess</span><span class="hl-1">(</span><span class="hl-3">`Hello, </span><span class="hl-6">${</span><span class="hl-2">command</span><span class="hl-10">.</span><span class="hl-2">value</span><span class="hl-6">}</span><span class="hl-3">!`</span><span class="hl-1">);</span><br/><span class="hl-1">    }</span><br/><span class="hl-1">}</span><br/><br/><span class="hl-0">export</span><span class="hl-1"> </span><span class="hl-6">const</span><span class="hl-1"> </span><span class="hl-11">greetModule</span><span class="hl-1">: </span><span class="hl-7">ICliModule</span><span class="hl-1"> = {</span><br/><span class="hl-1">    </span><span class="hl-2">apiVersion:</span><span class="hl-1"> </span><span class="hl-11">API_VERSION</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">name:</span><span class="hl-1"> </span><span class="hl-3">&#39;my-app-commands&#39;</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">processors:</span><span class="hl-1"> [</span><span class="hl-6">new</span><span class="hl-1"> </span><span class="hl-5">GreetCommandProcessor</span><span class="hl-1">()],</span><br/><span class="hl-1">};</span>
 </code><button type="button">Copy</button></pre>
 
 <p>Register it like any plugin: the <code>modules</code> input/prop, <code>resolveCliModuleProvider(greetModule)</code> in Angular, or <code>engine.registerModule(greetModule)</code>. To publish a reusable plugin, scaffold it with <a href="https://cli.qodalis.com/docs/qd"><code>qd init</code></a> (<code>npm i -g qodalis</code>; <code>qd</code> is also <code>qodalis</code>) and publish it with <code>qd publish</code>. See <a href="https://cli.qodalis.com/docs/core-concepts">Core concepts</a> and <a href="https://cli.qodalis.com/docs/create-plugin">Create a plugin</a>.</p>
 <h2 id="configuration" class="tsd-anchor-link">Configuration<a href="#configuration" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>Options go to the <code>options</code> input/prop or the <code>CliEngine</code> constructor:</p>
-<pre><code class="typescript"><span class="hl-2">import</span><span class="hl-1"> { </span><span class="hl-3">CliEngineOptions</span><span class="hl-1"> } </span><span class="hl-2">from</span><span class="hl-1"> </span><span class="hl-0">&#39;@qodalis/cli&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-10">options</span><span class="hl-1">: </span><span class="hl-6">CliEngineOptions</span><span class="hl-1"> = {</span><br/><span class="hl-1">    </span><span class="hl-3">welcome:</span><span class="hl-1"> { </span><span class="hl-3">message:</span><span class="hl-1"> </span><span class="hl-0">&#39;Welcome to My App&#39;</span><span class="hl-1">, </span><span class="hl-3">show:</span><span class="hl-1"> </span><span class="hl-0">&#39;daily&#39;</span><span class="hl-1"> }, </span><span class="hl-11">// or false</span><br/><span class="hl-1">    </span><span class="hl-3">servers:</span><span class="hl-1"> [{ </span><span class="hl-3">name:</span><span class="hl-1"> </span><span class="hl-0">&#39;node&#39;</span><span class="hl-1">, </span><span class="hl-3">url:</span><span class="hl-1"> </span><span class="hl-0">&#39;http://localhost:8047&#39;</span><span class="hl-1"> }],</span><br/><span class="hl-1">    </span><span class="hl-3">terminalOptions:</span><span class="hl-1"> { </span><span class="hl-3">fontSize:</span><span class="hl-1"> </span><span class="hl-12">14</span><span class="hl-1"> },</span><br/><span class="hl-1">};</span>
+<pre><code class="typescript"><span class="hl-0">import</span><span class="hl-1"> { </span><span class="hl-2">CliEngineOptions</span><span class="hl-1"> } </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&#39;@qodalis/cli&#39;</span><span class="hl-1">;</span><br/><br/><span class="hl-6">const</span><span class="hl-1"> </span><span class="hl-11">options</span><span class="hl-1">: </span><span class="hl-7">CliEngineOptions</span><span class="hl-1"> = {</span><br/><span class="hl-1">    </span><span class="hl-2">welcome:</span><span class="hl-1"> { </span><span class="hl-2">message:</span><span class="hl-1"> </span><span class="hl-3">&#39;Welcome to My App&#39;</span><span class="hl-1">, </span><span class="hl-2">show:</span><span class="hl-1"> </span><span class="hl-3">&#39;daily&#39;</span><span class="hl-1"> }, </span><span class="hl-4">// or false</span><br/><span class="hl-1">    </span><span class="hl-2">servers:</span><span class="hl-1"> [{ </span><span class="hl-2">name:</span><span class="hl-1"> </span><span class="hl-3">&#39;node&#39;</span><span class="hl-1">, </span><span class="hl-2">url:</span><span class="hl-1"> </span><span class="hl-3">&#39;http://localhost:8047&#39;</span><span class="hl-1"> }],</span><br/><span class="hl-1">    </span><span class="hl-2">terminalOptions:</span><span class="hl-1"> { </span><span class="hl-2">fontSize:</span><span class="hl-1"> </span><span class="hl-12">14</span><span class="hl-1"> },</span><br/><span class="hl-1">};</span>
 </code><button type="button">Copy</button></pre>
 
 <p>All options are listed in <a href="https://cli.qodalis.com/docs/configuration">Configuration</a>.</p>
 <h2 id="features" class="tsd-anchor-link">Features<a href="#features" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
 <li><strong>Shell-like command line</strong>: <code>&amp;&amp;</code>, <code>||</code>, <code>;</code>, pipes, <code>&gt;</code>/<code>&gt;&gt;</code> redirects, aliases, history search, tab completion and readline shortcuts (<code>hotkeys</code> lists them).</li>
-<li><strong>Built-in commands</strong>: <code>help</code>, <code>theme</code>, <code>pkg</code>, <code>history</code>, <code>alias</code>, <code>json</code>, <code>diff</code>, <code>random</code>, <code>timestamp</code>, <code>convert</code>, <code>color</code>, <code>clipboard</code>, <code>ps</code>/<code>kill</code>, <code>htop</code> and more. See <a href="https://cli.qodalis.com/docs/built-in-commands">Built-in commands</a>.</li>
+<li><strong>Built-in commands</strong>: <code>help</code>, <code>theme</code>, <code>pkg</code>, <code>history</code>, <code>alias</code> in the engine; <code>json</code>, <code>diff</code>, <code>random</code>, <code>timestamp</code>, <code>convert</code>, <code>color</code>, <code>clipboard</code>, <code>ps</code>/<code>kill</code>, <code>htop</code> and more in the packages of the presets, loaded on first use. See <a href="https://cli.qodalis.com/docs/built-in-commands">Built-in commands</a>.</li>
 <li><strong>Runtime packages</strong>: <code>pkg add guid</code> installs a plugin from npm (unpkg or jsdelivr) without rebuilding the app. <code>pkg browse</code>, <code>pkg search</code> and <code>pkg info</code> read the <a href="https://plugins.qodalis.com">plugin store</a>, which checks that a version fits the CLI and pins the hash of its bundle; <a href="https://cli.qodalis.com/docs/publishing-plugins">publish yours</a> with <code>pkg publish</code>.</li>
 <li><strong>Interactive input</strong>: line, password, confirm, select, multi-select and number prompts, progress bars, spinners and a full-screen mode for editors and games.</li>
 <li><strong>Themes</strong>: 29 built-in themes, custom colors and fonts.</li>
@@ -212,6 +240,11 @@ import { guidModule } from '@qodalis/cli-guid';
 <td><code>data-explorer</code> (SQL, MongoDB, Redis, Elasticsearch via a server)</td>
 </tr>
 <tr>
+<td><a href="https://www.npmjs.com/package/@qodalis/cli-debug"><code>@qodalis/cli-debug</code></a></td>
+<td><code>debugModule</code></td>
+<td><code>debug</code>, <code>events</code>, <code>feedback</code></td>
+</tr>
+<tr>
 <td><a href="https://www.npmjs.com/package/@qodalis/cli-encode"><code>@qodalis/cli-encode</code></a></td>
 <td><code>encodeModule</code></td>
 <td><code>base64</code>, <code>hex</code>, <code>url</code>, <code>jwt</code>, <code>hash</code>, <code>rot</code>, <code>morse</code>, <code>binary</code></td>
@@ -227,9 +260,19 @@ import { guidModule } from '@qodalis/cli-guid';
 <td><code>guid</code></td>
 </tr>
 <tr>
+<td><a href="https://www.npmjs.com/package/@qodalis/cli-htop"><code>@qodalis/cli-htop</code></a></td>
+<td><code>htopModule</code></td>
+<td><code>htop</code></td>
+</tr>
+<tr>
 <td><a href="https://www.npmjs.com/package/@qodalis/cli-markdown"><code>@qodalis/cli-markdown</code></a></td>
 <td><code>markdownModule</code></td>
 <td><code>md</code></td>
+</tr>
+<tr>
+<td><a href="https://www.npmjs.com/package/@qodalis/cli-nano"><code>@qodalis/cli-nano</code></a></td>
+<td><code>nanoModule</code></td>
+<td><code>nano</code></td>
 </tr>
 <tr>
 <td><a href="https://www.npmjs.com/package/@qodalis/cli-password-generator"><code>@qodalis/cli-password-generator</code></a></td>
@@ -252,6 +295,11 @@ import { guidModule } from '@qodalis/cli-guid';
 <td><code>scp</code></td>
 </tr>
 <tr>
+<td><a href="https://www.npmjs.com/package/@qodalis/cli-server"><code>@qodalis/cli-server</code></a></td>
+<td><code>serverModule</code></td>
+<td><code>server</code>, <code>ssh</code> (and the connection to Qodalis CLI servers)</td>
+</tr>
+<tr>
 <td><a href="https://www.npmjs.com/package/@qodalis/cli-server-jobs"><code>@qodalis/cli-server-jobs</code></a></td>
 <td><code>jobsModule</code></td>
 <td><code>server jobs</code></td>
@@ -272,9 +320,14 @@ import { guidModule } from '@qodalis/cli-guid';
 <td><code>stopwatch</code></td>
 </tr>
 <tr>
-<td><a href="https://www.npmjs.com/package/@qodalis/cli-string"><code>@qodalis/cli-string</code></a></td>
-<td><code>stringModule</code></td>
-<td><code>string</code></td>
+<td><a href="https://www.npmjs.com/package/@qodalis/cli-system"><code>@qodalis/cli-system</code></a></td>
+<td><code>systemModule</code></td>
+<td><code>ps</code>, <code>kill</code>, <code>services</code>, <code>uname</code>, <code>uptime</code>, <code>screen</code></td>
+</tr>
+<tr>
+<td><a href="https://www.npmjs.com/package/@qodalis/cli-text"><code>@qodalis/cli-text</code></a></td>
+<td><code>textModule</code></td>
+<td><code>string</code>, <code>json</code>, <code>diff</code>, <code>lorem</code>, <code>random</code>, <code>seq</code>, <code>yes</code></td>
 </tr>
 <tr>
 <td><a href="https://www.npmjs.com/package/@qodalis/cli-text-to-image"><code>@qodalis/cli-text-to-image</code></a></td>
@@ -318,19 +371,19 @@ import { guidModule } from '@qodalis/cli-guid';
 <tbody>
 <tr>
 <td><a href="https://github.com/qodalis-solutions/cli-games">cli-games</a></td>
-<td>The six game plugins (<code>@qodalis/cli-2048</code>, <code>-minesweeper</code>, <code>-snake</code>, <code>-sudoku</code>, <code>-tetris</code>, <code>-wordle</code>)</td>
+<td>The game plugins (<code>@qodalis/cli-2048</code>, <code>-minesweeper</code> and the others)</td>
 </tr>
 <tr>
 <td><a href="https://github.com/qodalis-solutions/cli-server-node">cli-server-node</a></td>
-<td>Qodalis server for Node.js (<code>@qodalis/cli-server-node</code>): server commands, shell, filesystem, data explorer, jobs, MCP</td>
+<td>Qodalis CLI server for Node.js (<code>@qodalis/cli-server-node</code>): server commands, shell, filesystem, data explorer, jobs, MCP</td>
 </tr>
 <tr>
 <td><a href="https://github.com/qodalis-solutions/cli-server-dotnet">cli-server-dotnet</a></td>
-<td>The Qodalis server for <a href="http://ASP.NET">ASP.NET</a> Core (NuGet <code>Qodalis.Cli</code>)</td>
+<td>The Qodalis CLI server for <a href="http://ASP.NET">ASP.NET</a> Core (NuGet <code>Qodalis.Cli</code>)</td>
 </tr>
 <tr>
 <td><a href="https://github.com/qodalis-solutions/cli-server-python">cli-server-python</a></td>
-<td>The Qodalis server for FastAPI (PyPI <code>qodalis-cli-server</code>)</td>
+<td>The Qodalis CLI server for FastAPI (PyPI <code>qodalis-cli-server</code>)</td>
 </tr>
 <tr>
 <td><a href="https://github.com/qodalis-solutions/qodalis-console">qodalis-console</a></td>
@@ -355,7 +408,7 @@ import { guidModule } from '@qodalis/cli-guid';
 <ul>
 <li>
 <p><strong><a href="https://www.npmjs.com/package/@qodalis/mcp-cli"><code>@qodalis/mcp-cli</code></a></strong> gives Claude Code (or any MCP client) the docs, the published API declarations and the plugin scaffolder, with no server needed:</p>
-<pre><code class="bash"><span class="hl-4">claude</span><span class="hl-1"> </span><span class="hl-0">mcp</span><span class="hl-1"> </span><span class="hl-0">add</span><span class="hl-1"> </span><span class="hl-0">qcli</span><span class="hl-1"> </span><span class="hl-5">--</span><span class="hl-1"> </span><span class="hl-0">npx</span><span class="hl-1"> </span><span class="hl-5">-y</span><span class="hl-1"> </span><span class="hl-0">@qodalis/mcp-cli</span>
+<pre><code class="bash"><span class="hl-5">claude</span><span class="hl-1"> </span><span class="hl-3">mcp</span><span class="hl-1"> </span><span class="hl-3">add</span><span class="hl-1"> </span><span class="hl-3">qcli</span><span class="hl-1"> </span><span class="hl-6">--</span><span class="hl-1"> </span><span class="hl-3">npx</span><span class="hl-1"> </span><span class="hl-6">-y</span><span class="hl-1"> </span><span class="hl-3">@qodalis/mcp-cli</span>
 </code><button type="button">Copy</button></pre>
 
 <p>Set <code>QCLI_URL</code> (and <code>QCLI_TOKEN</code>) to also expose a running server's commands, filesystem and data sources as MCP tools.</p>
@@ -367,7 +420,7 @@ import { guidModule } from '@qodalis/cli-guid';
 <p>See <a href="https://cli.qodalis.com/docs/ai-plugin-development">AI plugin development</a>.</p>
 <h2 id="development" class="tsd-anchor-link">Development<a href="#development" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>This repository is a pnpm 12 + Nx 24 monorepo (Node 22):</p>
-<pre><code class="bash"><span class="hl-4">pnpm</span><span class="hl-1"> </span><span class="hl-0">install</span><br/><span class="hl-4">pnpm</span><span class="hl-1"> </span><span class="hl-0">run</span><span class="hl-1"> </span><span class="hl-0">build</span><span class="hl-1">                </span><span class="hl-11"># all packages, in dependency order</span><br/><span class="hl-4">pnpm</span><span class="hl-1"> </span><span class="hl-0">exec</span><span class="hl-1"> </span><span class="hl-0">nx</span><span class="hl-1"> </span><span class="hl-0">test</span><span class="hl-1"> &lt;</span><span class="hl-0">projec</span><span class="hl-1">t&gt;   </span><span class="hl-11"># Jasmine + Karma (ChromeHeadless), e.g. nx test guid</span><br/><span class="hl-4">pnpm</span><span class="hl-1"> </span><span class="hl-0">run</span><span class="hl-1"> </span><span class="hl-0">lint</span><br/><span class="hl-4">pnpm</span><span class="hl-1"> </span><span class="hl-0">run</span><span class="hl-1"> </span><span class="hl-0">serve:docs</span><span class="hl-1">           </span><span class="hl-11"># docs site on http://localhost:4300</span><br/><span class="hl-4">pnpm</span><span class="hl-1"> </span><span class="hl-0">run</span><span class="hl-1"> </span><span class="hl-0">serve:angular-demo</span><span class="hl-1">   </span><span class="hl-11"># also serve:react-demo, serve:vue-demo, serve:vanilla-demo</span><br/><span class="hl-4">pnpm</span><span class="hl-1"> </span><span class="hl-0">run</span><span class="hl-1"> </span><span class="hl-0">create-plugin</span><span class="hl-1"> </span><span class="hl-5">--</span><span class="hl-1"> </span><span class="hl-5">--name</span><span class="hl-1"> &lt;</span><span class="hl-0">nam</span><span class="hl-1">e&gt; </span><span class="hl-5">--description</span><span class="hl-1"> </span><span class="hl-0">&quot;&lt;desc&gt;&quot;</span><span class="hl-1"> </span><span class="hl-5">--processor-name</span><span class="hl-1"> &lt;</span><span class="hl-0">Nam</span><span class="hl-1">e&gt;</span>
+<pre><code class="bash"><span class="hl-5">pnpm</span><span class="hl-1"> </span><span class="hl-3">install</span><br/><span class="hl-5">pnpm</span><span class="hl-1"> </span><span class="hl-3">run</span><span class="hl-1"> </span><span class="hl-3">build</span><span class="hl-1">                </span><span class="hl-4"># all packages, in dependency order</span><br/><span class="hl-5">pnpm</span><span class="hl-1"> </span><span class="hl-3">exec</span><span class="hl-1"> </span><span class="hl-3">nx</span><span class="hl-1"> </span><span class="hl-3">test</span><span class="hl-1"> &lt;</span><span class="hl-3">projec</span><span class="hl-1">t&gt;   </span><span class="hl-4"># Jasmine + Karma (ChromeHeadless), e.g. nx test guid</span><br/><span class="hl-5">pnpm</span><span class="hl-1"> </span><span class="hl-3">run</span><span class="hl-1"> </span><span class="hl-3">lint</span><br/><span class="hl-5">pnpm</span><span class="hl-1"> </span><span class="hl-3">run</span><span class="hl-1"> </span><span class="hl-3">serve:docs</span><span class="hl-1">           </span><span class="hl-4"># docs site on http://localhost:4300</span><br/><span class="hl-5">pnpm</span><span class="hl-1"> </span><span class="hl-3">run</span><span class="hl-1"> </span><span class="hl-3">serve:angular-demo</span><span class="hl-1">   </span><span class="hl-4"># also serve:react-demo, serve:vue-demo, serve:vanilla-demo</span><br/><span class="hl-5">pnpm</span><span class="hl-1"> </span><span class="hl-3">run</span><span class="hl-1"> </span><span class="hl-3">qd</span><span class="hl-1"> </span><span class="hl-3">init</span><span class="hl-1"> &lt;</span><span class="hl-3">nam</span><span class="hl-1">e&gt; </span><span class="hl-6">--description</span><span class="hl-1"> </span><span class="hl-3">&quot;&lt;desc&gt;&quot;</span><span class="hl-1"> </span><span class="hl-6">--processor-name</span><span class="hl-1"> &lt;</span><span class="hl-3">Nam</span><span class="hl-1">e&gt;</span>
 </code><button type="button">Copy</button></pre>
 
 <table>
@@ -395,12 +448,8 @@ import { guidModule } from '@qodalis/cli-guid';
 <td><code>qodalis</code>: the <code>qd</code> command-line tool (scaffold, sign in, publish plugins)</td>
 </tr>
 <tr>
-<td><code>packages/create-cli-plugin</code></td>
-<td>Deprecated wrapper around <code>qd init</code></td>
-</tr>
-<tr>
 <td><code>packages/plugins/*</code></td>
-<td>The 34 plugins (the 6 games live in <a href="https://github.com/qodalis-solutions/cli-games">cli-games</a>)</td>
+<td>The 34 plugins (the games live in <a href="https://github.com/qodalis-solutions/cli-games">cli-games</a>)</td>
 </tr>
 <tr>
 <td><code>apps/</code></td>
@@ -431,7 +480,7 @@ import { guidModule } from '@qodalis/cli-guid';
 <li><a href="#vue"><span>Vue</span></a></li>
 <li><a href="#vanilla-typescript"><span>Vanilla <wbr/>Type<wbr/>Script</span></a></li></ul><a href="#your-own-commands"><span>Your own commands</span></a><a href="#configuration"><span>Configuration</span></a><a href="#features"><span>Features</span></a><a href="#plugins"><span>Plugins</span></a><a href="#ecosystem"><span>Ecosystem</span></a><a href="#ai-assisted-development"><span>AI-<wbr/>assisted development</span></a><a href="#development"><span>Development</span></a><a href="#license"><span>License</span></a></div></details></div>
 <div class="site-menu">
-<nav class="tsd-navigation"><a href="modules.html">Qodalis CLI - v2.16.0</a>
+<nav class="tsd-navigation"><a href="modules.html">Qodalis CLI - v3.0.0</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">
 <li>Loading...</li></ul></nav></div></div></div><footer></footer>
 <div class="overlay"></div></body></html>

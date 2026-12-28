@@ -401,8 +401,8 @@ interface ICliClipboard {
 /** A command to run: a command line, or a command and its arguments given as data (nothing is parsed or coerced). */
 type CliRunCommand = string | {
     /**
-     * The full command path, as a string (`'data-explorer saved run'`) or as an array of words
-     * (`['data-explorer', 'saved', 'run']`). Every word must name a command or sub-command (or an alias):
+     * The full command path, as a string (`'data saved run'`) or as an array of words
+     * (`['data', 'saved', 'run']`). Every word must name a command or sub-command (or an alias):
      * a word that does not resolves to exit code 127 and names it. Arguments never go here: they are `args`.
      */
     command: string | string[];
@@ -495,7 +495,7 @@ interface CliParameterDescription {
 /** What `describe()` lists for one command and, nested, its sub-commands. JSON-serialisable. */
 interface CliCommandDescription {
     name: string;
-    /** The full command path: `['data-explorer', 'saved', 'run']`. */
+    /** The full command path: `['data', 'saved', 'run']`. */
     path: string[];
     aliases?: string[];
     description?: string;
@@ -520,7 +520,7 @@ interface CliDescribeOptions {
     locale?: string;
     /** Read the descriptions through this translator (default: the registry's, set by the engine). */
     translator?: ICliTranslationService;
-    /** Only this command (its words, `'data-explorer saved'`), with its sub-commands. */
+    /** Only this command (its words, `'data saved'`), with its sub-commands. */
     command?: string;
     /** Include commands marked `hidden`. @default false */
     includeHidden?: boolean;
@@ -640,6 +640,21 @@ interface ICliCommandProcessorRegistry {
      * @param processor
      */
     unregisterProcessor(processor: ICliCommandProcessor): void;
+    /**
+     * The real processor for `processor`: itself, or, for a lazy command stub, the one loaded in its place. The first
+     * call for a stub loads the chunk and replaces every stub of that chunk (even a sealed processor may replace its
+     * stub); a failed load rejects and leaves the stubs, so a later call tries again.
+     */
+    resolveProcessor(processor: ICliCommandProcessor): Promise<ICliCommandProcessor>;
+    /**
+     * The top-level processors the chunk of a lazy command stub put in the registry (in place of its stubs or
+     * beside them); empty for a real processor or before the load. Unloading a module removes them too.
+     */
+    loadedProcessorsOf?(processor: ICliCommandProcessor): ICliCommandProcessor[];
+    /**
+     * Called with the processors a chunk delivered, before `resolveProcessor` returns, so the host can initialize them.
+     */
+    onProcessorsLoaded?: (processors: ICliCommandProcessor[]) => Promise<void>;
     /**
      * A JSON-serialisable description of what can be called: every command and nested sub-command with its
      * parameters, examples and whether it supports `--json`. Provided by the engine's registry.
@@ -870,6 +885,27 @@ declare const DEFAULT_FILE_PERMISSIONS = "rw-r--r--";
 /** Default directory permissions: rwxr-xr-x (755) */
 declare const DEFAULT_DIR_PERMISSIONS = "rwxr-xr-x";
 
+/**
+ * Abstract permission service for checking rwx permissions on resources.
+ * The default implementation lives in @qodalis/cli-users; consumers can
+ * replace it via the DI container.
+ */
+interface ICliPermissionService {
+    /**
+     * Check whether a user may perform an action on a resource.
+     * @param user        The acting user.
+     * @param action      The requested operation.
+     * @param ownership   Owner/group of the resource.
+     * @param permissions Permission string (e.g. "rwxr-xr-x").
+     * @returns true if allowed.
+     */
+    check(user: ICliUser, action: 'read' | 'write' | 'execute', ownership: ICliOwnership, permissions: string): boolean;
+    /** Parse octal (e.g. "755") to a permission string (e.g. "rwxr-xr-x"). */
+    parseOctal(octal: string): string;
+    /** Convert a permission string (e.g. "rwxr-xr-x") to octal (e.g. "755"). */
+    toOctal(permissions: string): string;
+}
+
 /** A single audit log entry */
 interface ICliAuditEntry {
     /** Entry id (server-assigned in server mode) */
@@ -1020,72 +1056,49 @@ interface ICliCompletionProvider {
     getCompletions(context: ICliCompletionContext): string[] | Promise<string[]>;
 }
 
+/** A service of the engine's container, as `debug services` lists it. */
+interface CliDiagnosticsService {
+    token: string;
+    type: string;
+    multi: boolean;
+}
+/**
+ * What the CLI knows about itself, as the `debug` and `uname` commands print it.
+ * Plain data: nothing in it is live.
+ */
+interface CliDiagnosticsSnapshot {
+    /** Version of the CLI engine (`@qodalis/cli`), not of the package asking */
+    cliVersion: string;
+    /** Version of `@qodalis/cli-core` the engine runs (a plugin may carry its own copy, so it must not print its own) */
+    coreVersion: string;
+    /** Whether the WebAssembly accelerator loaded (otherwise the JavaScript fallback runs) */
+    wasmAccelerated: boolean;
+    /** Milliseconds from start to the first prompt; `undefined` until the first prompt is shown */
+    timeToPromptMs?: number;
+    /** The commands of the history of this terminal, oldest first */
+    history: string[];
+    /** The state stores and their values */
+    stateStores: {
+        name: string;
+        state: Record<string, any>;
+    }[];
+    /** The services of the container with their kind */
+    services: CliDiagnosticsService[];
+    /** The tokens of the container (transient and multi ones marked), as `debug export` writes them */
+    serviceTokens: string[];
+}
+/**
+ * Read-only view of the CLI engine's internals (token `ICliDiagnostics_TOKEN`).
+ * Always provided by the CLI engine.
+ */
+interface ICliDiagnostics {
+    /** The state of the engine now. */
+    collect(): CliDiagnosticsSnapshot;
+}
+
 interface ICliDragDropService {
     /** Emits an array of dropped File objects each time files are dropped onto the terminal */
     readonly onFileDrop: Observable<File[]>;
-}
-
-/**
- * Options for readFile file picker.
- */
-interface CliFilePickerOptions {
-    /** Allow selecting multiple files. Default: false. */
-    multiple?: boolean;
-    /**
-     * File type filter. Accepts MIME types (e.g. 'image/*') or extensions
-     * (e.g. '.json,.txt'). Maps to the HTML accept attribute in browsers
-     * and file filter in Electron.
-     */
-    accept?: string;
-    /**
-     * When true, pick a directory instead of files. Default: false.
-     * Cannot be combined with `multiple` — if both are set, `directory` takes precedence
-     * and a single directory is returned.
-     */
-    directory?: boolean;
-    /**
-     * How to read file content. Default: 'text'.
-     * - 'text': Read as UTF-8 string (suitable for text files)
-     * - 'arraybuffer': Read as ArrayBuffer (suitable for binary files like images)
-     */
-    readAs?: 'text' | 'arraybuffer';
-}
-/**
- * Result returned by readFile for each selected file.
- */
-interface CliFileResult {
-    /** File name without path (e.g. 'config.json') */
-    name: string;
-    /** Full file path. Available in Electron, undefined in browser. */
-    path?: string;
-    /**
-     * File content. Type depends on `CliFilePickerOptions.readAs`:
-     * - 'text' (default): `string` (UTF-8 decoded)
-     * - 'arraybuffer': `ArrayBuffer` (raw bytes)
-     */
-    content: string | ArrayBuffer;
-    /** File size in bytes */
-    size: number;
-    /** MIME type (e.g. 'application/json', 'image/png') */
-    type: string;
-}
-/**
- * Abstraction for environment-specific file picking.
- * Implementations handle the actual dialog interaction for their environment.
- */
-interface ICliFilePickerProvider {
-    /** Whether file picking is supported in this environment */
-    readonly isSupported: boolean;
-    /**
-     * Open a file picker dialog and return selected files.
-     * @returns Array of selected files, or null if the user cancelled
-     */
-    pickFiles(options?: CliFilePickerOptions): Promise<CliFileResult[] | null>;
-    /**
-     * Open a directory picker dialog and return the selected directory.
-     * @returns The selected directory, or null if the user cancelled
-     */
-    pickDirectory(): Promise<CliFileResult | null>;
 }
 
 /**
@@ -1097,7 +1110,6 @@ interface ICliFileEntry {
     size: number;
     modified: string;
 }
-
 /**
  * Abstraction for file transfer operations.
  * Default implementation uses browser-native APIs (file picker, download dialog).
@@ -1221,6 +1233,71 @@ declare class CliHttpError extends Error {
     statusText?: string, 
     /** Parsed JSON error body, when the server returned one */
     body?: unknown | undefined);
+}
+
+/**
+ * Opaque state value carried between lines during syntax highlighting.
+ * Encodes context such as "inside a multi-line string" or "inside a block comment"
+ * so the highlighter can resume correctly on the next line.
+ * `0` typically represents the default/root state.
+ */
+type LineState = number;
+interface ISyntaxHighlightRule {
+    pattern: RegExp;
+    tokenType: string;
+    captureGroup?: number;
+}
+interface ISyntaxHighlighter {
+    id: string;
+    /** Human-readable language name (e.g. 'TypeScript'). Falls back to `id` when absent. */
+    name?: string;
+    extensions: string[];
+    initialState: LineState;
+    getRules(state: LineState): ISyntaxHighlightRule[];
+    getNextLineState(line: string, currentState: LineState): LineState;
+}
+interface ISyntaxTheme {
+    name: string;
+    colors: Record<string, string>;
+}
+/**
+ * Renders lines of one file with a highlighter (the editor's engine implements it).
+ * Lines are rendered in order: a line's colours depend on the lines above it.
+ */
+interface ICliSyntaxHighlightEngine {
+    /** Forget what was rendered from `fromLine` on (call after an edit). */
+    invalidate(fromLine: number): void;
+    /** The line with ANSI colours, cut to `cols` visible characters. */
+    renderLine(lineIdx: number, line: string, cols: number): string;
+}
+/**
+ * The syntax highlighters of the CLI by file extension (token `ICliSyntaxHighlighterRegistry_TOKEN`).
+ */
+interface ICliSyntaxHighlighterRegistry {
+    /** An engine that renders lines with the highlighter of an extension (`.json`), or `null` when there is none. */
+    createEngine(ext: string): ICliSyntaxHighlightEngine | null;
+}
+
+/**
+ * Fast text routines of the CLI: WebAssembly when it loaded, JavaScript otherwise
+ * (token `ICliWasmAccelerator_TOKEN`).
+ */
+interface ICliWasmAccelerator {
+    /** Search for needle starting from (startRow, startCol). Returns [row, col] or [-1, -1]. */
+    textSearch(text: string, needle: string, startRow: number, startCol: number, caseSensitive: boolean, wrap: boolean): [number, number];
+    /** Replace all occurrences. Returns { count, text }. */
+    textReplaceAll(text: string, needle: string, replacement: string, caseSensitive: boolean): {
+        count: number;
+        text: string;
+    };
+    /** Filter candidates by prefix (case-insensitive), return sorted matches. */
+    prefixMatch(candidates: string[], prefix: string): string[];
+    /** Longest common prefix of the given strings. */
+    commonPrefix(strings: string[]): string;
+    /** Register a named rule set for syntax highlighting tokenization. */
+    registerRuleSet(ruleSetId: string, rules: string): void;
+    /** Tokenize a line using a previously registered rule set. Returns newline-separated "start,end,tokenType" entries. */
+    tokenizeLine(line: string, ruleSetId: string): string;
 }
 
 /** A sign-in session as listed by {@link ICliSessionsService}. Never carries a token. */
@@ -1444,26 +1521,121 @@ declare const ICliSessionsService_TOKEN: CliToken<ICliSessionsService>;
  * Token for the persistent key-value store used by modules (setup state, etc.).
  */
 declare const ICliKeyValueStore_TOKEN: CliToken<ICliKeyValueStore>;
+/**
+ * Token for the boot metrics ({@link ICliBootMetricsProvider}).
+ * Always provided by the CLI engine.
+ */
+declare const ICliBootMetrics_TOKEN: CliToken<ICliBootMetricsProvider>;
+/** Token for the numbered follow-up commands a command offers ({@link ICliCommandOffers}). Always provided by the CLI engine. */
+declare const ICliCommandOffers_TOKEN: CliToken<ICliCommandOffers>;
+/**
+ * Token for the history redactors ({@link ICliHistoryRedactors}): modules add
+ * patterns that must never reach the command history.
+ * Always provided by the CLI engine.
+ */
+declare const ICliHistoryRedactors_TOKEN: CliToken<ICliHistoryRedactors>;
+/**
+ * Token for the boot report ({@link ICliBootLog}) while the CLI starts.
+ * Provided by the CLI engine; it ignores entries once boot has finished.
+ */
+declare const ICliBootLog_TOKEN: CliToken<ICliBootLog>;
+/**
+ * Token for the process registry ({@link ICliProcessRegistry}): the commands and
+ * background services of this terminal. Always provided by the CLI engine.
+ */
+declare const ICliProcessRegistry_TOKEN: CliToken<ICliProcessRegistry>;
+/**
+ * Token for the syntax highlighters by file extension ({@link ICliSyntaxHighlighterRegistry}).
+ * Provided by the CLI engine; optional for a command that can do without colours.
+ */
+declare const ICliSyntaxHighlighterRegistry_TOKEN: CliToken<ICliSyntaxHighlighterRegistry>;
+/**
+ * Token for the fast text routines ({@link ICliWasmAccelerator}): WebAssembly when it
+ * loaded, JavaScript otherwise. Provided by the CLI engine; optional.
+ */
+declare const ICliWasmAccelerator_TOKEN: CliToken<ICliWasmAccelerator>;
+/**
+ * Token for the read-only view of the engine's internals ({@link ICliDiagnostics}).
+ * Provided by the CLI engine; a command that prints from it says so when it is absent.
+ */
+declare const ICliDiagnostics_TOKEN: CliToken<ICliDiagnostics>;
+/**
+ * Token for the command processor registry ({@link ICliCommandProcessorRegistry}).
+ * Always provided by the CLI engine.
+ */
+declare const ICliCommandProcessorRegistry_TOKEN: CliToken<ICliCommandProcessorRegistry>;
+/** Read-only view of the modules loaded into the CLI (what a plugin may ask the module registry). */
+interface ICliModuleRegistry {
+    /** Every loaded module. */
+    getAll(): ICliModule[];
+}
+/**
+ * Token for the read-only view of the module registry ({@link ICliModuleRegistry}): the modules loaded into the CLI.
+ * Always provided by the CLI engine.
+ */
+declare const ICliModuleRegistry_TOKEN: CliToken<ICliModuleRegistry>;
 
 /**
- * Abstract permission service for checking rwx permissions on resources.
- * The default implementation lives in @qodalis/cli-users; consumers can
- * replace it via the DI container.
+ * Options for readFile file picker.
  */
-interface ICliPermissionService {
+interface CliFilePickerOptions {
+    /** Allow selecting multiple files. Default: false. */
+    multiple?: boolean;
     /**
-     * Check whether a user may perform an action on a resource.
-     * @param user        The acting user.
-     * @param action      The requested operation.
-     * @param ownership   Owner/group of the resource.
-     * @param permissions Permission string (e.g. "rwxr-xr-x").
-     * @returns true if allowed.
+     * File type filter. Accepts MIME types (e.g. 'image/*') or extensions
+     * (e.g. '.json,.txt'). Maps to the HTML accept attribute in browsers
+     * and file filter in Electron.
      */
-    check(user: ICliUser, action: 'read' | 'write' | 'execute', ownership: ICliOwnership, permissions: string): boolean;
-    /** Parse octal (e.g. "755") to a permission string (e.g. "rwxr-xr-x"). */
-    parseOctal(octal: string): string;
-    /** Convert a permission string (e.g. "rwxr-xr-x") to octal (e.g. "755"). */
-    toOctal(permissions: string): string;
+    accept?: string;
+    /**
+     * When true, pick a directory instead of files. Default: false.
+     * Cannot be combined with `multiple` — if both are set, `directory` takes precedence
+     * and a single directory is returned.
+     */
+    directory?: boolean;
+    /**
+     * How to read file content. Default: 'text'.
+     * - 'text': Read as UTF-8 string (suitable for text files)
+     * - 'arraybuffer': Read as ArrayBuffer (suitable for binary files like images)
+     */
+    readAs?: 'text' | 'arraybuffer';
+}
+/**
+ * Result returned by readFile for each selected file.
+ */
+interface CliFileResult {
+    /** File name without path (e.g. 'config.json') */
+    name: string;
+    /** Full file path. Available in Electron, undefined in browser. */
+    path?: string;
+    /**
+     * File content. Type depends on `CliFilePickerOptions.readAs`:
+     * - 'text' (default): `string` (UTF-8 decoded)
+     * - 'arraybuffer': `ArrayBuffer` (raw bytes)
+     */
+    content: string | ArrayBuffer;
+    /** File size in bytes */
+    size: number;
+    /** MIME type (e.g. 'application/json', 'image/png') */
+    type: string;
+}
+/**
+ * Abstraction for environment-specific file picking.
+ * Implementations handle the actual dialog interaction for their environment.
+ */
+interface ICliFilePickerProvider {
+    /** Whether file picking is supported in this environment */
+    readonly isSupported: boolean;
+    /**
+     * Open a file picker dialog and return selected files.
+     * @returns Array of selected files, or null if the user cancelled
+     */
+    pickFiles(options?: CliFilePickerOptions): Promise<CliFileResult[] | null>;
+    /**
+     * Open a directory picker dialog and return the selected directory.
+     * @returns The selected directory, or null if the user cancelled
+     */
+    pickDirectory(): Promise<CliFileResult | null>;
 }
 
 /**
@@ -1699,9 +1871,9 @@ interface ICliTextAnimator extends ICliProgressBar {
     showText: (text: string, options?: CliTextAnimatorOptions) => Promise<void>;
     /**
      * Stop the running animation, erase what it wrote and resolve the
-     * `showText` promise. Optional for backward compatibility.
+     * `showText` promise.
      */
-    cancel?: () => void;
+    cancel: () => void;
 }
 
 /**
@@ -1764,7 +1936,7 @@ type CliCommandGuardResult = boolean | string | void | {
  *
  * ```ts
  * const billingModule: ICliModule = {
- *     apiVersion: 2,
+ *     apiVersion: 3,
  *     name: 'billing',
  *     processors: [new InvoiceProcessor()],
  *     guards: [billingGuard],
@@ -2186,6 +2358,11 @@ interface CliEmitOptions {
 type CustomEventType<K extends string> = K extends CliEventType ? never : K;
 /** Service token of the terminal's {@link ICliEventBus}. */
 declare const ICliEventBus_TOKEN: CliToken<ICliEventBus>;
+/**
+ * Whether `type` matches `pattern`: `*` matches everything, `ns:*` every
+ * type in namespace `ns` (at any depth), anything else must be equal.
+ */
+declare function matchesEventPattern(type: string, pattern: string): boolean;
 
 /**
  * Messages sent from the main thread to a background service Worker.
@@ -2219,32 +2396,6 @@ type CliWorkerOutboundMessage = {
     message: string;
     stack?: string;
 };
-
-/**
- * Opaque state value carried between lines during syntax highlighting.
- * Encodes context such as "inside a multi-line string" or "inside a block comment"
- * so the highlighter can resume correctly on the next line.
- * `0` typically represents the default/root state.
- */
-type LineState = number;
-interface ISyntaxHighlightRule {
-    pattern: RegExp;
-    tokenType: string;
-    captureGroup?: number;
-}
-interface ISyntaxHighlighter {
-    id: string;
-    /** Human-readable language name (e.g. 'TypeScript'). Falls back to `id` when absent. */
-    name?: string;
-    extensions: string[];
-    initialState: LineState;
-    getRules(state: LineState): ISyntaxHighlightRule[];
-    getNextLineState(line: string, currentState: LineState): LineState;
-}
-interface ISyntaxTheme {
-    name: string;
-    colors: Record<string, string>;
-}
 
 /**
  * Represents a package source for the CLI package manager
@@ -2442,6 +2593,11 @@ interface Package {
     integrity?: string;
 }
 /**
+ * The standard categories of `help`: `shell` and `settings` come first, the others follow alphabetically by their
+ * display name. A type only: the display names and the order live in the help renderer.
+ */
+type CliCommandCategory = 'shell' | 'settings' | 'files' | 'text' | 'network' | 'encoding' | 'generators' | 'datetime' | 'browser' | 'system' | 'server' | 'productivity' | 'games';
+/**
  * Represents command processor metadata
  */
 type CliProcessorMetadata = Record<string, any> & {
@@ -2472,9 +2628,10 @@ type CliProcessorMetadata = Record<string, any> & {
      */
     server?: string;
     /**
-     * The module the processor belongs to
+     * The category `help` lists the command under: one of the standard {@link CliCommandCategory} ids, or any other
+     * string (listed under that string). A command without one is listed under the name of the module that provides it.
      */
-    module?: string;
+    module?: CliCommandCategory | (string & {});
     /**
      * An icon to display for the processor
      */
@@ -2974,19 +3131,20 @@ interface ICliExecutionContext {
     progressBar: ICliPercentageProgressBar;
     /**
      * The terminal's event bus: emit and subscribe to events shared by the
-     * system, modules and commands. Optional for backward compatibility.
+     * system, modules and commands.
      */
-    readonly events?: ICliEventBus;
+    readonly events: ICliEventBus;
     /**
      * `true` once the CLI has finished booting (modules set up, terminal
-     * ready). Optional for backward compatibility; `undefined` means unknown.
+     * ready).
      */
-    readonly isBooted?: boolean;
+    readonly isBooted: boolean;
     /**
      * `true` when the command was typed at the prompt (or run with
      * `engine.execute()`) and a person can answer questions: not piped or
-     * redirected, not in a script, a snippet or `$(...)`. `undefined` (older
-     * hosts) means not known: treat it as not interactive.
+     * redirected, not in a script, a snippet or `$(...)`. `undefined` (a
+     * context nobody marked, such as a test double) means not known: treat it
+     * as not interactive.
      */
     interactive?: boolean;
     /**
@@ -3527,8 +3685,20 @@ interface ICliModule {
     description?: string;
     /** Module names this module depends on (resolved before this module boots) */
     dependencies?: string[];
-    /** Boot priority — lower values boot first (default: 0) */
+    /**
+     * Order of the module's `onAfterBoot` hook among the modules' hooks: lower first (default: 0).
+     * It does not change when the module boots; see `bootPriority`.
+     */
     priority?: number;
+    /**
+     * Order in which modules boot (register services and commands, run
+     * `onInit`): lower first, default 0, equal values in the order listed.
+     * Modules listed in `dependencies` always boot before the module that
+     * depends on them. Separate from `priority`, which orders `onAfterBoot`.
+     * It applies to the modules booted at startup (a module registered later boots when it is registered).
+     * A module with a negative value, and the dependencies it pulls ahead, boot before the built-in commands.
+     */
+    bootPriority?: number;
     /** Command processors provided by this module */
     processors?: ICliCommandProcessor[];
     /** Services registered into the shared service container */
@@ -3636,7 +3806,6 @@ interface ICliLogger {
      */
     debug(...args: any[]): void;
 }
-
 /**
  * Provides internationalization (i18n) support for CLI strings.
  */
@@ -3723,7 +3892,8 @@ interface ICliServiceProvider {
      * `set`, or the registered value), only that registration is removed: for
      * a single token the previous registration becomes active again, for a
      * multi token the others remain. Without it, every registration of the
-     * token is removed. Sealed tokens cannot be removed.
+     * token is removed. A sealed token can be removed only by the provider that
+     * sealed it (pass that provider object); otherwise it throws.
      * @returns Whether something was removed
      */
     remove?(service: any, provider?: unknown): boolean;
@@ -3776,10 +3946,38 @@ interface ICliServerAuthTokenProvider {
     getWebSocketParams?(serverName: string): Promise<Record<string, string> | undefined>;
 }
 /**
- * Minimal view of the CLI server manager (token `ICliServerManager_TOKEN`),
- * e.g. for auth modules that must refresh a server after sign-in.
+ * What the CLI and plugins read of a server connection: its configuration,
+ * whether it is up and the commands it offers.
+ */
+interface ICliServerConnection {
+    /** The configuration the connection was made with. */
+    readonly config: CliServerConfig;
+    /** Whether the server is connected. */
+    readonly connected: boolean;
+    /** The commands the server offers (empty while disconnected). */
+    readonly commands: readonly CliServerCommandDescriptor[];
+    /** The API version negotiated with the server. */
+    readonly apiVersion: number;
+}
+/** A server command whose bare name a local command already has. */
+interface CliHiddenServerCommand {
+    /** Server that provides the command */
+    server: string;
+    /** The server command's name */
+    command: string;
+    /** The local command that owns the name (its name, not the alias) */
+    localCommand: string;
+}
+/**
+ * View of the CLI server manager (token `ICliServerManager_TOKEN`), e.g. for
+ * auth modules that must refresh a server after sign-in, or commands that
+ * list the connected servers.
  */
 interface ICliServerManager {
+    /** The connections by server name. */
+    readonly connections: ReadonlyMap<string, ICliServerConnection>;
+    /** Server commands a local command of the same name hides. */
+    readonly hiddenCommands: readonly CliHiddenServerCommand[];
     /** Reconnect a server: re-fetch its commands and reopen its event socket. */
     reconnect(name: string): Promise<{
         success: boolean;
@@ -3817,6 +4015,61 @@ interface ICliServerAuthService {
      * `undefined` when no provider handles this server.
      */
     getWebSocketParams?(serverName: string): Promise<Record<string, string> | undefined>;
+}
+/**
+ * How long the CLI took to boot, measured by the engine.
+ */
+interface CliBootMetrics {
+    /** Milliseconds from the engine's constructor to the first prompt. */
+    timeToPromptMs: number;
+    /** Boot steps in order, with how long each took. */
+    steps: readonly {
+        name: string;
+        ms: number;
+    }[];
+}
+/**
+ * Provides the boot metrics of the engine ({@link CliBootMetrics}).
+ */
+interface ICliBootMetricsProvider {
+    /** `undefined` until the first prompt is shown. */
+    readonly bootMetrics: CliBootMetrics | undefined;
+}
+/**
+ * Numbered follow-up commands a command offers after it ends (server output
+ * v2 actions and row commands): right after, a line holding only one of the
+ * numbers runs that command; the offer ends with the next command line. The
+ * engine implements it (token `ICliCommandOffers_TOKEN`).
+ */
+interface ICliCommandOffers {
+    /** Offer `commands` as 1..n on the terminal of `context` (replaces an earlier offer; none clears it). */
+    offer(context: ICliExecutionContext, commands: string[]): void;
+}
+/**
+ * Rewrites a command before it is kept in the history or sent in the
+ * `command:executed` event, e.g. to hide secrets typed as flags.
+ */
+interface ICliHistoryRedactors {
+    /** Adds a redactor; returns a function that removes it. */
+    register(redact: (command: string) => string): () => void;
+    /** Runs every registered redactor, in order. */
+    redact(command: string): string;
+}
+/**
+ * The part of the boot report modules may write to while the CLI starts
+ * (`CliBootLog` in the engine implements it).
+ */
+interface ICliBootLog {
+    /** Name what is being set up now. */
+    setCurrent(text: string): void;
+    /** Add a line for something that went well. */
+    ok(text: string, durationMs?: number): void;
+    /** Add a warning line. */
+    warn(text: string): void;
+    /** Mark one planned step as done, named `name` or after `setCurrent`. */
+    completeStep(name?: string): void;
+    /** Announce `count` more steps that will each be completed with `completeStep`. */
+    addSteps(count: number): void;
 }
 
 /**
@@ -3866,17 +4119,6 @@ type CliServerConfig = {
     headers?: CliHeadersProvider;
     /** Request timeout in milliseconds. @default 30000 */
     timeout?: number;
-    /**
-     * Copy `headers` into WebSocket URLs as `_header_<name>` query params
-     * (the behaviour up to 2.0.0). Off by default: tokens in URLs end up in
-     * access, proxy and CDN logs and in browser history. Without it, sockets
-     * authenticate with a single-use ticket from
-     * `POST /api/v1/qcli/sessions/ws-ticket` (users plugin) fetched with these
-     * headers. Only for servers that still read `_header_Authorization`, such
-     * as a shell `accessToken` without the users plugin.
-     * @deprecated use the users plugin's WebSocket tickets
-     */
-    unsafeHeadersInWebSocketUrl?: boolean;
     /**
      * How the server is watched (the `server-health:<name>` background
      * service): pinged every `interval` while connected, retried with a
@@ -4332,6 +4574,13 @@ declare const enums: {
 };
 
 /**
+ * Why a module built for an older plugin API is not loaded. The same text is
+ * shown at boot, after boot and by `pkg add`.
+ */
+declare function apiVersionRefusal(name: string, apiVersion: number | undefined): string;
+/** Whether a module's `apiVersion` is below what this runtime loads (a missing one counts). */
+declare function isApiVersionRefused(module: ICliModule): boolean;
+/**
  * Registry that tracks loaded web CLI modules (frontend plugins) and dispatches
  * boot handlers when new modules are registered (including dynamically via UMD).
  *
@@ -4347,6 +4596,10 @@ declare class CliModuleRegistry {
     private readonly bundled;
     /** Registrations whose boot handlers are still running. */
     private readonly inFlight;
+    /** The reason a module was refused (by name), until it registers acceptably. */
+    private readonly refusals;
+    /** Every refusal in order: `refusalsSince` tells what one registration (e.g. a `pkg add`) caused. */
+    private readonly refusalLog;
     /** Optional warning callback — set by the engine to route through ICliLogger */
     onWarn?: (message: string) => void;
     /**
@@ -4365,6 +4618,18 @@ declare class CliModuleRegistry {
      */
     whenIdle(): Promise<void>;
     private registerInternal;
+    /**
+     * For the engine only (plugins must not call it). Record that a registered module could not boot (e.g. a provider it declares was refused) and
+     * drop it: it counts as not loaded, no unregister handler runs (nothing of it was booted), and
+     * `refusalsSince` reports `message` to the installer that brought it.
+     */
+    reject(name: string, message: string): void;
+    /** A point in the refusals, for `refusalsSince`. */
+    refusalMark(): number;
+    /** The refusal messages recorded after `mark` (whatever the modules are named). */
+    refusalsSince(mark: number): string[];
+    /** Why the module of that name was refused (`apiVersion` too old), if it was. */
+    getRefusal(name: string): string | undefined;
     /**
      * Register a handler that is called when a module is unregistered,
      * e.g. so its processors can be removed.
@@ -4410,6 +4675,18 @@ declare class CliModuleRegistry {
     has(name: string): boolean;
 }
 
+/**
+ * Make `registry` the page's default (what a bundle's `bootCliModule` registers into) at engine
+ * boot. For the engine only (plugins must not call it). While an injection holds the global it only records the default, applied on release.
+ */
+declare const setPageRegistry: (registry: CliModuleRegistry) => void;
+/**
+ * For the engine only (plugins must not call it). Point the page's global registry at `registry` until the returned release runs: the bundle being
+ * injected registers there, whichever engine boots meanwhile. The release gives the global to the
+ * latest default set meanwhile (`setPageRegistry`), else back to what was there, unless something
+ * else set it directly. One hold at a time (the engine runs injections through a queue).
+ */
+declare const holdPageRegistry: (registry: CliModuleRegistry) => (() => void);
 declare const initializeBrowserEnvironment: ({ context, registry, }: {
     context: ICliExecutionContext;
     registry: CliModuleRegistry;
@@ -4493,13 +4770,20 @@ declare function satisfiesMinVersion(installed: string, required: string): boole
  * Returns true if the installed version satisfies the given semver range.
  * If range is undefined/empty, returns true (no constraint).
  * If range looks like a plain version (no operators), treats it as >= that version.
+ * Asynchronous: the range check (`semver`) is loaded on first use.
  */
-declare function satisfiesVersionRange(installed: string, range: string | undefined): boolean;
+declare function satisfiesVersionRange(installed: string, range: string | undefined): Promise<boolean>;
 /**
- * The lowest version a semver range accepts (`^2.7.0` -> `2.7.0`,
- * `>=2.8.0-beta.1 <3` -> `2.8.0-beta.1`), or `undefined` for an invalid range.
+ * The lowest version a semver range accepts (`^2.7.0` -> `2.7.0`), or `undefined` for an invalid range. Gives the same
+ * answer as `semver.minVersion`. Asynchronous: the range reader loads on first use.
  */
-declare function minVersionOfRange(range: string): string | undefined;
+declare function minVersionOfRange(range: string): Promise<string | undefined>;
+/**
+ * `satisfiesVersionRange` without `semver`: the same answer for the ranges the plugins use, upper bounds included
+ * (`>=2.0.0 <3.0.0`, `^2.0.0`, `||`). A range that does not parse is not satisfied. Asynchronous: the range reader
+ * loads on first use (it replaces the former `satisfiesRangeSync`).
+ */
+declare function satisfiesRangeOffline(installed: string, range: string | undefined): Promise<boolean>;
 
 /**
  * Describes the version information returned by a CLI server's discovery endpoint.
@@ -4539,24 +4823,6 @@ declare class ServerVersionNegotiator {
     } | null>;
 }
 
-/**
- * Copies headers into a WebSocket URL as `_header_<name>` query params.
- *
- * **Unsafe:** query parameters are visible in browser history and in server,
- * proxy and CDN access logs. Used only for servers configured with
- * `unsafeHeadersInWebSocketUrl: true`; everything else goes through
- * {@link buildServerWebSocketUrl}, which keeps headers out of the URL.
- *
- * @param wsUrl  The base WebSocket URL (may already contain query parameters)
- * @param headers  The headers provider from CliServerConfig (may include Authorization, etc.)
- * @returns The WebSocket URL with the headers appended as query parameters
- */
-declare function buildAuthenticatedWebSocketUrl(wsUrl: string, headers?: CliHeadersProvider): string;
-/** Options for {@link buildServerWebSocketUrl} and {@link resolveServerWebSocketUrl}. */
-interface CliWebSocketAuthOptions {
-    /** See `CliServerConfig.unsafeHeadersInWebSocketUrl` */
-    unsafeHeadersInWebSocketUrl?: boolean;
-}
 /** Ticket endpoint of the users plugin, relative to the server root */
 declare const CLI_WS_TICKET_PATH = "/api/v1/qcli/sessions/ws-ticket";
 /**
@@ -4564,16 +4830,16 @@ declare const CLI_WS_TICKET_PATH = "/api/v1/qcli/sessions/ws-ticket";
  * fetches a single-use ticket from `POST /api/v1/qcli/sessions/ws-ticket`
  * with the headers and appends `?ticket=`. When no ticket can be had, the
  * socket connects without credentials and a warning is logged once.
- * Headers are copied into the URL only with `unsafeHeadersInWebSocketUrl`.
+ * Headers are never copied into the URL.
  */
-declare function buildServerWebSocketUrl(wsUrl: string, headers?: CliHeadersProvider, options?: CliWebSocketAuthOptions): Promise<string>;
+declare function buildServerWebSocketUrl(wsUrl: string, headers?: CliHeadersProvider): Promise<string>;
 /**
  * Build the WebSocket URL for a configured server. Prefers upgrade params
  * from auth providers (e.g. a single-use ticket from the users module);
  * otherwise authenticates with the server's headers through
  * {@link buildServerWebSocketUrl}.
  */
-declare function resolveServerWebSocketUrl(services: ICliServiceProvider | undefined, serverName: string, wsUrl: string, configHeaders?: CliHeadersProvider, options?: CliWebSocketAuthOptions): Promise<string>;
+declare function resolveServerWebSocketUrl(services: ICliServiceProvider | undefined, serverName: string, wsUrl: string, configHeaders?: CliHeadersProvider): Promise<string>;
 /** Append query params to a URL that may already have some. */
 declare function appendQueryParams(url: string, params: Record<string, string>): string;
 
@@ -4616,7 +4882,8 @@ interface CliResolvedPanelTheme {
 }
 /**
  * Resolve `CliPanelConfig.theme`. `prefersDark` decides `'auto'`;
- * `themes` are the terminal themes a name can refer to.
+ * `themes` are the terminal themes a name can refer to (default: the built-in ones loaded so far; `await
+ * loadBuiltInThemes()` first to resolve any built-in name).
  */
 declare function resolvePanelTheme(input: CliPanelThemeInput | undefined, prefersDark: boolean, themes?: Record<string, ITheme>): CliResolvedPanelTheme;
 /** Whether the system prefers dark colors (true without a browser). */
@@ -4698,6 +4965,21 @@ declare function truncateToWidth(text: string, width: number, ellipsis?: string)
  * @param text The text, or a value that is turned into text (null and undefined give an empty string)
  */
 declare function stripControlChars(text: unknown): string;
+/**
+ * Cut a string to at most `maxCols` visible characters, keeping ANSI escape
+ * sequences whole. A cut string that holds a color gets a closing reset.
+ * (One column per character; see {@link visibleLength} for wide characters.)
+ */
+declare function truncateAnsi(str: string, maxCols: number): string;
+
+/**
+ * Show control characters instead of sending them to the terminal: ESC
+ * becomes `␛`, other C0/C1 controls (but tab and newline) become `�`.
+ * Carriage returns are dropped. For text from an untrusted source (a
+ * server), which must be shown, never interpreted: it cannot move the
+ * cursor, change the title or fake a prompt.
+ */
+declare function escapeControl(value: unknown): string;
 
 /**
  * Permission strings are `resource:action` (for example `users:create`).
@@ -5052,42 +5334,6 @@ declare class CancellablePromise<T> {
 }
 
 type CliTheme = ITheme;
-type DefaultThemesType = {
-    default: CliTheme;
-    light: CliTheme;
-    classic: CliTheme;
-    dracula: CliTheme;
-    monokai: CliTheme;
-    solarizedDark: CliTheme;
-    solarizedLight: CliTheme;
-    gruvboxDark: CliTheme;
-    gruvboxLight: CliTheme;
-    nord: CliTheme;
-    oneDark: CliTheme;
-    material: CliTheme;
-    highContrastLight: CliTheme;
-    tokyoNight: CliTheme;
-    catppuccinMocha: CliTheme;
-    catppuccinFrappe: CliTheme;
-    rosePine: CliTheme;
-    kanagawa: CliTheme;
-    everforestDark: CliTheme;
-    ayuDark: CliTheme;
-    catppuccinLatte: CliTheme;
-    rosePineDawn: CliTheme;
-    everforestLight: CliTheme;
-    githubLight: CliTheme;
-    cyberpunk: CliTheme;
-    retroGreen: CliTheme;
-    retroAmber: CliTheme;
-    matrix: CliTheme;
-    synthwave: CliTheme;
-    highContrastDark: CliTheme;
-    yellow: CliTheme;
-    [key: string]: CliTheme;
-};
-
-declare const DefaultThemes: DefaultThemesType;
 
 type CliThemeCategory = 'dark' | 'light';
 interface CliThemeInfo {
@@ -5097,10 +5343,40 @@ interface CliThemeInfo {
     description: string;
 }
 
-declare const DefaultThemeInfos: Record<string, CliThemeInfo>;
+/** The theme a fresh install shows. */
+declare const DefaultTheme: CliTheme;
+/** The light counterpart of {@link DefaultTheme}; the panel's light palette uses it. */
+declare const LightTheme: CliTheme;
+/** Names of every built-in theme (aliases included), in listing order. Their colors load with {@link loadBuiltInThemes}. */
+declare const BuiltInThemeNames: readonly string[];
+/** Names that point at another built-in theme. */
+declare const BuiltInThemeAliases: Readonly<Record<string, string>>;
+interface CliBuiltInThemes {
+    themes: Record<string, CliTheme>;
+    infos: Record<string, CliThemeInfo>;
+}
+/**
+ * Loads every built-in theme and its listing info (one chunk, fetched once). Rejects when the chunk cannot load; the
+ * next call tries again.
+ */
+declare function loadBuiltInThemes(): Promise<CliBuiltInThemes>;
+/** The built-in themes known right now: all of them once loaded, else `default` and `light`. */
+declare function getBuiltInThemes(): Record<string, CliTheme>;
+/** Whether `loadBuiltInThemes()` has finished. */
+declare function builtInThemesLoaded(): boolean;
+/**
+ * The theme last applied, kept in `localStorage` so the next page load can paint it before anything loads (the saved
+ * state itself is read asynchronously). `undefined` when nothing is cached, the cache is corrupt or storage is unavailable.
+ */
+declare function readThemeCache(): {
+    name: string;
+    theme: CliTheme;
+} | undefined;
+/** Remember the applied theme (`name` is empty for custom colors); without `theme` the cache is cleared. */
+declare function writeThemeCache(name: string, theme?: CliTheme): void;
 
-declare const LIBRARY_VERSION = "2.16.0";
-declare const API_VERSION = 2;
+declare const LIBRARY_VERSION = "3.0.0";
+declare const API_VERSION = 3;
 
 /**
  * Context provided to worker service handlers inside a Web Worker.
@@ -5160,5 +5436,46 @@ declare class BrowserFileTransferService implements ICliFileTransferService {
     private _pickFile;
 }
 
-export { API_VERSION, BrowserFileTransferService, CANCELLATION_ERROR_MESSAGE, CLI_CONFIGURE_STORE_NAME, CLI_JSON_OPTION, CLI_WS_TICKET_PATH, CancellablePromise, CliAccessDeniedError, CliBackgroundColor, CliFileSystemError, CliForegroundColor, CliHttpError, CliIcon, CliKeyData, CliLogLevel, CliMemoryFileSystem, CliModuleRegistry, CliPanelPalettes, CliRunExitCode, CliServerPermissions, CliUsersPermissions, DEFAULT_DIR_PERMISSIONS, DEFAULT_FILE_PERMISSIONS, DefaultLibraryAuthor, DefaultThemeInfos, DefaultThemes, ICliAuditService_TOKEN, ICliAuthService_TOKEN, ICliAuthorizationService_TOKEN, ICliCommandGuard_TOKEN, ICliCompletionProvider_TOKEN, ICliDragDropService_TOKEN, ICliEventBus_TOKEN, ICliFilePickerProvider_TOKEN, ICliFileSystem_TOKEN, ICliFileTransferService_TOKEN, ICliGroupsStoreService_TOKEN, ICliHttpClient_TOKEN, ICliKeyValueStore_TOKEN, ICliPermissionRegistry_TOKEN, ICliPermissionService_TOKEN, ICliSecretStore_TOKEN, ICliServerAuthService_TOKEN, ICliServerAuthTokenProvider_TOKEN, ICliServerManager_TOKEN, ICliSessionsService_TOKEN, ICliTranslationService_TOKEN, ICliUserEventService_TOKEN, ICliUserSessionService_TOKEN, ICliUsersStoreService_TOKEN, LIBRARY_VERSION, ObjectDescriber, PANEL_CUSTOM_COLOR_KEYS, PANEL_CUSTOM_THEME, PANEL_THEME_MODES, ServerVersionNegotiator, appendQueryParams, bootCliModule, buildAuthenticatedWebSocketUrl, buildServerWebSocketUrl, clearTerminalLine, cliAccessMetadataGuards, cliAuthorize, cliCanAccess, cliDefaultServer, cliEvaluateAccess, cliHasPermission, cliMergePermissions, cliMissingPermissions, cliPermissionMatches, cliRequireAuthGuard, cliRequiredGroupsGuard, cliRequiredPermissionsGuard, colorFirstWord, colorSchemeOf, colorizeJson, compareVersions, constants, createCliToken, createWorkerService, customPanelTheme, delay, derivePanelColors, derivePanelThemeStyles, enums, escapeJsonForTerminal, formatJson, getConfigValue, getFileSystem, getParameterValue, getPluginConfigValue, getRightOfWord, highlightTextWithBg, initializeBrowserEnvironment, isCliAccessDeniedError, isCliFileSystemError, isJsonOutput, isPanelThemeChoice, joinShellWords, loadPanelCustomColors, loadPanelPosition, loadPanelTheme, minVersionOfRange, nextPanelPosition, normalizeHexColor, normalizePanelCustomColors, normalizePath, panelColorStyles, prefersDarkScheme, quoteShellWord, requireFileSystem, resolveConfigurationCategories, resolveHeaders, resolvePanelTheme, resolveServerHeaders, resolveServerWebSocketUrl, runCommand, satisfiesMinVersion, satisfiesVersionRange, savePanelCustomColors, savePanelPosition, savePanelTheme, splitShellWords, stripAnsi, stripControlChars, toQueryString, translateChoiceLabel, translateCommandDescription, translateExample, translateLongDescription, translateOptionDescription, translateOptionExample, translatorForLocale, truncateToWidth, unquoteRawArgument, utils, visibleLength, withLocale, writeExamples, writeHint, writeJsonResult, writeUsage, writeWrapped };
-export type { CliAccessAction, CliAddUser, CliBackgroundServiceStatus, CliBackgroundServiceType, CliBootOptions, CliBranding, CliCommandDescription, CliCommandGuardResult, CliCommandResult, CliDateOptions, CliDescribeOptions, CliEmitOptions, CliEngineSnapshot, CliEvent, CliEventData, CliEventHandler, CliEventMap, CliEventType, CliFactoryProvider, CliFileEntry, CliFileKind, CliFilePickerOptions, CliFileResult, CliFileStat, CliFileSystemErrorCode, CliFileWriteOptions, CliFullScreenOptions, CliHeadersProvider, CliHelpRow, CliHttpRequestOptions, CliLineOptions, CliMultiSelectOption, CliMultiSelectOptions, CliNotification, CliNotificationLevel, CliNumberOptions, CliOptions, CliPackageSource, CliPanelColorScheme, CliPanelColors, CliPanelConfig, CliPanelCustomColors, CliPanelHideAlignment, CliPanelPaneState, CliPanelPosition, CliPanelState, CliPanelTabState, CliPanelTheme, CliPanelThemeChange, CliPanelThemeInput, CliParameterDescription, CliPercentageProgressBarUpdateValueOptions, CliPermissionDefinition, CliProcessCommand, CliProcessorMetadata, CliProvider, CliResolvedPanelTheme, CliRunCommand, CliRunOptions, CliSelectOption, CliSelectOptions, CliServerAction, CliServerCapabilities, CliServerCellValue, CliServerColumn, CliServerColumnType, CliServerCommandDescriptor, CliServerConfig, CliServerHealthCheckOptions, CliServerIconName, CliServerKeyValueEntry, CliServerOutput, CliServerPrompt, CliServerPromptAnswer, CliServerPromptKind, CliServerResponse, CliServerSpan, CliServerTablePage, CliServerTone, CliServerTreeNode, CliServiceEventHandler, CliServiceExecutionMode, CliServiceLogLevel, CliState, CliStateConfiguration, CliStateScope, CliStateStoreOptions, CliTableOptions, CliTextAnimatorOptions, CliTheme, CliThemeCategory, CliThemeInfo, CliToken, CliTypeProvider, CliUpdateUser, CliValueProvider, CliWebSocketAuthOptions, CliWorkerInboundMessage, CliWorkerOutboundMessage, CustomEventType, DefaultThemesType, ICliAuditEntry, ICliAuditService, ICliAuthService, ICliAuthorizationService, ICliBackgroundService, ICliBackgroundServiceInfo, ICliBackgroundServiceRegistry, ICliClipboard, ICliCommandAuthor, ICliCommandChildProcessor, ICliCommandControls, ICliCommandExecutorService, ICliCommandGuard, ICliCommandKey, ICliCommandParameterDescriptor, ICliCommandProcessor, ICliCommandProcessorRegistry, ICliCompletionContext, ICliCompletionProvider, ICliConfigurableModule, ICliConfigurationOption, ICliDragDropService, ICliEventBus, ICliExecutionContext, ICliExecutionProcess, ICliFileEntry, ICliFilePickerProvider, ICliFileSystem, ICliFileTransferService, ICliGlobalParameterHandler, ICliGroup, ICliGroupsStoreService, ICliHttpClient, ICliInputReader, ICliKeyValueStore, ICliLogger, ICliManagedInterval, ICliManagedTimer, ICliModule, ICliNotifier, ICliOwnership, ICliPanelRef, ICliPercentageProgressBar, ICliPermissionRegistry, ICliPermissionService, ICliPingServerService, ICliPrincipal, ICliProcessEntry, ICliProcessRegisterOptions, ICliProcessRegistry, ICliProcessorHook, ICliProgressBar, ICliProtectedResource, ICliSecretStore, ICliServerAuthService, ICliServerAuthTokenProvider, ICliServerManager, ICliServiceContext, ICliServiceEvent, ICliServiceLogEntry, ICliServiceProvider, ICliSessionInfo, ICliSessionsService, ICliSpinner, ICliStateStore, ICliTerminalWriter, ICliTextAnimator, ICliTranslationService, ICliUser, ICliUserCredentials, ICliUserEvent, ICliUserEventService, ICliUserSession, ICliUserSessionService, ICliUsersStoreService, ISyntaxHighlightRule, ISyntaxHighlighter, ISyntaxTheme, LineState, Package, ServerVersionInfo, WorkerServiceContext };
+/** What help, completion and configure read about a command. No functions. */
+interface CliLazyCommandManifest {
+    command: string;
+    aliases?: string[];
+    description?: string;
+    descriptionKey?: string;
+    longDescription?: string;
+    examples?: string[];
+    version?: string;
+    acceptsRawInput?: boolean;
+    valueRequired?: boolean;
+    /** The command adds sub-commands to the command of the same name (`extendsProcessor`). */
+    extendsProcessor?: boolean;
+    supportsJsonOutput?: boolean;
+    metadata?: CliProcessorMetadata;
+    parameters?: Omit<ICliCommandParameterDescriptor, 'validator'>[];
+    stateConfiguration?: CliStateConfiguration;
+    configurationOptions?: Omit<ICliConfigurationOption, 'validator'>[];
+    processors?: CliLazyCommandManifest[];
+}
+/** The module a lazy chunk exports: the real processors, matched to the stubs by `command`. */
+interface CliLazyCommandsModule {
+    processors: ICliCommandProcessor[];
+}
+/** A command stub: everything the manifest says, no command code. The registry swaps it for the real processor. */
+interface ICliLazyCommandProcessor extends ICliCommandProcessor {
+    readonly lazy: true;
+    /** Identity of the `lazyCommands` call that made the stub: all its stubs share one. Reading it loads nothing. */
+    readonly group: object;
+    /** The command words from the top-level command of the call down to this stub (`['server', 'logs']`). */
+    readonly groupPath: readonly string[];
+    /** Loads the chunk once (shared by all stubs of the call) and returns its processors. */
+    load(): Promise<ICliCommandProcessor[]>;
+}
+/**
+ * Stubs for the commands of a manifest. `load` (typically `() => import('./commands')`) runs once, on the first use of
+ * any stub; a failed load is tried again on the next use. The registry replaces the stubs with the loaded processors.
+ */
+declare function lazyCommands(manifest: CliLazyCommandManifest[], load: () => Promise<CliLazyCommandsModule>): ICliLazyCommandProcessor[];
+declare function isLazyCommand(p: ICliCommandProcessor): p is ICliLazyCommandProcessor;
+
+export { API_VERSION, BrowserFileTransferService, BuiltInThemeAliases, BuiltInThemeNames, CANCELLATION_ERROR_MESSAGE, CLI_CONFIGURE_STORE_NAME, CLI_JSON_OPTION, CLI_WS_TICKET_PATH, CancellablePromise, CliAccessDeniedError, CliBackgroundColor, CliFileSystemError, CliForegroundColor, CliHttpError, CliIcon, CliKeyData, CliLogLevel, CliMemoryFileSystem, CliModuleRegistry, CliPanelPalettes, CliRunExitCode, CliServerPermissions, CliUsersPermissions, DEFAULT_DIR_PERMISSIONS, DEFAULT_FILE_PERMISSIONS, DefaultLibraryAuthor, DefaultTheme, ICliAuditService_TOKEN, ICliAuthService_TOKEN, ICliAuthorizationService_TOKEN, ICliBootLog_TOKEN, ICliBootMetrics_TOKEN, ICliCommandGuard_TOKEN, ICliCommandOffers_TOKEN, ICliCommandProcessorRegistry_TOKEN, ICliCompletionProvider_TOKEN, ICliDiagnostics_TOKEN, ICliDragDropService_TOKEN, ICliEventBus_TOKEN, ICliFilePickerProvider_TOKEN, ICliFileSystem_TOKEN, ICliFileTransferService_TOKEN, ICliGroupsStoreService_TOKEN, ICliHistoryRedactors_TOKEN, ICliHttpClient_TOKEN, ICliKeyValueStore_TOKEN, ICliModuleRegistry_TOKEN, ICliPermissionRegistry_TOKEN, ICliPermissionService_TOKEN, ICliProcessRegistry_TOKEN, ICliSecretStore_TOKEN, ICliServerAuthService_TOKEN, ICliServerAuthTokenProvider_TOKEN, ICliServerManager_TOKEN, ICliSessionsService_TOKEN, ICliSyntaxHighlighterRegistry_TOKEN, ICliTranslationService_TOKEN, ICliUserEventService_TOKEN, ICliUserSessionService_TOKEN, ICliUsersStoreService_TOKEN, ICliWasmAccelerator_TOKEN, LIBRARY_VERSION, LightTheme, ObjectDescriber, PANEL_CUSTOM_COLOR_KEYS, PANEL_CUSTOM_THEME, PANEL_THEME_MODES, ServerVersionNegotiator, apiVersionRefusal, appendQueryParams, bootCliModule, buildServerWebSocketUrl, builtInThemesLoaded, clearTerminalLine, cliAccessMetadataGuards, cliAuthorize, cliCanAccess, cliDefaultServer, cliEvaluateAccess, cliHasPermission, cliMergePermissions, cliMissingPermissions, cliPermissionMatches, cliRequireAuthGuard, cliRequiredGroupsGuard, cliRequiredPermissionsGuard, colorFirstWord, colorSchemeOf, colorizeJson, compareVersions, constants, createCliToken, createWorkerService, customPanelTheme, delay, derivePanelColors, derivePanelThemeStyles, enums, escapeControl, escapeJsonForTerminal, formatJson, getBuiltInThemes, getConfigValue, getFileSystem, getParameterValue, getPluginConfigValue, getRightOfWord, highlightTextWithBg, holdPageRegistry, initializeBrowserEnvironment, isApiVersionRefused, isCliAccessDeniedError, isCliFileSystemError, isJsonOutput, isLazyCommand, isPanelThemeChoice, joinShellWords, lazyCommands, loadBuiltInThemes, loadPanelCustomColors, loadPanelPosition, loadPanelTheme, matchesEventPattern, minVersionOfRange, nextPanelPosition, normalizeHexColor, normalizePanelCustomColors, normalizePath, panelColorStyles, prefersDarkScheme, quoteShellWord, readThemeCache, requireFileSystem, resolveConfigurationCategories, resolveHeaders, resolvePanelTheme, resolveServerHeaders, resolveServerWebSocketUrl, runCommand, satisfiesMinVersion, satisfiesRangeOffline, satisfiesVersionRange, savePanelCustomColors, savePanelPosition, savePanelTheme, setPageRegistry, splitShellWords, stripAnsi, stripControlChars, toQueryString, translateChoiceLabel, translateCommandDescription, translateExample, translateLongDescription, translateOptionDescription, translateOptionExample, translatorForLocale, truncateAnsi, truncateToWidth, unquoteRawArgument, utils, visibleLength, withLocale, writeExamples, writeHint, writeJsonResult, writeThemeCache, writeUsage, writeWrapped };
+export type { CliAccessAction, CliAddUser, CliBackgroundServiceStatus, CliBackgroundServiceType, CliBootMetrics, CliBootOptions, CliBranding, CliBuiltInThemes, CliCommandCategory, CliCommandDescription, CliCommandGuardResult, CliCommandResult, CliDateOptions, CliDescribeOptions, CliDiagnosticsService, CliDiagnosticsSnapshot, CliEmitOptions, CliEngineSnapshot, CliEvent, CliEventData, CliEventHandler, CliEventMap, CliEventType, CliFactoryProvider, CliFileEntry, CliFileKind, CliFilePickerOptions, CliFileResult, CliFileStat, CliFileSystemErrorCode, CliFileWriteOptions, CliFullScreenOptions, CliHeadersProvider, CliHelpRow, CliHiddenServerCommand, CliHttpRequestOptions, CliLazyCommandManifest, CliLazyCommandsModule, CliLineOptions, CliMultiSelectOption, CliMultiSelectOptions, CliNotification, CliNotificationLevel, CliNumberOptions, CliOptions, CliPackageSource, CliPanelColorScheme, CliPanelColors, CliPanelConfig, CliPanelCustomColors, CliPanelHideAlignment, CliPanelPaneState, CliPanelPosition, CliPanelState, CliPanelTabState, CliPanelTheme, CliPanelThemeChange, CliPanelThemeInput, CliParameterDescription, CliPercentageProgressBarUpdateValueOptions, CliPermissionDefinition, CliProcessCommand, CliProcessorMetadata, CliProvider, CliResolvedPanelTheme, CliRunCommand, CliRunOptions, CliSelectOption, CliSelectOptions, CliServerAction, CliServerCapabilities, CliServerCellValue, CliServerColumn, CliServerColumnType, CliServerCommandDescriptor, CliServerConfig, CliServerHealthCheckOptions, CliServerIconName, CliServerKeyValueEntry, CliServerOutput, CliServerPrompt, CliServerPromptAnswer, CliServerPromptKind, CliServerResponse, CliServerSpan, CliServerTablePage, CliServerTone, CliServerTreeNode, CliServiceEventHandler, CliServiceExecutionMode, CliServiceLogLevel, CliState, CliStateConfiguration, CliStateScope, CliStateStoreOptions, CliTableOptions, CliTextAnimatorOptions, CliTheme, CliThemeCategory, CliThemeInfo, CliToken, CliTypeProvider, CliUpdateUser, CliValueProvider, CliWorkerInboundMessage, CliWorkerOutboundMessage, CustomEventType, ICliAuditEntry, ICliAuditService, ICliAuthService, ICliAuthorizationService, ICliBackgroundService, ICliBackgroundServiceInfo, ICliBackgroundServiceRegistry, ICliBootLog, ICliBootMetricsProvider, ICliClipboard, ICliCommandAuthor, ICliCommandChildProcessor, ICliCommandControls, ICliCommandExecutorService, ICliCommandGuard, ICliCommandKey, ICliCommandOffers, ICliCommandParameterDescriptor, ICliCommandProcessor, ICliCommandProcessorRegistry, ICliCompletionContext, ICliCompletionProvider, ICliConfigurableModule, ICliConfigurationOption, ICliDiagnostics, ICliDragDropService, ICliEventBus, ICliExecutionContext, ICliExecutionProcess, ICliFileEntry, ICliFilePickerProvider, ICliFileSystem, ICliFileTransferService, ICliGlobalParameterHandler, ICliGroup, ICliGroupsStoreService, ICliHistoryRedactors, ICliHttpClient, ICliInputReader, ICliKeyValueStore, ICliLazyCommandProcessor, ICliLogger, ICliManagedInterval, ICliManagedTimer, ICliModule, ICliModuleRegistry, ICliNotifier, ICliOwnership, ICliPanelRef, ICliPercentageProgressBar, ICliPermissionRegistry, ICliPermissionService, ICliPingServerService, ICliPrincipal, ICliProcessEntry, ICliProcessRegisterOptions, ICliProcessRegistry, ICliProcessorHook, ICliProgressBar, ICliProtectedResource, ICliSecretStore, ICliServerAuthService, ICliServerAuthTokenProvider, ICliServerConnection, ICliServerManager, ICliServiceContext, ICliServiceEvent, ICliServiceLogEntry, ICliServiceProvider, ICliSessionInfo, ICliSessionsService, ICliSpinner, ICliStateStore, ICliSyntaxHighlightEngine, ICliSyntaxHighlighterRegistry, ICliTerminalWriter, ICliTextAnimator, ICliTranslationService, ICliUser, ICliUserCredentials, ICliUserEvent, ICliUserEventService, ICliUserSession, ICliUserSessionService, ICliUsersStoreService, ICliWasmAccelerator, ISyntaxHighlightRule, ISyntaxHighlighter, ISyntaxTheme, LineState, Package, ServerVersionInfo, WorkerServiceContext };
