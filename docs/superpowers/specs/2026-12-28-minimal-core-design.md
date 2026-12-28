@@ -14,8 +14,8 @@ because their code loads on first use.
 Two packages have "core" in their story, and they are different things. In this document **the core** is the
 engine package, `@qodalis/cli`: that is what shrinks. **`@qodalis/cli-core`** is the contracts package
 (interfaces, tokens, models, small helpers, no engine and no commands). It stays, every plugin keeps depending
-on it and only on it, and what changes in it is additive: the `lazyCommands` helper, a larger
-`ICliServerManager` interface, the plugin compatibility rule; `semver` leaves its startup path.
+on it and only on it, and what changes in it is additive: the `lazyCommands` helper and a larger
+`ICliServerManager` interface; `semver` leaves its startup path, and `API_VERSION` becomes 3.
 
 This is a breaking release, **3.0.0**, done in one step (decided 2026-12-28: no intermediate 2.x release with
 lazy loading only).
@@ -69,7 +69,8 @@ Non-goals:
 
 Anti-goals (the release fails if any of these happens, even if the numbers are met):
 
-- A plugin that works on 2.x (from npm or from the Plugin store) stops working on 3.0. `API_VERSION` stays `2`.
+- A plugin built for 2.x half-works on 3.0. It is refused as a whole, with a message that says why and what
+  to install instead (section 10).
 - A host that uses the full preset loses a command, a parameter or a translation.
 - `pkg add <name>` stops working for a moved package.
 - Two copies of the engine end up in one page.
@@ -107,9 +108,8 @@ flowchart TB
     panel["@qodalis/cli-panel<br/>tabs, panes, panel controller"]
     testing["@qodalis/cli-testing<br/>CliTestHarness, contracts"]
     wrappers["@qodalis/angular-cli, react-cli, vue-cli"]
-    utils["@qodalis/cli-utils"]
-    editor["@qodalis/cli-editor"]
-    system["@qodalis/cli-system"]
+    apps["Apps: cli-nano, cli-htop"]
+    groups["Command groups: cli-text, cli-datetime,<br/>cli-convert, cli-browser, cli-system, cli-debug"]
     remote["@qodalis/cli-remote"]
     other["the other 34 plugins, games,<br/>Plugin store plugins"]
     std["@qodalis/cli-preset-standard"]
@@ -120,15 +120,13 @@ flowchart TB
     testing --> engine
     wrappers --> engine
     wrappers --> panel
-    utils --> core
-    editor --> core
-    system --> core
+    apps --> core
+    groups --> core
     remote --> core
     other --> core
-    std --> utils
-    std --> editor
+    std --> apps
+    std --> groups
     full --> std
-    full --> system
     full --> remote
 ```
 
@@ -137,21 +135,47 @@ plugin needs from the engine it gets at run time, through a token and an interfa
 is already true for all 34 plugins; the moved code has to follow it too, because each plugin's `pkg add` bundle
 inlines its dependencies, and an engine import would put a second engine in the page.
 
-| Package | Contents | Loading |
-|---|---|---|
-| `@qodalis/cli` | Engine: parser, executor, script runner, registry, completion, input reader, writer, history, state and storage, environment, module system, boot, welcome, syntax highlighter registry, wasm loader. Commands: `help`, `clear`, `echo`, `history`, `version`, `alias`, `unalias`, `export`, `unset`, `env`, `test`, `true`, `false`, `sleep`, `hotkeys`, and `pkg`, `configure`, `theme` | The first group eager. `pkg`, `configure`, `theme` on first use |
-| `@qodalis/cli-utils` (new) | `cal`, `lorem`, `convert`, `diff`, `json`, `color`, `random`, `seq`, `timestamp`, `uname`, `uptime`, `yes`, `time`, `open`, `ping`, `screen`, `font-size`, `clipboard`, `capture`, `snippet`, `eval` | On first use |
-| `@qodalis/cli-editor` (new) | `nano`, the editor buffer and renderer | On first use |
-| `@qodalis/cli-system` (new) | `htop`, `ps`, `kill`, `services`, `events`, `debug`, `feedback` | On first use |
-| `@qodalis/cli-remote` (new) | `server`, `ssh`, the server manager, connections, proxy commands, linked servers, health monitor, server auth, output rendering (blocks, tables, pager, live), server name completion | Boot part eager, the rest on first use (section 7) |
-| `@qodalis/cli-panel` (new) | Everything under `panel/` today | Imported by the wrappers' panel components only |
-| `@qodalis/cli-testing` (new) | `CliTestHarness`, `runCliFileSystemContract` | Dev dependency |
-| `@qodalis/cli-preset-standard` (new) | `standardPreset`: utils and editor | |
-| `@qodalis/cli-preset-full` (new) | `fullPreset`: standard, system and server. Exactly what 2.x had built in | |
+### 5.1 How the commands are grouped
 
-Why these commands stay in the core, beyond the issue's list: `echo` is extended by the files plugin
-(redirection), `test`/`true`/`false` and `sleep` are what scripts are written with, and `export`/`unset`/`env`
-are the front of the environment service that lives in the engine. Together they are about 15 KB minified.
+Three rules decide where a command goes:
+
+1. **A full-screen program is its own package**, named after its command, like the existing single-tool
+   plugins (`cli-curl`, `cli-qr`): `nano`, `htop`.
+2. **Small commands are grouped by what the person is doing**, so that the name after `pkg add` says what
+   arrives. A group has two to six commands; a command that fits no group stays alone rather than being
+   forced into one.
+3. **A command that is the face of an engine service stays in the core**, loaded on first use when it is
+   not needed at startup.
+
+| Package | `pkg add` | Commands | What it is |
+|---|---|---|---|
+| `@qodalis/cli` | (always there) | Eager: `help`, `clear`, `echo`, `history`, `version`, `alias`, `unalias`, `export`, `unset`, `env`, `test`, `true`, `false`, `sleep`, `hotkeys`. On first use: `pkg`, `configure`, `theme`, `font-size`, `snippet` | The engine and the shell |
+| `@qodalis/cli-nano` (new) | `nano` | `nano` | The text editor |
+| `@qodalis/cli-htop` (new) | `htop` | `htop` | The process and service monitor |
+| `@qodalis/cli-text` (new) | `text` | `json`, `diff`, `lorem`, `random`, `seq`, `yes` | Produce, format and compare text |
+| `@qodalis/cli-datetime` (new) | `datetime` | `cal`, `time`, `timestamp` | Dates and times |
+| `@qodalis/cli-convert` (new) | `convert` | `convert`, `color` | Units and colors |
+| `@qodalis/cli-browser` (new) | `browser` | `open`, `clipboard`, `capture`, `ping`, `eval` | What the browser does for the terminal: tabs, clipboard, downloads, requests, JavaScript |
+| `@qodalis/cli-system` (new) | `system` | `ps`, `kill`, `services`, `uname`, `uptime`, `screen` | Processes and information about this terminal |
+| `@qodalis/cli-debug` (new) | `debug` | `debug`, `events`, `feedback` | Look inside the CLI and report a problem |
+| `@qodalis/cli-remote` (new) | `remote` | `server`, `ssh` | The server client (section 7) |
+
+Everything in the new packages loads on first use, except the boot part of `cli-remote`.
+
+Not command packages:
+
+| Package | Contents |
+|---|---|
+| `@qodalis/cli-panel` (new) | Everything under `panel/` today. Imported by the wrappers' panel components only |
+| `@qodalis/cli-testing` (new) | `CliTestHarness`, `runCliFileSystemContract`. A dev dependency |
+| `@qodalis/cli-preset-standard` (new) | `standardPreset`: nano, htop, text, datetime, convert, browser, system, debug. Every 2.x command that needs no server |
+| `@qodalis/cli-preset-full` (new) | `fullPreset`: standard plus remote. Exactly what 2.x had built in |
+
+Why the core keeps what it keeps: `echo` is extended by the files plugin (redirection), `test`/`true`/`false`
+and `sleep` are what scripts are written with, `export`/`unset`/`env` are the face of the environment service,
+`font-size` belongs with `theme` (both change how the terminal looks and both are saved settings), and
+`snippet` is the sibling of `alias`. The eager ones are about 15 KB minified together; the others cost
+nothing until used.
 
 The presets are plain arrays of modules, so the wrappers need no new option:
 
@@ -220,7 +244,10 @@ Known cases:
 - `pkg`: restoring installed packages at boot stays eager and small; the installer, the store client and
   `semver` load with the command. `semver` must leave the eager path of cli-core (a small comparison for the
   boot-time dependency check, the full library behind the lazy part).
-- `services`, `ps`, `kill`: the background service registry stays in the engine; the commands are lazy.
+- `services`, `ps`, `kill`, `htop`: the background service registry stays in the engine; the commands are
+  lazy and reach it through its token.
+- `nano`: the syntax highlighter registry stays in the engine (server output uses it too); the editor buffer
+  and renderer move with the command.
 - `server`: section 7.
 
 ### 6.3 The manifest
@@ -285,7 +312,7 @@ features:
 | `context` imports `takeOfferedCommand` (a command offered by output) | Stays an engine feature; the server output renderer calls it through the context |
 | `history` and `context` import `redactSecrets` (linked server tokens) | A history redactor extension point: modules register patterns; the server module registers its own |
 | `help` reads `CliServerManager` to group server commands | `help` groups by the processor's metadata (`module`, source), which proxy commands already carry |
-| `debug` reads the server manager | `debug` moves to cli-system and looks the token up optionally |
+| `debug` reads the server manager | `debug` moves to cli-debug and looks the token up optionally |
 | The engine registers the server name completion provider | The server module registers it |
 | The panel status reads `'cli-server-manager'` | Unchanged; it is already optional |
 
@@ -308,42 +335,37 @@ as its own step, so a slow server does not hide an engine regression.
 
 ## 9. A command that is not installed
 
-The core holds a small table from each moved command to its package (about 50 entries, under 1 KB). When a
+The core holds a small table from each moved command to its package (28 commands, under 1 KB). When a
 command is not found and is in the table:
 
 ```
-cal: command not found. It is part of @qodalis/cli-utils.
-Install it for this browser:  pkg add utils
+cal: command not found. It is part of @qodalis/cli-datetime.
+Install it for this browser:  pkg add datetime
 ```
 
 `help <command>` answers the same way. `pkg add` asks the Plugin store first and then tries
-`@qodalis/cli-<name>` on the CDNs, so the four packages must be listed in the store. The not-installed message for `server` and `ssh` says
+`@qodalis/cli-<name>` on the CDNs, so the nine packages must be listed in the store. The not-installed message for `server` and `ssh` says
 `pkg add remote`. `KNOWN_PLUGIN_SHORT_NAMES` (used by `pkg` search and browse) gets
-the four names too. Loaded with `pkg add`, the server module connects to the configured servers when it
+the nine names too. Loaded with `pkg add`, the server module connects to the configured servers when it
 registers, not only at boot.
 
 ## 10. Plugins built for 2.x
 
-3.0 runs them (decided 2026-12-28). The plugin API did not change, so **`API_VERSION` is the gate**, and it
-stays `2`. Two checks compare version ranges today and would turn 2.x plugins away:
+3.0 does not run them (decided 2026-12-28, replacing an earlier decision the same day to run them). Every
+plugin is rebuilt for 3.x; the official ones in this release, the games and the Plugin store's right after.
 
-- Boot drops a processor whose `requiredCoreVersion` or `requiredCliVersion` does not accept the running
-  version. Ten official plugins say `>=2.0.0 <3.0.0` in the versions already on npm.
-- `pkg add` (and the store listing) accepts a version only when its cli-core peer range accepts the running
-  core. Every published plugin says `^2.x`.
-
-Both get one rule, in one function in cli-core: a range fits when it accepts the running version, **or** when
-it accepts the last 2.x line and the plugin's API version equals the runtime's. cli-core exports the constant
-that says so (`PLUGIN_COMPATIBLE_SINCE = '2.0.0'`); a later release that really breaks plugins raises
-`API_VERSION` and moves that constant. The Plugin store computes its own `compatible` flag; it gets the same
-rule (cli-marketplace, section 14).
-
-The official plugins are republished with 3.0.0 with ranges that include 3.x. The AI guide's advice on
-`requiredCoreVersion` changes to "declare the API version; add a range only for a feature you need".
-
-A plugin that lists cli-core `^2` as a dependency (not a peer) brings its own copy of cli-core into a host's
-bundle. It works, because tokens are strings and the plugin never touches the engine's classes; `qd doctor`
-reports it and the scaffold's range becomes `^2 || ^3`.
+- **`API_VERSION` becomes `3`.** A module with a lower `apiVersion` is refused at boot with the message that
+  exists today, extended with the fix: `Plugin "<name>" was built for CLI 2. Install a version for CLI 3.`
+- `pkg add` and the store listing already require the plugin's API version to equal the runtime's and its
+  cli-core peer range to accept the running core. No change in the rule: a 2.x version shows as not
+  installable, and `pkg add` picks the newest version that fits, as today.
+- Every package in this repo is republished as 3.0.0. `inject-versions` writes `API_VERSION = 3` (it is
+  hard-coded there). The ten plugins that declare `requiredCoreVersion: '>=2.0.0 <3.0.0'` change it to
+  `'>=3.0.0 <4.0.0'`.
+- `qd init` templates: `qodalis.apiVersion: 3`, cli-core `^3.0.0`. `qd publish` and `qd doctor` flag a plugin
+  that still targets 2.
+- The plugin API itself does not change shape. A 2.x plugin's source compiles against cli-core 3 as it is;
+  the author raises the version and republishes. The migration guide has that as its plugin-author section.
 
 ## 10a. Translations
 
@@ -363,7 +385,7 @@ move with the panel.
   |---|---|
   | `@qodalis/cli` with cli-core, eager | 75 KB (stretch 60) |
   | The above plus `fullPreset`, eager | 100 KB |
-  | Each plugin's stub entry | 4 KB |
+  | Each command package's stub entry | 3 KB |
 
   The first task measures; if a budget turns out wrong it is changed there, with the reason, before any code
   moves. After that a budget only goes down.
@@ -409,15 +431,33 @@ The diagrams in this document (sections 5, 6.1, 8) are the sources for figures 1
 | `import { CliPanelController, ... } from '@qodalis/cli'` | `from '@qodalis/cli-panel'` |
 | `import { CliTestHarness } from '@qodalis/cli'` | `from '@qodalis/cli-testing'` |
 | `import { CliServerManager } from '@qodalis/cli'` | `ICliServerManager_TOKEN` from cli-core, or the class from `@qodalis/cli-remote` |
-| `import { CliCalCommandProcessor, ... } from '@qodalis/cli'` | From the package that now owns the command |
+| `import { CliCalCommandProcessor, ... } from '@qodalis/cli'` | From the package that now owns the command (section 5.1) |
 | `builtinProcessors`, `miscProcessors`, `systemProcessors` | Removed; use the modules |
 
 Unchanged: `CliEngine`, `createCliEngine`, `CliEngineOptions`, `resolveCliHostConfig`, the wrappers' inputs
 and props, the wasm and stylesheet paths inside `@qodalis/cli` (the Console and pwa-cli copy them), every
-plugin's API, `API_VERSION`.
+plugin's API shape.
 
-The Angular wrapper's re-exports that point at things still in the core stay
-(`CliCommandExecutor`, `CliCommandHistory`, `CommandParser`, `ScriptLoaderService`, `openLink`).
+## 13a. Removed in 3.0
+
+A clean major: everything kept only for older versions goes (decided 2026-12-28).
+
+| Removed | Use instead |
+|---|---|
+| The package `@qodalis/create-cli-plugin`, the root script `create-plugin`, `tools/create-library.js` | `qd init` (`npx -y qodalis@latest init`), `pnpm run qd -- init` in the monorepo. The last 2.x version stays on npm, marked deprecated |
+| `CliServerOptions.unsafeHeadersInWebSocketUrl` | WebSocket tickets (users plugin) |
+| The Angular wrapper's re-exports of engine classes (`ScriptLoaderService`, `CdnSourceName`, `CliPackageManagerService`, `CliCommandHistory`, `CliCommandExecutor`, `CommandParser` and its types, `openLink`, `getGreetingBasedOnTime`) | Import them from `@qodalis/cli` |
+| `@qodalis/cli` re-exporting `ICliUserSessionService_TOKEN` and `ICliUsersStoreService_TOKEN` | Import them from `@qodalis/cli-core` |
+| The users plugin's guard aliases (`requireAuthGuard`, `requiredGroupsGuard`, `requiredPermissionsGuard`, `usersGuards`) | The guards in `@qodalis/cli-core` |
+| The command name `data-explorer` (alias of `data`) and its notice | `data` |
+| `pkg`'s fallback that reads a plugin from a `window` global | Bundles register through the module registry (all 3.x bundles do) |
+| `builtinProcessors`, `miscProcessors`, `systemProcessors` | The modules |
+| Interface members marked "optional for backward compatibility" in cli-core (`ICliExecutionContext`, progress bars) | They become required |
+| "Re-export for backward compatibility" lines inside cli-core's interface files | Internal only: the tokens are exported once, from `tokens` |
+| The docs page "Migrating from create-cli-plugin" and the 2.0 sections of the migration page | The 3.0 migration page |
+
+Not removed, because they read data that exists, not old code: stored passwords in the old hash format (users
+plugin), files without an owner (files plugin), and plain (v1) output blocks from servers.
 
 ## 14. Order of work
 
@@ -427,13 +467,15 @@ One branch, `feature/minimal-core`, one commit or a few per step; each step buil
    2.16. Budgets confirmed or corrected. No behavior change.
 2. **Seams.** The table in section 7, the grown `ICliServerManager` interface, the history redactor, `help`
    grouping by metadata. The engine no longer imports from `server/` except to register it. Still one package.
-   The compatibility rule of section 10 goes here too.
+   `API_VERSION` becomes 3 here (section 10).
 3. **Stubs.** `lazyCommands`, `registry.resolve`, the manifest tool, ESM splitting in the engine; `pkg`,
    `configure`, `theme`, the input modes, the script runner and the wasm helper become lazy.
 4. **Move**, one package per commit, scaffolded with `qd init`, specs moving with their code:
-   `cli-testing` (first, so the others' specs can use it), `cli-utils`, `cli-editor`, `cli-system`,
-   `cli-remote`, `cli-panel` (with the three wrappers re-pointed in the same commit).
-5. **Presets**, the not-installed message, `KNOWN_PLUGIN_SHORT_NAMES`, the publish order in `deploy.yml`.
+   `cli-testing` (first, so the others' specs can use it), `cli-text`, `cli-datetime`, `cli-convert`,
+   `cli-browser`, `cli-nano`, `cli-system`, `cli-htop`, `cli-debug`, `cli-remote`, `cli-panel` (with the
+   three wrappers re-pointed in the same commit).
+5. **Removals** of section 13a.
+5a. **Presets**, the not-installed message, `KNOWN_PLUGIN_SHORT_NAMES`, the publish order in `deploy.yml`.
 6. **Hosts in this repo**: demos, docs site, playground, `qd init` templates and their AGENTS.md.
    `demo-minimal` stays core only: it is the page the budget is about.
 7. **Docs**: the Architecture page and the rest of section 12, the changelog's 3.0.0 section.
@@ -441,13 +483,13 @@ One branch, `feature/minimal-core`, one commit or a few per step; each step buil
 
 Downstream, in this order:
 
-- **cli-games, before 3.0.0**: widen the peer range to `^2.4.1 || ^3.0.0` and release. Otherwise npm refuses to
-  install the games next to a 3.0 core.
-- **Plugin store** (cli-marketplace): the compatibility rule of section 10 before 3.0.0, so 2.x plugins show
-  as installable the day it ships. Right after 3.0.0 is on npm: list `cli-utils`, `cli-editor`,
-  `cli-system` and `cli-remote`, and check `pkg add utils` and `pkg add remote` against the live store.
+- **cli-games, right after 3.0.0 is on npm**: peer range `^3.0.0`, `API_VERSION = 3` in its own
+  `inject-versions`, a major release. Until then the games do not load on 3.0.
+- **Plugin store** (cli-marketplace), right after 3.0.0 is on npm: check that it reports the 2.x versions as
+  not installable for a CLI on API 3 (its own `compatible` flag), list the nine new command packages, and
+  check `pkg add nano` and `pkg add remote` against the live store.
 - **Console**: add the server module (its terminal has `servers` set), keep the wasm copy script.
-- **pwa-cli**: add the standard preset and cli-system (its tests and store screenshots use `nano`, `cal` and
+- **pwa-cli**: add the standard preset (its tests and store screenshots use `nano`, `cal` and
   `events watch`).
 - **The four examples**: ranges and lockfiles.
 - **mcp-cli**: `npm run sync-docs`.
@@ -467,15 +509,15 @@ Downstream, in this order:
 
 - The exact fields of a stub and where `resolve` is called in the executor.
 - How `semver` leaves the eager path.
-- Whether `cli-utils` is one chunk or a few; one is the default.
 - The interface additions to `ICliServerManager` (driven by the callers listed in section 7).
 - Whether a release candidate is published first. `deploy.yml` publishes everything as `latest` today; a
   candidate needs a `next` tag there first.
 
 ## 17. Calls made in this document that the owner may want to change
 
-1. The core keeps `echo`, `test`/`true`/`false`, `sleep`, `export`/`unset`/`env` and `hotkeys`, beyond the
-   issue's list (section 5).
+1. The core keeps `echo`, `test`/`true`/`false`, `sleep`, `export`/`unset`/`env` and `hotkeys` eager, and
+   `font-size` and `snippet` on first use, beyond the issue's list (section 5.1).
+1a. The grouping of section 5.1: nine command packages instead of the issue's four.
 2. The budget is 75 KB gzipped with 60 as the stretch, not 60 (sections 2 and 11).
 3. `fullPreset` is what 2.x had built in, not every official plugin (section 5).
 4. The panel and the test harness are packages, not sub-paths (section 4).
@@ -485,5 +527,7 @@ Downstream, in this order:
 8. Servers connect before the other modules boot, as today (section 7).
 9. `help <command>` may load the command's code (section 6.1).
 
-Decided by the owner: straight to 3.0 (section 4), 3.0 runs 2.x plugins and `API_VERSION` stays 2
-(section 10), the server client is `@qodalis/cli-remote` (section 7).
+10. Refusing 2.x plugins is done by raising `API_VERSION` to 3, not by version ranges alone (section 10).
+
+Decided by the owner: straight to 3.0 (section 4), 3.0 does not run plugins built for 2.x (section 10), the
+server client is `@qodalis/cli-remote` (section 7).
