@@ -413,6 +413,11 @@ connections }, certificate?, file?: { fileName, contentType, size } }`. `PUT /se
 `null` removes it; `expectedVersion`, `comment`; errors `invalid` (`fields`), `managed`, `unreadable`,
 `version_conflict`, `type_change` (409), `too_large` (413). `POST …/-/rotate` and the list never answer a value.
 A segment `-` is not a valid path segment of a name.
+The list also takes `readable=false` (only unreadable ones) and `neverUsed=true` (no use in 90 days); `folder` is a
+path as `/folders` gives it, and the built-in folders are asked for as `folder=<their path>&managed=true`. The
+Console sends reveal as `{ field }` or `{}`; on an update it leaves unchanged fields out, sends a removed key as
+`null`, a cleared description as `''`, a cleared `expiresAt` or `rotateEveryDays` as `null`. A 429 carries
+`retryAfterSeconds`. The certificate is parsed by the server only.
 
 ### 1b.10 Console (the Secrets tab of the System page)
 
