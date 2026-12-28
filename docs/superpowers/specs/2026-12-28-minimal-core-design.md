@@ -152,7 +152,7 @@ Three rules decide where a command goes:
 | `@qodalis/cli` | (always there) | Eager: `help`, `clear`, `echo`, `history`, `version`, `alias`, `unalias`, `export`, `unset`, `env`, `test`, `true`, `false`, `sleep`, `hotkeys`. On first use: `pkg`, `configure`, `theme`, `font-size`, `snippet` | The engine and the shell |
 | `@qodalis/cli-nano` (new) | `nano` | `nano` | The text editor |
 | `@qodalis/cli-htop` (new) | `htop` | `htop` | The process and service monitor |
-| `@qodalis/cli-text` (new) | `text` | `json`, `diff`, `lorem`, `random`, `seq`, `yes` | Produce, format and compare text |
+| `@qodalis/cli-text` (new) | `text` | `string` (from the plugin `@qodalis/cli-string`, which it replaces), `json`, `diff`, `lorem`, `random`, `seq`, `yes` | Produce, change, format and compare text |
 | `@qodalis/cli-datetime` (new) | `datetime` | `cal`, `time`, `timestamp` | Dates and times |
 | `@qodalis/cli-convert` (new) | `convert` | `convert`, `color` | Units and colors |
 | `@qodalis/cli-browser` (new) | `browser` | `open`, `clipboard`, `capture`, `ping`, `eval` | What the browser does for the terminal: tabs, clipboard, downloads, requests, JavaScript |
@@ -452,6 +452,7 @@ A clean major: everything kept only for older versions goes (decided 2026-12-28)
 | The command name `data-explorer` (alias of `data`) and its notice | `data` |
 | `pkg`'s fallback that reads a plugin from a `window` global | Bundles register through the module registry (all 3.x bundles do) |
 | `builtinProcessors`, `miscProcessors`, `systemProcessors` | The modules |
+| The package `@qodalis/cli-string` (`stringModule`) | `@qodalis/cli-text` (`textModule`); the `string` command is unchanged. The last 2.x version stays on npm, marked deprecated |
 | Interface members marked "optional for backward compatibility" in cli-core (`ICliExecutionContext`, progress bars) | They become required |
 | "Re-export for backward compatibility" lines inside cli-core's interface files | Internal only: the tokens are exported once, from `tokens` |
 | The docs page "Migrating from create-cli-plugin" and the 2.0 sections of the migration page | The 3.0 migration page |
