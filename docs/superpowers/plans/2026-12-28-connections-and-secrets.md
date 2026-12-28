@@ -509,6 +509,13 @@ Tests in `tests/Qodalis.Cli.Tests` (xUnit), same names in PascalCase; `dotnet te
 - [ ] `docs/ai/` topics: Connections, Secrets, data sources, the `connection` setting type and `choices` for plugin authors (keep existing topic headings stable); docs site pages; then `npm run sync-docs` in `mcp-cli` on its own feature branch.
 - [ ] Follow-up issues (text only, filed at release time): Docker registry passwords and messaging secrets in the vault; external vault backends (already #109); a folder browser for path settings; database tables for the records.
 
+## Next, after this plan (owner, 2026-12-28)
+
+A **first-run wizard for a plugin installed from the Plugin store**: when such a plugin starts for the first time, the
+Console walks the person through setting it up (its connection, its required settings, a test) instead of leaving
+them on the settings form. Not part of this plan; it gets its own design once everything above is complete. It builds
+on this plan's pieces: connection pickers, choices, `visibleWhen`, the needs-configuration list and connection tests.
+
 ## Execution order
 
 A1 → A2 → A3 → A4 → A5 → A6 → A7 → A8 → A9 → A10 → A11 → A12 → A12b → A13, each reviewed before the next. B1 may start with A1; B2 after B1; B3, B4, B5 after B1 (B5 after A10's routes are stable); B6 after B2. C and D start after A13, each in order, the two in parallel. E last. Release (versions, changelogs, PRs) is a separate step the owner asks for.
