@@ -1,9 +1,9 @@
 import { Component, Input } from '@angular/core';
-import { SvgIcon } from '@qodalis/cli';
+import { SvgIcon } from '@qodalis/cli-panel';
 
-/** Renders one of the shared panel icons from `@qodalis/cli`. */
+/** Renders one of the shared panel icons from `@qodalis/cli-panel`. */
 @Component({
-    standalone: false,
+    standalone: true,
     selector: 'cli-panel-icon',
     template: `
         <svg

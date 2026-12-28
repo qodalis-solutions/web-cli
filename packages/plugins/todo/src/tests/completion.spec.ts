@@ -189,7 +189,7 @@ describe('todo completion: names, patterns and hosts', () => {
     it('a host without the extension keeps the local id completion even when another app stored server mode', async () => {
         const { CliTodoCommandProcessor } = await import('../lib/processors/cli-todo-command-processor');
         const { CliTodoIdCompletionProvider } = await import('../lib/completion/cli-todo-id-completion-provider');
-        const { CliTestHarness } = await import('@qodalis/cli');
+        const { CliTestHarness } = await import('@qodalis/cli-testing');
         const calls = installApi({});
         localStorage.clear();
         const harness = new CliTestHarness();

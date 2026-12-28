@@ -86,7 +86,7 @@ describe('local mode keeps its old behaviour', () => {
 describe('a host that registers only CliTodoCommandProcessor', () => {
     it('gets the local plugin only: a stored server mode is ignored and no request is sent', async () => {
         const calls = installApi({});
-        const { CliTestHarness } = await import('@qodalis/cli');
+        const { CliTestHarness } = await import('@qodalis/cli-testing');
         localStorage.clear();
         const harness = new CliTestHarness();
         const processor = new CliTodoCommandProcessor();

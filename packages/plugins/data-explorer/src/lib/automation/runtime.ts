@@ -407,7 +407,7 @@ class AutomationProcessor implements ICliCommandChildProcessor {
     version = LIBRARY_VERSION;
     processors?: ICliCommandChildProcessor[];
     parameters: ICliCommandParameterDescriptor[];
-    metadata: CliProcessorMetadata = { module: 'data-explorer', requireServer: true, extendsServerCommand: true };
+    metadata: CliProcessorMetadata = { module: 'server', requireServer: true, extendsServerCommand: true };
     /** Lets `--name value` (space form) reach the engine's argument reader. */
     acceptsRawInput = true;
     supportsJsonOutput = true;

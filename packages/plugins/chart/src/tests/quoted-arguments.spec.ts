@@ -1,4 +1,4 @@
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliChartCommandProcessor } from '../lib/processors/cli-chart-command-processor';
 
 describe('chart with quoted arguments', () => {

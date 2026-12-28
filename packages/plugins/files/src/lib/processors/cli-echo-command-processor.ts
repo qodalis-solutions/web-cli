@@ -18,7 +18,7 @@ export class CliEchoCommandProcessor implements ICliCommandProcessor {
     acceptsRawInput = true;
     extendsProcessor = true;
     originalProcessor?: ICliCommandProcessor;
-    metadata = { icon: '💬', module: 'file management' };
+    metadata = { icon: '💬', module: 'shell' };
 
     writeDescription(context: ICliExecutionContext): void {
         const t = context.translator;

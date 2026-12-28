@@ -102,7 +102,7 @@ export class CliMarkdownCommandProcessor implements ICliCommandProcessor {
     description = 'Render Markdown in the terminal';
     aliases = ['markdown'];
     author = DefaultLibraryAuthor;
-    metadata = { icon: CliIcon.File };
+    metadata = { module: 'text', icon: CliIcon.File };
 
     // The text after `md` is the markdown itself. There are deliberately no
     // sub-processors: with sub-processors the engine treats the first word as

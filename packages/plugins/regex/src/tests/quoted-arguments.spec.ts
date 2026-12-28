@@ -1,4 +1,4 @@
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliRegexCommandProcessor } from '../lib/processors/cli-regex-command-processor';
 
 describe('regex with quoted arguments', () => {

@@ -36,9 +36,10 @@ export class CliTodoCommandProcessor implements ICliCommandProcessor {
     processors?: ICliCommandProcessor[] = [];
 
     metadata?: CliProcessorMetadata = {
+        module: 'productivity',
         icon: '📝',
-        requiredCoreVersion: '>=2.0.0 <3.0.0',
-        requiredCliVersion: '>=2.0.0 <3.0.0',
+        requiredCoreVersion: '>=3.0.0 <4.0.0',
+        requiredCliVersion: '>=3.0.0 <4.0.0',
     };
 
     configurationOptions?: ICliConfigurationOption[] = [

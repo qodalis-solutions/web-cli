@@ -1,13 +1,15 @@
 import { NgModule } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { CliComponent } from './cli/cli.component';
 import { CliPanelComponent } from './cli-panel/cli-panel.component';
 import { CliPanelIconComponent } from './cli-panel/cli-panel-icon.component';
 import { resolveCliProviders } from '.';
 
+/**
+ * The classic way to use the components. They are standalone: a host that
+ * needs only the terminal imports `CliComponent` and does not load the panel.
+ */
 @NgModule({
-    declarations: [CliComponent, CliPanelComponent, CliPanelIconComponent],
-    imports: [CommonModule],
+    imports: [CliComponent, CliPanelComponent, CliPanelIconComponent],
     providers: [resolveCliProviders()],
     exports: [CliPanelComponent, CliComponent],
 })

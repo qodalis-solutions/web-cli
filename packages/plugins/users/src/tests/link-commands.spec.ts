@@ -1,4 +1,4 @@
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliHttpError, ICliHttpClient, ICliPermissionRegistry, ICliPermissionRegistry_TOKEN } from '@qodalis/cli-core';
 import { usersModule, usersPermissionDefinitions } from '../public-api';
 import { createUsersRuntime, CliUsersRuntime } from '../lib/module/users-runtime';

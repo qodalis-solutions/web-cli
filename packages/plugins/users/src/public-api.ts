@@ -10,12 +10,6 @@ export * from './lib/models/users-module-config';
 export { withUnauthorizedHandler, isUnauthorizedError } from './lib/utils/server-http';
 export { createPasswordPolicyValidator } from './lib/utils/password-policy';
 export type { CliUsersRuntime } from './lib/module/users-runtime';
-export {
-    usersGuards,
-    requireAuthGuard,
-    requiredGroupsGuard,
-    requiredPermissionsGuard,
-} from './lib/guards/users-guards';
 
 import {
     ICliAuthorizationService,

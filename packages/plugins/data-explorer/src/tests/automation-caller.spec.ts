@@ -3,7 +3,7 @@ import { Rig, json, makeSource } from './automation-rig';
 
 const OK = '{"success":true,"source":"main","executionTime":1,"columns":["id"],"columnTypes":["bigint"],"rows":[["9007199254740993"]],"rowCount":1,"truncated":false,"error":null}';
 
-describe('data-explorer commands as seen by a script or another plugin', () => {
+describe('data commands as seen by a script or another plugin', () => {
     let rig: Rig;
     afterEach(() => rig?.dispose());
 
@@ -19,14 +19,14 @@ describe('data-explorer commands as seen by a script or another plugin', () => {
         };
         rig.harness.registerProcessor(marker);
         rig.on('POST', '/execute', json({ success: false, source: 'main', error: 'nope', errorCode: 'read_only' }));
-        const failed = await rig.run('data-explorer query "DELETE FROM t" --json && marker');
+        const failed = await rig.run('data query "DELETE FROM t" --json && marker');
         expect(ran).toBe(0);
         expect(failed.exitCode).toBe(1);
         rig.on('POST', '/execute', OK);
-        const passed = await rig.run('data-explorer query "SELECT 1" --json && marker');
+        const passed = await rig.run('data query "SELECT 1" --json && marker');
         expect(ran).toBe(1);
         expect(passed.exitCode).toBe(0);
-        const fallback = await rig.run('data-explorer query "x" --json || marker');
+        const fallback = await rig.run('data query "x" --json || marker');
         expect(ran).toBe(1);
         expect(fallback.exitCode).toBe(0);
     });
@@ -39,7 +39,7 @@ describe('data-explorer commands as seen by a script or another plugin', () => {
             command: 'ai',
             description: 'Calls data-explorer like an AI plugin would',
             async processCommand(_c: CliProcessCommand, context: ICliExecutionContext) {
-                const line = `data-explorer query ${quoteShellWord('SELECT "x" FROM t WHERE a = \'b\' AND c > $1')} --json`;
+                const line = `data query ${quoteShellWord('SELECT "x" FROM t WHERE a = \'b\' AND c > $1')} --json`;
                 await context.executor.executeCommand(line, context);
                 seen.data = context.process.data;
                 seen.exitCode = context.process.exitCode;
@@ -62,7 +62,7 @@ describe('data-explorer commands as seen by a script or another plugin', () => {
             command: 'ai',
             description: 'Calls data-explorer like an AI plugin would',
             async processCommand(_c: CliProcessCommand, context: ICliExecutionContext) {
-                await context.executor.executeCommand('data-explorer query "DELETE FROM t" --json', context);
+                await context.executor.executeCommand('data query "DELETE FROM t" --json', context);
                 seen.data = context.process.data;
                 seen.exitCode = context.process.exitCode;
             },
@@ -86,7 +86,7 @@ describe('data-explorer commands as seen by a script or another plugin', () => {
             },
         };
         rig.harness.registerProcessor(sink);
-        await rig.run('data-explorer query "SELECT 1" --json | sink');
+        await rig.run('data query "SELECT 1" --json | sink');
         expect(received.rowCount).toBe(1);
         expect(received.rows[0][0]).toBe('9007199254740993');
     });
@@ -96,18 +96,18 @@ describe('data-explorer commands as seen by a script or another plugin', () => {
         rig.on('POST', '/execute', json({ success: false, source: 'a', error: 'x', errorCode: 'confirmation_required', confirmation: { statements: [] } }));
         rig.on('GET', '/saved-queries/x', { id: 'x', name: 'x', source: 'a', language: 'sql', query: 'DELETE FROM t', shared: false, version: 1 });
         for (const line of [
-            'data-explorer objects',
-            'data-explorer describe t',
-            'data-explorer count t',
-            'data-explorer browse t',
-            'data-explorer query "SELECT 1"',
-            'data-explorer query "DELETE FROM t" --source a',
-            'data-explorer explain "SELECT 1"',
-            'data-explorer export "SELECT 1"',
-            'data-explorer saved list --source a',
-            'data-explorer saved delete x',
-            'data-explorer saved run x',
-            'data-explorer',
+            'data objects',
+            'data describe t',
+            'data count t',
+            'data browse t',
+            'data query "SELECT 1"',
+            'data query "DELETE FROM t" --source a',
+            'data explain "SELECT 1"',
+            'data export "SELECT 1"',
+            'data saved list --source a',
+            'data saved delete x',
+            'data saved run x',
+            'data',
         ]) {
             await rig.run(line);
             await rig.run(`${line} --json`);
@@ -127,7 +127,7 @@ describe('data-explorer commands as seen by a script or another plugin', () => {
             'tab\there',
         ];
         for (const query of queries) {
-            await rig.run(`data-explorer query ${quoteShellWord(query)} --json`);
+            await rig.run(`data query ${quoteShellWord(query)} --json`);
             expect(rig.callsTo('/execute').pop()!.body.query).withContext(query).toBe(query);
         }
     });
@@ -143,7 +143,7 @@ describe('data-explorer commands as seen by a script or another plugin', () => {
         const results = await Promise.all([
             ...statements.map((statement, i) =>
                 rig.harness.run(
-                    { command: 'data-explorer query', args: [statement], options: { json: true, source: 'main', 'request-id': i === 0 ? '0042' : `r${i}` } },
+                    { command: 'data query', args: [statement], options: { json: true, source: 'main', 'request-id': i === 0 ? '0042' : `r${i}` } },
                     {},
                 ),
             ),
@@ -161,7 +161,7 @@ describe('data-explorer commands as seen by a script or another plugin', () => {
     it('a data-explorer failure through run() gives the exit code and the error object', async () => {
         rig = new Rig();
         rig.on('POST', '/execute', json({ success: false, source: 'main', error: 'nope', errorCode: 'read_only' }));
-        const result = await rig.harness.run({ command: 'data-explorer query', args: ['DELETE FROM t'], options: { json: true } });
+        const result = await rig.harness.run({ command: 'data query', args: ['DELETE FROM t'], options: { json: true } });
         expect(result.exitCode).toBe(1);
         expect(result.error).toEqual({ message: 'nope', code: 'read_only' });
     });
@@ -170,17 +170,17 @@ describe('data-explorer commands as seen by a script or another plugin', () => {
         rig = new Rig();
         rig.on('POST', '/execute', (call) => json({ success: true, source: 'main', executionTime: 1, columns: ['q'], columnTypes: ['text'], rows: [[call.body.query]], rowCount: 1, truncated: false, error: null }));
         await rig.fs.writeText('/home/q.sql', 'SELECT 1\nFROM dual');
-        const read = await rig.harness.run({ command: 'data-explorer query', options: { file: 'q.sql', json: true } });
+        const read = await rig.harness.run({ command: 'data query', options: { file: 'q.sql', json: true } });
         expect(read.exitCode).toBe(0);
         expect(rig.callsTo('/execute')[0].body.query).toBe('SELECT 1\nFROM dual');
         rig.on('POST', '/export', () => new Response('a,b\r\n1,2\r\n', { headers: { 'Content-Type': 'text/csv' } }));
-        const written = await rig.harness.run({ command: 'data-explorer export', args: ['SELECT 1'], options: { format: 'csv', out: 'out.csv', json: true } });
+        const written = await rig.harness.run({ command: 'data export', args: ['SELECT 1'], options: { format: 'csv', out: 'out.csv', json: true } });
         expect(written.exitCode).toBe(0);
         expect(await rig.fs.readText('/home/out.csv')).toBe('a,b\r\n1,2\r\n');
         // typed errors become the command's own error codes
-        const missing = await rig.harness.run({ command: 'data-explorer query', options: { file: 'nope.sql', json: true } });
+        const missing = await rig.harness.run({ command: 'data query', options: { file: 'nope.sql', json: true } });
         expect(missing.error?.code).toBe('file_not_found');
-        const noParent = await rig.harness.run({ command: 'data-explorer export', args: ['SELECT 1'], options: { format: 'csv', out: '/no/dir/x.csv', json: true } });
+        const noParent = await rig.harness.run({ command: 'data export', args: ['SELECT 1'], options: { format: 'csv', out: '/no/dir/x.csv', json: true } });
         expect(noParent.error?.code).toBe('file_error');
     });
 });

@@ -31,6 +31,7 @@ export class CliYesnoCommandProcessor implements ICliCommandProcessor {
     version = LIBRARY_VERSION;
 
     metadata?: CliProcessorMetadata | undefined = {
+        module: 'shell',
         icon: '🎰',
     };
 

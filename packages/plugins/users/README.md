@@ -184,7 +184,7 @@ Groups are roles. A user's effective permissions are the union of their groups' 
 
 - Permissions are `resource:action` strings with `*` wildcards (`users:*`, `*`).
 - Built-in groups: `admin` (`*`, cannot be changed or deleted) and `users` (default for new accounts, grants `commands:execute` so members can run server commands).
-- Built-in permissions: `users:read|create|update|delete`, `groups:read|create|update|delete`, `sessions:read|revoke`, `tokens:read|revoke`, `audit:read|clear`, plus `commands:execute`. The CLI engine declares `system:packages`, `system:services`, `system:eval` and `shell:execute`.
+- Built-in permissions: `users:read|create|update|delete`, `groups:read|create|update|delete`, `sessions:read|revoke`, `tokens:read|revoke`, `audit:read|clear`, plus `commands:execute`. The CLI engine declares `system:packages` and `shell:execute`; `@qodalis/cli-system` declares `system:services`, `@qodalis/cli-debug` declares `system:events` and `@qodalis/cli-browser` declares `system:eval`.
 - Any module can declare its own permissions (`ICliModule.permissions`) and protect commands with them:
 
 ```typescript

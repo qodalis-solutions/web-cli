@@ -19,7 +19,7 @@ test('--json prints exactly one JSON document and nothing on stderr; no token ap
         store.myPlugins.push({ name: '@ada/cli-kanban', kind: 'web', status: 'listed', latestVersion: { version: '1.0.0', status: 'listed' }, versions: 1 });
         fs.mkdirSync(path.join(h.cwd, 'umd'));
         fs.writeFileSync(path.join(h.cwd, 'umd/i.js'), '');
-        fs.writeFileSync(path.join(h.cwd, 'package.json'), JSON.stringify({ name: '@ada/cli-kanban', version: '1.0.0', description: 'd', keywords: ['qodalis-cli-plugin'], unpkg: 'umd/i.js', files: ['umd'], peerDependencies: { '@qodalis/cli-core': '^2' } }));
+        fs.writeFileSync(path.join(h.cwd, 'package.json'), JSON.stringify({ name: '@ada/cli-kanban', version: '1.0.0', description: 'd', keywords: ['qodalis-cli-plugin'], unpkg: 'umd/i.js', files: ['umd'], peerDependencies: { '@qodalis/cli-core': '^3' } }));
 
         const commands: string[][] = [
             ['search', 'kanban'],

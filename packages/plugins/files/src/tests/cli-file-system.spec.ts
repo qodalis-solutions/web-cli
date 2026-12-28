@@ -1,4 +1,4 @@
-import { CliTestHarness, runCliFileSystemContract } from '@qodalis/cli';
+import { CliTestHarness, runCliFileSystemContract } from '@qodalis/cli-testing';
 import { ICliFileSystem_TOKEN, getFileSystem, requireFileSystem, CliFileSystemError, isCliFileSystemError } from '@qodalis/cli-core';
 import { FilesCliFileSystem, IndexedDbFileSystemService, cliFileSystemProvider } from '../lib/services';
 import { IFileSystemService_TOKEN } from '../lib/interfaces';

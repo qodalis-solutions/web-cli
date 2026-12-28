@@ -15,7 +15,8 @@
         "rootDir": "./src",
         "paths": {
             "@qodalis/cli-core": ["../../dist/core"],
-            "@qodalis/cli": ["../../dist/cli"]
+            "@qodalis/cli": ["../../dist/cli"],
+            "@qodalis/cli-panel": ["../../dist/panel"]
         }
     },
     "include": ["src/**/*"]

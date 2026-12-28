@@ -70,7 +70,7 @@ See [Panel themes](https://cli.qodalis.com/docs/configuration#panel-themes).
 
 - [Getting started](https://cli.qodalis.com/docs/getting-started), [Configuration](https://cli.qodalis.com/docs/configuration), [Panel API](https://cli.qodalis.com/docs/panel-api)
 - [Plugins](https://cli.qodalis.com/docs/plugins) and [creating a plugin](https://cli.qodalis.com/docs/create-plugin)
-- [Migrating to 2.0](https://cli.qodalis.com/docs/migration)
+- [Migrating to 2.0](https://cli.qodalis.com/docs/migrations/v2)
 
 ## License
 

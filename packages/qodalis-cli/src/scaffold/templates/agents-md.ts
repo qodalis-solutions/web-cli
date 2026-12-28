@@ -1,4 +1,5 @@
 import { mdText } from './escape';
+import { WEB_API_VERSION } from '../../web-api';
 import { TemplateVars } from './types';
 
 /** AGENTS.md for standalone plugins: how AI coding agents build, test and extend the plugin. */
@@ -19,10 +20,10 @@ pnpm run build        # tsup -> dist/public-api.{js,mjs,d.ts} and dist/umd/index
 npm publish --access public
 ${fence}
 
-No test runner is configured. \`src/tests/index.spec.ts\` uses Jasmine-style \`describe\`/\`it\`/\`expect\`. To run it, add a runner (for example vitest with \`globals: true\`). For command-level tests, add \`@qodalis/cli\` as a dev dependency and use \`CliTestHarness\`:
+No test runner is configured. \`src/tests/index.spec.ts\` uses Jasmine-style \`describe\`/\`it\`/\`expect\`. To run it, add a runner (for example vitest with \`globals: true\`). For command-level tests, add \`@qodalis/cli-testing\` as a dev dependency and use \`CliTestHarness\`:
 
 ${fence}typescript
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { ${processorClass} } from '../lib/processors/${vars.processorFileName}';
 
 const harness = new CliTestHarness();
@@ -38,7 +39,7 @@ ${fence}
 | \`src/lib/processors/${vars.processorFileName}.ts\` | \`${processorClass}\`, which implements \`ICliCommandProcessor\` (command \`${vars.name}\`) |
 | \`src/public-api.ts\` | Package exports, including \`${vars.identifier}Module: ICliModule\`, which host apps register |
 | \`src/cli-entrypoint.ts\` | UMD entry: \`bootCliModule(module)\` so \`pkg add ${vars.packageName}\` works in a running terminal |
-| \`src/lib/version.ts\` | \`LIBRARY_VERSION\` and \`API_VERSION\` (2) |
+| \`src/lib/version.ts\` | \`LIBRARY_VERSION\` and \`API_VERSION\` (${WEB_API_VERSION}) |
 | \`tsup.config.ts\` | Library build (CJS, ESM, d.ts) and IIFE bundle (\`dist/umd\`, all dependencies bundled) |
 
 When you add a processor, put it in the module's \`processors\` array in **both** \`src/public-api.ts\` and \`src/cli-entrypoint.ts\`.

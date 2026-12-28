@@ -287,7 +287,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
     author: ICliCommandAuthor = DefaultLibraryAuthor;
     metadata: CliProcessorMetadata = {
         icon: CliIcon.Gear,
-        module: '@qodalis/cli-server-jobs',
+        module: 'server',
     };
 
     processors?: ICliCommandProcessor[] = [
@@ -317,7 +317,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
             },
             metadata: {
                 icon: CliIcon.Gear,
-                module: '@qodalis/cli-server-jobs',
+                module: 'server',
             },
             parameters: [serverParam],
             processors: [
@@ -1640,7 +1640,6 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                     serverName,
                     baseUrl.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:') + '/ws/v1/qcli/events',
                     config.headers,
-                    { unsafeHeadersInWebSocketUrl: config.unsafeHeadersInWebSocketUrl },
                 );
                 // Ctrl+C while the URL was being resolved
                 if (stopped) break;

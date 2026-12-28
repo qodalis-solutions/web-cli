@@ -1,7 +1,7 @@
 /**
- * Every sentence the data-explorer commands write, by id: the English text with `{name}` placeholders. The language
+ * Every sentence the data commands write, by id: the English text with `{name}` placeholders. The language
  * packs translate them under `cli.data-explorer.messages.<id>`; a language without the key shows this English text.
- * Technical tokens (`--json`, `--param`, `SELECT *`, `data-explorer use <name>`) stay as they are in every language.
+ * Technical tokens (`--json`, `--param`, `SELECT *`, `data use <name>`) stay as they are in every language.
  */
 export const MESSAGES = {
     // Failures (the `error` of a failed command)
@@ -9,7 +9,7 @@ export const MESSAGES = {
     result_sets: 'The query returned {count} result sets: --output ndjson needs one (use --output json, or --statement <n>).',
     not_run: 'Not run.',
     no_query: 'No query: give the text (quoted), --file <path>, or pipe it in.',
-    request_id_missing: 'Give the request id: data-explorer cancel <requestId>.',
+    request_id_missing: 'Give the request id: data cancel <requestId>.',
     export_forbidden_source: "Exporting is not allowed on the source '{source}'.",
     format_invalid: '--format must be one of {formats}.',
     export_target: 'Give either a query (text, --file, or piped) or --object <name> to export.',
@@ -19,24 +19,23 @@ export const MESSAGES = {
     saved_not_found_similar: 'No saved query named "{ref}". Similar names: {names}',
     saved_ambiguous: '"{ref}" matches {count} saved queries ({names}); use the id.',
     older_server_writes: 'This server does not preview writes, and this query is not clearly a read: it could change data at once. Run it again with --yes to confirm.',
-    saved_ref_show: 'Give the name or id: data-explorer saved show <name|id>.',
-    saved_name_missing: 'Give the name: data-explorer saved save <name> <query>.',
+    saved_ref_show: 'Give the name or id: data saved show <name|id>.',
+    saved_name_missing: 'Give the name: data saved save <name> <query>.',
     any_source_language: '--any-source needs --language <language>.',
-    saved_ref_update: 'Give the name or id: data-explorer saved update <name|id> [query].',
-    saved_ref_delete: 'Give the name or id: data-explorer saved delete <name|id>.',
+    saved_ref_update: 'Give the name or id: data saved update <name|id> [query].',
+    saved_ref_delete: 'Give the name or id: data saved delete <name|id>.',
     delete_confirmation: 'Deleting "{name}" needs confirmation: run it again with --yes.',
     not_deleted: 'Not deleted.',
-    saved_ref_run: 'Give the name or id: data-explorer saved run <name|id>.',
+    saved_ref_run: 'Give the name or id: data saved run <name|id>.',
     saved_source_unknown: "The saved query is for the source '{source}', which this server does not have.",
-    name_missing: 'Give the {terms} to use: data-explorer {command} <name>.',
+    name_missing: 'Give the {terms} to use: data {command} <name>.',
     unknown_source: "Unknown data source: '{name}'. Available: {available}",
     unknown_object: "Unknown object: '{name}'",
     sort_field: '--sort needs a field: --sort name or --sort name:desc.',
     no_sources: 'No data sources available on the server.',
     not_installed: 'The data explorer is not installed on the server {server}.',
-    deprecated_name: 'data-explorer is the old name of this command: use data.',
     no_source_chosen: 'No data source chosen.',
-    source_required: 'The server has {count} data sources: pass --source <name> (or run `data-explorer use <name>`). Available: {available}',
+    source_required: 'The server has {count} data sources: pass --source <name> (or run `data use <name>`). Available: {available}',
     not_supported_server: '{what} is not supported by this server (it is older than this plugin).',
     not_supported_source: "{what} is not supported by the source '{source}'.",
     export_forbidden_results: "Exporting results (json, ndjson, csv) is not allowed on the source '{source}'; use --output table.",
@@ -71,7 +70,7 @@ export const MESSAGES = {
     no_sources_listed: 'No data sources available on the server.',
     older_server: 'This server sent no capabilities: it is older than this plugin and offers queries and the schema only.',
     no_default_source: 'No default source.',
-    no_default_source_hint: 'No default source (pass --source, or `data-explorer use <name>`).',
+    no_default_source_hint: 'No default source (pass --source, or `data use <name>`).',
     default_source: 'Default source: {name}',
     no_objects_match: 'No {objects} match "{filter}".',
     no_objects: 'No {objects} found.',

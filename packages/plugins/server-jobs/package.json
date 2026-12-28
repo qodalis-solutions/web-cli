@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-server-jobs",
-  "version": "2.16.0",
+  "version": "3.0.0",
   "description": "Background job management",
   "author": "Qodalis Solutions",
   "license": "MIT",
@@ -21,7 +21,14 @@
   "dependencies": {
     "@qodalis/cli-core": "workspace:^"
   },
+  "peerDependencies": {
+    "@qodalis/cli-server": "workspace:^"
+  },
   "sideEffects": false,
+  "qodalis": {
+    "apiVersion": 3,
+    "category": "server"
+  },
   "main": "./public-api.js",
   "module": "./public-api.mjs",
   "types": "./public-api.d.ts",

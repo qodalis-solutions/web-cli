@@ -1,4 +1,4 @@
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliStopwatchCommandProcessor } from '../lib/processors/cli-stopwatch-command-processor';
 
 describe('stopwatch timer with quoted arguments', () => {

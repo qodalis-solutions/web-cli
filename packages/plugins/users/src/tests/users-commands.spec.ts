@@ -1,4 +1,4 @@
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { ICliPermissionRegistry, ICliPermissionRegistry_TOKEN, ICliUser, ICliUsersStoreService, ICliUsersStoreService_TOKEN } from '@qodalis/cli-core';
 import { firstValueFrom } from 'rxjs';
 import { usersModule, usersPermissionDefinitions } from '../public-api';

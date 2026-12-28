@@ -19,7 +19,7 @@ export class CliTailCommandProcessor implements ICliCommandProcessor {
     version = LIBRARY_VERSION;
     acceptsRawInput = true;
     valueRequired = true;
-    metadata = { icon: '⬇️', module: 'file management' };
+    metadata = { icon: '⬇️', module: 'text' };
 
     parameters = [
         {

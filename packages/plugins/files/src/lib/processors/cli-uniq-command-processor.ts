@@ -18,7 +18,7 @@ export class CliUniqCommandProcessor implements ICliCommandProcessor {
     version = LIBRARY_VERSION;
     acceptsRawInput = true;
     valueRequired = true;
-    metadata = { icon: '\u{1F501}', module: 'file management' };
+    metadata = { icon: '\u{1F501}', module: 'text' };
 
     parameters = [
         {

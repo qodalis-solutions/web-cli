@@ -13,5 +13,6 @@ export * from './lib/formatters';
 export const dataExplorerModule: ICliModule = {
     apiVersion: API_VERSION,
     name: '@qodalis/cli-data-explorer',
+    dependencies: ['@qodalis/cli-server'],
     processors: [new CliDataExplorerCommandProcessor()],
 };

@@ -1,4 +1,4 @@
-import { CliTestHarness } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliGuidCommandProcessor } from '../lib/processors/cli-guid-command-processor';
 
 describe('guid with quoted arguments', () => {

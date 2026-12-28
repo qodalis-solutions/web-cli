@@ -19,7 +19,7 @@ export class CliSortCommandProcessor implements ICliCommandProcessor {
     version = LIBRARY_VERSION;
     acceptsRawInput = true;
     valueRequired = true;
-    metadata = { icon: '\u{1F524}', module: 'file management' };
+    metadata = { icon: '\u{1F524}', module: 'text' };
 
     parameters = [
         {

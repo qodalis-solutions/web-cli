@@ -41,15 +41,15 @@ describe('CliDataExplorerModule', () => {
             processor = new CliDataExplorerCommandProcessor();
         });
 
-        it('should have command "data", with the published name data-explorer as a deprecated alias', () => {
+        it('should have command "data" and no alias (data-explorer, the old name, was removed in 3.0)', () => {
             expect(processor.command).toBe('data');
-            expect(processor.aliases).toEqual(['data-explorer']);
+            expect((processor as { aliases?: string[] }).aliases ?? []).toEqual([]);
             expect(processor.metadata?.extendsServerCommand).toBeTrue();
         });
 
         it('should have correct description', () => {
             expect(processor.description).toBe(
-                "Query console and data commands for the server's data sources (data-explorer is the old name of this command)",
+                "Query console and data commands for the server's data sources",
             );
         });
 

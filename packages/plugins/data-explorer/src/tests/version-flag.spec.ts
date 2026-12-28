@@ -1,4 +1,5 @@
-import { CliServerManager, CliTestHarness } from '@qodalis/cli';
+import { CliServerManager } from '@qodalis/cli-server/internals';
+import { CliTestHarness } from '@qodalis/cli-testing';
 
 /** A connection whose `data saved update` declares (or not) the option `version`, as the engine's proxy sees it. */
 class Connection {

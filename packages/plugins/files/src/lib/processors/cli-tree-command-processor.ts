@@ -23,7 +23,7 @@ export class CliTreeCommandProcessor implements ICliCommandProcessor {
     author = DefaultLibraryAuthor;
     version = LIBRARY_VERSION;
     acceptsRawInput = true;
-    metadata = { icon: '🌳', module: 'file management' };
+    metadata = { icon: '🌳', module: 'files' };
 
     parameters = [
         {

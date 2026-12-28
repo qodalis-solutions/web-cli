@@ -13,7 +13,7 @@ const web = (extra: Record<string, unknown> = {}) => ({
     keywords: ['qodalis-cli-plugin'],
     unpkg: 'umd/index.global.js',
     files: ['umd'],
-    peerDependencies: { '@qodalis/cli-core': '^2.0.0' },
+    peerDependencies: { '@qodalis/cli-core': '^3.0.0' },
     ...extra,
 });
 
@@ -36,7 +36,21 @@ test('manifest checks: the matrix', () => {
     assert.deepEqual(fields(report(web({ files: ['dist'] })), 'warn'), ['files']);
     assert.deepEqual(fields(report(web({ files: ['umd/**'] })), 'warn'), []);
     assert.deepEqual(fields(report(web({ peerDependencies: {} })), 'warn'), ['peerDependencies']);
-    assert.deepEqual(fields(report(web({ peerDependencies: undefined, dependencies: { '@qodalis/cli-core': '^2' } })), 'warn'), []);
+    assert.deepEqual(fields(report(web({ peerDependencies: undefined, dependencies: { '@qodalis/cli-core': '^3' } })), 'warn'), []);
+});
+
+test('manifest checks: a web plugin built for CLI 2 is an error that says what to do; 3 and no apiVersion pass', () => {
+    const old = report(web({ qodalis: { apiVersion: 2 } }));
+    assert.deepEqual(fields(old, 'error'), ['qodalis.apiVersion']);
+    assert.match(old.problems[0].message, /built for CLI 2.*rebuild it against @qodalis\/cli-core 3/);
+    assert.deepEqual(report(web({ qodalis: { apiVersion: 3 } })).problems, []);
+    assert.deepEqual(report(web({ qodalis: { apiVersion: 4 } })).problems, []);
+    assert.deepEqual(report(web({ qodalis: { category: 'tools' } })).problems, []);
+    // no declared API: a core range that points at CLI 2 gets the same advice (a warning)
+    const undeclared = report(web({ peerDependencies: { '@qodalis/cli-core': '^2.5.0' } }));
+    assert.deepEqual(fields(undeclared, 'warn'), ['qodalis.apiVersion']);
+    assert.match(undeclared.problems[0].message, /rebuild it against @qodalis\/cli-core 3/);
+    assert.deepEqual(report(web({ peerDependencies: { '@qodalis/cli-core': '>=2 <4' } })).problems, []);
 });
 
 test('manifest: bundle precedence unpkg > umd > main; main is always packed, so "files" need not list it', () => {

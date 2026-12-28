@@ -19,7 +19,7 @@ export class CliPasteCommandProcessor implements ICliCommandProcessor {
     version = LIBRARY_VERSION;
     acceptsRawInput = true;
     valueRequired = true;
-    metadata = { icon: '\u{1F4CB}', module: 'file management' };
+    metadata = { icon: '\u{1F4CB}', module: 'text' };
 
     parameters = [
         {

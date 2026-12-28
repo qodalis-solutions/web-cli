@@ -1,4 +1,5 @@
-import { CliHelpCommandProcessor, CliTestHarness } from '@qodalis/cli';
+import { CliHelpCommandProcessor } from '@qodalis/cli';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliGrepCommandProcessor } from '../lib/processors/cli-grep-command-processor';
 import { deTranslations } from '@qodalis/cli-lang-de';
 
