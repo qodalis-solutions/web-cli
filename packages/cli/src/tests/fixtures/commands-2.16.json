@@ -1,0 +1,2812 @@
+[
+  {
+    "name": "alias",
+    "path": [
+      "alias"
+    ],
+    "description": "Manage aliases for commands",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "cal",
+    "path": [
+      "cal"
+    ],
+    "aliases": [
+      "calendar"
+    ],
+    "description": "Display a calendar",
+    "module": "misc",
+    "parameters": [
+      {
+        "name": "month",
+        "aliases": [
+          "m"
+        ],
+        "type": "number",
+        "required": false,
+        "description": "Month (1-12)",
+        "repeatable": false
+      },
+      {
+        "name": "year",
+        "aliases": [
+          "y"
+        ],
+        "type": "number",
+        "required": false,
+        "description": "Year (e.g. 2024)",
+        "repeatable": false
+      }
+    ],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "capture",
+    "path": [
+      "capture"
+    ],
+    "aliases": [
+      "export-output"
+    ],
+    "description": "Export terminal output to a downloadable file",
+    "module": "system",
+    "parameters": [
+      {
+        "name": "filename",
+        "type": "string",
+        "required": false,
+        "description": "Output filename (without extension)",
+        "repeatable": false
+      },
+      {
+        "name": "format",
+        "type": "string",
+        "required": false,
+        "description": "Output format: html (default) or txt",
+        "repeatable": false
+      },
+      {
+        "name": "lines",
+        "type": "number",
+        "required": false,
+        "description": "Number of recent lines to capture (default: all)",
+        "repeatable": false
+      }
+    ],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "clear",
+    "path": [
+      "clear"
+    ],
+    "aliases": [
+      "cls"
+    ],
+    "description": "Clears the terminal",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "clipboard",
+    "path": [
+      "clipboard"
+    ],
+    "aliases": [
+      "cb",
+      "pbcopy"
+    ],
+    "description": "Copy to or paste from the clipboard",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "copy",
+        "path": [
+          "clipboard",
+          "copy"
+        ],
+        "aliases": [
+          "cp"
+        ],
+        "description": "Copy text to clipboard",
+        "module": "misc",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "paste",
+        "path": [
+          "clipboard",
+          "paste"
+        ],
+        "aliases": [
+          "p"
+        ],
+        "description": "Paste text from clipboard",
+        "module": "misc",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "color",
+    "path": [
+      "color"
+    ],
+    "aliases": [
+      "colour"
+    ],
+    "description": "Convert and preview colors (hex, rgb, hsl)",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "configure",
+    "path": [
+      "configure"
+    ],
+    "description": "Manage system and plugin configuration",
+    "module": "system",
+    "version": "1.0.0",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "get",
+        "path": [
+          "configure",
+          "get"
+        ],
+        "description": "Get a configuration value (e.g. configure get system.logLevel)",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "list",
+        "path": [
+          "configure",
+          "list"
+        ],
+        "aliases": [
+          "ls"
+        ],
+        "description": "List all configuration options and their current values",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "reset",
+        "path": [
+          "configure",
+          "reset"
+        ],
+        "description": "Reset configuration to defaults (optionally for a specific category)",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "set",
+        "path": [
+          "configure",
+          "set"
+        ],
+        "description": "Set a configuration value (e.g. configure set system.logLevel Debug)",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "convert",
+    "path": [
+      "convert"
+    ],
+    "aliases": [
+      "conv"
+    ],
+    "description": "Convert between units (length, weight, temperature, data)",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "debug",
+    "path": [
+      "debug"
+    ],
+    "description": "Displays detailed system diagnostics and CLI internals",
+    "module": "system",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "hidden": true,
+    "commands": [
+      {
+        "name": "environment",
+        "path": [
+          "debug",
+          "environment"
+        ],
+        "description": "Show browser, terminal, and framework information",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "export",
+        "path": [
+          "debug",
+          "export"
+        ],
+        "description": "Export all debug info as JSON",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "health",
+        "path": [
+          "debug",
+          "health"
+        ],
+        "description": "Check system health: storage, connectivity, processor status",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "history",
+        "path": [
+          "debug",
+          "history"
+        ],
+        "description": "Show command history statistics",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "modules",
+        "path": [
+          "debug",
+          "modules"
+        ],
+        "description": "List all loaded CLI modules",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "processors",
+        "path": [
+          "debug",
+          "processors"
+        ],
+        "description": "List all registered command processors",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "servers",
+        "path": [
+          "debug",
+          "servers"
+        ],
+        "description": "List configured servers and their connection status",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "services",
+        "path": [
+          "debug",
+          "services"
+        ],
+        "description": "List all registered services in the DI container",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "state",
+        "path": [
+          "debug",
+          "state"
+        ],
+        "description": "Inspect all state stores and their values",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "diff",
+    "path": [
+      "diff"
+    ],
+    "description": "Show colored diff between two text inputs",
+    "module": "system",
+    "parameters": [
+      {
+        "name": "a",
+        "type": "string",
+        "required": false,
+        "description": "First text (alternative to pipe)",
+        "repeatable": false
+      },
+      {
+        "name": "b",
+        "type": "string",
+        "required": false,
+        "description": "Second text to compare",
+        "repeatable": false
+      },
+      {
+        "name": "context",
+        "type": "number",
+        "required": false,
+        "description": "Number of context lines around changes (default: 3)",
+        "repeatable": false
+      }
+    ],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "echo",
+    "path": [
+      "echo"
+    ],
+    "aliases": [
+      "print"
+    ],
+    "description": "Prints the specified text",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "env",
+    "path": [
+      "env"
+    ],
+    "aliases": [
+      "printenv"
+    ],
+    "description": "Display environment variables",
+    "module": "system",
+    "parameters": [],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "eval",
+    "path": [
+      "eval"
+    ],
+    "aliases": [
+      "calc",
+      "js"
+    ],
+    "description": "Evaluate a JavaScript expression",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "events",
+    "path": [
+      "events"
+    ],
+    "description": "Watch, list and emit events of the terminal and the connected servers",
+    "module": "system",
+    "version": "1.0.0",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "emit",
+        "path": [
+          "events",
+          "emit"
+        ],
+        "description": "Emit an event: events emit <type> [json]",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "log",
+        "path": [
+          "events",
+          "log"
+        ],
+        "aliases": [
+          "ls"
+        ],
+        "description": "Show recent events (kept in memory, not persisted)",
+        "module": "system",
+        "parameters": [
+          {
+            "name": "limit",
+            "aliases": [
+              "n"
+            ],
+            "type": "number",
+            "required": false,
+            "description": "How many events to show (default 20)",
+            "repeatable": false
+          },
+          {
+            "name": "local",
+            "aliases": [
+              "l"
+            ],
+            "type": "boolean",
+            "required": false,
+            "description": "Only the terminal's own events",
+            "repeatable": false
+          },
+          {
+            "name": "server",
+            "aliases": [
+              "s"
+            ],
+            "type": "string",
+            "required": false,
+            "description": "Only the events of this server",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "watch",
+        "path": [
+          "events",
+          "watch"
+        ],
+        "description": "Print events as they happen (Ctrl+C to stop)",
+        "module": "system",
+        "parameters": [
+          {
+            "name": "local",
+            "aliases": [
+              "l"
+            ],
+            "type": "boolean",
+            "required": false,
+            "description": "Only the terminal's own events",
+            "repeatable": false
+          },
+          {
+            "name": "server",
+            "aliases": [
+              "s"
+            ],
+            "type": "string",
+            "required": false,
+            "description": "Only the events of this server",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "export",
+    "path": [
+      "export"
+    ],
+    "description": "Set environment variables",
+    "module": "system",
+    "parameters": [
+      {
+        "name": "global",
+        "aliases": [
+          "g"
+        ],
+        "type": "boolean",
+        "required": false,
+        "description": "Shared by every user (needs system:env:global with the users plugin)",
+        "repeatable": false
+      }
+    ],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "false",
+    "path": [
+      "false"
+    ],
+    "description": "Do nothing, unsuccessfully (exit status 1)",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "feedback",
+    "path": [
+      "feedback"
+    ],
+    "aliases": [
+      "support"
+    ],
+    "description": "Allows users to report bugs or request features",
+    "module": "system",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "report-bug",
+        "path": [
+          "feedback",
+          "report-bug"
+        ],
+        "description": "Reports a bug on GitHub",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "request-command",
+        "path": [
+          "feedback",
+          "request-command"
+        ],
+        "description": "Requests a new command on GitHub",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "request-feature",
+        "path": [
+          "feedback",
+          "request-feature"
+        ],
+        "description": "Requests a new feature on GitHub",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "font-size",
+    "path": [
+      "font-size"
+    ],
+    "aliases": [
+      "fontsize"
+    ],
+    "description": "Adjust the terminal font size",
+    "module": "system",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "decrease",
+        "path": [
+          "font-size",
+          "decrease"
+        ],
+        "description": "Decrease font size by 2px (min 8)",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "increase",
+        "path": [
+          "font-size",
+          "increase"
+        ],
+        "description": "Increase font size by 2px (max 40)",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "reset",
+        "path": [
+          "font-size",
+          "reset"
+        ],
+        "description": "Reset font size to the default",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "set",
+        "path": [
+          "font-size",
+          "set"
+        ],
+        "description": "Set font size to a specific value",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "help",
+    "path": [
+      "help"
+    ],
+    "aliases": [
+      "man"
+    ],
+    "description": "Displays help for a command",
+    "module": "system",
+    "parameters": [
+      {
+        "name": "json",
+        "type": "boolean",
+        "required": false,
+        "description": "Print the command tree (or one command) as JSON: names, parameters, examples",
+        "repeatable": false
+      }
+    ],
+    "acceptsValue": true,
+    "examples": [
+      "help --json",
+      "help data-explorer saved --json"
+    ],
+    "structuredOutput": true,
+    "commands": []
+  },
+  {
+    "name": "history",
+    "path": [
+      "history"
+    ],
+    "aliases": [
+      "hist"
+    ],
+    "description": "Prints the command history of the current session",
+    "module": "system",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "clear",
+        "path": [
+          "history",
+          "clear"
+        ],
+        "description": "Clears the command history",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "list",
+        "path": [
+          "history",
+          "list"
+        ],
+        "description": "Prints the command history of the current session",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "search",
+        "path": [
+          "history",
+          "search"
+        ],
+        "description": "Search command history for a pattern",
+        "module": "system",
+        "parameters": [
+          {
+            "name": "n",
+            "type": "number",
+            "required": false,
+            "description": "Maximum number of results to show",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "hotkeys",
+    "path": [
+      "hotkeys"
+    ],
+    "aliases": [
+      "keys",
+      "shortcuts"
+    ],
+    "description": "Displays the hotkeys information",
+    "module": "system",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "htop",
+    "path": [
+      "htop"
+    ],
+    "description": "Interactive process and service monitor",
+    "module": "system",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "json",
+    "path": [
+      "json"
+    ],
+    "description": "Format, minify, or validate JSON",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "format",
+        "path": [
+          "json",
+          "format"
+        ],
+        "aliases": [
+          "fmt",
+          "pretty"
+        ],
+        "description": "Pretty-print JSON with indentation",
+        "module": "misc",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "minify",
+        "path": [
+          "json",
+          "minify"
+        ],
+        "aliases": [
+          "min"
+        ],
+        "description": "Minify JSON by removing whitespace",
+        "module": "misc",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "validate",
+        "path": [
+          "json",
+          "validate"
+        ],
+        "aliases": [
+          "check"
+        ],
+        "description": "Validate whether a string is valid JSON",
+        "module": "misc",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "kill",
+    "path": [
+      "kill"
+    ],
+    "description": "Terminate a running process by PID",
+    "parameters": [],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "lorem",
+    "path": [
+      "lorem"
+    ],
+    "aliases": [
+      "lipsum"
+    ],
+    "description": "Generate lorem ipsum placeholder text",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "paragraphs",
+        "path": [
+          "lorem",
+          "paragraphs"
+        ],
+        "aliases": [
+          "p"
+        ],
+        "description": "Generate a number of paragraphs",
+        "module": "misc",
+        "parameters": [
+          {
+            "name": "count",
+            "aliases": [
+              "n"
+            ],
+            "type": "number",
+            "required": false,
+            "description": "Number of paragraphs (default: 1)",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "sentences",
+        "path": [
+          "lorem",
+          "sentences"
+        ],
+        "aliases": [
+          "s"
+        ],
+        "description": "Generate a number of sentences",
+        "module": "misc",
+        "parameters": [
+          {
+            "name": "count",
+            "aliases": [
+              "n"
+            ],
+            "type": "number",
+            "required": false,
+            "description": "Number of sentences (default: 3)",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "words",
+        "path": [
+          "lorem",
+          "words"
+        ],
+        "aliases": [
+          "w"
+        ],
+        "description": "Generate a number of words",
+        "module": "misc",
+        "parameters": [
+          {
+            "name": "count",
+            "aliases": [
+              "n"
+            ],
+            "type": "number",
+            "required": false,
+            "description": "Number of words (default: 10)",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "nano",
+    "path": [
+      "nano"
+    ],
+    "aliases": [
+      "edit"
+    ],
+    "description": "Open the built-in text editor",
+    "module": "system",
+    "parameters": [],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "open",
+    "path": [
+      "open"
+    ],
+    "description": "Open a URL in a new browser tab",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "ping",
+    "path": [
+      "ping"
+    ],
+    "description": "Send ICMP-like pings to a host",
+    "parameters": [
+      {
+        "name": "c",
+        "aliases": [
+          "count"
+        ],
+        "type": "number",
+        "required": false,
+        "description": "Number of pings to send (default: 4, 0 = infinite)",
+        "repeatable": false
+      },
+      {
+        "name": "i",
+        "aliases": [
+          "interval"
+        ],
+        "type": "number",
+        "required": false,
+        "description": "Interval between pings in seconds (default: 1)",
+        "repeatable": false
+      }
+    ],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "pkg",
+    "path": [
+      "pkg"
+    ],
+    "aliases": [
+      "packages"
+    ],
+    "description": "Manage packages in the cli",
+    "module": "system",
+    "version": "1.1.0",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "add",
+        "path": [
+          "pkg",
+          "add"
+        ],
+        "aliases": [
+          "install"
+        ],
+        "description": "Add a package to the cli, e.g. pkg add guid.",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "browse",
+        "path": [
+          "pkg",
+          "browse"
+        ],
+        "description": "List all available packages from the plugin store (or all configured sources)",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "check",
+        "path": [
+          "pkg",
+          "check"
+        ],
+        "description": "Check installed packages for available updates",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "info",
+        "path": [
+          "pkg",
+          "info"
+        ],
+        "description": "Show details of a package",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "ls",
+        "path": [
+          "pkg",
+          "ls"
+        ],
+        "aliases": [
+          "list"
+        ],
+        "description": "List all packages in the cli",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "publish",
+        "path": [
+          "pkg",
+          "publish"
+        ],
+        "description": "Submit an npm package to the plugin store",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "remove",
+        "path": [
+          "pkg",
+          "remove"
+        ],
+        "aliases": [
+          "rm",
+          "uninstall"
+        ],
+        "description": "Remove a package from the cli",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "search",
+        "path": [
+          "pkg",
+          "search"
+        ],
+        "description": "Search the plugin store",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "source",
+        "path": [
+          "pkg",
+          "source"
+        ],
+        "description": "Get or set the package source for downloads",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": [
+          {
+            "name": "get",
+            "path": [
+              "pkg",
+              "source",
+              "get"
+            ],
+            "description": "Show the current CDN source",
+            "module": "system",
+            "parameters": [],
+            "acceptsValue": false,
+            "structuredOutput": false,
+            "commands": []
+          },
+          {
+            "name": "set",
+            "path": [
+              "pkg",
+              "source",
+              "set"
+            ],
+            "description": "Set the preferred package source (interactive if no name given)",
+            "module": "system",
+            "parameters": [],
+            "acceptsValue": true,
+            "structuredOutput": false,
+            "commands": []
+          }
+        ]
+      },
+      {
+        "name": "update",
+        "path": [
+          "pkg",
+          "update"
+        ],
+        "description": "Update a package in the cli to the latest version or update all packages",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "versions",
+        "path": [
+          "pkg",
+          "versions"
+        ],
+        "description": "Show all published versions of a package",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "ps",
+    "path": [
+      "ps"
+    ],
+    "description": "List running and recent processes",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "random",
+    "path": [
+      "random"
+    ],
+    "aliases": [
+      "rand"
+    ],
+    "description": "Generate random values",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "coin",
+        "path": [
+          "random",
+          "coin"
+        ],
+        "aliases": [
+          "flip"
+        ],
+        "description": "Flip a coin",
+        "module": "misc",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "dice",
+        "path": [
+          "random",
+          "dice"
+        ],
+        "aliases": [
+          "roll"
+        ],
+        "description": "Roll a dice",
+        "module": "misc",
+        "parameters": [
+          {
+            "name": "sides",
+            "aliases": [
+              "s"
+            ],
+            "type": "number",
+            "required": false,
+            "description": "Number of sides (default: 6)",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "number",
+        "path": [
+          "random",
+          "number"
+        ],
+        "aliases": [
+          "num"
+        ],
+        "description": "Generate a random number",
+        "module": "misc",
+        "parameters": [
+          {
+            "name": "count",
+            "aliases": [
+              "n"
+            ],
+            "type": "number",
+            "required": false,
+            "description": "How many numbers to generate (default: 1)",
+            "repeatable": false
+          },
+          {
+            "name": "max",
+            "type": "number",
+            "required": false,
+            "description": "Maximum value (default: 100)",
+            "repeatable": false
+          },
+          {
+            "name": "min",
+            "type": "number",
+            "required": false,
+            "description": "Minimum value (default: 0)",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "string",
+        "path": [
+          "random",
+          "string"
+        ],
+        "aliases": [
+          "str"
+        ],
+        "description": "Generate a random string",
+        "module": "misc",
+        "parameters": [
+          {
+            "name": "charset",
+            "type": "string",
+            "required": false,
+            "description": "Character set: alphanumeric, alpha, numeric, hex (default: alphanumeric)",
+            "repeatable": false
+          },
+          {
+            "name": "length",
+            "aliases": [
+              "l"
+            ],
+            "type": "number",
+            "required": false,
+            "description": "String length (default: 16)",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "uuid",
+        "path": [
+          "random",
+          "uuid"
+        ],
+        "description": "Generate a random UUID v4",
+        "module": "misc",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "screen",
+    "path": [
+      "screen"
+    ],
+    "aliases": [
+      "display"
+    ],
+    "description": "Display screen and terminal information",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "seq",
+    "path": [
+      "seq"
+    ],
+    "aliases": [
+      "sequence"
+    ],
+    "description": "Print a sequence of numbers",
+    "module": "misc",
+    "parameters": [
+      {
+        "name": "separator",
+        "aliases": [
+          "sep"
+        ],
+        "type": "string",
+        "required": false,
+        "description": "Separator between numbers (default: newline)",
+        "repeatable": false
+      },
+      {
+        "name": "step",
+        "aliases": [
+          "s"
+        ],
+        "type": "number",
+        "required": false,
+        "description": "Step increment (default: 1)",
+        "repeatable": false
+      }
+    ],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "server",
+    "path": [
+      "server"
+    ],
+    "aliases": [
+      "servers",
+      "srv"
+    ],
+    "description": "Manage remote CLI server connections",
+    "module": "@qodalis/cli-server",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "add",
+        "path": [
+          "server",
+          "add"
+        ],
+        "aliases": [
+          "link"
+        ],
+        "description": "Link a server to this terminal (kept across reloads)",
+        "module": "@qodalis/cli-server",
+        "parameters": [
+          {
+            "name": "default",
+            "type": "boolean",
+            "required": false,
+            "description": "Make it the default server",
+            "repeatable": false
+          },
+          {
+            "name": "no-browser",
+            "type": "boolean",
+            "required": false,
+            "description": "Link with a token or a password, without the browser",
+            "repeatable": false
+          },
+          {
+            "name": "token",
+            "type": "string",
+            "required": false,
+            "description": "API token (qcli_pat_…) to link with (asked for, hidden, when given without a value)",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "commands",
+        "path": [
+          "server",
+          "commands"
+        ],
+        "aliases": [
+          "cmds"
+        ],
+        "description": "Show the commands each server provides",
+        "module": "@qodalis/cli-server",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "default",
+        "path": [
+          "server",
+          "default"
+        ],
+        "aliases": [
+          "use"
+        ],
+        "description": "Show or set the server that runs commands several servers have",
+        "module": "@qodalis/cli-server",
+        "parameters": [
+          {
+            "name": "clear",
+            "type": "boolean",
+            "required": false,
+            "description": "Remove the default server",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "edit",
+        "path": [
+          "server",
+          "edit"
+        ],
+        "description": "Change the URL or the token of a linked server",
+        "module": "@qodalis/cli-server",
+        "parameters": [
+          {
+            "name": "token",
+            "type": "string",
+            "required": false,
+            "description": "New API token (asked for, hidden, when given without a value)",
+            "repeatable": false
+          },
+          {
+            "name": "url",
+            "type": "string",
+            "required": false,
+            "description": "New URL",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "forget-all",
+        "path": [
+          "server",
+          "forget-all"
+        ],
+        "description": "Unlink every linked server and delete every saved token",
+        "module": "@qodalis/cli-server",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "list",
+        "path": [
+          "server",
+          "list"
+        ],
+        "aliases": [
+          "ls"
+        ],
+        "description": "Show the servers with their status, version and commands",
+        "module": "@qodalis/cli-server",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "reconnect",
+        "path": [
+          "server",
+          "reconnect"
+        ],
+        "aliases": [
+          "connect",
+          "rc"
+        ],
+        "description": "Connect to servers again and reload their commands",
+        "module": "@qodalis/cli-server",
+        "parameters": [
+          {
+            "name": "all",
+            "aliases": [
+              "a"
+            ],
+            "type": "boolean",
+            "required": false,
+            "description": "Reconnect every server, also the connected ones",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "remove",
+        "path": [
+          "server",
+          "remove"
+        ],
+        "aliases": [
+          "rm",
+          "unlink"
+        ],
+        "description": "Unlink a server linked with server add (its token is deleted)",
+        "module": "@qodalis/cli-server",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "status",
+        "path": [
+          "server",
+          "status"
+        ],
+        "aliases": [
+          "info",
+          "ping"
+        ],
+        "description": "Check that servers are reachable (all, or one in detail)",
+        "module": "@qodalis/cli-server",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "services",
+    "path": [
+      "services"
+    ],
+    "aliases": [
+      "svc"
+    ],
+    "description": "Manage background services and jobs",
+    "module": "system",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "info",
+        "path": [
+          "services",
+          "info"
+        ],
+        "description": "Show detailed information about a service",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "list",
+        "path": [
+          "services",
+          "list"
+        ],
+        "aliases": [
+          "ls"
+        ],
+        "description": "List all registered background services",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "logs",
+        "path": [
+          "services",
+          "logs"
+        ],
+        "description": "Show logs for a background service",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "restart",
+        "path": [
+          "services",
+          "restart"
+        ],
+        "description": "Restart a background service",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "start",
+        "path": [
+          "services",
+          "start"
+        ],
+        "description": "Start a background service",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "stop",
+        "path": [
+          "services",
+          "stop"
+        ],
+        "description": "Stop a running background service",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "sleep",
+    "path": [
+      "sleep"
+    ],
+    "aliases": [
+      "wait"
+    ],
+    "description": "Sleep for a specified amount of time",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "snippet",
+    "path": [
+      "snippet"
+    ],
+    "aliases": [
+      "snip"
+    ],
+    "description": "Save and reuse parameterized command templates",
+    "module": "system",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "delete",
+        "path": [
+          "snippet",
+          "delete"
+        ],
+        "aliases": [
+          "remove",
+          "rm"
+        ],
+        "description": "Delete a snippet: snippet delete <name>",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "list",
+        "path": [
+          "snippet",
+          "list"
+        ],
+        "description": "List all saved snippets",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "run",
+        "path": [
+          "snippet",
+          "run"
+        ],
+        "description": "Run a snippet with variable values: snippet run <name> var1=val1 var2=val2",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "save",
+        "path": [
+          "snippet",
+          "save"
+        ],
+        "description": "Save a new snippet: snippet save <name> \"<template>\"",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "show",
+        "path": [
+          "snippet",
+          "show"
+        ],
+        "description": "Show a snippet template: snippet show <name>",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "ssh",
+    "path": [
+      "ssh"
+    ],
+    "aliases": [
+      "shell"
+    ],
+    "description": "Open a remote shell session on a server",
+    "module": "@qodalis/cli-server",
+    "parameters": [
+      {
+        "name": "server",
+        "type": "string",
+        "required": false,
+        "description": "Name of the server to connect to",
+        "repeatable": false
+      }
+    ],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "string",
+    "path": [
+      "string"
+    ],
+    "aliases": [
+      "str"
+    ],
+    "description": "String manipulation commands",
+    "version": "2.16.0",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "camelCase",
+        "path": [
+          "string",
+          "camelCase"
+        ],
+        "aliases": [
+          "camel"
+        ],
+        "description": "Convert to camelCase",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "capitalize",
+        "path": [
+          "string",
+          "capitalize"
+        ],
+        "aliases": [
+          "cap"
+        ],
+        "description": "Capitalize the first letter",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "endsWith",
+        "path": [
+          "string",
+          "endsWith"
+        ],
+        "description": "Check if a string ends with a suffix",
+        "parameters": [
+          {
+            "name": "find",
+            "aliases": [
+              "f"
+            ],
+            "type": "string",
+            "required": true,
+            "description": "Suffix to check",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "escape",
+        "path": [
+          "string",
+          "escape"
+        ],
+        "aliases": [
+          "escapeHtml"
+        ],
+        "description": "Escape HTML entities",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "includes",
+        "path": [
+          "string",
+          "includes"
+        ],
+        "aliases": [
+          "contains",
+          "has"
+        ],
+        "description": "Check if a string contains a substring",
+        "parameters": [
+          {
+            "name": "find",
+            "aliases": [
+              "f"
+            ],
+            "type": "string",
+            "required": true,
+            "description": "Substring to search for",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "kebabCase",
+        "path": [
+          "string",
+          "kebabCase"
+        ],
+        "aliases": [
+          "kebab"
+        ],
+        "description": "Convert to kebab-case",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "length",
+        "path": [
+          "string",
+          "length"
+        ],
+        "aliases": [
+          "len"
+        ],
+        "description": "Get the length of a string",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "lower",
+        "path": [
+          "string",
+          "lower"
+        ],
+        "aliases": [
+          "lowercase",
+          "toLower"
+        ],
+        "description": "Convert to lowercase",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "pad",
+        "path": [
+          "string",
+          "pad"
+        ],
+        "description": "Pad a string to a target length",
+        "parameters": [
+          {
+            "name": "char",
+            "aliases": [
+              "c"
+            ],
+            "type": "string",
+            "required": false,
+            "description": "Padding character (default: space)",
+            "repeatable": false
+          },
+          {
+            "name": "length",
+            "aliases": [
+              "l"
+            ],
+            "type": "number",
+            "required": true,
+            "description": "Target length",
+            "repeatable": false
+          },
+          {
+            "name": "side",
+            "type": "string",
+            "required": false,
+            "description": "Pad side: left, right, both (default: both)",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "repeat",
+        "path": [
+          "string",
+          "repeat"
+        ],
+        "description": "Repeat a string N times",
+        "parameters": [
+          {
+            "name": "count",
+            "aliases": [
+              "n"
+            ],
+            "type": "number",
+            "required": false,
+            "description": "Number of repetitions (default: 2)",
+            "repeatable": false
+          },
+          {
+            "name": "separator",
+            "aliases": [
+              "sep"
+            ],
+            "type": "string",
+            "required": false,
+            "description": "Separator between repetitions (default: none)",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "replace",
+        "path": [
+          "string",
+          "replace"
+        ],
+        "description": "Replace occurrences in a string",
+        "parameters": [
+          {
+            "name": "find",
+            "aliases": [
+              "f"
+            ],
+            "type": "string",
+            "required": true,
+            "description": "Text to find",
+            "repeatable": false
+          },
+          {
+            "name": "with",
+            "aliases": [
+              "w"
+            ],
+            "type": "string",
+            "required": true,
+            "description": "Replacement text",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "reverse",
+        "path": [
+          "string",
+          "reverse"
+        ],
+        "aliases": [
+          "rev"
+        ],
+        "description": "Reverse a string",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "slug",
+        "path": [
+          "string",
+          "slug"
+        ],
+        "aliases": [
+          "slugify"
+        ],
+        "description": "Convert to URL-friendly slug",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "snakeCase",
+        "path": [
+          "string",
+          "snakeCase"
+        ],
+        "aliases": [
+          "snake"
+        ],
+        "description": "Convert to snake_case",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "split",
+        "path": [
+          "string",
+          "split"
+        ],
+        "description": "Split a string by a delimiter",
+        "parameters": [
+          {
+            "name": "by",
+            "aliases": [
+              "d",
+              "delimiter"
+            ],
+            "type": "string",
+            "required": false,
+            "description": "Delimiter to split by (default: space)",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "startCase",
+        "path": [
+          "string",
+          "startCase"
+        ],
+        "aliases": [
+          "title",
+          "titleCase"
+        ],
+        "description": "Convert to Start Case",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "startsWith",
+        "path": [
+          "string",
+          "startsWith"
+        ],
+        "description": "Check if a string starts with a prefix",
+        "parameters": [
+          {
+            "name": "find",
+            "aliases": [
+              "f"
+            ],
+            "type": "string",
+            "required": true,
+            "description": "Prefix to check",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "trim",
+        "path": [
+          "string",
+          "trim"
+        ],
+        "description": "Remove whitespace from both ends",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "trimEnd",
+        "path": [
+          "string",
+          "trimEnd"
+        ],
+        "aliases": [
+          "rtrim"
+        ],
+        "description": "Remove whitespace from the end",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "trimStart",
+        "path": [
+          "string",
+          "trimStart"
+        ],
+        "aliases": [
+          "ltrim"
+        ],
+        "description": "Remove whitespace from the start",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "truncate",
+        "path": [
+          "string",
+          "truncate"
+        ],
+        "aliases": [
+          "trunc"
+        ],
+        "description": "Truncate a string to a max length",
+        "parameters": [
+          {
+            "name": "length",
+            "aliases": [
+              "l"
+            ],
+            "type": "number",
+            "required": false,
+            "description": "Maximum length (default: 30)",
+            "repeatable": false
+          },
+          {
+            "name": "suffix",
+            "type": "string",
+            "required": false,
+            "description": "Omission suffix (default: ...)",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "unescape",
+        "path": [
+          "string",
+          "unescape"
+        ],
+        "aliases": [
+          "unescapeHtml"
+        ],
+        "description": "Unescape HTML entities",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "upper",
+        "path": [
+          "string",
+          "upper"
+        ],
+        "aliases": [
+          "toUpper",
+          "uppercase"
+        ],
+        "description": "Convert to UPPERCASE",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "wc",
+        "path": [
+          "string",
+          "wc"
+        ],
+        "aliases": [
+          "count",
+          "wordcount"
+        ],
+        "description": "Count lines, words, characters, and bytes",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "words",
+        "path": [
+          "string",
+          "words"
+        ],
+        "description": "Split a string into words",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "test",
+    "path": [
+      "test"
+    ],
+    "aliases": [
+      "["
+    ],
+    "description": "Evaluate a condition (exit status 0 when true)",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "theme",
+    "path": [
+      "theme"
+    ],
+    "aliases": [
+      "themes"
+    ],
+    "description": "Interact with the theme",
+    "module": "system",
+    "version": "2.0.0",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "apply",
+        "path": [
+          "theme",
+          "apply"
+        ],
+        "description": "Apply a theme (interactive with live preview if no name given)",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "current",
+        "path": [
+          "theme",
+          "current"
+        ],
+        "description": "Show the current theme with color swatches",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "export",
+        "path": [
+          "theme",
+          "export"
+        ],
+        "description": "Export the current theme as JSON",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "import",
+        "path": [
+          "theme",
+          "import"
+        ],
+        "description": "Import a theme from JSON",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "list",
+        "path": [
+          "theme",
+          "list"
+        ],
+        "description": "List available themes with color previews",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "preview",
+        "path": [
+          "theme",
+          "preview"
+        ],
+        "description": "Preview a theme without applying it",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "random",
+        "path": [
+          "theme",
+          "random"
+        ],
+        "description": "Apply a random theme (optionally filter by \"dark\" or \"light\")",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "reset",
+        "path": [
+          "theme",
+          "reset"
+        ],
+        "description": "Reset the theme to the default",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "save",
+        "path": [
+          "theme",
+          "save"
+        ],
+        "description": "Save the current theme settings",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "search",
+        "path": [
+          "theme",
+          "search"
+        ],
+        "description": "Search themes by name, tag, or description",
+        "module": "system",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "set",
+        "path": [
+          "theme",
+          "set"
+        ],
+        "description": "Set a theme variable",
+        "module": "system",
+        "parameters": [
+          {
+            "name": "save",
+            "type": "boolean",
+            "required": false,
+            "description": "Save the theme settings",
+            "repeatable": false
+          }
+        ],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "time",
+    "path": [
+      "time"
+    ],
+    "aliases": [
+      "date"
+    ],
+    "description": "Display the current local and UTC time",
+    "module": "misc",
+    "version": "2.16.0",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "now",
+        "path": [
+          "time",
+          "now"
+        ],
+        "description": "Display the current time",
+        "module": "misc",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "timestamp",
+    "path": [
+      "timestamp"
+    ],
+    "aliases": [
+      "epoch",
+      "ts"
+    ],
+    "description": "Convert between Unix timestamps and dates",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": [
+      {
+        "name": "from-date",
+        "path": [
+          "timestamp",
+          "from-date"
+        ],
+        "aliases": [
+          "fromdate"
+        ],
+        "description": "Convert a date string to a Unix timestamp",
+        "module": "misc",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "now",
+        "path": [
+          "timestamp",
+          "now"
+        ],
+        "description": "Show current Unix timestamp",
+        "module": "misc",
+        "parameters": [],
+        "acceptsValue": false,
+        "structuredOutput": false,
+        "commands": []
+      },
+      {
+        "name": "to-date",
+        "path": [
+          "timestamp",
+          "to-date"
+        ],
+        "aliases": [
+          "parse",
+          "todate"
+        ],
+        "description": "Convert a Unix timestamp to a date",
+        "module": "misc",
+        "parameters": [],
+        "acceptsValue": true,
+        "structuredOutput": false,
+        "commands": []
+      }
+    ]
+  },
+  {
+    "name": "true",
+    "path": [
+      "true"
+    ],
+    "aliases": [
+      ":"
+    ],
+    "description": "Do nothing, successfully (exit status 0)",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "unalias",
+    "path": [
+      "unalias"
+    ],
+    "description": "Remove aliases for commands",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "uname",
+    "path": [
+      "uname"
+    ],
+    "aliases": [
+      "sysinfo"
+    ],
+    "description": "Prints detailed system and browser information",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "unset",
+    "path": [
+      "unset"
+    ],
+    "description": "Remove environment variables",
+    "module": "system",
+    "parameters": [
+      {
+        "name": "global",
+        "aliases": [
+          "g"
+        ],
+        "type": "boolean",
+        "required": false,
+        "description": "Remove the shared value (needs system:env:global with the users plugin)",
+        "repeatable": false
+      }
+    ],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "uptime",
+    "path": [
+      "uptime"
+    ],
+    "description": "Show session uptime",
+    "module": "misc",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "version",
+    "path": [
+      "version"
+    ],
+    "aliases": [
+      "ver"
+    ],
+    "description": "Prints the version information",
+    "module": "system",
+    "parameters": [],
+    "acceptsValue": false,
+    "structuredOutput": false,
+    "commands": []
+  },
+  {
+    "name": "yes",
+    "path": [
+      "yes"
+    ],
+    "description": "Output a string repeatedly",
+    "module": "misc",
+    "parameters": [
+      {
+        "name": "count",
+        "aliases": [
+          "n"
+        ],
+        "type": "number",
+        "required": false,
+        "description": "Number of repetitions (default: 20)",
+        "repeatable": false
+      }
+    ],
+    "acceptsValue": true,
+    "structuredOutput": false,
+    "commands": []
+  }
+]

@@ -1,5 +1,5 @@
 import { CliProcessCommand, ICliCommandProcessor, ICliExecutionContext } from '@qodalis/cli-core';
-import { CliTestHarness } from '../lib/testing/cli-test-harness';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliEchoCommandProcessor } from '../lib/processors/cli-echo-command-processor';
 import {
     CliFalseCommandProcessor,
@@ -7,7 +7,9 @@ import {
     CliTrueCommandProcessor,
 } from '../lib/processors/cli-test-command-processor';
 import { ICliEnvironment, ICliEnvironment_TOKEN } from '../lib/services/cli-environment';
-import { parseScript, splitWords } from '../lib/executor/cli-script-runner';
+import { scriptInterpreterLoader, splitWords } from '../lib/executor/cli-script-runner';
+import { parseScript } from '../lib/executor/cli-script-interpreter';
+import { globChunks } from '../lib/executor/lazy-glob';
 
 interface FakeNode {
     type: 'file' | 'directory';
@@ -107,6 +109,21 @@ describe('script runner', () => {
             new CtrlCProcessor(),
             new FailProcessor(),
         ]);
+    });
+
+    describe('a wildcard that cannot be expanded', () => {
+        it('fails the for loop visibly: no iterations, the script stops with status 1', async () => {
+            const original = globChunks.expander;
+            globChunks.expander = (() => Promise.reject(new Error('offline'))) as any;
+            try {
+                const result: any = await run('for f in *.txt; do echo item $f; done\necho after\n');
+                expect(lines(result)).not.toContain('after');
+                expect(lines(result).some((l) => l.startsWith('item'))).toBeFalse();
+                expect(result.exitCode ?? result.code).toBe(1);
+            } finally {
+                globChunks.expander = original;
+            }
+        });
     });
 
     describe('values are data, never code', () => {
@@ -296,6 +313,24 @@ describe('script runner', () => {
 
         it('rejects an empty condition', () => {
             expect(() => parseScript('if then echo; fi')).toThrowError(/empty 'if' condition/);
+        });
+    });
+
+    describe('when the interpreter cannot be loaded', () => {
+        it('prints a clear message, exits non-zero, and the next command runs', async () => {
+            const original = scriptInterpreterLoader.load;
+            scriptInterpreterLoader.load = () => Promise.reject(new Error('Failed to fetch dynamically imported module'));
+            try {
+                const result = await run('echo hi');
+                expect(result.stderr.join('\n')).toContain(
+                    'Could not load the script runner. Check the connection and try again.',
+                );
+                expect(result.exitCode).not.toBe(0);
+            } finally {
+                scriptInterpreterLoader.load = original;
+            }
+            const next = await harness.execute('echo still-works');
+            expect(next.stdout.join('\n')).toContain('still-works');
         });
     });
 

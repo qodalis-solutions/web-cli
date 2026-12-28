@@ -6,15 +6,18 @@
  */
 
 import {
-    CliOptions,
     ICliExecutionContext,
     LIBRARY_VERSION as CORE_VERSION,
     minVersionOfRange,
     satisfiesVersionRange,
 } from '@qodalis/cli-core';
-import { ScriptLoaderService } from '../../../services/script-loader';
 import { API_VERSION } from '../../../version';
 import { compareSemver } from './package-utils';
+import {
+    applyMarketplaceOptions,
+    DEFAULT_MARKETPLACE_NAME,
+    DEFAULT_MARKETPLACE_URL,
+} from './package-sources';
 
 export type MarketplaceCategory =
     'tools' | 'data' | 'games' | 'language' | 'server' | 'other';
@@ -125,36 +128,7 @@ export const CLI_RUNTIME: MarketplaceRuntime = {
 /** Every marketplace request gives up after this long. */
 export const MARKETPLACE_TIMEOUT_MS = 4000;
 
-/** The built-in marketplace source. */
-export const DEFAULT_MARKETPLACE_NAME = 'qodalis';
-export const DEFAULT_MARKETPLACE_URL = 'https://plugins.qodalis.com/';
-
-/**
- * Apply `packageSources.marketplace` to the loader's sources: a URL replaces
- * the built-in `qodalis` marketplace, `false` removes it, and a source of
- * kind `marketplace` in `packageSources.sources` replaces it as well.
- */
-export function applyMarketplaceOptions(
-    loader: ScriptLoaderService,
-    packageSources: CliOptions['packageSources'],
-): void {
-    const customMarketplace = (packageSources?.sources ?? []).some(
-        (source) =>
-            source.kind === 'marketplace' &&
-            source.name !== DEFAULT_MARKETPLACE_NAME,
-    );
-    if (packageSources?.marketplace === false || customMarketplace) {
-        loader.removeSource(DEFAULT_MARKETPLACE_NAME);
-    }
-    if (typeof packageSources?.marketplace === 'string') {
-        loader.removeSource(DEFAULT_MARKETPLACE_NAME);
-        loader.addSource(
-            'marketplace',
-            packageSources.marketplace,
-            'marketplace',
-        );
-    }
-}
+export { DEFAULT_MARKETPLACE_NAME, DEFAULT_MARKETPLACE_URL, applyMarketplaceOptions };
 
 /** The marketplace answered with an error (4xx): it is reachable, the request was refused. */
 export class MarketplaceRequestError extends Error {
@@ -357,33 +331,33 @@ export class MarketplaceSession {
  * Whether a version can run in this CLI: its module API equals the
  * runtime's and its `@qodalis/cli-core` peer range accepts the running core.
  */
-export function versionFits(
+export async function versionFits(
     version: Pick<MarketplaceVersion, 'apiVersion' | 'coreRange'>,
     runtime: MarketplaceRuntime = CLI_RUNTIME,
-): boolean {
+): Promise<boolean> {
     return (
         version.apiVersion === runtime.apiVersion &&
-        coreRangeFits(version.coreRange, runtime.coreVersion)
+        (await coreRangeFits(version.coreRange, runtime.coreVersion))
     );
 }
 
 /** Whether the running core satisfies a version's core peer range (none: yes). */
-export function coreRangeFits(
+export async function coreRangeFits(
     coreRange: string | null | undefined,
     coreVersion: string,
-): boolean {
+): Promise<boolean> {
     if (!coreRange || coreRange.trim() === '*') return true;
-    return satisfiesVersionRange(coreVersion, coreRange);
+    return await satisfiesVersionRange(coreVersion, coreRange);
 }
 
 /**
  * Why a version does not fit this CLI, e.g. `needs CLI API 3 (this CLI has 2)`
  * or `needs CLI 2.9.0 or newer (this CLI has 2.8.0)`.
  */
-export function incompatibilityReason(
+export async function incompatibilityReason(
     version: Pick<MarketplaceVersion, 'apiVersion' | 'coreRange'>,
     runtime: MarketplaceRuntime = CLI_RUNTIME,
-): string {
+): Promise<string> {
     if (version.apiVersion > runtime.apiVersion) {
         return `needs CLI API ${version.apiVersion} (this CLI has ${runtime.apiVersion})`;
     }
@@ -391,37 +365,45 @@ export function incompatibilityReason(
         return `built for CLI API ${version.apiVersion} (this CLI has ${runtime.apiVersion})`;
     }
     const range = version.coreRange ?? '';
-    const min = minVersionOfRange(range);
+    const min = await minVersionOfRange(range);
     return min && compareSemver(min, runtime.coreVersion) === 1
         ? `needs CLI ${min} or newer (this CLI has ${runtime.coreVersion})`
         : `needs CLI ${range} (this CLI has ${runtime.coreVersion})`;
 }
 
 /** The newest listed version that fits this CLI. */
-export function newestWorkingVersion(
+export async function newestWorkingVersion(
     plugin: Pick<MarketplacePlugin, 'versions'>,
     runtime: MarketplaceRuntime = CLI_RUNTIME,
-): MarketplaceVersion | undefined {
-    return [...plugin.versions]
-        .filter((v) => v.status === 'listed' && versionFits(v, runtime))
+): Promise<MarketplaceVersion | undefined> {
+    const listed = plugin.versions.filter((v) => v.status === 'listed');
+    const fits = await Promise.all(listed.map((v) => versionFits(v, runtime)));
+    return listed
+        .filter((_, i) => fits[i])
         .sort((a, b) => compareSemver(b.version, a.version) ?? 0)[0];
 }
 
 export type VersionChoice =
     | { ok: true; version: MarketplaceVersion }
-    | { ok: false; reason: string; suggestion?: MarketplaceVersion };
+    | {
+          ok: false;
+          reason: string;
+          suggestion?: MarketplaceVersion;
+          /** Set when the refused version was built for an older CLI API: the version it targets. */
+          builtForApi?: number;
+      };
 
 /**
  * Pick the version to install: the requested one, or the newest listed one
  * that fits. A requested version that is flagged, unlisted or needs another
  * CLI API is refused with the reason and the newest version that works.
  */
-export function chooseMarketplaceVersion(
+export async function chooseMarketplaceVersion(
     plugin: MarketplacePlugin,
     requested?: string,
     runtime: MarketplaceRuntime = CLI_RUNTIME,
-): VersionChoice {
-    const suggestion = newestWorkingVersion(plugin, runtime);
+): Promise<VersionChoice> {
+    const suggestion = await newestWorkingVersion(plugin, runtime);
     if (!requested || requested === 'latest') {
         if (suggestion) return { ok: true, version: suggestion };
         const newest = plugin.versions.find((v) => v.status === 'listed');
@@ -430,8 +412,13 @@ export function chooseMarketplaceVersion(
             reason:
                 plugin.reason ??
                 (newest
-                    ? incompatibilityReason(newest, runtime)
+                    ? await incompatibilityReason(newest, runtime)
                     : 'no listed version'),
+            // Decided from the version's own API number, never from the store's reason text
+            builtForApi:
+                newest && newest.apiVersion < runtime.apiVersion
+                    ? newest.apiVersion
+                    : undefined,
         };
     }
 
@@ -457,11 +444,15 @@ export function chooseMarketplaceVersion(
             suggestion,
         };
     }
-    if (!versionFits(version, runtime)) {
+    if (!(await versionFits(version, runtime))) {
         return {
             ok: false,
-            reason: `version ${requested} ${incompatibilityReason(version, runtime)}`,
+            reason: `version ${requested} ${await incompatibilityReason(version, runtime)}`,
             suggestion,
+            builtForApi:
+                version.apiVersion < runtime.apiVersion
+                    ? version.apiVersion
+                    : undefined,
         };
     }
     return { ok: true, version };

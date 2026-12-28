@@ -8,22 +8,13 @@ import {
     CliEventType,
     CustomEventType,
     ICliEventBus,
+    matchesEventPattern,
 } from '@qodalis/cli-core';
 
 /** How many recent events the bus keeps in memory. */
 export const CLI_EVENT_HISTORY_SIZE = 200;
 
-/**
- * Whether `type` matches `pattern`: `*` matches everything, `ns:*` every
- * type in namespace `ns` (at any depth), anything else must be equal.
- */
-export function matchesEventPattern(type: string, pattern: string): boolean {
-    if (pattern === '*') return true;
-    if (pattern.endsWith(':*')) {
-        return type.startsWith(pattern.slice(0, -1));
-    }
-    return type === pattern;
-}
+export { matchesEventPattern };
 
 /**
  * In-memory publish/subscribe bus of one terminal. Handlers run

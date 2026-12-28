@@ -1,4 +1,4 @@
-import { LIBRARY_VERSION } from '../version';
+import { LIBRARY_VERSION, API_VERSION } from '../version';
 import { resolveCliBranding } from '../constants';
 import {
     CliForegroundColor,
@@ -21,7 +21,7 @@ interface ICliWelcomeModule extends ICliModule {
 }
 
 export const welcomeModule: ICliWelcomeModule = {
-    apiVersion: 2,
+    apiVersion: API_VERSION,
     name: '@qodalis/cli-welcome',
     priority: -1,
 
@@ -100,7 +100,7 @@ const bannerShown = new WeakSet<object>();
  * only when the welcome banner was shown.
  */
 export const greetingModule: ICliModule = {
-    apiVersion: 2,
+    apiVersion: API_VERSION,
     name: '@qodalis/cli-greeting',
     priority: Number.MAX_VALUE,
 

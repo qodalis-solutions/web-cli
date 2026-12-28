@@ -85,7 +85,7 @@ export interface ICliTextAnimator extends ICliProgressBar {
 
     /**
      * Stop the running animation, erase what it wrote and resolve the
-     * `showText` promise. Optional for backward compatibility.
+     * `showText` promise.
      */
-    cancel?: () => void;
+    cancel: () => void;
 }

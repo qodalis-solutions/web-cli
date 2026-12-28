@@ -42,25 +42,29 @@ await engine.start();
 | `snapshot()` | Captures the terminal state (restore it with the `snapshot` option) |
 | `destroy()` | Disposes the terminal, background services and listeners |
 
-Tests can run commands without a browser terminal through `CliTestHarness`.
+Tests can run commands without a browser terminal through `CliTestHarness` (package `@qodalis/cli-testing`, a dev dependency).
+
+## Since 3.0: a small engine
+
+The engine has the shell and the commands every script needs; the other built-in commands are packages (`@qodalis/cli-nano`, `-htop`, `-text`, `-datetime`, `-convert`, `-browser`, `-system`, `-debug`, `-server`). Register `...standardPreset` (`@qodalis/cli-preset-standard`) or `...fullPreset` (`@qodalis/cli-preset-full`, the same command set as 2.x) with `engine.registerModules([...])` (the wrappers take them as `modules`), or install one with `pkg add <name>`. A command that moved and is not installed says which package has it. See [Architecture](https://cli.qodalis.com/docs/architecture) and [Migrating to 3.0](https://cli.qodalis.com/docs/migrations/v3).
 
 ## What is in it
 
 - `run()` (`context.run`, `executor.run(command, options, context)`): call a command from code and get `{ exitCode, data, output, error }` back, each call in its own process scope (it leaves the person's `$?` alone), with an `AbortSignal`, `timeoutMs` (a non-interactive run stops after 60,000 ms unless given, `0` = none), captured output and, unless `interactive`, no prompts and no way to take over the terminal (full screen, a context processor and the prompt line are refused with `error.code: 'interactive'`). `data` is only what the command returned with `process.output`, its text is `output`. Both forms resolve from the root commands (`inContext: true` for the person's context). The object form `{ command, args, options }` passes values verbatim: `command` is the full path (a string or an array of words, an unknown word is exit 127), `args` are positionals one by one, a `repeatable` option is always an array. An abort that is already there, or lands during guards or hooks, stops the command before it runs. `registry.describe()` (sorted by name) and `help --json` list every command and parameter as JSON. `CliTestHarness.run` does the same in tests, and the testing helper `runCliFileSystemContract` checks an `ICliFileSystem`.
 - `registry.describe({ locale })` and `help --json` return translated descriptions (current language by default, `'en'` for English); `help` translates options, sub-commands, long descriptions, examples and choice labels from the language packs (`cli.<path>.options.<name>.description`). `CliTestHarness` has a `translator` and `run()`.
-- `runCliFileSystemContract` (testing helpers of `@qodalis/cli`, not in core's runtime bundle) checks an `ICliFileSystem` implementation against the shared contract (`''`, `..` above the root, trailing slashes, listing a file, appending without a parent, binary round trips or `unsupported`); `CliMemoryFileSystem` and the files plugin's adapter both pass it.
+- `runCliFileSystemContract` (from `@qodalis/cli-testing`, not in core's runtime bundle) checks an `ICliFileSystem` implementation against the shared contract (`''`, `..` above the root, trailing slashes, listing a file, appending without a parent, binary round trips or `unsupported`); `CliMemoryFileSystem` and the files plugin's adapter both pass it.
 - Command line with history, completion, readline shortcuts, `&&`, `||`, `;`, pipes and `>`/`>>` redirects.
-- Built-in commands: `help`, `theme`, `pkg`, `history`, `alias`, `json`, `diff`, `random`, `timestamp`, `convert`, `color`, `clipboard`, `ps`, `kill`, `htop`, `nano` and more ([full list](https://cli.qodalis.com/docs/built-in-commands)).
+- Commands in the engine: `help`, `clear`, `echo`, `history`, `version`, `alias`, `unalias`, `export`, `unset`, `env`, `test`, `true`, `false`, `sleep`, `hotkeys`, and (loaded on first use) `pkg`, `configure`, `theme`, `font-size`, `snippet`. The other commands (`json`, `diff`, `cal`, `convert`, `ps`, `htop`, `nano` and more) are in the packages of the presets ([full list](https://cli.qodalis.com/docs/built-in-commands)).
 - `pkg`: installs plugins from npm at runtime; `pkg browse`/`search`/`info` read the plugin store (`packageSources.marketplace`: a private one's URL, or `false`), and installs from it are checked for fit and against the bundle's recorded SHA-384.
-- Server connections (`servers` option): remote commands, streamed output, `ssh` shell sessions.
-- The dockable panel with tabs and split panes used by the wrappers: light, dark, `auto` and custom themes (`theme` option), touch resizing, and it stays above the on-screen keyboard on phones.
+- Server connections (`servers` option, read by the server module of `@qodalis/cli-server`, so add `serverModule` or `fullPreset`): remote commands, streamed output, `ssh` shell sessions.
+- The dockable panel with tabs and split panes used by the wrappers (the package `@qodalis/cli-panel`, since 3.0 not part of this one): light, dark, `auto` and custom themes (`theme` option), touch resizing, and it stays above the on-screen keyboard on phones.
 - `theme` option: `'dark'`, `'light'`, `'auto'`, a terminal theme name or a `CliPanelTheme`; it is the default, and a theme the user applies with the `theme` command wins over it until `theme reset`. The panel's theme picker (`themePicker`, on by default) offers Auto, Light, Dark, Custom colors and the terminal themes, shares the `theme` command's saved state, remembers the pick and reports it through `onThemeChange`. On phones, its Send key menu (`sendKeys`) sends Ctrl, Esc, Tab and the arrows the on-screen keyboard lacks.
 
 ## Documentation
 
 - [Engine API](https://cli.qodalis.com/docs/engine-api) and [Configuration](https://cli.qodalis.com/docs/configuration)
 - [Core concepts](https://cli.qodalis.com/docs/core-concepts) and [creating a plugin](https://cli.qodalis.com/docs/create-plugin)
-- [Migrating to 2.0](https://cli.qodalis.com/docs/migration)
+- [Migrating to 2.0](https://cli.qodalis.com/docs/migrations/v2)
 
 ## License
 

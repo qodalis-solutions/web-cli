@@ -228,6 +228,25 @@ export interface Package {
 }
 
 /**
+ * The standard categories of `help`: `shell` and `settings` come first, the others follow alphabetically by their
+ * display name. A type only: the display names and the order live in the help renderer.
+ */
+export type CliCommandCategory =
+    | 'shell'
+    | 'settings'
+    | 'files'
+    | 'text'
+    | 'network'
+    | 'encoding'
+    | 'generators'
+    | 'datetime'
+    | 'browser'
+    | 'system'
+    | 'server'
+    | 'productivity'
+    | 'games';
+
+/**
  * Represents command processor metadata
  */
 export type CliProcessorMetadata = Record<string, any> & {
@@ -263,9 +282,10 @@ export type CliProcessorMetadata = Record<string, any> & {
     server?: string;
 
     /**
-     * The module the processor belongs to
+     * The category `help` lists the command under: one of the standard {@link CliCommandCategory} ids, or any other
+     * string (listed under that string). A command without one is listed under the name of the module that provides it.
      */
-    module?: string;
+    module?: CliCommandCategory | (string & {});
 
     /**
      * An icon to display for the processor

@@ -1,13 +1,23 @@
 import { BehaviorSubject } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { DefaultThemes } from '@qodalis/cli-core';
+import { loadBuiltInThemes } from '@qodalis/cli-core';
+import { loadThemes } from '../lib/processors/theme/theme-data';
 import { CliThemeCommandProcessor } from '../lib/processors/theme/cli-theme-command-processor';
+import { restoreSavedTheme } from '../lib/services/cli-theme-restore';
 import {
     CLI_TERMINAL_THEME_EVENT,
     applyUserTerminalTheme,
     resetTerminalTheme,
     setHostTerminalTheme,
 } from '../lib/processors/theme/terminal-theme';
+
+
+/** Every built-in theme, loaded once before the specs run. */
+const DefaultThemes: any = {};
+beforeAll(async () => {
+    Object.assign(DefaultThemes, (await loadBuiltInThemes()).themes);
+    await loadThemes();
+});
 
 /** A terminal inside a `.terminal-container`, in the given theme. */
 function terminal(theme: object) {
@@ -45,13 +55,13 @@ function subcommand(processor: CliThemeCommandProcessor, name: string) {
 describe('theme command and the host theme', () => {
     it('restores the saved theme when the host sets none', async () => {
         const ctx = context({});
-        await new CliThemeCommandProcessor().initialize(ctx);
+        await restoreSavedTheme(ctx.terminal, ctx.state);
         expect(ctx.terminal.options.theme).toEqual(DefaultThemes.dracula);
     });
 
     it("restores the user's saved theme over the host's, also when the store loads later", async () => {
         const ctx = context({ theme: 'light' });
-        await new CliThemeCommandProcessor().initialize(ctx);
+        await restoreSavedTheme(ctx.terminal, ctx.state);
         expect(ctx.terminal.options.theme).toEqual(DefaultThemes.dracula);
         ctx.state$.next({ selectedTheme: 'nord' });
         expect(ctx.terminal.options.theme).toEqual(DefaultThemes.nord);
@@ -59,14 +69,14 @@ describe('theme command and the host theme', () => {
 
     it("keeps the host's theme when nothing is saved", async () => {
         const ctx = context({ theme: 'light' }, {});
-        await new CliThemeCommandProcessor().initialize(ctx);
+        await restoreSavedTheme(ctx.terminal, ctx.state);
         expect(ctx.terminal.options.theme).toBe(DefaultThemes.light);
     });
 
     it("applies a theme and returns to the host's on reset", async () => {
         const ctx = context({ theme: 'light' }, {});
         const processor = new CliThemeCommandProcessor();
-        await processor.initialize(ctx);
+        await restoreSavedTheme(ctx.terminal, ctx.state);
 
         await subcommand(processor, 'apply').processCommand!({ value: 'dracula' } as any, ctx);
         expect(ctx.terminal.options.theme).toEqual(DefaultThemes.dracula);
@@ -81,8 +91,8 @@ describe('theme command and the host theme', () => {
         const light = context({ theme: 'light' }, {});
         const dark = context({}, {});
         dark.terminal.options.theme = DefaultThemes.default;
-        await processor.initialize(light);
-        await processor.initialize(dark);
+        await restoreSavedTheme(light.terminal, light.state);
+        await restoreSavedTheme(dark.terminal, dark.state);
 
         await subcommand(processor, 'reset').processCommand!({} as any, light);
         expect(light.terminal.options.theme).toEqual(DefaultThemes.light);
@@ -93,7 +103,7 @@ describe('theme command and the host theme', () => {
         document.body.appendChild(other.container);
         const ctx = context({}, {});
         const processor = new CliThemeCommandProcessor();
-        await processor.initialize(ctx);
+        await restoreSavedTheme(ctx.terminal, ctx.state);
         await subcommand(processor, 'apply').processCommand!({ value: 'nord' } as any, ctx);
         expect(other.container.style.background).toBe('');
         other.container.remove();

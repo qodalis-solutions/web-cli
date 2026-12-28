@@ -1,4 +1,3 @@
-import { skip } from 'rxjs/operators';
 import {
     CliForegroundColor,
     CliProcessCommand,
@@ -13,12 +12,11 @@ import {
 
 import { DefaultLibraryAuthor } from '@qodalis/cli-core';
 import { ITheme } from '@xterm/xterm';
-import { themes, ThemeState, themeInfos } from './types';
+import { ThemeState } from './types';
+import { themes, themeInfos, loadThemes } from './theme-data';
 import {
     announceTerminalThemeReset,
     applyUserTerminalTheme,
-    initTerminalTheme,
-    paintTerminalBackground,
     previewTerminalTheme,
     resetTerminalTheme,
 } from './terminal-theme';
@@ -84,7 +82,7 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
     metadata?: CliProcessorMetadata | undefined = {
         sealed: true,
         icon: '🎨',
-        module: 'system',
+        module: 'settings',
     };
 
     stateConfiguration?: CliStateConfiguration | undefined = {
@@ -95,6 +93,25 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
     };
 
     private themeOptions: string[] = Object.keys(themeOptions);
+
+    /**
+     * Loads the built-in themes for a sub-command that needs them. When the chunk cannot load the command prints the
+     * error and exits 1 (nothing when the user pressed Ctrl+C).
+     */
+    private async themesLoaded(context: ICliExecutionContext): Promise<boolean> {
+        try {
+            await loadThemes();
+            return !context.signal?.aborted;
+        } catch (e) {
+            if (!context.signal?.aborted) {
+                const message = e instanceof Error ? e.message : String(e);
+                context.spinner?.hide();
+                context.writer.writeError(`Could not load the themes: ${message}. Run the command again.`);
+                context.process.exit(1, { silent: true });
+            }
+            return false;
+        }
+    }
 
     constructor() {
         this.processors = [
@@ -585,41 +602,13 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                 },
             },
         ];
-    }
-
-    async initialize(context: ICliExecutionContext): Promise<void> {
-        // The theme the terminal starts with (the host's, if it set one) is the base
-        initTerminalTheme(context.terminal);
-        // A theme the user saved wins over the host's until `theme reset`
-        this.applySavedTheme(context, false);
-
-        // A theme applied in another tab or terminal is applied here too
-        context.state
-            .select((state) =>
-                JSON.stringify([
-                    state['selectedTheme'] ?? null,
-                    state['customOptions'] ?? null,
-                ]),
-            )
-            .pipe(skip(1))
-            .subscribe(() => this.applySavedTheme(context, true));
-    }
-
-    /** Apply the saved theme (or the default one when `reset` and none is saved). */
-    private applySavedTheme(context: ICliExecutionContext, reset: boolean): void {
-        const state = context.state.getState<ThemeState>();
-
-        const saved =
-            state.selectedTheme && state.selectedTheme !== 'default'
-                ? themes[state.selectedTheme]
-                : state.customOptions;
-
-        if (saved) {
-            applyUserTerminalTheme(context.terminal, saved);
-        } else if (reset) {
-            resetTerminalTheme(context.terminal);
-        } else {
-            paintTerminalBackground(context.terminal);
+        // Sub-commands that read the built-in themes load them first (not at boot, not for the other commands of the chunk)
+        for (const sub of this.processors) {
+            if (!['list', 'preview', 'apply', 'search', 'random'].includes(sub.command)) continue;
+            const run = sub.processCommand!.bind(sub);
+            sub.processCommand = async (command, context) => {
+                if (await this.themesLoaded(context)) await run(command, context);
+            };
         }
     }
 

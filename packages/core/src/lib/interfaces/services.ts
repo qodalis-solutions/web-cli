@@ -1,5 +1,5 @@
 import { createCliToken } from '../models/services';
-import type { CliLogLevel, CliProvider, CliToken } from '../models';
+import type { CliLogLevel, CliProvider, CliServerCommandDescriptor, CliServerConfig, CliToken } from '../models';
 import type { ICliCommandProcessor } from './command-processor';
 import type { ICliExecutionContext } from './execution-context';
 import type { CliPermissionDefinition } from './authorization';
@@ -53,8 +53,21 @@ export interface ICliModule {
     /** Module names this module depends on (resolved before this module boots) */
     dependencies?: string[];
 
-    /** Boot priority — lower values boot first (default: 0) */
+    /**
+     * Order of the module's `onAfterBoot` hook among the modules' hooks: lower first (default: 0).
+     * It does not change when the module boots; see `bootPriority`.
+     */
     priority?: number;
+
+    /**
+     * Order in which modules boot (register services and commands, run
+     * `onInit`): lower first, default 0, equal values in the order listed.
+     * Modules listed in `dependencies` always boot before the module that
+     * depends on them. Separate from `priority`, which orders `onAfterBoot`.
+     * It applies to the modules booted at startup (a module registered later boots when it is registered).
+     * A module with a negative value, and the dependencies it pulls ahead, boot before the built-in commands.
+     */
+    bootPriority?: number;
 
     /** Command processors provided by this module */
     processors?: ICliCommandProcessor[];
@@ -181,9 +194,6 @@ export interface ICliLogger {
     debug(...args: any[]): void;
 }
 
-// Re-export from central tokens for backward compatibility
-export { ICliTranslationService_TOKEN } from '../tokens';
-
 /**
  * Provides internationalization (i18n) support for CLI strings.
  */
@@ -281,7 +291,8 @@ export interface ICliServiceProvider {
      * `set`, or the registered value), only that registration is removed: for
      * a single token the previous registration becomes active again, for a
      * multi token the others remain. Without it, every registration of the
-     * token is removed. Sealed tokens cannot be removed.
+     * token is removed. A sealed token can be removed only by the provider that
+     * sealed it (pass that provider object); otherwise it throws.
      * @returns Whether something was removed
      */
     remove?(service: any, provider?: unknown): boolean;
@@ -341,10 +352,40 @@ export interface ICliServerAuthTokenProvider {
 }
 
 /**
- * Minimal view of the CLI server manager (token `ICliServerManager_TOKEN`),
- * e.g. for auth modules that must refresh a server after sign-in.
+ * What the CLI and plugins read of a server connection: its configuration,
+ * whether it is up and the commands it offers.
+ */
+export interface ICliServerConnection {
+    /** The configuration the connection was made with. */
+    readonly config: CliServerConfig;
+    /** Whether the server is connected. */
+    readonly connected: boolean;
+    /** The commands the server offers (empty while disconnected). */
+    readonly commands: readonly CliServerCommandDescriptor[];
+    /** The API version negotiated with the server. */
+    readonly apiVersion: number;
+}
+
+/** A server command whose bare name a local command already has. */
+export interface CliHiddenServerCommand {
+    /** Server that provides the command */
+    server: string;
+    /** The server command's name */
+    command: string;
+    /** The local command that owns the name (its name, not the alias) */
+    localCommand: string;
+}
+
+/**
+ * View of the CLI server manager (token `ICliServerManager_TOKEN`), e.g. for
+ * auth modules that must refresh a server after sign-in, or commands that
+ * list the connected servers.
  */
 export interface ICliServerManager {
+    /** The connections by server name. */
+    readonly connections: ReadonlyMap<string, ICliServerConnection>;
+    /** Server commands a local command of the same name hides. */
+    readonly hiddenCommands: readonly CliHiddenServerCommand[];
     /** Reconnect a server: re-fetch its commands and reopen its event socket. */
     reconnect(name: string): Promise<{ success: boolean; commandCount: number }>;
     /**
@@ -382,4 +423,61 @@ export interface ICliServerAuthService {
      * `undefined` when no provider handles this server.
      */
     getWebSocketParams?(serverName: string): Promise<Record<string, string> | undefined>;
+}
+
+/**
+ * How long the CLI took to boot, measured by the engine.
+ */
+export interface CliBootMetrics {
+    /** Milliseconds from the engine's constructor to the first prompt. */
+    timeToPromptMs: number;
+    /** Boot steps in order, with how long each took. */
+    steps: readonly { name: string; ms: number }[];
+}
+
+/**
+ * Provides the boot metrics of the engine ({@link CliBootMetrics}).
+ */
+export interface ICliBootMetricsProvider {
+    /** `undefined` until the first prompt is shown. */
+    readonly bootMetrics: CliBootMetrics | undefined;
+}
+
+/**
+ * Numbered follow-up commands a command offers after it ends (server output
+ * v2 actions and row commands): right after, a line holding only one of the
+ * numbers runs that command; the offer ends with the next command line. The
+ * engine implements it (token `ICliCommandOffers_TOKEN`).
+ */
+export interface ICliCommandOffers {
+    /** Offer `commands` as 1..n on the terminal of `context` (replaces an earlier offer; none clears it). */
+    offer(context: ICliExecutionContext, commands: string[]): void;
+}
+
+/**
+ * Rewrites a command before it is kept in the history or sent in the
+ * `command:executed` event, e.g. to hide secrets typed as flags.
+ */
+export interface ICliHistoryRedactors {
+    /** Adds a redactor; returns a function that removes it. */
+    register(redact: (command: string) => string): () => void;
+    /** Runs every registered redactor, in order. */
+    redact(command: string): string;
+}
+
+/**
+ * The part of the boot report modules may write to while the CLI starts
+ * (`CliBootLog` in the engine implements it).
+ */
+export interface ICliBootLog {
+    /** Name what is being set up now. */
+    setCurrent(text: string): void;
+    /** Add a line for something that went well. */
+    ok(text: string, durationMs?: number): void;
+    /** Add a warning line. */
+    warn(text: string): void;
+    /** Mark one planned step as done, named `name` or after `setCurrent`. */
+    completeStep(name?: string): void;
+    /** Announce `count` more steps that will each be completed with `completeStep`. */
+    addSteps(count: number): void;
 }

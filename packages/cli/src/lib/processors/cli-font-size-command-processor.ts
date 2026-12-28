@@ -1,5 +1,3 @@
-import type { Terminal } from '@xterm/xterm';
-import { skip } from 'rxjs/operators';
 import {
     ICliCommandProcessor,
     ICliExecutionContext,
@@ -14,29 +12,18 @@ import {
     writeUsage,
     writeWrapped,
 } from '@qodalis/cli-core';
-import { defaultFontSize } from '../engine/cli-terminal-setup';
+import { defaultTerminalFontSize, FontSizeState } from '../services/cli-font-size-restore';
 
 const MIN_FONT_SIZE = 8;
 const MAX_FONT_SIZE = 40;
 const STEP = 2;
-
-interface FontSizeState {
-    /** Set only after the user picks a size; until then the host's font size stays. */
-    fontSize?: number;
-}
-
-/**
- * The size each terminal's host configured (or the built-in default), restored
- * by `font-size reset`. The processor is shared by every engine on a page.
- */
-const hostFontSizes = new WeakMap<Terminal, number | undefined>();
 
 export class CliFontSizeCommandProcessor implements ICliCommandProcessor {
     command = 'font-size';
     description = 'Adjust the terminal font size';
     aliases = ['fontsize'];
     author: ICliCommandAuthor = DefaultLibraryAuthor;
-    metadata: CliProcessorMetadata = { icon: CliIcon.Settings, module: 'system' };
+    metadata: CliProcessorMetadata = { icon: CliIcon.Settings, module: 'settings' };
 
     stateConfiguration: CliStateConfiguration = {
         storeName: 'font-size',
@@ -84,26 +71,6 @@ export class CliFontSizeCommandProcessor implements ICliCommandProcessor {
             },
         },
     ];
-
-    async initialize(context: ICliExecutionContext): Promise<void> {
-        if (context.terminal) {
-            hostFontSizes.set(context.terminal, context.terminal.options?.fontSize as number | undefined);
-        }
-        const state = context.state.getState<FontSizeState>();
-        if (state?.fontSize != null && context.terminal?.options) {
-            context.terminal.options.fontSize = state.fontSize;
-        }
-
-        // A size set in another tab or terminal is applied here too
-        context.state
-            .select((s) => (s as FontSizeState).fontSize ?? null)
-            .pipe(skip(1))
-            .subscribe((fontSize) => {
-                if (!context.terminal?.options) return;
-                context.terminal.options.fontSize =
-                    fontSize ?? this.getDefault(context);
-            });
-    }
 
     async processCommand(_: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
         const current = this.getCurrent(context);
@@ -159,7 +126,7 @@ export class CliFontSizeCommandProcessor implements ICliCommandProcessor {
     }
 
     private getDefault(context: ICliExecutionContext): number {
-        return (context.terminal && hostFontSizes.get(context.terminal)) ?? defaultFontSize();
+        return defaultTerminalFontSize(context.terminal);
     }
 
     private async resetFontSize(context: ICliExecutionContext): Promise<void> {

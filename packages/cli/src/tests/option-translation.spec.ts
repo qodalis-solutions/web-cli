@@ -1,5 +1,5 @@
 import { ICliCommandProcessor } from '@qodalis/cli-core';
-import { CliTestHarness } from '../lib/testing';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliHelpCommandProcessor } from '../lib/processors/system/cli-help-command-processor';
 
 const sample = (): ICliCommandProcessor => ({

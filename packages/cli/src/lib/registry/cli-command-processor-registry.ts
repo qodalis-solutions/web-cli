@@ -5,7 +5,9 @@ import {
     ICliCommandChildProcessor,
     ICliCommandProcessor,
     ICliCommandProcessorRegistry,
+    ICliLazyCommandProcessor,
     ICliTranslationService,
+    isLazyCommand,
     translateChoiceLabel,
     translateCommandDescription,
     translateExample,
@@ -35,6 +37,31 @@ function jsonValue(value: unknown): unknown {
 export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry {
     public readonly processors: ICliCommandProcessor[] = [];
 
+    /** Called with the processors a lazy chunk delivered, before `resolveProcessor` returns (the boot initializes them). */
+    public onProcessorsLoaded?: (processors: ICliCommandProcessor[]) => Promise<void>;
+
+    /** The swap running for a group, so concurrent resolves of one chunk wait for the same one. */
+    private readonly swapping = new Map<object, Promise<void>>();
+
+    /** Processors a chunk delivered whose initialization has not finished (it failed), per group. */
+    private readonly pendingInit = new Map<object, ICliCommandProcessor[]>();
+
+    /** The sub-commands each swapped stub had of its own, put back when the stub is registered again. */
+    private readonly forwarded = new Map<ICliCommandProcessor, ICliCommandProcessor['processors']>();
+
+    /** The commands each group registered a stub for, so a chunk processor that lost its stub to another registration stays out. */
+    private readonly stubbed = new WeakMap<object, Set<string>>();
+
+    /** The top-level processors each group's chunk put in the registry. */
+    private readonly delivered = new WeakMap<object, ICliCommandProcessor[]>();
+
+    /**
+     * The copy of each lazy stub this registry registered. A module creates its stubs once, so every engine of a page
+     * (and every test harness) is handed the same objects: what the registry attaches to a stub or changes on it
+     * (forwarded sub-commands, merged extensions, parents) is done on its own copy, never on what the module holds.
+     */
+    private readonly stubCopies = new WeakMap<ICliCommandProcessor, ICliCommandProcessor>();
+
     /** The translator `describe()` reads descriptions through (set by the engine); without one, the literal text. */
     public translator?: ICliTranslationService;
 
@@ -53,12 +80,40 @@ export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry
         }
     }
 
+    /** A copy of a stub (deep for its sub-commands) that keeps `lazy`, `group`, `load` and the manifest data. */
+    private copyStub(stub: ICliCommandProcessor, parent?: ICliCommandProcessor): ICliCommandProcessor {
+        const copy: ICliCommandProcessor = { ...stub };
+        if (parent) (copy as ICliCommandChildProcessor).parent = parent;
+        if (stub.processors) copy.processors = stub.processors.map((sub) => this.copyStub(sub, copy));
+        return copy;
+    }
+
+    /** What this registry holds for a processor: its own copy of a stub, the processor itself otherwise. */
+    public registeredFor(processor: ICliCommandProcessor): ICliCommandProcessor {
+        return isLazyCommand(processor) ? (this.stubCopies.get(processor) ?? processor) : processor;
+    }
+
     public registerProcessor(processor: ICliCommandProcessor): void {
+        if (isLazyCommand(processor)) {
+            let copy = this.stubCopies.get(processor) as ICliLazyCommandProcessor | undefined;
+            if (!copy) {
+                copy = this.copyStub(processor) as ICliLazyCommandProcessor;
+                this.stubCopies.set(processor, copy);
+            }
+            processor = copy;
+            const commands = this.stubbed.get(copy.group) ?? new Set<string>();
+            commands.add(copy.command.toLowerCase());
+            this.stubbed.set(copy.group, commands);
+        }
         const existingProcessor = this.getProcessorByName(processor.command);
 
         if (existingProcessor) {
             // Same instance registered again (e.g. via multiple DI paths) — skip silently
             if (existingProcessor === processor) {
+                return;
+            }
+            // The same stubs registered again after their chunk replaced them: the loaded commands stay
+            if (isLazyCommand(processor) && this.delivered.get(processor.group)?.includes(existingProcessor)) {
                 return;
             }
 
@@ -117,6 +172,159 @@ export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry
         }
     }
 
+    public async resolveProcessor(processor: ICliCommandProcessor): Promise<ICliCommandProcessor> {
+        if (!isLazyCommand(processor)) return processor;
+
+        const path = [...processor.groupPath];
+        const chunk = await processor.load();
+
+        // Concurrent resolves of one chunk wait for the same swap (and its initialization)
+        const group = processor.group;
+        let swap = this.swapping.get(group);
+        if (!swap) {
+            swap = this.swapStubs(group, chunk).finally(() => this.swapping.delete(group));
+            this.swapping.set(group, swap);
+        }
+        await swap;
+
+        // What is registered for the requested path now (a registration that landed meanwhile counts), never
+        // something that is not registered
+        let real = chunk.find((p) => p.command.toLowerCase() === path[0].toLowerCase());
+        for (const word of path.slice(1)) {
+            real = real?.processors?.find((p) => p.command.toLowerCase() === word.toLowerCase());
+        }
+        if (real && this.isRegistered(real)) return real;
+        const registered = this.findRegisteredPath(path);
+        if (registered && !isLazyCommand(registered)) return registered;
+        const owner = (processor.metadata?.module ?? path[0]) as string;
+        if (!real) {
+            console.warn(`The commands loaded for "${owner}" have no "${path.join(' ')}" command.`);
+        }
+        throw Object.assign(new Error(`The loaded commands have no "${path.join(' ')}"`), { missing: true });
+    }
+
+    public loadedProcessorsOf(processor: ICliCommandProcessor): ICliCommandProcessor[] {
+        return isLazyCommand(processor) ? [...(this.delivered.get(processor.group) ?? [])] : [];
+    }
+
+    /** Whether `target` is a registered command or sub-command. */
+    private isRegistered(target: ICliCommandProcessor): boolean {
+        const visit = (list: ICliCommandProcessor[]): boolean =>
+            list.some((p) => p === target || (p.processors ? visit(p.processors) : false));
+        return visit(this.processors);
+    }
+
+    /** The processor registered under these command names (no aliases), if any. */
+    private findRegisteredPath(path: string[]): ICliCommandProcessor | undefined {
+        let level: ICliCommandProcessor[] | undefined = this.processors;
+        let found: ICliCommandProcessor | undefined;
+        for (const word of path) {
+            found = level?.find((p) => p.command.toLowerCase() === word.toLowerCase());
+            level = found?.processors;
+            if (!found) return undefined;
+        }
+        return found;
+    }
+
+    /**
+     * Replaces every stub of the group with its real processor (matched by `command`) and registers the rest.
+     * Extension stubs go through the extension merge, as eager ones do.
+     */
+    private async swapStubs(group: object, chunk: ICliCommandProcessor[]): Promise<void> {
+        const loaded: ICliCommandProcessor[] = [];
+        const delivered = this.delivered.get(group) ?? [];
+        const pending = this.pendingInit.get(group) ?? [];
+        const matched = new Set<ICliCommandProcessor>();
+        const find = (command: string) => chunk.find((p) => p.command.toLowerCase() === command.toLowerCase());
+
+        // Lazy extensions: their sub-commands sit in the host they extend; the real extension takes their place
+        // through the same merge as an eager one
+        for (const [ext] of [...this.mergedByExtension.entries()]) {
+            if (!isLazyCommand(ext) || ext.group !== group) continue;
+            const real = find(ext.command);
+            if (!real?.extendsProcessor) {
+                console.warn(`The commands loaded for "${ext.metadata?.module ?? ext.command}" have no extension "${ext.command}".`);
+                continue;
+            }
+            matched.add(real);
+            this.unregisterProcessor(ext);
+            this.registerProcessor(real);
+            delivered.push(real);
+            loaded.push(real);
+        }
+
+        for (let i = 0; i < this.processors.length; i++) {
+            const stub = this.processors[i];
+            if (!isLazyCommand(stub) || stub.group !== group) continue;
+            const real = find(stub.command);
+            if (!real) continue; // no real processor: it stays a stub, and running it fails
+            // Not through `registerProcessor`: a sealed processor may replace its stub, nothing else may
+            const registered = this.adoptStubExtensions(stub, real);
+            this.processors[i] = registered;
+            matched.add(real);
+            delivered.push(registered);
+            loaded.push(registered);
+        }
+        for (const real of chunk) {
+            if (matched.has(real) || this.processors.includes(real) || delivered.includes(real)) continue;
+            // Its stub was replaced by another registration meanwhile: that one stays
+            if (this.stubbed.get(group)?.has(real.command.toLowerCase())) continue;
+            // In the chunk but without a stub: registered as any processor is
+            this.registerProcessor(real);
+            // An extension merges into its host instead of taking a place of its own
+            if (this.processors.includes(real) || this.mergedByExtension.has(real)) {
+                delivered.push(real);
+                loaded.push(real);
+            }
+        }
+        if (delivered.length) this.delivered.set(group, delivered);
+        // What a failed initialization left over is initialized by the next swap that runs
+        const toInit = [...pending, ...loaded.filter((p) => !pending.includes(p))];
+        if (toInit.length) {
+            this.pendingInit.set(group, toInit);
+            await this.onProcessorsLoaded?.(toInit);
+            this.pendingInit.delete(group);
+        }
+    }
+
+    /**
+     * Sub-commands that extensions merged into a stub move onto the processor that replaces it. The real processors
+     * of a chunk are shared by every registry of the page, so when extensions merged into this registry's stub it gets
+     * a view of the real one (its prototype, with a `processors` list of its own) and the real one stays untouched.
+     * Returns what to register in the stub's place.
+     */
+    private adoptStubExtensions(stub: ICliCommandProcessor, real: ICliCommandProcessor): ICliCommandProcessor {
+        const entries = [...this.mergedByExtension.entries()].filter(([, merged]) => merged.target === stub);
+        let target = real;
+        if (entries.length > 0) {
+            // State `initialize` writes with `this.x = …` lands on the view (the object this registry runs); the real
+            // sub-commands keep the real processor as `parent`, as they are shared by every registry
+            target = Object.create(real) as ICliCommandProcessor;
+            target.processors = [...(real.processors ?? [])];
+            for (const [ext, merged] of entries) {
+                const added: ICliCommandProcessor[] = [];
+                for (const sub of merged.subs) {
+                    if (target.processors.some((p) => p.command === sub.command)) continue;
+                    target.processors.push(sub);
+                    (sub as ICliCommandChildProcessor).parent = target;
+                    added.push(sub);
+                }
+                this.mergedByExtension.set(ext, { target, subs: added });
+            }
+        }
+        // A stub still held (the context processor of a terminal) sees the real sub-commands as they change
+        this.forwarded.set(stub, stub.processors);
+        Object.defineProperty(stub, 'processors', {
+            configurable: true,
+            enumerable: true,
+            get: () => target.processors,
+            set: (value) => {
+                target.processors = value;
+            },
+        });
+        return target;
+    }
+
     /**
      * Moves the sub-commands of an extension placeholder (and of the
      * extensions merged into it) onto the host that replaces it. The host's
@@ -166,7 +374,30 @@ export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry
         }
     }
 
-    public unregisterProcessor(processor: ICliCommandProcessor): void {
+    /**
+     * Remove a command. A sealed one is refused, unless `options.owner` says the
+     * caller is unloading the module that owns it (the boot service's unload
+     * path): then the module's own object, its lazy stub's copy and what the
+     * stub's chunk delivered are removed even when sealed.
+     */
+    public unregisterProcessor(processor: ICliCommandProcessor, options?: { owner?: boolean }): void {
+        const own: ICliCommandProcessor[] = options?.owner ? [processor] : [];
+        if (isLazyCommand(processor)) {
+            const group = processor.group;
+            if (options?.owner) {
+                const copy = this.stubCopies.get(processor);
+                if (copy) own.push(copy);
+                own.push(...(this.delivered.get(group) ?? []));
+            }
+            processor = this.stubCopies.get(processor) ?? processor;
+            this.delivered.delete(group);
+            this.pendingInit.delete(group);
+            for (const [stub, own] of [...this.forwarded.entries()]) {
+                if (!isLazyCommand(stub) || stub.group !== group) continue;
+                Object.defineProperty(stub, 'processors', { configurable: true, enumerable: true, writable: true, value: own });
+                this.forwarded.delete(stub);
+            }
+        }
         // An extension only removes the sub-commands it added, never the
         // command it extended (e.g. `pkg remove server-logs` removes
         // `server logs`, not `server`)
@@ -189,7 +420,8 @@ export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry
         if (existingProcessor) {
             if (
                 existingProcessor.metadata?.sealed &&
-                !existingProcessor.originalProcessor
+                !existingProcessor.originalProcessor &&
+                !own.includes(existingProcessor)
             ) {
                 console.warn(
                     `Processor with command: ${processor.command} is sealed and cannot be removed.`,

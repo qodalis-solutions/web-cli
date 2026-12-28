@@ -1,8 +1,8 @@
 import {
     CliForegroundColor,
     CliProcessCommand,
-    CliStateConfiguration,
     cliAuthorize,
+    CliStateConfiguration,
     DefaultLibraryAuthor,
     ICliCommandParameterDescriptor,
     ICliCommandProcessor,
@@ -96,7 +96,7 @@ export class CliExportCommandProcessor implements ICliCommandProcessor {
     description = 'Set environment variables';
     author = DefaultLibraryAuthor;
     acceptsRawInput = true;
-    metadata = { icon: '📦', module: 'system' };
+    metadata = { icon: '📦', module: 'shell' };
 
     parameters = [GLOBAL_PARAMETER];
 
@@ -226,7 +226,7 @@ export class CliUnsetCommandProcessor implements ICliCommandProcessor {
     description = 'Remove environment variables';
     author = DefaultLibraryAuthor;
     acceptsRawInput = true;
-    metadata = { icon: '🗑️', module: 'system' };
+    metadata = { icon: '🗑️', module: 'shell' };
     parameters = [{ ...GLOBAL_PARAMETER, description: `Remove the shared value (needs ${CLI_ENV_GLOBAL_PERMISSION} with the users plugin)` }];
 
     async processCommand(
@@ -278,7 +278,7 @@ export class CliEnvCommandProcessor implements ICliCommandProcessor {
     description = 'Display environment variables';
     author = DefaultLibraryAuthor;
     acceptsRawInput = true;
-    metadata = { icon: '🌍', module: 'system' };
+    metadata = { icon: '🌍', module: 'shell' };
 
     async processCommand(
         command: CliProcessCommand,

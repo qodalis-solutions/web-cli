@@ -1,4 +1,5 @@
 import { CliEngine } from '../lib/engine/cli-engine';
+import { CliBootLog_TOKEN } from '../lib/tokens';
 
 /** Whole terminal buffer as text, including scrollback. */
 function bufferText(engine: CliEngine): string {
@@ -140,7 +141,7 @@ describe('CliEngine boot', () => {
         engine = new CliEngine(container);
         // A module whose setup takes a moment; the user types meanwhile
         engine.registerModule({
-            apiVersion: 2,
+            apiVersion: 3,
             name: 'slow-module',
             onInit: async () => {
                 const terminal = engine!.getTerminal();
@@ -166,7 +167,7 @@ describe('CliEngine boot', () => {
     it('a restored snapshot shows exactly the original screen', async () => {
         // A module that writes during every boot (like the users warning)
         const noisy = {
-            apiVersion: 2,
+            apiVersion: 3,
             name: 'noisy',
             onInit: async (ctx: any) => ctx.writer.writeWarning('boot warning'),
         };
@@ -188,5 +189,111 @@ describe('CliEngine boot', () => {
             original.split('boot warning').length,
         );
         expect(restored).toContain('Welcome to Web CLI');
+    });
+});
+
+describe('CliEngine host modules refused for their API version', () => {
+    it('are not marked built in, so pkg can install a copy that works', async () => {
+        const container = document.createElement('div');
+        container.style.width = '800px';
+        container.style.height = '400px';
+        document.body.appendChild(container);
+        const engine = new CliEngine(container, { welcome: false });
+        engine.registerModules([
+            { name: '@acme/old', apiVersion: 2, processors: [] },
+            { name: '@acme/new', apiVersion: 3, processors: [] },
+        ] as any);
+        try {
+            await engine.start();
+            const registry = engine.getContext().services.getRequired<any>('cli-module-registry');
+            expect(registry.isBundled('@acme/old')).toBeFalse();
+            expect(registry.isBundled('@acme/new')).toBeTrue();
+        } finally {
+            engine.destroy();
+            container.remove();
+        }
+    });
+});
+
+describe('CliEngine host module with a refused provider', () => {
+    it('refuses only that module, with one warning, and boots the rest', async () => {
+        const container = document.createElement('div');
+        container.style.width = '800px';
+        container.style.height = '400px';
+        document.body.appendChild(container);
+        const engine = new CliEngine(container, { welcome: false });
+        const cmd = (command: string) => ({ command, description: command, processCommand: async () => undefined });
+        const warnings: string[] = [];
+        engine.registerModules([
+            {
+                name: 'owner',
+                apiVersion: 3,
+                services: [{ provide: 'sealed-x', useValue: 1, sealed: true }],
+                // the boot warning goes to the boot log while it shows, else to the writer: watch both
+                onInit: async (ctx: any) => {
+                    const watch = (target: any, method: string) => {
+                        const original = target[method].bind(target);
+                        target[method] = (message: string, ...rest: unknown[]) => {
+                            warnings.push(String(message));
+                            return original(message, ...rest);
+                        };
+                    };
+                    watch(ctx.writer, 'writeWarning');
+                    const bootLog = ctx.services.get(CliBootLog_TOKEN);
+                    if (bootLog) watch(bootLog, 'warn');
+                },
+            },
+            {
+                name: 'intruder',
+                apiVersion: 3,
+                services: [
+                    { provide: 'before-refusal', useValue: 1 },
+                    { provide: 'sealed-x', useValue: 2 },
+                ],
+                processors: [cmd('intruder-cmd')],
+            },
+            { name: 'later', apiVersion: 3, processors: [cmd('later-cmd')] },
+        ] as any);
+        try {
+            await engine.start();
+            const services = engine.getContext().services;
+            expect(engine.isBooted).toBeTrue();
+            expect(services.get('sealed-x')).toBe(1);
+            expect(services.has('before-refusal')).toBeFalse();
+            const registry = engine.getRegistry();
+            expect(registry.findProcessor('intruder-cmd', [])).toBeUndefined();
+            expect(registry.findProcessor('later-cmd', [])).toBeDefined();
+            expect(warnings.filter((w) => /Module "intruder" refused/.test(w)).length).toBe(1);
+        } finally {
+            engine.destroy();
+            container.remove();
+        }
+    });
+});
+
+describe('CliEngine boot order with a non-numeric bootPriority', () => {
+    it('treats NaN as 0, so the order stays consistent', async () => {
+        const container = document.createElement('div');
+        container.style.width = '800px';
+        container.style.height = '400px';
+        document.body.appendChild(container);
+        const engine = new CliEngine(container, { welcome: false });
+        const order: string[] = [];
+        const mod = (name: string, bootPriority: number) => ({
+            name,
+            apiVersion: 3,
+            bootPriority,
+            onInit: async () => {
+                order.push(name);
+            },
+        });
+        engine.registerModules([mod('late', 5), mod('nan', NaN), mod('early', -5)] as any);
+        try {
+            await engine.start();
+            expect(order).toEqual(['early', 'nan', 'late']);
+        } finally {
+            engine.destroy();
+            container.remove();
+        }
     });
 });

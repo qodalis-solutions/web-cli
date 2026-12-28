@@ -20,6 +20,7 @@ import {
     CliStateStoreManager_TOKEN,
 } from '../lib/tokens';
 import { CliConfigureCommandProcessor } from '../lib/processors/configure/cli-configure-command-processor';
+import { restoreSavedConfiguration } from '../lib/services/cli-configure-restore';
 import { CliTranslationService } from '../lib/services/cli-translation-service';
 
 // ---------------------------------------------------------------------------
@@ -583,7 +584,7 @@ describe('CliConfigureCommandProcessor', () => {
     // -----------------------------------------------------------------------
     // 5. initialize
     // -----------------------------------------------------------------------
-    describe('initialize', () => {
+    describe('restore at boot', () => {
         it('should apply persisted system settings on boot', async () => {
             const stateStore = createStubStateStore({
                 system: { logLevel: 'Warn', welcomeMessage: 'always' },
@@ -591,7 +592,7 @@ describe('CliConfigureCommandProcessor', () => {
             });
             const ctx = createMockContext(writer, registry, stateStore);
 
-            await processor.initialize!(ctx);
+            restoreSavedConfiguration(ctx, ctx.state);
 
             expect(ctx.logger.setCliLogLevel).toHaveBeenCalled();
         });
@@ -611,7 +612,7 @@ describe('CliConfigureCommandProcessor', () => {
             });
             const ctx = createMockContext(writer, registry, stateStore);
 
-            await processor.initialize!(ctx);
+            restoreSavedConfiguration(ctx, ctx.state);
 
             expect(ctx.terminal.options.cursorBlink).toBe(false);
             expect(ctx.terminal.options.cursorStyle).toBe('underline');

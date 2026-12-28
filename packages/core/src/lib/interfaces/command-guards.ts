@@ -65,7 +65,7 @@ export type CliCommandGuardResult =
  *
  * ```ts
  * const billingModule: ICliModule = {
- *     apiVersion: 2,
+ *     apiVersion: 3,
  *     name: 'billing',
  *     processors: [new InvoiceProcessor()],
  *     guards: [billingGuard],

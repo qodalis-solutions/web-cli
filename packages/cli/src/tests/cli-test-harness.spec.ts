@@ -1,8 +1,6 @@
-import { CliTestHarness } from '../lib/testing';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import {
     CliEchoCommandProcessor,
-    CliJsonCommandProcessor,
-    CliSeqCommandProcessor,
     CliExportCommandProcessor,
     CliUnsetCommandProcessor,
     CliEnvCommandProcessor,
@@ -60,8 +58,6 @@ describe('CliTestHarness', () => {
         harness = new CliTestHarness();
         harness.registerProcessors([
             new CliEchoCommandProcessor(),
-            new CliJsonCommandProcessor(),
-            new CliSeqCommandProcessor(),
             new CliExportCommandProcessor(),
             new CliUnsetCommandProcessor(),
             new CliEnvCommandProcessor(),
@@ -156,20 +152,7 @@ describe('CliTestHarness', () => {
         expect(result.output).toContain('three');
     });
 
-    it('should handle json format command', async () => {
-        const result = await harness.execute('json format {"a":1}');
-        expect(result.output).toContain('"a": 1');
-    });
-
-    it('should handle seq command', async () => {
-        const result = await harness.execute('seq 3');
-        expect(result.output).toContain('1');
-        expect(result.output).toContain('2');
-        expect(result.output).toContain('3');
-    });
-
-    it('should pipe seq into upper', async () => {
-        // seq produces numbers, upper should still uppercase the string representation
+    it('should pipe echo into a custom processor', async () => {
         const result = await harness.execute('echo abc | upper');
         expect(result.data).toBe('ABC');
     });

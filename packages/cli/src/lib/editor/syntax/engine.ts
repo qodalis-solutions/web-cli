@@ -1,4 +1,4 @@
-import { ISyntaxHighlighter, ISyntaxTheme, LineState } from '@qodalis/cli-core';
+import { ICliSyntaxHighlightEngine, ISyntaxHighlighter, ISyntaxTheme, LineState } from '@qodalis/cli-core';
 import { ICliWasmAccelerator } from '../../wasm/types';
 import { parseTokens, truncateAnsi } from './utils';
 
@@ -9,7 +9,7 @@ interface CachedLine {
     rendered: string;
 }
 
-export class SyntaxHighlightEngine {
+export class SyntaxHighlightEngine implements ICliSyntaxHighlightEngine {
     private cache = new Map<number, CachedLine>();
     private registeredRuleSets = new Set<string>();
 

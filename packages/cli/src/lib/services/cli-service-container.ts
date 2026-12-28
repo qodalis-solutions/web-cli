@@ -35,6 +35,8 @@ export class CliServiceContainer implements ICliServiceProvider {
 
     /** Tokens that cannot be overwritten by subsequent `set()` calls. */
     private readonly sealedTokens = new Set<any>();
+    /** The provider that sealed each token: only it can take the registration back (see `remove`). */
+    private readonly sealedBy = new Map<any, CliProvider>();
 
     /** Stores provider recipes for transient tokens (re-resolved on every get). */
     private readonly transientRecipes = new Map<any, CliProvider>();
@@ -165,19 +167,31 @@ export class CliServiceContainer implements ICliServiceProvider {
 
     /**
      * Remove a registration. With `provider` (the provider object passed to
-     * `set`, or the registered value), only that registration is removed: for
+     * `set`, or, for a token that is not sealed, the registered value), only that registration is removed: for
      * a single token the previous registration becomes active again, for a
      * multi token the others remain. Without it, every registration of the
      * token is removed.
      *
-     * @throws Error if the token is sealed.
+     * A sealed token can be removed only by passing the very provider object
+     * that sealed it (the one given to `set`): the module that registered it
+     * can take it back when it is unloaded, nobody else can. The registered
+     * value is never proof: `get(token)` hands it to anyone.
+     *
+     * @throws Error if the token is sealed and `provider` is not the one that sealed it.
      * @returns Whether something was removed.
      */
+    // A sealed multi token stays sealed when its last provider goes: anyone can remove one by its value (`getAll` hands it out),
+    // so unsealing would let a non-owner take the token over.
     remove(token: any, provider?: unknown): boolean {
-        if (this.sealedTokens.has(token) && !this.multiServices.has(token)) {
-            throw new Error(
-                `CliServiceContainer: Cannot remove sealed service "${this.tokenToString(token)}".`,
-            );
+        if (this.sealedTokens.has(token) && (provider === undefined || !this.multiServices.has(token))) {
+            const owner = this.sealedBy.get(token);
+            if (provider === undefined || !owner || owner !== provider) {
+                throw new Error(
+                    `CliServiceContainer: Cannot remove sealed service "${this.tokenToString(token)}".`,
+                );
+            }
+            this.sealedTokens.delete(token);
+            this.sealedBy.delete(token);
         }
 
         if (provider === undefined) {
@@ -358,7 +372,12 @@ export class CliServiceContainer implements ICliServiceProvider {
      * Register a single provider.
      */
     private registerProvider(provider: CliProvider): void {
-        if (!provider.multi && this.sealedTokens.has(provider.provide)) {
+        const { provide } = provider;
+        if (
+            (this.sealedTokens.has(provide) &&
+                (!provider.multi || !this.multiServices.has(provide))) ||
+            (provider.sealed && !provider.multi && this.multiServices.has(provide))
+        ) {
             throw new Error(
                 `CliServiceContainer: Cannot override sealed service "${this.tokenToString(provider.provide)}".`,
             );
@@ -398,8 +417,11 @@ export class CliServiceContainer implements ICliServiceProvider {
 
         if (provider.sealed) {
             this.sealedTokens.add(provider.provide);
+            this.sealedBy.set(provider.provide, provider);
         }
     }
+
+
 
     /** The value of a registration, created on first use. */
     private resolve(registration: Registration): any {

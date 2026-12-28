@@ -8,8 +8,9 @@ import {
     ICliPermissionRegistry_TOKEN,
     ICliPrincipal,
 } from '@qodalis/cli-core';
-import { CliTestHarness } from '../lib/testing';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliBoot } from '../lib/services/cli-boot';
+import { LIBRARY_VERSION as CORE_VERSION } from '@qodalis/cli-core';
 
 function proc(command: string, metadata?: Record<string, any>, body?: () => void): ICliCommandProcessor & { runs: number } {
     const p: any = {
@@ -126,7 +127,7 @@ describe('Access control (generic layer)', () => {
         await (boot as any).bootModule(
             {
                 name: 'deploy-module',
-                apiVersion: 2,
+                apiVersion: 3,
                 version: '1.0.0',
                 description: 'x',
                 permissions: [{ name: 'deploy:run', description: 'Run deployments' }],
@@ -150,7 +151,7 @@ describe('Access control (generic layer)', () => {
         const deploy: any = { ...proc('deploy', { requiredPermissions: ['deploy:run'] }), processors: [status] };
         const rollback = proc('rollback');
         const extension: any = { ...proc('deploy'), extendsProcessor: true, processors: [rollback] };
-        const mod = (name: string, processors: any[]) => ({ name, apiVersion: 2, version: '1.0.0', description: name, processors });
+        const mod = (name: string, processors: any[]) => ({ name, apiVersion: 3, version: '1.0.0', description: name, processors });
         await (boot as any).bootModule(mod('deploy-module', [deploy]), context);
         await (boot as any).bootModule(mod('deploy-extension', [extension]), context);
 
@@ -177,6 +178,121 @@ describe('Access control (generic layer)', () => {
             const eve = { id: '3', name: 'eve', groups: [], permissions: ['files:admin'] };
             expect(cliEvaluateAccess(eve, file, 'write', ['files:admin'])).toBeTrue();
             expect(cliEvaluateAccess(undefined, { permissions: 'rw-------' }, 'read')).toBeTrue();
+        });
+    });
+
+    describe('range check without chunks (I1)', () => {
+        function setup() {
+            const h = new CliTestHarness();
+            const boot: any = new CliBoot(h.registry, h.services);
+            const calls = { semver: 0, reader: 0 };
+            boot.rangeCheck = () => {
+                calls.semver++;
+                return Promise.reject(new Error('chunk'));
+            };
+            boot.rangeReader = () => {
+                calls.reader++;
+                return Promise.reject(new Error('chunk'));
+            };
+            const warnings: string[] = [];
+            const context: any = {
+                services: h.services,
+                logger: { info() {}, warn() {}, error() {} },
+                translator: { addTranslations() {} },
+                writer: { writeWarning: (m: string) => warnings.push(m) },
+            };
+            const run = async (ranges: [string, string][]) => {
+                await boot.bootModule(
+                    {
+                        name: 'm', apiVersion: 3, version: '1.0.0', description: 'm',
+                        processors: ranges.map(([n, r]) => proc(n, { requiredCoreVersion: r } as any)),
+                    },
+                    context,
+                );
+                return h.registry.processors.map((p) => p.command);
+            };
+            return { run, calls, warnings };
+        }
+        const [major] = CORE_VERSION.split('.').map(Number);
+
+        it('common range shapes are answered eagerly: no semver, no reader chunk', async () => {
+            const { run, calls, warnings } = setup();
+            const registered = await run([
+                ['caret', `^${major}.0.0`],
+                ['tilde-old', `~0.0.1`],
+                ['gte', `>=0.0.1`],
+                ['major-only', `${major}`],
+                ['too-new-caret', `^${major + 1}.0.0`],
+                ['too-new-gte', `>=${major + 1}.0.0`],
+            ]);
+            expect(registered).toEqual(['caret', 'gte', 'major-only']);
+            expect(calls).toEqual({ semver: 0, reader: 0 });
+            expect(warnings.filter((w) => w.includes('version check')).length).toBe(0);
+        });
+
+        it('a wrong major or minor is refused eagerly (^<major-1>, ~<major>.<minor+1>): no chunk request', async () => {
+            const { run, calls, warnings } = setup();
+            const [, minor] = CORE_VERSION.split('.').map(Number);
+            const registered = await run([
+                ['old-caret', `^${major - 1}.0.0`],
+                ['old-caret-short', `^${major - 1}`],
+                ['newer-tilde', `~${major}.${minor + 1}`],
+                ['ok-tilde', `~${major}.${minor}`],
+                ['ok-caret', `^${major}.${minor}`],
+            ]);
+            expect(registered).toEqual(['ok-tilde', 'ok-caret']);
+            expect(calls).toEqual({ semver: 0, reader: 0 });
+            expect(warnings.filter((w) => w.includes('version check')).length).toBe(0);
+        });
+
+        it('a range only the reader can read is accepted, with one warning, when no chunk loads', async () => {
+            const { run, warnings } = setup();
+            const registered = await run([
+                ['a', `>=${major}.0.0 <${major + 1}.0.0`],
+                ['b', `^${major + 5}.0.0 || ^${major}.0.0`],
+            ]);
+            expect(registered).toEqual(['a', 'b']);
+            expect(warnings.filter((w) => w.includes('could not be checked')).length).toBe(1);
+        });
+    });
+
+    describe('when the version check cannot load (semver gone, the reader answers)', () => {
+        it('checks the range without semver: upper bounds hold, an unparseable range is refused, one warning', async () => {
+            const h = new CliTestHarness();
+            const boot = new CliBoot(h.registry, h.services);
+            boot.rangeCheck = () => Promise.reject(new Error('Failed to fetch dynamically imported module'));
+            const warnings: string[] = [];
+            const context: any = {
+                services: h.services,
+                logger: { info() {}, warn() {}, error() {} },
+                translator: { addTranslations() {} },
+                writer: { writeWarning: (m: string) => warnings.push(m) },
+            };
+            const [major] = CORE_VERSION.split('.').map(Number);
+            const next = major + 1;
+            const cases: [string, string, boolean][] = [
+                ['fits-range', `>=${major}.0.0 <${next}.0.0`, true],
+                ['fits-caret', `^${major}.0.0`, true],
+                ['fits-minimum', `>=0.0.1`, true],
+                ['fits-or', `^${next}.0.0 || ^${major}.0.0`, true],
+                ['too-old-ceiling', `>=0.0.1 <${major}.0.0`, false],
+                ['too-new', `>=${next}.0.0`, false],
+                ['tight-caret', '^0.0.1', false],
+                ['bad-range', 'not a range', false],
+            ];
+            const processors = cases.map(([name, range]) => proc(name, { requiredCoreVersion: range } as any));
+            await (boot as any).bootModule(
+                { name: 'm', apiVersion: 3, version: '1.0.0', description: 'm', processors },
+                context,
+            );
+            const registered = h.registry.processors.map((p) => p.command);
+            for (const [name, , fits] of cases) {
+                expect(registered.includes(name)).withContext(name).toBe(fits);
+            }
+            expect(warnings.filter((w) => w.includes('version check')).length).toBe(0);
+            expect(warnings.filter((w) => w.includes('requires cli-core') && w.includes('Skipping')).length).toBe(
+                cases.filter((c) => !c[2]).length,
+            );
         });
     });
 });

@@ -1,5 +1,4 @@
-import { redactSecrets } from '../server/linked/cli-linked-servers';
-import { ICliKeyValueStore } from '@qodalis/cli-core';
+import { ICliHistoryRedactors, ICliKeyValueStore } from '@qodalis/cli-core';
 
 /** History when nobody is signed in (and always without the users module) */
 const SHARED_KEY = 'cli-command-history';
@@ -20,7 +19,10 @@ export class CliCommandHistory {
     private switches = 0;
     private _generation = 0;
 
-    constructor(private readonly store: ICliKeyValueStore) {}
+    constructor(
+        private readonly store: ICliKeyValueStore,
+        private readonly redactors?: ICliHistoryRedactors,
+    ) {}
 
     /** Changes whenever the history is replaced: switched or loaded (positions into it are stale) */
     public get generation(): number {
@@ -46,8 +48,10 @@ export class CliCommandHistory {
     }
 
     public async addCommand(command: string): Promise<void> {
-        // Secrets typed as flags (server add --token …) never reach the history
-        const normalizedCommand = redactSecrets(command.trim());
+        // Secrets typed as flags (server add --token …) never reach the history:
+        // modules register the patterns to hide
+        const trimmed = command.trim();
+        const normalizedCommand = this.redactors?.redact(trimmed) ?? trimmed;
         if (!normalizedCommand) return;
         await this.loading;
 

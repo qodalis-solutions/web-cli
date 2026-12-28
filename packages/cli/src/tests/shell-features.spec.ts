@@ -2,7 +2,7 @@ import { joinShellWords, quoteShellWord, splitShellWords, ICliCommandProcessor }
 import { CommandParser } from '../lib/parsers/command-parser';
 import { expandBraces, expandGlobs } from '../lib/executor/cli-glob-expander';
 import { substituteCommands } from '../lib/executor/cli-command-substitution';
-import { CliTestHarness } from '../lib/testing';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliEchoCommandProcessor } from '../lib/processors/cli-echo-command-processor';
 
 describe('splitShellWords', () => {

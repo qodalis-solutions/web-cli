@@ -1,5 +1,5 @@
 import { ICliAuthorizationService_TOKEN } from '@qodalis/cli-core';
-import { CliTestHarness } from '../lib/testing';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliEnvironment, ICliEnvironment_TOKEN } from '../lib/services/cli-environment';
 import {
     CliEchoCommandProcessor,

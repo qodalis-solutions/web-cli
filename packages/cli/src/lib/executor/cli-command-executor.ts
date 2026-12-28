@@ -1,3 +1,4 @@
+import { movedCommandLines } from './moved-commands';
 import {
     ICliExecutionContext,
     ICliCommandProcessor,
@@ -47,9 +48,10 @@ import {
     appendStderrToFile,
 } from './cli-io-redirect-handler';
 import { tryExecuteScript, expandEnvironmentVars } from './cli-script-executor';
-import { expandBraces, expandGlobs } from './cli-glob-expander';
+import { expandBracesAndGlobs } from './lazy-glob';
 import { substituteCommands } from './cli-command-substitution';
 import { runScript } from './cli-script-runner';
+import { commandPathOf, resolveWithSpinner } from './lazy-resolve';
 
 /** A line starting with shell control flow (`if`, `for`, `while`, `until`). */
 const CONTROL_FLOW = /^\s*(?:if|for|while|until)\s/;
@@ -430,9 +432,15 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
         if (!processor || unknown !== undefined) {
             process.notFound = true;
             const named = unknown ? [...words.slice(0, reached), unknown].join(' ') : words.join(' ');
-            context.writer.writeError(
-                context.translator.t('cli.run.command_not_found', 'Command not found: {command}', { command: named }),
-            );
+            // A command that moved to a package says where it lives (only when nothing is registered under the name)
+            const moved = reached === 0 && !inContext && unknown ? movedCommandLines(context.translator, unknown) : undefined;
+            if (moved) {
+                moved.forEach((line) => context.writer.writeError(line));
+            } else {
+                context.writer.writeError(
+                    context.translator.t('cli.run.command_not_found', 'Command not found: {command}', { command: named }),
+                );
+            }
             process.exit(-1, { silent: true });
             return;
         }
@@ -531,8 +539,9 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
                 this.capture(inner, context),
             );
             command = expandEnvironmentVars(command, context, this.lastExitCode);
-            command = expandBraces(command);
-            command = expandGlobs(command, context);
+            const expanded = await expandBracesAndGlobs(command, context);
+            if (expanded === undefined) return undefined;
+            command = expanded;
         }
 
         // Handle inline variable assignment: VAR=value (no command after it),
@@ -635,6 +644,20 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
             }
 
             process.notFound = true;
+            // Only when nothing answers to the first word (a registered command with an unknown sub-command is
+            // plainly not found), and not inside a context processor, as on the structured path
+            const moved =
+                !context.contextProcessor &&
+                !this.registry.findProcessorInCollection(mainCommand, [], searchableProcessors)
+                    ? movedCommandLines(context.translator, mainCommand)
+                    : undefined;
+            if (moved) {
+                // A command that moved to a package says where it lives; no suggestions follow
+                moved.forEach((line) => context.writer.writeError(line));
+                this.failProcess(processEntry, context);
+                context.process.exit(-1, { silent: true });
+                return;
+            }
             context.writer.writeError(
                 `Command not found: ${context.writer.wrapInColor(commandName, CliForegroundColor.Cyan)}`,
             );
@@ -752,6 +775,31 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
             this.failProcess(processEntry, context);
             context.process.exit(-1, { silent: true });
 
+            return;
+        }
+
+        // A lazy command (a stub: data only) is replaced by its real processor before validation, hooks and
+        // execution: its validators and code arrive with it. A failed load fails this command; the stub stays.
+        try {
+            processor = await resolveWithSpinner(this.registry, processor, context.spinner);
+        } catch (e) {
+            // A chunk that loaded but lacks the command is not a connection problem: no retry hint
+            const message = (e as { missing?: boolean })?.missing
+                ? context.translator.t(
+                      'cli.run.command_missing',
+                      'The "{command}" command is not in the package that was loaded.',
+                      { command: commandPathOf(processor) },
+                  )
+                : context.translator.t(
+                      'cli.run.command_load_failed',
+                      'Could not load the "{command}" command. Check the connection and try again.',
+                      { command: commandPathOf(processor) },
+                  );
+            context.logger?.warn?.(`Loading the "${commandPathOf(processor)}" command failed:`, e);
+            context.writer.writeError(message);
+            process.failure = { message, name: 'Error' };
+            this.failProcess(processEntry, context);
+            context.process.exit(-1, { silent: true });
             return;
         }
 

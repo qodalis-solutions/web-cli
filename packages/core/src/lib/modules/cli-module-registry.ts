@@ -2,6 +2,23 @@ import { ICliModule } from '../interfaces';
 import { API_VERSION } from '../version';
 
 /**
+ * Why a module built for an older plugin API is not loaded. The same text is
+ * shown at boot, after boot and by `pkg add`.
+ */
+export function apiVersionRefusal(
+    name: string,
+    apiVersion: number | undefined,
+): string {
+    return `Plugin "${name}" was built for CLI ${apiVersion ?? 'unknown'}. Install a version for CLI ${API_VERSION}.`;
+}
+
+/** Whether a module's `apiVersion` is below what this runtime loads (a missing one counts). */
+export function isApiVersionRefused(module: ICliModule): boolean {
+    const apiVersion = module.apiVersion;
+    return typeof apiVersion !== 'number' || apiVersion < API_VERSION;
+}
+
+/**
  * Registry that tracks loaded web CLI modules (frontend plugins) and dispatches
  * boot handlers when new modules are registered (including dynamically via UMD).
  *
@@ -18,6 +35,12 @@ export class CliModuleRegistry {
     private readonly bundled = new Set<string>();
     /** Registrations whose boot handlers are still running. */
     private readonly inFlight = new Set<Promise<void>>();
+
+    /** The reason a module was refused (by name), until it registers acceptably. */
+    private readonly refusals = new Map<string, string>();
+
+    /** Every refusal in order: `refusalsSince` tells what one registration (e.g. a `pkg add`) caused. */
+    private readonly refusalLog: string[] = [];
 
     /** Optional warning callback — set by the engine to route through ICliLogger */
     onWarn?: (message: string) => void;
@@ -53,11 +76,10 @@ export class CliModuleRegistry {
     }
 
     private async registerInternal(module: ICliModule): Promise<void> {
-        const modApiVersion = module.apiVersion;
-        if (typeof modApiVersion !== 'number' || modApiVersion < API_VERSION) {
-            const msg =
-                `[CLI] Plugin "${module.name}" targets API version ${modApiVersion ?? 'unknown'}, ` +
-                `but this runtime requires API version ${API_VERSION}. Skipping.`;
+        if (isApiVersionRefused(module)) {
+            const msg = apiVersionRefusal(module.name, module.apiVersion);
+            this.refusals.set(module.name, msg);
+            this.refusalLog.push(msg);
             if (this.onWarn) {
                 this.onWarn(msg);
             } else {
@@ -65,6 +87,7 @@ export class CliModuleRegistry {
             }
             return;
         }
+        this.refusals.delete(module.name);
         this.modules.set(module.name, module);
         for (const handler of this.bootHandlers) {
             try {
@@ -78,6 +101,32 @@ export class CliModuleRegistry {
                 }
             }
         }
+    }
+
+    /**
+     * For the engine only (plugins must not call it). Record that a registered module could not boot (e.g. a provider it declares was refused) and
+     * drop it: it counts as not loaded, no unregister handler runs (nothing of it was booted), and
+     * `refusalsSince` reports `message` to the installer that brought it.
+     */
+    reject(name: string, message: string): void {
+        this.modules.delete(name);
+        this.refusals.set(name, message);
+        this.refusalLog.push(message);
+    }
+
+    /** A point in the refusals, for `refusalsSince`. */
+    refusalMark(): number {
+        return this.refusalLog.length;
+    }
+
+    /** The refusal messages recorded after `mark` (whatever the modules are named). */
+    refusalsSince(mark: number): string[] {
+        return this.refusalLog.slice(mark);
+    }
+
+    /** Why the module of that name was refused (`apiVersion` too old), if it was. */
+    getRefusal(name: string): string | undefined {
+        return this.refusals.get(name);
     }
 
     /**

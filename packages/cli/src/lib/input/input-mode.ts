@@ -1,4 +1,5 @@
 import { Terminal } from '@xterm/xterm';
+import type { Observable } from 'rxjs';
 import { ICliFilePickerProvider } from '@qodalis/cli-core';
 
 /**
@@ -53,4 +54,6 @@ export interface InputModeHost {
     readonly terminal: Terminal;
     /** File picker provider for the current environment */
     readonly filePickerProvider: ICliFilePickerProvider;
+    /** Emits when the running command is aborted (Ctrl+C); a prompt that is still loading gives up then. */
+    readonly onAbort?: Observable<void>;
 }

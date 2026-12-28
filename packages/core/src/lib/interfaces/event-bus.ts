@@ -190,3 +190,15 @@ export type CustomEventType<K extends string> = K extends CliEventType
 
 /** Service token of the terminal's {@link ICliEventBus}. */
 export const ICliEventBus_TOKEN = createCliToken<ICliEventBus>('cli-event-bus');
+
+/**
+ * Whether `type` matches `pattern`: `*` matches everything, `ns:*` every
+ * type in namespace `ns` (at any depth), anything else must be equal.
+ */
+export function matchesEventPattern(type: string, pattern: string): boolean {
+    if (pattern === '*') return true;
+    if (pattern.endsWith(':*')) {
+        return type.startsWith(pattern.slice(0, -1));
+    }
+    return type === pattern;
+}

@@ -1,14 +1,10 @@
 import { ICliCommandChildProcessor, ICliCommandProcessor } from '@qodalis/cli-core';
-import { CliTestHarness } from '../lib/testing';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import {
     CliAliasCommandProcessor,
-    CliConvertCommandProcessor,
-    CliJsonCommandProcessor,
-    CliSeqCommandProcessor,
-    CliSnippetCommandProcessor,
     CliUnAliasCommandProcessor,
-    CliYesCommandProcessor,
 } from '../lib/processors';
+import { CliSnippetCommandProcessor } from '../lib/processors/cli-snippet-command-processor';
 import { splitPackageArgs } from '../lib/processors/system/packages/package-utils';
 
 function withParents<T extends ICliCommandProcessor>(processor: T): T {
@@ -56,33 +52,6 @@ describe('built-in processors with quoted arguments', () => {
         await harness.execute('snippet save raw echo "a b" {{x}}');
         result = await harness.execute('snippet show raw');
         expect(result.output).toContain('echo "a b" {{x}}');
-    });
-
-    it('seq reads quoted numbers', async () => {
-        harness.registerProcessor(new CliSeqCommandProcessor());
-        expect((await harness.execute('seq "1" 3')).output).toBe('1\n2\n3');
-        expect((await harness.execute('seq 2')).output).toBe('1\n2');
-    });
-
-    it('yes repeats a quoted text without its quotes', async () => {
-        harness.registerProcessor(new CliYesCommandProcessor());
-        const result = await harness.execute('yes "a b" --count=2');
-        expect(result.stdout).toEqual(['a b', 'a b']);
-    });
-
-    it('json format accepts JSON in single quotes', async () => {
-        harness.registerProcessor(withParents(new CliJsonCommandProcessor()));
-        const result = await harness.execute(`json minify '{ "a b": [1, 2] }'`);
-        expect(result.output).toBe('{"a b":[1,2]}');
-        const unquoted = await harness.execute('json minify {"a":1}');
-        expect(unquoted.output).toBe('{"a":1}');
-    });
-
-    it('convert reads a quoted amount', async () => {
-        harness.registerProcessor(new CliConvertCommandProcessor());
-        const result = await harness.execute('convert "100 km" to m');
-        expect(result.stderr).toEqual([]);
-        expect(result.output).toContain('100000');
     });
 
     it('pkg splits package names like a shell', () => {

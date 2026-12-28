@@ -1,5 +1,5 @@
 import { CliProcessCommand, ICliCommandParameterDescriptor, ICliCommandProcessor, ICliExecutionContext } from '@qodalis/cli-core';
-import { CliTestHarness } from '../lib/testing';
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliHelpCommandProcessor } from '../lib/processors/system/cli-help-command-processor';
 
 function inspector(parameters: ICliCommandParameterDescriptor[] = []): ICliCommandProcessor {

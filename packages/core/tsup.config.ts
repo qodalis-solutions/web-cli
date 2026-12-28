@@ -6,4 +6,6 @@ export default defineConfig({
     entry: ['src/public-api.ts'],
     outDir: '../../dist/core',
     external: ['@xterm/xterm'],
+    // `semver` loads on first use (satisfiesVersionRange): a chunk next to the entry, ESM only
+    splitting: true,
 });

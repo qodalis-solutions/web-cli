@@ -7,7 +7,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { SerializeAddon } from '@xterm/addon-serialize';
-import { DefaultThemes } from '@qodalis/cli-core';
+import { DefaultTheme } from '@qodalis/cli-core';
 import { OverlayAddon } from '../addons/overlay';
 import { CliDragDropService } from '../services/cli-drag-drop.service';
 
@@ -50,7 +50,7 @@ export function getTerminalOptions(
         allowProposedApi: true,
         fontSize: defaultFontSize(),
         fontFamily: DEFAULT_TERMINAL_FONT_FAMILY,
-        theme: DefaultThemes.default,
+        theme: DefaultTheme,
         convertEol: true,
         ...(userOptions ?? {}),
     };
