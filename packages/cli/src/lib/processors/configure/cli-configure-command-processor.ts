@@ -24,6 +24,7 @@ import {
     SYSTEM_OPTIONS,
 } from '../../services/cli-configure-restore';
 import { ConfigureState } from './types';
+import { LIBRARY_VERSION } from '../../version';
 
 export class CliConfigureCommandProcessor implements ICliCommandProcessor {
     command = 'configure';
@@ -32,7 +33,7 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
 
     author?: ICliCommandAuthor | undefined = DefaultLibraryAuthor;
 
-    version?: string | undefined = '1.0.0';
+    version = LIBRARY_VERSION;
 
     processors?: ICliCommandProcessor[] | undefined = [];
 

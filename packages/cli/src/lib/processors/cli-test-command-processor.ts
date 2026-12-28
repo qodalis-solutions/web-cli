@@ -8,6 +8,7 @@ import {
 } from '@qodalis/cli-core';
 import { splitWords } from '../executor/cli-script-runner';
 import type { TestFileSystem } from './cli-test-evaluator';
+import { LIBRARY_VERSION } from '../version';
 
 /** Where the evaluator loads from (replaceable for specs). */
 export const testChunks = {
@@ -23,6 +24,8 @@ const FS_TOKEN = 'cli-file-system-service';
  */
 export class CliTestCommandProcessor implements ICliCommandProcessor {
     command = 'test';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['['];
 
@@ -109,6 +112,8 @@ export class CliTestCommandProcessor implements ICliCommandProcessor {
 export class CliTrueCommandProcessor implements ICliCommandProcessor {
     command = 'true';
 
+    version = LIBRARY_VERSION;
+
     aliases = [':'];
 
     description = 'Do nothing, successfully (exit status 0)';
@@ -127,6 +132,8 @@ export class CliTrueCommandProcessor implements ICliCommandProcessor {
 /** `false`: do nothing, unsuccessfully (exit status 1). */
 export class CliFalseCommandProcessor implements ICliCommandProcessor {
     command = 'false';
+
+    version = LIBRARY_VERSION;
 
     description = 'Do nothing, unsuccessfully (exit status 1)';
 

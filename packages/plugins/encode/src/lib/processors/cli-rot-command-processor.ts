@@ -7,9 +7,12 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliRotCommandProcessor implements ICliCommandProcessor {
     command = 'rot';
+
+    version = LIBRARY_VERSION;
 
     description = 'Apply ROT cipher (letter rotation)';
 

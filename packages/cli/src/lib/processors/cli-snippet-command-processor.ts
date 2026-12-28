@@ -14,6 +14,7 @@ import {
     writeWrapped,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 interface SnippetState {
     snippets: Record<string, string>;
@@ -21,6 +22,8 @@ interface SnippetState {
 
 export class CliSnippetCommandProcessor implements ICliCommandProcessor {
     command = 'snippet';
+
+    version = LIBRARY_VERSION;
     description = 'Save and reuse parameterized command templates';
     aliases = ['snip'];
     author: ICliCommandAuthor = DefaultLibraryAuthor;

@@ -7,9 +7,12 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliBinaryCommandProcessor implements ICliCommandProcessor {
     command = 'binary';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['bin'];
 

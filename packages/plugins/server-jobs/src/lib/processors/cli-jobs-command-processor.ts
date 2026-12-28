@@ -20,6 +20,7 @@ import {
 } from '@qodalis/cli-core';
 import { CliJobsService, parseTagArgs } from '../services/cli-jobs-service';
 import { JobDto, JobExecutionDto, JobRunSummaryDto, UpdateJobRequest } from '../models';
+import { LIBRARY_VERSION } from '../version';
 
 /**
  * Resolve connected server URLs and optional headers from the CliServerManager.
@@ -280,6 +281,8 @@ export function parseRunsLimit(value: unknown): number | null {
 
 export class CliJobsCommandProcessor implements ICliCommandProcessor {
     command = 'server';
+
+    version = LIBRARY_VERSION;
 
     extendsProcessor = true;
 

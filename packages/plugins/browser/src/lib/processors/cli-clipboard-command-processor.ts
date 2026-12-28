@@ -7,9 +7,12 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliClipboardCommandProcessor implements ICliCommandProcessor {
     command = 'clipboard';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['cb', 'pbcopy'];
 

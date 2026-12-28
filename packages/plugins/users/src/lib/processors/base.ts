@@ -23,6 +23,7 @@ import {
     ICliUsersStoreService_TOKEN,
     splitShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 import { CliUsersModuleConfig, CliUsersModuleConfig_TOKEN } from '../models/users-module-config';
 
 /** Services the users commands work with (identical in local and server mode). */
@@ -60,6 +61,7 @@ export abstract class CliUsersCommand implements ICliCommandProcessor {
     abstract description: string;
     aliases?: string[];
     author: ICliCommandAuthor = DefaultLibraryAuthor;
+    version = LIBRARY_VERSION;
     acceptsRawInput?: boolean;
     valueRequired?: boolean;
     parameters?: ICliCommandParameterDescriptor[];

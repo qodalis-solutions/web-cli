@@ -12,6 +12,7 @@ import {
     ICliCommandControls,
     ICliProcessRegistry_TOKEN,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 // ── ANSI helpers ─────────────────────────────────────────────────────
 
@@ -111,6 +112,8 @@ function pad(str: string, len: number): string {
 
 export class CliHtopCommandProcessor implements ICliCommandProcessor {
     command = 'htop';
+
+    version = LIBRARY_VERSION;
 
     controls: ICliCommandControls = {
         keys: [

@@ -255,7 +255,7 @@ export class CliHelpRenderer {
         const t = context.translator;
 
         // ── Header ───────────────────────────────────────────────
-        const version = `${DIM}v${processor.version || '1.0.0'}${RESET}`;
+        const version = processor.version ? ` ${DIM}v${processor.version}${RESET}` : '';
 
         const headerLines: string[] = [];
 
@@ -273,7 +273,7 @@ export class CliHelpRenderer {
 
         writer.writeln();
         writer.writeBox(headerLines, {
-            title: `${writer.wrapInColor(processor.command, CliForegroundColor.Cyan)} ${version}`,
+            title: `${writer.wrapInColor(processor.command, CliForegroundColor.Cyan)}${version}`,
             borderColor: CliForegroundColor.White,
         });
 
@@ -287,9 +287,9 @@ export class CliHelpRenderer {
             let depth = 1;
             while (current) {
                 const module = this.categoryLabel(current.metadata?.module || 'unknown', t);
-                const ver = current.version || '1.0.0';
+                const ver = current.version ? ` ${DIM}v${current.version}${RESET}` : '';
                 writer.writeln(
-                    `  ${'└'.padStart(depth + 1, ' ')} ${writer.wrapInColor(current.command, CliForegroundColor.Cyan)} ${DIM}v${ver}${RESET} ${DIM}(${module})${RESET}`,
+                    `  ${'└'.padStart(depth + 1, ' ')} ${writer.wrapInColor(current.command, CliForegroundColor.Cyan)}${ver} ${DIM}(${module})${RESET}`,
                 );
                 current = current.originalProcessor!;
                 depth++;

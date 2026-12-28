@@ -7,6 +7,7 @@ import {
     DefaultLibraryAuthor,
 } from '@qodalis/cli-core';
 import type { CliHelpRenderer } from './cli-help-renderer';
+import { LIBRARY_VERSION } from '../../version';
 
 /** Where the rendering of `help` loads from (replaceable for specs). */
 export const helpChunks = {
@@ -19,6 +20,8 @@ export const helpChunks = {
  */
 export class CliHelpCommandProcessor implements ICliCommandProcessor {
     command = 'help';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['man'];
 

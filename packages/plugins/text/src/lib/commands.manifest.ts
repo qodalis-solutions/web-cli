@@ -294,6 +294,7 @@ export const manifest: CliLazyCommandManifest[] = [
     {
         command: 'json',
         description: 'Format, minify, or validate JSON',
+        version: '3.0.1',
         metadata: {
             icon: '📋',
             module: 'text',
@@ -355,6 +356,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'lorem',
         aliases: ['lipsum'],
         description: 'Generate lorem ipsum placeholder text',
+        version: '3.0.1',
         metadata: {
             icon: '📝',
             module: 'text',
@@ -408,6 +410,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'random',
         aliases: ['rand'],
         description: 'Generate random values',
+        version: '3.0.1',
         metadata: {
             icon: '🎲',
             module: 'generators',
@@ -490,6 +493,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'seq',
         aliases: ['sequence'],
         description: 'Print a sequence of numbers',
+        version: '3.0.1',
         acceptsRawInput: true,
         valueRequired: true,
         metadata: {
@@ -516,6 +520,7 @@ export const manifest: CliLazyCommandManifest[] = [
     {
         command: 'yes',
         description: 'Output a string repeatedly',
+        version: '3.0.1',
         acceptsRawInput: true,
         metadata: {
             icon: '✅',

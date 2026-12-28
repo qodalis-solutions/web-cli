@@ -6,9 +6,12 @@ import {
     ICliCommandProcessor,
     ICliExecutionContext,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliClearCommandProcessor implements ICliCommandProcessor {
     command = 'clear';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['cls'];
 

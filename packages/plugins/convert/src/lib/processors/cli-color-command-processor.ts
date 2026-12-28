@@ -7,9 +7,12 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliColorCommandProcessor implements ICliCommandProcessor {
     command = 'color';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['colour'];
 

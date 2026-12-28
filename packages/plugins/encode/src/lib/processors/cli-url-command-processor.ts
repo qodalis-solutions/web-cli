@@ -7,9 +7,12 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliUrlCommandProcessor implements ICliCommandProcessor {
     command = 'url';
+
+    version = LIBRARY_VERSION;
 
     description = 'Encode or decode URLs';
 

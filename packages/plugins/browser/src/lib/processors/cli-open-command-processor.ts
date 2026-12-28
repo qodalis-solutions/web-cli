@@ -7,9 +7,12 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliOpenCommandProcessor implements ICliCommandProcessor {
     command = 'open';
+
+    version = LIBRARY_VERSION;
 
     description = 'Open a URL in a new browser tab';
 

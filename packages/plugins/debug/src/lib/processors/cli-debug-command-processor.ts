@@ -14,6 +14,7 @@ import {
     ICliServerManager_TOKEN,
     LIBRARY_VERSION as CORE_VERSION,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 /** The snapshot of the engine's internals, or `undefined` (an error is written) when the CLI offers none. */
 function collectDiagnostics(context: ICliExecutionContext): CliDiagnosticsSnapshot | undefined {
@@ -32,6 +33,8 @@ const DIAGNOSTICS_MISSING = 'Diagnostics are not available';
 
 export class CliDebugCommandProcessor implements ICliCommandProcessor {
     command = 'debug';
+
+    version = LIBRARY_VERSION;
 
     description = 'Displays detailed system diagnostics and CLI internals';
 

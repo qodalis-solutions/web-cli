@@ -23,9 +23,12 @@ import {
     runShellSession,
     sshSessionTexts,
 } from './shell-session';
+import { LIBRARY_VERSION } from './version';
 
 export class CliSshCommandProcessor implements ICliCommandProcessor {
     command = 'ssh';
+
+    version = LIBRARY_VERSION;
 
     controls: ICliCommandControls = SHELL_CONTROLS;
     aliases = ['shell'];

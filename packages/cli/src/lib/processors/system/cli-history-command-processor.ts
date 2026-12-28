@@ -12,9 +12,12 @@ import {
 import { DefaultLibraryAuthor } from '@qodalis/cli-core';
 import { CliCommandHistory } from '../../services/cli-command-history';
 import { CliCommandHistory_TOKEN } from '../../tokens';
+import { LIBRARY_VERSION } from '../../version';
 
 export class CliHistoryCommandProcessor implements ICliCommandProcessor {
     command = 'history';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['hist'];
 

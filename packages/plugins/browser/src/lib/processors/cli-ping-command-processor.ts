@@ -10,9 +10,12 @@ import {
     ICliCommandProcessor,
     ICliExecutionContext,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliPingCommandProcessor implements ICliCommandProcessor {
     command = 'ping';
+
+    version = LIBRARY_VERSION;
 
     description = 'Send ICMP-like pings to a host';
 

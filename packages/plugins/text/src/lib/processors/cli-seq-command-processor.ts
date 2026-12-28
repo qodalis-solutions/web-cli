@@ -6,9 +6,12 @@ import {
     ICliCommandProcessor,
     ICliExecutionContext,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliSeqCommandProcessor implements ICliCommandProcessor {
     command = 'seq';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['sequence'];
 

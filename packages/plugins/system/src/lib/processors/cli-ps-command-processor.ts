@@ -9,9 +9,12 @@ import {
     writeWrapped,
     ICliProcessRegistry_TOKEN,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliPsCommandProcessor implements ICliCommandProcessor {
     command = 'ps';
+
+    version = LIBRARY_VERSION;
     description = 'List running and recent processes';
     author = DefaultLibraryAuthor;
     metadata = { module: 'system', icon: '📋', sealed: true };

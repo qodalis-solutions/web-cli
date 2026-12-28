@@ -7,9 +7,12 @@ import {
     ICliCommandProcessor,
     ICliExecutionContext,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliSleepCommandProcessor implements ICliCommandProcessor {
     command = 'sleep';
+
+    version = LIBRARY_VERSION;
 
     aliases = ['wait'];
 

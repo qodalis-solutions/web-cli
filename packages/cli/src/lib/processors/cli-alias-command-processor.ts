@@ -11,9 +11,12 @@ import {
 } from '@qodalis/cli-core';
 import { Subscription } from 'rxjs';
 import { CliProcessorsRegistry_TOKEN } from '../tokens';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliAliasCommandProcessor implements ICliCommandProcessor {
     command = 'alias';
+
+    version = LIBRARY_VERSION;
 
     author = DefaultLibraryAuthor;
 

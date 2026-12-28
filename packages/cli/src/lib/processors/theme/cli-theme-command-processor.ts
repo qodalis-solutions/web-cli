@@ -20,6 +20,7 @@ import {
     previewTerminalTheme,
     resetTerminalTheme,
 } from './terminal-theme';
+import { LIBRARY_VERSION } from '../../version';
 
 /** Convert a hex color string (#RRGGBB) to {r, g, b}. Returns null on invalid input. */
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
@@ -75,7 +76,7 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
 
     author?: ICliCommandAuthor | undefined = DefaultLibraryAuthor;
 
-    version?: string | undefined = '2.0.0';
+    version = LIBRARY_VERSION;
 
     processors?: ICliCommandProcessor[] | undefined = [];
 
