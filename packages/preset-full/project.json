@@ -1,0 +1,52 @@
+{
+  "name": "preset-full",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/preset-full/src",
+  "implicitDependencies": [
+    "preset-standard",
+    "server",
+    "core",
+    "cli",
+    "testing",
+    "nano",
+    "htop",
+    "text",
+    "datetime",
+    "convert",
+    "browser",
+    "system",
+    "debug"
+  ],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "tsup",
+          "cp package.json ../../dist/preset-full/package.json"
+        ],
+        "cwd": "packages/preset-full",
+        "parallel": false
+      },
+      "inputs": [
+        "production",
+        "sharedGlobals"
+      ],
+      "outputs": [
+        "{workspaceRoot}/dist/preset-full"
+      ]
+    },
+    "test": {
+      "executor": "@angular-devkit/build-angular:karma",
+      "options": {
+        "tsConfig": "packages/preset-full/tsconfig.spec.json",
+        "polyfills": [
+          "zone.js",
+          "zone.js/testing"
+        ],
+        "browsers": "ChromeHeadless",
+        "watch": false
+      }
+    }
+  }
+}

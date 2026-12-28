@@ -1,0 +1,39 @@
+{
+  "name": "@qodalis/cli-testing",
+  "version": "3.0.0",
+  "description": "Test harness for @qodalis CLI plugins: run commands against the real engine and assert on the output.",
+  "author": "Nicolae Lupei, Qodalis Solutions",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qodalis-solutions/web-cli"
+  },
+  "homepage": "https://qodalis.com",
+  "keywords": [
+    "cli",
+    "qodalis",
+    "testing",
+    "test-harness",
+    "jasmine"
+  ],
+  "main": "./public-api.js",
+  "module": "./public-api.mjs",
+  "types": "./public-api.d.ts",
+  "exports": {
+    ".": {
+      "types": "./public-api.d.ts",
+      "import": "./public-api.mjs",
+      "require": "./public-api.js"
+    }
+  },
+  "peerDependencies": {
+    "@qodalis/cli": "workspace:^",
+    "@qodalis/cli-core": "workspace:^",
+    "rxjs": "^7.0.0"
+  },
+  "devDependencies": {
+    "@qodalis/cli": "workspace:^",
+    "@qodalis/cli-core": "workspace:^"
+  },
+  "sideEffects": false
+}

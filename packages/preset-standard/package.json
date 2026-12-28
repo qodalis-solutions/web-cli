@@ -1,0 +1,45 @@
+{
+  "name": "@qodalis/cli-preset-standard",
+  "version": "3.0.0",
+  "description": "The everyday commands of the Qodalis CLI in one import: nano, htop, text, datetime, convert, browser, system and debug",
+  "author": "Nicolae Lupei, Qodalis Solutions",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qodalis-solutions/web-cli"
+  },
+  "homepage": "https://qodalis.com",
+  "keywords": [
+    "cli",
+    "qodalis",
+    "terminal",
+    "preset"
+  ],
+  "main": "./public-api.js",
+  "module": "./public-api.mjs",
+  "types": "./public-api.d.ts",
+  "exports": {
+    ".": {
+      "types": "./public-api.d.ts",
+      "import": "./public-api.mjs",
+      "require": "./public-api.js"
+    }
+  },
+  "dependencies": {
+    "@qodalis/cli-nano": "workspace:^",
+    "@qodalis/cli-htop": "workspace:^",
+    "@qodalis/cli-text": "workspace:^",
+    "@qodalis/cli-datetime": "workspace:^",
+    "@qodalis/cli-convert": "workspace:^",
+    "@qodalis/cli-browser": "workspace:^",
+    "@qodalis/cli-system": "workspace:^",
+    "@qodalis/cli-debug": "workspace:^"
+  },
+  "peerDependencies": {
+    "@qodalis/cli-core": "workspace:^"
+  },
+  "devDependencies": {
+    "@qodalis/cli-core": "workspace:^"
+  },
+  "sideEffects": false
+}

@@ -1,0 +1,39 @@
+{
+  "name": "@qodalis/cli-preset-full",
+  "version": "3.0.0",
+  "description": "Every command that used to be built into the Qodalis CLI, in one import: the standard preset and the server commands",
+  "author": "Nicolae Lupei, Qodalis Solutions",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qodalis-solutions/web-cli"
+  },
+  "homepage": "https://qodalis.com",
+  "keywords": [
+    "cli",
+    "qodalis",
+    "terminal",
+    "preset"
+  ],
+  "main": "./public-api.js",
+  "module": "./public-api.mjs",
+  "types": "./public-api.d.ts",
+  "exports": {
+    ".": {
+      "types": "./public-api.d.ts",
+      "import": "./public-api.mjs",
+      "require": "./public-api.js"
+    }
+  },
+  "dependencies": {
+    "@qodalis/cli-preset-standard": "workspace:^",
+    "@qodalis/cli-server": "workspace:^"
+  },
+  "peerDependencies": {
+    "@qodalis/cli-core": "workspace:^"
+  },
+  "devDependencies": {
+    "@qodalis/cli-core": "workspace:^"
+  },
+  "sideEffects": false
+}

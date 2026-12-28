@@ -1,0 +1,45 @@
+{
+  "name": "panel",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/panel/src",
+  "implicitDependencies": [
+    "cli",
+    "core"
+  ],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "tsup",
+          "cp package.json ../../dist/panel/package.json",
+          "mkdir -p ../../dist/panel/assets && cp -r src/assets/* ../../dist/panel/assets/"
+        ],
+        "cwd": "packages/panel",
+        "parallel": false
+      },
+      "inputs": [
+        "production",
+        "sharedGlobals"
+      ],
+      "outputs": [
+        "{workspaceRoot}/dist/panel"
+      ]
+    },
+    "test": {
+      "executor": "@angular-devkit/build-angular:karma",
+      "options": {
+        "tsConfig": "packages/panel/tsconfig.spec.json",
+        "polyfills": [
+          "zone.js",
+          "zone.js/testing"
+        ],
+        "karmaConfig": "packages/panel/karma.conf.js",
+        "watch": false
+      },
+      "dependsOn": [
+        "^build"
+      ]
+    }
+  }
+}
