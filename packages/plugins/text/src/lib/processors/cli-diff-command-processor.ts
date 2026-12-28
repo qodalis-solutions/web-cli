@@ -12,9 +12,11 @@ import {
     writeWrapped,
 } from '@qodalis/cli-core';
 import { computeDiff, formatDiff } from './diff-utils';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliDiffCommandProcessor implements ICliCommandProcessor {
     command = 'diff';
+    version = LIBRARY_VERSION;
     description = 'Show colored diff between two text inputs';
     author: ICliCommandAuthor = DefaultLibraryAuthor;
     metadata: CliProcessorMetadata = { icon: CliIcon.Edit, module: 'text' };

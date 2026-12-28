@@ -7,9 +7,11 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
+import { LIBRARY_VERSION } from '../version';
 
 export class CliEchoCommandProcessor implements ICliCommandProcessor {
     command = 'echo';
+    version = LIBRARY_VERSION;
 
     aliases = ['print'];
 

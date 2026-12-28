@@ -72,6 +72,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'uname',
         aliases: ['sysinfo'],
         description: 'Prints detailed system and browser information',
+        version: '3.0.1',
         metadata: {
             sealed: true,
             icon: '🔥',
