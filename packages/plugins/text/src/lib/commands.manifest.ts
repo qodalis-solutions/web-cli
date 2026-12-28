@@ -7,7 +7,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'string',
         aliases: ['str'],
         description: 'String manipulation commands',
-        version: '3.0.0',
+        version: '3.0.1',
         metadata: {
             module: 'text',
             icon: '🔤',

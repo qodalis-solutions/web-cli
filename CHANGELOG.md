@@ -3,6 +3,14 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v3.0.1
+
+### Fixes
+
+- A command that shows its help (`time`, `timestamp`, `base64`, `hash`, `qr`, `todo` and the others that print their help when you give them no subcommand) no longer prints the next prompt before the help box. The engine now waits for the help a command asked for before the command ends, so plugins that do not await `context.executor.showHelp(...)` are fixed too. The built-in commands and the `qd init` plugin template await it.
+- `time` and `date` alone print the time, like `time now`. `time --help` still shows the help.
+- The demos and docs use the games 3.0.0.
+
 ## v3.0.0
 
 3.0 makes the engine small. `@qodalis/cli` with `@qodalis/cli-core` is about 77.0 KB (75.2 KiB) gzipped, against 187 KB in 2.16 (same measurement: the whole public API, xterm and rxjs left out), under the 76 KiB budget; with the full preset it is 99.8 KB (97.5 KiB) against a budget of 100 KiB. The commands that were built in moved into packages that load on first use, the panel and the test harness have their own packages, and the plugin API is version 3. The 2.x versions of the `@qodalis/*` packages will be deprecated on npm once 3.0.0 is published.
