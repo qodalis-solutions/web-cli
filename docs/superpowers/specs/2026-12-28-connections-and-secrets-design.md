@@ -398,6 +398,22 @@ leave the non-goals. Everything in section 1 stays true; this section adds to it
 - The fixture gains the sections `secretPaths`, `secretFields`, `envelopeEnv`, `exportFile`, `dotenv`, `generate`
   (lengths and classes, with a fixed random), `accessRules`, so the three servers agree byte for byte.
 
+### 1b.9a Routes (the Console is built against these)
+
+A name holds `/`, so a secret's own actions sit behind `/-/`: `GET /secrets/prod/db/password`,
+`GET /secrets/prod/db/password/-/versions`, `POST …/-/reveal` `{ field? }`, `POST …/-/versions/{v}/reveal|restore`,
+`DELETE …/-/versions/{v}`, `POST …/-/rotate`, `GET …/-/access`, `GET …/-/activity`. The first-round forms
+(`POST /secrets/{name}/reveal` for a one-segment name) keep working. Collection routes: `GET /secrets/overview`,
+`GET /secrets/folders` (`[{ path, description?, count, builtin? }]`), `POST /secrets/generate`, and the list
+`GET /secrets?page=&size=&q=&folder=&direct=&type=&status=&managed=&sort=name|updatedAt|lastUsedAt|expiresAt&dir=`.
+A list item: `{ name, type, fields, description, owner, managed, version, createdAt, updatedAt, rotatedAt,
+expiresAt?, rotateEveryDays?, rotationDueAt?, onExpiry, status, readable, lastUsedAt?, usedBy: { settings,
+connections }, certificate?, file?: { fileName, contentType, size } }`. `PUT /secrets/{name}` takes `value` for
+`text` and `fields` for the other types (`json`: `fields: { $: <document> }`); a field left out keeps its value,
+`null` removes it; `expectedVersion`, `comment`; errors `invalid` (`fields`), `managed`, `unreadable`,
+`version_conflict`, `type_change` (409), `too_large` (413). `POST …/-/rotate` and the list never answer a value.
+A segment `-` is not a valid path segment of a name.
+
 ### 1b.10 Console (the Secrets tab of the System page)
 
 - Header: the overview as cards that are also filters (all, expiring, due for rotation, unreadable, never used,
