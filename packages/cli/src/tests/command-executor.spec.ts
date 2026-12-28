@@ -1665,4 +1665,45 @@ describe('CliCommandExecutor', () => {
             expect(processes[0].status).toBe('failed');
         });
     });
+    // -----------------------------------------------------------------------
+    // Help shown by a command is written before the command finishes
+    // -----------------------------------------------------------------------
+    describe('showHelp from a command', () => {
+        beforeEach(() => {
+            registry.registerProcessor(
+                createTestProcessor('help', async (_cmd, ctx) => {
+                    await new Promise((resolve) => setTimeout(resolve, 20));
+                    ctx.writer.writeln('HELP-OUTPUT');
+                }, { acceptsRawInput: true }),
+            );
+        });
+
+        it('writes the help before executeCommand resolves when the call is not awaited', async () => {
+            registry.registerProcessor(
+                createTestProcessor('tool', async (cmd, ctx) => {
+                    ctx.executor.showHelp(cmd, ctx);
+                }),
+            );
+
+            await executor.executeCommand('tool', context);
+
+            expect(writer.written).toContain('HELP-OUTPUT');
+        });
+
+        it('does not wait twice or deadlock when the call is awaited', async () => {
+            registry.registerProcessor(
+                createTestProcessor('tool', async (cmd, ctx) => {
+                    await ctx.executor.showHelp(cmd, ctx);
+                    ctx.writer.writeln('AFTER-HELP');
+                }),
+            );
+
+            await executor.executeCommand('tool', context);
+
+            expect(writer.written.filter((w) => w === 'HELP-OUTPUT').length).toBe(1);
+            expect(writer.written.indexOf('HELP-OUTPUT')).toBeLessThan(
+                writer.written.indexOf('AFTER-HELP'),
+            );
+        });
+    });
 });

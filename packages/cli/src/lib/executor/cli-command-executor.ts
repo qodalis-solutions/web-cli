@@ -889,10 +889,18 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
             // The last look before the command is invoked
             if (neverStarted()) return capturingWriter;
 
+            // Help the command asked for without awaiting it is written before the command ends
+            const helpBefore = new Set(this.helpInFlight);
+
             cancellable = new CancellablePromise<void>(
                 async (resolve, reject) => {
                     processor
                         .processCommand(commandToProcess, commandContext)
+                        .then(() =>
+                            Promise.all(
+                                [...this.helpInFlight].filter((h) => !helpBefore.has(h)),
+                            ),
+                        )
                         .then(() => {
                             resolve();
                         })
@@ -992,15 +1000,19 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
         failRegistry?.fail(processEntry.pid);
     }
 
-    public async showHelp(
+    private readonly helpInFlight = new Set<Promise<void>>();
+
+    public showHelp(
         command: CliProcessCommand,
         context: ICliExecutionContext,
     ): Promise<void> {
-        try {
-            await this.executeCommand('help ' + command.rawCommand, context);
-        } catch (e) {
-            context.writer.writeError(`Error executing command: ${e}`);
-        }
+        const help = this.executeCommand('help ' + command.rawCommand, context)
+            .catch((e) => {
+                context.writer.writeError(`Error executing command: ${e}`);
+            })
+            .finally(() => this.helpInFlight.delete(help));
+        this.helpInFlight.add(help);
+        return help;
     }
 
     /**

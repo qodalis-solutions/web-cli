@@ -283,7 +283,7 @@ export class CliTodoServerExtensionProcessor implements ICliCommandProcessor {
     ];
 
     async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
-        context.executor.showHelp(command, context);
+        await context.executor.showHelp(command, context);
     }
 }
 
