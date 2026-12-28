@@ -59,23 +59,23 @@ importers:
         specifier: ^18.2.0
         version: 18.2.0(@angular/common@22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.16.4))(rxjs@7.8.2))(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.16.4))(@ngx-translate/core@18.2.0(@angular/common@22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.16.4))(rxjs@7.8.2))(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.16.4))(rxjs@7.8.2))
       '@qodalis/cli-2048':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-minesweeper':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-snake':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-sudoku':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-tetris':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-wordle':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@types/prismjs':
         specifier: ^1.26.6
         version: 1.26.6
@@ -216,8 +216,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/cli
       '@qodalis/cli-2048':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-browser-storage':
         specifier: workspace:*
         version: link:../../packages/plugins/browser-storage
@@ -234,8 +234,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugins/guid
       '@qodalis/cli-minesweeper':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-password-generator':
         specifier: workspace:*
         version: link:../../packages/plugins/password-generator
@@ -255,14 +255,14 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugins/server-logs
       '@qodalis/cli-snake':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-speed-test':
         specifier: workspace:*
         version: link:../../packages/plugins/speed-test
       '@qodalis/cli-tetris':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-text-to-image':
         specifier: workspace:*
         version: link:../../packages/plugins/text-to-image
@@ -276,8 +276,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugins/wget
       '@qodalis/cli-wordle':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-yesno':
         specifier: workspace:*
         version: link:../../packages/plugins/yesno
@@ -365,8 +365,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/cli
       '@qodalis/cli-2048':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-browser-storage':
         specifier: workspace:*
         version: link:../../packages/plugins/browser-storage
@@ -422,8 +422,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugins/markdown
       '@qodalis/cli-minesweeper':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-password-generator':
         specifier: workspace:*
         version: link:../../packages/plugins/password-generator
@@ -446,17 +446,17 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugins/server-logs
       '@qodalis/cli-snake':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-speed-test':
         specifier: workspace:*
         version: link:../../packages/plugins/speed-test
       '@qodalis/cli-sudoku':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-tetris':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-text-to-image':
         specifier: workspace:*
         version: link:../../packages/plugins/text-to-image
@@ -470,8 +470,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugins/wget
       '@qodalis/cli-wordle':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-yesno':
         specifier: workspace:*
         version: link:../../packages/plugins/yesno
@@ -547,8 +547,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/cli
       '@qodalis/cli-2048':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-browser-storage':
         specifier: workspace:*
         version: link:../../packages/plugins/browser-storage
@@ -604,8 +604,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugins/markdown
       '@qodalis/cli-minesweeper':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-password-generator':
         specifier: workspace:*
         version: link:../../packages/plugins/password-generator
@@ -628,17 +628,17 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugins/server-logs
       '@qodalis/cli-snake':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-speed-test':
         specifier: workspace:*
         version: link:../../packages/plugins/speed-test
       '@qodalis/cli-sudoku':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-tetris':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-text-to-image':
         specifier: workspace:*
         version: link:../../packages/plugins/text-to-image
@@ -652,8 +652,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugins/wget
       '@qodalis/cli-wordle':
-        specifier: ^2.4.3
-        version: 2.4.3(@qodalis/cli-core@packages+core)
+        specifier: ^3.0.0
+        version: 3.0.0(@qodalis/cli-core@packages+core)
       '@qodalis/cli-yesno':
         specifier: workspace:*
         version: link:../../packages/plugins/yesno
@@ -3782,33 +3782,33 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@qodalis/cli-2048@2.4.3':
-    resolution: {integrity: sha512-EGFfAvdGvhDtxfTJyxTWEJeqgf86NbX7AkJQKl1+ewOxeI+q76CqTnbYyOjD739JehX57SrvpT2FPDmbT1BZXw==}
+  '@qodalis/cli-2048@3.0.0':
+    resolution: {integrity: sha512-+J0gRiVvK8/D515KWN+hs2eMJTAseUOCXKdPQaQDZnTwlKU+VCAC2wJGYakXJaC1RgI3QBSibreaiF+8/MX92Q==}
     peerDependencies:
       '@qodalis/cli-core': workspace:*
 
-  '@qodalis/cli-minesweeper@2.4.3':
-    resolution: {integrity: sha512-HVefh1qbZw4QWApD8Y+T35VqTA2TRXjJ9QpWc8e9RXvBe62EEhXtopB2pb1y2A4rvjeKgCNLsqO6HC1ScH0xCA==}
+  '@qodalis/cli-minesweeper@3.0.0':
+    resolution: {integrity: sha512-mUfO4w3jSFE6zd2AgCtz5ED97JkRuHUjAtMAx2s9Ze4mtFdp+ePYc3TBOIqNyBNQFnzOOL+dxXyShn3q8vtClQ==}
     peerDependencies:
       '@qodalis/cli-core': workspace:*
 
-  '@qodalis/cli-snake@2.4.3':
-    resolution: {integrity: sha512-kglEZ8w9Qrxt0fedq4RppfYZMdgC34pQ35P9mFoReoC0+EsbDLWC399hgRv10sPSl3hDx8amivszTTcQAj6tKQ==}
+  '@qodalis/cli-snake@3.0.0':
+    resolution: {integrity: sha512-BlHLaC6lkVKLABfBkKt3blNX86iFQXSm4qOgJA50TCkVBB7oh47cv/gERJdFFcJg9OmLSnWbkf38TgPXU0/lUg==}
     peerDependencies:
       '@qodalis/cli-core': workspace:*
 
-  '@qodalis/cli-sudoku@2.4.3':
-    resolution: {integrity: sha512-v7n4YLz2RMQkrXcDFC9NlZP0qe41lgBPyWokbmLjnczH5a7pKedL/MyjTisrseAt7n/bjsGfP0ZQB9rcbXUHXQ==}
+  '@qodalis/cli-sudoku@3.0.0':
+    resolution: {integrity: sha512-lEkrUVSglWFYabF7AHayMrCy3HbYoWMQv9N4w1S4LJ6lhQ9fgfXFSX0QLqMEx/bcs3H39ZbKtTrpC1hW3HDhXw==}
     peerDependencies:
       '@qodalis/cli-core': workspace:*
 
-  '@qodalis/cli-tetris@2.4.3':
-    resolution: {integrity: sha512-mD0Tm7nzqEEufI/pQplsr3IeaGAwjl1yNfhWjzQ/odMn6Ete+UzjJQkWX955OWZ1XL6+zMsoCJzUmz3gNjIqoA==}
+  '@qodalis/cli-tetris@3.0.0':
+    resolution: {integrity: sha512-5BBgyRMlDJ648IRpGPShkHWfOe6DVOaX3tQG2C2a+L8LKjWoB7GrPa6zJOrCiA8AvpQct18CjQ5+ww4Y8zn4zw==}
     peerDependencies:
       '@qodalis/cli-core': workspace:*
 
-  '@qodalis/cli-wordle@2.4.3':
-    resolution: {integrity: sha512-OuLnOm+8VmxKuL21QDdLSsEmlEudxv8yk99YpXEjLGI+0hzXMEjHn+pav3dsxt2KTKhjKly62TTFNOjfAwoKzw==}
+  '@qodalis/cli-wordle@3.0.0':
+    resolution: {integrity: sha512-aS84gOc1ewEng6SBARgdPf3CfaNN39o5c0N0XYgSTDDKTcBOj2/LdEGNF678ir+SwbX2mHNt8EcPGW0Ip0aZhw==}
     peerDependencies:
       '@qodalis/cli-core': workspace:*
 
@@ -10818,27 +10818,27 @@ snapshots:
     dependencies:
       playwright: 1.66.1
 
-  '@qodalis/cli-2048@2.4.3(@qodalis/cli-core@packages+core)':
+  '@qodalis/cli-2048@3.0.0(@qodalis/cli-core@packages+core)':
     dependencies:
       '@qodalis/cli-core': link:packages/core
 
-  '@qodalis/cli-minesweeper@2.4.3(@qodalis/cli-core@packages+core)':
+  '@qodalis/cli-minesweeper@3.0.0(@qodalis/cli-core@packages+core)':
     dependencies:
       '@qodalis/cli-core': link:packages/core
 
-  '@qodalis/cli-snake@2.4.3(@qodalis/cli-core@packages+core)':
+  '@qodalis/cli-snake@3.0.0(@qodalis/cli-core@packages+core)':
     dependencies:
       '@qodalis/cli-core': link:packages/core
 
-  '@qodalis/cli-sudoku@2.4.3(@qodalis/cli-core@packages+core)':
+  '@qodalis/cli-sudoku@3.0.0(@qodalis/cli-core@packages+core)':
     dependencies:
       '@qodalis/cli-core': link:packages/core
 
-  '@qodalis/cli-tetris@2.4.3(@qodalis/cli-core@packages+core)':
+  '@qodalis/cli-tetris@3.0.0(@qodalis/cli-core@packages+core)':
     dependencies:
       '@qodalis/cli-core': link:packages/core
 
-  '@qodalis/cli-wordle@2.4.3(@qodalis/cli-core@packages+core)':
+  '@qodalis/cli-wordle@3.0.0(@qodalis/cli-core@packages+core)':
     dependencies:
       '@qodalis/cli-core': link:packages/core
 
