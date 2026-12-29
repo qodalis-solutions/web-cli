@@ -630,6 +630,34 @@ Server command `connections`: `list [--kind]`, `show <name>`, `add <name> --type
 
 ---
 
+
+## 2x. The upgrade keeps every install where it was (rule added 2026-12-29 after review)
+
+A review of all three servers found that an empty `connection` setting meaning "the default of its kind" lets an
+existing install move: a plugin that kept its data in memory, in its own file, or that needed configuration would start
+using the server's default connection as soon as one existed, including one the upgrade itself created. The rules:
+
+1. **`none` is a value of every `connection` setting.** It means "no connection: what this plugin did before the feature
+   with nothing configured" (in memory, its own file in the data folder, or needs configuration), never the default.
+   The Console's connection select offers it with that plugin's wording.
+2. **Every plugin present when the upgrade runs ends with an explicit value** in each of its connection settings: the
+   name of the connection its old value became; otherwise, when a code option gives the value, nothing is written and
+   the code option keeps winning over any default; otherwise `none`. A plugin is never recorded as upgraded with an
+   empty connection setting. An old explicit name is kept as it is.
+3. **A plugin that really had a default file** (the data explorer's SQL source on `data.db`) is converted to a
+   connection on that file even when nothing was stored, so its source stays.
+4. **Connections the upgrade creates are created without touching the default.** When the upgrade of every plugin of a
+   start has finished, a kind that has stored connections and no default gets the first created one as its default.
+   By then every existing plugin holds an explicit value, so the default only serves plugins installed later.
+5. **Empty still means the default** for a plugin installed after the upgrade and for a fresh server, as designed.
+6. A name that resolved to a database declared in code keeps resolving to it even if a stored connection of the same
+   name is created later (the code one is registered as an external connection under that name; creating a stored one
+   with the same name is refused with `exists`).
+7. Per plugin `emptyMeans` says what `none` is: tasks, messaging, content, flows, jobs, reports, data explorer saved
+   queries, the RabbitMQ schedule database: their old in-memory or file storage; events-database: `main` (its old
+   default, written as the explicit name); databases, users-postgres, cache-redis, events-rabbitmq url: needs
+   configuration.
+
 ## 3. Data explorer sources
 
 ### 3.1 Source types
