@@ -1,13 +1,14 @@
 import {
     ICliGlobalParameterHandler,
     ICliCommandProcessor,
+    ICliCommandChildProcessor,
     ICliExecutionContext,
     CliProcessCommand,
     CliForegroundColor,
 } from '@qodalis/cli-core';
 
 /**
- * --version / -v : prints the processor's version and halts execution.
+ * --version / -v : prints the processor's version (else its parent's) and halts execution.
  */
 export const versionGlobalParameter: ICliGlobalParameterHandler = {
     parameter: {
@@ -25,8 +26,14 @@ export const versionGlobalParameter: ICliGlobalParameterHandler = {
         context: ICliExecutionContext,
     ): boolean {
         if (args['v'] || args['version']) {
+            let owner: ICliCommandProcessor | undefined = processor;
+            while (owner && !owner.version) {
+                owner = (owner as ICliCommandChildProcessor).parent;
+            }
             context.writer.writeln(
-                `${context.writer.wrapInColor(processor.version || '1.0.0', CliForegroundColor.Cyan)}`,
+                owner
+                    ? context.writer.wrapInColor(owner.version!, CliForegroundColor.Cyan)
+                    : context.translator.t('cli.run.no_version', 'This command has no version.'),
             );
             return true;
         }

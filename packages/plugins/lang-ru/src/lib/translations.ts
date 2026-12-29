@@ -1340,6 +1340,7 @@ export const ruTranslations: Record<string, string> = {
     'cli.run.command_not_found': 'Команда не найдена: {command}',
     'cli.run.command_load_failed': 'Не удалось загрузить команду «{command}». Проверьте подключение и повторите попытку.',
     'cli.run.command_missing': 'Команды «{command}» нет в загруженном пакете.',
+    'cli.run.no_version': 'У этой команды нет версии.',
     'cli.run.command_moved': '{command}: команда не найдена. Она входит в {package}.\nУстановите её для этого браузера:  pkg add {name}',
     'cli.run.script_runner_load_failed': 'Не удалось загрузить исполнитель скриптов. Проверьте подключение и повторите попытку.',
     'cli.run.unsupported': 'Этот движок не может запускать команды из кода.',

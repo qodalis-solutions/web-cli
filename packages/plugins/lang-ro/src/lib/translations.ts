@@ -1349,6 +1349,7 @@ export const roTranslations: Record<string, string> = {
     'cli.run.command_not_found': 'Comandă negăsită: {command}',
     'cli.run.command_load_failed': 'Comanda „{command}” nu a putut fi încărcată. Verifică conexiunea și încearcă din nou.',
     'cli.run.command_missing': 'Comanda „{command}” nu se află în pachetul încărcat.',
+    'cli.run.no_version': 'Această comandă nu are o versiune.',
     'cli.run.command_moved': '{command}: comandă negăsită. Face parte din {package}.\nInstaleaz-o pentru acest browser:  pkg add {name}',
     'cli.run.script_runner_load_failed': 'Executorul de scripturi nu a putut fi încărcat. Verifică conexiunea și încearcă din nou.',
     'cli.run.unsupported': 'Acest motor nu poate rula comenzi din cod.',

@@ -7,7 +7,7 @@ import type {
 import { ICliFileTransferService_TOKEN, joinShellWords } from '@qodalis/cli-core';
 import { ElectronFileTransferService } from './services/electron-file-transfer.service';
 import { ElectronClipboardService } from './services/electron-clipboard.service';
-import { API_VERSION } from './version';
+import { API_VERSION, LIBRARY_VERSION } from './version';
 
 /**
  * Command processor that overrides the built-in `open` command to use
@@ -63,7 +63,7 @@ const electronOpenProcessor: ICliCommandProcessor = {
 export const electronModule: ICliModule = {
     apiVersion: API_VERSION,
     name: '@qodalis/electron-cli',
-    version: '1.0.0',
+    version: LIBRARY_VERSION,
     description: 'Electron-native file transfer, clipboard, and shell integration',
 
     services: [

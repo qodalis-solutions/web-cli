@@ -1460,6 +1460,7 @@ export const frTranslations: Record<string, string> = {
     'cli.run.command_not_found': 'Commande introuvable : {command}',
     'cli.run.command_load_failed': 'Impossible de charger la commande « {command} ». Vérifiez la connexion et réessayez.',
     'cli.run.command_missing': 'La commande « {command} » ne figure pas dans le paquet chargé.',
+    'cli.run.no_version': "Cette commande n'a pas de version.",
     'cli.run.command_moved': '{command} : commande introuvable. Elle fait partie de {package}.\nInstallez-la pour ce navigateur :  pkg add {name}',
     'cli.run.script_runner_load_failed': 'Impossible de charger l\'exécuteur de scripts. Vérifiez la connexion et réessayez.',
     'cli.run.unsupported': 'Ce moteur ne peut pas exécuter de commandes depuis du code.',

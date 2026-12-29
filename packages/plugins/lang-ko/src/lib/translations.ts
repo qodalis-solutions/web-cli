@@ -1305,6 +1305,7 @@ export const koTranslations: Record<string, string> = {
     'cli.run.command_not_found': '명령을 찾을 수 없습니다: {command}',
     'cli.run.command_load_failed': '"{command}" 명령을 불러올 수 없습니다. 연결을 확인하고 다시 시도하세요.',
     'cli.run.command_missing': '불러온 패키지에 "{command}" 명령이 없습니다.',
+    'cli.run.no_version': '이 명령에는 버전이 없습니다.',
     'cli.run.command_moved': '{command}: 명령을 찾을 수 없습니다. {package}에 포함되어 있습니다.\n이 브라우저에 설치:  pkg add {name}',
     'cli.run.script_runner_load_failed': '스크립트 실행기를 불러올 수 없습니다. 연결을 확인하고 다시 시도하세요.',
     'cli.run.unsupported': '이 엔진은 코드에서 명령을 실행할 수 없습니다.',
