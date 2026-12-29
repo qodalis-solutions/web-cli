@@ -50,7 +50,11 @@ export class CliParameterValueCompletionProvider implements ICliCompletionProvid
         if (inline) {
             const path = resolveCompletionPath(tokens, tokenIndex, this.registry.processors, token);
             const values = findParameter(inline[2], path.descriptors)?.allowedValues;
-            if (!values?.length) return { matches: [], lazy: lazyOf(path.processor) };
+            if (!values?.length) {
+                // A flag the manifest declares without allowed values is free text; only an undeclared one may be declared by the code
+                const declared = !!findParameter(inline[2], path.descriptors);
+                return { matches: [], lazy: declared ? undefined : lazyOf(path.processor) };
+            }
             const prefix = `${inline[1]}${inline[2]}=`;
             return { matches: matchIgnoringCase(values, inline[3]).map((v) => `${prefix}${v}`), values };
         }
@@ -58,9 +62,9 @@ export class CliParameterValueCompletionProvider implements ICliCompletionProvid
         const path = resolveCompletionPath(tokens, tokenIndex, this.registry.processors, token);
         if (!path.isFlagValue) return { matches: [] };
         const values = path.flag?.allowedValues;
-        return values?.length
-            ? { matches: matchIgnoringCase(values, token), values }
-            : { matches: [], lazy: lazyOf(path.processor) };
+        if (values?.length) return { matches: matchIgnoringCase(values, token), values };
+        // Declared without allowed values: free text, nothing to load
+        return { matches: [], lazy: path.flag ? undefined : lazyOf(path.processor) };
     }
 }
 
