@@ -43,6 +43,7 @@ import { ICliStateStoreManager } from '../state/cli-state-store-manager';
 import { CliBoot } from '../services/cli-boot';
 import { cancelThemeRequests, isLatestThemeRequest, needsThemeChunk, savedThemeSource, startThemeRequest } from '../services/cli-theme-restore';
 import { CliBootLog } from '../services/cli-boot-log';
+import type { CliPackageRestorer } from '../services/cli-installed-packages-restore';
 import { LIBRARY_VERSION } from '../version';
 import { resolveCliBranding } from '../constants';
 import {
@@ -55,6 +56,7 @@ import {
     CliModuleRegistry_TOKEN,
     CliBootLog_TOKEN,
     CliStateStoreManager_TOKEN,
+    CliPackageRestorer_TOKEN,
 } from '../tokens';
 import { CliBackgroundServiceRegistry } from '../services/background/cli-background-service-registry';
 import { CliDragDropService } from '../services/cli-drag-drop.service';
@@ -576,6 +578,7 @@ export class CliEngine implements ICliBootMetricsProvider {
         this.cancelWasmAccelerator?.();
         this.cancelWasmAccelerator = undefined;
         // A bundle still loading for this engine registers nowhere once the engine is gone
+        this.executionContext?.services.get<CliPackageRestorer>(CliPackageRestorer_TOKEN)?.dispose();
         if (this.bootService) dropInjectionTargets(this.bootService.getModuleRegistry());
         // 1. Dispose execution context (stops background services, cleans up managed timers)
         this.executionContext?.dispose();

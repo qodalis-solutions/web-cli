@@ -66,8 +66,8 @@ type InstallTarget =
  */
 export class CliPackageInstaller extends CliPackageRestorer {
     /** Run a bundle with the page's global registry pointing at this engine's (see `withOwnRegistry`). */
-    private inject(code: string): Promise<void> {
-        return this.withOwnRegistry((options) => this.loader.injectBodyScript(code, options));
+    private inject(code: string, signal?: AbortSignal): Promise<void> {
+        return this.withOwnRegistry((options) => this.loader.injectBodyScript(code, options), signal);
     }
 
     /** Modules the host provides (bundled with the app), with their versions. */
@@ -659,7 +659,7 @@ export class CliPackageInstaller extends CliPackageRestorer {
         };
 
         progressBar.setText('Registering dependencies');
-        await this.loadDependencies(pkg, context);
+        await this.loadDependencies(pkg, context, signal);
 
         progressBar.setText(`Injecting package ${pkg.name}`);
         beforeInject?.();
@@ -673,7 +673,7 @@ export class CliPackageInstaller extends CliPackageRestorer {
             // The bundle registers into the page's global registry: `inject` points
             // it at this engine's (a page can host two engines)
             const code = response.content;
-            await this.inject(code);
+            await this.inject(code, signal);
         }
 
         // A bundle registers itself through the module registry; one that only

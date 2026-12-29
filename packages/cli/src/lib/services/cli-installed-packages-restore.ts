@@ -1,5 +1,6 @@
 import {
     CliModuleRegistry,
+    dropInjectionTargets,
     holdPageRegistry,
     ICliCommandProcessorRegistry,
     ICliExecutionContext,
@@ -26,6 +27,24 @@ const DEPENDENCY_GLOBAL_TIMEOUT_MS = 3000;
 /** How long the queue waits for the registrations of one injection to settle before the next one runs. */
 const INJECTION_SETTLE_MS = 200;
 
+const abortError = (): Error => new DOMException('Aborted', 'AbortError');
+
+/** Resolves when one of the signals aborts (at once when one already has); `stop` removes the listeners. */
+function whenAborted(...signals: (AbortSignal | undefined)[]): { promise: Promise<void>; stop: () => void } {
+    const live = signals.filter((s): s is AbortSignal => !!s);
+    let stop = () => {};
+    const promise = new Promise<void>((resolve) => {
+        if (live.some((s) => s.aborted)) {
+            resolve();
+            return;
+        }
+        const onAbort = () => resolve();
+        live.forEach((s) => s.addEventListener('abort', onAbort, { once: true }));
+        stop = () => live.forEach((s) => s.removeEventListener('abort', onAbort));
+    });
+    return { promise, stop };
+}
+
 /** Page-wide: the engines of a page share one global registry (see `withOwnRegistry`). */
 let pageInjections: Promise<unknown> = Promise.resolve();
 
@@ -39,6 +58,9 @@ export class CliPackageRestorer {
     protected loadedDependencies = new Set<string>();
     protected registry?: ICliCommandProcessorRegistry;
     protected moduleRegistry?: CliModuleRegistry;
+
+    /** Aborts when the engine is destroyed (shared with the restorer this one adopts). */
+    protected disposal = new AbortController();
 
     /** Refuse packages the marketplace does not list (`packageSources.marketplaceOnly`). */
     marketplaceOnly = false;
@@ -67,6 +89,20 @@ export class CliPackageRestorer {
         this.marketplaceOnly = other.marketplaceOnly;
         // Dependencies loaded later by either side are seen by both
         this.loadedDependencies = other.loadedDependencies;
+        this.disposal = other.disposal;
+    }
+
+    /**
+     * The engine is destroyed: injections still waiting in the page queue never run (they reject as aborted),
+     * the startup restore stops loading packages, and the engine's injection tokens go.
+     */
+    dispose(): void {
+        this.disposal.abort();
+        if (this.moduleRegistry) dropInjectionTargets(this.moduleRegistry);
+    }
+
+    get disposed(): boolean {
+        return this.disposal.signal.aborted;
     }
 
     /**
@@ -88,20 +124,41 @@ export class CliPackageRestorer {
      * lands in the last-booted engine, as in 2.x, unless the bundle names its injection (the `data-cli-injection`
      * token the loader puts on the script, which `inject` passes on through its options): it lands here.
      */
-    protected withOwnRegistry(inject: (options: ScriptInjectionOptions) => Promise<void>): Promise<void> {
+    protected withOwnRegistry(
+        inject: (options: ScriptInjectionOptions) => Promise<void>,
+        signal?: AbortSignal,
+    ): Promise<void> {
+        const { signal: disposed } = this.disposal;
+        let started = false;
         const job = pageInjections.then(async () => {
+            // Still waiting when its command was aborted or its engine destroyed: never injects, the queue moves on
+            if (signal?.aborted || disposed.aborted) throw abortError();
+            started = true;
             const release = this.moduleRegistry ? holdPageRegistry(this.moduleRegistry) : () => {};
+            const aborted = whenAborted(signal, disposed);
             try {
                 await inject({ target: this.moduleRegistry });
                 // Registrations the bundle started settle briefly; a slow boot handler must not hold the
-                // queue (callers wait for `whenIdle` themselves, outside it)
-                await Promise.race([this.moduleRegistry?.whenIdle(), new Promise((r) => setTimeout(r, INJECTION_SETTLE_MS))]);
+                // queue (callers wait for `whenIdle` themselves, outside it), nor an abort
+                await Promise.race([
+                    this.moduleRegistry?.whenIdle(),
+                    new Promise((r) => setTimeout(r, INJECTION_SETTLE_MS)),
+                    aborted.promise,
+                ]);
             } finally {
+                aborted.stop();
                 release();
             }
         });
         pageInjections = job.catch(() => undefined);
-        return job;
+        // A job still queued answers an abort at once, without waiting for its turn
+        const waiting = whenAborted(signal, disposed);
+        return new Promise<void>((resolve, reject) => {
+            job.then(resolve, reject).finally(waiting.stop);
+            void waiting.promise.then(() => {
+                if (!started) reject(abortError());
+            });
+        });
     }
 
     /** Inject every saved package (startup). */
@@ -111,6 +168,8 @@ export class CliPackageRestorer {
         bootLog?.addSteps(packages.length);
 
         for (const pkg of packages) {
+            // The engine was destroyed meanwhile: nothing is loaded for it any more
+            if (this.disposed) break;
             if (this.bundledName(pkg.name)) {
                 // Installed before the app bundled it: the app's copy wins
                 context.logger.info(
@@ -129,6 +188,7 @@ export class CliPackageRestorer {
                     Date.now() - startedAt,
                 );
             } catch (e: any) {
+                if (this.disposed) break;
                 // One broken package must not stop the others from loading
                 const message = `Could not load package ${pkg.name}@${pkg.version}: ${e?.message ?? e}`;
                 if (bootLog?.enabled) {
@@ -145,6 +205,7 @@ export class CliPackageRestorer {
     protected async loadDependencies(
         pkg: Package,
         { logger }: ICliExecutionContext,
+        signal?: AbortSignal,
     ): Promise<void> {
         if (!pkg.dependencies?.length) {
             logger.info(`Package ${pkg.name} has no dependencies`);
@@ -160,7 +221,7 @@ export class CliPackageRestorer {
                 continue;
             }
 
-            await this.injectFromUrl(dependency.url);
+            await this.injectFromUrl(dependency.url, undefined, signal);
 
             if (dependency.globalName) {
                 if (
@@ -187,6 +248,7 @@ export class CliPackageRestorer {
     protected async injectFromUrl(
         url: string,
         integrity?: string,
+        signal?: AbortSignal,
     ): Promise<void> {
         let packagePath = url;
         for (const name of this.loader.getSources()) {
@@ -196,7 +258,7 @@ export class CliPackageRestorer {
                 break;
             }
         }
-        await this.withOwnRegistry((options) => this.loader.injectScriptWithFallback(packagePath, integrity, options));
+        await this.withOwnRegistry((options) => this.loader.injectScriptWithFallback(packagePath, integrity, options), signal);
     }
 }
 
