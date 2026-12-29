@@ -98,24 +98,24 @@
           "audience": {
             "permission": "jobs:read"
           },
-          "source": "@qodalis/cli-server-plugin-jobs",
+          "source": "@qodalis/server-plugin-jobs",
           "hops": 0
         },
         "document": {
           "specversion": "1.0",
           "id": "e1",
           "type": "job:completed",
-          "source": "qcli/@qodalis/cli-server-plugin-jobs",
+          "source": "qd/@qodalis/server-plugin-jobs",
           "time": "2026-12-25T10:00:00.000Z",
           "datacontenttype": "application/json",
           "data": {
             "jobId": "j1",
             "n": 2
           },
-          "qcliaudience": {
+          "qdaudience": {
             "permission": "jobs:read"
           },
-          "qclihops": 0
+          "qdhops": 0
         }
       },
       {
@@ -136,16 +136,16 @@
           "specversion": "1.0",
           "id": "e2",
           "type": "app:order.paid",
-          "source": "qcli/manual",
+          "source": "qd/manual",
           "time": "2026-12-25T10:01:00.000Z",
           "datacontenttype": "application/json",
           "data": {},
-          "qcliaudience": {
+          "qdaudience": {
             "authenticated": true
           },
-          "qclicorrelationid": "c1",
-          "qclicausationid": "e1",
-          "qclihops": 3
+          "qdcorrelationid": "c1",
+          "qdcausationid": "e1",
+          "qdhops": 3
         }
       },
       {
@@ -166,16 +166,16 @@
           "specversion": "1.0",
           "id": "e3",
           "type": "user:created",
-          "source": "qcli/core",
+          "source": "qd/core",
           "time": "2026-12-25T10:02:00.000Z",
           "datacontenttype": "application/json",
           "data": {
             "userId": "u1"
           },
-          "qcliaudience": {
+          "qdaudience": {
             "userId": "u1"
           },
-          "qclihops": 0
+          "qdhops": 0
         }
       }
     ],
@@ -185,17 +185,17 @@
           "specversion": "1.0",
           "id": "e1",
           "type": "job:completed",
-          "source": "qcli/@qodalis/cli-server-plugin-jobs",
+          "source": "qd/@qodalis/server-plugin-jobs",
           "time": "2026-12-25T10:00:00.000Z",
           "datacontenttype": "application/json",
           "data": {
             "jobId": "j1",
             "n": 2
           },
-          "qcliaudience": {
+          "qdaudience": {
             "permission": "jobs:read"
           },
-          "qclihops": 0
+          "qdhops": 0
         },
         "event": {
           "id": "e1",
@@ -208,7 +208,7 @@
           "audience": {
             "permission": "jobs:read"
           },
-          "source": "@qodalis/cli-server-plugin-jobs",
+          "source": "@qodalis/server-plugin-jobs",
           "hops": 0
         }
       },
@@ -217,16 +217,16 @@
           "specversion": "1.0",
           "id": "e2",
           "type": "app:order.paid",
-          "source": "qcli/manual",
+          "source": "qd/manual",
           "time": "2026-12-25T10:01:00.000Z",
           "datacontenttype": "application/json",
           "data": {},
-          "qcliaudience": {
+          "qdaudience": {
             "authenticated": true
           },
-          "qclicorrelationid": "c1",
-          "qclicausationid": "e1",
-          "qclihops": 3
+          "qdcorrelationid": "c1",
+          "qdcausationid": "e1",
+          "qdhops": 3
         },
         "event": {
           "id": "e2",
@@ -247,16 +247,16 @@
           "specversion": "1.0",
           "id": "e3",
           "type": "user:created",
-          "source": "qcli/core",
+          "source": "qd/core",
           "time": "2026-12-25T10:02:00.000Z",
           "datacontenttype": "application/json",
           "data": {
             "userId": "u1"
           },
-          "qcliaudience": {
+          "qdaudience": {
             "userId": "u1"
           },
-          "qclihops": 0
+          "qdhops": 0
         },
         "event": {
           "id": "e3",
@@ -277,7 +277,7 @@
           "specversion": "1.0",
           "id": "m1",
           "type": "a:b",
-          "source": "qcli/x",
+          "source": "qd/x",
           "time": "2026-12-25T10:03:00.000Z"
         },
         "event": {
@@ -300,46 +300,46 @@
         "specversion": "0.3",
         "id": "m1",
         "type": "a:b",
-        "source": "qcli/x",
+        "source": "qd/x",
         "time": "2026-12-25T10:03:00.000Z"
       },
       {
         "id": "m1",
         "type": "a:b",
-        "source": "qcli/x",
+        "source": "qd/x",
         "time": "2026-12-25T10:03:00.000Z"
       },
       {
         "specversion": "1.0",
         "type": "a:b",
-        "source": "qcli/x",
+        "source": "qd/x",
         "time": "2026-12-25T10:03:00.000Z"
       },
       {
         "specversion": "1.0",
         "id": "",
         "type": "a:b",
-        "source": "qcli/x",
+        "source": "qd/x",
         "time": "2026-12-25T10:03:00.000Z"
       },
       {
         "specversion": "1.0",
         "id": 5,
         "type": "a:b",
-        "source": "qcli/x",
+        "source": "qd/x",
         "time": "2026-12-25T10:03:00.000Z"
       },
       {
         "specversion": "1.0",
         "id": "m1",
-        "source": "qcli/x",
+        "source": "qd/x",
         "time": "2026-12-25T10:03:00.000Z"
       },
       {
         "specversion": "1.0",
         "id": "m1",
         "type": "a:b",
-        "source": "qcli/x"
+        "source": "qd/x"
       },
       {
         "specversion": "1.0",
@@ -358,14 +358,14 @@
         "specversion": "1.0",
         "id": "m1",
         "type": "a:b",
-        "source": "qcli/",
+        "source": "qd/",
         "time": "2026-12-25T10:03:00.000Z"
       },
       {
         "specversion": "1.0",
         "id": "m1",
         "type": "a:b",
-        "source": "qcli/x",
+        "source": "qd/x",
         "time": "2026-12-25T10:03:00.000Z",
         "data": [
           1
@@ -375,7 +375,7 @@
         "specversion": "1.0",
         "id": "m1",
         "type": "a:b",
-        "source": "qcli/x",
+        "source": "qd/x",
         "time": "2026-12-25T10:03:00.000Z",
         "data": "x"
       },
@@ -383,49 +383,49 @@
         "specversion": "1.0",
         "id": "m1",
         "type": "a:b",
-        "source": "qcli/x",
+        "source": "qd/x",
         "time": "2026-12-25T10:03:00.000Z",
-        "qcliaudience": "all"
+        "qdaudience": "all"
       },
       {
         "specversion": "1.0",
         "id": "m1",
         "type": "a:b",
-        "source": "qcli/x",
+        "source": "qd/x",
         "time": "2026-12-25T10:03:00.000Z",
-        "qclicorrelationid": 3
+        "qdcorrelationid": 3
       },
       {
         "specversion": "1.0",
         "id": "m1",
         "type": "a:b",
-        "source": "qcli/x",
+        "source": "qd/x",
         "time": "2026-12-25T10:03:00.000Z",
-        "qclicausationid": ""
+        "qdcausationid": ""
       },
       {
         "specversion": "1.0",
         "id": "m1",
         "type": "a:b",
-        "source": "qcli/x",
+        "source": "qd/x",
         "time": "2026-12-25T10:03:00.000Z",
-        "qclihops": -1
+        "qdhops": -1
       },
       {
         "specversion": "1.0",
         "id": "m1",
         "type": "a:b",
-        "source": "qcli/x",
+        "source": "qd/x",
         "time": "2026-12-25T10:03:00.000Z",
-        "qclihops": 1.5
+        "qdhops": 1.5
       },
       {
         "specversion": "1.0",
         "id": "m1",
         "type": "a:b",
-        "source": "qcli/x",
+        "source": "qd/x",
         "time": "2026-12-25T10:03:00.000Z",
-        "qclihops": "2"
+        "qdhops": "2"
       }
     ]
   },
@@ -438,7 +438,12 @@
       "my-plugin.do-it",
       "a.b",
       "a1.b2.c3",
-      "reports.schedule-runner"
+      "reports.schedule-runner",
+      "a.retry",
+      "a.dead.b",
+      "a.paused",
+      "pausedx.flows",
+      "instancex.abc"
     ],
     "invalid": [
       "",
@@ -454,7 +459,12 @@
       "flows triggers",
       "-a.b",
       "a.b!",
-      "a:b"
+      "a:b",
+      "paused.flows",
+      "paused.a.b",
+      "instance.abc",
+      "a.b.dead",
+      "a.b.retry.x"
     ]
   },
   "audiences": [
@@ -2499,7 +2509,7 @@
         "namespace": "users"
       },
       {
-        "key": "http:GET:/api/v1/qcli/content/articles?page=1|en",
+        "key": "http:GET:/api/v1/qd/content/articles?page=1|en",
         "namespace": "http"
       },
       {

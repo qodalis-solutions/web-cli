@@ -235,10 +235,10 @@
   "configuration": [
     {
       "name": "minimal definition from numeric keys",
-      "section": "Qcli:Reports:Definitions",
+      "section": "Qd:Reports:Definitions",
       "entries": {
-        "Qcli:Reports:Definitions:0:id": "a",
-        "Qcli:Reports:Definitions:0:title": "A"
+        "Qd:Reports:Definitions:0:id": "a",
+        "Qd:Reports:Definitions:0:title": "A"
       },
       "expected": [
         {
@@ -247,18 +247,18 @@
         }
       ],
       "keys": [
-        "Qcli:Reports:Definitions:0"
+        "Qd:Reports:Definitions:0"
       ]
     },
     {
       "name": "environment style keys with __ (case of the member names does not matter)",
-      "section": "Qcli:Reports:Definitions",
+      "section": "Qd:Reports:Definitions",
       "entries": {
-        "QCLI__REPORTS__DEFINITIONS__0__ID": "a",
-        "QCLI__REPORTS__DEFINITIONS__0__TITLE": "A",
-        "QCLI__REPORTS__DEFINITIONS__0__DATASETS__0__ID": "d",
-        "QCLI__REPORTS__DEFINITIONS__0__DATASETS__0__SOURCE__PROVIDER": "code",
-        "QCLI__REPORTS__DEFINITIONS__0__DATASETS__0__SOURCE__SOURCE": "x"
+        "QD__REPORTS__DEFINITIONS__0__ID": "a",
+        "QD__REPORTS__DEFINITIONS__0__TITLE": "A",
+        "QD__REPORTS__DEFINITIONS__0__DATASETS__0__ID": "d",
+        "QD__REPORTS__DEFINITIONS__0__DATASETS__0__SOURCE__PROVIDER": "code",
+        "QD__REPORTS__DEFINITIONS__0__DATASETS__0__SOURCE__SOURCE": "x"
       },
       "expected": [
         {
@@ -277,19 +277,19 @@
       ],
       "style": "env",
       "keys": [
-        "Qcli:Reports:Definitions:0"
+        "Qd:Reports:Definitions:0"
       ]
     },
     {
       "name": "PascalCase members become the camelCase of the schema",
-      "section": "Qcli:Reports:Definitions",
+      "section": "Qd:Reports:Definitions",
       "entries": {
-        "Qcli:Reports:Definitions:0:Id": "a",
-        "Qcli:Reports:Definitions:0:Title": "A",
-        "Qcli:Reports:Definitions:0:RequiredPermission": "reports:run",
-        "Qcli:Reports:Definitions:0:Datasets:0:Id": "d",
-        "Qcli:Reports:Definitions:0:Datasets:0:Source:Provider": "code",
-        "Qcli:Reports:Definitions:0:Datasets:0:Source:Source": "x"
+        "Qd:Reports:Definitions:0:Id": "a",
+        "Qd:Reports:Definitions:0:Title": "A",
+        "Qd:Reports:Definitions:0:RequiredPermission": "reports:run",
+        "Qd:Reports:Definitions:0:Datasets:0:Id": "d",
+        "Qd:Reports:Definitions:0:Datasets:0:Source:Provider": "code",
+        "Qd:Reports:Definitions:0:Datasets:0:Source:Source": "x"
       },
       "expected": [
         {
@@ -310,12 +310,12 @@
     },
     {
       "name": "text members stay text even when they look like numbers or booleans",
-      "section": "Qcli:Reports:Definitions",
+      "section": "Qd:Reports:Definitions",
       "entries": {
-        "Qcli:Reports:Definitions:0:id": "2024",
-        "Qcli:Reports:Definitions:0:title": "123",
-        "Qcli:Reports:Definitions:0:description": "true",
-        "Qcli:Reports:Definitions:0:category": "007"
+        "Qd:Reports:Definitions:0:id": "2024",
+        "Qd:Reports:Definitions:0:title": "123",
+        "Qd:Reports:Definitions:0:description": "true",
+        "Qd:Reports:Definitions:0:category": "007"
       },
       "expected": [
         {
@@ -328,12 +328,12 @@
     },
     {
       "name": "named keys are definitions too (the key is the origin detail)",
-      "section": "Qcli:Reports:Definitions",
+      "section": "Qd:Reports:Definitions",
       "entries": {
-        "Qcli:Reports:Definitions:sales:id": "sales",
-        "Qcli:Reports:Definitions:sales:title": "Sales",
-        "Qcli:Reports:Definitions:0:id": "zero",
-        "Qcli:Reports:Definitions:0:title": "Zero"
+        "Qd:Reports:Definitions:sales:id": "sales",
+        "Qd:Reports:Definitions:sales:title": "Sales",
+        "Qd:Reports:Definitions:0:id": "zero",
+        "Qd:Reports:Definitions:0:title": "Zero"
       },
       "expected": [
         {
@@ -346,20 +346,20 @@
         }
       ],
       "keys": [
-        "Qcli:Reports:Definitions:0",
-        "Qcli:Reports:Definitions:sales"
+        "Qd:Reports:Definitions:0",
+        "Qd:Reports:Definitions:sales"
       ]
     },
     {
       "name": "numeric keys are ordered numerically, gaps allowed",
-      "section": "Qcli:Reports:Definitions",
+      "section": "Qd:Reports:Definitions",
       "entries": {
-        "Qcli:Reports:Definitions:10:id": "ten",
-        "Qcli:Reports:Definitions:10:title": "T",
-        "Qcli:Reports:Definitions:2:id": "two",
-        "Qcli:Reports:Definitions:2:title": "W",
-        "Qcli:Reports:Definitions:1:id": "one",
-        "Qcli:Reports:Definitions:1:title": "O"
+        "Qd:Reports:Definitions:10:id": "ten",
+        "Qd:Reports:Definitions:10:title": "T",
+        "Qd:Reports:Definitions:2:id": "two",
+        "Qd:Reports:Definitions:2:title": "W",
+        "Qd:Reports:Definitions:1:id": "one",
+        "Qd:Reports:Definitions:1:title": "O"
       },
       "expected": [
         {
@@ -376,56 +376,56 @@
         }
       ],
       "keys": [
-        "Qcli:Reports:Definitions:1",
-        "Qcli:Reports:Definitions:2",
-        "Qcli:Reports:Definitions:10"
+        "Qd:Reports:Definitions:1",
+        "Qd:Reports:Definitions:2",
+        "Qd:Reports:Definitions:10"
       ]
     },
     {
       "name": "numbers and booleans where the schema has them (columns, blocks, charts, parameters)",
-      "section": "Qcli:Reports:Definitions",
+      "section": "Qd:Reports:Definitions",
       "entries": {
-        "Qcli:Reports:Definitions:0:id": "a",
-        "Qcli:Reports:Definitions:0:title": "A",
-        "Qcli:Reports:Definitions:0:version": "3",
-        "Qcli:Reports:Definitions:0:parameters:0:key": "p",
-        "Qcli:Reports:Definitions:0:parameters:0:label": "P",
-        "Qcli:Reports:Definitions:0:parameters:0:type": "integer",
-        "Qcli:Reports:Definitions:0:parameters:0:required": "true",
-        "Qcli:Reports:Definitions:0:parameters:0:min": "0",
-        "Qcli:Reports:Definitions:0:parameters:0:max": "99.5",
-        "Qcli:Reports:Definitions:0:datasets:0:id": "d",
-        "Qcli:Reports:Definitions:0:datasets:0:source:provider": "code",
-        "Qcli:Reports:Definitions:0:datasets:0:source:source": "x",
-        "Qcli:Reports:Definitions:0:datasets:0:columns:0:key": "amount",
-        "Qcli:Reports:Definitions:0:datasets:0:columns:0:type": "number",
-        "Qcli:Reports:Definitions:0:datasets:0:columns:0:decimals": "2",
-        "Qcli:Reports:Definitions:0:datasets:0:columns:0:hidden": "false",
-        "Qcli:Reports:Definitions:0:blocks:0:id": "t",
-        "Qcli:Reports:Definitions:0:blocks:0:type": "table",
-        "Qcli:Reports:Definitions:0:blocks:0:dataset": "d",
-        "Qcli:Reports:Definitions:0:blocks:0:width": "6",
-        "Qcli:Reports:Definitions:0:blocks:0:pageSize": "25",
-        "Qcli:Reports:Definitions:0:blocks:0:sort:column": "amount",
-        "Qcli:Reports:Definitions:0:blocks:0:sort:desc": "true",
-        "Qcli:Reports:Definitions:0:blocks:0:totals:0": "amount",
-        "Qcli:Reports:Definitions:0:blocks:1:id": "c",
-        "Qcli:Reports:Definitions:0:blocks:1:type": "chart",
-        "Qcli:Reports:Definitions:0:blocks:1:dataset": "d",
-        "Qcli:Reports:Definitions:0:blocks:1:chart:kind": "bar",
-        "Qcli:Reports:Definitions:0:blocks:1:chart:x": "amount",
-        "Qcli:Reports:Definitions:0:blocks:1:chart:series:0:column": "amount",
-        "Qcli:Reports:Definitions:0:blocks:1:chart:stacked": "true",
-        "Qcli:Reports:Definitions:0:blocks:1:chart:horizontal": "false",
-        "Qcli:Reports:Definitions:0:blocks:1:chart:limit": "10",
-        "Qcli:Reports:Definitions:0:blocks:2:id": "s",
-        "Qcli:Reports:Definitions:0:blocks:2:type": "stat",
-        "Qcli:Reports:Definitions:0:blocks:2:dataset": "d",
-        "Qcli:Reports:Definitions:0:blocks:2:value": "amount",
-        "Qcli:Reports:Definitions:0:blocks:2:sparkline:x": "amount",
-        "Qcli:Reports:Definitions:0:blocks:3:id": "x",
-        "Qcli:Reports:Definitions:0:blocks:3:type": "text",
-        "Qcli:Reports:Definitions:0:blocks:3:markdown": "12"
+        "Qd:Reports:Definitions:0:id": "a",
+        "Qd:Reports:Definitions:0:title": "A",
+        "Qd:Reports:Definitions:0:version": "3",
+        "Qd:Reports:Definitions:0:parameters:0:key": "p",
+        "Qd:Reports:Definitions:0:parameters:0:label": "P",
+        "Qd:Reports:Definitions:0:parameters:0:type": "integer",
+        "Qd:Reports:Definitions:0:parameters:0:required": "true",
+        "Qd:Reports:Definitions:0:parameters:0:min": "0",
+        "Qd:Reports:Definitions:0:parameters:0:max": "99.5",
+        "Qd:Reports:Definitions:0:datasets:0:id": "d",
+        "Qd:Reports:Definitions:0:datasets:0:source:provider": "code",
+        "Qd:Reports:Definitions:0:datasets:0:source:source": "x",
+        "Qd:Reports:Definitions:0:datasets:0:columns:0:key": "amount",
+        "Qd:Reports:Definitions:0:datasets:0:columns:0:type": "number",
+        "Qd:Reports:Definitions:0:datasets:0:columns:0:decimals": "2",
+        "Qd:Reports:Definitions:0:datasets:0:columns:0:hidden": "false",
+        "Qd:Reports:Definitions:0:blocks:0:id": "t",
+        "Qd:Reports:Definitions:0:blocks:0:type": "table",
+        "Qd:Reports:Definitions:0:blocks:0:dataset": "d",
+        "Qd:Reports:Definitions:0:blocks:0:width": "6",
+        "Qd:Reports:Definitions:0:blocks:0:pageSize": "25",
+        "Qd:Reports:Definitions:0:blocks:0:sort:column": "amount",
+        "Qd:Reports:Definitions:0:blocks:0:sort:desc": "true",
+        "Qd:Reports:Definitions:0:blocks:0:totals:0": "amount",
+        "Qd:Reports:Definitions:0:blocks:1:id": "c",
+        "Qd:Reports:Definitions:0:blocks:1:type": "chart",
+        "Qd:Reports:Definitions:0:blocks:1:dataset": "d",
+        "Qd:Reports:Definitions:0:blocks:1:chart:kind": "bar",
+        "Qd:Reports:Definitions:0:blocks:1:chart:x": "amount",
+        "Qd:Reports:Definitions:0:blocks:1:chart:series:0:column": "amount",
+        "Qd:Reports:Definitions:0:blocks:1:chart:stacked": "true",
+        "Qd:Reports:Definitions:0:blocks:1:chart:horizontal": "false",
+        "Qd:Reports:Definitions:0:blocks:1:chart:limit": "10",
+        "Qd:Reports:Definitions:0:blocks:2:id": "s",
+        "Qd:Reports:Definitions:0:blocks:2:type": "stat",
+        "Qd:Reports:Definitions:0:blocks:2:dataset": "d",
+        "Qd:Reports:Definitions:0:blocks:2:value": "amount",
+        "Qd:Reports:Definitions:0:blocks:2:sparkline:x": "amount",
+        "Qd:Reports:Definitions:0:blocks:3:id": "x",
+        "Qd:Reports:Definitions:0:blocks:3:type": "text",
+        "Qd:Reports:Definitions:0:blocks:3:markdown": "12"
       },
       "expected": [
         {
@@ -511,43 +511,43 @@
     },
     {
       "name": "enum options keep their value as text; a parameter default is converted by value shape",
-      "section": "Qcli:Reports:Definitions",
+      "section": "Qd:Reports:Definitions",
       "entries": {
-        "Qcli:Reports:Definitions:0:id": "a",
-        "Qcli:Reports:Definitions:0:title": "A",
-        "Qcli:Reports:Definitions:0:parameters:0:key": "n",
-        "Qcli:Reports:Definitions:0:parameters:0:label": "N",
-        "Qcli:Reports:Definitions:0:parameters:0:type": "integer",
-        "Qcli:Reports:Definitions:0:parameters:0:default": "5",
-        "Qcli:Reports:Definitions:0:parameters:1:key": "e",
-        "Qcli:Reports:Definitions:0:parameters:1:label": "E",
-        "Qcli:Reports:Definitions:0:parameters:1:type": "enum",
-        "Qcli:Reports:Definitions:0:parameters:1:options:0:value": "1",
-        "Qcli:Reports:Definitions:0:parameters:1:options:0:label": "One",
-        "Qcli:Reports:Definitions:0:parameters:1:options:1:value": "true",
-        "Qcli:Reports:Definitions:0:parameters:1:options:1:label": "Yes",
-        "Qcli:Reports:Definitions:0:parameters:1:default": "1",
-        "Qcli:Reports:Definitions:0:parameters:2:key": "b",
-        "Qcli:Reports:Definitions:0:parameters:2:label": "B",
-        "Qcli:Reports:Definitions:0:parameters:2:type": "boolean",
-        "Qcli:Reports:Definitions:0:parameters:2:default": "true",
-        "Qcli:Reports:Definitions:0:parameters:3:key": "r",
-        "Qcli:Reports:Definitions:0:parameters:3:label": "R",
-        "Qcli:Reports:Definitions:0:parameters:3:type": "dateRange",
-        "Qcli:Reports:Definitions:0:parameters:3:default:from": "2026-01-01",
-        "Qcli:Reports:Definitions:0:parameters:3:default:to": "2026-01-31",
-        "Qcli:Reports:Definitions:0:parameters:4:key": "q",
-        "Qcli:Reports:Definitions:0:parameters:4:label": "Q",
-        "Qcli:Reports:Definitions:0:parameters:4:type": "dateRange",
-        "Qcli:Reports:Definitions:0:parameters:4:default": "last30days",
-        "Qcli:Reports:Definitions:0:parameters:5:key": "m",
-        "Qcli:Reports:Definitions:0:parameters:5:label": "M",
-        "Qcli:Reports:Definitions:0:parameters:5:type": "multiEnum",
-        "Qcli:Reports:Definitions:0:parameters:5:options:dataset": "d",
-        "Qcli:Reports:Definitions:0:parameters:5:options:value": "id",
-        "Qcli:Reports:Definitions:0:parameters:5:options:label": "name",
-        "Qcli:Reports:Definitions:0:parameters:5:default:0": "a",
-        "Qcli:Reports:Definitions:0:parameters:5:default:1": "2"
+        "Qd:Reports:Definitions:0:id": "a",
+        "Qd:Reports:Definitions:0:title": "A",
+        "Qd:Reports:Definitions:0:parameters:0:key": "n",
+        "Qd:Reports:Definitions:0:parameters:0:label": "N",
+        "Qd:Reports:Definitions:0:parameters:0:type": "integer",
+        "Qd:Reports:Definitions:0:parameters:0:default": "5",
+        "Qd:Reports:Definitions:0:parameters:1:key": "e",
+        "Qd:Reports:Definitions:0:parameters:1:label": "E",
+        "Qd:Reports:Definitions:0:parameters:1:type": "enum",
+        "Qd:Reports:Definitions:0:parameters:1:options:0:value": "1",
+        "Qd:Reports:Definitions:0:parameters:1:options:0:label": "One",
+        "Qd:Reports:Definitions:0:parameters:1:options:1:value": "true",
+        "Qd:Reports:Definitions:0:parameters:1:options:1:label": "Yes",
+        "Qd:Reports:Definitions:0:parameters:1:default": "1",
+        "Qd:Reports:Definitions:0:parameters:2:key": "b",
+        "Qd:Reports:Definitions:0:parameters:2:label": "B",
+        "Qd:Reports:Definitions:0:parameters:2:type": "boolean",
+        "Qd:Reports:Definitions:0:parameters:2:default": "true",
+        "Qd:Reports:Definitions:0:parameters:3:key": "r",
+        "Qd:Reports:Definitions:0:parameters:3:label": "R",
+        "Qd:Reports:Definitions:0:parameters:3:type": "dateRange",
+        "Qd:Reports:Definitions:0:parameters:3:default:from": "2026-01-01",
+        "Qd:Reports:Definitions:0:parameters:3:default:to": "2026-01-31",
+        "Qd:Reports:Definitions:0:parameters:4:key": "q",
+        "Qd:Reports:Definitions:0:parameters:4:label": "Q",
+        "Qd:Reports:Definitions:0:parameters:4:type": "dateRange",
+        "Qd:Reports:Definitions:0:parameters:4:default": "last30days",
+        "Qd:Reports:Definitions:0:parameters:5:key": "m",
+        "Qd:Reports:Definitions:0:parameters:5:label": "M",
+        "Qd:Reports:Definitions:0:parameters:5:type": "multiEnum",
+        "Qd:Reports:Definitions:0:parameters:5:options:dataset": "d",
+        "Qd:Reports:Definitions:0:parameters:5:options:value": "id",
+        "Qd:Reports:Definitions:0:parameters:5:options:label": "name",
+        "Qd:Reports:Definitions:0:parameters:5:default:0": "a",
+        "Qd:Reports:Definitions:0:parameters:5:default:1": "2"
       },
       "expected": [
         {
@@ -617,32 +617,32 @@
     },
     {
       "name": "free-form members by value shape (source.options keeps the key case as written)",
-      "section": "Qcli:Reports:Definitions",
+      "section": "Qd:Reports:Definitions",
       "entries": {
-        "Qcli:Reports:Definitions:0:id": "a",
-        "Qcli:Reports:Definitions:0:title": "A",
-        "Qcli:Reports:Definitions:0:datasets:0:id": "d",
-        "Qcli:Reports:Definitions:0:datasets:0:source:provider": "data-explorer",
-        "Qcli:Reports:Definitions:0:datasets:0:source:source": "db",
-        "Qcli:Reports:Definitions:0:datasets:0:source:query": "select 1",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:TimeoutSeconds": "30",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:ReadOnly": "true",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Off": "false",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Ratio": "1.5",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Negative": "-5",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Zero": "0",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Padded": "007",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Exp": "1e3",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Hex": "0x10",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Spaced": " 5",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Upper": "True",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Empty": "",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Plus": "+5",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Trailing": "5.0",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Name": "orders",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Tags:0": "a",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Tags:1": "2",
-        "Qcli:Reports:Definitions:0:datasets:0:source:options:Nested:Depth": "3"
+        "Qd:Reports:Definitions:0:id": "a",
+        "Qd:Reports:Definitions:0:title": "A",
+        "Qd:Reports:Definitions:0:datasets:0:id": "d",
+        "Qd:Reports:Definitions:0:datasets:0:source:provider": "data-explorer",
+        "Qd:Reports:Definitions:0:datasets:0:source:source": "db",
+        "Qd:Reports:Definitions:0:datasets:0:source:query": "select 1",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:TimeoutSeconds": "30",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:ReadOnly": "true",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Off": "false",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Ratio": "1.5",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Negative": "-5",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Zero": "0",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Padded": "007",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Exp": "1e3",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Hex": "0x10",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Spaced": " 5",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Upper": "True",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Empty": "",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Plus": "+5",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Trailing": "5.0",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Name": "orders",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Tags:0": "a",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Tags:1": "2",
+        "Qd:Reports:Definitions:0:datasets:0:source:options:Nested:Depth": "3"
       },
       "expected": [
         {
@@ -687,10 +687,10 @@
     },
     {
       "name": "a definition as a JSON string value is parsed as is",
-      "section": "Qcli:Reports:Definitions",
+      "section": "Qd:Reports:Definitions",
       "entries": {
-        "Qcli:Reports:Definitions:0": "{\"id\":\"a\",\"title\":\"Report a\",\"parameters\":[],\"datasets\":[{\"id\":\"d\",\"source\":{\"provider\":\"code\",\"source\":\"x\"}}],\"blocks\":[{\"id\":\"t\",\"type\":\"text\",\"markdown\":\"hi\",\"width\":12}]}",
-        "Qcli:Reports:Definitions:sales": "{\"id\":\"sales\",\"title\":\"Sales\"}"
+        "Qd:Reports:Definitions:0": "{\"id\":\"a\",\"title\":\"Report a\",\"parameters\":[],\"datasets\":[{\"id\":\"d\",\"source\":{\"provider\":\"code\",\"source\":\"x\"}}],\"blocks\":[{\"id\":\"t\",\"type\":\"text\",\"markdown\":\"hi\",\"width\":12}]}",
+        "Qd:Reports:Definitions:sales": "{\"id\":\"sales\",\"title\":\"Sales\"}"
       },
       "expected": [
         {
@@ -721,15 +721,15 @@
         }
       ],
       "keys": [
-        "Qcli:Reports:Definitions:0",
-        "Qcli:Reports:Definitions:sales"
+        "Qd:Reports:Definitions:0",
+        "Qd:Reports:Definitions:sales"
       ]
     },
     {
       "name": "a JSON string value in the environment style",
-      "section": "Qcli:Reports:Definitions",
+      "section": "Qd:Reports:Definitions",
       "entries": {
-        "QCLI__REPORTS__DEFINITIONS__0": "{\"id\":\"a\",\"title\":\"A\"}"
+        "QD__REPORTS__DEFINITIONS__0": "{\"id\":\"a\",\"title\":\"A\"}"
       },
       "expected": [
         {
@@ -739,12 +739,12 @@
       ],
       "style": "env",
       "keys": [
-        "Qcli:Reports:Definitions:0"
+        "Qd:Reports:Definitions:0"
       ]
     },
     {
       "name": "an empty section has no definitions",
-      "section": "Qcli:Reports:Definitions",
+      "section": "Qd:Reports:Definitions",
       "entries": {},
       "expected": []
     }
@@ -752,26 +752,26 @@
   "configurationErrors": [
     {
       "name": "a string value that is not JSON",
-      "section": "Qcli:Reports:Definitions",
+      "section": "Qd:Reports:Definitions",
       "entries": {
-        "Qcli:Reports:Definitions:0": "oops"
+        "Qd:Reports:Definitions:0": "oops"
       },
       "expected": {
         "error": {
-          "key": "Qcli:Reports:Definitions:0",
+          "key": "Qd:Reports:Definitions:0",
           "message": "is not valid JSON"
         }
       }
     },
     {
       "name": "a JSON string value that is not an object",
-      "section": "Qcli:Reports:Definitions",
+      "section": "Qd:Reports:Definitions",
       "entries": {
-        "Qcli:Reports:Definitions:0": "[1,2]"
+        "Qd:Reports:Definitions:0": "[1,2]"
       },
       "expected": {
         "error": {
-          "key": "Qcli:Reports:Definitions:0",
+          "key": "Qd:Reports:Definitions:0",
           "message": "the definition must be an object"
         }
       }
