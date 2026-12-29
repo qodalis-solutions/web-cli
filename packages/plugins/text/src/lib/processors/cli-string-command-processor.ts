@@ -7,7 +7,7 @@ import {
     ICliExecutionContext,
     joinShellWords,
 } from '@qodalis/cli-core';
-import * as _ from 'lodash';
+import { camelCase, capitalize, escape, kebabCase, pad, snakeCase, startCase, unescape, words } from '../text-case';
 import { LIBRARY_VERSION } from '../version';
 
 /**
@@ -20,8 +20,6 @@ const inputText = (value: string | undefined, data: unknown): string => {
     if (data === undefined || data === null) return '';
     return typeof data === 'string' ? data : JSON.stringify(data);
 };
-
-const lodash = (_ as any).default || _;
 
 /**
  * Helper to create a simple string transform subcommand
@@ -115,7 +113,7 @@ export class CliStringCommandProcessor implements ICliCommandProcessor {
             stringTransform(
                 'capitalize',
                 'Capitalize the first letter',
-                (t) => lodash.capitalize(t),
+                (t) => capitalize(t),
                 {
                     aliases: ['cap'],
                     example: { input: 'hello world', output: 'Hello world' },
@@ -124,7 +122,7 @@ export class CliStringCommandProcessor implements ICliCommandProcessor {
             stringTransform(
                 'camelCase',
                 'Convert to camelCase',
-                (t) => lodash.camelCase(t),
+                (t) => camelCase(t),
                 {
                     aliases: ['camel'],
                     example: { input: 'hello world', output: 'helloWorld' },
@@ -133,7 +131,7 @@ export class CliStringCommandProcessor implements ICliCommandProcessor {
             stringTransform(
                 'kebabCase',
                 'Convert to kebab-case',
-                (t) => lodash.kebabCase(t),
+                (t) => kebabCase(t),
                 {
                     aliases: ['kebab'],
                     example: { input: 'Hello World', output: 'hello-world' },
@@ -142,7 +140,7 @@ export class CliStringCommandProcessor implements ICliCommandProcessor {
             stringTransform(
                 'snakeCase',
                 'Convert to snake_case',
-                (t) => lodash.snakeCase(t),
+                (t) => snakeCase(t),
                 {
                     aliases: ['snake'],
                     example: { input: 'Hello World', output: 'hello_world' },
@@ -151,7 +149,7 @@ export class CliStringCommandProcessor implements ICliCommandProcessor {
             stringTransform(
                 'startCase',
                 'Convert to Start Case',
-                (t) => lodash.startCase(t),
+                (t) => startCase(t),
                 {
                     aliases: ['title', 'titleCase'],
                     example: { input: 'hello-world', output: 'Hello World' },
@@ -214,7 +212,7 @@ export class CliStringCommandProcessor implements ICliCommandProcessor {
             stringTransform(
                 'escape',
                 'Escape HTML entities',
-                (t) => lodash.escape(t),
+                (t) => escape(t),
                 {
                     aliases: ['escapeHtml'],
                     example: {
@@ -226,7 +224,7 @@ export class CliStringCommandProcessor implements ICliCommandProcessor {
             stringTransform(
                 'unescape',
                 'Unescape HTML entities',
-                (t) => lodash.unescape(t),
+                (t) => unescape(t),
                 {
                     aliases: ['unescapeHtml'],
                     example: { input: '"&lt;b&gt;"', output: '<b>' },
@@ -467,7 +465,7 @@ export class CliStringCommandProcessor implements ICliCommandProcessor {
                             result = text.padEnd(length, char);
                             break;
                         default:
-                            result = lodash.pad(text, length, char);
+                            result = pad(text, length, char);
                             break;
                     }
 
@@ -557,13 +555,13 @@ export class CliStringCommandProcessor implements ICliCommandProcessor {
                     context: ICliExecutionContext,
                 ) => {
                     const text = inputText(command.value, command.data);
-                    const words: string[] = lodash.words(text);
+                    const found: string[] = words(text);
                     const { writer } = context;
 
                     writer.writeln(
-                        `${writer.wrapInColor(`${words.length} words:`, CliForegroundColor.Yellow)} ${words.join(', ')}`,
+                        `${writer.wrapInColor(`${found.length} words:`, CliForegroundColor.Yellow)} ${found.join(', ')}`,
                     );
-                    context.process.output(words);
+                    context.process.output(found);
                 },
                 writeDescription: (context: ICliExecutionContext) => {
                     const { writer } = context;
