@@ -18,7 +18,7 @@ list the connected servers.</p>
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">ICliServerManager</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#connections">connections</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">ReadonlyMap</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <a href="core_src_public-api.ICliServerConnection.html" class="tsd-signature-type tsd-kind-interface">ICliServerConnection</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#hiddencommands">hiddenCommands</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <a href="core_src_public-api.CliHiddenServerCommand.html" class="tsd-signature-type tsd-kind-interface">CliHiddenServerCommand</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#preferredserver-1">preferredServer</a><span class="tsd-signature-symbol">?</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#reconnect-1">reconnect</a><span class="tsd-signature-symbol">(</span><br/>        <span class="tsd-kind-parameter">name</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">commandCount</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">success</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/qodalis-solutions/web-cli/blob/9a7c797ef58cad680bd704e7999ac634b932c09d/packages/core/src/lib/interfaces/services.ts#L384">packages/core/src/lib/interfaces/services.ts:384</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/qodalis-solutions/web-cli/blob/519405dec6282fb833370c6e24721c1565d46382/packages/core/src/lib/interfaces/services.ts#L384">packages/core/src/lib/interfaces/services.ts:384</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -43,14 +43,14 @@ list the connected servers.</p>
 <div class="tsd-comment tsd-typography"><p>The connections by server name.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/qodalis-solutions/web-cli/blob/9a7c797ef58cad680bd704e7999ac634b932c09d/packages/core/src/lib/interfaces/services.ts#L386">packages/core/src/lib/interfaces/services.ts:386</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/qodalis-solutions/web-cli/blob/519405dec6282fb833370c6e24721c1565d46382/packages/core/src/lib/interfaces/services.ts#L386">packages/core/src/lib/interfaces/services.ts:386</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="hiddencommands"><code class="tsd-tag">Readonly</code><span>hidden<wbr/>Commands</span><a href="#hiddencommands" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">hiddenCommands</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <a href="core_src_public-api.CliHiddenServerCommand.html" class="tsd-signature-type tsd-kind-interface">CliHiddenServerCommand</a><span class="tsd-signature-symbol">[]</span></div>
 <div class="tsd-comment tsd-typography"><p>Server commands a local command of the same name hides.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/qodalis-solutions/web-cli/blob/9a7c797ef58cad680bd704e7999ac634b932c09d/packages/core/src/lib/interfaces/services.ts#L388">packages/core/src/lib/interfaces/services.ts:388</a></li></ul></aside></section></section></details>
+<li>Defined in <a href="https://github.com/qodalis-solutions/web-cli/blob/519405dec6282fb833370c6e24721c1565d46382/packages/core/src/lib/interfaces/services.ts#L388">packages/core/src/lib/interfaces/services.ts:388</a></li></ul></aside></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
@@ -67,7 +67,7 @@ server requires a login the user has not done yet).</p>
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/qodalis-solutions/web-cli/blob/9a7c797ef58cad680bd704e7999ac634b932c09d/packages/core/src/lib/interfaces/services.ts#L397">packages/core/src/lib/interfaces/services.ts:397</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/qodalis-solutions/web-cli/blob/519405dec6282fb833370c6e24721c1565d46382/packages/core/src/lib/interfaces/services.ts#L397">packages/core/src/lib/interfaces/services.ts:397</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="reconnect"><span>reconnect</span><a href="#reconnect" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -82,7 +82,7 @@ server requires a login the user has not done yet).</p>
 <li><span><span class="tsd-kind-parameter">name</span>: <span class="tsd-signature-type">string</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">commandCount</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">success</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">&gt;</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/qodalis-solutions/web-cli/blob/9a7c797ef58cad680bd704e7999ac634b932c09d/packages/core/src/lib/interfaces/services.ts#L390">packages/core/src/lib/interfaces/services.ts:390</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/qodalis-solutions/web-cli/blob/519405dec6282fb833370c6e24721c1565d46382/packages/core/src/lib/interfaces/services.ts#L390">packages/core/src/lib/interfaces/services.ts:390</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
