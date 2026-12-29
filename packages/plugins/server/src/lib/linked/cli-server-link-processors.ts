@@ -126,7 +126,7 @@ export class ServerAddProcessor implements ICliCommandChildProcessor {
     valueRequired = false;
     parent?: ICliCommandProcessor;
     parameters: ICliCommandParameterDescriptor[] = [
-        { name: 'token', description: 'API token (qd_pat_…) to link with (asked for, hidden, when given without a value)', required: false, type: 'string' },
+        { name: 'token', description: 'API token (qd_pat_…) to link with (asked for, hidden, when given without a value)', required: false, type: 'string', secret: true },
         { name: 'default', description: 'Make it the default server', required: false, type: 'boolean' },
         { name: 'no-browser', description: 'Link with a token or a password, without the browser', required: false, type: 'boolean' },
     ];
@@ -477,7 +477,7 @@ export class ServerEditProcessor implements ICliCommandChildProcessor {
     parent?: ICliCommandProcessor;
     parameters: ICliCommandParameterDescriptor[] = [
         { name: 'url', description: 'New URL', required: false, type: 'string' },
-        { name: 'token', description: 'New API token (asked for, hidden, when given without a value)', required: false, type: 'string' },
+        { name: 'token', description: 'New API token (asked for, hidden, when given without a value)', required: false, type: 'string', secret: true },
     ];
 
     async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {

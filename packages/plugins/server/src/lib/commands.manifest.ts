@@ -86,6 +86,7 @@ export const manifest: CliLazyCommandManifest[] = [
                             'API token (qd_pat_…) to link with (asked for, hidden, when given without a value)',
                         required: false,
                         type: 'string',
+                        secret: true,
                     },
                     {
                         name: 'default',
@@ -128,6 +129,7 @@ export const manifest: CliLazyCommandManifest[] = [
                             'New API token (asked for, hidden, when given without a value)',
                         required: false,
                         type: 'string',
+                        secret: true,
                     },
                 ],
             },
