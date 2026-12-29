@@ -3,6 +3,14 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Docs: connections, the secrets vault, choices and data explorer sources
+
+- New docs section **Connections** (`/docs/connections`): what a connection is and the types that ship, adding one in the Console (the guided dialog, test, Default and None), what an upgrade does to plugins that kept their own connection string, data explorer sources on connections, the `connection` setting for plugin authors (types, testers, connections in code, source types), choice providers, and the API and `connections` command.
+- New docs section **Secrets** (`/docs/secrets`): the vault and its master key, references and managed secrets, types, versions, expiry and rotation, folders, access rules and environments, import, export and restore, external vaults (HashiCorp Vault, AWS Secrets Manager, Azure Key Vault), secrets for plugin authors (`secret` settings, `context.secrets`, `ICliSecretBackend`), and the API and `secrets` command.
+- AI guide: the section **Connections, secrets and choices** (`docs/ai/10-connections-secrets.md`); existing topic headings are unchanged.
+
 ## v3.0.1
 
 ### Fixes

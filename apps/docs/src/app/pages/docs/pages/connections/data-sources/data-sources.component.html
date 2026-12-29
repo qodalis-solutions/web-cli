@@ -1,0 +1,50 @@
+<h1>Data explorer sources</h1>
+<p>A data explorer <strong>source</strong> is a stored record that points at a <a routerLink="/docs/connections">connection</a>. One provider plugin serves any number of sources, and sources are added, changed and removed while the server runs.</p>
+<h2 id="what">What changed</h2>
+<p>The provider plugins (<code ngNonBindable>data-explorer-postgres</code>, <code ngNonBindable>-mysql</code>, <code ngNonBindable>-mssql</code>, <code ngNonBindable>-sql</code> for SQLite, <code ngNonBindable>-mongo</code>, <code ngNonBindable>-redis</code>, <code ngNonBindable>-elasticsearch</code>) no longer have settings of their own. Each one registers a <strong>source type</strong> and a connection tester. A source says which connection it reads and how:</p>
+<table>
+    <thead>
+        <tr><th>Field</th><th>Meaning</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>name</code></td><td>Letters, digits, <code ngNonBindable>.</code>, <code ngNonBindable>-</code>, <code ngNonBindable>_</code>; cannot change later</td></tr>
+        <tr><td><code ngNonBindable>description</code></td><td>Free text</td></tr>
+        <tr><td><code ngNonBindable>type</code></td><td>The source type (<code ngNonBindable>postgres</code>, <code ngNonBindable>mongo</code> and so on); only needed when several fit the connection</td></tr>
+        <tr><td><code ngNonBindable>connection</code></td><td>The name of the connection it reads. Never empty. Several sources may share one connection (one read-only with masking, one for administrators)</td></tr>
+        <tr><td><code ngNonBindable>readOnly</code></td><td>On by default: the server refuses queries that change data</td></tr>
+        <tr><td><code ngNonBindable>timeoutMs</code>, <code ngNonBindable>maxRows</code></td><td>Limits (30000 ms and 1000 rows by default)</td></tr>
+        <tr><td><code ngNonBindable>masking</code>, <code ngNonBindable>maskColumns</code>, <code ngNonBindable>dropColumns</code>, <code ngNonBindable>allowedObjects</code>, <code ngNonBindable>requiredPermissions</code>, <code ngNonBindable>exportPermissions</code>, <code ngNonBindable>audit</code></td><td>Access, masking and auditing options of the source (the same as for sources declared in code)</td></tr>
+    </tbody>
+</table>
+<h2 id="console">In the Console</h2>
+<p>The source picker of the <strong>Data Explorer</strong> page ends with <strong>Add data source…</strong> and <strong>Manage sources…</strong> (both need <code ngNonBindable>data:admin</code>).</p>
+<ul>
+    <li><strong>Add data source</strong> is the connection dialog with a last step: pick or create the connection, then the name, description, the source type (only when several fit), <em>Read-only</em>, <em>Rows at most</em>, <em>Timeout (ms)</em>, and the <em>Limits and protection</em> group with auditing and masking. <strong>Test</strong> shows "The data source opens." with the server's version, or "The host answers; sign-in was not checked." for a type without a tester.</li>
+    <li><strong>Manage sources</strong> lists the stored and code sources with their <strong>state</strong> (<em>Ready</em>, or <em>Error</em> with a message), and edits or deletes the stored ones. Sources declared in code show <em>From code</em> and cannot be changed ("Defined by the server's code: change it there").</li>
+    <li>Deleting a source: open tabs and saved queries keep their text but cannot run until you choose another source.</li>
+</ul>
+<p>A source that cannot be opened (the connection is gone, the provider plugin is missing, a secret is unreadable) stays in the list with the state <em>Error</em> and a message that holds no credential, and is not offered for queries. Creating, changing or deleting a source applies at once, without a restart.</p>
+<h2 id="terminal">In the terminal and the API</h2>
+<div class="code-block">
+    <span class="code-label">bash</span>
+    <pre ngNonBindable><code>data sources types
+data sources list
+data sources add billing --connection main --max-rows 500
+data sources set billing --read-write
+data sources rm billing</code></pre>
+</div>
+<p>The routes are under <code ngNonBindable>/api/qcli/data-explorer</code> (<code ngNonBindable>data:query</code> for the prefix, <code ngNonBindable>data:admin</code> for managing):</p>
+<table>
+    <thead>
+        <tr><th>Route</th><th>Notes</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><code ngNonBindable>GET /source-types</code></td><td>The installed source types and what connection types they open</td></tr>
+        <tr><td><code ngNonBindable>GET /admin/sources</code>, <code ngNonBindable>POST /admin/sources</code></td><td>List (paged) and create</td></tr>
+        <tr><td><code ngNonBindable>GET</code>, <code ngNonBindable>PUT</code>, <code ngNonBindable>DELETE /admin/sources/&#123;name&#125;</code></td><td><code ngNonBindable>PUT</code> needs <code ngNonBindable>expectedVersion</code>; an update names only what it changes; a code source answers 409 <code ngNonBindable>read_only_origin</code></td></tr>
+        <tr><td><code ngNonBindable>POST /admin/sources/test</code></td><td><code ngNonBindable>&#123; connection, type? &#125;</code>, tries a source before saving</td></tr>
+        <tr><td><code ngNonBindable>GET /sources</code></td><td>Unchanged for people who query; each item gains <code ngNonBindable>type</code> and <code ngNonBindable>origin</code></td></tr>
+    </tbody>
+</table>
+<h2 id="upgrade">Upgrading</h2>
+<p>A provider that had one source from its settings is converted once: its connection string becomes a connection and its options become a stored source of the same name. See <a routerLink="/docs/connections/upgrade">What happens on upgrade</a>.</p>
