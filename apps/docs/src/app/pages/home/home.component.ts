@@ -126,6 +126,9 @@ export class HomeComponent {
     gamePlugins: PluginInfo[] = GAME_PLUGINS.map(this.toPluginInfo);
     languagePacks: PluginInfo[] = LANGUAGE_PACKS.map(this.toPluginInfo);
 
+    /** Official plugins that add commands (language packs are not counted). */
+    pluginCount = UTILITY_PLUGINS.length + GAME_PLUGINS.length;
+
     features: Feature[] = [
         { icon: '\u29C9', title: 'home.features.plugin-ecosystem.title', description: 'home.features.plugin-ecosystem.description' },
         { icon: '\u2261', title: 'home.features.tabs-panes.title', description: 'home.features.tabs-panes.description' },

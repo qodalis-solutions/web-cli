@@ -168,7 +168,7 @@
         <div class="feature-card">
           <div class="feature-icon">{{ f.icon }}</div>
           <h3 class="feature-title">{{ f.title | translate }}</h3>
-          <p class="feature-desc">{{ f.description | translate }}</p>
+          <p class="feature-desc">{{ f.description | translate: { count: pluginCount } }}</p>
         </div>
       }
     </div>
