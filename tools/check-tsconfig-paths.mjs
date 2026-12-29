@@ -9,9 +9,13 @@
  * The files are found by their `paths`: `apps/*` and `packages/*` tsconfig files. A new alias in the base fails
  * the full copy until it is added there; a changed target fails every file that repeats it.
  *
- *   node tools/check-tsconfig-paths.mjs [repo root]
+ *   node tools/check-tsconfig-paths.mjs [repo root]            check (CI)
+ *   node tools/check-tsconfig-paths.mjs --write [repo root]    rewrite those `paths` from tsconfig.base.json (pnpm run sync:tsconfig-paths)
+ *
+ * Write mode edits only the wrong or missing aliases, in place: comments and the rest of each file stay byte for byte,
+ * and aliases that are already right are not touched. An alias only a file has (not in the base) is left alone.
  */
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,7 +24,10 @@ const FULL_COPIES = ['packages/cli/tsconfig.spec.json'];
 const SOURCE_OVERRIDES = {
     'packages/cli/tsconfig.spec.json': { '@qodalis/cli': 'packages/cli/src/public-api.ts', '@qodalis/cli-testing': 'packages/testing/src/public-api.ts' },
 };
-const root = resolve(process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), '..'));
+const args = process.argv.slice(2);
+const WRITE = args.includes('--write');
+const root = resolve(args.find((a) => !a.startsWith('--')) ?? join(dirname(fileURLToPath(import.meta.url)), '..'));
+const FIX = 'node tools/check-tsconfig-paths.mjs --write (pnpm run sync:tsconfig-paths)';
 
 /** Parses JSON with comments and trailing commas (tsconfig), leaving strings alone. */
 export function parseJsonc(text) {
@@ -44,6 +51,94 @@ export function parseJsonc(text) {
     }
     return JSON.parse(out.replace(/,(\s*[}\]])/g, '$1'));
 }
+
+
+/**
+ * Finds the `"paths": { ... }` object of a tsconfig text without changing it: the span of every alias value
+ * (the `[...]` after `"alias":`). Comments and strings are skipped, not parsed away.
+ */
+export function scanPaths(text) {
+    let i = 0;
+    const skip = () => {
+        for (;;) {
+            if (/\s/.test(text[i] ?? '')) i++;
+            else if (text[i] === '/' && text[i + 1] === '/') while (i < text.length && text[i] !== '\n') i++;
+            else if (text[i] === '/' && text[i + 1] === '*') i = text.indexOf('*/', i + 2) + 2;
+            else return;
+        }
+    };
+    const string = () => {
+        const start = i++;
+        while (i < text.length && text[i] !== '"') i += text[i] === '\\' ? 2 : 1;
+        return { value: JSON.parse(text.slice(start, ++i)), start };
+    };
+    /** Skips a value starting at i (string, array, object or literal). */
+    const value = () => {
+        skip();
+        if (text[i] === '"') return string();
+        if (text[i] === '[' || text[i] === '{') {
+            let depth = 0;
+            do {
+                if (text[i] === '"') string();
+                else if (text[i] === '/' && (text[i + 1] === '/' || text[i + 1] === '*')) skip();
+                else {
+                    if (text[i] === '[' || text[i] === '{') depth++;
+                    else if (text[i] === ']' || text[i] === '}') depth--;
+                    i++;
+                }
+            } while (depth > 0 && i < text.length);
+            return;
+        }
+        while (i < text.length && !/[\s,}\]]/.test(text[i])) i++;
+    };
+    while (i < text.length) {
+        skip();
+        if (text[i] !== '"') {
+            i++;
+            continue;
+        }
+        const key = string();
+        skip();
+        if (key.value !== 'paths' || text[i] !== ':') continue;
+        i++;
+        skip();
+        if (text[i] !== '{') continue;
+        i++;
+        const entries = [];
+        for (;;) {
+            skip();
+            if (text[i] === ',') {
+                i++;
+                continue;
+            }
+            if (text[i] === '}' || i >= text.length) break;
+            const alias = string();
+            skip();
+            i++; // the colon
+            skip();
+            const valueStart = i;
+            value();
+            entries.push({ alias: alias.value, keyStart: alias.start, valueStart, valueEnd: i });
+        }
+        return { entries };
+    }
+    return null;
+}
+
+/** The leading whitespace of the line containing `index`. */
+const indentAt = (text, index) => /^[ \t]*/.exec(text.slice(text.lastIndexOf('\n', index - 1) + 1))[0];
+
+/** Renders `["a", "b"]` in the style of `like` (an array text): one line, or one item per line. */
+function renderArray(targets, like, keyIndent, unit) {
+    if (!like.includes('\n')) return `[${targets.map((t) => JSON.stringify(t)).join(', ')}]`;
+    const inner = keyIndent + unit;
+    return `[\n${targets.map((t) => `${inner}${JSON.stringify(t)}`).join(',\n')}\n${keyIndent}]`;
+}
+
+const toRelative = (from, abs) => {
+    const r = relative(from, abs).split('\\').join('/') || '.';
+    return r.startsWith('.') ? r : `./${r}`;
+};
 
 const read = (file) => parseJsonc(readFileSync(file, 'utf8'));
 
@@ -72,10 +167,57 @@ for (const group of ['apps', 'packages']) {
 }
 for (const file of FULL_COPIES.map((f) => join(root, f))) if (!candidates.includes(file) && existsSync(file)) candidates.push(file);
 
+/** The absolute targets an alias of the base must have in `file`: the base's, or the file's source override. */
+function expectedTargets(file, alias) {
+    const override = SOURCE_OVERRIDES[rel(file)]?.[alias];
+    return override !== undefined ? [resolve(root, override)] : base[alias];
+}
+
+/** The text edits ({ start, end, text }) that make a file's `paths` agree with the base. */
+function editsFor(file, own) {
+    const text = readFileSync(file, 'utf8');
+    const scan = scanPaths(text);
+    if (!scan?.entries.length) return [];
+    const options = read(file).compilerOptions ?? {};
+    const from = options.baseUrl ? resolve(dirname(file), options.baseUrl) : dirname(file);
+    const last = scan.entries[scan.entries.length - 1];
+    const keyIndent = indentAt(text, last.keyStart);
+    const lastValue = text.slice(last.valueStart, last.valueEnd);
+    const itemLine = /\n([ \t]*)\S/.exec(lastValue);
+    const unit = (itemLine && itemLine[1].slice(keyIndent.length)) || '  ';
+    const edits = [];
+    for (const entry of scan.entries) {
+        if (!base[entry.alias]) continue; // the file's own alias
+        const want = expectedTargets(file, entry.alias);
+        const have = own[entry.alias];
+        if (have.length === want.length && have.every((t, i) => t === want[i])) continue;
+        const old = text.slice(entry.valueStart, entry.valueEnd);
+        edits.push({ start: entry.valueStart, end: entry.valueEnd, text: renderArray(want.map((t) => toRelative(from, t)), old, indentAt(text, entry.keyStart), unit) });
+    }
+    if (FULL_COPIES.includes(rel(file))) {
+        const added = Object.keys(base)
+            .filter((alias) => !own[alias])
+            .map((alias) => `,\n${keyIndent}${JSON.stringify(alias)}: ${renderArray(expectedTargets(file, alias).map((t) => toRelative(from, t)), lastValue, keyIndent, unit)}`);
+        if (added.length) edits.push({ start: last.valueEnd, end: last.valueEnd, text: added.join('') });
+    }
+    return edits;
+}
+
+const rewritten = [];
 for (const file of candidates.sort()) {
-    const own = targetsOf(file);
+    let own = targetsOf(file);
     if (!Object.keys(own).length) continue;
     checked++;
+    if (WRITE) {
+        const edits = editsFor(file, own);
+        if (edits.length) {
+            let text = readFileSync(file, 'utf8');
+            for (const e of edits.sort((a, b) => b.start - a.start)) text = text.slice(0, e.start) + e.text + text.slice(e.end);
+            writeFileSync(file, text);
+            rewritten.push(rel(file));
+            own = targetsOf(file);
+        }
+    }
     for (const [alias, targets] of Object.entries(own)) {
         if (!base[alias]) continue; // the file's own alias
         const same = targets.length === base[alias].length && targets.every((t, i) => t === base[alias][i]);
@@ -92,7 +234,8 @@ for (const file of candidates.sort()) {
 }
 
 if (problems.length) {
-    console.error(`check-tsconfig-paths: ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.map((p) => `  ${p}`).join('\n')}`);
+    console.error(`check-tsconfig-paths: ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.map((p) => `  ${p}`).join('\n')}\nRun ${FIX} to rewrite the paths from tsconfig.base.json.`);
     process.exit(1);
 }
+if (rewritten.length) console.log(`check-tsconfig-paths: rewrote ${rewritten.join(', ')}`);
 console.log(`check-tsconfig-paths: ${checked} tsconfig files agree with tsconfig.base.json.`);
