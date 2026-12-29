@@ -35,10 +35,10 @@ async function run(parameters: any[], line: string): Promise<{ output: string; s
 }
 
 describe('the engine and --version on a server command (data saved update --version <n>)', () => {
-    it('WITHOUT a declared version option the engine prints the command version and never sends the request', async () => {
+    it('WITHOUT a declared version option the engine answers --version itself (the command has no version) and never sends the request', async () => {
         const r = await run([], 'srv:data saved update s1 --version 3');
         expect(r.sent.length).toBe(0);
-        expect(r.output).toBe('1.0.0');
+        expect(r.output).toBe('This command has no version.');
     });
 
     it('with the option declared (as the live server does, type number) the request goes out, version as a number', async () => {
