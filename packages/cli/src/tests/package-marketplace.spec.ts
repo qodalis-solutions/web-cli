@@ -527,7 +527,7 @@ describe('pkg marketplace', () => {
                 '@acme/cli-x@1.0.0/umd/index.global.js',
                 jasmine.anything(),
             );
-            expect(loader.injectBodyScript).toHaveBeenCalledWith(CODE);
+            expect(loader.injectBodyScript).toHaveBeenCalledWith(CODE, jasmine.anything());
             expect(manager.addPackage).toHaveBeenCalledWith(
                 jasmine.objectContaining({
                     name: '@acme/cli-x',
@@ -1002,10 +1002,12 @@ describe('pkg marketplace', () => {
             expect(loader.injectScriptWithFallback).toHaveBeenCalledWith(
                 '@acme/cli-x@1.0.0/umd/index.global.js',
                 'sha384-abc',
+                jasmine.anything(),
             );
             expect(loader.injectScriptWithFallback).toHaveBeenCalledWith(
                 '@acme/cli-y@1.0.0/umd/index.global.js',
                 undefined,
+                jasmine.anything(),
             );
             expect(context.logger.error).toHaveBeenCalledWith(
                 jasmine.stringMatching(/Could not load package @acme\/cli-x/),
