@@ -45,9 +45,9 @@ function packageJson(v: ServerVars): string {
             prepublishOnly: 'npm run build',
         },
         keywords: ['qodalis', 'qodalis-server-plugin', 'cli-server', 'plugin'],
-        peerDependencies: { '@qodalis/cli-server-abstractions': `^${SERVER_NPM_VERSION}` },
+        peerDependencies: { '@qodalis/server-abstractions': `^${SERVER_NPM_VERSION}` },
         devDependencies: {
-            '@qodalis/cli-server-abstractions': `^${SERVER_NPM_VERSION}`,
+            '@qodalis/server-abstractions': `^${SERVER_NPM_VERSION}`,
             '@types/node': NODE_TYPES_RANGE,
             typescript: TYPESCRIPT_RANGE,
             vitest: VITEST_RANGE,
@@ -93,7 +93,7 @@ function processor(v: ServerVars): string {
     type CliProcessCommand,
     type ICliCommandProcessor,
     type ICliOutput,
-} from '@qodalis/cli-server-abstractions';
+} from '@qodalis/server-abstractions';
 
 /** Sample data of \`${v.name} list\`: replace it with your own. */
 export const SAMPLE_ITEMS = [
@@ -144,7 +144,7 @@ export class ${cls} extends CliCommandProcessor {
 }
 
 function module(v: ServerVars): string {
-    return `import { CliModule, type ICliCommandProcessor } from '@qodalis/cli-server-abstractions';
+    return `import { CliModule, type ICliCommandProcessor } from '@qodalis/server-abstractions';
 import { Cli${v.pascal}CommandProcessor } from './${v.name}-processor';
 
 /** The commands of the plugin, registered together (\`builder.addModule(new ${v.pascal}Module())\`). */
@@ -164,13 +164,13 @@ function pluginEntry(v: ServerVars): string {
  * Console's Plugin store or \`admin plugins install\`. For a server built in code use \`builder.addModule(new ${v.pascal}Module())\`.
  * More about what an entry can do (settings, an API, a Console page): ${DOCS_URL}
  */
-import type { CliPluginContext, CliPluginEntryInfo, CliPluginEntryResult } from '@qodalis/cli-server-abstractions';
+import type { QdPluginContext, QdPluginEntryInfo, QdPluginEntryResult } from '@qodalis/server-abstractions';
 import { ${v.pascal}Module } from './${v.name}-module';
 
 /** Who the plugin is, for \`builder.addPlugin(entry, options)\`. */
-export const plugin: CliPluginEntryInfo = { id: ${tsString(v.name)}, package: ${tsString(v.packageName)}, title: ${tsString(v.title)}, icon: ${tsString(v.icon)} };
+export const plugin: QdPluginEntryInfo = { id: ${tsString(v.name)}, package: ${tsString(v.packageName)}, title: ${tsString(v.title)}, icon: ${tsString(v.icon)} };
 
-export async function createPlugin(_context: CliPluginContext): Promise<CliPluginEntryResult> {
+export async function createPlugin(_context: QdPluginContext): Promise<QdPluginEntryResult> {
     return new ${v.pascal}Module();
 }
 `;
@@ -186,7 +186,7 @@ export * as ${v.name.replace(/-+([a-z0-9])/g, (_m, c: string) => c.toUpperCase()
 function test(v: ServerVars): string {
     const cls = `Cli${v.pascal}CommandProcessor`;
     return `import { describe, expect, it } from 'vitest';
-import { CliCollectingOutput, type CliProcessCommand } from '@qodalis/cli-server-abstractions';
+import { CliCollectingOutput, type CliProcessCommand } from '@qodalis/server-abstractions';
 import { ${cls} } from '../src/${v.name}-processor';
 import { ${v.pascal}Module } from '../src/${v.name}-module';
 

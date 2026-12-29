@@ -1,6 +1,6 @@
 import { BoardView, CommentView, Page, ProjectView, Query, StatusCategory, StatusView, LabelView, TaskView } from './models';
 
-const PREFIX = '/api/v1/qcli/tasks';
+const PREFIX = '/api/v1/qd/tasks';
 
 /** The server answered with an error status; `code` is the `error` of its body (`not_found`, `conflict`, ...). */
 export class TasksApiError extends Error {
@@ -143,10 +143,10 @@ export class TasksClient {
 
     // ---- who is signed in (the users plugin of the server)
     session(): Promise<{ user?: { id?: string; name?: string } } | undefined> {
-        return this.request('GET', '/sessions/current', { prefix: '/api/v1/qcli' });
+        return this.request('GET', '/sessions/current', { prefix: '/api/v1/qd' });
     }
     authMe(): Promise<{ username?: string } | undefined> {
-        return this.request('GET', '/auth/me', { prefix: '/api/v1/qcli' });
+        return this.request('GET', '/auth/me', { prefix: '/api/v1/qd' });
     }
 
     // ---- my work

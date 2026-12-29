@@ -25,5 +25,5 @@ advisory is made public and credited to you unless you prefer otherwise.
   no server is configured. It protects a demo or a kiosk, not data behind a
   real login; use a server backend for that.
 - Server-side issues belong to the server repositories
-  (`cli-server-node`, `cli-server-python`, `cli-server-dotnet`), which have their
+  (`server-node`, `server-python`, `server-dotnet`), which have their
   own policies.

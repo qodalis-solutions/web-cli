@@ -30,11 +30,11 @@ export const SERVER_PLUGIN_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /** PyPI compares names with runs of `-`, `_` and `.` as one `-` (PEP 503); npm and NuGet ignore case (store `packageKey`). */
 export const packageKey = (platform: 'node' | 'python' | 'dotnet', name: string): string => (platform === 'python' ? name.toLowerCase().replace(/[-_.]+/g, '-') : name.toLowerCase());
 
-/** The PyPI and NuGet names only the official plugins may use (store `isReservedServerPackage`). */
+/** The PyPI and NuGet names only the official plugins may use (store `isReservedServerPackage`): both the 3.1 names and the 3.0 ones stay reserved. */
 export function isReservedServerPackage(platform: 'python' | 'dotnet', name: string): boolean {
     const key = packageKey(platform, name);
-    if (platform === 'python') return key === 'qodalis-cli' || key.startsWith('qodalis-cli-');
-    return key === 'qodalis.cli' || key.startsWith('qodalis.cli.');
+    if (platform === 'python') return key === 'qodalis-server' || key.startsWith('qodalis-server-') || key === 'qodalis-cli' || key.startsWith('qodalis-cli-');
+    return key === 'qodalis.server' || key.startsWith('qodalis.server.') || key === 'qodalis.cli' || key.startsWith('qodalis.cli.');
 }
 
 /** Prefixes nuget.org reserves for others: a package by anyone else cannot use them. */

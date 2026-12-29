@@ -749,7 +749,7 @@ The plugin store (`https://plugins.qodalis.com/`, the built-in `pkg` source `qod
   "qodalis": {
     "apiVersion": 3,
     "category": "tools",
-    "serverPackages": [{ "ecosystem": "npm", "name": "@acme/cli-server-plugin-weather" }]
+    "serverPackages": [{ "ecosystem": "npm", "name": "@acme/server-plugin-weather" }]
   }
 }
 ```
@@ -765,7 +765,7 @@ pkg add weather                  # short names resolve through the plugin store
 - The keyword `qodalis-cli-plugin` is how the indexer finds the package; `qd init` writes it and the `qodalis` block; `qd publish` checks them and submits the package (see "qd: publishing and claiming a package").
 - `qodalis.apiVersion` is the module API the bundle needs (this CLI refuses a plugin whose API version is missing or lower than 3: `Plugin "<name>" was built for CLI 2. Install a version for CLI 3.`). The `@qodalis/cli-core` peer range decides which CLIs a version runs on: set it to the oldest core you built against (`^3.0.0`), never `*`. `category`: `tools`, `data`, `games`, `language`, `server` or `other`. `icon` / `screenshots` are package paths or URLs.
 - `pkg add` installs the newest listed version whose API matches the CLI and whose core peer range accepts the running `@qodalis/cli-core`, refuses one that does not (`needs CLI 3.1.0 or newer`) or was flagged/unlisted (naming the newest that works), and refuses a bundle whose SHA-384 differs from the recorded one. The hash is saved (`Package.integrity`) and the bundle is loaded with the `integrity` attribute at every start.
-- A package the plugin store does not list installs by full name with a warning, unless the host set `packageSources.marketplaceOnly: true`. `packageSources.marketplace` takes the base URL of any server implementing the plugin store HTTP API (public endpoints under `<base>api/v1/qcli/marketplace`: `GET /plugins`, `/plugins/{name}`, `/plugins/{name}/versions/{version}`, `/resolve?name=`, `/categories`, `/stats`, `POST /submissions`; documented on the Publishing a plugin page) or `false` (off). When the plugin store does not answer within 4 s, `pkg` prints `Plugin store unreachable, searching npm` and uses npm and the CDNs.
+- A package the plugin store does not list installs by full name with a warning, unless the host set `packageSources.marketplaceOnly: true`. `packageSources.marketplace` takes the base URL of any server implementing the plugin store HTTP API (public endpoints under `<base>api/v1/qd/marketplace`: `GET /plugins`, `/plugins/{name}`, `/plugins/{name}/versions/{version}`, `/resolve?name=`, `/categories`, `/stats`, `POST /submissions`; documented on the Publishing a plugin page) or `false` (off). When the plugin store does not answer within 4 s, `pkg` prints `Plugin store unreachable, searching npm` and uses npm and the CDNs.
 
 ### Testing with CliTestHarness
 

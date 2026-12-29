@@ -37,7 +37,7 @@ export function parseExpires(value: unknown): number | null | undefined {
 /** Example command connecting Claude Code to the server's MCP endpoint */
 export function claudeMcpAddExample(serverUrl: string | undefined, token: string): string {
     const server = serverUrl ? serverUrl.replace(/\/+$/, '') : '<server>';
-    return `claude mcp add --transport http qcli ${server}/api/qcli/mcp --header "Authorization: Bearer ${token}"`;
+    return `claude mcp add --transport http qd ${server}/api/qd/mcp --header "Authorization: Bearer ${token}"`;
 }
 
 class CliTokenCreateCommandProcessor extends CliUsersCommand {

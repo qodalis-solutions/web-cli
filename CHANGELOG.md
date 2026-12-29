@@ -3,7 +3,21 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## v3.1.0
+
+3.1 names the server for what it is: **the Qodalis server**. Every package of this repository, `qodalis` (`qd`) included, is 3.1.0 from now on, and the servers (`server-node`, `server-python`, `server-dotnet`), the Console, the games and `@qodalis/mcp-cli` share that version.
+
+### Changes that need action
+
+- **The CLI needs a server 3.1.** The server client, `server add`, the plugins that call a server (files, scp, users, data explorer, server logs and jobs, todo in server mode) and the Plugin store client use the `qd` paths: `/api/qd/versions`, `/api/v{n}/qd/...`, `/ws/v{n}/qd/...`, `/qd/admin`. A server before 3.1 is refused with `This server is older than 3.1. Upgrade the server, or use CLI 3.0.` The CLI asks such a server one question (`GET /api/qcli/versions`) to say that, and nothing else; it no longer guesses a path when version discovery finds nothing.
+- **API tokens start with `qd_pat_`.** `qd login` accepts only `qd_pat_...`; run `qd login` again, and create new tokens (`token create`) for MCP clients, CI and scripts: the 3.0 `qcli_pat_...` tokens stop working with a 3.1 server.
+- **`qd init --kind server` generates the new names**: `@qodalis/server-abstractions` and `@qodalis/server-node`, PyPI `qodalis-server-abstractions` (module `qodalis_server_abstractions`, entry-point group `qodalis_server.plugins`), NuGet `Qodalis.Server` and `Qodalis.Server.Abstractions` (namespaces `Qodalis.Server.*`), settings `QD_*`, routes under `/api/v1/qd`, and the builder, options and plugin types as `Qd*` (`QdBuilder`, `createQdServer`, `AddQd`, `QdPlugin`, `IQdCacheStore`, ...). The command model keeps `Cli` (`ICliCommandProcessor`, `CliCommandProcessor`, `ICliModule`, `CliProcessCommand`, `ICliOutput`). It pins server 3.1.0 and Console kit `^3.1.0`. The reserved names `qodalis-server*` and `Qodalis.Server*` are refused next to the old `qodalis-cli*` and `Qodalis.Cli*`.
+- **The web CLI keeps its names**: `@qodalis/cli`, `@qodalis/cli-core`, every `@qodalis/cli-<plugin>` (including the client plugins `@qodalis/cli-server`, `-server-logs` and `-server-jobs`), the `ICli*` types and the browser state (`qcli-linked-servers`, `qcli-secret-*`) do not change.
+
+### Docs
+
+- The AI guide (`docs/ai`), the docs site (11 languages) and the README use the new server names, paths, variables and identifiers; `docs/ai/03-server-plugins.md` no longer lists the removed Console "dashboard" aliases as working.
+- `tools/check-server-names.mjs` fails CI when a server's old name (`/qcli` in a path, `qcli_pat_`, `QCLI_`, `@qodalis/cli-server-node`, `-abstractions`, `-plugin-`, `-portal`, `qodalis-cli-server`, `Qodalis.Cli`, `qodalis_cli`) appears outside `tools/check-server-names.allow` (history, the two 2.16 fixtures, the old-server probe).
 
 ### Docs: the Console documentation moved to console.qodalis.com
 

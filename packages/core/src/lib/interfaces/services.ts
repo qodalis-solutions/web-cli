@@ -31,7 +31,7 @@ export interface ICliModule {
      *
      * This is a **frontend-only** concept used by the browser CLI runtime
      * to ensure plugin compatibility. It has no relation to backend server
-     * API versioning (e.g. `/api/v1/qcli/`).
+     * API versioning (e.g. `/api/v1/qd/`).
      *
      * Modules with `apiVersion` less than the runtime's `API_VERSION` are
      * rejected with a warning at boot time.

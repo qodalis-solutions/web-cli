@@ -29,7 +29,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 keywords = ["qodalis", "cli", "plugin"]
 dependencies = [
-    "qodalis-cli-server-abstractions>=${SERVER_PYTHON_VERSION}",
+    "qodalis-server-abstractions>=${SERVER_PYTHON_VERSION}",
 ]
 
 [project.optional-dependencies]
@@ -39,7 +39,7 @@ test = [
 ]
 
 # How a server finds the plugin once the package is installed: the module's create_plugin
-[project.entry-points."qodalis_cli.plugins"]
+[project.entry-points."qodalis_server.plugins"]
 ${v.name} = ${tomlString(`${m}.plugin:create_plugin`)}
 
 [tool.hatch.build.targets.wheel]
@@ -73,7 +73,7 @@ function module(v: ServerVars): string {
 
 from __future__ import annotations
 
-from qodalis_cli_server_abstractions import (
+from qodalis_server_abstractions import (
     CliCommandExample,
     CliCommandParameterDescriptor,
     CliCommandProcessor,
@@ -196,7 +196,7 @@ class ${v.pascal}Module(CliModule):
 }
 
 function pluginEntry(v: ServerVars): string {
-    return `"""The entry point a server loads once the package is installed (the \`qodalis_cli.plugins\` entry point of
+    return `"""The entry point a server loads once the package is installed (the \`qodalis_server.plugins\` entry point of
 pyproject.toml). For a server built in code use \`builder.add_module(${v.pascal}Module())\`.
 More about what an entry can do (settings, an API, a Console page): https://cli.qodalis.com/docs/server-plugin-commands"""
 
@@ -204,12 +204,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from qodalis_cli_server_abstractions import CliPluginEntryInfo
+from qodalis_server_abstractions import QdPluginEntryInfo
 
 from .module import ${v.pascal}Module
 
 #: Who the plugin is, for \`builder.add_plugin(...)\`.
-plugin = CliPluginEntryInfo(id=${pyString(v.name)}, package=${pyString(v.pythonPackage)}, title=${pyString(v.title)}, icon=${pyString(v.icon)})
+plugin = QdPluginEntryInfo(id=${pyString(v.name)}, package=${pyString(v.pythonPackage)}, title=${pyString(v.title)}, icon=${pyString(v.icon)})
 
 
 async def create_plugin(context: Any) -> Any:
@@ -221,7 +221,7 @@ function test(v: ServerVars): string {
     const cls = `Cli${v.pascal}CommandProcessor`;
     return `import json
 
-from qodalis_cli_server_abstractions import CliCollectingOutput, CliProcessCommand
+from qodalis_server_abstractions import CliCollectingOutput, CliProcessCommand
 
 from ${v.pythonModule} import ${v.pascal}Module, ${cls}
 from ${v.pythonModule}.plugin import create_plugin

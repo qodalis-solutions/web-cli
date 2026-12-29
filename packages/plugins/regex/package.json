@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-regex",
-  "version": "3.0.1",
+  "version": "3.1.0",
   "description": "@qodalis/cli extension for testing and validating regular expressions.",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",

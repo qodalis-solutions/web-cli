@@ -100,10 +100,10 @@ test('the cache-store package.json: the qodalis block of cache-redis, the abstra
         assert.ok(pkg.keywords.includes('qodalis-server-plugin') && pkg.keywords.includes('cache-store'));
         assert.deepEqual(pkg.files, ['dist', 'README.md']);
         const command = JSON.parse(read(scaffoldServerPlugin(answers({ name: 'other', packageName: '@acme/server-plugin-other' }), cwd).dir, 'package.json'));
-        assert.equal(pkg.peerDependencies['@qodalis/cli-server-abstractions'], command.peerDependencies['@qodalis/cli-server-abstractions']);
-        assert.equal(pkg.devDependencies['@qodalis/cli-server-abstractions'], command.devDependencies['@qodalis/cli-server-abstractions']);
-        assert.match(read(r.dir, 'python/pyproject.toml'), /"qodalis-cli-server-abstractions>=1\.0\.0b\d+"/);
-        assert.match(read(r.dir, 'dotnet/Acme.Qodalis.MyCache.csproj'), /<PackageReference Include="Qodalis\.Cli" Version="1\.0\.0-beta\.\d+" \/>/);
+        assert.equal(pkg.peerDependencies['@qodalis/server-abstractions'], command.peerDependencies['@qodalis/server-abstractions']);
+        assert.equal(pkg.devDependencies['@qodalis/server-abstractions'], command.devDependencies['@qodalis/server-abstractions']);
+        assert.match(read(r.dir, 'python/pyproject.toml'), /"qodalis-server-abstractions>=3\.1\.0"/);
+        assert.match(read(r.dir, 'dotnet/Acme.Qodalis.MyCache.csproj'), /<PackageReference Include="Qodalis\.Server" Version="3\.1\.0" \/>/);
     });
 });
 
@@ -141,23 +141,23 @@ test('cache-store: the entry hands the store to the server with the settings, th
     withDir((cwd) => {
         const r = scaffoldServerPlugin(cache({ platforms: ['node', 'python', 'dotnet'] }), cwd);
         const node = read(r.dir, 'src/plugin.ts');
-        for (const text of ['cacheStore: store', 'export const order = 40', "key: 'connectionString'", "key: 'keyPrefix'", 'QCLI_CACHE_MY_CACHE_CONNECTION_STRING', 'context.deploymentId', 'needsConfiguration']) assert.ok(node.includes(text), `node entry: ${text}`);
+        for (const text of ['cacheStore: store', 'export const order = 40', "key: 'connectionString'", "key: 'keyPrefix'", 'QD_CACHE_MY_CACHE_CONNECTION_STRING', 'context.deploymentId', 'needsConfiguration']) assert.ok(node.includes(text), `node entry: ${text}`);
         const py = read(r.dir, 'python/acme_qodalis_my_cache/plugin.py');
-        for (const text of ['self.cache_store = store', 'order = 40', 'key="connectionString"', 'key="keyPrefix"', 'QCLI_CACHE_MY_CACHE_CONNECTION_STRING', 'deployment_id', 'needs_configuration']) assert.ok(py.includes(text), `python entry: ${text}`);
+        for (const text of ['self.cache_store = store', 'order = 40', 'key="connectionString"', 'key="keyPrefix"', 'QD_CACHE_MY_CACHE_CONNECTION_STRING', 'deployment_id', 'needs_configuration']) assert.ok(py.includes(text), `python entry: ${text}`);
         const cs = read(r.dir, 'dotnet/MyCachePluginEntry.cs');
-        for (const text of ['AddCliCacheStore', '[assembly: CliPlugin(typeof(Acme.Qodalis.MyCache.MyCachePluginEntry), Id = "my-cache")]', 'Key = "connectionString"', 'Key = "keyPrefix"', 'QCLI_CACHE_MY_CACHE_CONNECTION_STRING', 'ResolveDeploymentId', 'NeedsConfiguration']) assert.ok(cs.includes(text), `dotnet entry: ${text}`);
+        for (const text of ['AddQdCacheStore', '[assembly: QdPlugin(typeof(Acme.Qodalis.MyCache.MyCachePluginEntry), Id = "my-cache")]', 'Key = "connectionString"', 'Key = "keyPrefix"', 'QD_CACHE_MY_CACHE_CONNECTION_STRING', 'ResolveDeploymentId', 'NeedsConfiguration']) assert.ok(cs.includes(text), `dotnet entry: ${text}`);
     });
 });
 
-test('cache-store READMEs say how to mount the plugin, the settings, QCLI_CACHE_BACKEND, health and the contract', () => {
+test('cache-store READMEs say how to mount the plugin, the settings, QD_CACHE_BACKEND, health and the contract', () => {
     withDir((cwd) => {
         const r = scaffoldServerPlugin(cache({ platforms: ['node', 'python', 'dotnet'] }), cwd);
         const root = read(r.dir, 'README.md');
-        for (const text of ['builder.addPlugin(', 'builder.setCacheStore(', 'admin plugins install my-cache', 'config set my-cache.settings.connectionString', 'QCLI_CACHE_MY_CACHE_CONNECTION_STRING', 'QCLI_CACHE_BACKEND', 'QCLI_DEPLOYMENT_ID', 'BACKEND:', 'Shared or not', 'cache:invalidated', 'ping', 'qd publish', 'https://console.qodalis.com/docs/cache/stores', 'qodalis.platforms']) assert.ok(root.includes(text), `root README: ${text}`);
+        for (const text of ['builder.addPlugin(', 'builder.setCacheStore(', 'admin plugins install my-cache', 'config set my-cache.settings.connectionString', 'QD_CACHE_MY_CACHE_CONNECTION_STRING', 'QD_CACHE_BACKEND', 'QD_DEPLOYMENT_ID', 'BACKEND:', 'Shared or not', 'cache:invalidated', 'ping', 'qd publish', 'https://console.qodalis.com/docs/cache/stores', 'qodalis.platforms']) assert.ok(root.includes(text), `root README: ${text}`);
         assert.ok(read(r.dir, 'python/README.md').includes('builder.add_plugin('));
         assert.ok(read(r.dir, 'python/README.md').includes('pytest'));
         assert.ok(read(r.dir, 'dotnet/README.md').includes('AddPlugin<Acme.Qodalis.MyCache.MyCachePluginEntry>'));
-        assert.ok(read(r.dir, 'dotnet/README.md').includes('AddCliCacheStore'));
+        assert.ok(read(r.dir, 'dotnet/README.md').includes('AddQdCacheStore'));
         assert.match(read(r.dir, 'AGENTS.md'), /cache store/);
     });
 });

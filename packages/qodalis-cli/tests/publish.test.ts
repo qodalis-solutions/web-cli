@@ -230,7 +230,7 @@ test('publish: verified publishers are listed at once; a known entry says a new 
         assert.doesNotMatch(listed.out, /qd ls/);
         env.store.known.add('@ada/cli-kanban');
         assert.match((await env.run(['publish'], { spawn: fakeNpm().spawn })).out, /listed \(already known, a new version is being indexed\)/);
-        env.store.accounts.get('qcli_pat_testtoken1')!.verified = false;
+        env.store.accounts.get('qd_pat_testtoken1')!.verified = false;
         assert.match((await env.run(['publish'], { spawn: fakeNpm().spawn })).out, /pending review \(already known/);
     });
 });
@@ -265,7 +265,7 @@ test('publish: not signed in is ENEEDAUTH and npm is never touched; a rejected t
         assert.equal(anon.code, 1);
         assert.match(anon.err, /ENEEDAUTH: not signed in\n {2}Run: qd login/);
         assert.equal(npm.calls.length, 0);
-        const bad = await env.run(['publish', '--token', 'qcli_pat_unknown'], { spawn: npm.spawn });
+        const bad = await env.run(['publish', '--token', 'qd_pat_unknown'], { spawn: npm.spawn });
         assert.match(bad.err, /ENEEDAUTH: the saved token was rejected/);
         assert.equal(npm.calls.length, 0);
     });
@@ -322,7 +322,7 @@ test('publish --yes on an unclaimed scope: adds the code, publishes, claims, sub
         assert.equal(account.claims[0].ownerKey, '@ada');
 
         // --json: one document, claimed true, claimWritten true
-        env.store.accounts.get('qcli_pat_testtoken1')!.claims = [];
+        env.store.accounts.get('qd_pat_testtoken1')!.claims = [];
         plugin(env);
         const json = oneJson((await env.run(['publish', '--yes', '--json'], { spawn: realisticNpm(env).spawn })).out) as Record<string, unknown>;
         assert.deepEqual([json.npmPublished, json.claimed, json.claimWritten, json.status], [true, true, true, 'queued']);
@@ -339,7 +339,7 @@ test('publish: the claim code is written keeping the indent (2, 4, tabs), the tr
             ['2 spaces + newline', '  ', '\n'],
         ];
         for (const [label, indent, tail] of cases) {
-            env.store.accounts.get('qcli_pat_testtoken1')!.claims = [];
+            env.store.accounts.get('qd_pat_testtoken1')!.claims = [];
             plugin(env, web({ qodalis: { kind: 'web', publisher: 'qodalis-claim-old' } }));
             fs.writeFileSync(file, JSON.stringify(web({ qodalis: { kind: 'web', publisher: 'qodalis-claim-old' } }), null, indent) + tail);
             assert.equal((await env.run(['publish', '--yes'], { spawn: realisticNpm(env).spawn })).code, 0, label);
@@ -347,7 +347,7 @@ test('publish: the claim code is written keeping the indent (2, 4, tabs), the tr
             assert.equal(read(env), expected, label);
         }
         // a manifest without a qodalis block gets one at the end; CRLF files keep CRLF
-        env.store.accounts.get('qcli_pat_testtoken1')!.claims = [];
+        env.store.accounts.get('qd_pat_testtoken1')!.claims = [];
         fs.writeFileSync(file, JSON.stringify(web(), null, 2).replace(/\n/g, '\r\n') + '\r\n');
         assert.equal((await env.run(['publish', '--yes'], { spawn: realisticNpm(env).spawn })).code, 0);
         const text = read(env);
@@ -381,7 +381,7 @@ test('publish: interactive asks "Add qodalis.publisher <code> to package.json?";
         assert.deepEqual(asked, [`Add qodalis.publisher ${account.claimCode} to package.json?|false`, `Add qodalis.publisher ${account.claimCode} to package.json?|false`]);
 
         // --yes does not ask
-        env.store.accounts.get('qcli_pat_testtoken1')!.claims = [];
+        env.store.accounts.get('qd_pat_testtoken1')!.claims = [];
         plugin(env);
         asked.length = 0;
         assert.equal((await env.run(['publish', '--yes'], { spawn: realisticNpm(env).spawn })).code, 0);
@@ -468,7 +468,7 @@ test('publish: a claim still refused after 6 tries is ECLAIM "npm may still be u
 test('publish: claimed by another account (no retry) and a rate limit after npm stop before the submit; the rate limit says how to go on', async () => {
     await withStore({}, async (env) => {
         env.signIn();
-        env.store.addAccount('qcli_pat_bob', { name: 'bob', claims: [claim('@ada', '@ada/old')] });
+        env.store.addAccount('qd_pat_bob', { name: 'bob', claims: [claim('@ada', '@ada/old')] });
         plugin(env);
         const { waits, sleep } = instantSleep();
         const other = await env.run(['publish', '--yes'], { spawn: realisticNpm(env).spawn, sleep });
@@ -476,7 +476,7 @@ test('publish: claimed by another account (no retry) and a rate limit after npm 
         assert.deepEqual(waits, []);
         assert.equal(env.store.submissions.length, 0);
 
-        env.store.accounts.get('qcli_pat_bob')!.claims = [];
+        env.store.accounts.get('qd_pat_bob')!.claims = [];
         env.store.overrides.set('POST /me/claims', { status: 429, code: 'rate_limited', retryAfter: 60 });
         const rate = await env.run(['publish', '--yes'], { spawn: realisticNpm(env).spawn, sleep });
         assert.match(rate.err, /error ERATE: too many requests\. Try again in 60 s\./);
@@ -563,7 +563,7 @@ test('publish: store errors map to codes (reserved, rate limit with Retry-After,
         env.store.overrides.delete('POST /submissions');
 
         plugin(env, web({ name: '@qodalis/cli-kanban' }));
-        env.store.accounts.get('qcli_pat_testtoken1')!.claims.push(claim('@qodalis'));
+        env.store.accounts.get('qd_pat_testtoken1')!.claims.push(claim('@qodalis'));
         const reserved = await env.run(['publish', '--skip-npm']);
         assert.match(reserved.err, /EOWNER: this name is reserved/);
     });

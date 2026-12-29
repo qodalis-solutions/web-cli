@@ -31,7 +31,7 @@ describe('CliHttpClient', () => {
 
         let caught: unknown;
         try {
-            await client.get('http://x/api/v1/qcli/users');
+            await client.get('http://x/api/v1/qd/users');
         } catch (e) {
             caught = e;
         }

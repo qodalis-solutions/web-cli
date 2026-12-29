@@ -63,20 +63,20 @@ test('tokens: save, load, remove per normalised registry; the file stays 0600', 
     await withHarness({}, async (h) => {
         const store = new ConfigStore(h.home);
         assert.equal(store.loadToken('https://plugins.qodalis.com'), undefined);
-        store.saveToken('https://plugins.qodalis.com/', 'qcli_pat_secret1', 'alice');
-        store.saveToken('https://other.example.com', 'qcli_pat_secret2');
-        assert.deepEqual(store.loadToken('https://plugins.qodalis.com'), { token: 'qcli_pat_secret1', user: 'alice' });
+        store.saveToken('https://plugins.qodalis.com/', 'qd_pat_secret1', 'alice');
+        store.saveToken('https://other.example.com', 'qd_pat_secret2');
+        assert.deepEqual(store.loadToken('https://plugins.qodalis.com'), { token: 'qd_pat_secret1', user: 'alice' });
         assert.equal(mode(store.file), 0o600);
         assert.equal(store.removeToken('https://plugins.qodalis.com/'), true);
         assert.equal(store.removeToken('https://plugins.qodalis.com'), false);
-        assert.equal(store.loadToken('https://other.example.com')?.token, 'qcli_pat_secret2');
+        assert.equal(store.loadToken('https://other.example.com')?.token, 'qd_pat_secret2');
     });
 });
 
 test('config ls and config get never print a token', async () => {
     await withHarness({}, async (h) => {
         const store = new ConfigStore(h.home);
-        store.saveToken('https://plugins.qodalis.com', 'qcli_pat_topsecret', 'alice');
+        store.saveToken('https://plugins.qodalis.com', 'qd_pat_topsecret', 'alice');
         for (const argv of [['config', 'ls'], ['config', 'ls', '--json'], ['config', 'get', 'tokens'], ['config', 'get', 'tokens', '--json'], ['config', 'get', 'tokens.https://plugins.qodalis.com']]) {
             const r = await h.exec(argv);
             assert.equal(r.code, 0, argv.join(' '));

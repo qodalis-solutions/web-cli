@@ -138,8 +138,8 @@ async function run(
     );
 }
 
-const BASE = 'http://srv1.test/api/v1/qcli/jobs';
-const BASE2 = 'http://srv2.test/api/v1/qcli/jobs';
+const BASE = 'http://srv1.test/api/v1/qd/jobs';
+const BASE2 = 'http://srv2.test/api/v1/qd/jobs';
 
 const JOB: JobDto = {
     id: 'job-1',
@@ -936,8 +936,8 @@ describe('server jobs watch', () => {
         await waitFor(() => FakeWebSocket.instances.length === 2);
 
         const [ws1, ws2] = FakeWebSocket.instances;
-        expect(ws1.url).toBe('wss://srv1.test/ws/v1/qcli/events');
-        expect(ws2.url).toBe('ws://srv2.test/ws/v1/qcli/events');
+        expect(ws1.url).toBe('wss://srv1.test/ws/v1/qd/events');
+        expect(ws2.url).toBe('ws://srv2.test/ws/v1/qd/events');
 
         ws1.emit({ type: 'job:completed', jobId: 'job-1', duration: 1500 });
         ws1.emit({ type: 'other:event' });

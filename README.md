@@ -253,10 +253,10 @@ The other parts of Qodalis live in their own repositories:
 | Repository | What it is |
 | --- | --- |
 | [cli-games](https://github.com/qodalis-solutions/cli-games) | The game plugins (`@qodalis/cli-2048`, `-minesweeper` and the others) |
-| [cli-server-node](https://github.com/qodalis-solutions/cli-server-node) | Qodalis CLI server for Node.js (`@qodalis/cli-server-node`): server commands, shell, filesystem, data explorer, jobs, MCP |
-| [cli-server-dotnet](https://github.com/qodalis-solutions/cli-server-dotnet) | The Qodalis CLI server for ASP.NET Core (NuGet `Qodalis.Cli`) |
-| [cli-server-python](https://github.com/qodalis-solutions/cli-server-python) | The Qodalis CLI server for FastAPI (PyPI `qodalis-cli-server`) |
-| [qodalis-console](https://github.com/qodalis-solutions/qodalis-console) | Qodalis Console, the web interface of a server, served at `/qcli/admin` ([documentation](https://console.qodalis.com)) |
+| [server-node](https://github.com/qodalis-solutions/server-node) | Qodalis CLI server for Node.js (`@qodalis/server-node`): server commands, shell, filesystem, data explorer, jobs, MCP |
+| [server-dotnet](https://github.com/qodalis-solutions/server-dotnet) | The Qodalis CLI server for ASP.NET Core (NuGet `Qodalis.Server`) |
+| [server-python](https://github.com/qodalis-solutions/server-python) | The Qodalis CLI server for FastAPI (PyPI `qodalis-server`) |
+| [qodalis-console](https://github.com/qodalis-solutions/qodalis-console) | Qodalis Console, the web interface of a server, served at `/qd/admin` ([documentation](https://console.qodalis.com)) |
 | [mcp-cli](https://github.com/qodalis-solutions/mcp-cli) | `@qodalis/mcp-cli`: MCP server for Claude Code and other AI clients |
 | [pwa-cli](https://github.com/qodalis-solutions/pwa-cli) | The terminal as an installable PWA and an [Android app](https://play.google.com/store/apps/details?id=com.qodalis.cli) |
 | [Angular](https://github.com/qodalis-solutions/qodalis-cli-angular-example), [React](https://github.com/qodalis-solutions/qodalis-cli-react-example), [Vue](https://github.com/qodalis-solutions/qodalis-cli-vue-example) and [vanilla](https://github.com/qodalis-solutions/qodalis-cli-vanilla-example) examples | Starter apps using the npm packages ([try them online](#try-it-online)) |
@@ -268,10 +268,10 @@ Connecting a server: [Server integration](https://cli.qodalis.com/docs/server-in
 - **[`@qodalis/mcp-cli`](https://www.npmjs.com/package/@qodalis/mcp-cli)** gives Claude Code (or any MCP client) the docs, the published API declarations and the plugin scaffolder, with no server needed:
 
   ```bash
-  claude mcp add qcli -- npx -y @qodalis/mcp-cli
+  claude mcp add qd -- npx -y @qodalis/mcp-cli
   ```
 
-  Set `QCLI_URL` (and `QCLI_TOKEN`) to also expose a running server's commands, filesystem and data sources as MCP tools.
+  Set `QD_URL` (and `QD_TOKEN`) to also expose a running server's commands, filesystem and data sources as MCP tools.
 - **[llms.txt](https://cli.qodalis.com/llms.txt)** and **[llms-full.txt](https://cli.qodalis.com/llms-full.txt)**: the plugin API guide for language models.
 
 See [AI plugin development](https://cli.qodalis.com/docs/ai-plugin-development).

@@ -187,7 +187,7 @@ test('the node package.json: exact qodalis block, store keyword, files exclude p
         assert.equal(pkg.qodalis.publisher, undefined, 'qd publish adds the publisher');
         assert.deepEqual(pkg.files, ['dist', 'README.md']);
         assert.ok(!JSON.stringify(pkg.files).match(/python|dotnet/));
-        assert.match(pkg.peerDependencies['@qodalis/cli-server-abstractions'], /^\^1\.0\.0-beta\.\d+$/);
+        assert.match(pkg.peerDependencies['@qodalis/server-abstractions'], /^\^3\.1\.0$/);
         assert.equal(pkg.scripts.build, 'tsc -p tsconfig.json');
         assert.match(pkg.scripts.prepublishOnly, /build/);
     });
@@ -242,8 +242,8 @@ test('python: pyproject parses, entry point and names, files compile', () => {
         assert.equal(strings.name, 'acme-qodalis-kanban-board');
         assert.equal(strings.description, 'Boards for teams');
         assert.equal(strings['kanban-board'], 'acme_qodalis_kanban_board.plugin:create_plugin');
-        assert.match(toml, /\[project\.entry-points\."qodalis_cli\.plugins"\]/);
-        assert.match(toml, /"qodalis-cli-server-abstractions>=1\.0\.0b\d+"/);
+        assert.match(toml, /\[project\.entry-points\."qodalis_server\.plugins"\]/);
+        assert.match(toml, /"qodalis-server-abstractions>=3\.1\.0"/);
         assert.match(toml, /asyncio_mode = "auto"/);
         if (hasPython) for (const f of eachFile(r.dir, r.files, '.py')) pythonCheck(f);
     });
@@ -257,7 +257,7 @@ test('dotnet: csproj well-formed, PackageReference not ProjectReference, namespa
         assertWellFormedXml(read(r.dir, 'dotnet/tests/Acme.Qodalis.KanbanBoard.Tests.csproj'), 'tests csproj');
         assert.match(csproj, /<PackageId>Acme\.Qodalis\.KanbanBoard<\/PackageId>/);
         assert.match(csproj, /<TargetFramework>net10\.0<\/TargetFramework>/);
-        assert.match(csproj, /<PackageReference Include="Qodalis\.Cli" Version="1\.0\.0-beta\.\d+" \/>/);
+        assert.match(csproj, /<PackageReference Include="Qodalis\.Server" Version="3\.1\.0" \/>/);
         assert.ok(!csproj.includes('ProjectReference'));
         assert.match(csproj, /<Compile Remove="tests\/\*\*" \/>/);
         for (const f of eachFile(r.dir, r.files, '.cs')) {
@@ -268,7 +268,7 @@ test('dotnet: csproj well-formed, PackageReference not ProjectReference, namespa
             for (const part of ns[1].split('.')) assert.match(part, /^[A-Za-z_][A-Za-z0-9_]*$/, `${f}: namespace ${ns[1]}`);
         }
         const entry = read(r.dir, 'dotnet/KanbanBoardPluginEntry.cs');
-        assert.match(entry, /\[assembly: CliPlugin\(typeof\(Acme\.Qodalis\.KanbanBoard\.KanbanBoardPluginEntry\), Id = "kanban-board"\)\]/);
+        assert.match(entry, /\[assembly: QdPlugin\(typeof\(Acme\.Qodalis\.KanbanBoard\.KanbanBoardPluginEntry\), Id = "kanban-board"\)\]/);
     });
 });
 

@@ -86,7 +86,7 @@ export class FakeStore {
 
     private async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
         const url = new URL(req.url ?? '/', 'http://x');
-        const base = '/api/v1/qcli/marketplace';
+        const base = '/api/v1/qd/marketplace';
         let raw = '';
         for await (const chunk of req) raw += chunk;
         const method = req.method ?? 'GET';

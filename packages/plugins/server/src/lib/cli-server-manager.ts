@@ -161,7 +161,9 @@ export class CliServerManager implements DefaultServerProvider, ICliServerManage
             );
         } else {
             logger?.warn(
-                `Could not connect to server '${config.name}' at ${config.url}. Commands from this server will not be available.`,
+                `Could not connect to server '${config.name}' at ${config.url}. ${
+                    connection.incompatibility ?? 'Commands from this server will not be available.'
+                }`,
             );
             this.events?.emit('server:unavailable', {
                 name: config.name,

@@ -1,7 +1,7 @@
 import { QdError } from '../errors';
 import { isValidNpmName } from '../store/names';
 
-/** The names the store keeps for the Qodalis team (metadata.ts: `@qodalis/`, `qodalis`, `qodalis-cli*`). */
+/** The names the store keeps for the Qodalis team (metadata.ts: `@qodalis/`, `qodalis`, `qodalis-server*`). */
 const RESERVED_NAME = /^(@qodalis\/|qodalis$|qodalis-cli)/;
 const SCOPE = /^@[a-z0-9-~][a-z0-9-._~]*$/;
 

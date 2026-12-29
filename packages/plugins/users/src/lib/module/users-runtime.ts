@@ -119,7 +119,7 @@ export async function createUsersRuntime(
             );
         }
         serverUrl = serverConfig.url.replace(/\/+$/, '');
-        const baseUrl = serverUrl + '/api/v1/qcli';
+        const baseUrl = serverUrl + '/api/v1/qd';
 
         // Share the bearer token with every other request to this server
         let currentToken: string | undefined;
@@ -310,11 +310,11 @@ export function displayNameFor(
         : user.name;
 }
 
-/** Server URL of a custom backend exposing `baseUrl` (e.g. `http://host/api/v1/qcli`) */
+/** Server URL of a custom backend exposing `baseUrl` (e.g. `http://host/api/v1/qd`) */
 function backendServerUrl(backend: ICliUsersBackend): string | undefined {
     const baseUrl = (backend as { baseUrl?: unknown }).baseUrl;
     if (typeof baseUrl !== 'string') return undefined;
-    return baseUrl.replace(/\/+$/, '').replace(/\/api\/v1\/qcli$/, '');
+    return baseUrl.replace(/\/+$/, '').replace(/\/api\/v1\/qd$/, '');
 }
 
 /** Resolve a relative server URL (same-origin deployments) against the page origin */

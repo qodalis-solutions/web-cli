@@ -5,20 +5,20 @@
 The reports plugin lets you define a report once (parameters, datasets read through data providers, blocks that show them) and then view it in the Console, download it and send it on a schedule.
 
 - A **report** has `parameters`, `datasets` and `blocks` (`stat`, `table`, `chart`, `text` on a 12-column grid). Reports come from code (`origin: "code"`, read-only in the Console) or from the Console, terminal, API and MCP (`origin: "ui"`, with a `version` that a save must carry).
-- Packages (Plugin store, or code): reports `@qodalis/cli-server-plugin-reports` / `qodalis-cli-server-plugin-reports` / `Qodalis.Cli.Plugin.Reports`; Excel export `...-reports-xlsx` / `.Reports.Xlsx`; PDF and PNG export `...-reports-pdf` / `.Reports.Pdf` (needs a headless Chromium: `npx playwright-core install chromium`, `playwright install chromium`, or `chromiumPath`); .NET database storage `Qodalis.Cli.Plugin.Reports.EfCore`. Node and Python store in a database of the databases plugin with the `database` setting; without one, reports made in the Console, runs and schedules live in memory.
+- Packages (Plugin store, or code): reports `@qodalis/server-plugin-reports` / `qodalis-server-plugin-reports` / `Qodalis.Server.Plugin.Reports`; Excel export `...-reports-xlsx` / `.Reports.Xlsx`; PDF and PNG export `...-reports-pdf` / `.Reports.Pdf` (needs a headless Chromium: `npx playwright-core install chromium`, `playwright install chromium`, or `chromiumPath`); .NET database storage `Qodalis.Server.Plugin.Reports.EfCore`. Node and Python store in a database of the databases plugin with the `database` setting; without one, reports made in the Console, runs and schedules live in memory.
 - Optional services it uses: jobs (schedules are jobs `reports:schedule:<id>`), messaging (delivery), data explorer (SQL datasets, always present), databases (storage).
 - Settings: `database`, `maxRows` (50000), `timeoutSeconds` (60), `runRetentionDays` (30), `filesDir`, `linkSecret`; code option `publicBaseUrl` (absolute links), `background` (false in an API process whose worker runs schedules).
-- API at `/api/v1/qcli/reports`; permissions `reports:read`, `reports:run`, `reports:write`, `reports:schedule`, `reports:admin`.
+- API at `/api/v1/qd/reports`; permissions `reports:read`, `reports:run`, `reports:write`, `reports:schedule`, `reports:admin`.
 
 ### Reports: defining a report in code (Node, Python, .NET)
 
 Pass a definition to the builder: a plain object in Node, a dict with the same camelCase keys in Python, a `ReportDefinition` in .NET.
 
 ```typescript
-import { CliReportsBuilder } from '@qodalis/cli-server-plugin-reports';
+import { QdReportsBuilder } from '@qodalis/server-plugin-reports';
 
 mountPlugin(
-    new CliReportsBuilder()
+    new QdReportsBuilder()
         .useDatabase(databases, 'main')           // or leave out: in memory
         .useJobs(jobsPlugin.scheduler)             // schedules
         .addDataSource('app.stats', async (params, ctx) => ({ columns: ['plan', 'n'], rows: [['free', 10], ['pro', 4]] }))
@@ -33,9 +33,9 @@ mountPlugin(
 ```
 
 ```python
-from qodalis_cli_reports import CliReportsBuilder
+from qodalis_server_reports import QdReportsBuilder
 
-plugin = (CliReportsBuilder()
+plugin = (QdReportsBuilder()
     .use_database(databases, "main")
     .add_data_source("app.stats", stats)          # async def stats(params, ctx) -> rows | {"columns": [...], "rows": [...]}
     .add_report({"id": "app.plans", "title": "Plans", "parameters": [],
@@ -56,7 +56,7 @@ cli.AddReports(r => r
 // exports: cli.AddReportsXlsx(); cli.AddReportsPdf(o => o.PageSize = "Letter");
 ```
 
-Other plugins ship reports: Node and Python share a function `reports.definitions:<pluginId>` (taking the `reports` service) when they load before reports, or use the `reports` service (`add`, `addDataSource`, `addDataProvider`, `addExporter`, `run`) after it; .NET registers an `ICliReportContributor` in DI.
+Other plugins ship reports: Node and Python share a function `reports.definitions:<pluginId>` (taking the `reports` service) when they load before reports, or use the `reports` service (`add`, `addDataSource`, `addDataProvider`, `addExporter`, `run`) after it; .NET registers an `IQdReportContributor` in DI.
 
 ### Reports: the definition JSON (all servers)
 
@@ -100,7 +100,7 @@ Every dataset reads through a data provider, selected by `source.provider`; the 
 - **Your own**: implement `IReportDataProvider` and register it with `addDataProvider` (`add_data_provider`, `AddDataProvider`, or `IReportDataProvider` in DI on .NET; a plugin that loads before reports shares `reports.providers:<id>`). Members: `id`, `title`, `sources(caller?)` (each `{ id, title, description?, language?, dialect?, capabilities: { query, builder, schema, parameters, params? } }`), `canUse(caller, source)`, `execute(request)`; optional `schema`, `compile(source, model, params, { lenient })`, `validate(dataset)`. `execute` gets `source`, `query`, `model`, `options`, `parameters` (date ranges as `<key>_from` / `<key>_to`), `resolved`, `maxRows`, `timeoutMs`, `signal`, `timeZone`, `user`, `caller`, and answers `{ columns?, rows, truncated? }` with at most `maxRows` rows. Throw `ReportError.of(code, message, extra)` (`ReportException.Of` in .NET).
 
 ```typescript
-import { ReportError, type IReportDataProvider, type ReportDataRequest, type ReportsCaller } from '@qodalis/cli-server-plugin-reports';
+import { ReportError, type IReportDataProvider, type ReportDataRequest, type ReportsCaller } from '@qodalis/server-plugin-reports';
 
 export class RestJsonProvider implements IReportDataProvider {
     readonly id = 'rest';
@@ -133,7 +133,7 @@ export class RestJsonProvider implements IReportDataProvider {
 ```
 
 ```python
-from qodalis_cli_reports import IReportDataProvider, ReportError
+from qodalis_server_reports import IReportDataProvider, ReportError
 
 class RestJsonProvider(IReportDataProvider):
     id = "rest"
@@ -195,12 +195,12 @@ A dataset then says `"source": { "provider": "rest", "source": "signups" }`. Cap
 
 Formats: `csv` (one `dataset=`, or a zip per dataset; BOM, CRLF, `separator=semicolon`), `json`, `html` (self-contained), `svg` (one chart `block=`), `xlsx` (reports-xlsx), `pdf` and `png` (reports-pdf).
 
-- Download: `GET /api/v1/qcli/reports/{id}/export?format=csv&params=<url-encoded JSON>&timeZone=Europe/Chisinau&dataset=&block=`; file name `<id>-<yyyy-MM-dd-HHmm>.<ext>` in the run's time zone. `POST /{id}/runs/{runId}/link { format, expiresInHours? }` answers `{ url, token, expiresAt, name }`, a signed link served without sign-in at `/api/qcli/reports/files/{token}` (410 `link_expired`); links use `publicBaseUrl` or the request's origin.
+- Download: `GET /api/v1/qd/reports/{id}/export?format=csv&params=<url-encoded JSON>&timeZone=Europe/Chisinau&dataset=&block=`; file name `<id>-<yyyy-MM-dd-HHmm>.<ext>` in the run's time zone. `POST /{id}/runs/{runId}/link { format, expiresInHours? }` answers `{ url, token, expiresAt, name }`, a signed link served without sign-in at `/api/qd/reports/files/{token}` (410 `link_expired`); links use `publicBaseUrl` or the request's origin.
 - CSV and XLSX protect against formula injection: text starting with `=`, `+`, `-`, `@`, tab or CR gets a leading `'` in CSV and is a string cell in XLSX.
 - A schedule is `{ name, cron (5 fields), timeZone (IANA), params, formats, delivery, enabled }`; presets such as `last-7-days` resolve when it runs. `delivery`: `{ "kind": "messaging", "channel": "email"|"sms"|"push"|"chat", "to": ["a@b.c", "user:42"], "attach": true }` (template `reports.run.delivered`; files attached when the provider supports it, else signed links), `{ "kind": "hook" }` (the host's `deliver(run, files, schedule)`), or `null` (stored only). It is a jobs-plugin job `reports:schedule:<id>`; without the jobs plugin schedules answer 409 `jobs_unavailable`.
 
 ```bash
-curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" https://server/api/v1/qcli/reports/sales/schedules \
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" https://server/api/v1/qd/reports/sales/schedules \
   -d '{ "name": "Weekly sales", "cron": "0 8 * * 1", "timeZone": "Europe/Chisinau", "params": { "range": "last-7-days" }, "formats": ["pdf"],
         "delivery": { "kind": "messaging", "channel": "email", "to": ["owner@example.com"], "attach": true }, "enabled": true }'
 ```
@@ -212,7 +212,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 Reports can come from **definition sources** instead of code: configuration, JSON files, a drop-in directory, a package or assembly, an https URL, or your own. A source returns its **whole set** on every load; the plugin validates each definition like `addReport`, diffs it against the previous load and applies the difference. Content of a file, URL or configuration value: one definition, an array, or the export wrappers `{ "definition": {...} }` / `{ "definitions": [...] }` (the JSON of `reports definition <id>` and `reports import`). Files are UTF-8 JSON; a `.json` that is not a definition is an error.
 
 ```typescript
-new CliReportsBuilder()
+new QdReportsBuilder()
     .definitionsFromConfig(() => config.reports)                                   // id "configuration"; array, one definition, { definitions }, or object by key
     .addDefinitionFiles(['reports/*.json', 'shared/**/*.json'], { baseDir: __dirname }) // id "files"; watched (500 ms debounce)
     .addDefinitionDirectory('/etc/app/reports', { recursive: true })               // id "directory"; every *.json
@@ -222,7 +222,7 @@ new CliReportsBuilder()
 ```
 
 ```python
-(CliReportsBuilder()
+(QdReportsBuilder()
     .definitions_from_config({"sales": {...}})
     .add_definition_files(["reports/*.json"], base_dir=app_dir)
     .add_definition_directory("/etc/app/reports", recursive=True)
@@ -234,7 +234,7 @@ new CliReportsBuilder()
 
 ```csharp
 cli.AddReports(r => r
-    .AddDefinitionsFromConfiguration()                         // section Qcli:Reports:Definitions (appsettings, environment, secret store)
+    .AddDefinitionsFromConfiguration()                         // section Qd:Reports:Definitions (appsettings, environment, secret store)
     .AddDefinitionFiles(["reports/*.json", "shared/**/*.json"]) // relative to the content root
     .AddDefinitionDirectory("reports/drop-in", recursive: true)
     .AddEmbeddedDefinitions(typeof(Program).Assembly, "MyApp.Reports.")   // manifest resources ending .report.json
@@ -242,22 +242,22 @@ cli.AddReports(r => r
     .AddDefinitionSource<MyStoreSource>());                    // IReportDefinitionSource: Id, Title, Mode, LoadAsync, Watch (IChangeToken?)
 ```
 
-- **.NET configuration**: `IConfiguration` turns arrays into numbered keys, so the section is converted by the definition's schema (numbers and booleans where the model has them, free-form members by value shape). Environment variables use `__` (`Qcli__Reports__Definitions__0__Id=sales`); a definition may be one JSON string value (`Qcli__Reports__Definitions__sales='{"id":"sales",...}'`), parsed as is: the exact form for secrets.
+- **.NET configuration**: `IConfiguration` turns arrays into numbered keys, so the section is converted by the definition's schema (numbers and booleans where the model has them, free-form members by value shape). Environment variables use `__` (`Qd__Reports__Definitions__0__Id=sales`); a definition may be one JSON string value (`Qd__Reports__Definitions__sales='{"id":"sales",...}'`), parsed as is: the exact form for secrets.
 - **Ids and options**: a source id matches `^[a-z0-9][a-z0-9._-]{0,63}$`; built-ins take `id`, `title`, `mode`, `failOnError`; default ids `configuration`, `files`, `directory`, `embedded.<package>`, `url.<host>`.
 - **URL**: https only, no localhost or private address (every resolved address checked), no redirects, 15 s, 1 MB; refresh every `refreshMinutes` (default 15, min 1); the last good copy is used when the address is down at start.
 - **Modes**: `code` (default) = read-only reports with `origin: "code"`, `originSource`, `originDetail`; edit and delete answer 409 `code_report`; a reload replaces and removes. `seed` = imported once as UI reports; an existing id is never touched and a deleted seeded report is not created again.
 - **Conflicts and errors**: the same id in two code owners is an error naming both. At startup an invalid definition, unreadable file, unreachable URL without a cached copy or failing `load` stops the server with `Reports: source <id>: <file|key|url>: <path>: <message>` (`failOnError: false`, the default for URLs, logs instead). On a reload the previous set stays; the error is logged once, raised as the attention item `reports.source:<id>` and published as the event `reports:source-error`.
 - **Settings for store installs** (no restart): `definitionFiles`, `definitionDirectory`, `definitionUrls`, `definitionUrlToken` (secret, `Authorization: Bearer`), `definitionMode` (`code`|`seed`); relative paths are relative to the server's data directory; source ids `settings.files`, `settings.directory`, `settings.url.<host>`.
-- **See and reload**: `GET /api/v1/qcli/reports/definition-sources` and `POST .../definition-sources/{id}/reload` (`reports:admin`; 404 unknown, 409 `not_reloadable` for `code`/`plugins`, 422 `source_error`), `reports origins [--json]` and `reports origins reload <id>`, MCP `reports_origins`, the Console's Definition sources tab. `GET /reports?origin=<code|ui|source id>`; items carry `originSource`, `originTitle`, `originDetail`.
+- **See and reload**: `GET /api/v1/qd/reports/definition-sources` and `POST .../definition-sources/{id}/reload` (`reports:admin`; 404 unknown, 409 `not_reloadable` for `code`/`plugins`, 422 `source_error`), `reports origins [--json]` and `reports origins reload <id>`, MCP `reports_origins`, the Console's Definition sources tab. `GET /reports?origin=<code|ui|source id>`; items carry `originSource`, `originTitle`, `originDetail`.
 
 ### Reports: API and worker (split hosts)
 
 Run the plugin in the API with `background: false` and no `reports-pdf` (no Chromium), and in a worker with `background: true` and `reports-pdf`. Both use the same reports database, the same jobs plugin and the **same `filesDir`** (a shared volume; the worker writes the file, the API serves the link). A process that cannot do a piece of work hands it to one that can, through a queue in the reports store (runs in status `queued`; each background process takes what it can do every 5 seconds).
 
-- `GET /api/v1/qcli/capabilities` → `reports.formats` (this process) and `reports.queuedFormats` (formats only a live worker has).
+- `GET /api/v1/qd/capabilities` → `reports.formats` (this process) and `reports.queuedFormats` (formats only a live worker has).
 - Export in a format only a worker has (`GET`/`POST /reports/{id}/export`, `GET .../runs/{runId}/export`): **202** `{ runId, reportId, status: "queued", format }`. No live worker with the format: 400 `format_unavailable`.
 - Run now (`POST /reports/{id}/schedules/{sid}/run-now`) from a process without background work, or for a format only a worker has: **202** `{ queued: true, job: "reports:schedule:<sid>", runId }`.
-- Follow it with `GET /api/v1/qcli/reports/runs/{runId}` (`reports:read`): `{ runId, reportId, kind, status: "queued"|"running"|"done"|"failed", format?, queuedAt, error?: { code, message }, file?: { format, name, size, url, expiresAt } }`; `done` carries a signed link.
+- Follow it with `GET /api/v1/qd/reports/runs/{runId}` (`reports:read`): `{ runId, reportId, kind, status: "queued"|"running"|"done"|"failed", format?, queuedAt, error?: { code, message }, file?: { format, name, size, url, expiresAt } }`; `done` carries a signed link.
 - Failures: `no_worker` (queued 10 minutes, nobody took it), `interrupted` (the worker stopped), `file_unavailable` (the file is not in the API's `filesDir`).
 - Terminal: `reports export <id> --format pdf` waits with a spinner (up to `timeoutSeconds` + 30 s); `reports run-status <runId>` shows a run. MCP: `reports_export` answers `{ status: "queued", runId }`, `reports_run_status { runId }` follows it. The worker publishes `reports:export-ready` / `reports:export-failed` to the user who asked; the Console shows "Preparing… in the worker".
 
@@ -285,5 +285,5 @@ reports schedules run|enable|disable|rm <schedule-id>
 
 Dataset flags: `--provider --source`, then `--query` / `--query-file`, or `--table <schema.table> --column column[:aggregate|bucket][:name] --where "column op value|@param" --order column[:desc] --limit N`, plus `--map queryParam=reportParam`. Block flags: `--type stat|table|chart|text --on <dataset> --block-title --width`; stat `--value --aggregate --label --format --compare`; table `--columns --sort`; chart `--kind --x --y column[:aggregate] --split --bucket --format --stacked --horizontal --percent`; text `--markdown`. Without `--block`, blocks are suggested from the datasets; `--no-blocks` adds none. A definition error prints `Error: path: message`.
 
-- MCP tools (when the server enables MCP at `/api/qcli/mcp`): read `reports_list`, `reports_get`, `reports_run` (summary and the first 50 rows per dataset), `reports_export` (a signed link), `reports_providers`, `reports_sources`, `reports_schema` (these three need `reports:write`); write, hidden in read-only mode: `reports_create` (`definition`), `reports_update` (`id`, `definition` with its `version`), `reports_delete`, `reports_preview` (`definition`, `params`, `timeZone`, `maxRows`), `reports_compile` (`provider`, `source`, `model`), `reports_schedule_create|update|delete`. A failed call is an error result `path: message` with `{ error, code, path? }` so the client can fix the definition and retry.
+- MCP tools (when the server enables MCP at `/api/qd/mcp`): read `reports_list`, `reports_get`, `reports_run` (summary and the first 50 rows per dataset), `reports_export` (a signed link), `reports_providers`, `reports_sources`, `reports_schema` (these three need `reports:write`); write, hidden in read-only mode: `reports_create` (`definition`), `reports_update` (`id`, `definition` with its `version`), `reports_delete`, `reports_preview` (`definition`, `params`, `timeZone`, `maxRows`), `reports_compile` (`provider`, `source`, `model`), `reports_schedule_create|update|delete`. A failed call is an error result `path: message` with `{ error, code, path? }` so the client can fix the definition and retry.
 - Recommended order for an AI client building a report: `reports_sources` (pick a source and its dialect), `reports_schema` (real table and column names), `reports_compile` (check a visual model), `reports_preview` (check the whole definition with sample parameters), `reports_create`, then `reports_run`.

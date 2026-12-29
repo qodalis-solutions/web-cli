@@ -35,7 +35,7 @@ function fakeServers(seen: Record<string, string>[] = []): void {
         seen.push({ ...((init?.headers as Record<string, string>) ?? {}) });
         const json = (body: unknown) =>
             Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
-        if (url.endsWith('/api/qcli/versions')) return json({ supportedVersions: [1], preferredVersion: 1 });
+        if (url.endsWith('/api/qd/versions')) return json({ supportedVersions: [1], preferredVersion: 1 });
         if (url.endsWith('/commands')) return json([{ command: 'echo', description: 'Echo from the server' }]);
         return Promise.resolve(new Response('', { status: 404 }));
     }) as typeof fetch);
@@ -225,7 +225,7 @@ describe('the server module on unload and init again', () => {
             await gate;
             const json = (body: unknown) =>
                 new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
-            if (url.endsWith('/api/qcli/versions')) return json({ supportedVersions: [1], preferredVersion: 1 });
+            if (url.endsWith('/api/qd/versions')) return json({ supportedVersions: [1], preferredVersion: 1 });
             if (url.endsWith('/commands')) return json([{ command: 'echo', description: 'Echo from the server' }]);
             return new Response('', { status: 404 });
         }) as typeof fetch);

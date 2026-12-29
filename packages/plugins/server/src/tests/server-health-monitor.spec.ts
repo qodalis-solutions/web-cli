@@ -29,7 +29,7 @@ describe('Server health monitor (server-health:<name>)', () => {
     let visibility: DocumentVisibilityState;
 
     const probes = () =>
-        fetchSpy.calls.all().filter((c) => String(c.args[0]).endsWith('/api/qcli/versions')).length;
+        fetchSpy.calls.all().filter((c) => String(c.args[0]).endsWith('/api/qd/versions')).length;
 
     beforeEach(() => {
         server = 'up';
@@ -42,6 +42,7 @@ describe('Server health monitor (server-health:<name>)', () => {
         fetchSpy = spyOn(globalThis, 'fetch').and.callFake(async (input: any) => {
             if (server === 'down') throw new TypeError('Failed to fetch');
             const url = String(input);
+            if (url.endsWith('/api/qd/versions')) return reply(200, { supportedVersions: [1], preferredVersion: 1, serverVersion: '3.1.0' });
             if (url.endsWith('/commands')) {
                 if (server === 'sign-in') return reply(401);
                 return reply(200, [{ command: 'status', description: 'Status' }]);

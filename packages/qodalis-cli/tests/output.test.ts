@@ -6,7 +6,7 @@ import { SpawnResult } from '../src/deps';
 import { samplePlugin } from './helpers/fake-store';
 import { withStore } from './helpers/with-store';
 
-const SECRET = 'qcli_pat_supersecretvalue';
+const SECRET = 'qd_pat_supersecretvalue';
 const spawn = async (_c: string, args: string[]): Promise<SpawnResult> => ({ code: 0, stdout: args[0] === '--version' ? '10.0.0' : args[0] === 'pack' ? '[{"files":[{"path":"package.json"}]}]' : 'npmuser', stderr: '' });
 
 test('--json prints exactly one JSON document and nothing on stderr; no token appears anywhere, also with --verbose', async () => {

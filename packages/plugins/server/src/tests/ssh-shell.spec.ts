@@ -69,7 +69,7 @@ describe('ssh (shell over WebSocket)', () => {
         const run = new CliSshCommandProcessor().processCommand({ command: 'ssh', value: 'node' } as any, context);
         await flush();
         const socket = FakeSocket.last;
-        expect(socket.url).toContain('/ws/v1/qcli/shell?cols=80&rows=24');
+        expect(socket.url).toContain('/ws/v1/qd/shell?cols=80&rows=24');
         socket.push({ type: 'ready', os: 'linux', shell: 'sh' });
         expect(context.enterFullScreenMode).toHaveBeenCalled();
         socket.push({ type: 'stdout', data: 'hi' });

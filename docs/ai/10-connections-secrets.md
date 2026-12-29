@@ -30,9 +30,9 @@ connections rm cache --force
 A plugin that needs a database, Redis or a broker declares a setting of type `connection` and reads the resolved connection, instead of keeping a connection string of its own.
 
 ```typescript
-import type { CliConfigSettingDefinition, CliPluginContext, CliPluginEntryResult } from '@qodalis/cli-server-abstractions';
+import type { QdConfigSettingDefinition, QdPluginContext, QdPluginEntryResult } from '@qodalis/server-abstractions';
 
-export const settings: CliConfigSettingDefinition[] = [
+export const settings: QdConfigSettingDefinition[] = [
     {
         key: 'connection',
         label: 'Redis',
@@ -43,7 +43,7 @@ export const settings: CliConfigSettingDefinition[] = [
     },
 ];
 
-export async function createPlugin(context: CliPluginContext): Promise<CliPluginEntryResult> {
+export async function createPlugin(context: QdPluginContext): Promise<QdPluginEntryResult> {
     await context.settings({ title: 'My cache', description: 'A cache on Redis', settings });
     // context.connections is undefined on a server older than connections and for a plugin of load order 20 or less: keep a fallback
     const resolved = context.connections?.forSetting('connection');
@@ -99,11 +99,11 @@ On the first start with connections, every plugin that existed keeps using the s
 - A plugin's old connection string or URL becomes a connection named after the plugin (or after its `name` setting for a data explorer provider, `-2`, `-3` on a clash), its secret moved into the vault, the old setting cleared, and the plugin's `connection` setting holds that name. Identical strings of one type share one connection.
 - Every plugin that existed ends with an **explicit value** in each connection setting: the name its old value became, an old explicit name kept, nothing when a code option gives the value, otherwise `none` (what it did before: memory, its own file, or needs configuration). `events-database` keeps its old default as the explicit name `main`.
 - Connections created by the upgrade are created **without becoming the default**. When every plugin of that start has been upgraded, each kind that has stored connections and no default gets the first created one as its default. By then every existing plugin has an explicit value, so the default only serves plugins installed later and fresh servers, where an empty value means the default. For an administrator: **Default (name)** in a plugin's picker follows whatever connection is the default of the kind (change the default and the plugin follows), and **None** means no connection at all, so the plugin keeps doing what it did before. A plugin installed after the upgrade starts on **Default**.
-- Whether the plugins of a start predate connections is decided once for the whole server (an `era` marker in the connection store). A failure leaves that plugin's old settings in place and the next start tries again. Back up the data folder first: a server older than this release cannot read settings that moved into the vault. The files to back up: `connections.json` (`QCLI_CONNECTIONS_FILE` or the createCliServer option `connections: { file }` moves it), `data-explorer/sources.json` (option `dataExplorerSources: { file }`), `secrets.json`, `secrets.key`, `secret-mounts.json` and `secrets-usage.json`; a shared settings store holds the same records itself.
+- Whether the plugins of a start predate connections is decided once for the whole server (an `era` marker in the connection store). A failure leaves that plugin's old settings in place and the next start tries again. Back up the data folder first: a server older than this release cannot read settings that moved into the vault. The files to back up: `connections.json` (`QD_CONNECTIONS_FILE` or the createQdServer option `connections: { file }` moves it), `data-explorer/sources.json` (option `dataExplorerSources: { file }`), `secrets.json`, `secrets.key`, `secret-mounts.json` and `secrets-usage.json`; a shared settings store holds the same records itself.
 
 ### Connections: REST API (all servers)
 
-Connections have a REST API under `/api/v1/qcli/connections` that the Console, the `connections` command and scripts share.
+Connections have a REST API under `/api/v1/qd/connections` that the Console, the `connections` command and scripts share.
 
 | Route | Permission | Notes |
 |---|---|---|
@@ -121,7 +121,7 @@ Connections have a REST API under `/api/v1/qcli/connections` that the Console, t
 - Errors are `{ error, code }`; `code` is `invalid` (400, with `fields`), `forbidden` (403, a missing permission), `not_found` (404), `exists`, `in_use`, `read_only_origin`, `default_in_code`, `version_conflict` (409), `rate_limited` (429) or `not_ready` (503, before the service started). A body with a key the request does not take is a 400, and so is a key given twice in the JSON (`invalid`, `fields.<key>: "given twice"`, nested as `settings.host`; the same on `/secrets` and `/data-explorer/admin/sources`). A body is read up to 1 MB (413 beyond). Audited: create, update, delete, default and test (name and actor only).
 
 ```bash
-curl -s -X POST http://localhost:8047/api/v1/qcli/connections -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+curl -s -X POST http://localhost:8047/api/v1/qd/connections -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"name":"main","type":"postgres","settings":{"host":"db.example.com","database":"app","username":"app","password":"pw-demo-1"},"default":true}'
 ```
 
@@ -133,7 +133,7 @@ A data explorer source is a stored record that points at a connection, so one pr
 - In the Console, the Data Explorer page's source picker ends with **Add data source…** and **Manage sources…** (both need `data:admin`). The dialog picks or creates the connection, then name, description, the source type (only when several fit), read-only, rows at most, timeout, and a "Limits and protection" group. Manage sources lists stored and code sources with their state (`ready` or `error` with a message) and edits or deletes the stored ones.
 - A source that cannot be opened (missing connection, missing provider plugin, unreadable secret) stays in the list with `state: "error"` and a message that holds no credential, and is not offered for queries. Create, update, delete and a change of the connection apply at once, without a restart; open tabs and saved queries of a deleted source keep their text and ask for another source.
 - Sources declared in code (`builder.addDataExplorerProvider(provider, options)`) are unchanged and read-only in the Console (`origin: "code"`).
-- Routes under `/api/qcli/data-explorer` (the prefix keeps needing `data:query`; managing needs `data:admin`): `GET /source-types`, `GET|POST /admin/sources`, `GET|PUT|DELETE /admin/sources/{name}` (`PUT` needs `expectedVersion`, an update names only what it changes, the name cannot change, a code source answers 409 `read_only_origin`), `POST /admin/sources/test` (`{ connection, type? }`). Before the source manager has started every admin route answers 503 `not_ready`. `GET /sources` is unchanged and each item gains `type` and `origin`.
+- Routes under `/api/qd/data-explorer` (the prefix keeps needing `data:query`; managing needs `data:admin`): `GET /source-types`, `GET|POST /admin/sources`, `GET|PUT|DELETE /admin/sources/{name}` (`PUT` needs `expectedVersion`, an update names only what it changes, the name cannot change, a code source answers 409 `read_only_origin`), `POST /admin/sources/test` (`{ connection, type? }`). Before the source manager has started every admin route answers 503 `not_ready`. `GET /sources` is unchanged and each item gains `type` and `origin`.
 - Terminal: `data sources list`, `data sources types`, `data sources add <name> --connection <name> [--type] [--description] [--read-write] [--max-rows] [--timeout]`, `data sources set <name> …` (only the options given change), `data sources rm <name>`.
 
 ```bash
@@ -146,7 +146,7 @@ data sources set billing --read-write
 A provider plugin for a new kind of data registers a source type that builds a provider on a resolved connection.
 
 ```typescript
-import { DataExplorerLanguage, DataExplorerOutputFormat, dataExplorerConnectionTester, type CliPluginContext, type CliPluginEntryResult, type DataExplorerSourceType } from '@qodalis/cli-server-abstractions';
+import { DataExplorerLanguage, DataExplorerOutputFormat, dataExplorerConnectionTester, type QdPluginContext, type QdPluginEntryResult, type DataExplorerSourceType } from '@qodalis/server-abstractions';
 
 export const sourceType: DataExplorerSourceType = {
     type: 'postgres',
@@ -160,7 +160,7 @@ export const sourceType: DataExplorerSourceType = {
     check: async (provider) => ({ serverVersion: '16' }),   // the cheapest check that the source answers
 };
 
-export async function createPlugin(context: CliPluginContext): Promise<CliPluginEntryResult> {
+export async function createPlugin(context: QdPluginContext): Promise<QdPluginEntryResult> {
     context.builder.addDataExplorerSourceType?.(sourceType);
     context.builder.addConnectionTester?.('postgres', dataExplorerConnectionTester(sourceType));
     await context.settings({ title: 'Data explorer: PostgreSQL', description: 'A PostgreSQL source type', settings: [] });
@@ -182,7 +182,7 @@ builder.addChoiceProvider(
     { permission: 'billing:read' },   // without it the caller gets an empty list, so a form degrades to free text
 );
 
-export const settings: CliConfigSettingDefinition[] = [
+export const settings: QdConfigSettingDefinition[] = [
     { key: 'plan', label: 'Plan', type: 'string', choices: { provider: 'billing.plans', params: { group: 'team' }, allowCustom: false } },
     { key: 'hosts', label: 'Hosts', type: 'string[]', choices: { provider: 'docker.hosts' } },
 ];
@@ -191,18 +191,18 @@ export const settings: CliConfigSettingDefinition[] = [
 - A choice is `{ value, label?, description?, group?, badge?, disabled? }`. An answer holds at most **50** options and the `total` that matched; `q` filters on `value` and `label`. A provider answers for the caller (`request.caller`): a list never shows what the caller may not see or grant.
 - `choices: { provider, params?, allowCustom? }` works on `string` (one) and `string[]` (several). On write the server checks each value against the provider unless `allowCustom` (suggestions only: patterns and names that do not exist yet stay possible). A provider whose answer is cut by `q` should pass `has(value, request)` in its options, which says whether it offers exactly that value.
 - `addChoiceProvider(id, provider, { permission?, has?, replace? })`; an id is lower case letters, digits, `_`, `-`, `.`. A second registration of an id throws unless `replace`.
-- Route: `GET /api/v1/qcli/choices/{provider}?q=&<params>` → `{ items, total }` for any signed-in caller; `GET /api/v1/qcli/config/choices/{provider}` (`config:read`) is the alias. An unknown provider is 404 `unknown_choice_provider`. A step input of a flow or a job parameter takes the same keyword (`choices: { provider, paramsFrom?, allowCustom? }`; `paramsFrom: { project: 'project' }` takes a provider parameter from another input of the form).
+- Route: `GET /api/v1/qd/choices/{provider}?q=&<params>` → `{ items, total }` for any signed-in caller; `GET /api/v1/qd/config/choices/{provider}` (`config:read`) is the alias. An unknown provider is 404 `unknown_choice_provider`. A step input of a flow or a job parameter takes the same keyword (`choices: { provider, paramsFrom?, allowCustom? }`; `paramsFrom: { project: 'project' }` takes a provider parameter from another input of the form).
 - Providers the server ships: `connections` (`kind`, `types`, `none=<label>`), `secrets`, `permissions` (only the caller's), `mcp-tools`, `cache-namespaces`, `time-zones`, `event-types`, `data-sources`, and those of plugins (`groups`, `users`, `docker.hosts`, `docker.containers`, `flows`, `jobs`, `reports`, `messaging.templates`, `tasks.projects`, …).
-- Other hints a definition can carry for the form: `placeholder`, `unit`, `group`, `endpoint`, `advanced: true` (under a collapsed "Advanced"), `visibleWhen: { key, equals? | in? | notEmpty? | startsWith? | anyOf? }` (a hidden setting is not required and keeps its stored value) and `items: { fields, keyField? }` on a `json` setting (edited as rows). Older Consoles ignore them. To add such hints to definitions that already exist, `addConfigHints(settings, { apiKey: { group: 'Access', advanced: true } })` (from `@qodalis/cli-server-abstractions`) sets them by key and throws on a key the settings do not have.
+- Other hints a definition can carry for the form: `placeholder`, `unit`, `group`, `endpoint`, `advanced: true` (under a collapsed "Advanced"), `visibleWhen: { key, equals? | in? | notEmpty? | startsWith? | anyOf? }` (a hidden setting is not required and keeps its stored value) and `items: { fields, keyField? }` on a `json` setting (edited as rows). Older Consoles ignore them. To add such hints to definitions that already exist, `addConfigHints(settings, { apiKey: { group: 'Access', advanced: true } })` (from `@qodalis/server-abstractions`) sets them by key and throws on a key the settings do not have.
 
 ### Secrets vault: what it is, the master key and references (all servers)
 
 The secrets vault keeps passwords, tokens, keys and certificates encrypted on the server, and settings, connections and plugins point at them by name.
 
-- Where: Console, System page, **Secrets** tab (permission `secrets:read`), the `secrets` server command and `/api/v1/qcli/secrets`. Four permissions: `secrets:read` (names and metadata), `secrets:write`, `secrets:reveal` (see a value, with an audit entry) and `secrets:admin` (rules, rekey, migrate, export, restore, mounts, deleting versions). A value is never in an API answer except a reveal, a version reveal and the generator (an export carries values only encrypted with the passphrase), never in a log line, audit entry, error or event.
-- Encryption: every secret has its own random 32-byte data key (AES-256-GCM), wrapped by the **master key**. Set the master key with, first one that is set wins: `QCLI_SECRETS_KEY` (32 bytes as base64, base64url or hex; anything else stops the server at start), `QCLI_SECRETS_KEY_FILE` (a file holding the same), the host's code option `secrets: { key }`, else a key generated into `<dataDir>/secrets.key` (mode 0600) on the first secret, with a warning: the key then sits next to the data it protects. Several copies of a server sharing one settings store need one of the first three; without a key writes are refused (409 `no_key`). A key generated on a shared settings store makes the vault read-only until one of the first three is set (the copies would not share it).
-- Master key rotation: put the old keys in `QCLI_SECRETS_KEY_PREVIOUS` (comma separated), then run `secrets rekey` (or `POST /rekey`), which re-wraps every data key (values are not re-encrypted). A secret whose key is unknown is listed **Unreadable** with the key id it needs and is left as it is.
-- Files in the data folder: `secrets.json` (`QCLI_SECRETS_FILE` moves it), `secret-mounts.json`, `secrets-usage.json`, and `secrets-input/` for the files the commands read. A shared settings store (Redis, a database) keeps the same records instead.
+- Where: Console, System page, **Secrets** tab (permission `secrets:read`), the `secrets` server command and `/api/v1/qd/secrets`. Four permissions: `secrets:read` (names and metadata), `secrets:write`, `secrets:reveal` (see a value, with an audit entry) and `secrets:admin` (rules, rekey, migrate, export, restore, mounts, deleting versions). A value is never in an API answer except a reveal, a version reveal and the generator (an export carries values only encrypted with the passphrase), never in a log line, audit entry, error or event.
+- Encryption: every secret has its own random 32-byte data key (AES-256-GCM), wrapped by the **master key**. Set the master key with, first one that is set wins: `QD_SECRETS_KEY` (32 bytes as base64, base64url or hex; anything else stops the server at start), `QD_SECRETS_KEY_FILE` (a file holding the same), the host's code option `secrets: { key }`, else a key generated into `<dataDir>/secrets.key` (mode 0600) on the first secret, with a warning: the key then sits next to the data it protects. Several copies of a server sharing one settings store need one of the first three; without a key writes are refused (409 `no_key`). A key generated on a shared settings store makes the vault read-only until one of the first three is set (the copies would not share it).
+- Master key rotation: put the old keys in `QD_SECRETS_KEY_PREVIOUS` (comma separated), then run `secrets rekey` (or `POST /rekey`), which re-wraps every data key (values are not re-encrypted). A secret whose key is unknown is listed **Unreadable** with the key id it needs and is left as it is.
+- Files in the data folder: `secrets.json` (`QD_SECRETS_FILE` moves it), `secret-mounts.json`, `secrets-usage.json`, and `secrets-input/` for the files the commands read. A shared settings store (Redis, a database) keeps the same records instead.
 - **A reference** is the text `secret://<name>`, or `secret://<name>#<field>` for a field of a typed secret (`secret://prod/db#password`, a `json` secret takes a dot path `#smtp.user`). Where a setting, a connection field or a mount credential takes a secret, the Console offers **Use a saved secret** (it stores a reference) or a typed value (it stores the managed secret `config:<provider>:<section>:<key>`, `connection:<name>:<field>` or `mount:<id>:<field>`). A setting of type `secret` that still holds plain text from before works until **Move them into the vault** (`secrets migrate`, `secrets:admin`); new writes always go to the vault.
 - In flows: `{{ secrets["prod/db"].password }}` beside `{{ secrets.NAME }}`.
 - Who may point at a secret: a reference is resolved only for someone who may **use** the secret by the vault's rules, and it is checked when it is saved (settings, connections, mount credentials, flows, jobs). Anyone who is not an administrator hears one answer, "that secret does not exist or you may not use it", whether the secret is missing, hidden, owned by a plugin, managed or an environment record. `name@env` is never resolved by a reference.
@@ -236,7 +236,7 @@ Folders group secrets by path, rules say who may do what in them, and a secret c
 - A **rule** is `{ subject: { kind, id }, actions }` with `kind` one of `user`, `group`, `plugin`, `flow`, `token` and actions from `use` (resolve at run time), `read` (see it listed), `reveal`, `write`, `admin` (rules and deletion). `reveal` also gives `read`; `write` gives `use` and `read`; `admin` gives all five. Rules sit on a folder or on a secret; a secret's effective rules are its own plus those of every folder above it, unless `inherit: false` cuts the chain at that level.
 - For people, the four global permissions stay the ceiling. A path with no rule for people behaves as without rules; once a rule for a user, group or token applies, a person needs the global permission **and** a matching rule. A holder of `secrets:admin` always passes. For plugins and flows, without rules a plugin reads what it owns and what is shared and a flow reads shared secrets; a rule can grant either `use` on something it does not own, and `inherit: false` with no `use` rule denies it. Managed secrets and secrets in a mounted vault take no rules of their own (set them on the folder).
 - A secret a person may not read answers 404, exactly as a missing one, in every route and command, and is absent from lists and counts. Changing the **owner** of a secret is a change of its rules (the `admin` right on it or `secrets:admin`). The Access tab shows the rules with where each comes from and a "who can use this" check (`GET /secrets/-/access/check?name=&subject=kind:id&action=`).
-- **Environments**: the server has an environment name (`QCLI_ENVIRONMENT` or the host option `environment`; lower case letters, digits, `-`, at most 32; none set means the base). The known ones are the setting `secrets.secrets.environments` (default `dev, staging, prod`) plus the current. A secret has a base value and optionally a value per environment, each with its own versions, expiry and rotation; type, description, rules and folder are shared. `secret://name` resolves to the current environment's value, else the base. The Console's environment selector and `?env=` on the secret routes (and `--env` on the commands) read and write one environment's value.
+- **Environments**: the server has an environment name (`QD_ENVIRONMENT` or the host option `environment`; lower case letters, digits, `-`, at most 32; none set means the base). The known ones are the setting `secrets.secrets.environments` (default `dev, staging, prod`) plus the current. A secret has a base value and optionally a value per environment, each with its own versions, expiry and rotation; type, description, rules and folder are shared. `secret://name` resolves to the current environment's value, else the base. The Console's environment selector and `?env=` on the secret routes (and `--env` on the commands) read and write one environment's value.
 
 ```bash
 secrets folder-set prod --description "Production" --rule "group:ops=read,use;user:ann=admin" --no-inherit
@@ -272,7 +272,7 @@ A mount attaches an external vault to a folder of this vault, so its secrets app
 - In the Console, the Secrets tab has two views, **Secrets** and **Connected vaults**; **Connect a vault** asks which vault, a folder path (for example `vault/prod`; mounts cannot nest and the folder must not hold secrets yet), the backend's own form (with **Test**), refresh interval and read-only. A mount's path has 1 to 7 segments and at most 150 characters. The same is `secrets mount-add <path> --backend <id> [--setting key=value] [--secret key] [--read-only]`, `mount-test`, `mount-refresh`, `mount-rm`, `mounts`, `mount-backends`.
 - Values are read into memory at start and every `refreshSeconds` (default 300, 30 to 86400; **Refresh now** does it on demand). A mount is `pending`, `ok`, `stale` (the last refresh failed: the last values are served, for at most `maxStaleSeconds`, default 86400; 60 to 2592000, and not less than `refreshSeconds`) or `error` (nothing is served; it shows in the health list and notifications). Types, expiry and rotation dates are kept locally for mounted secrets; a secret that disappears from the backend is listed **Missing** until its local metadata is removed.
 - Credentials of a mount are managed secrets `mount:<id>:<field>` (or a `secret://` reference). **When the address changes** (the HashiCorp address, the AWS region or endpoint, the Azure vault URL or sign-in address, a CA certificate, skipping TLS verification) the saved credentials are not reused and must be entered again.
-- A mount is read-only when its setting says so or when the backend cannot write; otherwise a change writes through to the backend and versions come from it. A mount declared in code or by a plugin is read-only in the Console. A host declares one with `builder.addSecretMount(id, { path, backend, settings })` (the builder of createCliServer; it is not on `context.builder` of a plugin). Removing a mount removes its secrets from this server and its credentials, never anything in the external vault.
+- A mount is read-only when its setting says so or when the backend cannot write; otherwise a change writes through to the backend and versions come from it. A mount declared in code or by a plugin is read-only in the Console. A host declares one with `builder.addSecretMount(id, { path, backend, settings })` (the builder of createQdServer; it is not on `context.builder` of a plugin). Removing a mount removes its secrets from this server and its credentials, never anything in the external vault.
 
 | Backend | Settings (secrets in bold) |
 |---|---|
@@ -291,7 +291,7 @@ secrets mount-test vault-prod
 
 ### Secrets vault: REST API (all servers)
 
-The vault's API is under `/api/v1/qcli/secrets`; because a name holds `/`, a secret's own actions sit behind `/-/`.
+The vault's API is under `/api/v1/qd/secrets`; because a name holds `/`, a secret's own actions sit behind `/-/`.
 
 | Route | Permission | |
 |---|---|---|
@@ -337,12 +337,12 @@ context.secrets?.onChange((name, change) => { /* 'set' | 'deleted': never a valu
 - `context.secrets` is undefined for a plugin of load order 20 or less and on a server older than the vault (keep a fallback). It is scoped: it reads shared secrets and the plugin's own, writes and deletes only its own (a write to another owner throws `scope`), and the rules of the vault can grant a plugin `use` on a folder or secret it does not own, or deny it (`inherit: false`). A plugin creates its own secrets only where the rules allow it: not in a folder that cuts it off, not in a mount.
 - `resolveSync(valueOrReference)` and `getSync(name, field?)` read the in-memory map the vault keeps current, for code that cannot await (settings are read synchronously). Reference an environment-specific value by name only (`secret://billing/key`): the server picks its own environment's value.
 - The service is also published to flows as `flows.secrets` (`{{ secrets.NAME }}` and `{{ secrets["a/b"].field }}`).
-- **A backend** for an external vault implements `ICliSecretBackend` and is registered by the plugin; a mount of it is made by the administrator.
+- **A backend** for an external vault implements `IQdSecretBackend` and is registered by the plugin; a mount of it is made by the administrator.
 
 ```typescript
-import type { CliPluginContext, CliPluginEntryResult, ICliSecretBackend } from '@qodalis/cli-server-abstractions';
+import type { QdPluginContext, QdPluginEntryResult, IQdSecretBackend } from '@qodalis/server-abstractions';
 
-const backend: ICliSecretBackend = {
+const backend: IQdSecretBackend = {
     id: 'my-vault',
     title: 'My Vault',
     settings: [                                            // the mount's form: fields as setting definitions
@@ -359,11 +359,11 @@ const backend: ICliSecretBackend = {
     }),
 };
 
-export async function createPlugin(context: CliPluginContext): Promise<CliPluginEntryResult> {
+export async function createPlugin(context: QdPluginContext): Promise<QdPluginEntryResult> {
     context.builder.addSecretBackend?.(backend);           // an older server has no backends: say so
 }
 ```
 
 - `list(prefix)` returns everything under the prefix, nested folders included, each with its content (the mount keeps them all in memory; the shipped backends stop at 5000. Cap your own list). An item is `{ name, type?, value?, fields?, version?, createdAt?, updatedAt?, expiresAt?, description? }`; the mount maps the backend's names to vault names (segments of letters, digits, `.`, `_`, `-`; a name that cannot be mapped is counted as skipped). Optional `versions(name)`/`getVersion(name, v)` give versions, `dispose()` releases sessions. `put` and `delete` are optional too: with `capabilities.write: true` but no `put`, a write fails, so a writable backend implements `put` and `delete` (and says `write: true`).
 - Calls reject with an `Error` whose message holds **no credential** (the mount scrubs known values, but do not rely on it). Honour `context.timeoutMs` and `context.readOnly`. Mark fields that decide where credentials go `endpoint: true`, and use `group`, `advanced` and `visibleWhen` to shape the form.
-- A host declares a mount in code instead of asking an administrator, with `builder.addSecretMount(...)` on the builder of createCliServer (not on `context.builder` of a plugin, which has no such method): `builder.addSecretMount('prod', { path: 'vault/prod', backend: 'hashicorp-vault', settings: { address: 'https://vault.example.com:8200', token: { secretRef: 'vault/bootstrap-token' } } })`. It is read-only in the Console.
+- A host declares a mount in code instead of asking an administrator, with `builder.addSecretMount(...)` on the builder of createQdServer (not on `context.builder` of a plugin, which has no such method): `builder.addSecretMount('prod', { path: 'vault/prod', backend: 'hashicorp-vault', settings: { address: 'https://vault.example.com:8200', token: { secretRef: 'vault/bootstrap-token' } } })`. It is read-only in the Console.

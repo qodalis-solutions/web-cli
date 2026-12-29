@@ -42,8 +42,8 @@ export function tokenFromPaste(input: string, state: string): { token?: string; 
         const token = url.searchParams.get('token');
         return token ? { token } : { problem: 'the URL has no token' };
     }
-    if (/^qcli_pat_\S+$/.test(text)) return { token: text };
-    return { problem: 'paste the whole address of the page that failed to load (http://127.0.0.1:...), or the token (qcli_pat_...)' };
+    if (/^qd_pat_\S+$/.test(text)) return { token: text };
+    return { problem: 'paste the whole address of the page that failed to load (http://127.0.0.1:...), or the token (qd_pat_...)' };
 }
 
 /**
@@ -170,7 +170,7 @@ export const loginCommand: CommandSpec = {
         { name: 'no-browser', type: 'boolean', description: 'Print the sign-in URL instead of opening the browser' },
         { name: 'token', type: 'string', valueName: 't', description: 'Save this API token instead of signing in through the browser' },
     ],
-    examples: ['{prog} login', '{prog} login --no-browser', '{prog} login --token qcli_pat_...'],
+    examples: ['{prog} login', '{prog} login --no-browser', '{prog} login --token qd_pat_...'],
     npmEquivalent: 'npm login',
     docs: 'qd/quick-start',
     async run(ctx, { flags }) {

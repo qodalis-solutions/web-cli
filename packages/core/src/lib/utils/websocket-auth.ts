@@ -3,14 +3,14 @@ import type { ICliServerAuthService, ICliServiceProvider } from '../interfaces/s
 import { ICliServerAuthService_TOKEN } from '../interfaces/services';
 
 /** Ticket endpoint of the users plugin, relative to the server root */
-export const CLI_WS_TICKET_PATH = '/api/v1/qcli/sessions/ws-ticket';
+export const CLI_WS_TICKET_PATH = '/api/v1/qd/sessions/ws-ticket';
 
 /** Servers already warned about, so each warns once per page */
 const warnedServers = new Set<string>();
 
 /**
  * Authenticates a WebSocket URL with headers without putting them in it:
- * fetches a single-use ticket from `POST /api/v1/qcli/sessions/ws-ticket`
+ * fetches a single-use ticket from `POST /api/v1/qd/sessions/ws-ticket`
  * with the headers and appends `?ticket=`. When no ticket can be had, the
  * socket connects without credentials and a warning is logged once.
  * Headers are never copied into the URL.
@@ -64,7 +64,7 @@ export async function resolveServerWebSocketUrl(
     );
 }
 
-/** `ws://host/base/ws/v1/qcli/events?x` -> `http://host/base` */
+/** `ws://host/base/ws/v1/qd/events?x` -> `http://host/base` */
 function toHttpBaseUrl(wsUrl: string): string {
     const url = new URL(wsUrl);
     const wsSegment = url.pathname.indexOf('/ws/');

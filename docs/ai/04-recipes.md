@@ -113,14 +113,14 @@ export const App = () => <Cli modules={[diceModule]} />;
 Add a `sysinfo` command to a Node CLI server and run it from a web terminal configured with that server.
 
 ```typescript
-// server.ts (Node, Express): npm install @qodalis/cli-server-node @qodalis/cli-server-abstractions
+// server.ts (Node, Express): npm install @qodalis/server-node @qodalis/server-abstractions
 import os from 'node:os';
 import {
     CliCommandProcessor,
     CliProcessCommand,
     CliStructuredResponse,
-} from '@qodalis/cli-server-abstractions';
-import { createCliServer } from '@qodalis/cli-server-node';
+} from '@qodalis/server-abstractions';
+import { createQdServer } from '@qodalis/server-node';
 
 class CliSysinfoCommandProcessor extends CliCommandProcessor {
     command = 'sysinfo';
@@ -148,7 +148,7 @@ class CliSysinfoCommandProcessor extends CliCommandProcessor {
     }
 }
 
-const { app } = createCliServer({
+const { app } = createQdServer({
     allowedOrigins: ['http://localhost:4200'],          // the web app's origin (CORS + WebSocket upgrades)
     configure: (builder) => builder.addProcessor(new CliSysinfoCommandProcessor()),
 });
@@ -177,7 +177,7 @@ server ls        # connected servers
 ```
 
 - The same command in .NET: `cli.AddProcessor<CliSysinfoCommandProcessor>()` with a `CliCommandProcessor` subclass; in Python: `builder.add_processor(...)` with a `CliCommandProcessor` subclass (see the server plugin topics).
-- Enable `mcp: true` in `createCliServer` to expose `sysinfo` as an MCP tool too.
+- Enable `mcp: true` in `createQdServer` to expose `sysinfo` as an MCP tool too.
 
 ### Recipe: a web plugin with an interactive prompt
 

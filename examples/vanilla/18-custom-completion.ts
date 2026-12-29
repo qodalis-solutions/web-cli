@@ -95,8 +95,8 @@ const asyncCompletionProvider: ICliCompletionProvider = {
         // In a real app, this would call an API
         // e.g., const repos = await fetch(`/api/repos?q=${token}`);
         const allRepos = [
-            'web-cli', 'cli-server-node', 'cli-server-python',
-            'cli-server-dotnet', 'cli-core', 'cli-plugins',
+            'web-cli', 'server-node', 'server-python',
+            'server-dotnet', 'cli-core', 'cli-plugins',
         ];
 
         return allRepos.filter((r) => r.includes(token.toLowerCase()));

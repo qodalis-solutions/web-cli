@@ -50,7 +50,7 @@ function fakeServerFetch(): void {
                     headers: { 'Content-Type': 'application/json' },
                 }),
             );
-        if (url.endsWith('/api/qcli/versions'))
+        if (url.endsWith('/api/qd/versions'))
             return json({ supportedVersions: [1], preferredVersion: 1 });
         if (url.endsWith('/commands'))
             return json([
@@ -291,7 +291,7 @@ describe('server module history redaction', () => {
     });
 
     async function typedHistory(): Promise<string[]> {
-        await engine!.execute('echo hi --token qcli_pat_secret');
+        await engine!.execute('echo hi --token qd_pat_secret');
         // The history lives in IndexedDB and outlives the engine: look at the last entry
         const history = engine!
             .getContext()

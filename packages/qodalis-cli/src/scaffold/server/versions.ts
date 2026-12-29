@@ -1,10 +1,10 @@
 /**
- * The server release a new plugin is built against (all three servers share one version; npm and NuGet write it
- * `1.0.0-beta.N`, PyPI `1.0.0bN`). Raised after a server release: the plugin then states it as its minimum.
+ * The server release a new plugin is built against (all three servers share one version, 3.1.0 for
+ * npm, NuGet and PyPI alike). Raised after a server release: the plugin then states it as its minimum.
  */
-export const SERVER_NPM_VERSION = '1.0.0-beta.53';
-export const SERVER_PYTHON_VERSION = '1.0.0b53';
-export const SERVER_NUGET_VERSION = '1.0.0-beta.53';
+export const SERVER_NPM_VERSION = '3.1.0';
+export const SERVER_PYTHON_VERSION = '3.1.0';
+export const SERVER_NUGET_VERSION = '3.1.0';
 
 /** The first version of a new plugin, in every platform. */
 export const PLUGIN_VERSION = '0.1.0';

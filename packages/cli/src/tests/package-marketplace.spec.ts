@@ -27,7 +27,7 @@ import { CliPackageManagerService } from '../lib/services/cli-package-manager';
 import { CliPackagesCommandProcessor } from '../lib/processors/system/cli-packages-command-processor';
 
 const BASE = 'https://plugins.example.com/';
-const API = `${BASE}api/v1/qcli/marketplace`;
+const API = `${BASE}api/v1/qd/marketplace`;
 /** Query string of a request that carries the running CLI's API and core versions. */
 const RT = `apiVersion=3&coreVersion=${encodeURIComponent(CORE_VERSION)}`;
 /** A runtime pinned for the version-choice specs. */

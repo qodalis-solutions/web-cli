@@ -396,7 +396,7 @@ describe('data query, explain, cancel, export', () => {
     describe('export', () => {
         const csvBytes = (n: number): string => '﻿id,name\r\n' + Array.from({ length: n }, (_, i) => `${i},n${i}`).join('\r\n') + '\r\n';
         const csvAnswer = (n: number, max = 100000): Response =>
-            new Response(csvBytes(n), { headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="main-20261226-120000.csv"', 'X-Qcli-Export-Max-Rows': String(max) } });
+            new Response(csvBytes(n), { headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="main-20261226-120000.csv"', 'X-Qd-Export-Max-Rows': String(max) } });
 
         it('writes to the virtual file system with --out and says what it wrote', async () => {
             rig = new Rig();

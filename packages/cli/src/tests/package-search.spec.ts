@@ -102,9 +102,9 @@ describe('pkg package-search', () => {
             expect(is('@qodalis/console')).toBeFalse();
             expect(is('@qodalis/console-kit')).toBeFalse();
             expect(is('@qodalis/console-module-jobs')).toBeFalse();
-            expect(is('@qodalis/cli-server-node', ['cli-server'])).toBeFalse();
+            expect(is('@qodalis/server-node', ['cli-server'])).toBeFalse();
             expect(
-                is('@qodalis/cli-server-plugin-weather', [
+                is('@qodalis/server-plugin-weather', [
                     'cli-server',
                     'plugin',
                 ]),

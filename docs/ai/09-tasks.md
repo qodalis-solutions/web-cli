@@ -5,29 +5,29 @@
 The tasks plugin is task management for a team: projects with a board and a list, tasks with a status, people, labels, a due date, comments and a history, and one inbox per person called My work.
 
 - A task is addressed as `<KEY>-<number>` (`RB-42`, any case) or by its id, in every route, command and tool. Each project has a workflow of statuses, each in a category `todo`, `active` or `done`.
-- Packages (Plugin store, or code): `@qodalis/cli-server-plugin-tasks` / `qodalis-cli-server-plugin-tasks` / `Qodalis.Cli.Plugin.Tasks`; database storage on Python is the extra `qodalis-cli-server-plugin-tasks[database]`, on .NET the package `Qodalis.Cli.Plugin.Tasks.EfCore`, on Node the `database` setting.
+- Packages (Plugin store, or code): `@qodalis/server-plugin-tasks` / `qodalis-server-plugin-tasks` / `Qodalis.Server.Plugin.Tasks`; database storage on Python is the extra `qodalis-server-plugin-tasks[database]`, on .NET the package `Qodalis.Server.Plugin.Tasks.EfCore`, on Node the `database` setting.
 - It needs the users plugin. The databases plugin keeps the tasks in a database (Node and Python); the jobs plugin runs `tasks.cleanup` and the daily `tasks.reminders` (without it there are no reminders); the server's notifications service delivers the notifications.
 - Without a database the tasks are in memory and lost on a restart. Node and Python use a database of the databases plugin: PostgreSQL, MySQL, SQL Server or SQLite. .NET uses Entity Framework Core: SQLite, PostgreSQL and SQL Server (a host with a MySQL provider maps the tables with `modelBuilder.ApplyQcliTasks()`).
-- Tables `QcliTasksProjects`, `Members`, `Statuses`, `Labels`, `Tasks`, `Assignees`, `TaskLabels`, `Comments`, `Activity`, `Watchers`, `Mentions`, `ReminderRuns`; migration source `qcli-tasks`.
+- Tables `QdTasksProjects`, `Members`, `Statuses`, `Labels`, `Tasks`, `Assignees`, `TaskLabels`, `Comments`, `Activity`, `Watchers`, `Mentions`, `ReminderRuns`; migration source `qd-tasks`.
 - Settings: `flowTasksPerRun` (100) and `flowTasksPerHour` (1,000), 0 for no limit (tasks a flow may create), `database` (Node and Python), `timeZone` (IANA name, default the server's; `database` and `timeZone` apply after a restart), `allowProjectCreation` (`everyone` or `admins`), `deletedTaskDays` (30), `defaultStatuses` (Backlog, To do, In progress, Review, Done, Cancelled) and the switches `notifyAssigned`, `notifyMentioned`, `notifyComments`, `notifyStatus`, `notifyDue`, `notifyOverdue` (all on).
-- API at `/api/v1/qcli/tasks`; permissions `tasks:use` and `tasks:admin`; Console page `/x/tasks` (module `tasks`, group Operations, served at `/qcli/modules/tasks`).
+- API at `/api/v1/qd/tasks`; permissions `tasks:use` and `tasks:admin`; Console page `/x/tasks` (module `tasks`, group Operations, served at `/qd/modules/tasks`).
 
 ```typescript
-import { createCliServer } from '@qodalis/cli-server-node';
-import { CliTasksBuilder } from '@qodalis/cli-server-plugin-tasks';
+import { createQdServer } from '@qodalis/server-node';
+import { QdTasksBuilder } from '@qodalis/server-plugin-tasks';
 
-const { mountPlugin } = createCliServer({ /* ... */ });
-mountPlugin(new CliTasksBuilder().useDatabase(databasesPlugin, 'main').build());
+const { mountPlugin } = createQdServer({ /* ... */ });
+mountPlugin(new QdTasksBuilder().useDatabase(databasesPlugin, 'main').build());
 // or from the plugin loader: builder.addPlugin(tasksEntry, { database: 'main' });
 ```
 
 ```python
-from qodalis_cli import CliServerOptions, create_cli_server
-from qodalis_cli_tasks import CliTasksBuilder
+from qodalis_server import QdServerOptions, create_qd_server
+from qodalis_server_tasks import QdTasksBuilder
 
-result = create_cli_server(CliServerOptions(...))
+result = create_qd_server(QdServerOptions(...))
 result.mount_plugin(
-    CliTasksBuilder()
+    QdTasksBuilder()
     .use_database(databases_plugin.databases, "main")  # or .use_memory()
     .set_scheduler(jobs_plugin.scheduler)
     .build()
@@ -35,10 +35,10 @@ result.mount_plugin(
 ```
 
 ```csharp
-services.AddControllers().AddCli(cli =>
+services.AddControllers().AddQd(cli =>
 {
     cli.AddTasks();                                     // in memory (a notice in "Needs attention" says so)
-    cli.AddTasksEfCore(o => o.UseSqlite("Data Source=tasks.db"));   // Qodalis.Cli.Plugin.Tasks.EfCore: a database
+    cli.AddTasksEfCore(o => o.UseSqlite("Data Source=tasks.db"));   // Qodalis.Server.Plugin.Tasks.EfCore: a database
 });
 ```
 
@@ -67,14 +67,14 @@ A project has a key (2 to 10 upper-case letters and digits, starting with a lett
 
 ### Tasks: API, My work and events (all servers)
 
-Routes under `/api/v1/qcli/tasks`; lists are `{ items, total }` with `page` and `size`.
+Routes under `/api/v1/qd/tasks`; lists are `{ items, total }` with `page` and `size`.
 
 - Projects: `GET/POST /projects` (`?archived=true|false|all`), `GET/PUT /projects/{key}`, `DELETE /projects/{key}?confirm={key}`, `POST /projects/{key}/archive|unarchive`, `GET/PUT /projects/{key}/members` (the whole list), `GET/POST /projects/{key}/statuses`, `PUT .../statuses/{id}`, `PUT .../statuses/order`, `DELETE .../statuses/{id}?moveTo=`, `GET/POST /projects/{key}/labels`, `PUT/DELETE .../labels/{id}`, `GET /projects/{key}/board` (each status with its first 50 tasks and total) and `GET .../board/{statusId}?page=`.
 - Tasks: `GET /tasks` (filters `project`, `status`, `category` incl. `open`, `assignee` incl. `me`, `reporter`, `label`, `priority`, `due`, `parent`, `q`, `sort`), `POST /tasks`, `GET/PUT/DELETE /tasks/{ref}` (`PUT` also takes `addAssignees`, `removeAssignees`, `addLabels`, `removeLabels`), `POST /tasks/{ref}/move`, `POST /tasks/bulk` (`{ refs, set: { statusId?, priority?, addAssignees?, removeAssignees?, addLabels?, removeLabels?, dueAt? } }`, answered per task as `{ results, succeeded, failed }`; each item is applied to the task's current version with one retry on a version conflict, a second gives that item `conflict`, an unexpected error gives it `internal` and the others continue), `GET/POST /tasks/{ref}/comments`, `PUT/DELETE .../comments/{id}`, `GET /tasks/{ref}/activity`, `PUT/DELETE /tasks/{ref}/watch`.
 - My work: `GET /my-work` (`kind`, `page`, `size`; answers `{ total, totals, unavailable, items }`), `GET /my-work/count` (`{ total, totals, unavailable, timeZone, today }`, for a menu badge), `POST /my-work/mentions/read` (`{ refs }` or `{ all: true }`; a read never marks mentions read). Kinds: `assigned`, `due` (up to today plus 3 days and every overdue one), `mentioned`, `watching`, `approval` (with the flows plugin: the flow tasks a person may act on, source `flows`, shown as Approvals) and the kinds other plugins add; a provider may name `invalidateOn` event types that drop the cached count.
 - Other plugins add kinds with the shared service `tasks`: `service.myWork.register({ source, kinds, list, count })` (Node), `service.my_work.register({"source": ..., "kinds": [...], "list": ..., "count": ...})` (Python), `TasksService.MyWork.Register(provider)` (.NET). A provider that fails or takes more than 2 seconds is named in `unavailable`.
 - Events (audience narrowed per event to the accounts that can see the project; data `projectId`, `projectKey`, `ref`, `taskId`, `actor`, `version`, `fields` as names only): `task:created`, `task:updated`, `task:moved` (with `fromStatusId`, `toStatusId`, `fromCategory`, `toCategory`), `task:deleted`, `task:commented`, `task:project-changed`, and `task:mentions-read` (to the reader only); `task:commented` also has `commentId` and `commentAction` (`added`, `edited`, `deleted`), never the text; a change made by a flow step has `actor: { id, name, flowId, runId }` and `hops` one deeper.
-- Notifications go to the Console's bell and messaging channels: `tasks.assigned`, `tasks.mentioned`, `tasks.comment`, `tasks.status` and one `tasks.reminders` digest per person per day at 08:00 in the tasks time zone ("2 tasks are due tomorrow, 1 is overdue"; needs the jobs plugin; once per day per deployment through `QcliTasksReminderRuns`; no catching up after downtime). Never for a person's own action, never to someone who cannot see the project, never delaying a write; one per person per bulk request. Texts are English; the six switches apply to everyone.
+- Notifications go to the Console's bell and messaging channels: `tasks.assigned`, `tasks.mentioned`, `tasks.comment`, `tasks.status` and one `tasks.reminders` digest per person per day at 08:00 in the tasks time zone ("2 tasks are due tomorrow, 1 is overdue"; needs the jobs plugin; once per day per deployment through `QdTasksReminderRuns`; no catching up after downtime). Never for a person's own action, never to someone who cannot see the project, never delaying a write; one per person per bulk request. Texts are English; the six switches apply to everyone.
 
 ### Tasks: terminal commands and MCP tools (all servers)
 
@@ -88,7 +88,7 @@ The plugin registers the server command tree `todo` and eight MCP tools, which u
 
 With the flows plugin and the tasks plugin both mounted (either order; neither depends on the other, each does nothing without the other) the tasks plugin adds five steps and a trigger to flows, and flows adds approvals to My work.
 
-- A flow acts as itself: a caller of kind `flow` with the permissions it was granted (without `tasks:use` a step fails `forbidden`, `requires tasks:use`) and it sees a project only when it is a **member of kind `flow`** (`PUT /projects/{key}/members` entry `{ kind: 'flow', subjectId: <flow id>, role }`; a project admin adds it, needs `flows:read` for the flow; the picker is `GET /api/v1/qcli/flows?q=`). Role `viewer` reads and waits, `member` writes, `admin` as a project admin; a project that is not private is not open to a flow; `tasks:admin` granted to a flow is admin everywhere. A deleted flow loses its memberships; memberships of flows deleted while tasks was not listening are pruned once after start-up (when flows says it is ready) and by the daily cleanup, only when flows answered and did not list the id.
+- A flow acts as itself: a caller of kind `flow` with the permissions it was granted (without `tasks:use` a step fails `forbidden`, `requires tasks:use`) and it sees a project only when it is a **member of kind `flow`** (`PUT /projects/{key}/members` entry `{ kind: 'flow', subjectId: <flow id>, role }`; a project admin adds it, needs `flows:read` for the flow; the picker is `GET /api/v1/qd/flows?q=`). Role `viewer` reads and waits, `member` writes, `admin` as a project admin; a project that is not private is not open to a flow; `tasks:admin` granted to a flow is admin everywhere. A deleted flow loses its memberships; memberships of flows deleted while tasks was not listening are pruned once after start-up (when flows says it is ready) and by the daily cleanup, only when flows answered and did not list the id.
 - History, reporter and comment author read `Flow: <name>` (`Flow (deleted)` for a gone flow). A task made by a step has `source: flows`; `tasks.create` sets `sourceRef` to `<runId>:<nodeId>:<visit>`, a command or tool of a run sets the run id.
 - Steps (group Tasks, `tasks:use` required, templates in every text, YAML settings under `with`): `tasks.create` (`project`*, `title`*, `description`, `status`, `priority`, `assignees`, `labels`, `due`, `start`, `parent`; output the task with `ref`, `id`, `status`, `sourceRef`), `tasks.update` (`ref`*, `title`, `description`, `priority`, `due`, `clearDue`, `start`, `clearStart`, `assignees`, `addAssignees`, `removeAssignees`, `addLabels`, `removeLabels`), `tasks.move` (`ref`*, `status`*), `tasks.comment` (`ref`*, `body`*), `tasks.wait` (`ref`*, `status` or `category`, not both, default `done`, `timeout`; ports `out`, `timeout`, `deleted`). People in `assignees` are account ids or user names. Error codes: `not_found` (also not visible to the flow), `forbidden`, `invalid_field`, `invalid_request`, `project_archived`, `conflict` (after one retry; `update` and `move` write on the current version), `limit_reached`, `config_error`, `aborted`.
 - `tasks.wait` does not poll: it waits on `task:moved`, `task:updated` and `task:deleted` of the task (event waits in the flows store, surviving a restart and delivered by any copy). Already there: `out` at once. Timeout `250ms`, `30s`, `1.5h`, `2d`; default 7 days, longest 30. A flow that can no longer read the task (membership removed, `tasks:use` revoked, project made private) fails the step `forbidden`; `deleted` is only for a deleted task; removing a membership or deleting the flow ends its parked waits.

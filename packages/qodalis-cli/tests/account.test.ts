@@ -4,7 +4,7 @@ import { oneJson, withStore } from './helpers/with-store';
 
 const claim = { ownerKey: '@ada', package: '@ada/cli-kanban', version: '1.2.0', claimedAt: '2026-12-01T09:00:00Z' };
 
-const bearer = (store: { requests: { authorization?: string }[] }) => store.requests.every((r) => r.authorization === 'Bearer qcli_pat_testtoken1');
+const bearer = (store: { requests: { authorization?: string }[] }) => store.requests.every((r) => r.authorization === 'Bearer qd_pat_testtoken1');
 
 test('owner claim <package>: POST /me/claims with the token, prints who proved what; --json is {claim}', async () => {
     await withStore({}, async ({ store, run, signIn }) => {
@@ -48,7 +48,7 @@ test('owner claim: a code missing or wrong is ECLAIM with the exact snippet and 
 test('owner claim: claimed by another, reserved, not on npm, rate limit, registry down and a bad name map to clear errors', async () => {
     await withStore({}, async ({ store, run, signIn }) => {
         const { account } = signIn();
-        store.addAccount('qcli_pat_bob', { name: 'bob', claims: [{ ownerKey: '@bob', package: '@bob/x', version: '1.0.0', claimedAt: '2026-12-01T00:00:00Z' }] });
+        store.addAccount('qd_pat_bob', { name: 'bob', claims: [{ ownerKey: '@bob', package: '@bob/x', version: '1.0.0', claimedAt: '2026-12-01T00:00:00Z' }] });
         store.npm.set('@bob/y', { version: '1.0.0', publisher: account.claimCode });
         const other = await run(['owner', 'claim', '@bob/y']);
         assert.match(other.err, /error ECLAIM: @bob is already claimed by another account/);
@@ -109,7 +109,7 @@ test('the token may not release a claim or manage tokens: those routes stay sess
     await withStore({}, async ({ store, run, signIn }) => {
         const { token } = signIn({ claims: [claim] });
         for (const [method, path] of [['DELETE', '/me/claims/@ada'], ['GET', '/me/tokens'], ['POST', '/me/tokens']]) {
-            const res = await fetch(`${store.url}/api/v1/qcli/marketplace${path}`, { method, headers: { Authorization: `Bearer ${token}` } });
+            const res = await fetch(`${store.url}/api/v1/qd/marketplace${path}`, { method, headers: { Authorization: `Bearer ${token}` } });
             assert.equal(res.status, 403, `${method} ${path}`);
             assert.equal(((await res.json()) as { code: string }).code, 'session_required');
         }

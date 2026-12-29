@@ -37,7 +37,7 @@ class FakeSocket {
 
 const SESSION = {
     type: 'session',
-    path: '/ws/v1/qcli/docker/exec',
+    path: '/ws/v1/qd/docker/exec',
     params: { host: 'local', container: 'web app' },
     title: 'web',
 } as const;
@@ -114,9 +114,9 @@ describe('session blocks (interactive sessions from a server command)', () => {
                 const done = run();
                 await flush();
                 expect(screen).toContain('before');
-                expect(urls).toEqual(['/ws/v1/qcli/docker/exec?host=local&container=web%20app&cols=90&rows=30']);
+                expect(urls).toEqual(['/ws/v1/qd/docker/exec?host=local&container=web%20app&cols=90&rows=30']);
                 const socket = FakeSocket.last;
-                expect(socket.url).toBe('ws://srv/ws/v1/qcli/docker/exec?host=local&container=web%20app&cols=90&rows=30&ticket=T');
+                expect(socket.url).toBe('ws://srv/ws/v1/qd/docker/exec?host=local&container=web%20app&cols=90&rows=30&ticket=T');
 
                 socket.push({ type: 'ready', os: 'linux', shell: 'sh' });
                 expect(screen).toContain('info Connected to web (linux, sh)');
@@ -239,7 +239,7 @@ describe('session blocks (interactive sessions from a server command)', () => {
     });
 
     it('refuses a path outside /ws/ without connecting', async () => {
-        for (const path of ['/api/v1/qcli/x', 'ws://evil/ws/x', '/ws/../api', '/ws/a\nb', 'https://evil/ws/', '/ws']) {
+        for (const path of ['/api/v1/qd/x', 'ws://evil/ws/x', '/ws/../api', '/ws/a\nb', 'https://evil/ws/', '/ws']) {
             FakeSocket.all = [];
             const { context, screen, run } = setup({ outputs: [{ type: 'session', path }] });
             await run();
@@ -247,7 +247,7 @@ describe('session blocks (interactive sessions from a server command)', () => {
             expect(screen.some((l) => l.startsWith('error '))).toBeTrue();
             expect(context.process.exitCode).toBe(1);
         }
-        expect(isValidSessionPath('/ws/v1/qcli/docker/exec')).toBeTrue();
+        expect(isValidSessionPath('/ws/v1/qd/docker/exec')).toBeTrue();
         expect(isValidSessionPath(undefined)).toBeFalse();
     });
 

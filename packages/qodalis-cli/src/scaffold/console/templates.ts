@@ -4,7 +4,7 @@ import type { ConsoleAnswers } from '../names';
 /** The Console extension API (`consoleApi`) the page is written for: `apiVersion` of the kit's extension context. */
 export const CONSOLE_API = 1;
 /** The kit, as the Console's own modules pin it: a prerelease range, so later betas and 1.0.0 satisfy it. */
-export const KIT_VERSION = '^1.0.0-beta.44';
+export const KIT_VERSION = '^3.1.0';
 
 const json = (value: unknown): string => JSON.stringify(value, null, 4) + '\n';
 
@@ -100,7 +100,7 @@ export default {
     content: ['./src/**/*.{ts,tsx}', './node_modules/@qodalis/console-kit/dist/**/*.js'],
     corePlugins: { preflight: false },
     // Utilities apply only inside the elements the Console mounts the page into, so they never override its own classes
-    important: '.qcli-extension',
+    important: '.qd-extension',
 };
 `;
 }
@@ -194,7 +194,7 @@ export default function Page() {
     const { user } = useConsole(); // the signed-in user, permissions, theme, language, navigate(), ...
     const api = useApi(); // JSON over the Console's session
     const { t } = useTranslations(messages); // the Console's language, plural rules, dates
-    const commands = useAsync(() => api.get<Command[]>('/api/v1/qcli/commands'), [api]);
+    const commands = useAsync(() => api.get<Command[]>('/api/v1/qd/commands'), [api]);
     const rows = commands.data ?? [];
 
     return (
@@ -261,13 +261,13 @@ afterEach(() => {
 describe('page', () => {
     it('lists the server commands', async () => {
         const fake = fakeConsole(${tsString(a.name)}, {
-            server: (path) => (path === '/api/v1/qcli/commands' ? json([{ command: 'echo', description: 'Prints text' }]) : json({ error: 'not found' }, 404)),
+            server: (path) => (path === '/api/v1/qd/commands' ? json([{ command: 'echo', description: 'Prints text' }]) : json({ error: 'not found' }, 404)),
         });
         unmount = await mountExtension(module, fake.context);
 
         expect(await screen.findByText('echo')).toBeTruthy();
         expect(screen.getByText('Prints text')).toBeTruthy();
-        expect(fake.state.requests.map((r) => r.path)).toContain('/api/v1/qcli/commands');
+        expect(fake.state.requests.map((r) => r.path)).toContain('/api/v1/qd/commands');
     });
 
     it('says so when the commands cannot be loaded', async () => {
@@ -345,13 +345,13 @@ ${fence}
 | \`src/messages.ts\` | The page's texts per language (\`defineMessages\`); only \`en\` to start |
 | \`src/styles.css\` | Tailwind layers; becomes \`dist/extension.css\` |
 | \`vite.config.ts\` | Build into the two files, and the vitest setup |
-| \`tailwind.config.js\` | The kit's preset, no preflight, utilities scoped under \`.qcli-extension\` |
+| \`tailwind.config.js\` | The kit's preset, no preflight, utilities scoped under \`.qd-extension\` |
 | \`package.json\` | The \`qodalis\` block (\`kind\`, \`consoleApi\`, \`title\`, \`icon\`, \`extension\`) read by the Plugin store |
 
 ## Rules
 
 - Import components, hooks and the extension API only from \`@qodalis/console-kit\` (\`useConsole\`, \`useApi\`, \`useTranslations\`, \`useAsync\`, \`PageHeader\`, \`DataTable\`, ...). Tests use \`@qodalis/console-kit/testing\`.
-- Keep \`important: '.qcli-extension'\` and \`preflight: false\` in \`tailwind.config.js\`: the Console loads every extension's stylesheet into its own page.
+- Keep \`important: '.qd-extension'\` and \`preflight: false\` in \`tailwind.config.js\`: the Console loads every extension's stylesheet into its own page.
 - The build must stay two files: no extra chunks, no assets next to \`extension.js\`.
 - Show texts through \`useTranslations\`, not string literals; add languages in \`src/messages.ts\`.
 - Do not add \`publisher\` to package.json by hand: \`qd publish\` does. Do not raise \`consoleApi\` unless the page needs a newer Console API.

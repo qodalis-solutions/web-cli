@@ -50,6 +50,9 @@ jobs:
       - name: Docs code blocks
         run: node tools/check-docs-code-blocks.js
 
+      - name: Old server names
+        run: node --test tools/check-server-names.test.mjs && node tools/check-server-names.mjs
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 

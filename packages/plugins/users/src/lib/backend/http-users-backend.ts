@@ -23,13 +23,13 @@ import {
 
 /**
  * {@link ICliUsersBackend} over HTTP: a CLI server users plugin
- * (node, python or .NET) at `<server>/api/v1/qcli`.
+ * (node, python or .NET) at `<server>/api/v1/qd`.
  */
 export class CliHttpUsersBackend implements ICliUsersBackend {
     readonly kind = 'server' as const;
 
     constructor(
-        /** e.g. `http://localhost:8047/api/v1/qcli` */
+        /** e.g. `http://localhost:8047/api/v1/qd` */
         readonly baseUrl: string,
         private readonly http: ICliHttpClient,
     ) {}

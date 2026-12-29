@@ -2,18 +2,18 @@
 
 A flow is an automation the server runs: one trigger (manual, event, schedule, webhook) and steps that run commands, call HTTP APIs, publish events, notify, wait, branch, loop and ask people; runs are durable (retries, waits and history survive a restart). Docs: https://console.qodalis.com/docs/flows.
 
-- **Plugin:** `@qodalis/cli-server-plugin-flows` (Node; reference implementation, API `/api/v1/qcli/flows`). Python and .NET are being ported from it and are not finished. Console page "Flows" (`/x/flows`, group Operations; tabs Flows, Runs, Tasks, Actions, Sources) and terminal command `flows`. Add the jobs plugin before it to run schedule triggers (a job `flows:<flowId>`) and the daily prune job `flows:prune-runs`.
+- **Plugin:** `@qodalis/server-plugin-flows` (Node; reference implementation, API `/api/v1/qd/flows`). Python and .NET are being ported from it and are not finished. Console page "Flows" (`/x/flows`, group Operations; tabs Flows, Runs, Tasks, Actions, Sources) and terminal command `flows`. Add the jobs plugin before it to run schedule triggers (a job `flows:<flowId>`) and the daily prune job `flows:prune-runs`.
 - **A flow** has a draft (edited, saved with `expectedRevision`) and published versions (a run uses the version published when it started). Automatic triggers act only for a flow that is enabled and published; a manual run is always possible for a published flow.
 - **Origins:** `ui` (Console, API, terminal, MCP) or `code` (from `*.flow.yaml` files or code: read-only, 409 `code_flow` on edit; Duplicate makes an editable copy).
 - **Identity:** a run executes as `flow:<name>` with exactly the flow's `permissions` list. Publishing needs every permission the flow lists (403 `permission_escalation` otherwise).
 
 ```ts
-import { createCliServer } from '@qodalis/cli-server-node';
-import { CliFlowsBuilder } from '@qodalis/cli-server-plugin-flows';
+import { createQdServer } from '@qodalis/server-node';
+import { QdFlowsBuilder } from '@qodalis/server-plugin-flows';
 
-const { app, builder, mountPlugin } = createCliServer({ /* ... */ });
+const { app, builder, mountPlugin } = createQdServer({ /* ... */ });
 mountPlugin(
-    new CliFlowsBuilder()
+    new QdFlowsBuilder()
         .useMemory() // or .useDatabase(databasesPlugin, 'main')
         .setExecutor(() => builder.pluginServices.get('commands.executor'))
         .setNotifications(() => builder.notifications)
@@ -23,7 +23,7 @@ mountPlugin(
 
 Or as a plugin entry: `builder.addPlugin(flowsEntry, { database: 'main' })` (the same package installed from the Plugin store).
 
-Settings (`database` `''` = memory, lost on restart; tables `QcliFlow*`, migration source `qcli-flows`): `definitionFiles`, `definitionDirectory`, `definitionMode` (`code` or `seed`), `httpAllowedHosts` (empty = any public host), `maxRunSeconds` (86400, counts only active time, not waits), `maxRunDays` (30, max 365; waits and tasks included), `runRetentionDays` (30), `workerIntervalMs` (2000), `maxParallelRuns` (10).
+Settings (`database` `''` = memory, lost on restart; tables `QdFlow*`, migration source `qd-flows`): `definitionFiles`, `definitionDirectory`, `definitionMode` (`code` or `seed`), `httpAllowedHosts` (empty = any public host), `maxRunSeconds` (86400, counts only active time, not waits), `maxRunDays` (30, max 365; waits and tasks included), `runRetentionDays` (30), `workerIntervalMs` (2000), `maxParallelRuns` (10).
 
 The smallest flow, whole:
 
@@ -165,14 +165,14 @@ Trigger types:
 | `manual` | `params` (see Parameters) or `input_schema` | someone runs the flow (Console, terminal, API, MCP, a job of kind `flow`) |
 | `event` | `event` (a type or `ns:*`), `filter` | a matching event is published and the filter is truthy; never on the `flow:run-*` events of the same flow; refused at 8 hops |
 | `schedule` | `cron` (5 fields; `*`, lists, ranges, steps; no names or seconds), `time_zone` (IANA, default UTC), `input` | the time comes; needs the jobs plugin |
-| `webhook` | `secret` (optional) | `POST /api/qcli/flows/hooks/<token>` (public; the 64-hex token is the credential; body up to 256 KB, read as JSON whatever the content type, is `trigger.data` (empty: `{}`; not JSON: 400 `invalid_json`); with a secret the header `X-Signature: sha256=<hmac of the raw bytes>`, checked first); answers 202 `{ runId }`, 401, 404, 429 over 60 a minute |
+| `webhook` | `secret` (optional) | `POST /api/qd/flows/hooks/<token>` (public; the 64-hex token is the credential; body up to 256 KB, read as JSON whatever the content type, is `trigger.data` (empty: `{}`; not JSON: 400 `invalid_json`); with a secret the header `X-Signature: sha256=<hmac of the raw bytes>`, checked first); answers 202 `{ runId }`, 401, 404, 429 over 60 a minute |
 
 Import and export: `POST /flows/import` with `{ yaml, overwrite? }` (all or none; new flows are drafts, disabled, unless the text says `enabled: true`, which publishes and enables them and needs `flows:publish` and every permission listed), `POST /flows/yaml` with `{ ids }` gives `{ yaml }`; terminal `flows export <name>`, `flows import --definition '<yaml|json>' [--overwrite]`, `flows show <name> --yaml`.
 
 Flows from files: names `*.flow.yaml`, `*.flow.yml`, `*.flow.json` (several flows per file separated by `---`); paths relative to the server data directory.
 
 ```ts
-new CliFlowsBuilder()
+new QdFlowsBuilder()
     .addFlow(yamlTextOrObject)                              // source "code"
     .addFlowFiles(['flows/*.flow.yaml'], { baseDir, mode })  // paths or globs (*, **)
     .addFlowDirectory('flows', { recursive: true })
@@ -430,8 +430,8 @@ output: result.body.id         # optional; default: the whole result
 - An action has no identity: it runs as the flow that uses it, so the flow's `permissions` must hold `http:request` (http) or `flows:run` (flow); a command is checked when it runs. `POST /actions/{id}/test` runs it as the caller.
 - Not versioned with the flow. Deleting one a flow uses is 409 `in_use` (`?force=true` deletes it; the flows then fail with `unknown_type` or `step_unavailable`).
 - In a flow: `type: custom.create_ticket` with settings under `with`. In a runtime job the kind is `custom.<name>`.
-- API `/api/v1/qcli/flows/actions`: `GET /` (`q`, paged), `GET /{idOrName}`, `POST /` (201), `PUT /{id}` (`expectedRevision`, 409 `conflict`), `DELETE /{id}`, `POST /{id}/test` (`{ input }`), `POST /validate`. Terminal `flows actions list|show|create|update|delete|test`. MCP `flows_actions_list`, `flows_action_get`, `flows_action_save`, `flows_action_delete`, `flows_action_test`.
-- In code: `new CliFlowsBuilder().addAction({ name: 'greet', inputs: [...], run: { type: 'command', commands: ['echo Hello, {{ input.name }}'] } })`; origin `code` is read-only (409 `code_action`).
+- API `/api/v1/qd/flows/actions`: `GET /` (`q`, paged), `GET /{idOrName}`, `POST /` (201), `PUT /{id}` (`expectedRevision`, 409 `conflict`), `DELETE /{id}`, `POST /{id}/test` (`{ input }`), `POST /validate`. Terminal `flows actions list|show|create|update|delete|test`. MCP `flows_actions_list`, `flows_action_get`, `flows_action_save`, `flows_action_delete`, `flows_action_test`.
+- In code: `new QdFlowsBuilder().addAction({ name: 'greet', inputs: [...], run: { type: 'command', commands: ['echo Hello, {{ input.name }}'] } })`; origin `code` is read-only (409 `code_action`).
 
 ## Parameters
 
@@ -465,8 +465,8 @@ The jobs plugin keeps **jobs defined at runtime**: created in the Console (Jobs 
 - **Templates:** every text of `run` is a template over `{ params, job: { id, name }, run: { id }, event?, secrets? }`. `params` is the shared parameter list; trigger with `POST /jobs/{id}/trigger` `{ "params": {...} }`, terminal `jobs trigger <id> --params <json>`, MCP `jobs_trigger`. A scheduled or event run uses the defaults, so a required parameter without a default on such a job is an issue at save.
 - **Identity:** a run is `job:<name>` with exactly the listed `permissions`. Saving needs `jobs:edit`; an editor cannot grant a permission they lack (403 `permission_escalation`). Testing (`POST /{id}/test`, not in the history, no retries) and triggering need `jobs:manage`.
 - **Versions:** every save is a version (`definitionVersion` on each run); an update carries `expectedRevision` (409 `conflict` with the current `revision`); restore saves an old version as a new one.
-- **Files:** settings `definitionFiles`, `definitionDirectory` (relative to the data directory) or `addJobFiles`, `addJobDirectory`, `addPackageJobs`. A broken file keeps the last good job and raises the attention item `jobs.source` and the notification `jobs:source:<id>`. The jobs plugin has no `definitionMode`: file jobs are always read-only. Storage: `<dataDir>/jobs/definitions.json`, or with the `database` setting the tables `QcliJobDefinitions` and `QcliJobDefinitionVersions`.
-- **API** `/api/v1/qcli/jobs/definitions`: `GET /schema`, `POST /yaml/check`, `POST /yaml` (`jobs:read`), `POST /import` (`jobs:edit`, 201 `{ definitions }`, `overwrite`), `GET, POST /`, `GET, PUT, DELETE /{id}`, `POST /{id}/test`, `GET /{id}/versions[/{n}]`, `POST /{id}/versions/{n}/restore`. Editing a code or file job is 409 `code_job`. Terminal `jobs definitions list|show [--yaml]|create --definition|update|delete --yes|test|versions|restore <name> <n>|check|import [--overwrite]|export`. MCP `jobs_definitions_list`, `_get`, `_schema`, `_check_yaml`, `_save`, `_delete`, `_test`.
+- **Files:** settings `definitionFiles`, `definitionDirectory` (relative to the data directory) or `addJobFiles`, `addJobDirectory`, `addPackageJobs`. A broken file keeps the last good job and raises the attention item `jobs.source` and the notification `jobs:source:<id>`. The jobs plugin has no `definitionMode`: file jobs are always read-only. Storage: `<dataDir>/jobs/definitions.json`, or with the `database` setting the tables `QdJobDefinitions` and `QdJobDefinitionVersions`.
+- **API** `/api/v1/qd/jobs/definitions`: `GET /schema`, `POST /yaml/check`, `POST /yaml` (`jobs:read`), `POST /import` (`jobs:edit`, 201 `{ definitions }`, `overwrite`), `GET, POST /`, `GET, PUT, DELETE /{id}`, `POST /{id}/test`, `GET /{id}/versions[/{n}]`, `POST /{id}/versions/{n}/restore`. Editing a code or file job is 409 `code_job`. Terminal `jobs definitions list|show [--yaml]|create --definition|update|delete --yes|test|versions|restore <name> <n>|check|import [--overwrite]|export`. MCP `jobs_definitions_list`, `_get`, `_schema`, `_check_yaml`, `_save`, `_delete`, `_test`.
 
 A command job with a cron, a time zone, retries and a failure notification:
 
@@ -562,10 +562,10 @@ group: demo
 
 ## Add your own step
 
-Where a step comes from: built in (`trigger.*`, `control.*`, `action.*`), a plugin's own (`<pluginId>.<name>`), the host's (`addStep` on the builder), and custom actions (`custom.<name>`, no code). The contract is in `@qodalis/cli-server-abstractions` (`FlowStepType`, `FlowStepContext`, `FlowStepResult`, `FlowStepError`), so a plugin does not depend on the flows package.
+Where a step comes from: built in (`trigger.*`, `control.*`, `action.*`), a plugin's own (`<pluginId>.<name>`), the host's (`addStep` on the builder), and custom actions (`custom.<name>`, no code). The contract is in `@qodalis/server-abstractions` (`FlowStepType`, `FlowStepContext`, `FlowStepResult`, `FlowStepError`), so a plugin does not depend on the flows package.
 
 ```ts
-import { FlowStepError, type FlowStepType } from '@qodalis/cli-server-abstractions';
+import { FlowStepError, type FlowStepType } from '@qodalis/server-abstractions';
 
 export const shout: FlowStepType = {
     type: 'acme.shout',                        // <pluginId>.<name>, name: ^[a-z][a-zA-Z0-9_]{0,39}$
@@ -586,7 +586,7 @@ export const shout: FlowStepType = {
 };
 ```
 
-- **A host** adds it in code: `new CliFlowsBuilder().addStep(shout)` (any prefix except `trigger.`, `control.` and `action.`).
+- **A host** adds it in code: `new QdFlowsBuilder().addStep(shout)` (any prefix except `trigger.`, `control.` and `action.`).
 - **A plugin** shares them as the plugin service `flows.steps:<pluginId>` (a list, or a function returning one): `mountPlugin({ ..., flowSteps: { plugin: 'acme', steps: [shout] } })`, or `context.services.set('flows.steps:acme', [shout])` in a plugin entry. A type must start with the plugin's id. A step whose plugin is gone stays in the catalog with `available: false`; publishing a flow that uses it answers `unknown_type`, a run in flight fails with `step_unavailable`.
 - **Steps are retried and resumed:** pass `ctx.idempotencyKey` (`<runId>:<nodeId>:<visit>`, the same for every try) to the service you call so a retry does not do the work twice. `ctx.signal` aborts a cancelled or timed out step; `ctx.timeoutMs` is the node's timeout.
 - **Errors:** throw `new FlowStepError(code, message, output?)`; `config_error`, `permission_denied` and `step_unavailable` are never retried; any other exception is `step_error`. `inline: true` marks a pure step (no side effect).
@@ -629,12 +629,12 @@ A plugin can do more than add plain steps: park a step on events, add a trigger 
 - **Trigger type**: a step type with `group: 'trigger'` and `eventTrigger: { events(config), maxHops?, matches?(event, config, flow), accept(event, config, flow) }`; the name may be `trigger.<name>`. Order: `matches` (sync, cheap prefilter), the event-permission check, depth (`maxHops`, default 8), admission (overlap, queue, rate), then `accept`, which answers `{ input }`, nothing (no run) or `{ refused: { code, message } }`. A throwing `accept` starts nothing for that flow, never fails the batch and is kept as `lastTriggerError`; a store failure still fails the delivery. Plugin triggers are listed in `GET /events/subscribers`; YAML writes the settings flat under `trigger:`.
 - **`checkConfig(config)`** on a step type returns `[{ field, message }]` for the values as written; they become `invalid_field` on the node (skip templated values).
 - **Guards**: share `flows.guards:<pluginId>` (an object or a function) with `canSeeRunData(caller, flow)` (false hides run data everywhere and the answers say `dataHidden: true`; `flows:admin` does not bypass), `restrictsRunData(flow)`, `canPublish(caller, flow, definition?)` (a `{ message }` refuses with 403 `forbidden`; asked on publish, enable, a draft run, a debug run, a run with mocks or overrides, a numbered version other than the published one and a replay with changes) and `validate(flow, definition)` (warnings). The system caller is never guarded. Python: `FlowGuards` with `can_see_run_data`, `restricts_run_data`, `can_publish`, `validate`; .NET: `IFlowGuards` in DI.
-- **Flow identity**: the engine gives every step's caller `flow: { id, name, runId, hops, correlationId }` (`userId: 'flow:<name>'`), so a command or MCP tool run by a step can act as the flow. Only the engine can make it: `markFlowCaller` and `isFlowCaller` in the abstractions (Python `mark_flow_caller`, `is_flow_caller`; .NET `CliPrincipal.Flow`); an object from a request or a copy is an ordinary account. `ctx.idempotencyKey` is `<runId>:<nodeId>:<visit>`.
+- **Flow identity**: the engine gives every step's caller `flow: { id, name, runId, hops, correlationId }` (`userId: 'flow:<name>'`), so a command or MCP tool run by a step can act as the flow. Only the engine can make it: `markFlowCaller` and `isFlowCaller` in the abstractions (Python `mark_flow_caller`, `is_flow_caller`; .NET `QdPrincipal.Flow`); an object from a request or a copy is an ordinary account. `ctx.idempotencyKey` is `<runId>:<nodeId>:<visit>`.
 - **My work**: with a shared service `tasks`, flows registers the provider `flows` (kind `approval`, `invalidateOn` the flow task events) and answers `flowNames(ids)` and `ready()`.
 
 ## API
 
-Prefix `/api/v1/qcli/flows`. Lists take `page` (from 1) and `size` (1 to 100, default 20) and answer `{ items, total }`. Errors are `{ "error": "<code>", "message": "...", "field"?: "..." }`, with `issues` for an invalid definition.
+Prefix `/api/v1/qd/flows`. Lists take `page` (from 1) and `size` (1 to 100, default 20) and answer `{ items, total }`. Errors are `{ "error": "<code>", "message": "...", "field"?: "..." }`, with `issues` for an invalid definition.
 
 | Method and path | Permission | Notes |
 |---|---|---|
@@ -661,7 +661,7 @@ Prefix `/api/v1/qcli/flows`. Lists take `page` (from 1) and `size` (1 to 100, de
 A first flow with curl:
 
 ```bash
-BASE=http://localhost:8047/api/v1/qcli/flows
+BASE=http://localhost:8047/api/v1/qd/flows
 curl -s -X POST $BASE -H 'content-type: application/json' -d '{
   "name": "hello", "title": "Say hello",
   "definition": { "schema": 1,
@@ -709,7 +709,7 @@ The API gate needs `flows:read`; the service checks the finer permission per act
 
 ## The Flows overview
 
-`GET /api/v1/qcli/flows/stats?range=1h|24h|7d` (`flows:read`; no or empty `range` is `24h`; another value or a repeated one is 400 `invalid_field` on `range`; the permission is checked first) answers "are the flows healthy"; the Console shows it at `/x/flows/overview` (button **Overview** on the list; range in the URL), `flows stats [--range] [--json]` prints it, the MCP tool `flows_stats` returns it. Computed from the stored runs when asked (same on every copy and after a restart, no sampler), kept 10 seconds per range in the server's cache (`flows:stats:<range>`, tag `flows:stats`), so `to` and the buckets are those of the kept answer.
+`GET /api/v1/qd/flows/stats?range=1h|24h|7d` (`flows:read`; no or empty `range` is `24h`; another value or a repeated one is 400 `invalid_field` on `range`; the permission is checked first) answers "are the flows healthy"; the Console shows it at `/x/flows/overview` (button **Overview** on the list; range in the URL), `flows stats [--range] [--json]` prints it, the MCP tool `flows_stats` returns it. Computed from the stored runs when asked (same on every copy and after a restart, no sampler), kept 10 seconds per range in the server's cache (`flows:stats:<range>`, tag `flows:stats`), so `to` and the buckets are those of the kept answer.
 
 - **Window:** `to` is now rounded up to the next bucket boundary in UTC (the boundary after it when now is on one), `from` is `to` minus the range; `bucketSeconds` is 60 for `1h` (60 buckets) and 3600 for `24h` (24) and `7d` (168).
 - **Fields:** `flows { total, enabled }`; `now { running, waiting, queued, waitingSince }` (at this moment, not limited by the range; `waitingSince` the oldest wait, `null` when none); `runs { total, completed, failed, timedOut, cancelled, active }` (runs **created** in `[from, to)` by their status now; `active` = queued, running, waiting; debug runs count); `durationMs { avg, p95, max, sample }`; dense `buckets [{ at, started, completed, failed }]` oldest first (a run is in the bucket of its `createdAt`; `failed` = failed and timed out); `topFlows` (at most 10, most runs, then name, then id: `runs`, `failed`, `avgMs`, `lastRunAt`); `failing` (at most 10 flows with a failed or timed-out run: `failed`, `lastFailedAt`, `lastError`).

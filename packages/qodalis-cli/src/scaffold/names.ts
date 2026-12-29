@@ -55,12 +55,12 @@ export function deriveServerPackageName(prog: string, name: string, scope: strin
 const unusable = (prog: string, kind: string, name: string, why: string, flagHint: string): QdError =>
     new QdError('EUSAGE', `"${name}" is not a usable ${kind} name: ${why}`, { hint: `${flagHint} (e.g. ${prog} init <name> --kind server --scope yourname)` });
 
-/** PyPI distribution name: `<scope>-qodalis-<name>`, unscoped `<name>-qodalis-server-plugin`. Never reserved (`qodalis-cli*`, also after PEP 503 normalisation). */
+/** PyPI distribution name: `<scope>-qodalis-<name>`, unscoped `<name>-qodalis-server-plugin`. Never reserved (`qodalis-server*`, also after PEP 503 normalisation). */
 export function derivePythonPackageName(prog: string, name: string, scope: string | undefined): string {
     const s = bare(scope);
     const full = s ? `${s}-qodalis-${name}` : `${name}-qodalis-server-plugin`;
     if (!PYPI_NAME.test(full)) throw unusable(prog, 'PyPI package', full, 'letters, digits, ".", "_" and "-" only, starting and ending with a letter or digit', 'Pick another scope or --package for the Python package');
-    if (isReservedServerPackage('python', full)) throw unusable(prog, 'PyPI package', full, 'the store reserves qodalis-cli* (after PEP 503 normalisation) for the official plugins', 'Pick another --scope');
+    if (isReservedServerPackage('python', full)) throw unusable(prog, 'PyPI package', full, 'the store reserves qodalis-server* and qodalis-cli* (after PEP 503 normalisation) for the official plugins', 'Pick another --scope');
     return full;
 }
 

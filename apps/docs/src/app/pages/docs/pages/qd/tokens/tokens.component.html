@@ -15,8 +15,8 @@ qd token revoke 42 --open</code></pre>
 <p><strong>The token is sent to whatever registry is selected</strong> (<code ngNonBindable>--registry</code>, <code ngNonBindable>QODALIS_REGISTRY</code> or <code ngNonBindable>~/.qodalisrc</code>), also when it comes from <code ngNonBindable>QODALIS_TOKEN</code>. Only select a store you trust. A plain <code ngNonBindable>http://</code> registry is refused unless its host is <code ngNonBindable>localhost</code>, <code ngNonBindable>127.0.0.1</code> or <code ngNonBindable>::1</code>, and <code ngNonBindable>qd</code> does not follow redirects, so the token is never forwarded to another address.</p>
 <div class="code-block">
     <span class="code-label">shell</span>
-    <pre ngNonBindable><code>QODALIS_TOKEN=qcli_pat_... qd whoami
-qd login --token qcli_pat_...    # or save it on this machine</code></pre>
+    <pre ngNonBindable><code>QODALIS_TOKEN=qd_pat_... qd whoami
+qd login --token qd_pat_...    # or save it on this machine</code></pre>
 </div>
 <p>When the environment variable <code ngNonBindable>CI</code> is set, <code ngNonBindable>qd</code> never prompts and never opens a browser.</p>
 <h2 id="github-actions">GitHub Actions</h2>

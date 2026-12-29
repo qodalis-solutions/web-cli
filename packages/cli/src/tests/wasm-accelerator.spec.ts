@@ -175,8 +175,8 @@ describe('wasmCandidates', () => {
 
     it('looks next to the page first for apps under a sub-path', async () => {
         const { wasmCandidates } = await load();
-        const paths = wasmCandidates(undefined, 'http://host/qcli/admin/');
-        expect(paths[0]).toBe('http://host/qcli/admin/assets/wasm/qodalis_cli_wasm_bg.wasm');
+        const paths = wasmCandidates(undefined, 'http://host/qd/admin/');
+        expect(paths[0]).toBe('http://host/qd/admin/assets/wasm/qodalis_cli_wasm_bg.wasm');
         expect(paths).toContain('http://host/assets/wasm/qodalis_cli_wasm_bg.wasm');
     });
 

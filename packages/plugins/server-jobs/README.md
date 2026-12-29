@@ -40,7 +40,7 @@ providers: [resolveCliModuleProvider(jobsModule)];
 engine.registerModule(jobsModule);
 ```
 
-The plugin needs at least one connected Qodalis CLI server (.NET, Node.js or Python) that exposes the jobs API (`/api/v1/qcli/jobs`). Live events come over the server's `/ws/v1/qcli/events` WebSocket. Job names are completed with Tab.
+The plugin needs at least one connected Qodalis CLI server (.NET, Node.js or Python) that exposes the jobs API (`/api/v1/qd/jobs`). Live events come over the server's `/ws/v1/qd/events` WebSocket. Job names are completed with Tab.
 
 ## Commands
 

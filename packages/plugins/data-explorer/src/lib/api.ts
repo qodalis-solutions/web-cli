@@ -43,7 +43,7 @@ export type ApiResult<T> =
       }
     | { kind: 'failed'; error: string; aborted?: boolean };
 
-const BASE = '/api/qcli/data-explorer';
+const BASE = '/api/qd/data-explorer';
 
 function url(env: ApiEnv, path: string, query?: Record<string, string | number | undefined>): string {
     let result = `${env.serverUrl}${BASE}${path}`;
@@ -457,7 +457,7 @@ export interface ExportedFile {
     contentType: string;
     /** The file name the server suggested (`Content-Disposition`). */
     fileName?: string;
-    /** `X-Qcli-Export-Max-Rows`: the most rows the server exports. */
+    /** `X-Qd-Export-Max-Rows`: the most rows the server exports. */
     maxRows?: number;
     /** Set when the server command exported the rows (`data export`): its own `truncated`, the rows it wrote. */
     truncated?: boolean;
@@ -573,7 +573,7 @@ export async function exportRows(
 }
 
 function exportedFile(response: Response, bytes: ArrayBuffer, contentType: string, disposition: string | null): ExportedFile {
-    const max = Number(response.headers.get('X-Qcli-Export-Max-Rows'));
+    const max = Number(response.headers.get('X-Qd-Export-Max-Rows'));
     const named = disposition ? /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition) : null;
     return {
         bytes,

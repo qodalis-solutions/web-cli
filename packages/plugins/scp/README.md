@@ -43,7 +43,7 @@ engine.registerModule(scpModule);
 Requirements:
 
 - Servers listed in the CLI `servers` option. A server is picked by its name (any case).
-- The filesystem API (`/api/qcli/fs/*`) enabled on the server, with the paths you need allowed.
+- The filesystem API (`/api/qd/fs/*`) enabled on the server, with the paths you need allowed.
 - `@qodalis/cli-files` registered for `download` and `upload`: local paths are paths in its virtual file system.
 
 ## Commands

@@ -56,7 +56,7 @@
     "category": "tools",
     "icon": "assets/icon.svg",
     "screenshots": ["assets/shot-1.png"],
-    "serverPackages": [&#123; "ecosystem": "npm", "name": "&#64;acme/cli-server-plugin-weather" &#125;]
+    "serverPackages": [&#123; "ecosystem": "npm", "name": "&#64;acme/server-plugin-weather" &#125;]
   &#125;
 &#125;</code></pre>
 </div>
@@ -270,7 +270,7 @@ npm publish --access public</code></pre>
 <p>
   A plugin store is identified by its base URL
   (<code>https://plugins.qodalis.com/</code>); the API lives under
-  <code>&lt;base&gt;api/v1/qcli/marketplace</code>. Any server that answers
+  <code>&lt;base&gt;api/v1/qd/marketplace</code>. Any server that answers
   these public endpoints can serve as a private plugin store
   (<code>packageSources.marketplace</code>). Responses are JSON, errors are
   <code>&#123; "error": "&lt;text&gt;" &#125;</code> with a 4xx/5xx status, and

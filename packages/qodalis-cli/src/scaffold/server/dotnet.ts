@@ -36,7 +36,7 @@ function csproj(v: ServerVars): string {
     <None Include="README.md" Pack="true" PackagePath="\\" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Qodalis.Cli" Version="${SERVER_NUGET_VERSION}" />
+    <PackageReference Include="Qodalis.Server" Version="${SERVER_NUGET_VERSION}" />
   </ItemGroup>
   <ItemGroup>
     <!-- The package's icon on the Console's plugins page -->
@@ -48,9 +48,9 @@ function csproj(v: ServerVars): string {
 
 function processor(v: ServerVars): string {
     const cls = `Cli${v.pascal}CommandProcessor`;
-    return `using Qodalis.Cli;
-using Qodalis.Cli.Abstractions;
-using Qodalis.Cli.Abstractions.Helpers;
+    return `using Qodalis.Server;
+using Qodalis.Server.Abstractions;
+using Qodalis.Server.Abstractions.Helpers;
 
 namespace ${v.dotnetNamespace};
 
@@ -120,7 +120,7 @@ public class ${cls} : CliCommandProcessor, ICliOutputCommandProcessor
 
     public Task<int> HandleOutputAsync(CliProcessCommand command, ICliOutput output, CancellationToken cancellationToken)
     {
-        var who = CliValueHelpers.GetPositionalText(command)?.Trim();
+        var who = QdValueHelpers.GetPositionalText(command)?.Trim();
         output.Heading(${csString(v.title)}, level: 2);
         output.Text($"Hello, {(string.IsNullOrEmpty(who) ? "world" : who)}!");
         return Task.FromResult(0);
@@ -130,8 +130,8 @@ public class ${cls} : CliCommandProcessor, ICliOutputCommandProcessor
 }
 
 function module(v: ServerVars): string {
-    return `using Qodalis.Cli;
-using Qodalis.Cli.Abstractions;
+    return `using Qodalis.Server;
+using Qodalis.Server.Abstractions;
 
 namespace ${v.dotnetNamespace};
 
@@ -148,18 +148,18 @@ public class ${v.pascal}Module : CliModule
 }
 
 function pluginEntry(v: ServerVars): string {
-    return `using Qodalis.Cli.Plugins;
+    return `using Qodalis.Server.Plugins;
 
 // The entry a server loads once the package is installed (from the Console's Plugin store or \`admin plugins install\`).
 // For a server built in code use \`cli.AddModule(new ${v.pascal}Module())\`.
 // More about what an entry can do (settings, an API, a Console page): https://cli.qodalis.com/docs/server-plugin-commands
-[assembly: CliPlugin(typeof(${v.dotnetNamespace}.${v.pascal}PluginEntry), Id = ${csString(v.name)})]
+[assembly: QdPlugin(typeof(${v.dotnetNamespace}.${v.pascal}PluginEntry), Id = ${csString(v.name)})]
 
 namespace ${v.dotnetNamespace};
 
-public sealed class ${v.pascal}PluginEntry : ICliPluginEntry
+public sealed class ${v.pascal}PluginEntry : IQdPluginEntry
 {
-    public void Register(CliPluginContext context)
+    public void Register(QdPluginContext context)
     {
         context.Builder.AddModule(new ${v.pascal}Module());
     }
@@ -191,8 +191,8 @@ function testCsproj(v: ServerVars): string {
 function test(v: ServerVars): string {
     const cls = `Cli${v.pascal}CommandProcessor`;
     return `using System.Text.Json;
-using Qodalis.Cli.Abstractions;
-using Qodalis.Cli.Abstractions.Output;
+using Qodalis.Server.Abstractions;
+using Qodalis.Server.Abstractions.Output;
 using Xunit;
 using ${v.dotnetNamespace};
 

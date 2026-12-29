@@ -3,7 +3,7 @@ import { IScpFileEntry, IScpFileStat, IScpTransferService } from '../interfaces'
 
 export class ScpTransferService implements IScpTransferService {
     async ls(serverUrl: string, path: string, headers?: CliHeadersProvider): Promise<IScpFileEntry[]> {
-        const res = await this._fetch(`${serverUrl}/api/qcli/fs/ls?path=${encodeURIComponent(path)}`, {
+        const res = await this._fetch(`${serverUrl}/api/qd/fs/ls?path=${encodeURIComponent(path)}`, {
             headers: resolveHeaders(headers),
         });
         const data = await res.json();
@@ -11,7 +11,7 @@ export class ScpTransferService implements IScpTransferService {
     }
 
     async cat(serverUrl: string, path: string, headers?: CliHeadersProvider): Promise<string> {
-        const res = await this._fetch(`${serverUrl}/api/qcli/fs/cat?path=${encodeURIComponent(path)}`, {
+        const res = await this._fetch(`${serverUrl}/api/qd/fs/cat?path=${encodeURIComponent(path)}`, {
             headers: resolveHeaders(headers),
         });
         const data = await res.json();
@@ -19,7 +19,7 @@ export class ScpTransferService implements IScpTransferService {
     }
 
     async stat(serverUrl: string, path: string, headers?: CliHeadersProvider): Promise<IScpFileStat> {
-        const res = await this._fetch(`${serverUrl}/api/qcli/fs/stat?path=${encodeURIComponent(path)}`, {
+        const res = await this._fetch(`${serverUrl}/api/qd/fs/stat?path=${encodeURIComponent(path)}`, {
             headers: resolveHeaders(headers),
         });
         return await res.json();
@@ -32,7 +32,7 @@ export class ScpTransferService implements IScpTransferService {
         onProgress?: (received: number, total: number) => void,
         signal?: AbortSignal,
     ): Promise<{ content: string; size: number }> {
-        const res = await this._fetch(`${serverUrl}/api/qcli/fs/download?path=${encodeURIComponent(path)}`, {
+        const res = await this._fetch(`${serverUrl}/api/qd/fs/download?path=${encodeURIComponent(path)}`, {
             headers: resolveHeaders(headers),
             signal,
         });
@@ -80,7 +80,7 @@ export class ScpTransferService implements IScpTransferService {
         formData.append('path', remotePath);
         formData.append('file', new Blob([content]), filename);
 
-        await this._fetch(`${serverUrl}/api/qcli/fs/upload`, {
+        await this._fetch(`${serverUrl}/api/qd/fs/upload`, {
             method: 'POST',
             body: formData,
             headers: resolveHeaders(headers),
@@ -88,7 +88,7 @@ export class ScpTransferService implements IScpTransferService {
     }
 
     async mkdir(serverUrl: string, path: string, headers?: CliHeadersProvider): Promise<void> {
-        await this._fetch(`${serverUrl}/api/qcli/fs/mkdir`, {
+        await this._fetch(`${serverUrl}/api/qd/fs/mkdir`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...resolveHeaders(headers) },
             body: JSON.stringify({ path }),
@@ -96,7 +96,7 @@ export class ScpTransferService implements IScpTransferService {
     }
 
     async rm(serverUrl: string, path: string, headers?: CliHeadersProvider): Promise<void> {
-        await this._fetch(`${serverUrl}/api/qcli/fs/rm?path=${encodeURIComponent(path)}`, {
+        await this._fetch(`${serverUrl}/api/qd/fs/rm?path=${encodeURIComponent(path)}`, {
             method: 'DELETE',
             headers: resolveHeaders(headers),
         });

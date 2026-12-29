@@ -40,7 +40,7 @@ providers: [resolveCliModuleProvider(serverLogsModule)];
 engine.registerModule(serverLogsModule);
 ```
 
-The plugin needs a Qodalis CLI server (.NET, Node.js or Python). It connects to the server's `/ws/v1/qcli/logs` WebSocket.
+The plugin needs a Qodalis CLI server (.NET, Node.js or Python). It connects to the server's `/ws/v1/qd/logs` WebSocket.
 
 ## Commands
 

@@ -180,7 +180,7 @@ describe('a chunk of the package that cannot be loaded', () => {
     it('the shell session: error line, exit 1, nothing opened, the next command works', async () => {
         const shell = spyOn(lazyChunks, 'shell').and.rejectWith(new Error('Loading chunk shell failed'));
         const failing = withOffers(true);
-        await run([{ type: 'session', path: '/ws/v1/qcli/shell' } as any], failing.context);
+        await run([{ type: 'session', path: '/ws/v1/qd/shell' } as any], failing.context);
 
         expect(failing.screen.join('\n')).toContain('Could not load the shell session: Loading chunk shell failed. Run the command again.');
         expect(failing.exits).toEqual([1]);
@@ -288,7 +288,7 @@ describe('a chunk of the package that cannot be loaded', () => {
             const { screen } = await abortThenResolve(
                 spyOn(lazyChunks, 'shell'),
                 { SESSION_BASE_PROCESSOR: {}, blockSessionTexts: () => ({}), runShellSession },
-                [{ type: 'session', path: '/ws/v1/qcli/shell' } as any],
+                [{ type: 'session', path: '/ws/v1/qd/shell' } as any],
             );
             expect(runShellSession).not.toHaveBeenCalled();
             expect(screen).toEqual([]);

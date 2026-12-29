@@ -6,7 +6,7 @@ import { ICliAuditEntry, ICliGroup, ICliSessionInfo, ICliUser } from '@qodalis/c
  *
  * Two implementations share it, so local and server mode behave the same:
  * - {@link CliLocalUsersBackend}: runs in the browser (IndexedDB via the KV store)
- * - {@link CliHttpUsersBackend}: calls a CLI server users plugin (`/api/v1/qcli`)
+ * - {@link CliHttpUsersBackend}: calls a CLI server users plugin (`/api/v1/qd`)
  *
  * The contract mirrors the server API (see the users design spec, Appendix A).
  * Calls that act on behalf of a user take the session `token`.
@@ -143,7 +143,7 @@ export interface CliCreateApiToken {
 }
 
 export interface CliCreatedApiToken {
-    /** The bearer token (`qcli_pat_…`), shown once */
+    /** The bearer token (`qd_pat_…`), shown once */
     token: string;
     apiToken: CliApiToken;
 }

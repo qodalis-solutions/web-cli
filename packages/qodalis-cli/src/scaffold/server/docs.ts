@@ -36,13 +36,13 @@ npm install
 npm run build
 ${fence}
 
-- **A server built in code** (\`@qodalis/cli-server-node\`): install the package next to the server (\`npm install ../${v.name}-plugin\`, or the published name) and register the module.
+- **A server built in code** (\`@qodalis/server-node\`): install the package next to the server (\`npm install ../${v.name}-plugin\`, or the published name) and register the module.
 
 ${fence}typescript
-import { createCliServer } from '@qodalis/cli-server-node';
+import { createQdServer } from '@qodalis/server-node';
 import { ${v.pascal}Module } from '${v.packageName}';
 
-const { app } = createCliServer({
+const { app } = createQdServer({
     configure: (builder) => builder.addModule(new ${v.pascal}Module()),
 });
 app.listen(8047);
@@ -89,16 +89,16 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[test]"
 ${fence}
 
-- **A server built in code** (\`qodalis-cli-server\`): register the module.
+- **A server built in code** (\`qodalis-server\`): register the module.
 
 ${fence}python
-from qodalis_cli import CliServerOptions, create_cli_server
+from qodalis_server import QdServerOptions, create_qd_server
 from ${v.pythonModule} import ${v.pascal}Module
 
-result = create_cli_server(CliServerOptions(configure=lambda builder: builder.add_module(${v.pascal}Module())))
+result = create_qd_server(QdServerOptions(configure=lambda builder: builder.add_module(${v.pascal}Module())))
 ${fence}
 
-- **Installed**: \`pip install ${v.pythonPackage}\` in the server's environment; the server finds it through the \`qodalis_cli.plugins\` entry point of \`pyproject.toml\` (\`${v.pythonModule}.plugin:create_plugin\`) and loads it on its next start.
+- **Installed**: \`pip install ${v.pythonPackage}\` in the server's environment; the server finds it through the \`qodalis_server.plugins\` entry point of \`pyproject.toml\` (\`${v.pythonModule}.plugin:create_plugin\`) and loads it on its next start.
 
 ## Test
 
@@ -129,13 +129,13 @@ ${fence}bash
 dotnet build
 ${fence}
 
-- **A server built in code** (\`Qodalis.Cli\`): reference the package (or this project) and register the module.
+- **A server built in code** (\`Qodalis.Server\`): reference the package (or this project) and register the module.
 
 ${fence}csharp
-builder.Services.AddControllers().AddCli(cli => cli.AddModule(new ${v.dotnetNamespace}.${v.pascal}Module()));
+builder.Services.AddControllers().AddQd(cli => cli.AddModule(new ${v.dotnetNamespace}.${v.pascal}Module()));
 ${fence}
 
-- **Installed**: \`${v.dotnetPackage}\` is loaded through the \`[assembly: CliPlugin(...)]\` entry in \`${v.pascal}PluginEntry.cs\` (from the Console's Plugin store, or \`cli.AddPlugin<${v.pascal}PluginEntry>()\` in code).
+- **Installed**: \`${v.dotnetPackage}\` is loaded through the \`[assembly: QdPlugin(...)]\` entry in \`${v.pascal}PluginEntry.cs\` (from the Console's Plugin store, or \`cli.AddPlugin<${v.pascal}PluginEntry>()\` in code).
 
 ## Test
 
@@ -183,7 +183,7 @@ ${rows.join('\n')}
 ## Rules
 
 - Write commands with the output method (\`handleOutputAsync(command, out)\` in Node, \`handle_output(command, out)\` in Python, \`HandleOutputAsync(command, output, ct)\` in .NET): one implementation, the server downgrades it for clients that do not render output v2.
-- Import from \`@qodalis/cli-server-abstractions\` (Python \`qodalis_cli_server_abstractions\`, .NET \`Qodalis.Cli\`), never from the host server's internals. The server shares its own copy of the abstractions with the plugin.
+- Import from \`@qodalis/server-abstractions\` (Python \`qodalis_server_abstractions\`, .NET \`Qodalis.Server\`), never from the host server's internals. The server shares its own copy of the abstractions with the plugin.
 - Rows of a table hold raw values (numbers, booleans); typed columns format them in the terminal.
 - Keep the platforms in step, and every version (\`package.json\`${v.hasPython ? ', `pyproject.toml`' : ''}${v.hasDotnet ? ', the `.csproj`' : ''}) the same release number.
 - \`python/\` and \`dotnet/\` are never part of the npm package (\`files\` in \`package.json\` lists only \`dist\` and the README).

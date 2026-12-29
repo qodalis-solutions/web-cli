@@ -19,16 +19,16 @@ test('requests carry Accept, User-Agent and the bearer only on authenticated cal
             seen.push({ url: String(url), headers: init.headers as Record<string, string> });
             return new Response(JSON.stringify({ items: [], total: 0, page: 1, pageSize: 24, user: { name: 'ada' }, claims: [] }), { status: 200 });
         }) as unknown as typeof fetch;
-        const client = new StoreClient(contextFor(h.home, fake, { QODALIS_TOKEN: 'qcli_pat_secret' }));
+        const client = new StoreClient(contextFor(h.home, fake, { QODALIS_TOKEN: 'qd_pat_secret' }));
         await client.search('kanban');
         await client.me();
         assert.equal(seen[0].headers.Authorization, undefined);
-        assert.equal(seen[1].headers.Authorization, 'Bearer qcli_pat_secret');
+        assert.equal(seen[1].headers.Authorization, 'Bearer qd_pat_secret');
         for (const call of seen) {
             assert.equal(call.headers.Accept, 'application/json');
             assert.equal(call.headers['User-Agent'], `qodalis-cli/${LIBRARY_VERSION}`);
         }
-        assert.match(seen[0].url, /^https:\/\/store\.test\/api\/v1\/qcli\/marketplace\/plugins\?query=kanban&kind=all$/);
+        assert.match(seen[0].url, /^https:\/\/store\.test\/api\/v1\/qd\/marketplace\/plugins\?query=kanban&kind=all$/);
     });
 });
 

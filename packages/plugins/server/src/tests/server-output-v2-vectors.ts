@@ -196,12 +196,12 @@ export const CELL_VECTORS: { type: string; value: unknown; plain: string }[] = [
 export const SESSION_DOWNGRADE_VECTORS: { name: string; block: any; v1: { type: 'text'; value: string }[] }[] = [
     {
         name: 'session with title',
-        block: { type: 'session', path: '/ws/v1/qcli/docker/exec', params: { host: 'local', container: 'web' }, title: 'web' },
+        block: { type: 'session', path: '/ws/v1/qd/docker/exec', params: { host: 'local', container: 'web' }, title: 'web' },
         v1: [{ type: 'text', value: 'Interactive session: web' }],
     },
     {
         name: 'session',
-        block: { type: 'session', path: '/ws/v1/qcli/docker/exec' },
+        block: { type: 'session', path: '/ws/v1/qd/docker/exec' },
         v1: [{ type: 'text', value: 'Interactive session' }],
     },
 ];
