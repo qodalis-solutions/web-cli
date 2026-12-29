@@ -1347,7 +1347,7 @@ export const itTranslations: Record<string, string> = {
     'cli.run.exited': 'Il comando è terminato con codice {code}.',
     'cli.run.command_not_found': 'Comando non trovato: {command}',
     'cli.run.command_load_failed': 'Impossibile caricare il comando "{command}". Controlla la connessione e riprova.',
-    'cli.run.command_missing': 'Il comando «{command}» non è nel pacchetto caricato.',
+    'cli.run.command_missing': 'Il comando "{command}" non è presente nel pacchetto caricato.',
     'cli.run.no_version': 'Questo comando non ha una versione.',
     'cli.run.command_moved': '{command}: comando non trovato. Fa parte di {package}.\nInstallalo per questo browser:  pkg add {name}',
     'cli.run.script_runner_load_failed': 'Impossibile caricare l\'esecutore di script. Controlla la connessione e riprova.',
