@@ -3,7 +3,9 @@
 <h2 id="setting">The setting</h2>
 <div class="code-block">
     <span class="code-label">ts</span>
-    <pre ngNonBindable><code>export const settings: CliConfigSettingDefinition[] = [
+    <pre ngNonBindable><code>import type &#123; CliConfigSettingDefinition, CliPluginContext, CliPluginEntryResult &#125; from '@qodalis/cli-server-abstractions';
+
+export const settings: CliConfigSettingDefinition[] = [
     &#123;
         key: 'connection',
         label: 'Redis',
@@ -16,6 +18,7 @@
 
 export async function createPlugin(context: CliPluginContext): Promise&lt;CliPluginEntryResult&gt; &#123;
     await context.settings(&#123; title: 'My cache', description: 'A cache on Redis', settings &#125;);
+    // context.connections is undefined on a server older than connections and for a plugin of load order 20 or less
     const resolved = context.connections?.forSetting('connection');
     if (!resolved?.connectionString) &#123;
         return context.needsConfiguration(['settings.connection: no Redis connection chosen']);
@@ -26,7 +29,7 @@ export async function createPlugin(context: CliPluginContext): Promise&lt;CliPlu
 <ul>
     <li><code ngNonBindable>connection: &#123; kind?, types?, optional?, noneLabel?, legacy? &#125;</code>. <code ngNonBindable>kind</code> or <code ngNonBindable>types</code> narrows what the picker offers and what a write accepts.</li>
     <li>The stored value is a connection name. <code ngNonBindable>''</code> is the default of <code ngNonBindable>kind</code>; <code ngNonBindable>none</code> is no connection (offered when <code ngNonBindable>optional</code> is true, with <code ngNonBindable>noneLabel</code> as its words). The config API's entry carries <code ngNonBindable>resolved: &#123; name, type, isDefault &#125; | null</code>.</li>
-    <li><code ngNonBindable>context.connections.forSetting(key)</code> returns the connection the setting names (the default when empty, nothing for <code ngNonBindable>none</code>). <code ngNonBindable>context.connections</code> also has <code ngNonBindable>resolve</code>, <code ngNonBindable>get</code>, <code ngNonBindable>list</code>, <code ngNonBindable>defaultOf(kind)</code>, <code ngNonBindable>onChange(listener)</code> and <code ngNonBindable>registerExternal(...)</code>. It is missing on a server older than connections.</li>
+    <li><code ngNonBindable>context.connections.forSetting(key)</code> returns the connection the setting names (the default when empty, nothing for <code ngNonBindable>none</code>). <code ngNonBindable>context.connections</code> also has <code ngNonBindable>resolve</code>, <code ngNonBindable>get</code>, <code ngNonBindable>list</code>, <code ngNonBindable>defaultOf(kind)</code>, <code ngNonBindable>onChange(listener)</code> and <code ngNonBindable>registerExternal(...)</code>. It is undefined on a server older than connections and for a plugin of load order 20 or less: keep a fallback.</li>
     <li>A <code ngNonBindable>requiresRestart</code> setting is listed in the update answer and the Console says so. React to changes without a restart with <code ngNonBindable>context.connections.onChange</code>.</li>
     <li>SQL consumers ask the <code ngNonBindable>databases</code> plugin for the database of a connection (<code ngNonBindable>databases.database(name)</code>) instead of opening it themselves.</li>
     <li>A plugin that also reads an environment variable should resolve in this order: the named connection, then the variable, then the default of the kind, then "needs configuration".</li>
@@ -35,7 +38,11 @@ export async function createPlugin(context: CliPluginContext): Promise&lt;CliPlu
 <h2 id="types">Types and testers</h2>
 <div class="code-block">
     <span class="code-label">ts</span>
-    <pre ngNonBindable><code>builder.addConnectionType(&#123;
+    <pre ngNonBindable><code>import type &#123; CliPluginContext &#125; from '@qodalis/cli-server-abstractions';
+
+export function register(context: CliPluginContext): void &#123;
+    const builder = context.builder;
+    builder.addConnectionType?.(&#123;
     id: 'nats',
     title: 'NATS',
     kind: 'nats',
@@ -47,37 +54,42 @@ export async function createPlugin(context: CliPluginContext): Promise&lt;CliPlu
     compose: (s) =&gt; `nats://$&#123;String(s.host)&#125;:$&#123;String(s.port)&#125;`,
 &#125;);
 
-builder.addConnectionTester('nats', async (resolved) =&gt; (&#123; ok: true, serverVersion: '2.10' &#125;));
+builder.addConnectionTester?.('nats', async (resolved) =&gt; (&#123; ok: true, serverVersion: '2.10' &#125;));
 
-builder.addConnection('reporting', &#123;
+builder.addConnection?.('reporting', &#123;
     type: 'postgres',
     settings: &#123; host: 'db.example.com', database: 'reports', username: 'ro', password: &#123; secretRef: 'prod/reporting-db#password' &#125; &#125;,
     default: true,
-&#125;);</code></pre>
+&#125;);
+&#125;</code></pre>
 </div>
 <ul>
     <li>A field marked <code ngNonBindable>endpoint: true</code> decides where credentials are sent (host, port, region, address, TLS and trust). When it changes on a saved connection the stored secrets are not reused and must be entered again.</li>
     <li>A tester connects, asks the server's version and closes, and returns <code ngNonBindable>&#123; ok, message?, serverVersion? &#125;</code>. The message must never hold a credential. Without a tester the core only checks that the host answers.</li>
     <li><code ngNonBindable>addConnection</code> declares a connection in code (origin <code ngNonBindable>code</code>, read-only in the Console). <code ngNonBindable>default: true</code> fixes the default of its kind, shown as <em>Default set in code</em>. A connection with <code ngNonBindable>opaque: true</code> is a live object a host registered, with no fields.</li>
+    <li>To add <code ngNonBindable>endpoint</code>, <code ngNonBindable>group</code> or <code ngNonBindable>visibleWhen</code> to definitions that already exist, <code ngNonBindable>addConfigHints(settings, &#123; host: &#123; endpoint: true &#125; &#125;)</code> sets them by key and throws on a key the settings do not have.</li>
+    <li>The result of a test carries <code ngNonBindable>level: 'reachable'</code> when only the host answered (no tester for the type), which tells that from a real test.</li>
     <li>Options in code under the old setting keys keep working for a release: the plugin turns them into a code connection and logs a deprecation warning once.</li>
 </ul>
 <h2 id="source-type">A data explorer source type</h2>
 <div class="code-block">
     <span class="code-label">ts</span>
-    <pre ngNonBindable><code>export const sourceType: DataExplorerSourceType = &#123;
+    <pre ngNonBindable><code>import &#123; DataExplorerLanguage, DataExplorerOutputFormat, dataExplorerConnectionTester, type CliPluginContext, type CliPluginEntryResult, type DataExplorerSourceType &#125; from '@qodalis/cli-server-abstractions';
+
+export const sourceType: DataExplorerSourceType = &#123;
     type: 'postgres',
     title: 'PostgreSQL',
     connectionTypes: ['postgres'],
-    language: 'sql',
+    language: DataExplorerLanguage.Sql,
     dialect: 'postgres',
     kind: 'relational',
-    defaultOutputFormat: 'table',
+    defaultOutputFormat: DataExplorerOutputFormat.Table,
     create: (connection, source) =&gt; new PostgresDataExplorerProvider(&#123; connectionString: connection.connectionString! &#125;),
     check: async (provider) =&gt; (&#123; serverVersion: '16' &#125;),
 &#125;;
 
 export async function createPlugin(context: CliPluginContext): Promise&lt;CliPluginEntryResult&gt; &#123;
-    context.builder.addDataExplorerSourceType(sourceType);
+    context.builder.addDataExplorerSourceType?.(sourceType);
     context.builder.addConnectionTester?.('postgres', dataExplorerConnectionTester(sourceType));
     await context.settings(&#123; title: 'Data explorer: PostgreSQL', description: 'A PostgreSQL source type', settings: [] &#125;);
 &#125;</code></pre>
