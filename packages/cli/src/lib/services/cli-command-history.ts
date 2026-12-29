@@ -1,4 +1,5 @@
-import { ICliHistoryRedactors, ICliKeyValueStore } from '@qodalis/cli-core';
+import { ICliKeyValueStore } from '@qodalis/cli-core';
+import type { CliHistoryRedactors } from './cli-history-redactors';
 
 /** History when nobody is signed in (and always without the users module) */
 const SHARED_KEY = 'cli-command-history';
@@ -29,7 +30,7 @@ export class CliCommandHistory {
 
     constructor(
         private readonly store: ICliKeyValueStore,
-        private readonly redactors?: ICliHistoryRedactors,
+        private readonly redactors?: CliHistoryRedactors,
     ) {}
 
     /** Changes whenever the history is replaced: switched or loaded (positions into it are stale) */
@@ -59,6 +60,7 @@ export class CliCommandHistory {
         // Secrets typed as flags (server add --token …) never reach the history:
         // modules register the patterns to hide
         const trimmed = command.trim();
+        await this.redactors?.whenReady();
         const normalizedCommand = this.redactors?.redact(trimmed) ?? trimmed;
         if (!normalizedCommand) return;
         await this.loading;
@@ -195,37 +197,26 @@ export class CliCommandHistory {
     }
 
     /**
-     * Rewrites the entries of the history `key` that the redactors change, in place and in order (an entry that
-     * becomes equal to a later one is dropped, as `addCommand` does), and records the version of the rules in the
-     * store so it runs once. A failing store leaves the history as it was and no marker, so the next load retries.
+     * Cleans the history `key` once per version of the rules (the code is a lazy chunk). A failing store, or rules
+     * that did not load, leave the history as it was and no marker, so the next load retries.
      */
     private async cleanUp(key: string, switches: number): Promise<void> {
-        if (!this.redactors) return;
-        const marker = `${key}:redacted`;
         try {
-            const done = await this.store.get<number>(marker);
-            if (typeof done === 'number' && done >= REDACTION_VERSION) return;
-            // Another user's history was loaded meanwhile: its own load cleans it
-            if (switches !== this.switches) return;
-
-            const cleaned: string[] = [];
-            for (const entry of this.commandHistory) {
-                const redacted = this.redactors.redact(entry);
-                if (!redacted) continue;
-                const existing = cleaned.indexOf(redacted);
-                if (existing !== -1) cleaned.splice(existing, 1);
-                cleaned.push(redacted);
-            }
-            const changed =
-                cleaned.length !== this.commandHistory.length || cleaned.some((c, i) => c !== this.commandHistory[i]);
-            if (changed) {
-                this.commandHistory = cleaned;
-                this._generation++;
-                await this.saveHistory();
-            }
-            await this.store.set(marker, REDACTION_VERSION);
+            await this.redactors?.whenReady();
+            await this.redactors?.cleanSaved({
+                store: this.store,
+                key,
+                version: REDACTION_VERSION,
+                entries: () => this.commandHistory,
+                isCurrent: () => switches === this.switches,
+                replace: async (entries) => {
+                    this.commandHistory = entries;
+                    this._generation++;
+                    await this.saveHistory();
+                },
+            });
         } catch {
-            // The store failed: the history stays as it is and is cleaned on the next load
+            // The store failed
         }
     }
 
