@@ -73,7 +73,8 @@ jobs:
       - name: Command manifests
         run: node --test tools/build-command-manifest.test.mjs && node tools/build-command-manifest.mjs --check
       - name: Command categories
-        run: node --test tools/check-command-categories.test.mjs && node tools/check-command-categories.mjs
+        # The check loads every package's commands, and the presets import the built packages, which the affected build above may have skipped
+        run: pnpm exec nx build preset-full && node --test tools/check-command-categories.test.mjs && node tools/check-command-categories.mjs
 
       - name: Plugin API version
         run: node --test tools/check-plugin-api.test.mjs && node tools/check-plugin-api.mjs
