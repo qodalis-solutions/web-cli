@@ -5,9 +5,10 @@ import {
     lazyCommands,
 } from '@qodalis/cli-core';
 import { CliEngine } from '../lib/engine/cli-engine';
+import { CliKeyValueStore } from '../lib/storage/cli-key-value-store';
 import { CliCommandProcessorRegistry } from '../lib/registry';
 import { createSecretRedactor } from '../lib/services/cli-secret-redactor';
-import { CliCommandHistory } from '../lib/services/cli-command-history';
+import { CliCommandHistory, REDACTION_VERSION } from '../lib/services/cli-command-history';
 import { CliHistoryRedactors } from '../lib/services/cli-history-redactors';
 
 class MemoryStore implements ICliKeyValueStore {
@@ -244,5 +245,139 @@ describe('the engine redacts without any plugin', () => {
 
         expect(event.command).toBe('login -p *** --token ***');
         expect(engine.getContext().commandHistory.getHistory().pop()).toBe('login -p *** --token ***');
+    });
+});
+
+describe('clean-up of the saved history', () => {
+    let store: MemoryStore;
+    let redactors: CliHistoryRedactors;
+    let history: CliCommandHistory;
+
+    beforeEach(() => {
+        localStorage.clear();
+        store = new MemoryStore();
+        const registry = new CliCommandProcessorRegistry();
+        registry.registerProcessor(processor('login', [param('password', { aliases: ['p'], secret: true })]));
+        redactors = new CliHistoryRedactors();
+        redactors.register(createSecretRedactor(() => registry.processors));
+        history = new CliCommandHistory(store, redactors);
+    });
+
+    it('redacts the saved entries once, in place and in order, and records the version', async () => {
+        await store.set('cli-command-history', ['echo a', 'login -p hunter2', 'echo b', 'x --token abc']);
+        await history.initialize();
+        expect(history.getHistory()[1]).toBe('login -p hunter2');
+
+        await history.startCleanup();
+
+        expect(history.getHistory()).toEqual(['echo a', 'login -p ***', 'echo b', 'x --token ***']);
+        expect(await store.get('cli-command-history')).toEqual(history.getHistory());
+        expect(await store.get('cli-command-history:redacted')).toBe(REDACTION_VERSION);
+    });
+
+    it('does not run again once the version is recorded', async () => {
+        await store.set('cli-command-history', ['login -p hunter2']);
+        await store.set('cli-command-history:redacted', REDACTION_VERSION);
+        await history.initialize();
+
+        await history.startCleanup();
+
+        expect(history.getHistory()).toEqual(['login -p hunter2']);
+    });
+
+    it('runs again when the version of the rules is higher than the recorded one', async () => {
+        await store.set('cli-command-history', ['login -p hunter2']);
+        await store.set('cli-command-history:redacted', REDACTION_VERSION - 1);
+        await history.initialize();
+
+        await history.startCleanup();
+
+        expect(history.getHistory()).toEqual(['login -p ***']);
+    });
+
+    it('drops an entry that becomes equal to a later one, as addCommand does', async () => {
+        await store.set('cli-command-history', ['login -p one', 'echo x', 'login -p two', 'login -p ***']);
+        await history.initialize();
+
+        await history.startCleanup();
+
+        expect(history.getHistory()).toEqual(['echo x', 'login -p ***']);
+    });
+
+    it('cleans the history of each user when it is loaded, once each', async () => {
+        await store.set('cli-command-history:user:u1', ['login -p one']);
+        await store.set('cli-command-history:user:u2', ['login -p two']);
+        await history.initialize();
+        await history.startCleanup();
+
+        await history.useUser('u1');
+        await history.whenCleaned();
+        expect(history.getHistory()).toEqual(['login -p ***']);
+        expect(await store.get('cli-command-history:user:u1:redacted')).toBe(REDACTION_VERSION);
+        expect(await store.get('cli-command-history:user:u2')).toEqual(['login -p two']);
+
+        await history.useUser('u2');
+        await history.whenCleaned();
+        expect(history.getHistory()).toEqual(['login -p ***']);
+        expect(await store.get('cli-command-history:user:u2')).toEqual(['login -p ***']);
+    });
+
+    it('leaves the history alone before the clean-up is started', async () => {
+        await store.set('cli-command-history:user:u1', ['login -p one']);
+        await history.initialize();
+        await history.useUser('u1');
+        await history.whenCleaned();
+
+        expect(history.getHistory()).toEqual(['login -p one']);
+    });
+
+    it('survives a store that fails: the history stays and no marker is written', async () => {
+        await store.set('cli-command-history', ['login -p hunter2']);
+        await history.initialize();
+        spyOn(store, 'get').and.rejectWith(new Error('store down'));
+
+        await expectAsync(history.startCleanup()).toBeResolved();
+
+        expect(history.getHistory()).toEqual(['login -p hunter2']);
+    });
+});
+
+describe('clean-up of the saved history at boot', () => {
+    let container: HTMLElement;
+    let engine: CliEngine | undefined;
+
+    beforeEach(async () => {
+        localStorage.clear();
+        const kv = new CliKeyValueStore();
+        await kv.initialize();
+        await kv.clear();
+        await kv.set('cli-command-history', ['login -p hunter2', 'echo ok --token abc']);
+        container = document.createElement('div');
+        container.style.width = '800px';
+        container.style.height = '400px';
+        document.body.appendChild(container);
+    });
+
+    afterEach(async () => {
+        engine?.destroy();
+        engine = undefined;
+        container.remove();
+        const kv = new CliKeyValueStore();
+        await kv.initialize();
+        await kv.clear();
+    });
+
+    it('rewrites the history saved by an earlier release once the engine has booted', async () => {
+        engine = new CliEngine(container, { welcome: false } as any);
+        engine.registerModule({
+            apiVersion: 3,
+            name: 'login-module',
+            processors: [processor('login', [param('password', { aliases: ['p'], secret: true })])],
+        });
+        await engine.start();
+        const history = engine.getContext().commandHistory;
+        await history.whenCleaned();
+
+        expect(history.getHistory()).toEqual(['login -p ***', 'echo ok --token ***']);
     });
 });
