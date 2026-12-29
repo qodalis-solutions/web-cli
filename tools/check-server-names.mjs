@@ -24,6 +24,14 @@ export const FORBIDDEN = [
     ['qodalis-cli-server', /qodalis-cli-server/],
     ['Qodalis.Cli', /Qodalis\.Cli\b/],
     ['qodalis_cli', /qodalis_cli(?!_wasm|_guid)/],
+    ['Qcli inside a name (X-Qcli-, ApplyQcliTasks, ...)', /Qcli/],
+    ['qcli_ identifier (qcli_identity, ...)', /qcli_(?!pat_)\w/],
+    ['vnd.qcli', /vnd\.qcli/],
+    ['CliAdminBuilder and the other Cli*Builder of the servers', /\bCli(Admin|Audit|Jobs|Portal|PublicApi|Users|Docs)Builder\b/],
+    // Server helpers renamed in 3.1 (the web CLI's own `cliPermissionMatches` in @qodalis/cli-core keeps its name)
+    ['server helper cli* (renamed qd*)', /\bcli(Etag|WeakEtag|NotModified|SendCached|ResponseCache|ResponseCacheKey|ResponseUncacheable|ResponseNotStoredReason|ConfigConditionHolds|ConfigContext|ConfigOriginOf|ConfigValuesEqual|DatabaseName|EventBusFromBroadcast|EventBusWithSource|EventLimitProblem|EventPatternMatches|PluginConfigManifest)\b/],
+    ['server constant CLI_* (renamed QD_*)', /\bCLI_(SECRET_|CONFIG_(AUDIT|CHANGED|CHOICE|ENTRY|KEY|PROVIDER|SECRET|STORE)|SERVER_(PLUGIN|RESTART)|CONNECTION|NOTIFICATION|PLUGIN_(ID|LOAD)|INSTALLED_PLUGIN|UPDATES_)/],
+    ['server helper cli_* (renamed qd_*)', /\bcli_(etag|weak_etag|not_modified|send_cached|response_cache_key|response_uncacheable|response_not_stored_reason|config_[a-z_]+|database_name|event_bus[a-z_]*|event_limit_problem|event_pattern_matches|permission_matches|admin_builder|audit_builder|jobs_builder|users_builder|portal_builder|public_api_builder|docs_builder)\b/],
 ];
 
 /** Parses the allow file: `path-or-prefix/ | pattern | reason`; `*` matches any line of the path. */

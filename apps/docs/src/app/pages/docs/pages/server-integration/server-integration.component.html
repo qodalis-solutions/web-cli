@@ -908,7 +908,7 @@ cli.AddAdmin(o =&gt; &#123; o.Branding.Name = "RateBell"; o.Branding.IconUrl = "
 <pre><code class="language-typescript">// Node
 new QdAdminBuilder().setBranding(&#123; name: 'RateBell', iconUrl: '/favicon.svg', cliName: 'RateBell CLI' &#125;);</code></pre>
 <pre><code class="language-python"># Python
-QdAdminBuilder().set_branding(&#123;"name": "RateBell", "icon_url": "/favicon.svg", "cli_name": "RateBell CLI"&#125;)</code></pre>
+QdAdminBuilder().set_branding(&#123;"name": "RateBell", "icon_url": "/favicon.svg", "qd_name": "RateBell CLI"&#125;)</code></pre>
 <p>
     The icon is an absolute http(s) URL, a root-relative path or a base64 <code>data:image</code> URL; the servers
     validate the values at startup and publish them as <code>branding</code> in <code>/qd/admin/theme.json</code>.
