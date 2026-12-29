@@ -50,9 +50,9 @@ Or try the terminal and write your own commands in the [docs playground](https:/
 
 | Framework  | Package                                                                    | Install                               |
 | ---------- | -------------------------------------------------------------------------- | ------------------------------------- |
-| Angular    | [`@qodalis/angular-cli`](https://www.npmjs.com/package/@qodalis/angular-cli) | `npm install @qodalis/angular-cli`    |
-| React      | [`@qodalis/react-cli`](https://www.npmjs.com/package/@qodalis/react-cli)     | `npm install @qodalis/react-cli`      |
-| Vue 3      | [`@qodalis/vue-cli`](https://www.npmjs.com/package/@qodalis/vue-cli)         | `npm install @qodalis/vue-cli`        |
+| Angular    | [`@qodalis/angular-cli`](https://www.npmjs.com/package/@qodalis/angular-cli) | `npm install @qodalis/angular-cli @qodalis/cli-panel`    |
+| React      | [`@qodalis/react-cli`](https://www.npmjs.com/package/@qodalis/react-cli)     | `npm install @qodalis/react-cli @qodalis/cli-panel`      |
+| Vue 3      | [`@qodalis/vue-cli`](https://www.npmjs.com/package/@qodalis/vue-cli)         | `npm install @qodalis/vue-cli @qodalis/cli-panel`        |
 | Vanilla TS | [`@qodalis/cli`](https://www.npmjs.com/package/@qodalis/cli)                 | `npm install @qodalis/cli @qodalis/cli-core` |
 | Electron   | [`@qodalis/electron-cli`](https://www.npmjs.com/package/@qodalis/electron-cli) | `npm install @qodalis/electron-cli` (with a wrapper above) |
 

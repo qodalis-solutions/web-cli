@@ -9,8 +9,10 @@ React components for [Qodalis CLI](https://github.com/qodalis-solutions/web-cli)
 ## Install
 
 ```bash
-npm install @qodalis/react-cli
+npm install @qodalis/react-cli @qodalis/cli-panel
 ```
+
+`@qodalis/cli-panel` is a peer dependency of the wrapper: install it with the wrapper.
 
 Works with React 18 and 19.
 

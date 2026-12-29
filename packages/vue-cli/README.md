@@ -9,8 +9,10 @@ Vue 3 components for [Qodalis CLI](https://github.com/qodalis-solutions/web-cli)
 ## Install
 
 ```bash
-npm install @qodalis/vue-cli
+npm install @qodalis/vue-cli @qodalis/cli-panel
 ```
+
+`@qodalis/cli-panel` is a peer dependency of the wrapper: install it with the wrapper.
 
 Requires Vue 3.3 or later.
 

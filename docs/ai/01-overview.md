@@ -21,9 +21,9 @@ The npm, NuGet and PyPI packages a plugin author uses, by role.
 | `@qodalis/cli-testing` | `CliTestHarness` and `runCliFileSystemContract`, for plugin tests (a dev dependency). |
 | `@qodalis/cli-nano`, `-htop`, `-text`, `-datetime`, `-convert`, `-browser`, `-system`, `-debug`, `-server` | The commands that were built into the 2.x engine, one package per group (`pkg add nano`, `pkg add text`, ...). Each exports `<name>Module`; classes are at `@qodalis/cli-<name>/processors` (`@qodalis/cli-server/internals`). `cli-server` is the server client (`serverModule`). |
 | `@qodalis/cli-preset-standard`, `-full` | `standardPreset` (the eight packages that need no server) and `fullPreset` (standard plus `serverModule`, the 2.x command set): arrays of modules, spread into `modules`. |
-| `@qodalis/angular-cli` | Angular wrapper: `CliModule`, `<cli>`, `<cli-panel>`, `resolveCliModuleProvider`. |
-| `@qodalis/react-cli` | React wrapper: `Cli`, `CliPanel`, `CliProvider`, `CliConfigProvider`. |
-| `@qodalis/vue-cli` | Vue 3 wrapper: `Cli`, `CliPanel`, `CliConfigProvider`. |
+| `@qodalis/angular-cli` | Angular wrapper: `CliModule`, `<cli>`, `<cli-panel>`, `resolveCliModuleProvider`. Needs `@qodalis/cli-panel` installed too (peer dependency); its all-in-one `src/assets/styles.css` imports the panel stylesheet. |
+| `@qodalis/react-cli` | React wrapper: `Cli`, `CliPanel`, `CliProvider`, `CliConfigProvider`. Needs `@qodalis/cli-panel` installed too (peer dependency); `styles.css` imports the panel stylesheet. |
+| `@qodalis/vue-cli` | Vue 3 wrapper: `Cli`, `CliPanel`, `CliConfigProvider`. Needs `@qodalis/cli-panel` installed too (peer dependency); `styles.css` imports the panel stylesheet. |
 | `qodalis` | The `qd` / `qodalis` command-line tool: scaffold (`qd init`), sign in, publish to npm and the plugin store (`npm i -g qodalis`). |
 | `@qodalis/cli-<name>` | Published web plugins (`@qodalis/cli-guid`, `@qodalis/cli-todo`, ...). Each exports `<name>Module`. |
 | `@qodalis/server-abstractions` (npm) | Node server plugin API. Server: `@qodalis/server-node`. |
