@@ -524,6 +524,8 @@ export class CliEngine implements ICliBootMetricsProvider {
         this.executionContext.releaseInput();
         this.executionContext.markBooted();
         this._isBooted = true;
+        // The saved history loses the secrets typed before a rule existed; the prompt does not wait for it
+        void this.executionContext.commandHistory.startCleanup();
         this.resolveBooted();
         this.executionContext.events?.emit('boot:completed', {
             durationMs: bootLog.elapsedMs,

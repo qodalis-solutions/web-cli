@@ -4,6 +4,11 @@ import { ICliHistoryRedactors, ICliKeyValueStore } from '@qodalis/cli-core';
 const SHARED_KEY = 'cli-command-history';
 /** Set once the shared history was handed to the first signed-in user */
 const MIGRATED_KEY = 'cli-command-history:migrated';
+/**
+ * Version of the redaction rules the saved histories were last cleaned with. A release with better rules raises it,
+ * and every history is cleaned once more.
+ */
+export const REDACTION_VERSION = 1;
 
 /**
  * Command history, kept per user like a shell's `~/.bash_history`: each
@@ -18,6 +23,9 @@ export class CliCommandHistory {
     /** Counts user switches (a load for an older one is dropped) */
     private switches = 0;
     private _generation = 0;
+    /** Set once the engine has booted (the commands, and so their declared secrets, are known) */
+    private cleanupEnabled = false;
+    private cleaning: Promise<void> = Promise.resolve();
 
     constructor(
         private readonly store: ICliKeyValueStore,
@@ -166,6 +174,58 @@ export class CliCommandHistory {
         if (savedHistory) {
             this.commandHistory = savedHistory;
             this._generation++;
+        }
+        if (this.cleanupEnabled) this.cleaning = this.cleanUp(key, switches);
+    }
+
+    /**
+     * From now on (and for the history loaded now) every saved history is run through the redactors once: the
+     * entries typed before a rule existed lose their secrets. Called after boot, when the commands are registered.
+     * Not awaited by anything that matters to the prompt; resolves when the history loaded now is clean.
+     */
+    public startCleanup(): Promise<void> {
+        this.cleanupEnabled = true;
+        this.cleaning = this.loading.then(() => this.cleanUp(this.storageKey, this.switches)).catch(() => undefined);
+        return this.cleaning;
+    }
+
+    /** Resolves when the clean-up of the history loaded last has finished. */
+    public whenCleaned(): Promise<void> {
+        return this.cleaning;
+    }
+
+    /**
+     * Rewrites the entries of the history `key` that the redactors change, in place and in order (an entry that
+     * becomes equal to a later one is dropped, as `addCommand` does), and records the version of the rules in the
+     * store so it runs once. A failing store leaves the history as it was and no marker, so the next load retries.
+     */
+    private async cleanUp(key: string, switches: number): Promise<void> {
+        if (!this.redactors) return;
+        const marker = `${key}:redacted`;
+        try {
+            const done = await this.store.get<number>(marker);
+            if (typeof done === 'number' && done >= REDACTION_VERSION) return;
+            // Another user's history was loaded meanwhile: its own load cleans it
+            if (switches !== this.switches) return;
+
+            const cleaned: string[] = [];
+            for (const entry of this.commandHistory) {
+                const redacted = this.redactors.redact(entry);
+                if (!redacted) continue;
+                const existing = cleaned.indexOf(redacted);
+                if (existing !== -1) cleaned.splice(existing, 1);
+                cleaned.push(redacted);
+            }
+            const changed =
+                cleaned.length !== this.commandHistory.length || cleaned.some((c, i) => c !== this.commandHistory[i]);
+            if (changed) {
+                this.commandHistory = cleaned;
+                this._generation++;
+                await this.saveHistory();
+            }
+            await this.store.set(marker, REDACTION_VERSION);
+        } catch {
+            // The store failed: the history stays as it is and is cleaned on the next load
         }
     }
 
