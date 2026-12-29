@@ -62,7 +62,11 @@ configure set system.language {{ languageCode }}</code></pre>
           }
           @for (link of plugin.links; track link.path) {
             <li>
-              <a [routerLink]="link.path">{{ link.text }}</a>
+              @if (link.path.startsWith("http")) {
+                <a [href]="link.path">{{ link.text }}</a>
+              } @else {
+                <a [routerLink]="link.path">{{ link.text }}</a>
+              }
             </li>
           }
         </ul>
