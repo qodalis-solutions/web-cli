@@ -12,12 +12,12 @@
       "valid": true
     },
     {
-      "value": "/qcli/admin/",
+      "value": "/qd/admin/",
       "allowedOrigins": [],
       "valid": true
     },
     {
-      "value": "/qcli/admin/x/users?tab=groups",
+      "value": "/qd/admin/x/users?tab=groups",
       "allowedOrigins": [],
       "valid": true
     },
@@ -272,7 +272,7 @@
       "valid": false
     },
     {
-      "value": "/api/v1/qcli/x",
+      "value": "/api/v1/qd/x",
       "allowedOrigins": [],
       "valid": false
     },
@@ -498,12 +498,12 @@
       "result": "/?identityError=rate_limited"
     },
     {
-      "returnTo": "/qcli/admin/?q=café",
+      "returnTo": "/qd/admin/?q=café",
       "params": {
         "identityError": "access_denied",
         "provider": "github"
       },
-      "result": "/qcli/admin/?q=caf%C3%A9&identityError=access_denied&provider=github"
+      "result": "/qd/admin/?q=caf%C3%A9&identityError=access_denied&provider=github"
     },
     {
       "returnTo": "/café?a=1",
