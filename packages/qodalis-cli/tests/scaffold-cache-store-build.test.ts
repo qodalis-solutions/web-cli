@@ -15,7 +15,7 @@ import { withHarness } from './helpers';
 // <workspace> is the folder that holds web-cli next to the server checkouts. Each test skips when its server is not there.
 //
 // Release order: the generated Node project asks for @qodalis/server-abstractions ^3.1.0, which before its release do not
-// export ICliCacheStore and the cache helpers (the contract is on the develop of the servers), so `npm install && npm run build` of a project
+// export IQdCacheStore and the cache helpers (the contract is on the develop of the servers), so `npm install && npm run build` of a project
 // generated today fails against the registry until the next server release; Python and .NET likewise (qodalis-server-abstractions and Qodalis.Server).
 // The tests below therefore point the project at the local checkouts.
 const enabled = process.env.QD_TEST_BUILD === '1';

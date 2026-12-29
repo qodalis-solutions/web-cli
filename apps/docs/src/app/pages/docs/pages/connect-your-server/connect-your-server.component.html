@@ -97,9 +97,9 @@ docker run -p 8048:8048 ghcr.io/qodalis-solutions/server-python</code></pre>
         <tr><th>Server</th><th>In code</th><th>Docker image</th></tr>
     </thead>
     <tbody>
-        <tr><td>Node</td><td><code>createCliServer(&#123; allowedOrigins: [...] &#125;)</code></td><td><code>QD_ALLOWED_ORIGINS</code>, comma-separated; replaces the image's list</td></tr>
-        <tr><td>.NET</td><td><code>cli.SetAllowedOrigins(...)</code> in <code>AddCli</code></td><td><code>QD_ALLOWED_ORIGINS</code>, comma-separated; added to the image's list</td></tr>
-        <tr><td>Python</td><td><code>CliServerOptions(allowed_origins=[...])</code></td><td>No variable: set <code>allowed_origins</code> in code</td></tr>
+        <tr><td>Node</td><td><code>createQdServer(&#123; allowedOrigins: [...] &#125;)</code></td><td><code>QD_ALLOWED_ORIGINS</code>, comma-separated; replaces the image's list</td></tr>
+        <tr><td>.NET</td><td><code>cli.SetAllowedOrigins(...)</code> in <code>AddQd</code></td><td><code>QD_ALLOWED_ORIGINS</code>, comma-separated; added to the image's list</td></tr>
+        <tr><td>Python</td><td><code>QdServerOptions(allowed_origins=[...])</code></td><td>No variable: set <code>allowed_origins</code> in code</td></tr>
     </tbody>
 </table>
 <div class="code-block">
@@ -110,7 +110,7 @@ docker run -p 8048:8048 ghcr.io/qodalis-solutions/server-python</code></pre>
 </div>
 <div class="code-block">
     <span class="code-label">server.ts (Node)</span>
-    <pre><code>createCliServer(&#123;
+    <pre><code>createQdServer(&#123;
     allowedOrigins: ['https://localhost', 'https://qodalis-solutions.github.io', 'https://cli.qodalis.com'],
     // ...
 &#125;);</code></pre>

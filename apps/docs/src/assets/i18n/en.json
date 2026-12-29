@@ -778,7 +778,7 @@
   "docs.ai-plugin-development.setup-title": "Setup",
   "docs.ai-plugin-development.setup-dev": "For plugin development only (no server), add it to Claude Code without any environment variables:",
   "docs.ai-plugin-development.setup-server": "To also drive a running CLI server (run commands, browse files, query data), pass its URL and an API token:",
-  "docs.ai-plugin-development.setup-server-note": "Create the token with <code>token create &lt;name&gt;</code> in the web terminal (users plugin). Enable MCP on the server with <code>createCliServer(&#123; mcp: true &#125;)</code> (Node), <code>CliServerOptions(mcp=True)</code> (Python) or <code>cli.AddMcp()</code> (.NET).",
+  "docs.ai-plugin-development.setup-server-note": "Create the token with <code>token create &lt;name&gt;</code> in the web terminal (users plugin). Enable MCP on the server with <code>createQdServer(&#123; mcp: true &#125;)</code> (Node), <code>QdServerOptions(mcp=True)</code> (Python) or <code>cli.AddMcp()</code> (.NET).",
   "docs.ai-plugin-development.setup-other": "Other MCP clients use the same command, for example in a project .mcp.json:",
   "docs.ai-plugin-development.llms-title": "llms.txt",
   "docs.ai-plugin-development.llms-desc": "The docs site publishes two files in the llms.txt format, for assistants that read URLs instead of using MCP:",

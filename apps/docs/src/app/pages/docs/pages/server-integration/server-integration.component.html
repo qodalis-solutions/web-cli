@@ -107,7 +107,7 @@ server forget-all                         # unlink every linked server</code></p
     Apps decide whether users may link servers with the <code>userServers</code> option: <code>false</code> turns it off,
     <code>&#123; allowedOrigins: ['https://*.example.com'] &#125;</code> accepts only matching servers. The app's own
     servers cannot be removed or replaced from the terminal. To keep tokens in the platform's secure storage (Android
-    Keystore, Keychain, Electron <code>safeStorage</code>), provide <code>IQdSecretStore_TOKEN</code>.
+    Keystore, Keychain, Electron <code>safeStorage</code>), provide <code>ICliSecretStore_TOKEN</code>.
 </p>
 <h3 id="troubleshooting">When a server is unreachable</h3>
 <p><code>server status &lt;name&gt;</code> lists what to check. The usual causes:</p>
