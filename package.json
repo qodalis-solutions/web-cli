@@ -31,6 +31,7 @@
     "format": "prettier --write \"packages/**/*.{ts,html,css,scss}\" \"apps/**/*.{ts,html,css,scss}\"",
     "graph": "nx graph",
     "inject-versions": "node ./tools/inject-versions.js",
+    "check:docs-i18n": "node tools/check-docs-i18n.mjs",
     "qd:reference": "nx build qodalis-cli && node packages/qodalis-cli/scripts/generate-reference.mjs",
     "qd": "nx build qodalis-cli && node dist/qodalis/index.js"
   },

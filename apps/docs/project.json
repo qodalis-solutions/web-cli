@@ -79,12 +79,26 @@
       ],
       "cache": true
     },
+    "check-i18n": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/check-docs-i18n.mjs"
+      },
+      "inputs": [
+        "{projectRoot}/src/assets/i18n/*.json",
+        "{projectRoot}/src/**/*.html",
+        "{projectRoot}/src/**/*.ts",
+        "{workspaceRoot}/tools/check-docs-i18n.mjs"
+      ],
+      "cache": true
+    },
     "build": {
       "executor": "@angular-devkit/build-angular:browser",
       "dependsOn": [
         "^build",
         "llms",
-        "qd-reference"
+        "qd-reference",
+        "check-i18n"
       ],
       "inputs": [
         "default",
