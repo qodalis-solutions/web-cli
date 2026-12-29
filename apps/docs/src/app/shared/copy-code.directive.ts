@@ -192,7 +192,7 @@ export class CopyCodeDirective implements AfterViewInit, OnDestroy {
         if (text.includes('from qodalis') || text.includes('def ') || text.includes('pip install')) {
             return 'python';
         }
-        if (text.includes('dotnet ') || text.includes('builder.Services') || text.includes('AddCli')) {
+        if (text.includes('dotnet ') || text.includes('builder.Services') || text.includes('AddQd')) {
             return 'csharp';
         }
 
