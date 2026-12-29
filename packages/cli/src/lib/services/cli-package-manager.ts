@@ -1,7 +1,12 @@
 import { ICliKeyValueStore, Package } from '@qodalis/cli-core';
 
+/** Where the packages saved by `pkg add` are kept in the key-value store. */
+export const PACKAGES_STORAGE_KEY = 'cli-packages';
+/** The `localStorage` key of 1.x, moved into the store on first read. */
+export const LEGACY_PACKAGES_KEY = 'cliPackages';
+
 export class CliPackageManagerService {
-    private readonly storageKey = 'cli-packages';
+    private readonly storageKey = PACKAGES_STORAGE_KEY;
 
     public QODALIS_COMMAND_PREFIX = '@qodalis/cli-';
 
@@ -35,9 +40,9 @@ export class CliPackageManagerService {
         if (!this.migrationDone) {
             this.migrationDone = true;
             try {
-                const oldPackages = localStorage.getItem('cliPackages');
+                const oldPackages = localStorage.getItem(LEGACY_PACKAGES_KEY);
                 if (oldPackages) {
-                    localStorage.removeItem('cliPackages');
+                    localStorage.removeItem(LEGACY_PACKAGES_KEY);
                     await this.store.set(this.storageKey, JSON.parse(oldPackages));
                 }
             } catch {
