@@ -74,7 +74,7 @@ export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry
         { target: ICliCommandProcessor; subs: ICliCommandProcessor[] }
     >();
 
-    /** What this registry made for itself: copies of stubs and views of a chunk's commands (the shared object they stand for). */
+    /** What this registry made for itself: copies of stubs (null) and views of a chunk's commands (the shared command they stand for). */
     private readonly ownObjects = new WeakMap<ICliCommandProcessor, ICliCommandProcessor | null>();
 
     constructor(initialProcessors?: ICliCommandProcessor[]) {
@@ -86,7 +86,7 @@ export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry
     /** A copy of a stub (deep for its sub-commands) that keeps `lazy`, `group`, `load` and the manifest data. */
     private copyStub(stub: ICliCommandProcessor, parent?: ICliCommandProcessor): ICliCommandProcessor {
         const copy: ICliCommandProcessor = { ...stub };
-        this.ownObjects.set(copy, stub);
+        this.ownObjects.set(copy, null);
         if (parent) (copy as ICliCommandChildProcessor).parent = parent;
         if (stub.processors) copy.processors = stub.processors.map((sub) => this.copyStub(sub, copy));
         return copy;
@@ -94,13 +94,13 @@ export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry
 
     /**
      * What a sub-command's `parent` is set to when `host` holds it in this registry. Processors of a module
-     * are shared by every engine of the page, so a shared sub-command points at the shared object (not at
-     * the copy or view this registry holds for it): the engine that sets it last cannot change what the
+     * are shared by every engine of the page, so a shared sub-command points at the shared command (not at
+     * the view this registry holds for it; a stub's copy stays the parent until the chunk replaces it): the engine that sets it last cannot change what the
      * others see. A sub-command this registry made itself (a copy of a stub's) points at its own host.
      */
     public parentFor(child: ICliCommandProcessor, host: ICliCommandProcessor): ICliCommandProcessor {
         if (this.ownObjects.has(child)) return host;
-        return this.ownObjects.get(host) ?? host;
+        return this.ownObjects.get(host) ?? host; // a view stands for its shared command; a stub copy (null) is kept
     }
 
     /** What this registry holds for a processor: its own copy of a stub, the processor itself otherwise. */
