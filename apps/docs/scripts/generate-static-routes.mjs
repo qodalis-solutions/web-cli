@@ -12,6 +12,10 @@
  *
  * plus 404.html (noindex, for unknown URLs) and a sitemap.xml generated from the same routes.
  *
+ * The Console documentation moved to https://console.qodalis.com under the same paths. Every URL
+ * listed in moved-routes.json gets a static redirect page there (meta refresh, canonical link to the
+ * new address, noindex) and is left out of the sitemap.
+ *
  * Usage: node apps/docs/scripts/generate-static-routes.mjs [distDir] [--site=https://cli.qodalis.com]
  */
 import { build } from 'esbuild';
@@ -26,6 +30,11 @@ const distDir = resolve(args.find((a) => !a.startsWith('--')) ?? join(appDir, '.
 const site = (args.find((a) => a.startsWith('--site='))?.slice(7) ?? 'https://cli.qodalis.com').replace(/\/+$/, '');
 
 const SITE_NAME = 'Qodalis CLI';
+const CONSOLE_SITE = 'https://console.qodalis.com';
+/** Docs URLs that moved to the Console site: they existed on this site before. */
+const MOVED_ROUTES = JSON.parse(readFileSync(join(here, 'moved-routes.json'), 'utf8'));
+/** The address of a moved URL on the Console site (admin-dashboard is the old name of console). */
+const movedTarget = (path) => `${CONSOLE_SITE}${path.replace(/^\/docs\/admin-dashboard(?=\/|$)/, '/docs/console')}`;
 const MAX_DESCRIPTION = 160;
 
 /** Bundle the navigation and plugin data (TypeScript) so the script reads the same source as the app. */
@@ -128,6 +137,27 @@ function renderPage(template, { title, description, canonical, robots }) {
     return html.replace('</head>', `    <!-- seo -->\n    ${tags.join('\n    ')}\n    <!-- /seo -->\n  </head>`);
 }
 
+/** A page that sends visitors and crawlers on to the new address. */
+function renderRedirect(target) {
+    const url = escapeHtml(target);
+    return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Moved to ${url}</title>
+  <meta http-equiv="refresh" content="0; url=${url}" />
+  <link rel="canonical" href="${url}" />
+  <meta name="robots" content="noindex" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+</head>
+<body>
+  <p>The Qodalis Console documentation moved to <a href="${url}">${url}</a>.</p>
+  <script>location.replace(${JSON.stringify(target)} + location.search + location.hash);</script>
+</body>
+</html>
+`;
+}
+
 function write(file, content) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content);
@@ -157,6 +187,12 @@ async function main() {
             write(join(distDir, route.path.slice(1), 'index.html'), html);
         }
     }
+    // Moved Console pages: a redirect page for each old URL
+    for (const path of MOVED_ROUTES) {
+        const html = renderRedirect(movedTarget(path));
+        write(join(distDir, `${path.slice(1)}.html`), html);
+        write(join(distDir, path.slice(1), 'index.html'), html);
+    }
     // /docs redirects to what-is-qodalis-cli in the app; point crawlers at the real page
     const docsRoot = routes.find((r) => r.path === '/docs/what-is-qodalis-cli');
     if (docsRoot) {
@@ -180,7 +216,7 @@ async function main() {
         '',
     ].join('\n');
     write(join(distDir, 'sitemap.xml'), sitemap);
-    console.log(`static routes: ${routes.length} pages, 404.html and sitemap.xml written to ${distDir}`);
+    console.log(`static routes: ${routes.length} pages, ${MOVED_ROUTES.length} redirects, 404.html and sitemap.xml written to ${distDir}`);
 }
 
 main().catch((e) => {

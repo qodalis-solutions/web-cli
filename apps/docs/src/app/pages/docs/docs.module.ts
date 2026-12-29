@@ -5,6 +5,7 @@ import { DocsComponent } from './docs.component';
 import { SidebarComponent } from './components/sidebar/sidebar.component';
 import { NotFoundComponent } from './components/not-found/not-found.component';
 import { SharedModule } from '../../shared/shared.module';
+import { CONSOLE_DOCS_ROUTES } from './console-docs-redirect';
 
 const routes: Routes = [
     {
@@ -145,84 +146,14 @@ const routes: Routes = [
                         './pages/server-integration/server-integration.module'
                     ).then((m) => m.ServerIntegrationModule),
             },
-            {
-                path: 'console',
-                loadChildren: () =>
-                    import('./pages/console/console.module').then(
-                        (m) => m.ConsoleModule,
-                    ),
-            },
-            // Renamed from the admin dashboard: keep old links working
-            { path: 'admin-dashboard', redirectTo: 'console', pathMatch: 'full' },
-            {
-                path: 'flows',
-                loadChildren: () =>
-                    import('./pages/flows/flows.module').then(
-                        (m) => m.FlowsModule,
-                    ),
-            },
-            {
-                path: 'tasks',
-                loadChildren: () =>
-                    import('./pages/tasks/tasks.module').then(
-                        (m) => m.TasksModule,
-                    ),
-            },
-            {
-                path: 'events',
-                loadChildren: () =>
-                    import('./pages/events/events.module').then(
-                        (m) => m.EventsModule,
-                    ),
-            },
-            {
-                path: 'cache',
-                loadChildren: () =>
-                    import('./pages/cache/cache.module').then(
-                        (m) => m.CacheModule,
-                    ),
-            },
-            {
-                path: 'connections',
-                loadChildren: () =>
-                    import('./pages/connections/connections.module').then(
-                        (m) => m.ConnectionsModule,
-                    ),
-            },
-            {
-                path: 'secrets',
-                loadChildren: () =>
-                    import('./pages/secrets/secrets.module').then(
-                        (m) => m.SecretsModule,
-                    ),
-            },
-            {
-                path: 'system',
-                loadChildren: () =>
-                    import('./pages/system/system.module').then(
-                        (m) => m.SystemModule,
-                    ),
-            },
+            // The Console documentation moved to https://console.qodalis.com
+            ...CONSOLE_DOCS_ROUTES,
             {
                 path: 'security-and-deployment',
                 loadChildren: () =>
                     import(
                         './pages/security-and-deployment/security-and-deployment.module'
                     ).then((m) => m.SecurityAndDeploymentModule),
-            },
-            {
-                path: 'jobs',
-                loadChildren: () =>
-                    import('./pages/jobs/jobs.module').then(
-                        (m) => m.JobsModule,
-                    ),
-            },
-            {
-                path: 'reports',
-                loadChildren: () =>
-                    import('./pages/reports/reports.module').then(
-                        (m) => m.ReportsModule,
-                    ),
             },
             {
                 path: 'server-plugin-commands',

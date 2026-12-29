@@ -1,11 +1,10 @@
 import { NgModule } from '@angular/core';
 import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { CopyCodeDirective } from './copy-code.directive';
-import { FlowExampleComponent } from './flow-example.component';
 
 @NgModule({
-    declarations: [CopyCodeDirective, FlowExampleComponent],
+    declarations: [CopyCodeDirective],
     imports: [TranslatePipe, TranslateDirective],
-    exports: [CopyCodeDirective, FlowExampleComponent, TranslatePipe, TranslateDirective],
+    exports: [CopyCodeDirective, TranslatePipe, TranslateDirective],
 })
 export class SharedModule {}
