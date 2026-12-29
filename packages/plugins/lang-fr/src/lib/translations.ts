@@ -442,6 +442,7 @@ export const frTranslations: Record<string, string> = {
         'sur plusieurs serveurs : s\'exécute sur le serveur par défaut (server use <name>), ou demande',
     'cli.server.commands.help.local_marker':
         'une commande locale porte le même nom : exécutez-la avec le préfixe du serveur',
+    'cli.server.list.hidden_count': '{count} masquées',
     'cli.server.commands.help.intro':
         'Lister les commandes fournies par un serveur (tous, ou un seul). Exécutez-les par leur nom, ou avec le serveur comme préfixe : {example} s\'exécute toujours sur node, même si un autre serveur ou une commande locale s\'appelle echo.',
     'cli.server.commands.help.commands_every_server': 'Commandes de chaque serveur',

@@ -441,6 +441,7 @@ export const esTranslations: Record<string, string> = {
         'en varios servidores: se ejecuta en el servidor predeterminado (server use <name>), o pregunta',
     'cli.server.commands.help.local_marker':
         'un comando local tiene el mismo nombre: ejecútelo con el prefijo del servidor',
+    'cli.server.list.hidden_count': '{count} ocultos',
     'cli.server.commands.help.intro':
         'Lista los comandos que ofrece un servidor (todos los servidores, o uno). Ejecútelos por nombre, o con el servidor como prefijo: {example} siempre se ejecuta en node, también cuando otro servidor o un comando local se llama echo.',
     'cli.server.commands.help.commands_every_server': 'Comandos de cada servidor',

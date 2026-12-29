@@ -327,6 +327,7 @@ export const jaTranslations: Record<string, string> = {
     'cli.server.commands.help.shared_marker':
         '複数のサーバーにあり、既定のサーバーで実行されます（server use <name>）。または実行時に確認します',
     'cli.server.commands.help.local_marker': '同名のローカルコマンドがあります。サーバーのプレフィックス付きで実行してください',
+    'cli.server.list.hidden_count': '{count} 件非表示',
     'cli.server.commands.help.intro':
         'サーバーが提供するコマンドを一覧表示します（すべてのサーバー、または 1 台）。名前で、またはサーバーをプレフィックスにして実行できます。{example} は、別のサーバーやローカルコマンドが echo という名前でも、常に node で実行されます。',
     'cli.server.commands.help.commands_every_server': 'すべてのサーバーのコマンド',

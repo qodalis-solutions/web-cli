@@ -324,6 +324,7 @@ export const zhTranslations: Record<string, string> = {
     'cli.server.status.help.details_node': 'node 的详细信息',
     'cli.server.commands.help.shared_marker': '存在于多个服务器：在默认服务器上运行（server use <name>），或询问',
     'cli.server.commands.help.local_marker': '存在同名本地命令：请加上服务器前缀运行',
+    'cli.server.list.hidden_count': '{count} 个被隐藏',
     'cli.server.commands.help.intro':
         '列出服务器提供的命令（所有服务器，或指定的一个）。可按名称运行，也可加上服务器前缀运行：{example} 始终在 node 上运行，即使其他服务器或本地命令也叫 echo。',
     'cli.server.commands.help.commands_every_server': '所有服务器的命令',

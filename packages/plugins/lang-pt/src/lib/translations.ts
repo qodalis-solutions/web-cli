@@ -440,6 +440,7 @@ export const ptTranslations: Record<string, string> = {
         'em vários servidores: executa no servidor padrão (server use <name>), ou pergunta',
     'cli.server.commands.help.local_marker':
         'um comando local tem o mesmo nome: execute-o com o prefixo do servidor',
+    'cli.server.list.hidden_count': '{count} ocultos',
     'cli.server.commands.help.intro':
         'Lista os comandos que um servidor oferece (todos os servidores, ou um). Execute-os pelo nome, ou com o servidor como prefixo: {example} sempre executa em node, mesmo quando outro servidor ou um comando local se chama echo.',
     'cli.server.commands.help.commands_every_server': 'Comandos de todos os servidores',

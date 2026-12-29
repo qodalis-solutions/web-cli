@@ -40,7 +40,7 @@ class SilentSocket {
 }
 
 /** `window.fetch` answering as a server that has a command named `echo`. */
-function fakeServerFetch(): void {
+function fakeServerFetch(command = 'echo'): void {
     spyOn(window, 'fetch').and.callFake(((input: RequestInfo | URL) => {
         const url = String(input);
         const json = (body: unknown) =>
@@ -54,7 +54,7 @@ function fakeServerFetch(): void {
             return json({ supportedVersions: [1], preferredVersion: 1 });
         if (url.endsWith('/commands'))
             return json([
-                { command: 'echo', description: 'Echo from the server' },
+                { command, description: 'Echo from the server' },
             ]);
         return Promise.resolve(new Response('', { status: 404 }));
     }) as typeof fetch);
@@ -216,7 +216,41 @@ describe('server module boot order', () => {
         expect(withServer).toBe(without);
     });
 
-    it('a dependency boots before its dependent whatever the priorities', async () => {
+    it('a server command a later local command hides is recorded on the next refresh, not announced', async () => {
+        fakeServerFetch('zork');
+        const local: ICliModule = {
+            apiVersion: 3,
+            name: 'local-zork',
+            processors: [
+                {
+                    command: 'zork',
+                    description: 'A local zork',
+                    processCommand: async () => undefined,
+                } as any,
+            ],
+        };
+        engine = new CliEngine(container, {
+            welcome: false,
+            boot: { keepLogs: true },
+            servers: [{ name: 'fake', url: 'http://localhost:1' }],
+        } as any);
+        engine.registerModule(createServerModule());
+        engine.registerModule(local);
+        await engine.start();
+
+        const manager = engine
+            .getContext()
+            .services.get(ICliServerManager_TOKEN)! as CliServerManager;
+        const warn = jasmine.createSpy('warn');
+        manager.configure({ warn, info: () => undefined });
+        await manager.reconnect('fake');
+
+        expect(manager.hiddenCommands.map((h) => `${h.server}:${h.command}`)).toEqual(['fake:zork']);
+        expect(warn).not.toHaveBeenCalled();
+        expect(bufferText(engine)).not.toContain('is hidden');
+    });
+
+it('a dependency boots before its dependent whatever the priorities', async () => {
         const order: string[] = [];
         const record =
             (name: string): ICliModule['onInit'] =>
