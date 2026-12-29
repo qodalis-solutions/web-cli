@@ -34,7 +34,7 @@ node tools/check-docs-code-blocks.js   # after editing docs templates
 | `apps/demo-*` | Demo apps (Angular, React, Vue, vanilla, minimal, Electron) |
 | `docs/ai/` | Source of `llms.txt` / `llms-full.txt` (built by `tools/build-llms.js` during the docs build) |
 
-Build order is `core` -> `cli` -> `angular-cli` -> plugins -> wrappers -> apps. Path aliases in `tsconfig.base.json` map `@qodalis/*` to `dist/`, so build a dependency before you test a package that uses it.
+Build order is `core` -> `cli` -> `angular-cli` -> plugins -> wrappers -> apps. Path aliases in `tsconfig.base.json` map `@qodalis/*` to `dist/`, so build a dependency before you test a package that uses it. Three apps and `packages/cli/tsconfig.spec.json` cannot extend the base and repeat its `paths`: after adding or changing an alias run `pnpm run sync:tsconfig-paths` (CI runs `node tools/check-tsconfig-paths.mjs` and fails with that command named).
 
 ## Writing plugins
 

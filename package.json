@@ -10,6 +10,7 @@
     "categories": "node tools/check-command-categories.mjs",
     "bench:boot": "playwright test --config e2e/playwright.config.ts",
     "e2e:hosts": "playwright test --config e2e/hosts.config.ts",
+    "sync:tsconfig-paths": "node tools/check-tsconfig-paths.mjs --write",
     "build:affected": "nx affected -t build",
     "build:core": "nx build core",
     "build:cli": "nx build cli",
