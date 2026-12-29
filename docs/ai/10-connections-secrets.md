@@ -252,7 +252,7 @@ secrets set prod/db --env staging --field password   # the staging value only
 Secrets come in from `.env` or JSON files after a preview, and leave only as an encrypted file; there is no plain export.
 
 - **Import** (`secrets:write`): `POST /secrets/import/preview` `{ format: "env" | "json", content, folder?, env?, type?, name?, keepNames? }` answers `{ items, counts }`, one row per entry `{ name, action: "create" | "update" | "same" | "invalid", reason?, type, fields }` and never a value; `POST /secrets/import` takes the same body plus `names` (the rows chosen) and `comment`. `.env` rules: `KEY=value`, an `export` prefix, quotes, `#` comments. A key becomes a name by lower-casing and `_` → `-` unless `keepNames`; a row whose name differs carries `originalName`. With `type: "keyvalue"` and a `name` the whole file becomes one secret. The content is never logged or kept.
-- **Export** (`secrets:admin`): `POST /secrets/export` `{ paths?: [secret names or folders], passphrase, history? }` answers a file (`application/vnd.qcli.secrets`, `secrets-<date>.qcli`): JSON `{ format: 1, kdf: { name: "pbkdf2-sha256", iterations: 600000, salt }, iv, data }`, `data` being AES-256-GCM of the records with their values (and older versions when asked). The passphrase needs 12 characters, is in no log or audit entry, and at most 3 exports an hour per person are allowed; when the export cannot be audited the file is not returned.
+- **Export** (`secrets:admin`): `POST /secrets/export` `{ paths?: [secret names or folders], passphrase, history? }` answers a file (`application/vnd.qd.secrets`, `secrets-<day>.qd`, with the header `X-Qd-Secrets-Count`; a 3.0.0 `.qcli` file still imports and restores): JSON `{ format: 1, kdf: { name: "pbkdf2-sha256", iterations: 600000, salt }, iv, data }`, `data` being AES-256-GCM of the records with their values (and older versions when asked). The passphrase needs 12 characters, is in no log or audit entry, and at most 3 exports an hour per person are allowed; when the export cannot be audited the file is not returned.
 - **Restore** (`secrets:admin`): `POST /secrets/restore/preview` and `POST /secrets/restore` with `{ file | content, passphrase, names?, comment? }`: the preview answers `{ items, counts, overwrites, total, historyRestored: false }` and the chosen rows are written under **this** server's key, so a file moves secrets between servers with different keys. **Only the current value of each secret comes back, never its history, even from a file made with history.** A wrong passphrase and a file that is not an export both answer one 400 error.
 - The Console has **Import**, **Export** and **Restore** dialogs with the preview table (and an overwrite confirmation). In the terminal the files are names inside `<dataDir>/secrets-input/`.
 
@@ -260,8 +260,8 @@ Secrets come in from `.env` or JSON files after a preview, and leave only as an 
 secrets import --file app.env --folder apps/billing --env staging          # preview
 secrets import --file app.env --folder apps/billing --env staging --apply
 secrets export --paths apps/billing --passphrase-file export-pass            # written to secrets-input/
-secrets restore-file --file secrets-2026-01-05.qcli --passphrase-file export-pass
-secrets restore-file --file secrets-2026-01-05.qcli --passphrase-file export-pass --apply
+secrets restore-file --file secrets-2026-01-05.qd --passphrase-file export-pass
+secrets restore-file --file secrets-2026-01-05.qd --passphrase-file export-pass --apply
 ```
 
 ### Secrets vault: connecting HashiCorp Vault, AWS Secrets Manager and Azure Key Vault (all servers)
