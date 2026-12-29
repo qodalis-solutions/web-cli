@@ -440,6 +440,7 @@ export const deTranslations: Record<string, string> = {
         'auf mehreren Servern: läuft auf dem Standardserver (server use <name>) oder fragt nach',
     'cli.server.commands.help.local_marker':
         'ein lokaler Befehl hat denselben Namen: mit dem Server-Präfix ausführen',
+    'cli.server.list.hidden_count': '{count} ausgeblendet',
     'cli.server.commands.help.intro':
         'Die Befehle eines Servers auflisten (alle Server oder einen). Führen Sie sie über den Namen oder mit dem Server als Präfix aus: {example} läuft immer auf node, auch wenn ein anderer Server oder ein lokaler Befehl echo heißt.',
     'cli.server.commands.help.commands_every_server': 'Befehle jedes Servers',

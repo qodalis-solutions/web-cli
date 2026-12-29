@@ -339,6 +339,7 @@ export const roTranslations: Record<string, string> = {
         'pe mai multe servere: rulează pe serverul implicit (server use <name>) sau întreabă',
     'cli.server.commands.help.local_marker':
         'o comandă locală are același nume: rulați-o cu prefixul serverului',
+    'cli.server.list.hidden_count': '{count} ascunse',
     'cli.server.commands.help.intro':
         'Afișează comenzile oferite de un server (toate serverele, sau unul). Rulați-le după nume sau cu serverul ca prefix: {example} rulează întotdeauna pe node, chiar și când un alt server sau o comandă locală se numește echo.',
     'cli.server.commands.help.commands_every_server': 'Comenzile tuturor serverelor',

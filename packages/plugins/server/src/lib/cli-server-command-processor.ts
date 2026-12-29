@@ -167,6 +167,18 @@ class ServerListProcessor implements ICliCommandChildProcessor {
     }
 }
 
+/** The number of commands of a server, with how many a local command hides (`12 (2 hidden)`). */
+function commandCountLabel(
+    context: ICliExecutionContext,
+    manager: CliServerManager,
+    name: string,
+    count: number,
+): string {
+    const hidden = manager.hiddenCommands.filter((h) => h.server === name).length;
+    if (!hidden) return String(count);
+    return `${count} (${context.translator.t('cli.server.list.hidden_count', '{count} hidden', { count: String(hidden) })})`;
+}
+
 function writeServerTable(
     context: ICliExecutionContext,
     manager: CliServerManager,
@@ -191,7 +203,7 @@ function writeServerTable(
             connection.config.url,
             connected ? (connection.capabilities?.version ?? '-') : '-',
             connected ? `v${connection.apiVersion}` : '-',
-            connected ? String(connection.commands.length) : '-',
+            connected ? commandCountLabel(context, manager, name, connection.commands.length) : '-',
             connected ? (connection.capabilities?.shell ? 'yes' : 'no') : '-',
             manager.isLinked(name) ? `linked ${tokenLabels.get(name) ?? ''}`.trim() : 'app',
         ]);

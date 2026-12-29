@@ -337,6 +337,7 @@ export const ruTranslations: Record<string, string> = {
         'на нескольких серверах: выполняется на сервере по умолчанию (server use <name>) или спрашивает',
     'cli.server.commands.help.local_marker':
         'есть локальная команда с таким же именем: выполните её с префиксом сервера',
+    'cli.server.list.hidden_count': 'скрыто: {count}',
     'cli.server.commands.help.intro':
         'Показать команды, которые предоставляет сервер (все серверы или один). Выполняйте их по имени или с префиксом сервера: {example} всегда выполняется на node, даже если другой сервер или локальная команда называется echo.',
     'cli.server.commands.help.commands_every_server': 'Команды каждого сервера',

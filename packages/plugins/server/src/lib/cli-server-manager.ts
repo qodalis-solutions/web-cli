@@ -43,8 +43,6 @@ export class CliServerManager implements DefaultServerProvider, ICliServerManage
     private _hidden: CliHiddenServerCommand[] = [];
     /** Servers the user linked (`server add`), as opposed to the host's */
     private readonly _linked = new Set<string>();
-    /** `server:command` pairs already warned about, so each warns once */
-    private readonly _warnedHidden = new Set<string>();
 
     constructor(
         private readonly registry: ICliCommandProcessorRegistry,
@@ -225,7 +223,6 @@ export class CliServerManager implements DefaultServerProvider, ICliServerManage
         }
         this.unregisterBareAliases();
         this._hidden = [];
-        this._warnedHidden.clear();
     }
 
     async reconnect(
@@ -440,15 +437,5 @@ export class CliServerManager implements DefaultServerProvider, ICliServerManage
         localCommand: string,
     ): void {
         this._hidden.push({ server, command, localCommand });
-        const key = `${server}:${command}`;
-        if (this._warnedHidden.has(key)) return;
-        this._warnedHidden.add(key);
-        const owner =
-            localCommand === command
-                ? `a local command of the same name`
-                : `local "${localCommand}"`;
-        this._logger?.warn(
-            `Server command "${command}" from "${server}" is hidden by ${owner}; use "${key}".`,
-        );
     }
 }

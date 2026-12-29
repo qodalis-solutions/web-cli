@@ -328,6 +328,7 @@ export const koTranslations: Record<string, string> = {
     'cli.server.commands.help.shared_marker':
         '여러 서버에 있음: 기본 서버(server use <name>)에서 실행되거나 어느 서버를 쓸지 물음',
     'cli.server.commands.help.local_marker': '같은 이름의 로컬 명령어가 있음: 서버 접두사를 붙여 실행',
+    'cli.server.list.hidden_count': '{count}개 숨김',
     'cli.server.commands.help.intro':
         '서버가 제공하는 명령어를 나열합니다(전체 서버 또는 하나). 이름으로 실행하거나 서버를 접두사로 붙여 실행하세요. {example}는 다른 서버나 로컬 명령어가 echo라는 이름이어도 항상 node에서 실행됩니다',
     'cli.server.commands.help.commands_every_server': '모든 서버의 명령어',

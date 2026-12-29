@@ -106,6 +106,23 @@ describe('server command', () => {
         expect(all.output).toContain('unreachable');
     });
 
+    it('counts the hidden commands in the list and names how to reach them in the commands listing', async () => {
+        harness.registerProcessor({
+            command: 'echo',
+            description: 'A local echo',
+            processCommand: async () => undefined,
+        } as any);
+        (manager as any)._hidden = [{ server: 'node', command: 'echo', localCommand: 'echo' }];
+
+        const list = await harness.execute('server ls');
+        expect(list.tables[0].rows[0][5]).toBe('2 (1 hidden)');
+        expect(list.tables[0].rows[1][5]).toBe('-');
+
+        const commands = await harness.execute('server commands node');
+        expect(commands.output).toContain('node:echo');
+        expect(commands.output).toContain('run it with the server prefix');
+    });
+
     it('reconnects the unreachable servers by default', async () => {
         const reconnect = spyOn(manager, 'reconnect').and.resolveTo({
             success: true,

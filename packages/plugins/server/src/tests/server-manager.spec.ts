@@ -111,7 +111,7 @@ describe('CliServerManager bare aliases', () => {
 });
 
 describe('CliServerManager hidden server commands', () => {
-    it('records and warns once about a server command a local alias hides', async () => {
+    it('records a server command a local alias hides, without writing to the terminal', async () => {
         const registry = new CliCommandProcessorRegistry();
         const listusers: any = { command: 'listusers', aliases: ['users'], processCommand: async () => undefined };
         registry.registerProcessor(listusers);
@@ -131,9 +131,7 @@ describe('CliServerManager hidden server commands', () => {
         await manager.reconnect('ratebell');
 
         expect(manager.hiddenCommands).toEqual([{ server: 'ratebell', command: 'users', localCommand: 'listusers' }]);
-        expect(logger.warn).toHaveBeenCalledOnceWith(
-            'Server command "users" from "ratebell" is hidden by local "listusers"; use "ratebell:users".',
-        );
+        expect(logger.warn).not.toHaveBeenCalled();
         expect(registry.findProcessor('users', [])).toBe(listusers);
         expect(registry.findProcessor('ratebell:users', [])).toBeDefined();
     });

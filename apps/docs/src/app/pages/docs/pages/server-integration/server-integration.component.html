@@ -50,9 +50,10 @@ modules: [serverModule, ...otherModules]   // or [...fullPreset, ...otherModules
         local command has the same name (local commands win), or to pick a server explicitly.</li>
 </ul>
 <p>
-    A server command hidden by a local command (or a local alias) is reported once at startup
-    (<code>Server command "users" from "ops" is hidden by local "listusers"; use "ops:users".</code>), listed by
-    <code>server info &lt;name&gt;</code>, and noted in <code>help</code> of the local command.
+    A server command hidden by a local command (or a local alias) is not announced when the terminal starts. It is
+    counted in <code>server ls</code> (<code>12 (2 hidden)</code>), marked in <code>server commands</code> with the name
+    to type (<code>ops:users</code>), listed by <code>server info &lt;name&gt;</code>, and noted in <code>help</code> of
+    the local command.
 </p>
 <table>
     <thead>
