@@ -567,7 +567,8 @@ describe('lazy commands through the engine', () => {
             expect(l.base.processors).toEqual([l.own]);
             expect(subsOf(lazy)).toEqual(subsOf(eager));
             expect(subsOf(lazy)).toEqual(['own', 'logs2']);
-            expect((l.logs as any).parent).toBe(registered);
+            // the extension's sub-command is shared too, so it points at the shared command, not at this registry's view
+            expect((l.logs as any).parent).toBe(l.base);
             // a terminal that holds the registered stub as its context processor sees the real sub-commands, extensions included
             expect(registeredStub.processors).toBe(registered.processors);
         });
@@ -1029,6 +1030,26 @@ describe('stubs shared by several registries (two engines on one page)', () => {
         expect(subsOf(b)).toEqual(['sub']);
         expect((await a.execute('shared logs3')).stdout.join('\n')).toBe('LOGS');
         expect((await b.execute('shared logs3')).stderr.length).toBeGreaterThan(0);
+    });
+
+    it('a sub-command two engines share has one parent for both, whichever engine loaded the command last', async () => {
+        const m = sharedModule();
+        const logs: ICliCommandProcessor = { command: 'logs3', description: 'logs sub', processCommand: async (_c, ctx) => ctx.writer.writeln('LOGS') };
+        const ext: ICliCommandProcessor = { command: 'shared', description: 'ext', extendsProcessor: true, processors: [logs], processCommand: async () => undefined };
+        // both engines hold the one module object: the extension and its sub-command are shared
+        const a = engine(...m.stubs, ext);
+        const b = engine(...m.stubs, ext);
+
+        await a.execute('shared sub');
+        await b.execute('shared sub');
+
+        // the parent is the command the chunk delivered (the same object in both engines), not a view one engine made
+        expect((logs as any).parent).toBe(m.base);
+        expect((m.sub as any).parent).toBe(m.base);
+        expect(a.registry.getRootProcessor(logs as any)).toBe(m.base);
+        expect(b.registry.getRootProcessor(logs as any)).toBe(m.base);
+        expect((await a.execute('shared logs3')).stdout.join('\n')).toBe('LOGS');
+        expect((await b.execute('shared logs3')).stdout.join('\n')).toBe('LOGS');
     });
 
     it('unloading the module in one engine leaves the commands of the other working', async () => {

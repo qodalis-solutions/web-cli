@@ -565,10 +565,15 @@ export class CliBoot {
             if (!host || host === processor) continue;
             for (const sub of processor.processors ?? []) {
                 if (host.processors?.includes(sub)) {
-                    (sub as ICliCommandChildProcessor).parent = host;
+                    (sub as ICliCommandChildProcessor).parent = this.parentFor(sub, host);
                 }
             }
         }
+    }
+
+    /** The `parent` for `child` held by `host` (the shared object for a processor several engines share, see the registry). */
+    private parentFor(child: ICliCommandProcessor, host: ICliCommandProcessor): ICliCommandProcessor {
+        return (this.registry as { parentFor?: (c: ICliCommandProcessor, h: ICliCommandProcessor) => ICliCommandProcessor }).parentFor?.(child, host) ?? host;
     }
 
     /** What the registry holds for a processor (its own copy of a lazy stub). */
@@ -759,7 +764,7 @@ export class CliBoot {
             if (this.initializedProcessors.has(p)) continue;
 
             try {
-                (p as ICliCommandChildProcessor).parent = parent;
+                (p as ICliCommandChildProcessor).parent = parent && this.parentFor(p, parent);
 
                 if (p.initialize) {
                     const processorContext = new CliCommandExecutionContext(
