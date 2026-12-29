@@ -11,7 +11,7 @@ export default defineConfig([
         outDir: '../../../dist/text',
         // The commands (and lodash) load on first use: a chunk next to the entry. ESM and CommonJS both emit them as chunks (loaded through import()); only the IIFE bundle inlines them
         splitting: true,
-        external: ['@qodalis/cli-core', 'lodash'],
+        external: ['@qodalis/cli-core', /^lodash(\/.*)?$/],
     },
     {
         entry: { index: 'src/cli-entrypoint.ts' },
