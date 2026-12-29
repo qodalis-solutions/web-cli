@@ -1,3 +1,20 @@
+import {
+    CliModuleRegistry,
+    createInjectionToken,
+    registerInjectionTarget,
+} from '@qodalis/cli-core';
+
+/** How long an injected script may take to load (or fail) before it is abandoned. */
+export const SCRIPT_LOAD_TIMEOUT_MS = 30000;
+
+export interface ScriptInjectionOptions {
+    /**
+     * The registry of the engine that injects the script. The script's `data-cli-injection` token then
+     * leads a bundle that names it (`bootCliModule`) to this registry.
+     */
+    target?: CliModuleRegistry;
+}
+
 export type CdnSourceName = string;
 
 export type SourceKind = 'registry' | 'file' | 'marketplace';
@@ -19,6 +36,9 @@ export class ScriptLoaderService {
         Object.entries(BUILTIN_SOURCES),
     );
     private primary: string = 'unpkg';
+
+    /** A script that has neither loaded nor failed after this long is abandoned (a spec shortens it). */
+    loadTimeoutMs = SCRIPT_LOAD_TIMEOUT_MS;
 
     constructor() {}
 
@@ -97,20 +117,58 @@ export class ScriptLoaderService {
      * Load a script by URL. With `integrity` (`sha384-...`) the browser
      * refuses the script when its content differs.
      */
-    injectScript(src: string, integrity?: string): Promise<void> {
+    injectScript(
+        src: string,
+        integrity?: string,
+        options?: ScriptInjectionOptions,
+    ): Promise<void> {
         return new Promise((resolve, reject) => {
             const script = document.createElement('script');
+            const forget = this.tag(script, options);
             if (integrity) {
                 script.integrity = integrity;
                 script.crossOrigin = 'anonymous';
             }
             script.src = src;
             script.async = true;
-            script.onload = () => resolve();
-            script.onerror = () =>
+            const timer = setTimeout(() => {
+                // Abandoned: the element goes before the script can run, and a late run registers nowhere
+                detach();
+                script.remove();
+                forget();
+                reject(
+                    new Error(
+                        `Timed out loading ${src} after ${this.loadTimeoutMs / 1000} s`,
+                    ),
+                );
+            }, this.loadTimeoutMs);
+            const detach = () => {
+                clearTimeout(timer);
+                script.onload = null;
+                script.onerror = null;
+            };
+            script.onload = () => {
+                detach();
+                resolve();
+            };
+            script.onerror = () => {
+                detach();
                 reject(new Error(`Failed to load script: ${src}`));
+            };
             document.head.appendChild(script);
         });
+    }
+
+    /** Give a script element its injection token; returns what drops the token's target again. */
+    private tag(
+        script: HTMLScriptElement,
+        options?: ScriptInjectionOptions,
+    ): () => void {
+        const token = createInjectionToken();
+        script.dataset['cliInjection'] = token;
+        return options?.target
+            ? registerInjectionTarget(token, options.target)
+            : () => {};
     }
 
     getScript(
@@ -194,9 +252,13 @@ export class ScriptLoaderService {
      * DOM access. Only call with trusted content (e.g. verified UMD bundles
      * loaded via the package manager). Never pass user-supplied strings.
      */
-    async injectBodyScript(code: string): Promise<void> {
+    async injectBodyScript(
+        code: string,
+        options?: ScriptInjectionOptions,
+    ): Promise<void> {
         const inline = () => {
             const script = document.createElement('script');
+            this.tag(script, options);
             script.text = code;
             document.head.appendChild(script);
         };
@@ -209,6 +271,7 @@ export class ScriptLoaderService {
         );
         const ran = await new Promise<boolean>((resolve) => {
             const script = document.createElement('script');
+            this.tag(script, options);
             script.src = url;
             script.onload = () => resolve(true);
             script.onerror = () => {
@@ -264,9 +327,10 @@ export class ScriptLoaderService {
     injectScriptWithFallback(
         packagePath: string,
         integrity?: string,
+        options?: ScriptInjectionOptions,
     ): Promise<void> {
         const urls = this.getCdnUrls(packagePath);
-        return this.injectScriptFromUrls(urls, integrity);
+        return this.injectScriptFromUrls(urls, integrity, options);
     }
 
     private async getScriptFromUrls(
@@ -295,11 +359,12 @@ export class ScriptLoaderService {
     private async injectScriptFromUrls(
         urls: string[],
         integrity?: string,
+        options?: ScriptInjectionOptions,
     ): Promise<void> {
         let lastError: any;
         for (const url of urls) {
             try {
-                return await this.injectScript(url, integrity);
+                return await this.injectScript(url, integrity, options);
             } catch (e) {
                 lastError = e;
             }

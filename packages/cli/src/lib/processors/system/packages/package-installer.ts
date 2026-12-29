@@ -67,7 +67,7 @@ type InstallTarget =
 export class CliPackageInstaller extends CliPackageRestorer {
     /** Run a bundle with the page's global registry pointing at this engine's (see `withOwnRegistry`). */
     private inject(code: string): Promise<void> {
-        return this.withOwnRegistry(() => this.loader.injectBodyScript(code));
+        return this.withOwnRegistry((options) => this.loader.injectBodyScript(code, options));
     }
 
     /** Modules the host provides (bundled with the app), with their versions. */

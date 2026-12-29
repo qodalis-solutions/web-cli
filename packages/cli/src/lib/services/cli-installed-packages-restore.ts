@@ -16,7 +16,7 @@ import {
     CliProcessorsRegistry_TOKEN,
 } from '../tokens';
 import type { CliBootLog } from './cli-boot-log';
-import { CdnSourceName, ScriptLoaderService } from './script-loader';
+import { CdnSourceName, ScriptInjectionOptions, ScriptLoaderService } from './script-loader';
 import { CliPackageManagerService } from './cli-package-manager';
 import { toFullPackageName } from '../processors/system/packages/package-utils';
 import { applyMarketplaceOptions } from '../processors/system/packages/package-sources';
@@ -85,13 +85,14 @@ export class CliPackageRestorer {
      * global pointing at this engine's registry, so the bundle registers here. Injections of all
      * engines on the page run one at a time, and the global is held until the registrations the
      * bundle started have settled, for at most `INJECTION_SETTLE_MS` (200 ms): a registration that starts later
-     * lands in the last-booted engine, as in 2.x.
+     * lands in the last-booted engine, as in 2.x, unless the bundle names its injection (the `data-cli-injection`
+     * token the loader puts on the script, which `inject` passes on through its options): it lands here.
      */
-    protected withOwnRegistry(inject: () => Promise<void>): Promise<void> {
+    protected withOwnRegistry(inject: (options: ScriptInjectionOptions) => Promise<void>): Promise<void> {
         const job = pageInjections.then(async () => {
             const release = this.moduleRegistry ? holdPageRegistry(this.moduleRegistry) : () => {};
             try {
-                await inject();
+                await inject({ target: this.moduleRegistry });
                 // Registrations the bundle started settle briefly; a slow boot handler must not hold the
                 // queue (callers wait for `whenIdle` themselves, outside it)
                 await Promise.race([this.moduleRegistry?.whenIdle(), new Promise((r) => setTimeout(r, INJECTION_SETTLE_MS))]);
@@ -195,7 +196,7 @@ export class CliPackageRestorer {
                 break;
             }
         }
-        await this.withOwnRegistry(() => this.loader.injectScriptWithFallback(packagePath, integrity));
+        await this.withOwnRegistry((options) => this.loader.injectScriptWithFallback(packagePath, integrity, options));
     }
 }
 

@@ -21,6 +21,7 @@ import {
     ICliBootMetricsProvider,
     ICliBootMetrics_TOKEN,
     isApiVersionRefused,
+    dropInjectionTargets,
 } from '@qodalis/cli-core';
 import { CliCommandExecutor } from '../executor/cli-command-executor';
 import { CliCommandProcessorRegistry } from '../registry/cli-command-processor-registry';
@@ -574,6 +575,8 @@ export class CliEngine implements ICliBootMetricsProvider {
         performance.clearMarks('qcli:boot:prompt');
         this.cancelWasmAccelerator?.();
         this.cancelWasmAccelerator = undefined;
+        // A bundle still loading for this engine registers nowhere once the engine is gone
+        if (this.bootService) dropInjectionTargets(this.bootService.getModuleRegistry());
         // 1. Dispose execution context (stops background services, cleans up managed timers)
         this.executionContext?.dispose();
         (

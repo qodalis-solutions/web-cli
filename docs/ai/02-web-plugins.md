@@ -734,6 +734,7 @@ bootCliModule(module);
 
 - `package.json` fields `umd` and `unpkg` point at the IIFE bundle; packages are fetched from unpkg/jsdelivr by default (`CliOptions.packageSources` adds sources).
 - `bootCliModule(module)` registers the module with the running terminal's module registry; it does nothing outside a browser terminal.
+- Two terminals on one page: the script the engine injects carries a token (`data-cli-injection`), and `bootCliModule(module)` reads it while the script runs, so the module registers in the terminal that injected it, whichever terminal booted meanwhile. A bundle that registers after an `await` or a timer must read the token first and pass it on: `const injection = currentInjection(); await somethingAsync(); bootCliModule(module, { injection });` (`currentInjection` is exported by `@qodalis/cli-core` and is on `window.cliCore`). A registration whose terminal was destroyed in the meantime is dropped. Without a token (a bundle built against an older core, or one that registers late without it) the module goes to the page's current registry, as before. Call `bootCliModule` synchronously, as the scaffold does, when nothing needs to wait.
 - UMD bundles must not use Angular decorators; use plain classes.
 
 ### Publishing to the plugin store
