@@ -1,6 +1,8 @@
 # Connections, data sources and the secrets vault
 
-Status: contract, 2026-12-28. All three servers (Node is the reference), the Console, docs. Issues: cli-server-node#109
+Status: contract, 2026-12-28, aligned with what was built on 2026-12-29 (Node at `4f93a08e`, the Console at `0416b5f`;
+where this text and the code differ the code wins, and the last section lists what changed after two reviews). All
+three servers (Node is the reference), the Console, docs. Issues: cli-server-node#109
 (secrets vault; mirrored as cli-server-dotnet#133 and cli-server-python#113). Shared vectors:
 `2026-12-28-connections-and-secrets-vectors.json` (written with the Node implementation, copied into each server's
 fixtures like the data explorer vectors).
@@ -89,11 +91,13 @@ Everything else in this document is the designer's call.
 **Where the records are kept.** Secrets, connections and data explorer sources each sit behind a store interface with
 two shipped implementations:
 
-- a JSON file in the data folder (`secrets.json`, `connections.json`, `data-explorer/sources.json`), used when the
-  server's default settings store is the file or memory one;
+- a JSON file in the data folder (`secrets.json`, `connections.json`, `data-explorer/sources.json`, and for the vault's
+  mounts `secret-mounts.json`; the usage counters of 1b.5 go to `secrets-usage.json`), used when the server's default
+  settings store is the file or memory one;
 - the server's default settings store itself (`ICliConfigStore`), used automatically when that store is a shared one
   (Redis, database): reserved provider ids `qcli.secrets`, `qcli.connections`, `qcli.data-sources`, section `items`,
-  one key per record holding its JSON. Several copies of a server then see the same records. In this case a
+  one key per record holding its JSON (the mounts of 1b.8 sit in `qcli.secrets`, section `mounts`: a key `item.<id>`
+  per mount and the key `meta`). Several copies of a server then see the same records. In this case a
   **generated** master key is refused: the server needs `QCLI_SECRETS_KEY` (or the key file or code option) and says
   so in the log, on `GET /secrets/status` and in the Console; until then the vault holds nothing, writes to it are
   refused (409 `no_key`) and secret settings keep today's literal behaviour.
@@ -126,7 +130,7 @@ Secret { name, description, owner, managed, version, createdAt, updatedAt, rotat
 ```
 
 - `name`: `^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$`, unique, immutable. `:` separates namespaces. Names beginning with
-  `config:` and `connection:` are reserved for managed secrets.
+  `config:`, `connection:` and `mount:` are reserved for managed secrets.
 - `owner`: `null` (shared: anything may reference it) or a plugin id.
 - `managed`: created by the server for a setting or a connection field (1.4, 2.2); removed with its owner record.
 - `rotatedAt`: last time the **value** changed. `version` grows with every change.
@@ -209,6 +213,26 @@ plain text; and the reverse with a fixed IV injected in tests).
 - `resolve()` is available to any code that accepts a value which may be a reference (connections use it).
 - **Redaction**: every value the service returns in this process, when it is 8 characters or longer, is registered
   with the server logger and replaced by `••••` in log output. `scrubSecrets` (data explorer errors) keeps working.
+- **Who may point at a secret** (added after review; the rules of 1b.4 apply to references too). A reference is resolved
+  only for someone who may `use` the secret, and it is checked **when it is saved**, not only when it is read:
+  - in a `secretRef` of a setting, a connection field, a mount credential, and in the secret reads (`{{ secrets.… }}`)
+    of a flow or a job that is saved, copied, restored from a version or imported. A person who is not an
+    administrator gets one answer, `that secret does not exist or you may not use it`, whether the secret is missing,
+    hidden, not shareable (managed, owned by a plugin) or an environment record; an administrator, and the server's own
+    code, hear the precise reason.
+  - a read that already exists keeps working; one that is **moved** (into the header or the address of another
+    request), **edited** (the node that reads it) or **copied** by someone who may not use the secret is refused. A name
+    that is not in the vault yet is judged by the folders above it, so a name planted before a secret exists under a
+    hidden folder does not reach it later.
+  - `name@env` (an environment record) is never resolved by a reference, by the vault, a consumer, a plugin or the
+    person view; it is refused like a missing secret.
+  - a plugin creates its own secrets only where the rules let it: not inside a folder that cuts it off, not inside a
+    mount.
+  - **fields that name where credentials are sent** are marked `endpoint` in their definition (a host, a port, SSL or
+    TLS and trust settings such as `trustServerCertificate`, `skipTlsVerify` and `caCert`, an address, a region, an
+    endpoint). When one of them differs from the saved record, the saved credentials are not reused: the request must
+    carry them again (the field answers `enter it again: the address changed`), for a connection's update and test and
+    for a mount's update and test.
 
 ### 1.5 API, permissions, audit
 
@@ -217,11 +241,11 @@ Routes under `/api/v1/qcli/secrets`:
 | Route | Permission | |
 |---|---|---|
 | `GET /` | `secrets:read` | paged `{ items, total }` (`page`, `size`, `q`, `owner`, `managed`); items carry `usedBy` counts and `readable` |
-| `GET /status` | `secrets:read` | `{ backend, keySource: "env" \| "file" \| "code" \| "generated", kid, previousKids, unreadable, needsRekey, plainTextSettings }` |
+| `GET /status` | `secrets:read` | `{ backend, environment, keySource: "env" \| "file" \| "code" \| "generated", kid, previousKids, unreadable, needsRekey, writable, plainTextSettings }`; `plainTextSettings` lists the settings (`provider/section/key`), `GET /overview` carries their count |
 | `GET /{name}` | `secrets:read` | metadata and `usedBy` (settings `provider/section/key`, connections) |
 | `PUT /{name}` | `secrets:write` | `{ value?, description?, owner? }`; creates or replaces; a body without `value` changes only metadata |
 | `DELETE /{name}` | `secrets:write` | 409 `in_use` with the users unless `?force=true`; managed secrets are refused (409 `managed`) |
-| `POST /{name}/reveal` | `secrets:reveal` | `{ reason }` (required, 3 to 200 characters) → `{ value }` |
+| `POST /{name}/-/reveal` (one-segment names also `POST /{name}/reveal`) | `secrets:reveal` | `{ field?, reason? }` → `{ value }`; on the first-round form `…/reveal` the reason is required (3 to 200 characters), on `…/-/reveal` it is optional and recorded when given; the value is withheld when the reveal cannot be audited (500 `audit_failed`) |
 | `POST /migrate` | `secrets:admin` | moves plain-text secret settings into the vault → `{ moved, failed }` |
 | `POST /rekey` | `secrets:admin` | re-wraps data keys → `{ rewrapped, unreadable }` |
 
@@ -241,13 +265,15 @@ Not automatic, because an older server version cannot read a reference (a rollba
 
 ### 1.7 Commands
 
-Server command `secrets` (each sub-command checks the permission of its route):
-`secrets list [--owner] [--q]`, `secrets status`, `secrets set <name> [--description]`, `secrets rm <name> [--force]`,
-`secrets reveal <name> --reason <text>`, `secrets migrate`, `secrets rekey`.
+Server command `secrets` (each sub-command checks the permission of its route; without a sub-command it is `status`).
+First round: `secrets list`, `secrets status`, `secrets set <name>`, `secrets rm <name> [--force]`,
+`secrets reveal <name> --reason <text> [--field]`, `secrets migrate`, `secrets rekey`. The sub-commands of 1b.9 are
+flat words, not nested ones.
 
-`secrets set` must not put the value in the command line when it can be avoided: the builder checks whether the server
-command protocol offers a hidden prompt and uses it; if it does not, the value comes from `--value` and the help text
-warns that the terminal history keeps it. Help texts in English (as the `data` command).
+`secrets set` takes no value in an argument unless it must: the value is asked for without echo, or read from a file
+with `--file <name>`; `--value` (text secrets only) exists and its help text warns that the terminal history keeps it.
+A file is a name inside `<dataDir>/secrets-input/` (no absolute path, no `..`, links that leave the folder refused).
+Help texts in English (as the `data` command).
 
 ---
 
@@ -264,7 +290,13 @@ leave the non-goals. Everything in section 1 stays true; this section adds to it
 
 - A name is a path: segments of `[A-Za-z0-9._-]` (1 to 64 characters) joined by `/`, at most 8 segments and 200
   characters; a first-round name is a one-segment path. The managed names (`config:…`, `connection:…`) keep their
-  form and are shown under two built-in folders, "Settings" and "Connections", that cannot hold other secrets.
+  form and are shown under two built-in folders, "Settings" and "Connections" (paths `$settings` and `$connections`
+  in `GET /secrets/folders` and in the `folder` filter), that cannot hold other secrets; `mount:<id>:<key>` is the
+  managed secret of a mount's credential.
+- **Reserved words.** A name does not start with a word of the API as its first segment (`folders`, `environments`,
+  `overview`, `import`, `export`, `restore`, `generate`, `-`), and a one-segment name is none of `status`, `folders`,
+  `overview`, `generate`, `migrate`, `rekey`, `import`, `export`, `restore`: a `PUT` on one, a folder rename, an import
+  row, a restore row and the command all refuse it. A word deeper in the path (`prod/export`) is fine.
 - `type`: `text` (default; one value), `login` (`username`, `password`, `url`, `notes`), `keyvalue` (any keys
   matching `[A-Za-z_][A-Za-z0-9_.-]{0,63}`, at most 100), `json` (any JSON document), `certificate` (`certificate`,
   `privateKey`, `chain`, `passphrase`; PEM), `file` (`content` as base64, `fileName`, `contentType`).
@@ -285,11 +317,11 @@ leave the non-goals. Everything in section 1 stays true; this section adds to it
   (`{ version, kid, wrappedKey, value, createdAt, createdBy, comment?, fields }`), newest first, at most
   `keepVersions` entries (setting `secrets.keepVersions`, default 10, 0 to 50; 0 keeps none). A change of metadata
   only makes no version. A write whose value equals the current one makes no version.
-- `GET /{name}/versions` lists `{ version, createdAt, createdBy, comment?, current, fields, changedFields }` and
-  never a value; `changedFields` (names only) compares with the version before it.
-  `POST /{name}/versions/{v}/reveal` (permission `secrets:reveal`, audited, same rate limit as reveal).
-  `POST /{name}/versions/{v}/restore` makes a new version with that value (comment "restored from v<v>").
-  `DELETE /{name}/versions/{v}` removes one from the history (`secrets:admin`).
+- `GET /{name}/-/versions` (paged `{ items, total }`) lists `{ version, createdAt, createdBy, comment?, current, fields,
+  changedFields, readable }` and never a value; `changedFields` (names only) compares with the version before it.
+  `POST /{name}/-/versions/{v}/reveal` (permission `secrets:reveal`, audited, same rate limit as reveal; `{ field? }`).
+  `POST /{name}/-/versions/{v}/restore` makes a new version with that value (comment "restored from v<v>").
+  `DELETE /{name}/-/versions/{v}` removes one from the history (`secrets:admin`). A version is a whole number from 1.
 - `secrets rekey` re-wraps the history too; a history entry that cannot be read is listed as `unreadable` and can be
   deleted, and never blocks the current value.
 
@@ -307,8 +339,10 @@ leave the non-goals. Everything in section 1 stays true; this section adds to it
   upper?, lower?, digits?, symbols?, excludeAmbiguous?, words? }` answers `{ value, entropyBits }`; nothing is
   stored or logged (`secrets:write`). Defaults: password 24 characters of all four classes; token 32 bytes as
   base64url; passphrase 5 words from a built-in list of 2048.
-- `POST /{name}/rotate` `{ generate?, field?, value?, comment? }` makes a new version, generated on the server when
-  `generate` is given (the value never passes through the browser), and sets `rotatedAt`. The Console says what
+- `POST /{name}/-/rotate` `{ generate?: <the options of /generate>, field?, value?, comment? }` (comment at most 200
+  characters) makes a new version, generated on the server when `generate` is given (the value never passes through
+  the browser; the answer is the secret's metadata, never a value), and sets `rotatedAt`; `field` names the field of a
+  `login` (default `password`) or `keyvalue` secret. The Console says what
   rotation does not do: the password of the database or service itself is not changed.
 
 ### 1b.4 Folders and access rules
@@ -316,10 +350,13 @@ leave the non-goals. Everything in section 1 stays true; this section adds to it
 - A folder is a path prefix with a record of its own: `{ path, description, rules, inherit }`. Folders are made
   explicitly or implied by a secret's path; an empty folder can be deleted; a folder can be renamed (its secrets and
   the references to them, in settings and connections, are rewritten in one operation; references in flow
-  definitions and code are reported, not rewritten).
-- A rule: `{ subject: { kind: 'user' | 'group' | 'plugin' | 'flow' | 'token', id }, actions }` with actions from
-  `use` (resolve at run time), `read` (see it listed), `reveal`, `write`, `admin` (rules and deletion). Rules sit
-  on a folder or on a secret; a secret's effective rules are its own plus those of every folder above it, unless
+  definitions and code are reported, not rewritten). A rename is journalled (see "Changes after review"): when
+  several copies share one store the journal names the copy that renames and its heartbeat, so another copy leaves it
+  alone and recovers it only after two minutes without a heartbeat.
+- A rule: `{ subject: { kind: 'user' | 'group' | 'plugin' | 'flow' | 'token', id }, actions }` (at most 100 rules; a
+  `user` subject matches the user's id or name) with actions from `use` (resolve at run time), `read` (see it
+  listed), `reveal`, `write`, `admin` (rules and deletion). An action implies others: `reveal` also gives `read`,
+  `write` gives `use` and `read`, `admin` gives all five. Rules sit on a folder or on a secret; a secret's effective rules are its own plus those of every folder above it, unless
   `inherit: false` cuts the chain at that level.
 - People: the global permissions (`secrets:read|write|reveal|admin`) stay the ceiling. A path with no rule for
   people anywhere above it behaves as in section 1. Once any rule for a user or group applies to a path, a person
@@ -328,8 +365,18 @@ leave the non-goals. Everything in section 1 stays true; this section adds to it
 - Plugins and flows: without rules, section 1.2 holds (a plugin reads what it owns and what is shared; a flow reads
   shared secrets). A rule can grant a plugin or a named flow `use` on a folder or secret it does not own, and
   `inherit: false` with no `use` rule denies it. Managed secrets take no rules.
-- `GET /{name}/access` answers the effective rules with where each comes from, and `GET /secrets/access/check?
-  name=&subject=` answers yes or no with the reason, for the "who can use this" view.
+- `GET /{name}/-/access` answers the effective rules with where each comes from; `PUT /{name}/-/rules`
+  `{ rules, inherit? }` sets a secret's own rules (needs `secrets:admin` or the `admin` right on it; a managed secret
+  or a mounted one takes none: set them on the folder); `GET /secrets/-/access/check?name=&subject=&action=` (subject
+  `kind:id`, action default `read`) answers yes or no with the reason (`admin`, `no_person_rules`, `rule`,
+  `baseline`, `owner`, `managed`, `cut`, `denied`) and the levels it looked at, for the "who can use this" view.
+- **A hidden secret and a missing one answer alike**, on every path: `404`, the same text, absent from lists and
+  counts, in `access/check`, in the import preview, in a reference, in `effective` (no folder the caller may not
+  read), in the mount summaries and in the activity. The commands answer exactly like their routes: a command never
+  discloses what a route does not.
+- **The owner of a secret is part of its rules.** Handing a secret to a plugin (changing `owner`) is a change of its
+  rules: it needs the `admin` right on the secret or `secrets:admin`, in the routes, the commands and the import.
+- A folder body with `rules: null` changes no rules: a writer may change the description and the rules stay.
 
 ### 1b.5 Access log and usage
 
@@ -339,7 +386,12 @@ leave the non-goals. Everything in section 1 stays true; this section adds to it
   `setting:<provider>/<section>/<key>`, `connection:<name>`) the first and last use and a count per day, kept 90
   days, in memory and flushed every minute and at stop to `<dataDir>/secrets-usage.json` (or the shared store). The
   record itself is not rewritten by use.
-- `GET /{name}/activity?page=&size=&kind=` merges the audit entries of that secret with its usage per consumer.
+- `GET /{name}/-/activity?page=&size=&kind=audit|usage` merges the audit entries of that secret with its usage per
+  consumer (`{ items, total }`, newest first). Entries are matched by the **exact name** (another secret whose name
+  starts with this one never leaks in). An import or restore from a file that wrote the secret is an entry of its own
+  (`secrets.import.item`, `secrets.restore.file.item`); an export shows in the activity of every secret it took
+  (`secrets.export.item`); rule changes of the folders above show as inherited entries, to whoever may read that
+  folder.
   `GET /secrets/overview` answers counts for the page header: total, by type, by status, unreadable, never used in
   90 days, plain-text settings, mounts and their state, the key (`keySource`, `kid`, `needsRekey`).
 
@@ -353,46 +405,87 @@ leave the non-goals. Everything in section 1 stays true; this section adds to it
   The envelope's AAD is unchanged for the base and `qcli-secret:<name>@<env>:<version>` (and
   `qcli-secret-key:<name>@<env>`) for an environment.
 - Resolving `secret://name` gives the value of the current environment, else the base. A reference cannot name an
-  environment. The API takes `?env=` on the secret routes; a list shows a secret once with `environments`.
+  environment (`name@env` is never resolved by a reference). The API takes `?env=` on the secret routes (with
+  `resolved=true` on a list or a read, an environment without a value of its own answers the base value, marked
+  `fallback`); a list shows a secret once with `environments`; `GET /secrets/environments` answers
+  `{ current, known }`. Rules belong to the secret, not to one environment (`?env=` on `PUT …/-/rules` is a 400).
 - This matters when several servers share one store, and for export and restore between servers.
 
 ### 1b.7 Import, export, restore
 
-- Import: `POST /secrets/import/preview` `{ format: 'env' | 'json', content, folder?, env?, type? }` answers one
-  row per entry `{ name, action: 'create' | 'update' | 'same' | 'invalid', reason?, type, fields }` and no value;
-  `POST /secrets/import` takes the same body with `names` (the rows chosen) and `comment`. `.env` rules: `KEY=value`,
+- Import (permission `secrets:write`): `POST /secrets/import/preview` `{ format: 'env' | 'json', content, folder?,
+  env?, type?, name?, keepNames? }` answers `{ items, counts }`, one row per entry `{ name, action: 'create' |
+  'update' | 'same' | 'invalid', reason?, type, fields }` and no value (a row the apply step would refuse is never
+  `create` or `update`; a row whose name differs from the key in the file carries `originalName`, in the preview and in the result);
+  `POST /secrets/import` takes the same body with `names` (the rows chosen) and `comment` (at most 200 characters). `.env` rules: `KEY=value`,
   `export` prefix, quotes, `#` comments; a key becomes a name by lower-casing and `_` → `-` unless `keepNames`.
   With `type: 'keyvalue'` the whole file becomes one secret. Content is never logged and never kept.
-- Export: `POST /secrets/export` `{ paths?, passphrase, history?: boolean }` answers a file
+- Export: `POST /secrets/export` `{ paths?: string[] (secret names or folders), passphrase, history?: boolean }`
+  answers a file
   (`application/vnd.qcli.secrets`, name `secrets-<date>.qcli`): JSON `{ format: 1, kdf: { name: 'pbkdf2-sha256',
   iterations: 600000, salt }, iv, data }` where `data` is AES-256-GCM over the JSON of the records with their values
-  (and history when asked). Permission `secrets:admin`, audited with the count and never the passphrase, at most 3
-  an hour per person; the passphrase needs 12 characters. There is no plain export.
-- Restore: `POST /secrets/restore/preview` and `/restore` with the file and passphrase: the same preview rows, then
-  the chosen ones are written under this server's key. A wrong passphrase is one error, whatever is wrong.
+  (and history when asked). Permission `secrets:admin`, audited with the count and never the passphrase (and one
+  `secrets.export.item` entry per secret; when the export cannot be audited the file is not returned), at most 3 an
+  hour per person; the passphrase needs 12 characters. There is no plain export. Only what the caller may read is
+  exported; unreadable secrets are left out and counted.
+- Restore (permission `secrets:admin`): `POST /secrets/restore/preview` and `/restore` with `{ file | content,
+  passphrase, names?, comment? }` (`file` is the text or the parsed JSON of the export; the Console sends the text as
+  `content`): the preview answers `{ items, counts, overwrites, total, historyRestored: false, exportedAt? }`, then the
+  chosen rows are written under this server's key and the answer carries `historyRestored: false`. **Only the current
+  value of each secret is brought back, never its history, even from a file made with `history`.** A wrong passphrase
+  and a file that is not an export answer one 400 error each, whatever is wrong (a well-sealed file whose content is
+  not an export too); opening a file is rate limited (20 tries an hour).
+- Every body of these routes refuses a key it does not know (400), so an ignored key never looks like it worked.
 
 ### 1b.8 External backends
 
 - A backend keeps values somewhere else: `ICliSecretBackend { id, title, settings, capabilities: { write,
   versions, list }, health(), list(prefix), get(name), put?(name, value), delete?(name) }`, registered by a plugin
-  (`builder.addSecretBackend`). Three plugins: `secrets-hashicorp` (KV version 2; token or AppRole; over HTTP, no
-  SDK), `secrets-aws` (Secrets Manager; the AWS SDK the `aws` plugin already uses), `secrets-azure` (Key Vault;
-  client credentials over HTTP).
+  (`builder.addSecretBackend`). Three plugins, all over HTTP with no SDK and no dependency: `secrets-hashicorp`
+  (backend id `hashicorp-vault`; KV version 2 or 1; token or AppRole), `secrets-aws` (`aws-secrets-manager`; requests
+  signed with AWS Signature Version 4, **not** the SDK of the `aws` plugin), `secrets-azure` (`azure-key-vault`;
+  client credentials). Each registers only the backend: nothing is mounted by itself, and the form of a mount is the
+  backend's own `settings` (secret fields are managed secrets `mount:<id>:<key>`; `endpoint`, `group`, `advanced` and
+  `visibleWhen` are honoured by the Console's form).
+  AWS has a field `useServerCredentials`: off (the default) the access keys are required, and an empty form never
+  falls back silently to the credentials the server runs with; on, the mount signs with the server's own
+  `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, so it reaches everything that account can.
 - A backend is used through a **mount**: a folder of the vault bound to a backend with settings
-  (`{ path, backend, settings, refreshSeconds, readOnly }`; secret settings are built-in secrets). Under a mount the
-  names, references, rules, usage and audit work as everywhere; the values, and the versions when the backend has
-  them, live in the backend. The built-in store is the root. Mounts do not nest.
+  (`{ id, path, backend, description?, settings, refreshSeconds, maxStaleSeconds, readOnly }`; secret settings are
+  built-in secrets). Under a mount the names, references, rules (on the folder only), usage and audit work as
+  everywhere; the values, and the versions when the backend has them, live in the backend. The built-in store is the
+  root. Mounts do not nest (`overlaps`), and a folder that already holds secrets of the vault cannot be mounted
+  (`not_empty`). A mount is stored, or declared in code (`builder.addSecretMount(id, …)`) or by a plugin; the last two
+  are read-only in the Console (`read_only_origin`).
+- Routes (permission `secrets:read` to read, `secrets:admin` for everything else, behind the `/-/` marker because a
+  path holds `/`): `GET /secrets/-/backends` (`{ id, title, capabilities, fields }` per installed backend),
+  `GET|POST /secrets/-/mounts`, `GET|PUT|DELETE /secrets/-/mounts/{id}`, `POST /secrets/-/mounts/{id}/test`,
+  `POST /secrets/-/mounts/{id}/refresh`, `POST /secrets/-/mounts/test` (`{ backend, settings, id? }`, an unsaved
+  mount; with `id` the saved credentials are used unless an `endpoint` field changed). A person sees only the mounts
+  under folders they may read. Tests share a limit of 10 a minute per caller (429 `rate_limited` with
+  `retryAfterSeconds`), a test message never holds a credential.
 - Synchronous reads hold: at start and every `refreshSeconds` (default 300, at least 30) the mount's secrets are
   read into memory; "Refresh now" does it on demand. A value from a backend is never written to this server's
-  disk. While a backend cannot be reached its secrets keep the last value read in this run and are marked `stale`;
-  at a start without the backend they are unresolved and the mount is `error` (health list, notification).
+  disk. A mount's `state` is `pending` (not read yet), `ok`, `stale` or `error`. While a backend cannot be reached its
+  secrets keep the last value read in this run and are marked `stale`, for at most `maxStaleSeconds` (default 86400,
+  at least 60); after that, and at a start without the backend, they are unresolved and the mount is `error` (health
+  list, notification). `refreshSeconds` is 30 to 86400. Removing a mount removes its secrets from this server and its
+  credentials, never anything in the backend.
 - Expiry, rotation dates and types are kept for mounted secrets in the local metadata; a secret that disappears
   from the backend is listed as `missing` until its metadata is removed.
 
 ### 1b.9 Commands, permissions, events
 
-- Commands: `secrets versions|restore|rotate|generate|folders|access|activity|import|export|restore-file|mounts`,
-  each with `--json`; a value is read from a prompt or a file, never from an argument.
+- Commands (flat sub-commands of `secrets`, most with `--json`; a value is asked for without echo or read from a file
+  of `<dataDir>/secrets-input/`, never taken from an argument but `secrets set --value`): `list`, `status`, `set`,
+  `rm`, `reveal`, `versions`, `restore <name> --version`, `rotate`, `generate <kind>`, `activity`, `folders`,
+  `folder <path>` and `folder-set` (`--description`, `--rule kind:id=action[,action]`, `--clear`, `--no-inherit`),
+  `folder-rm`, `folder-rename <path> --to`, `rules` and `rules-set`, `access [--check kind:id --action]`, `envs`,
+  `mounts`, `mount-backends`, `mount-add <path> --backend [--setting k=v] [--secret key] [--read-only]`, `mount-test`,
+  `mount-refresh`, `mount-rm`, `import --file [--format --folder --env --type --name --keep-names --names --apply]`
+  (a preview without `--apply`), `export [--paths --history --passphrase-file]` (the file is written to
+  `secrets-input/`), `restore-file --file [--passphrase-file --names --apply]`, `migrate`, `rekey`. `--env` selects an
+  environment's value.
 - Permissions stay the four of section 1; rules narrow them. Events: `secrets:changed` gains `kind`
   (`value`, `metadata`, `rules`, `mount`, `folder`); `secrets:expiring` is new.
 - The fixture gains the sections `secretPaths`, `secretFields`, `envelopeEnv`, `exportFile`, `dotenv`, `generate`
@@ -402,17 +495,26 @@ leave the non-goals. Everything in section 1 stays true; this section adds to it
 
 A name holds `/`, so a secret's own actions sit behind `/-/`: `GET /secrets/prod/db/password`,
 `GET /secrets/prod/db/password/-/versions`, `POST …/-/reveal` `{ field? }`, `POST …/-/versions/{v}/reveal|restore`,
-`DELETE …/-/versions/{v}`, `POST …/-/rotate`, `GET …/-/access`, `GET …/-/activity`. The first-round forms
-(`POST /secrets/{name}/reveal` for a one-segment name) keep working. Collection routes: `GET /secrets/overview`,
-`GET /secrets/folders` (`[{ path, description?, count, builtin? }]`), `POST /secrets/generate`, and the list
+`DELETE …/-/versions/{v}`, `POST …/-/rotate`, `PUT …/-/rules`, `GET …/-/access`, `GET …/-/activity`. The first-round
+forms (`POST /secrets/{name}/reveal` for a one-segment name) keep working. There are **two address families** for what
+is not one secret's own: the plain **collection routes** `GET /secrets/overview`, `GET /secrets/environments`,
+`GET /secrets/folders` (`[{ path, description?, count, builtin? }]`, with `$settings` and `$connections` as built-in
+folders), `POST /secrets/folders` `{ path, … }`, `POST /secrets/generate`, `POST /secrets/migrate|rekey`,
+`/secrets/import[/preview]`, `/secrets/export`, `/secrets/restore[/preview]`; and the **folder routes**
+`GET|PUT|DELETE /secrets/folders/<path>` (a body of `{ description?, rules?, inherit? }`, 201 for a new folder; `rules:
+null` is no change) and `POST /secrets/folders/<path>/-/rename` `{ to }` (`secrets:admin`; the answer counts the
+secrets moved and the references rewritten, and lists the ones not rewritten), the root being `/secrets/folders/-/root`;
+the actions that are not about a secret or a folder sit behind a leading marker: `/secrets/-/access/check`,
+`/secrets/-/backends`, `/secrets/-/mounts…`. The list
 `GET /secrets?page=&size=&q=&folder=&direct=&type=&status=&managed=&sort=name|updatedAt|lastUsedAt|expiresAt&dir=`.
 A list item: `{ name, type, fields, description, owner, managed, version, createdAt, updatedAt, rotatedAt,
 expiresAt?, rotateEveryDays?, rotationDueAt?, onExpiry, status, readable, lastUsedAt?, usedBy: { settings,
 connections }, certificate?, file?: { fileName, contentType, size } }`. `PUT /secrets/{name}` takes `value` for
 `text` and `fields` for the other types (`json`: `fields: { $: <document> }`); a field left out keeps its value,
-`null` removes it; `expectedVersion`, `comment`; errors `invalid` (`fields`), `managed`, `unreadable`,
-`version_conflict`, `type_change` (409), `too_large` (413). `POST …/-/rotate` and the list never answer a value.
-A segment `-` is not a valid path segment of a name.
+`null` removes it; also `type`, `description`, `owner`, `expiresAt`, `rotateEveryDays`, `onExpiry`, `expectedVersion`,
+`comment` (a key it does not know is a 400); errors `invalid` (`fields`), `managed`, `unreadable`,
+`version_conflict`, `type_change` (409), `too_large` (413), `no_key` (409), `rate_limited` (429). `POST …/-/rotate` and the list never answer a value.
+A segment `-` is not a valid path segment of a name. Every secret route answers `Cache-Control: no-store`.
 The list also takes `readable=false` (only unreadable ones) and `neverUsed=true` (no use in 90 days); `folder` is a
 path as `/folders` gives it, and the built-in folders are asked for as `folder=<their path>&managed=true`. The
 Console sends reveal as `{ field }` or `{}`; on an update it leaves unchanged fields out, sends a removed key as
@@ -440,7 +542,8 @@ Console sends reveal as `{ field }` or `{}`; on an update it leaves unchanged fi
 
 Connections, Secrets and API tokens are tabs of the **System** page (`/system/connections`, `/system/secrets`,
 `/system/tokens`), not entries of the side menu; `/connections`, `/secrets` and `/x/tokens` redirect. Sections 4.1
-and 4.2 describe their content. The connection dialog is guided: type cards by kind, then the details with a
+and 4.2 describe their content (the Secrets tab is the vault page of 1b.10, with two views: "Secrets" and
+"Connected vaults", the second being the mounts with a "Connect a vault" button). The connection dialog is guided: type cards by kind, then the details with a
 connection string paste that fills the fields, advanced fields collapsed, a test result panel, errors only after a
 field was touched.
 
@@ -483,8 +586,12 @@ Connection { name, type, kind, description, settings, secrets: { <key>: { isSet 
 ```
 
 - `name`: `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`, unique across all types, **immutable** (settings and sources refer to
-  it by name). `none` and `default` are refused.
-- Secret fields are managed secrets `connection:<name>:<key>`; the record holds only the references.
+  it by name). `none` and `default` (any case) are refused. A taken name is `exists` (409); this includes a database
+  declared in code (rule 6 of 2x).
+- A **`connectionString` field of a URL type** is split on save: `user:password@` in it is moved to the type's own
+  `username` and `password` fields (`normalize`), so a credential is never kept in a plain field.
+- Secret fields are managed secrets `connection:<name>:<key>`; the record holds only the references. A `secretRef`
+  to a shared secret needs the right to `use` it (1.4); a managed secret or a plugin's secret cannot be pointed at.
 - `origin: "code"`: declared by the host (`builder.addConnection(name, { type, settings, description?, default? })`,
   secret fields as literals or references). Shown in the Console, not editable or deletable there.
 - `origin: "plugin"`, and code connections **without fields**: a database a host or plugin registered as a live
@@ -504,7 +611,8 @@ Connection { name, type, kind, description, settings, secrets: { <key>: { isSet 
 - A kind has no default until a connection of that kind exists. The first **stored** connection of a kind becomes
   its default. A connection from code or from a plugin becomes the default only when the host says `default: true`.
 - A host's `default: true` fixes the default of that kind: `PUT /{name}/default` for that kind answers 409
-  `default_in_code`, and the Console shows "default set in code" instead of the action.
+  `default_in_code`, and the Console shows "default set in code" instead of the action (`GET /{name}` answers
+  `defaultInCode: true` for it).
 - Otherwise `PUT /{name}/default` makes another one the default. Creating a connection with `"default": true` does
   the same.
 - Deleting the default makes the oldest remaining connection of that kind the default; with none left the kind has no
@@ -519,36 +627,48 @@ Routes under `/api/v1/qcli/connections`:
 |---|---|---|
 | `GET /types` | `connections:read` | descriptors, each with `testable` (a tester is registered) |
 | `GET /` | `connections:read` | paged `{ items, total }` (`page`, `size`, `q`, `kind`, `type`); `usedBy` counts |
-| `GET /choices` | `connections:read`, `config:read` or `data:admin` | `?kind=&types=` → `[{ name, type, kind, description, isDefault }]`, for pickers |
-| `GET /{name}` | `connections:read` | the record and `usedBy` (settings, data explorer sources, each with `requiresRestart`) |
+| `GET /choices` | `connections:read`, `config:read` or `data:admin` | `?kind=&types=` → `[{ name, type, kind, description?, isDefault, lastTest? }]`, for pickers |
+| `GET /{name}` | `connections:read` | the record and `usedBy` (settings, data explorer sources, each with `requiresRestart`; a setting that is empty and only falls back to this connection as the default of its kind is listed with `implicit: true` and never blocks deleting it) |
 | `POST /` | `connections:write` | `{ name, type, description?, settings, default? }` |
-| `PUT /{name}` | `connections:write` | `{ description?, settings, expectedVersion }`; a secret key left out is unchanged, `null` clears it, `{ "secretRef": "<name>" }` points it at a shared secret |
+| `PUT /{name}` | `connections:write` | `{ description?, settings, expectedVersion }` (without `expectedVersion` the current one is taken); a secret key left out is unchanged, `null` or `''` clears it, `{ "secretRef": "<name>" }` points it at a shared secret; the answer is the record plus `restartNeeded` |
 | `DELETE /{name}` | `connections:write` | 409 `in_use` with the users unless `?force=true` |
 | `PUT /{name}/default` | `connections:write` | |
 | `POST /{name}/test`, `POST /test` | `connections:write` | test a stored one, or an unsaved body (`{ type, settings, name? }`; with `name`, secret keys left out are taken from the stored record) |
 
-- Responses never carry secret values; a secret field is `{ isSet, secretRef? }`.
+- Responses never carry secret values; a secret field is `{ isSet, secretRef? }`. Every body refuses a key it does not
+  know (400), and the routes answer `Cache-Control: no-store`.
+- **Credentials go where the address says.** Fields marked `endpoint` (`host`, `port`, `ssl`, `tls`, `encrypt`,
+  `trustServerCertificate`, `node`) are the ones that decide where the credentials are sent. When an update or a test
+  changes one of them against the saved record, the stored secret fields that the request does not carry again are
+  refused with `enter it again: the address changed` (400, on the field), so a changed host never receives the
+  stored password.
 - Validation errors answer 400 with the field keys, as the config API does.
 - **Testing**: plugins register testers, `builder.addConnectionTester(type, async resolved => ({ ok, message?,
   serverVersion?, latencyMs }))`. Each data explorer provider registers one for its type; the `databases` plugin for
   the SQL types; `cache-redis` for `redis`; `events-rabbitmq` for `rabbitmq`. Without a tester the
   core tries a TCP connection to `host:port` (or the URL's host) and answers
   `{ ok, level: "reachable", message: "The host answers; sign-in was not checked: no installed plugin can test this type" }`.
-  Ten-second limit, error text through `scrubSecrets`, the result kept as `lastTest { ok, at, message }`.
+  Ten-second limit, error text through `scrubSecrets`, the result kept as `lastTest { ok, at, message }`. The test
+  routes share one limit of 10 a minute per caller (429 `rate_limited`); a test whose settings fail validation ran
+  nothing and gives the slot back.
 - **Changes while running**: service `onChange`, event `connections:changed` `{ name, change: "created" | "updated" |
   "deleted" | "default" }`. Data explorer sources on a changed connection are reopened (3.3). A consumer whose setting
   is `requiresRestart` is listed in the update response (`restartNeeded: [...]`) and the Console says so.
 - Audited: create, update, delete, default change, test (name and actor only).
+- Errors (`code`): `invalid` (400, `fields`), `not_found` (404), `exists`, `in_use` (with `usedBy`), `read_only_origin`,
+  `default_in_code`, `version_conflict` (409), `rate_limited` (429).
 
 ### 2.5 The `connection` setting type
 
 `CliConfigEntryType` gains `'connection'`. A definition adds `connection: { kind?: string; types?: string[];
-optional?: boolean }`.
+optional?: boolean; noneLabel?: string; legacy?: … }` (`noneLabel` is what `none` is called in the picker, "None (the
+cache stays in memory)"; `legacy` is the upgrade declaration of 2.7).
 
 - Stored value: a connection name; **empty = the default** of `kind` (or of the first matching type's kind);
   `none` = explicitly no connection (only when `optional`).
 - Validation on write: the name exists and matches `kind` / `types`.
 - The config API's entry gains `resolved: { name, type, isDefault } | null`, so the form can show "Default (main)".
+  The picker is the choice provider `connections` with `none=<label>` and the setting's `kind` and `types`.
 - A plugin reads it through `context.connections.forSetting(key)` → the resolved connection or nothing.
 - What "nothing" means stays each plugin's rule of today (in memory, JSON file, or needs configuration).
 - The Plugin store manifest (`qodalis.config.entries`) carries the type and `connection` object; servers and Consoles
@@ -624,9 +744,10 @@ server. The vectors hold before/after pairs of `plugin-settings.json` for each r
 
 ### 2.8 Commands
 
-Server command `connections`: `list [--kind]`, `show <name>`, `add <name> --type <type> [--set key=value ...]
-[--default]` (secret fields: as `secrets set`), `set <name> --set key=value ...`, `rm <name> [--force]`,
-`test <name>`, `default <name>`, `types`.
+Server command `connections`: `list [--kind]`, `show <name>`, `add <name> --type <type> [--description] [--set key=value ...]
+[--ask <secret field> ...] [--default]`, `set <name> [--description] [--set key=value ...] [--ask <secret field> ...]`,
+`rm <name> [--force]`, `test <name>`, `default <name>`, `types`. In `--set`, `key=` clears a field and
+`key=secret://<name>` points a secret field at a shared secret; `--ask` asks for a secret field without echo.
 
 ---
 
@@ -653,7 +774,18 @@ using the server's default connection as soon as one existed, including one the 
 6. A name that resolved to a database declared in code keeps resolving to it even if a stored connection of the same
    name is created later (the code one is registered as an external connection under that name; creating a stored one
    with the same name is refused with `exists`).
-7. Per plugin `emptyMeans` says what `none` is: tasks, messaging, content, flows, jobs, reports, data explorer saved
+7. **The `era` marker, a server-level decision.** Whether the plugins that load in a start predate connections is
+   decided **once for the whole server**, not per plugin: the connection store's `upgraded` record holds
+   `format:2`, `era:<ISO time>` (written once), `settled` and the ids of the upgraded plugins. On a fresh server
+   (no data folder before the start) the era begins now and every plugin is new. On a server that existed before the
+   feature the first start with it keeps every plugin on what it used, and the era marker is written after the
+   settle step. With the marker recorded, a plugin without an upgrade record was installed after the feature and is
+   only recorded. A record without `format:2` is read as empty, so an install that ran the first format upgrades again.
+8. **The settle step.** When the upgrade of every plugin of a start has finished, `settleUpgrade` runs once: each
+   kind that has stored connections and no default (none from code either) gets the first created connection as its
+   default; it is recorded as `settled` and announces `default` changes. Until then the upgrade creates its
+   connections without promoting them.
+9. Per plugin `emptyMeans` says what `none` is: tasks, messaging, content, flows, jobs, reports, data explorer saved
    queries, the RabbitMQ schedule database: their old in-memory or file storage; events-database: `main` (its old
    default, written as the explicit name); databases, users-postgres, cache-redis, events-rabbitmq url: needs
    configuration.
@@ -704,7 +836,7 @@ Source { name, description, type, connection, readOnly (default true), timeoutMs
 The registry gains `add`, `replace`, `remove`:
 
 - Start: after source types are registered, every stored source is opened. One that cannot be opened (missing
-  connection, missing provider plugin, unreadable secret) is kept in the list with `state: "error"` and a message,
+  connection, missing provider plugin, unreadable secret) is kept in the list with `state: "error"` and a message (`ready` otherwise),
   and is not offered for queries.
 - Create, update, delete and a change of the source's connection apply at once: the old provider is disposed after
   its running queries are cancelled, the schema cache of that name is dropped, the new provider is created lazily on
@@ -724,7 +856,7 @@ Added under `/api/qcli/data-explorer` (the prefix keeps requiring `data:query`);
 | `GET /source-types` | `[{ type, title, connectionTypes, language, dialect, kind }]` (installed providers) |
 | `GET /admin/sources` | paged `{ items, total }` (`page`, `size`, `q`): stored and code sources, with `connection`, `type`, `origin`, `state`, `message` |
 | `POST /admin/sources` | create; 400 for an unknown connection, a type that does not fit, a taken name |
-| `GET /admin/sources/{name}`, `PUT` (expected version), `DELETE` | code sources: 409 `read_only_origin` on change |
+| `GET /admin/sources/{name}`, `PUT` (`expectedVersion` required), `DELETE` | code sources: 409 `read_only_origin` on change; the name cannot change; a body with a key the request does not take is a 400; an update names only what it changes and keeps the rest; errors `invalid` 400, `not_found` 404, `exists`, `read_only_origin`, `version_conflict` 409 |
 | `POST /admin/sources/test` | `{ connection, type? }` → opens a provider and runs the provider's cheapest check |
 
 `GET /sources` (what a person may query) is unchanged except that each item gains `type` and `origin`.
@@ -753,10 +885,14 @@ choices?: { provider: string; params?: Record<string, string | number | boolean>
 ```
 
 and the core gains a registry: `builder.addChoiceProvider(id, async ({ q, params, caller }) => CliConfigChoice[])`
-with `CliConfigChoice { value, label?, description?, group?, badge?, disabled? }` (at most 200 per answer; `q` filters).
+with `CliConfigChoice { value, label?, description?, group?, badge?, disabled? }` (at most **50** per answer, with
+`total` the number that matched; `q` filters on `value` and `label`; `addChoiceProvider(id, provider, { permission?,
+has?, replace? })`, `has` being how a setting's value is validated when the provider cuts its answer).
 
-- Route `GET /api/v1/qcli/config/choices/{provider}?q=&<params>`, permission `config:read`; a provider may ask for
-  more and always answers for the **caller** (a list never shows what the caller may not see or grant).
+- Route `GET /api/v1/qcli/choices/{provider}?q=&<params>` → `{ items, total }`, open to every signed-in caller (a
+  provider registered with a permission answers an empty list without it; an unknown provider is 404
+  `unknown_choice_provider`); `GET /api/v1/qcli/config/choices/{provider}` (the admin plugin, `config:read`) is the
+  alias. A provider always answers for the **caller** (a list never shows what the caller may not see or grant).
 - Works for `string` (one) and `string[]` (several). On write the server checks each value against the provider,
   unless `allowCustom` (suggestions only: patterns and names that do not exist yet stay possible).
 - The config API's entry carries `choices` as declared, and so does the Plugin store manifest
@@ -958,6 +1094,8 @@ Source [ main-db            ▾ ]
   revealed only on the Secrets page with `secrets:reveal`.
 - Error messages from drivers pass through `scrubSecrets` with the connection's resolved secrets.
 - The files `secrets.json`, `secrets.key`, `connections.json` are written with mode 0600.
+- References are judged by the rules of the vault at save time and at use, and a refusal is uniform for a person (1.4).
+  Fields that name where credentials go ask for them again when they change (2.4, 1b.8).
 
 ## 6. Tests
 
@@ -993,3 +1131,52 @@ source from the page and query it".
 - Whether `secrets set` / `connections add` can prompt for a hidden value (1.7).
 - The Console pages' place in the menu (next to Configuration) and their icons.
 - Which cheapest check each provider's tester runs (`SELECT 1`, `PING`, cluster info).
+
+## Changes after review
+
+What two reviews of Node (and the build itself) changed against the text above, one line each. Node at `4f93a08e` is
+the reference; Python and .NET follow it.
+
+- A reference is resolved only for someone who may `use` the secret, and checked when it is saved: settings,
+  connections, mount credentials, flows and jobs (1.4).
+- One refusal for a person, `that secret does not exist or you may not use it`: missing, hidden, not shareable and
+  environment records read alike; administrators and server code hear the reason.
+- A read of a secret that the saver may not use cannot be moved to another node, edited, copied, restored from a version
+  or imported (flows and jobs); reads that already exist keep working.
+- A name that is not in the vault yet is judged by the folders above it, so a planted name never reaches a secret
+  created later under a hidden folder.
+- `name@env` is never resolved by a reference, anywhere.
+- Fields that name where credentials go (`endpoint`: address, host, port, SSL/TLS, trust and CA settings, region,
+  endpoint) ask for the credentials again when they change, for connections and for mounts (2.4, 1b.8).
+- A hidden secret is missing on every path (routes, lists, counts, `access/check`, import preview, mount summaries,
+  activity), and the commands disclose exactly what their routes do.
+- Changing the owner of a secret is a change of its rules (the `admin` right or `secrets:admin`), in routes, commands
+  and import; a folder body with `rules: null` changes no rules.
+- The activity of a secret is matched by its exact name, shows import, export and restore item entries, and shows rule
+  changes of the folders above as inherited entries to those who may read the folder.
+- A folder rename is journalled; the journal names the instance and keeps a heartbeat, another copy leaves a fresh one
+  alone and recovers a stale one (two minutes), the references are rewritten only after the new names are complete, and
+  the flag is released on every way out.
+- Reserved first segments of names (`folders`, `environments`, `overview`, `import`, `export`, `restore`, `generate`,
+  `-`) and reserved one-segment names refused everywhere a name is made.
+- Unknown top-level keys in a request body are refused (400) on the connections, secrets, mounts, import, export,
+  restore and source routes; a partial source update keeps what it does not name.
+- Malformed restore files, and well-sealed files that are not exports, answer a plain 400 like a wrong passphrase.
+- `historyRestored: false`: a restore brings back current values only, never the history.
+- The export file is returned only when its audit entry was written; the passphrase is in no log or entry.
+- `GET /secrets/-/access/check` takes `name`, `subject` and `action`; the folder, mount and backend routes sit behind
+  the `/-/` marker or under `/secrets/folders/<path>`, and the activity, rules and versions of a secret behind `…/-/`.
+- Reveal on `…/-/reveal` takes an optional reason; the first-round `…/reveal` still requires one.
+- Mounts: states `pending|ok|stale|error`, `maxStaleSeconds`, `overlaps` and `not_empty` refusals, credentials as
+  `mount:<id>:<key>`, a mount of AWS has `useServerCredentials` (off by default; empty keys never fall back silently),
+  backend ids `hashicorp-vault`, `aws-secrets-manager`, `azure-key-vault`; AWS uses Signature V4, not the SDK.
+- A mount's advanced fields are grouped and honoured through `group`, `advanced` and `visibleWhen`.
+- Section 2x: the `era` marker is one server-level decision, and a settle step chooses the defaults after every plugin
+  upgraded, so an upgrade never moves an install to a new default.
+- `connections.update` answers `restartNeeded`; a setting empty and only falling back to a connection as the default
+  of its kind is an `implicit` use and never blocks deleting it; a URL's `user:password@` moves to the credential fields.
+- Choice providers answer at most 50 options (not 200) with the total; the route is `/api/v1/qcli/choices/{provider}`
+  for every signed-in caller, with `/config/choices/{provider}` as the alias; `has` validates a value a cut list omits.
+- Commands are flat words (`secrets folder-set`, `mount-add`, …) and files come from `<dataDir>/secrets-input/`;
+  `connections add|set` take `--set` and `--ask`.
+- The Console shows the vault as the Secrets tab of the System page with two views (Secrets, Connected vaults).
