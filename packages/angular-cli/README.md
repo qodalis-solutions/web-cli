@@ -9,10 +9,12 @@ Angular components for [Qodalis CLI](https://github.com/qodalis-solutions/web-cl
 ## Install
 
 ```bash
-npm install @qodalis/angular-cli
+npm install @qodalis/angular-cli @qodalis/cli-panel
 ```
 
-Requires Angular 22 or later; works with zoneless and zone.js change detection. Add the stylesheet to `angular.json`:
+`@qodalis/cli-panel` is a peer dependency of the wrapper: install it with the wrapper.
+
+Requires Angular 22 or later; works with zoneless and zone.js change detection. Add the stylesheet to `angular.json` (it already imports the panel's stylesheet from `@qodalis/cli-panel`):
 
 ```json
 "styles": ["node_modules/@qodalis/angular-cli/src/assets/styles.css"]
