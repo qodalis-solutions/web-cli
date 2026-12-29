@@ -11,7 +11,7 @@ const ALL_HOSTS = [
     { name: 'minimal', dir: 'apps/demo-minimal/dist', port: 4416 },
 ];
 
-/** `E2E_HOSTS=minimal,vanilla` runs only those hosts (CI builds just the two the boot bench needs); empty or unset: all. */
+/** `E2E_HOSTS=minimal,vanilla` runs only those hosts (CI runs minimal, vanilla, angular, react and vue; docs is left out, its build is heavy and deploy-docs builds it); empty or unset: all. */
 const wanted = (process.env['E2E_HOSTS'] ?? '').split(',').map((h) => h.trim()).filter(Boolean);
 export const HOSTS = wanted.length ? ALL_HOSTS.filter((h) => wanted.includes(h.name)) : ALL_HOSTS;
 if (!HOSTS.length) throw new Error(`E2E_HOSTS="${process.env['E2E_HOSTS']}" matches no host (${ALL_HOSTS.map((h) => h.name).join(', ')})`);

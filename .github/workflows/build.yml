@@ -60,6 +60,9 @@ jobs:
       - name: Package READMEs
         run: node tools/copy-readmes.js --check && node --test tools/copy-readmes.test.js
 
+      - name: Workspace dependency resolution
+        run: node --test tools/resolve-workspace-deps.test.js
+
       - name: Lint affected projects
         run: pnpm exec nx affected -t lint --base=${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
 
@@ -76,6 +79,12 @@ jobs:
         # The check loads every package's commands, and the presets import the built packages, which the affected build above may have skipped
         run: pnpm exec nx build preset-full && node --test tools/check-command-categories.test.mjs && node tools/check-command-categories.mjs
 
+      - name: TypeDoc
+        # deploy-docs.yml only runs TypeDoc on main; a broken export must fail the PR instead.
+        # TypeDoc resolves @qodalis/* to dist/ (tsconfig.base.json paths): preset-full builds the core, the cli and the
+        # packages of both presets, which the affected build above may have skipped.
+        run: pnpm exec nx run-many -t build -p core,cli,preset-full --parallel=2 && pnpm exec typedoc --out "$RUNNER_TEMP/typedoc"
+
       - name: Plugin API version
         run: node --test tools/check-plugin-api.test.mjs && node tools/check-plugin-api.mjs
 
@@ -83,7 +92,7 @@ jobs:
         run: node --test tools/check-tsconfig-paths.test.mjs && node tools/check-tsconfig-paths.mjs
 
       - name: Time to prompt and host smoke tests
-        run: pnpm exec nx run-many -t build -p demo-minimal,demo-vanilla && pnpm exec playwright install chromium --with-deps && pnpm run bench:boot && E2E_HOSTS=minimal,vanilla pnpm run e2e:hosts
+        run: pnpm exec nx run-many -t build -p demo-minimal,demo-vanilla,demo-angular,demo-react,demo-vue --parallel=2 && pnpm exec playwright install chromium --with-deps && pnpm run bench:boot && E2E_HOSTS=minimal,vanilla,angular,react,vue pnpm run e2e:hosts
 
       - name: Run tests
         run: pnpm exec nx affected -t test --base=${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }} -- --browsers=ChromeHeadless --no-watch
