@@ -96,8 +96,9 @@ export class CliServerConnection implements CliServerHealthTarget {
     private _needsSignIn = false;
 
     /**
-     * Why the last connect failed when the server itself is the reason (it is
-     * older than 3.1, or does not speak a version this client does); null otherwise.
+     * Why the last connect failed when the server itself is the reason: it is
+     * older than 3.1 and answers under the old names only (`OLD_SERVER_MESSAGE`);
+     * null otherwise (reachable and compatible, unreachable, or the failure has another cause).
      */
     get incompatibility(): string | null {
         return this._incompatibility;

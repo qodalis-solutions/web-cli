@@ -1486,7 +1486,7 @@ The Console is "Qodalis Console" with the Qodalis Solutions logo unless the admi
 
 - .NET: `cli.AddAdmin(o => { o.Branding.Name = "RateBell"; o.Branding.IconUrl = "/favicon.svg"; o.Branding.QdName = "RateBell CLI"; })`
 - Node: `new QdAdminBuilder().setBranding({ name: 'RateBell', iconUrl: '/favicon.svg', cliName: 'RateBell CLI' })`
-- Python: `QdAdminBuilder().set_branding({"name": "RateBell", "icon_url": "/favicon.svg", "cli_name": "RateBell CLI"})`
+- Python: `QdAdminBuilder().set_branding({"name": "RateBell", "icon_url": "/favicon.svg", "qd_name": "RateBell CLI"})`
 - The icon is an absolute http(s) URL, a root-relative path or a base64 `data:image` URL; invalid values fail at startup. The values are served as `branding` in `/qd/admin/theme.json`.
 - The filesystem API (`/api/qd/fs/*`) and the Console's Files page exist only when the server enables the filesystem (`AddFileSystem()` in .NET); otherwise the routes answer `404`.
 
