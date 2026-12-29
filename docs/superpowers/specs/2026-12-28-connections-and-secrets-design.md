@@ -1,6 +1,6 @@
 # Connections, data sources and the secrets vault
 
-Status: contract, 2026-12-28, aligned with what was built on 2026-12-29 (Node at `4f93a08e`, the Console at `0416b5f`;
+Status: contract, 2026-12-28, aligned with what was built on 2026-12-29 (Node at `5f04c637`, the Console at `0416b5f`;
 where this text and the code differ the code wins, and the last section lists what changed after two reviews). All
 three servers (Node is the reference), the Console, docs. Issues: cli-server-node#109
 (secrets vault; mirrored as cli-server-dotnet#133 and cli-server-python#113). Shared vectors:
@@ -232,7 +232,8 @@ plain text; and the reverse with a fixed IV injected in tests).
     TLS and trust settings such as `trustServerCertificate`, `skipTlsVerify` and `caCert`, an address, a region, an
     endpoint). When one of them differs from the saved record, the saved credentials are not reused: the request must
     carry them again (the field answers `enter it again: the address changed`), for a connection's update and test and
-    for a mount's update and test.
+    for a mount's update and test. The field data of `GET /connections/types` and `GET /secrets/-/backends` carries
+    `endpoint: true` on these fields, so a form asks for the secret fields again when one changes.
 
 ### 1.5 API, permissions, audit
 
@@ -296,7 +297,8 @@ leave the non-goals. Everything in section 1 stays true; this section adds to it
 - **Reserved words.** A name does not start with a word of the API as its first segment (`folders`, `environments`,
   `overview`, `import`, `export`, `restore`, `generate`, `-`), and a one-segment name is none of `status`, `folders`,
   `overview`, `generate`, `migrate`, `rekey`, `import`, `export`, `restore`: a `PUT` on one, a folder rename, an import
-  row, a restore row and the command all refuse it. A word deeper in the path (`prod/export`) is fine.
+  row, a restore row and the command all refuse it. The words are compared without case (`Export/x` is refused), and a new
+  folder's path and a folder rename target cannot start with one. A word deeper in the path (`prod/export`) is fine.
 - `type`: `text` (default; one value), `login` (`username`, `password`, `url`, `notes`), `keyvalue` (any keys
   matching `[A-Za-z_][A-Za-z0-9_.-]{0,63}`, at most 100), `json` (any JSON document), `certificate` (`certificate`,
   `privateKey`, `chain`, `passphrase`; PEM), `file` (`content` as base64, `fileName`, `contentType`).
@@ -315,7 +317,7 @@ leave the non-goals. Everything in section 1 stays true; this section adds to it
 
 - Every change of the value makes version `n + 1`; the replaced envelope moves to `history`
   (`{ version, kid, wrappedKey, value, createdAt, createdBy, comment?, fields }`), newest first, at most
-  `keepVersions` entries (setting `secrets.keepVersions`, default 10, 0 to 50; 0 keeps none). A change of metadata
+  `keepVersions` entries (setting `secrets.secrets.keepVersions`: provider `secrets`, section `secrets`, the server's own settings provider, not a plugin; default 10, 0 to 50; 0 keeps none). A change of metadata
   only makes no version. A write whose value equals the current one makes no version.
 - `GET /{name}/-/versions` (paged `{ items, total }`) lists `{ version, createdAt, createdBy, comment?, current, fields,
   changedFields, readable }` and never a value; `changedFields` (names only) compares with the version before it.
@@ -329,7 +331,7 @@ leave the non-goals. Everything in section 1 stays true; this section adds to it
 
 - `expiresAt?`, `rotateEveryDays?` (1 to 3650), `onExpiry: 'warn' | 'block'` (default `warn`). A certificate's
   `expiresAt` defaults to its `notAfter`. Derived: `rotationDueAt = rotatedAt + rotateEveryDays`, and
-  `status`: `ok`, `due_soon` (within `secrets.dueSoonDays`, default 14, of either date), `overdue` (rotation date
+  `status`: `ok`, `due_soon` (within `secrets.secrets.dueSoonDays`, default 14, of either date), `overdue` (rotation date
   passed), `expired`. An expired secret still resolves, unless `onExpiry` is `block` (then it is unresolved and the
   consumer reports it by name).
 - A check runs at start and every hour: one notification per secret and state change to the holders of
@@ -398,7 +400,7 @@ leave the non-goals. Everything in section 1 stays true; this section adds to it
 ### 1b.6 Environments
 
 - The server has an environment name: `QCLI_ENVIRONMENT` or the host option `environment` (lower case,
-  `[a-z0-9-]{1,32}`); none set: the base. The known ones are the setting `secrets.environments`
+  `[a-z0-9-]{1,32}`); none set: the base. The known ones are the setting `secrets.secrets.environments`
   (default `dev, staging, prod`) plus the current.
 - A secret has a base value and, optionally, a value per environment. Each is a record of its own, identified by
   (name, environment), with its own versions, expiry and rotation; type, description, rules and folder are shared.
@@ -455,7 +457,8 @@ leave the non-goals. Everything in section 1 stays true; this section adds to it
   built-in secrets). Under a mount the names, references, rules (on the folder only), usage and audit work as
   everywhere; the values, and the versions when the backend has them, live in the backend. The built-in store is the
   root. Mounts do not nest (`overlaps`), and a folder that already holds secrets of the vault cannot be mounted
-  (`not_empty`). A mount is stored, or declared in code (`builder.addSecretMount(id, …)`) or by a plugin; the last two
+  (`not_empty`). A mount is stored, or declared in code (`builder.addSecretMount(id, …)` of the host's builder, createCliServer's; it is not on a plugin's
+  `context.builder`) or by a plugin; the last two
   are read-only in the Console (`read_only_origin`).
 - Routes (permission `secrets:read` to read, `secrets:admin` for everything else, behind the `/-/` marker because a
   path holds `/`): `GET /secrets/-/backends` (`{ id, title, capabilities, fields }` per installed backend),
@@ -1074,7 +1077,7 @@ Source [ main-db            ▾ ]
 
 - **Add data source** dialog: name, description, connection (`ConnectionSelect` limited to the connection types of the
   installed providers, with "New connection…"), type (only when several fit), Read-only (on), Rows at most, Timeout;
-  an "Access and masking" group collapsed by default (masking mode, masked and dropped columns, allowed objects,
+  a "Limits and protection" group collapsed by default (masking mode, masked and dropped columns, allowed objects,
   required permissions). Test button. On save the source is selected in the current tab.
 - **Manage sources** side panel: paged list with state (an error state shows its message), Edit, Delete; code sources
   are read-only.
@@ -1119,7 +1122,7 @@ source from the page and query it".
 - AI guide (`docs/ai`), docs site pages for Connections and Secrets, each server README (environment variables
   `QCLI_SECRETS_KEY`, `QCLI_SECRETS_KEY_FILE`, `QCLI_SECRETS_KEY_PREVIOUS`, `QCLI_SECRETS_FILE`,
   `QCLI_CONNECTIONS_FILE`), the provider plugins' READMEs and Plugin store descriptions (no settings any more).
-- One shared server version (next `1.0.0-beta.N`), one Console version; order Console → servers (the servers embed
+- One shared server version (every server package is 3.0.0: the servers, the Console and the CLI share one major version), one Console version; order Console → servers (the servers embed
   the Console). web-cli: documents only.
 - Upgrade note in the changelogs: back up the data folder first; a server older than this release cannot read
   settings that have been moved into the vault.
@@ -1134,7 +1137,7 @@ source from the page and query it".
 
 ## Changes after review
 
-What two reviews of Node (and the build itself) changed against the text above, one line each. Node at `4f93a08e` is
+What two reviews of Node (and the build itself) changed against the text above, one line each. Node at `5f04c637` is
 the reference; Python and .NET follow it.
 
 - A reference is resolved only for someone who may `use` the secret, and checked when it is saved: settings,
@@ -1160,7 +1163,9 @@ the reference; Python and .NET follow it.
 - Reserved first segments of names (`folders`, `environments`, `overview`, `import`, `export`, `restore`, `generate`,
   `-`) and reserved one-segment names refused everywhere a name is made.
 - Unknown top-level keys in a request body are refused (400) on the connections, secrets, mounts, import, export,
-  restore and source routes; a partial source update keeps what it does not name.
+  restore and source routes; a partial source update keeps what it does not name. A key given twice in a JSON body is
+  refused too: 400 `invalid`, `fields.<key>: 'given twice'` (nested: `settings.host`), on `/secrets`, `/connections` and
+  `/data-explorer/admin/sources`.
 - Malformed restore files, and well-sealed files that are not exports, answer a plain 400 like a wrong passphrase.
 - `historyRestored: false`: a restore brings back current values only, never the history.
 - The export file is returned only when its audit entry was written; the passphrase is in no log or entry.
@@ -1180,3 +1185,9 @@ the reference; Python and .NET follow it.
 - Commands are flat words (`secrets folder-set`, `mount-add`, …) and files come from `<dataDir>/secrets-input/`;
   `connections add|set` take `--set` and `--ask`.
 - The Console shows the vault as the Secrets tab of the System page with two views (Secrets, Connected vaults).
+- Plugin `requires` ranges accept `||` (alternatives).
+- Reserved names are compared without case (`Export/x` is refused) and a new folder's path and a folder rename target
+  cannot start with one.
+- A key given twice in a request body is refused (see the unknown-keys line above).
+- `endpoint: true` is in the field data of `GET /connections/types` and `GET /secrets/-/backends`.
+- A request body is read up to 1 MB (413 beyond); the duplicate-key check runs within it.
