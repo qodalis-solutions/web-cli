@@ -4,7 +4,7 @@ import { normalizeScope, npmUserScope } from '../scaffold';
 /** The docs page on getting a plugin into the plugin store. */
 export const PUBLISHING_GUIDE_URL = 'https://cli.qodalis.com/docs/publishing-plugins';
 export const SERVER_PLUGINS_URL = 'https://cli.qodalis.com/docs/server-plugin-commands';
-export const CONSOLE_PLUGINS_URL = 'https://cli.qodalis.com/docs/console';
+export const CONSOLE_PLUGINS_URL = 'https://console.qodalis.com/docs/console';
 
 /** Asks for the npm scope, offering the one from `npm whoami`; empty, "-" or "none" means unscoped. */
 export async function askScope(ctx: Context): Promise<string | undefined> {

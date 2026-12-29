@@ -153,7 +153,7 @@ test('cache-store READMEs say how to mount the plugin, the settings, QCLI_CACHE_
     withDir((cwd) => {
         const r = scaffoldServerPlugin(cache({ platforms: ['node', 'python', 'dotnet'] }), cwd);
         const root = read(r.dir, 'README.md');
-        for (const text of ['builder.addPlugin(', 'builder.setCacheStore(', 'admin plugins install my-cache', 'config set my-cache.settings.connectionString', 'QCLI_CACHE_MY_CACHE_CONNECTION_STRING', 'QCLI_CACHE_BACKEND', 'QCLI_DEPLOYMENT_ID', 'BACKEND:', 'Shared or not', 'cache:invalidated', 'ping', 'qd publish', 'https://cli.qodalis.com/docs/cache/stores', 'qodalis.platforms']) assert.ok(root.includes(text), `root README: ${text}`);
+        for (const text of ['builder.addPlugin(', 'builder.setCacheStore(', 'admin plugins install my-cache', 'config set my-cache.settings.connectionString', 'QCLI_CACHE_MY_CACHE_CONNECTION_STRING', 'QCLI_CACHE_BACKEND', 'QCLI_DEPLOYMENT_ID', 'BACKEND:', 'Shared or not', 'cache:invalidated', 'ping', 'qd publish', 'https://console.qodalis.com/docs/cache/stores', 'qodalis.platforms']) assert.ok(root.includes(text), `root README: ${text}`);
         assert.ok(read(r.dir, 'python/README.md').includes('builder.add_plugin('));
         assert.ok(read(r.dir, 'python/README.md').includes('pytest'));
         assert.ok(read(r.dir, 'dotnet/README.md').includes('AddPlugin<Acme.Qodalis.MyCache.MyCachePluginEntry>'));

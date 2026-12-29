@@ -22,11 +22,11 @@ Commands are registered through modules: a web plugin exports an `ICliModule` wh
 - [Configuration](https://cli.qodalis.com/docs/configuration): `CliOptions`
 - [Engine API](https://cli.qodalis.com/docs/engine-api): `CliEngine` for plain TypeScript
 - [Server integration](https://cli.qodalis.com/docs/server-integration): Node.js, .NET and Python servers
-- [Reports](https://cli.qodalis.com/docs/reports): Reports plugin: definitions, data providers, exports, schedules, terminal and MCP
-- [Flows](https://cli.qodalis.com/docs/flows): Flows plugin: triggers, steps in YAML, people and tasks, custom actions, parameters, jobs defined at runtime, your own steps, API and permissions
-- [Tasks](https://cli.qodalis.com/docs/tasks): Tasks plugin: projects, boards, My work, notifications, flows and tasks (steps, trigger, a flow as a project member), `todo` commands, MCP tools, permissions, API
-- [Connections](https://cli.qodalis.com/docs/connections): Named connections to databases and services that plugins pick by name: add one in the Console, Default and None, upgrade, data explorer sources, the `connection` setting, choice providers, API
-- [Secrets](https://cli.qodalis.com/docs/secrets): The secrets vault: key, references, types, versions, expiry and rotation, folders and access rules, environments, import and export, HashiCorp Vault, AWS Secrets Manager and Azure Key Vault, commands, API
+- [Reports](https://console.qodalis.com/docs/reports): Reports plugin: definitions, data providers, exports, schedules, terminal and MCP
+- [Flows](https://console.qodalis.com/docs/flows): Flows plugin: triggers, steps in YAML, people and tasks, custom actions, parameters, jobs defined at runtime, your own steps, API and permissions
+- [Tasks](https://console.qodalis.com/docs/tasks): Tasks plugin: projects, boards, My work, notifications, flows and tasks (steps, trigger, a flow as a project member), `todo` commands, MCP tools, permissions, API
+- [Connections](https://console.qodalis.com/docs/connections): Named connections to databases and services that plugins pick by name: add one in the Console, Default and None, upgrade, data explorer sources, the `connection` setting, choice providers, API
+- [Secrets](https://console.qodalis.com/docs/secrets): The secrets vault: key, references, types, versions, expiry and rotation, folders and access rules, environments, import and export, HashiCorp Vault, AWS Secrets Manager and Azure Key Vault, commands, API
 - [Android app](https://cli.qodalis.com/docs/android-app): The terminal on Google Play (`com.qodalis.cli`) and as a PWA
 - [Connect your own server from the app](https://cli.qodalis.com/docs/android-app/connect-your-server): https address, allowed origins, `server add`, troubleshooting
 - [Migration to 3.0](https://cli.qodalis.com/docs/migrations/v3): Where each command went, what was removed, plugin authors

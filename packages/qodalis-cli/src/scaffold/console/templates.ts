@@ -314,7 +314,7 @@ qd publish
 - \`serverPackages\` (optional, not set here because this page needs no server plugin) lists the server packages the page depends on: a list, or \`{ "node", "dotnet", "python" }\`. Add it when your page calls a server plugin's API.
 - \`qodalis.config.entries\` (optional) declares settings with defaults, read in the page with \`useExtensionConfig()\`.
 
-Docs: https://cli.qodalis.com/docs/console
+Docs: https://console.qodalis.com/docs/console
 `;
 }
 
@@ -324,7 +324,7 @@ export function agentsMdTemplate(a: ConsoleAnswers): string {
 
 \`${a.packageName}\` is a page for the Qodalis Console (the admin UI of the Qodalis CLI servers): ${mdText(a.description)}. It is built with \`@qodalis/console-kit\` and shipped as \`dist/extension.js\` + \`dist/extension.css\`.
 
-Docs: https://cli.qodalis.com/docs/console
+Docs: https://console.qodalis.com/docs/console
 
 ## Commands
 

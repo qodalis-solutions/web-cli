@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Docs: the Console documentation moved to console.qodalis.com
+
+- The pages about Qodalis Console (the Console, reports, flows, tasks, jobs, events, cache, connections, secrets and system) left this site for **https://console.qodalis.com**, under the same paths. The old `cli.qodalis.com/docs/...` addresses redirect there, in the app and with static pages, and are out of the sitemap.
+- This site links the Console documentation from the sidebar, the header, the footer and the home page.
+
 ### Docs: connections, the secrets vault, choices and data explorer sources
 
 - New docs section **Connections** (`/docs/connections`): what a connection is and the types that ship, adding one in the Console (the guided dialog, test, Default and None), what an upgrade does to plugins that kept their own connection string, data explorer sources on connections, the `connection` setting for plugin authors (types, testers, connections in code, source types), choice providers, and the API and `connections` command.

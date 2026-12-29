@@ -1,6 +1,6 @@
 ## Flows in one page
 
-A flow is an automation the server runs: one trigger (manual, event, schedule, webhook) and steps that run commands, call HTTP APIs, publish events, notify, wait, branch, loop and ask people; runs are durable (retries, waits and history survive a restart). Docs: https://cli.qodalis.com/docs/flows.
+A flow is an automation the server runs: one trigger (manual, event, schedule, webhook) and steps that run commands, call HTTP APIs, publish events, notify, wait, branch, loop and ask people; runs are durable (retries, waits and history survive a restart). Docs: https://console.qodalis.com/docs/flows.
 
 - **Plugin:** `@qodalis/cli-server-plugin-flows` (Node; reference implementation, API `/api/v1/qcli/flows`). Python and .NET are being ported from it and are not finished. Console page "Flows" (`/x/flows`, group Operations; tabs Flows, Runs, Tasks, Actions, Sources) and terminal command `flows`. Add the jobs plugin before it to run schedule triggers (a job `flows:<flowId>`) and the daily prune job `flows:prune-runs`.
 - **A flow** has a draft (edited, saved with `expectedRevision`) and published versions (a run uses the version published when it started). Automatic triggers act only for a flow that is enabled and published; a manual run is always possible for a published flow.
@@ -458,7 +458,7 @@ trigger:
 
 ## Jobs defined at runtime
 
-The jobs plugin keeps **jobs defined at runtime**: created in the Console (Jobs page: New job, a Code view, Test run, Versions), through the API, the terminal, MCP, or as `*.job.yaml` files. Each is registered in the scheduler as `def:<name>`; `origin` is `code` (the host's code), `ui` or `file` (read-only). Docs: https://cli.qodalis.com/docs/jobs/runtime.
+The jobs plugin keeps **jobs defined at runtime**: created in the Console (Jobs page: New job, a Code view, Test run, Versions), through the API, the terminal, MCP, or as `*.job.yaml` files. Each is registered in the scheduler as `def:<name>`; `origin` is `code` (the host's code), `ui` or `file` (read-only). Docs: https://console.qodalis.com/docs/jobs/runtime.
 
 - **Keys**, in order: `name`, `title`, `description`, `enabled`, one of `schedule` (cron, with `time_zone`) or `interval` (at least `10s`) or `on_event` (a type or `ns:*`, with `filter`; a `filter` needs the flows plugin, else 400 `flows_required`), `permissions`, `params`, `run`, `retry` (`times` default 0, `delay`, `strategy`), `timeout` (default `5m`, at most `24h`), `overlap` (`skip`, `queue`, `cancel`), `notify_on_failure`, `group`, `tags`. None of the three: manual only. A job cannot be renamed.
 - **Kinds** (`run.type`): `command` (`commands`, `continue_on_error`), `http` (`method`, `url`, `headers`, `body`, `expect_status`; `httpAllowedHosts` and no private addresses), `flow` (`flow`, `input`, `wait` default true; needs the flows plugin and `flows:run`), and with the flows plugin any action step with ports `out` or `out` and `error` (`action.notify`, `action.publishEvent`, plugin, host and `custom.<name>` steps), settings under `with`. Never a trigger or control step; `action.command` and `action.http` are the kinds `command` and `http`. The job's `permissions` must cover what the kind needs.
