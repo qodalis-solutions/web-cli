@@ -125,7 +125,7 @@ test('writes the project: file list, package.json block, scripts and referenced 
             'qd publish --dry-run',
             'consoleApi',
             'serverPackages',
-            'https://cli.qodalis.com/docs/console',
+            'https://console.qodalis.com/docs/console',
         ])
             assert.ok(readme.includes(needle), needle);
         assert.ok(

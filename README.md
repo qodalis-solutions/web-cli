@@ -27,7 +27,7 @@ Its parts:
 - **The CLI servers** (Node.js, .NET, Python, the same API on all three) run commands on a machine behind your app, with their own server plugins.
 - **`qd`** is the developer tool: scaffold, publish and check plugins.
 
-Qodalis Console is the web interface for the same servers. It is a separate product by Qodalis with its own documentation.
+Qodalis Console is the web interface for the same servers. It is a separate product by Qodalis with its own documentation at [console.qodalis.com](https://console.qodalis.com).
 
 ![Help command](https://raw.githubusercontent.com/qodalis-solutions/web-cli/main/assets/help_command.gif)
 
@@ -256,7 +256,7 @@ The other parts of Qodalis live in their own repositories:
 | [cli-server-node](https://github.com/qodalis-solutions/cli-server-node) | Qodalis CLI server for Node.js (`@qodalis/cli-server-node`): server commands, shell, filesystem, data explorer, jobs, MCP |
 | [cli-server-dotnet](https://github.com/qodalis-solutions/cli-server-dotnet) | The Qodalis CLI server for ASP.NET Core (NuGet `Qodalis.Cli`) |
 | [cli-server-python](https://github.com/qodalis-solutions/cli-server-python) | The Qodalis CLI server for FastAPI (PyPI `qodalis-cli-server`) |
-| [qodalis-console](https://github.com/qodalis-solutions/qodalis-console) | Qodalis Console, the web interface of a server, served at `/qcli/admin` |
+| [qodalis-console](https://github.com/qodalis-solutions/qodalis-console) | Qodalis Console, the web interface of a server, served at `/qcli/admin` ([documentation](https://console.qodalis.com)) |
 | [mcp-cli](https://github.com/qodalis-solutions/mcp-cli) | `@qodalis/mcp-cli`: MCP server for Claude Code and other AI clients |
 | [pwa-cli](https://github.com/qodalis-solutions/pwa-cli) | The terminal as an installable PWA and an [Android app](https://play.google.com/store/apps/details?id=com.qodalis.cli) |
 | [Angular](https://github.com/qodalis-solutions/qodalis-cli-angular-example), [React](https://github.com/qodalis-solutions/qodalis-cli-react-example), [Vue](https://github.com/qodalis-solutions/qodalis-cli-vue-example) and [vanilla](https://github.com/qodalis-solutions/qodalis-cli-vanilla-example) examples | Starter apps using the npm packages ([try them online](#try-it-online)) |

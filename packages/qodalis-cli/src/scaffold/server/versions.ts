@@ -19,4 +19,4 @@ export const TEST_SDK_VERSION = '17.8.0';
 export const DOCS_URL = 'https://cli.qodalis.com/docs/server-plugin-commands';
 
 /** The page that explains the cache stores and how to write one. */
-export const CACHE_STORES_DOCS_URL = 'https://cli.qodalis.com/docs/cache/stores';
+export const CACHE_STORES_DOCS_URL = 'https://console.qodalis.com/docs/cache/stores';
