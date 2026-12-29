@@ -12,13 +12,16 @@ import { API_VERSION, LIBRARY_VERSION } from './version';
 /**
  * Command processor that overrides the built-in `open` command to use
  * Electron's `shell.openExternal()` instead of `window.open()`.
+ *
+ * It is sealed and does not set `extendsProcessor`: an extension only merges sub-commands into the command it
+ * extends, so it would never replace `open`, and an unsealed `open` registered after this module (the browser
+ * plugin, from a preset) would replace it.
  */
 const electronOpenProcessor: ICliCommandProcessor = {
     command: 'open',
     description: 'Open a URL in the system default browser',
     acceptsRawInput: true,
-    extendsProcessor: true,
-    metadata: { module: 'browser' },
+    metadata: { module: 'browser', sealed: true },
     parameters: [
         {
             name: 'url',
@@ -28,11 +31,13 @@ const electronOpenProcessor: ICliCommandProcessor = {
         },
     ],
     async processCommand(command: CliProcessCommand, context) {
-        const url = joinShellWords(command.value ?? '') || command.args['url'];
-        if (!url) {
+        const input = joinShellWords(command.value ?? '') || command.args['url'];
+        if (!input) {
             context.writer.writeError('Usage: open <url>');
             return;
         }
+        // Like the built-in `open`: `example.com` means `https://example.com`
+        const url = /^[a-z][a-z0-9+.-]*:/i.test(input) ? input : `https://${input}`;
 
         try {
             await window.electronCliApi.openExternal(url);
