@@ -84,15 +84,13 @@
       "dependsOn": [
         "^build",
         "llms",
-        "qd-reference",
-        "flows-examples"
+        "qd-reference"
       ],
       "inputs": [
         "default",
         "^default",
         "{workspaceRoot}/docs/ai/**/*",
-        "{workspaceRoot}/tools/build-llms.js",
-        "{workspaceRoot}/docs/superpowers/specs/flows-examples/**/*"
+        "{workspaceRoot}/tools/build-llms.js"
       ],
       "options": {
         "outputPath": "dist/docs",
@@ -165,8 +163,7 @@
     "serve": {
       "executor": "@angular-devkit/build-angular:dev-server",
       "dependsOn": [
-        "llms",
-        "flows-examples"
+        "llms"
       ],
       "options": {
         "port": 4300,
@@ -207,24 +204,7 @@
         "scripts": [],
         "browsers": "ChromeHeadless",
         "watch": false
-      },
-      "dependsOn": [
-        "flows-examples"
-      ]
-    },
-    "flows-examples": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "node tools/build-flows-examples.js"
-      },
-      "inputs": [
-        "{workspaceRoot}/docs/superpowers/specs/flows-examples/**/*",
-        "{workspaceRoot}/tools/build-flows-examples.js"
-      ],
-      "outputs": [
-        "{projectRoot}/src/app/data/flows-examples.generated.ts"
-      ],
-      "cache": true
+      }
     }
   }
 }
