@@ -63,11 +63,9 @@ command's declaration: `node tools/build-command-manifest.mjs packages/plugins/s
 
 ## History redaction
 
-While the module is loaded, the command history keeps no value of a flag that looks like a secret: `--token`,
-`--password`, `--secret` and `--api-key` / `--api_key`, written `--flag value` or `--flag=value`, quoted or not (a value with an unclosed quote keeps its tail). Text
-inside quotes that is not such a flag's value (`git commit -m "--password is required"`) is left as typed. Only entries
-added while the module is loaded are redacted: history saved earlier keeps what it has.
-
+The engine, not this module, keeps secrets out of the command history and the `command:executed` event: the value of
+every parameter a command declares `secret: true` is masked as `***`, and so are `--token`, `--password`, `--secret`
+and `--api-key` on any command. This module has nothing to configure for it.
 
 ## Development
 

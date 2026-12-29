@@ -3,6 +3,7 @@ import { CliServerCommandProcessor } from '../lib/cli-server-command-processor';
 import { CliSshCommandProcessor } from '../lib/cli-ssh-command-processor';
 import { CliServerManager, CliServerManager_TOKEN } from '../lib/cli-server-manager';
 import { closest } from '../lib/cli-server-command-helpers';
+import { manifest } from '../lib/commands.manifest';
 import { CliCommandProcessorRegistry } from '@qodalis/cli';
 import { CliServerNameCompletionProvider } from '../lib/cli-server-name-completion-provider';
 
@@ -234,5 +235,17 @@ describe('server name completion', () => {
     it('completes shell servers after ssh and shell', () => {
         expect(complete('ssh ')).toEqual(['node']);
         expect(complete('shell n')).toEqual(['node']);
+    });
+});
+
+describe('server command secrets', () => {
+    it('declares the token of server add and server edit secret, in the manifest and in the code', () => {
+        const processor = new CliServerCommandProcessor();
+        for (const name of ['add', 'edit']) {
+            const sub = processor.processors!.find((p) => p.command === name)!;
+            expect(sub.parameters!.find((p) => p.name === 'token')!.secret).withContext(`code: ${name}`).toBeTrue();
+            const stub = manifest[0].processors!.find((p) => p.command === name)!;
+            expect(stub.parameters!.find((p) => p.name === 'token')!.secret).withContext(`manifest: ${name}`).toBeTrue();
+        }
     });
 });
