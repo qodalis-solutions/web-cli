@@ -2,7 +2,7 @@
 
 > Qodalis CLI is a terminal for web applications: a command line you embed in Angular, React, Vue or plain TypeScript, extend with plugins, and connect to a server (Node.js, .NET or Python) to run commands there. It also works with no server at all. Qodalis Console, the web interface for the same servers, is a separate product with its own documentation. Under the hood, the engine is an xterm.js terminal extended with plugins: web plugins (TypeScript `ICliModule`s from `@qodalis/cli-core` running in the browser) and server plugins (command processors for the Node.js, .NET and Python CLI servers).
 
-Commands are registered through modules: a web plugin exports an `ICliModule` whose `processors` implement `ICliCommandProcessor`. Scaffold and publish plugins with `qd` (`npm i -g qodalis`, then `qd init` and `qd publish`). AI assistants can use the `@qodalis/mcp-cli` MCP server (`claude mcp add qcli -- npx -y @qodalis/mcp-cli`) for docs search, API lookup and plugin scaffolding.
+Commands are registered through modules: a web plugin exports an `ICliModule` whose `processors` implement `ICliCommandProcessor`. Scaffold and publish plugins with `qd` (`npm i -g qodalis`, then `qd init` and `qd publish`). AI assistants can use the `@qodalis/mcp-cli` MCP server (`claude mcp add qd -- npx -y @qodalis/mcp-cli`) for docs search, API lookup and plugin scaffolding.
 
 ## Plugin development
 

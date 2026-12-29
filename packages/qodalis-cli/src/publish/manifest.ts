@@ -193,7 +193,7 @@ function checkServerBlock(manifest: Manifest, exists: FileExists, error: Report,
                 else if (platform === 'python' || platform === 'dotnet') {
                     // the store's rules (server-plugins.ts PYPI_NAME, NUGET_ID, isReservedServerPackage): a version with another name is skipped
                     if (!(platform === 'python' ? PYPI_NAME : NUGET_ID).test(value)) error('qodalis.platforms', `"${platform}": "${value}" is not a valid ${platform === 'python' ? 'PyPI' : 'NuGet'} package name`);
-                    else if (isReservedServerPackage(platform, value)) error('qodalis.platforms', `"${platform}": "${value}" is reserved for the official plugins (${platform === 'python' ? 'qodalis-cli*, also as qodalis_cli.* after PEP 503 normalisation' : 'Qodalis.Cli*'})`);
+                    else if (isReservedServerPackage(platform, value)) error('qodalis.platforms', `"${platform}": "${value}" is reserved for the official plugins (${platform === 'python' ? 'qodalis-server*, also as qodalis_server.* after PEP 503 normalisation' : 'Qodalis.Server*'})`);
                 }
             }
         }
@@ -201,7 +201,7 @@ function checkServerBlock(manifest: Manifest, exists: FileExists, error: Report,
     let entry: string | undefined;
     if (block.entry !== undefined) {
         const p = safePackagePath(block.entry);
-        if (!p || !/\.c?js$/.test(p)) error('qodalis.entry', 'must be a relative .js or .cjs path inside the package (the module the server loads; cli-server-node does not load .mjs)');
+        if (!p || !/\.c?js$/.test(p)) error('qodalis.entry', 'must be a relative .js or .cjs path inside the package (the module the server loads; server-node does not load .mjs)');
         else {
             entry = p;
             if (!exists(p)) error('qodalis.entry', `the runtime entry "${p}" does not exist: run your build first (npm run build)`);

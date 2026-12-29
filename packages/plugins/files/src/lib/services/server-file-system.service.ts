@@ -15,7 +15,7 @@ export interface ServerFileSystemOptions {
 }
 
 /**
- * Response shape from GET /api/qcli/fs/ls
+ * Response shape from GET /api/qd/fs/ls
  */
 interface LsResponse {
     entries: Array<{
@@ -28,14 +28,14 @@ interface LsResponse {
 }
 
 /**
- * Response shape from GET /api/qcli/fs/cat
+ * Response shape from GET /api/qd/fs/cat
  */
 interface CatResponse {
     content: string;
 }
 
 /**
- * Response shape from GET /api/qcli/fs/stat
+ * Response shape from GET /api/qd/fs/stat
  */
 interface StatResponse {
     name: string;
@@ -92,7 +92,7 @@ function createSeedFileSystem(): IFileNode {
 
 /**
  * IFileSystemService implementation that delegates operations to a CLI server's
- * `/api/qcli/fs/*` REST endpoints.
+ * `/api/qd/fs/*` REST endpoints.
  *
  * Because the IFileSystemService interface is synchronous, this service maintains
  * an in-memory file tree that is returned immediately by read operations. Write
@@ -621,7 +621,7 @@ export class ServerFileSystemService implements IFileSystemService {
         endpoint: string,
         options?: RequestInit,
     ): Promise<T> {
-        const url = `${this.baseUrl}/api/qcli/fs${endpoint}`;
+        const url = `${this.baseUrl}/api/qd/fs${endpoint}`;
         const mergedHeaders: Record<string, string> = {
             ...resolveHeaders(this.headersProvider),
             ...((options?.headers as Record<string, string>) ?? {}),

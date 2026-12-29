@@ -5,7 +5,7 @@ import { CliTodoIdCompletionProvider } from '../lib/completion/cli-todo-id-compl
 import { clock } from '../lib/server/days';
 import { resetServerToday } from '../lib/server/today';
 
-export const PREFIX = '/api/v1/qcli/tasks';
+export const PREFIX = '/api/v1/qd/tasks';
 
 export interface Reply {
     status?: number;
@@ -36,7 +36,7 @@ export function installApi(routes: Record<string, Handler>): Call[] {
     spy.and.callFake(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(input));
         const method = (init?.method ?? 'GET').toUpperCase();
-        const path = url.pathname.startsWith(PREFIX) ? url.pathname.slice(PREFIX.length) : url.pathname.startsWith('/api/v1/qcli/') ? `/..${url.pathname.slice('/api/v1/qcli'.length)}` : url.pathname;
+        const path = url.pathname.startsWith(PREFIX) ? url.pathname.slice(PREFIX.length) : url.pathname.startsWith('/api/v1/qd/') ? `/..${url.pathname.slice('/api/v1/qd'.length)}` : url.pathname;
         const call: Call = {
             method,
             url: String(input),

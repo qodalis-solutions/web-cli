@@ -7,7 +7,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'server',
         aliases: ['servers', 'srv'],
         description: 'Manage remote CLI server connections',
-        version: '3.0.1',
+        version: '3.1.0',
         metadata: {
             icon: '🖥',
             module: 'server',
@@ -83,7 +83,7 @@ export const manifest: CliLazyCommandManifest[] = [
                     {
                         name: 'token',
                         description:
-                            'API token (qcli_pat_…) to link with (asked for, hidden, when given without a value)',
+                            'API token (qd_pat_…) to link with (asked for, hidden, when given without a value)',
                         required: false,
                         type: 'string',
                     },
@@ -142,7 +142,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'ssh',
         aliases: ['shell'],
         description: 'Open a remote shell session on a server',
-        version: '3.0.1',
+        version: '3.1.0',
         acceptsRawInput: true,
         valueRequired: false,
         metadata: {

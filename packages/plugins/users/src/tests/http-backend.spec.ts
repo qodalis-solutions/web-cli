@@ -23,7 +23,7 @@ function fakeHttp(responder: (method: string, url: string, body?: any, options?:
 }
 
 describe('CliHttpUsersBackend', () => {
-    const base = 'http://srv/api/v1/qcli';
+    const base = 'http://srv/api/v1/qd';
 
     it('maps every operation to the contract paths with the bearer token', async () => {
         const http = fakeHttp(() => ({}));

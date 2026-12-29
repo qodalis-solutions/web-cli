@@ -158,7 +158,7 @@ export class MarketplaceClient {
         private readonly timeoutMs = MARKETPLACE_TIMEOUT_MS,
     ) {
         const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-        this.apiRoot = `${base}api/v1/qcli/marketplace`;
+        this.apiRoot = `${base}api/v1/qd/marketplace`;
     }
 
     /** Listed plugins matching the query. */

@@ -56,7 +56,7 @@ test('a redirecting registry is ENETWORK "set the registry to the final URL"; th
     await new Promise<void>((resolve) => redirector.listen(0, '127.0.0.1', resolve));
     try {
         const url = `http://127.0.0.1:${(redirector.address() as { port: number }).port}`;
-        await withHarness({ env: { QODALIS_REGISTRY: url, QODALIS_TOKEN: 'qcli_pat_secret' } }, async (h) => {
+        await withHarness({ env: { QODALIS_REGISTRY: url, QODALIS_TOKEN: 'qd_pat_secret' } }, async (h) => {
             const result = await h.exec(['whoami'], { fetch: globalThis.fetch });
             assert.equal(result.code, 1);
             assert.match(result.err, /ENETWORK: the registry redirected the request/);
@@ -104,12 +104,12 @@ test('qd ci github pins npx to the current major', () => {
 
 test('login: the URL and the waiting line go to stderr under --json and --quiet; stdout stays one document', async () => {
     await withStore(TTY, async ({ store, run }) => {
-        store.addAccount('qcli_pat_browsertoken', { name: 'ada' });
+        store.addAccount('qd_pat_browsertoken', { name: 'ada' });
         for (const flag of ['--json', '--quiet']) {
             const result = await run(['login', flag], {
                 openBrowser: async (raw) => {
                     const url = new URL(raw);
-                    await fetch(`http://127.0.0.1:${url.searchParams.get('port')}/callback?${new URLSearchParams({ state: url.searchParams.get('state')!, token: 'qcli_pat_browsertoken' })}`);
+                    await fetch(`http://127.0.0.1:${url.searchParams.get('port')}/callback?${new URLSearchParams({ state: url.searchParams.get('state')!, token: 'qd_pat_browsertoken' })}`);
                 },
             });
             assert.equal(result.code, 0, result.err);
@@ -123,8 +123,8 @@ test('login: the URL and the waiting line go to stderr under --json and --quiet;
 
 test('login --no-browser --json pastes in a terminal; without a terminal it fails fast with EUSAGE', async () => {
     await withStore(TTY, async ({ store, run }) => {
-        store.addAccount('qcli_pat_browsertoken', { name: 'ada' });
-        const result = await run(['login', '--no-browser', '--json'], { prompt: { input: async () => 'qcli_pat_browsertoken' } as never });
+        store.addAccount('qd_pat_browsertoken', { name: 'ada' });
+        const result = await run(['login', '--no-browser', '--json'], { prompt: { input: async () => 'qd_pat_browsertoken' } as never });
         assert.equal(result.code, 0, result.err);
         assert.equal((oneJson(result.out) as { user: { name: string } }).user.name, 'ada');
         assert.match(result.err, /cli-login\?port=/);
@@ -138,14 +138,14 @@ test('login --no-browser --json pastes in a terminal; without a terminal it fail
 
 test('the login listener answers 400 to a request with another Host header', async () => {
     await withStore(TTY, async ({ store, run }) => {
-        store.addAccount('qcli_pat_browsertoken', { name: 'ada' });
+        store.addAccount('qd_pat_browsertoken', { name: 'ada' });
         const statuses: number[] = [];
         const result = await run(['login'], {
             openBrowser: async (raw) => {
                 const url = new URL(raw);
                 const port = Number(url.searchParams.get('port'));
                 const state = url.searchParams.get('state')!;
-                const query = new URLSearchParams({ state, token: 'qcli_pat_browsertoken' });
+                const query = new URLSearchParams({ state, token: 'qd_pat_browsertoken' });
                 const withHost = (host: string) =>
                     new Promise<number>((resolve, reject) => {
                         const req = http.request({ host: '127.0.0.1', port, path: `/callback?${query}`, headers: { Host: host } }, (res) => {

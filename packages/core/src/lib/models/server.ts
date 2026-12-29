@@ -339,7 +339,7 @@ export type CliServerResponse = {
 };
 
 /**
- * Metadata about a remote command processor, returned by GET /api/qcli/commands
+ * Metadata about a remote command processor, returned by GET /api/qd/commands
  */
 export type CliServerCommandDescriptor = {
     command: string;
@@ -371,7 +371,7 @@ export type CliServerCommandDescriptor = {
 };
 
 /**
- * Server capabilities returned by GET /api/qcli/capabilities
+ * Server capabilities returned by GET /api/qd/capabilities
  */
 export type CliServerCapabilities = {
     /** Whether this server supports remote shell access */

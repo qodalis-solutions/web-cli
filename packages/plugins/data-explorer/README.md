@@ -70,7 +70,7 @@ So a word that is both an object and a source name is read as the source (write 
 
 ## Server requirement
 
-The plugin works with a Qodalis CLI server (Node `@qodalis/cli-server-node`, .NET or Python) that has the data explorer plugin and at least one provider registered (SQL, MongoDB, Redis, Elasticsearch, ...). Add the server to the CLI options:
+The plugin works with a Qodalis CLI server (Node `@qodalis/server-node`, .NET or Python) that has the data explorer plugin and at least one provider registered (SQL, MongoDB, Redis, Elasticsearch, ...). Add the server to the CLI options:
 
 ```typescript
 const options: CliOptions = {
@@ -78,7 +78,7 @@ const options: CliOptions = {
 };
 ```
 
-On a server that has the `data` command the plugin does not call these routes (except the export download); on one without it, it sends the server's auth headers with every call to `/api/qcli/data-explorer`:
+On a server that has the `data` command the plugin does not call these routes (except the export download); on one without it, it sends the server's auth headers with every call to `/api/qd/data-explorer`:
 
 | Route | Used for |
 |---|---|
@@ -180,7 +180,7 @@ A batch (several statements) prints its result sets one after another, each prec
 
 ### Export
 
-`\export csv|json|ndjson [file name]` asks the server for the last query's rows (`POST /export`, read with a cursor up to the source's limit) and hands the file to the CLI's file transfer service (`downloadToBrowser`, a download in a browser; the Files plugin and the Electron host provide their own). It prints how many rows it received and, when that equals the server's `X-Qcli-Export-Max-Rows`, says that the export reached the limit and there may be more. A refusal (a JSON body with `success: false`) is shown as an error and nothing is saved.
+`\export csv|json|ndjson [file name]` asks the server for the last query's rows (`POST /export`, read with a cursor up to the source's limit) and hands the file to the CLI's file transfer service (`downloadToBrowser`, a download in a browser; the Files plugin and the Electron host provide their own). It prints how many rows it received and, when that equals the server's `X-Qd-Export-Max-Rows`, says that the export reached the limit and there may be more. A refusal (a JSON body with `success: false`) is shown as an error and nothing is saved.
 
 ### Server text
 
@@ -251,7 +251,7 @@ Notes:
 - **Saved queries are found by id or by exact name.** The same-case name first, then any case. `delete`, `update` and `run` never act on a name that only contains the text: several exact names (`ambiguous`) or none (`not_found`, listing similar names) is an error that lists the candidates; `show` also acts only on an exact match and offers the similar names.
 - **CSV and spreadsheets.** `--output csv` puts a leading `'` before text that starts with `=`, `+`, `-`, `@`, a tab or a carriage return (a spreadsheet would run it as a formula), as the server's export does; numbers stay as they are. `--raw` (on `query`, `browse` and `saved run`) writes the cells untouched.
 - **Cancel.** Ctrl+C aborts the request and sends `POST /cancel` with the run's request id; the command fails with `cancelled`. Give a run its own id with `--request-id <id>` (default: a new UUID) to stop it from elsewhere with `data cancel <id>`.
-- **Export.** The server streams the rows (`POST /export`, its row limit applies: `limitReached` says the count equals `X-Qcli-Export-Max-Rows`). `--out <path>` writes the file to the CLI's virtual file system (files plugin), `--stdout` prints the data (with `--json` it is wrapped: `{ ..., content }`), otherwise the host downloads it (`downloadToBrowser`). `--object <name>` exports a whole table, collection, key or index. A refusal the server answers as JSON (for example a query that is not a read: `not_supported`) is a failure, never a file.
+- **Export.** The server streams the rows (`POST /export`, its row limit applies: `limitReached` says the count equals `X-Qd-Export-Max-Rows`). `--out <path>` writes the file to the CLI's virtual file system (files plugin), `--stdout` prints the data (with `--json` it is wrapped: `{ ..., content }`), otherwise the host downloads it (`downloadToBrowser`). `--object <name>` exports a whole table, collection, key or index. A refusal the server answers as JSON (for example a query that is not a read: `not_supported`) is a failure, never a file.
 - **Update.** `saved update` reads the query, changes only what you pass and writes it back at the version it read (or the one in `--expected-version`, `--version` works too); another change in between is `version_conflict` with `current` (the stored query).
 - **Relations and diagrams.** `relations` lists the foreign keys between the objects of a relational source (`capabilities.relations`; not MongoDB, Redis or Elasticsearch). People get a table (`from`, `to`, `rule`) and a count line (`12 tables, 9 relations`, or `first 200 of 1,200 tables, 9 relations` when the server cut the list at `--limit`; a server that sends no `total` says `first 200 tables (there are more)`). `--format mermaid` prints a Mermaid `erDiagram` (key fields and the fields relations use, names with spaces or dots quoted) and `--format dot` a Graphviz graph, both plain text to paste into a document or a prompt; `--json` prints the server's answer untouched and refuses `--format`.
 - **Access.** `access` shows who the source connects as and what that account may do (`capabilities.access`): account, roles, server, the four summary values (`read`, `write`, `ddl`, `admin`), the two layers (the source's own read-only setting versus the account's rights), notes, the per-object privileges (paged, `--q`) and the raw grants. Roles and grants need `data:manage` on the server: when they were left out the answer has `grantsHidden: true` and the command says so (an older server sends no such field and the line is then not shown). The server keeps the answer 60 seconds per source; `--refresh` reads again.

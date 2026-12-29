@@ -29,6 +29,12 @@ describe('CliServerConnection event socket', () => {
         (globalThis as any).WebSocket = FakeSocket;
         spyOn(globalThis, 'fetch').and.callFake(async (input: any) => {
             const url = String(input);
+            if (url.endsWith('/api/qd/versions')) {
+                return new Response('{"supportedVersions":[1],"preferredVersion":1,"serverVersion":"3.1.0"}', {
+                    status: 200,
+                    headers: { 'Content-Type': 'application/json' },
+                });
+            }
             if (url.endsWith('/commands')) {
                 return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } });
             }

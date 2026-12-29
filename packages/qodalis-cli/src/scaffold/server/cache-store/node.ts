@@ -56,9 +56,9 @@ function packageJson(v: ServerVars): string {
             prepublishOnly: 'npm run build',
         },
         keywords: ['qodalis', 'qodalis-server-plugin', 'cli-server', 'plugin', 'cache', 'cache-store'],
-        peerDependencies: { '@qodalis/cli-server-abstractions': `^${SERVER_NPM_VERSION}` },
+        peerDependencies: { '@qodalis/server-abstractions': `^${SERVER_NPM_VERSION}` },
         devDependencies: {
-            '@qodalis/cli-server-abstractions': `^${SERVER_NPM_VERSION}`,
+            '@qodalis/server-abstractions': `^${SERVER_NPM_VERSION}`,
             '@types/node': NODE_TYPES_RANGE,
             typescript: TYPESCRIPT_RANGE,
             vitest: VITEST_RANGE,
@@ -72,12 +72,12 @@ function store(v: ServerVars): string {
     const cls = `${v.pascal}Store`;
     return `import {
     cacheNamespaceOf,
-    type CliCacheKeyInfo,
-    type CliCacheStored,
-    type CliCacheStoreHost,
-    type CliCacheStoreStats,
-    type ICliCacheStore,
-} from '@qodalis/cli-server-abstractions';
+    type QdCacheKeyInfo,
+    type QdCacheStored,
+    type QdCacheStoreHost,
+    type QdCacheStoreStats,
+    type IQdCacheStore,
+} from '@qodalis/server-abstractions';
 
 export interface ${cls}Options {
     /** How to reach your backend (the setting \`${CONNECTION_KEY}\`). Empty: the entries stay in this process. */
@@ -91,19 +91,19 @@ export interface ${cls}Options {
 }
 
 interface Item {
-    stored: CliCacheStored;
+    stored: QdCacheStored;
     bytes: number;
 }
 
 /**
- * The server's cache store (the contract \`ICliCacheStore\`): the core's cache does JSON, namespaces, single flight, stale-while-revalidate and
+ * The server's cache store (the contract \`IQdCacheStore\`): the core's cache does JSON, namespaces, single flight, stale-while-revalidate and
  * counters; a store only keeps entries. This one keeps them in a Map so that the plugin builds, runs and passes its tests as generated. Every place
  * where you talk to your backend is marked \`BACKEND:\`; the rest is the contract, which a real backend must keep too.
  */
-export class ${cls} implements ICliCacheStore {
+export class ${cls} implements IQdCacheStore {
     /**
      * What the Cache page and \`GET /cache/stats\` call the store. The server words it itself only for \`memory\`, \`redis\`, \`hybrid\` and \`distributed\`;
-     * any other name is shown as it is. (\`QCLI_CACHE_BACKEND=redis|hybrid\` makes the server fail the start unless the store has that name, so leave
+     * any other name is shown as it is. (\`QD_CACHE_BACKEND=redis|hybrid\` makes the server fail the start unless the store has that name, so leave
      * the variable unset for a store of your own; \`memory\` makes the server ignore the plugin.)
      */
     readonly name = ${tsString(v.name)};
@@ -143,7 +143,7 @@ export class ${cls} implements ICliCacheStore {
     }
 
     /** Called once when the server starts. Connect here (or lazily on the first command); \`ping\` is what proves the backend answers. */
-    async start(_host: CliCacheStoreHost): Promise<void> {
+    async start(_host: QdCacheStoreHost): Promise<void> {
         // BACKEND: open the connection with this.options.connectionString.
         this.started = true;
     }
@@ -165,7 +165,7 @@ export class ${cls} implements ICliCacheStore {
 
     // BACKEND: the entry is what you store, as JSON text if you like (\`value\` is already JSON text). The entry lives until \`staleUntil\`; \`expiresAt\` is
     // when it stops being fresh, and between the two only \`getOrCreate\` may answer it, so the store keeps it (a TTL of \`staleUntil - now\` in your backend).
-    async get(key: string): Promise<CliCacheStored | undefined> {
+    async get(key: string): Promise<QdCacheStored | undefined> {
         const full = this.prefix + key;
         const item = this.items.get(full);
         if (!item) return undefined;
@@ -176,7 +176,7 @@ export class ${cls} implements ICliCacheStore {
         return { ...item.stored, tags: [...item.stored.tags] };
     }
 
-    async set(key: string, entry: CliCacheStored): Promise<void> {
+    async set(key: string, entry: QdCacheStored): Promise<void> {
         const full = this.prefix + key;
         const bytes = Buffer.byteLength(entry.value);
         if (bytes > this.limits.maxBytes) return;
@@ -221,7 +221,7 @@ export class ${cls} implements ICliCacheStore {
     }
 
     /** The keys that start with \`prefix\` and contain \`q\` (any case), sorted, one page (\`page\` counts from 1) and the total. For people: the Cache page. */
-    async keys(prefix: string, q: string, page: number, size: number): Promise<{ items: CliCacheKeyInfo[]; total: number }> {
+    async keys(prefix: string, q: string, page: number, size: number): Promise<{ items: QdCacheKeyInfo[]; total: number }> {
         const now = this.now();
         const needle = q.toLowerCase();
         // BACKEND: scan the keys of this store; answer only the page asked for.
@@ -237,7 +237,7 @@ export class ${cls} implements ICliCacheStore {
     }
 
     /** Entries and bytes of the store, and per namespace (the text of a key before its first \`:\`, \`default\` without one). */
-    async stats(): Promise<CliCacheStoreStats> {
+    async stats(): Promise<QdCacheStoreStats> {
         const now = this.now();
         const byNamespace = new Map<string, { entries: number; bytes: number }>();
         let entries = 0;
@@ -268,15 +268,15 @@ function pluginEntry(v: ServerVars): string {
     const cls = `${v.pascal}Store`;
     return `/**
  * The entry point a server loads (\`qodalis.entry\` of package.json, \`builder.addPlugin(entry, options)\`): it hands the server a cache store. The
- * server takes the store from the result's \`cacheStore\`; two plugins providing one fail the mount, naming both. \`QCLI_CACHE_BACKEND=memory\` makes
+ * server takes the store from the result's \`cacheStore\`; two plugins providing one fail the mount, naming both. \`QD_CACHE_BACKEND=memory\` makes
  * the server ignore the store. The health entry \`cache\` is registered by the server and is \`ok\` once \`ping\` of the store answered.
  * More about what an entry can do (settings, an API, a Console page): https://cli.qodalis.com/docs/server-plugin-commands
  */
-import type { CliConfigSettingDefinition, CliPluginContext, CliPluginEntryInfo, CliPluginEntryResult } from '@qodalis/cli-server-abstractions';
+import type { QdConfigSettingDefinition, QdPluginContext, QdPluginEntryInfo, QdPluginEntryResult } from '@qodalis/server-abstractions';
 import { ${cls} } from './${v.name}-store';
 
 /** Who the plugin is, for \`builder.addPlugin(entry, options)\`. */
-export const plugin: CliPluginEntryInfo = { id: ${tsString(v.name)}, package: ${tsString(v.packageName)}, title: ${tsString(v.title)}, icon: ${tsString(v.icon)} };
+export const plugin: QdPluginEntryInfo = { id: ${tsString(v.name)}, package: ${tsString(v.packageName)}, title: ${tsString(v.title)}, icon: ${tsString(v.icon)} };
 
 /** Where the plugin loads among the others: the cache before the plugins that use it (cache-redis is 40 too; the default is 50). */
 export const order = ${STORE_ORDER};
@@ -284,12 +284,12 @@ export const order = ${STORE_ORDER};
 export const DEFAULT_KEY_PREFIX = ${tsString(PREFIX_DEFAULT)};
 
 /** The settings the Console edits (\`config set ${v.name}.settings.<key>\`); keep \`qodalis.config\` of package.json in step. */
-export const settings: CliConfigSettingDefinition[] = [
+export const settings: QdConfigSettingDefinition[] = [
     { key: ${tsString(CONNECTION_KEY)}, label: ${tsString(CONNECTION_LABEL)}, description: ${tsString(`${CONNECTION_TEXT}. Default: the environment variable ${connectionEnv(v)}`)}, type: 'secret', requiresRestart: true },
     { key: ${tsString(PREFIX_KEY)}, label: ${tsString(PREFIX_LABEL)}, description: ${tsString(PREFIX_TEXT)}, type: 'string', default: DEFAULT_KEY_PREFIX, requiresRestart: true, validation: { max: 200 } },
 ];
 
-/** The key prefix: the setting when given, else \`qcli:cache:<id>:\` (the deployment id is \`default\` when the host sets none). */
+/** The key prefix: the setting when given, else \`qd:cache:<id>:\` (the deployment id is \`default\` when the host sets none). */
 export function cacheKeyPrefix(setting: string, deploymentId?: string): string {
     if (setting && setting !== DEFAULT_KEY_PREFIX) return setting;
     return \`\${DEFAULT_KEY_PREFIX}\${deploymentId || 'default'}:\`;
@@ -298,7 +298,7 @@ export function cacheKeyPrefix(setting: string, deploymentId?: string): string {
 /** A result without routes: the router passes every request on. The server mounts it and takes \`cacheStore\` from the result. */
 const noRoutes = (_request: unknown, _response: unknown, next: () => void): void => next();
 
-export async function createPlugin(context: CliPluginContext): Promise<CliPluginEntryResult> {
+export async function createPlugin(context: QdPluginContext): Promise<QdPluginEntryResult> {
     const provider = await context.settings({ title: ${tsString(v.title)}, description: ${tsString(`The ${v.title} cache store of the server`)}, settings });
     const text = (key: string) => String(provider.value('settings', key) ?? '').trim();
     const connectionString = text(${tsString(CONNECTION_KEY)}) || (process.env.${connectionEnv(v)} ?? '').trim();
@@ -306,7 +306,7 @@ export async function createPlugin(context: CliPluginContext): Promise<CliPlugin
     //   if (!connectionString) return context.needsConfiguration(['${CONNECTION_KEY}']);
     // The server then keeps its memory cache and the plugin waits for the setting.
     const store = new ${cls}({ connectionString, keyPrefix: cacheKeyPrefix(text(${tsString(PREFIX_KEY)}), context.deploymentId) });
-    return { prefix: ${tsString(`/${v.name}`)}, router: noRoutes, cacheStore: store } as unknown as CliPluginEntryResult;
+    return { prefix: ${tsString(`/${v.name}`)}, router: noRoutes, cacheStore: store } as unknown as QdPluginEntryResult;
 }
 `;
 }
@@ -320,17 +320,17 @@ export * as ${camelName(v.name)}PluginEntry from './plugin';
 function test(v: ServerVars): string {
     const cls = `${v.pascal}Store`;
     return `/**
- * What the server's cache needs from any store, written against the contract (\`ICliCacheStore\`): when you replace the in-memory sample with your
+ * What the server's cache needs from any store, written against the contract (\`IQdCacheStore\`): when you replace the in-memory sample with your
  * backend, these tests must still pass (point \`make()\` at a test instance of it; keep the clock injectable or use short real sleeps).
  */
 import { describe, expect, it } from 'vitest';
-import type { CliCacheStored, CliPluginContext } from '@qodalis/cli-server-abstractions';
+import type { QdCacheStored, QdPluginContext } from '@qodalis/server-abstractions';
 import { ${cls} } from '../src/${v.name}-store';
 import { cacheKeyPrefix, createPlugin } from '../src/plugin';
 
 let now = 1_000_000;
 const make = (options: ConstructorParameters<typeof ${cls}>[0] = {}) => new ${cls}({ now: () => now, ...options });
-const entry = (value: unknown, over: Partial<CliCacheStored> = {}): CliCacheStored => ({
+const entry = (value: unknown, over: Partial<QdCacheStored> = {}): QdCacheStored => ({
     value: JSON.stringify(value),
     writtenAt: now,
     expiresAt: now + 60_000,
@@ -453,7 +453,7 @@ describe('listing and numbers', () => {
     });
 
     it('the key prefix stays inside the store: keys come back without it', async () => {
-        const store = make({ keyPrefix: 'qcli:cache:prod:' });
+        const store = make({ keyPrefix: 'qd:cache:prod:' });
         await store.set('a:1', entry(1));
         expect((await store.keys('', '', 1, 10)).items.map((i) => i.key)).toEqual(['a:1']);
         expect(await store.delete('a:1')).toBe(true);
@@ -482,7 +482,7 @@ describe('the plugin', () => {
             settings: async () => ({ value: () => undefined, missingRequired: () => [] }),
             needsConfiguration: () => undefined,
             ...over,
-        }) as unknown as CliPluginContext;
+        }) as unknown as QdPluginContext;
 
     it('hands the server the store through cacheStore', async () => {
         const result = (await createPlugin(context())) as unknown as { prefix: string; cacheStore: unknown };
@@ -490,9 +490,9 @@ describe('the plugin', () => {
         expect(result.prefix).toBe(${tsString(`/${v.name}`)});
     });
 
-    it('the key prefix defaults to qcli:cache:<deployment id>:', () => {
-        expect(cacheKeyPrefix('', undefined)).toBe('qcli:cache:default:');
-        expect(cacheKeyPrefix('', 'staging')).toBe('qcli:cache:staging:');
+    it('the key prefix defaults to qd:cache:<deployment id>:', () => {
+        expect(cacheKeyPrefix('', undefined)).toBe('qd:cache:default:');
+        expect(cacheKeyPrefix('', 'staging')).toBe('qd:cache:staging:');
         expect(cacheKeyPrefix('mine:', 'staging')).toBe('mine:');
     });
 });

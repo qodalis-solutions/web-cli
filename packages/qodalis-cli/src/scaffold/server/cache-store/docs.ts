@@ -25,7 +25,7 @@ const SHARED_NOTE = (v: ServerVars) => `## Shared or not
 - **Not shared** (the default): each copy has its own entries. With an event transport that is shared (\`events-database\`, \`events-rabbitmq\`) the server announces every delete, tag delete and clear with the internal event \`cache:invalidated\`, and the other copies apply it to their own store. With the memory transport there is nothing to tell.
 - **Shared**: the backend is the one truth, so nothing is announced between copies. Implement the lock too (\`lock\` / \`LockAsync\`): the single flight of \`getOrCreate\` takes it so that only one copy runs the factory.
 
-Whatever you choose, who a caller is never comes from the store: the users plugin keeps principals in each server's own memory (\`cache.local\`), so a shared backend cannot sign anyone in. Keep \`${v.name}\` for what is safe to share, and give every deployment that shares one backend its own \`QCLI_DEPLOYMENT_ID\` (it is part of the default key prefix).`;
+Whatever you choose, who a caller is never comes from the store: the users plugin keeps principals in each server's own memory (\`cache.local\`), so a shared backend cannot sign anyone in. Keep \`${v.name}\` for what is safe to share, and give every deployment that shares one backend its own \`QD_DEPLOYMENT_ID\` (it is part of the default key prefix).`;
 
 const BACKEND_NOTE = `## Make it yours
 
@@ -36,11 +36,11 @@ const CONFIG_NOTE = (v: ServerVars) => `## Settings
 | Setting | Default | |
 |---|---|---|
 | \`${CONNECTION_KEY}\` (secret) | the environment variable \`${connectionEnv(v)}\` | how to reach your backend; never returned by the API |
-| \`${PREFIX_KEY}\` | \`qcli:cache:<id>:\` (the deployment id is \`default\` when not set) | prepended to every key |
+| \`${PREFIX_KEY}\` | \`qd:cache:<id>:\` (the deployment id is \`default\` when not set) | prepended to every key |
 
 Edit them on the Console's Config page, or with \`config set ${v.name}.settings.${CONNECTION_KEY} <value>\` in the web terminal (they apply after a restart). A host that adds the plugin in code gives them as the options of \`addPlugin\`; a saved setting overrides them. Keep \`qodalis.config\` of \`package.json\` in step with the settings the entry declares.
 
-\`QCLI_CACHE_BACKEND\`: leave it unset (a mounted store plugin wins, else memory) or set \`memory\` (the server ignores the plugin). \`redis\` and \`hybrid\` make the server fail the start unless the store is named like that, which belongs to \`cache-redis\`.`;
+\`QD_CACHE_BACKEND\`: leave it unset (a mounted store plugin wins, else memory) or set \`memory\` (the server ignores the plugin). \`redis\` and \`hybrid\` make the server fail the start unless the store is named like that, which belongs to \`cache-redis\`.`;
 
 /** The root README.md: also the npm package's README. */
 export function cacheStoreRootReadme(v: ServerVars, prog: string): string {
@@ -64,7 +64,7 @@ A [Qodalis CLI](https://cli.qodalis.com) server plugin that provides the server'
 ## Layout
 
 ${layout.join('\n')}
-- \`src/${v.name}-store.ts\`: the store (the contract \`ICliCacheStore\`); \`src/plugin.ts\`: the entry that hands it to the server
+- \`src/${v.name}-store.ts\`: the store (the contract \`IQdCacheStore\`); \`src/plugin.ts\`: the entry that hands it to the server
 
 ${BACKEND_NOTE}
 
@@ -83,13 +83,13 @@ npm install
 npm run build
 ${fence}
 
-- **A server built in code** (\`@qodalis/cli-server-node\`): install the package next to the server and add the plugin entry (it reads the settings below), or set the store directly.
+- **A server built in code** (\`@qodalis/server-node\`): install the package next to the server and add the plugin entry (it reads the settings below), or set the store directly.
 
 ${fence}typescript
-import { createCliServer } from '@qodalis/cli-server-node';
+import { createQdServer } from '@qodalis/server-node';
 import { ${camelName(v.name)}PluginEntry, ${v.pascal}Store } from '${v.packageName}';
 
-const { app } = createCliServer({
+const { app } = createQdServer({
     configure: (builder) => {
         builder.addPlugin(${camelName(v.name)}PluginEntry, { ${CONNECTION_KEY}: 'your-backend://host' });
         // or: builder.setCacheStore(new ${v.pascal}Store({ connectionString: 'your-backend://host' }));
@@ -147,16 +147,16 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[test]"
 ${fence}
 
-- **A server built in code** (\`qodalis-cli-server\`): add the plugin entry (it reads the settings below).
+- **A server built in code** (\`qodalis-server\`): add the plugin entry (it reads the settings below).
 
 ${fence}python
-from qodalis_cli import CliServerOptions, create_cli_server
+from qodalis_server import QdServerOptions, create_qd_server
 from ${v.pythonModule} import plugin as ${v.pythonModule}_plugin
 
-result = create_cli_server(CliServerOptions(configure=lambda builder: builder.add_plugin(${v.pythonModule}_plugin, {"${CONNECTION_KEY}": "your-backend://host"})))
+result = create_qd_server(QdServerOptions(configure=lambda builder: builder.add_plugin(${v.pythonModule}_plugin, {"${CONNECTION_KEY}": "your-backend://host"})))
 ${fence}
 
-- **Installed**: \`pip install ${v.pythonPackage}\` in the server's environment; the server finds it through the \`qodalis_cli.plugins\` entry point of \`pyproject.toml\` (\`${v.pythonModule}.plugin:create_plugin\`) and loads it on its next start. Only one plugin may provide the store: a second one fails the mount, naming both.
+- **Installed**: \`pip install ${v.pythonPackage}\` in the server's environment; the server finds it through the \`qodalis_server.plugins\` entry point of \`pyproject.toml\` (\`${v.pythonModule}.plugin:create_plugin\`) and loads it on its next start. Only one plugin may provide the store: a second one fails the mount, naming both.
 
 ${CONFIG_NOTE(v)}
 
@@ -203,14 +203,14 @@ ${fence}bash
 dotnet build
 ${fence}
 
-- **A server built in code** (\`Qodalis.Cli\`): reference the package (or this project) and add the plugin entry (it reads the settings below), or register the store.
+- **A server built in code** (\`Qodalis.Server\`): reference the package (or this project) and add the plugin entry (it reads the settings below), or register the store.
 
 ${fence}csharp
-builder.Services.AddControllers().AddCli(cli => cli.AddPlugin<${v.dotnetNamespace}.${v.pascal}PluginEntry>(new { ${CONNECTION_KEY} = "your-backend://host" }));
-// or: builder.Services.AddCliCacheStore(new ${v.dotnetNamespace}.${v.pascal}Store(new() { ConnectionString = "your-backend://host" }));
+builder.Services.AddControllers().AddQd(cli => cli.AddPlugin<${v.dotnetNamespace}.${v.pascal}PluginEntry>(new { ${CONNECTION_KEY} = "your-backend://host" }));
+// or: builder.Services.AddQdCacheStore(new ${v.dotnetNamespace}.${v.pascal}Store(new() { ConnectionString = "your-backend://host" }));
 ${fence}
 
-- **Installed**: \`${v.dotnetPackage}\` is loaded through the \`[assembly: CliPlugin(...)]\` entry in \`${v.pascal}PluginEntry.cs\` (from the Console's Plugin store). Only one plugin may provide the store: a second one is an error that names both.
+- **Installed**: \`${v.dotnetPackage}\` is loaded through the \`[assembly: QdPlugin(...)]\` entry in \`${v.pascal}PluginEntry.cs\` (from the Console's Plugin store). Only one plugin may provide the store: a second one is an error that names both.
 
 ${CONFIG_NOTE(v)}
 
@@ -238,7 +238,7 @@ NuGet packages are published with their own tools, not \`${prog}\`. Raise \`Vers
 /** AGENTS.md: a short guide for AI coding assistants. */
 export function cacheStoreAgentsMd(v: ServerVars, prog: string): string {
     const rows = [
-        `| \`src/${v.name}-store.ts\` | \`${v.pascal}Store\`: the cache store (contract \`ICliCacheStore\`); \`BACKEND:\` marks where the backend is talked to |`,
+        `| \`src/${v.name}-store.ts\` | \`${v.pascal}Store\`: the cache store (contract \`IQdCacheStore\`); \`BACKEND:\` marks where the backend is talked to |`,
         '| `src/plugin.ts` | `createPlugin(context)`: the entry a server loads (`qodalis.entry`); returns `{ cacheStore }` |',
         '| `package.json` | the `qodalis` block (`kind: "server"`, `plugin`, `entry`, `order`, `config`, `platforms`): do not drop it, the Plugin store reads it |',
     ];
@@ -270,7 +270,7 @@ ${rows.join('\n')}
 - A store only keeps entries: the core's cache does JSON, namespaces, expiry rules, single flight and counters. Keep to the contract: an entry lives until \`staleUntil\` (it is stale, not gone, after \`expiresAt\`); \`deleteByPrefix('')\` deletes everything of the store; \`keys\` is sorted, paged from 1 and answers the total; \`delete\` answers whether the key was there.
 - \`shared\` is \`true\` only when every copy of the server sees the same entries; then implement \`lock\`. Never put who a caller is in a shared store (the server keeps it in \`cache.local\`).
 - Never put the connection string in \`describe()\`, a log line or an error message.
-- Import from \`@qodalis/cli-server-abstractions\` (Python \`qodalis_cli_server_abstractions\`, .NET \`Qodalis.Cli.Abstractions.Cache\`), never from the host server's internals.
+- Import from \`@qodalis/server-abstractions\` (Python \`qodalis_server_abstractions\`, .NET \`Qodalis.Server.Abstractions.Cache\`), never from the host server's internals.
 - Keep the platforms in step, and every version (\`package.json\`${v.hasPython ? ', `pyproject.toml`' : ''}${v.hasDotnet ? ', the `.csproj`' : ''}) the same release number.
 - \`python/\` and \`dotnet/\` are never part of the npm package (\`files\` in \`package.json\` lists only \`dist\` and the README).
 - Build and test before you report a change as done.

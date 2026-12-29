@@ -10,6 +10,7 @@ import {
     ICliBackgroundServiceRegistry,
     ICliLogger,
     ICliServerAuthService,
+    OLD_SERVER_MESSAGE,
     ServerVersionNegotiator,
     buildServerWebSocketUrl,
     appendQueryParams,
@@ -94,6 +95,16 @@ export class CliServerConnection implements CliServerHealthTarget {
 
     private _needsSignIn = false;
 
+    /**
+     * Why the last connect failed when the server itself is the reason (it is
+     * older than 3.1, or does not speak a version this client does); null otherwise.
+     */
+    get incompatibility(): string | null {
+        return this._incompatibility;
+    }
+
+    private _incompatibility: string | null = null;
+
     get connected(): boolean {
         return this._connected;
     }
@@ -138,6 +149,7 @@ export class CliServerConnection implements CliServerHealthTarget {
 
     async connect(): Promise<void> {
         this._needsSignIn = false;
+        this._incompatibility = null;
         try {
             const baseUrl = this.normalizeUrl(this._config.url);
 
@@ -148,14 +160,17 @@ export class CliServerConnection implements CliServerHealthTarget {
                 () => this.resolveAuthHeaders(),
                 { rethrowNetworkErrors: true },
             );
-            if (negotiated) {
-                this._apiVersion = negotiated.apiVersion;
-                this._basePath = negotiated.basePath;
-            } else {
-                // Fallback: server doesn't support version discovery
-                this._apiVersion = 1;
-                this._basePath = `${baseUrl}/api/v1/qcli`;
+            if (!negotiated) {
+                // No discovery under the current paths: one probe of the old
+                // path, only to say the server is older. Nothing else is asked of it.
+                if (await ServerVersionNegotiator.isOlderServer(baseUrl)) {
+                    this._incompatibility = OLD_SERVER_MESSAGE;
+                    throw new Error(OLD_SERVER_MESSAGE);
+                }
+                throw new Error(`${baseUrl} is not a Qodalis server (no version discovery at /api/qd/versions)`);
             }
+            this._apiVersion = negotiated.apiVersion;
+            this._basePath = negotiated.basePath;
 
             this._commands = await this.fetchCommands();
             this._connected = true;
@@ -405,7 +420,7 @@ export class CliServerConnection implements CliServerHealthTarget {
     async ping(): Promise<boolean> {
         try {
             const baseUrl = this.normalizeUrl(this._config.url);
-            const url = `${baseUrl}/api/qcli/versions`;
+            const url = `${baseUrl}/api/qd/versions`;
             const response = await this.httpFetch(url);
             return response.ok;
         } catch (e) {
@@ -416,13 +431,13 @@ export class CliServerConnection implements CliServerHealthTarget {
 
     /**
      * Whether the server is up, for the health monitor: it answers
-     * `/api/qcli/versions` without a network error, a timeout or a 5xx
+     * `/api/qd/versions` without a network error, a timeout or a 5xx
      * (a 401/403 means up, signed out).
      */
     async probe(): Promise<boolean> {
         try {
             const response = await this.httpFetch(
-                `${this.normalizeUrl(this._config.url)}/api/qcli/versions`,
+                `${this.normalizeUrl(this._config.url)}/api/qd/versions`,
             );
             return response.status < 500;
         } catch (e) {
@@ -434,7 +449,7 @@ export class CliServerConnection implements CliServerHealthTarget {
     /** Whether the server answers HTTP at all (any status: it is running). */
     private async answers(): Promise<boolean> {
         try {
-            await this.httpFetch(`${this.normalizeUrl(this._config.url)}/api/qcli/versions`);
+            await this.httpFetch(`${this.normalizeUrl(this._config.url)}/api/qd/versions`);
             return true;
         } catch {
             return false;
@@ -469,7 +484,7 @@ export class CliServerConnection implements CliServerHealthTarget {
                 description: `Event stream for server '${this._config.name}'`,
                 type: 'daemon',
                 onStart: async (ctx) => {
-                    const wsUrl = await this.buildWebSocketUrl('/ws/v1/qcli/events');
+                    const wsUrl = await this.buildWebSocketUrl('/ws/v1/qd/events');
                     // Disconnected while the URL (ticket) was being resolved
                     if (!this._connected) return;
                     ctx.log(`Connecting to ${wsUrl.split('?')[0]}`);
@@ -537,7 +552,7 @@ export class CliServerConnection implements CliServerHealthTarget {
 
     private async connectEventSocketDirectAsync(): Promise<void> {
         try {
-            const wsUrl = await this.buildWebSocketUrl('/ws/v1/qcli/events');
+            const wsUrl = await this.buildWebSocketUrl('/ws/v1/qd/events');
             // Disconnected while the URL (ticket) was being resolved
             if (!this._connected) return;
             // Never leave a previous socket open (reconnect while connected)

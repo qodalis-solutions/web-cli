@@ -8,7 +8,7 @@ import {
 
 /** The public catalog of the plugin marketplace. */
 export const MARKETPLACE_CATALOG_URL =
-    'https://plugins.qodalis.com/api/v1/qcli/marketplace/plugins';
+    'https://plugins.qodalis.com/api/v1/qd/marketplace/plugins';
 
 /** A plugin as the marketplace lists it (the fields this page shows). */
 export interface CatalogPlugin {

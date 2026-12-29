@@ -14,9 +14,9 @@
  *   - SSE streaming for long-running commands
  *
  * Compatible servers:
- *   - @qodalis/cli-server-node (Express)
- *   - @qodalis/cli-server-python (FastAPI)
- *   - Qodalis.Cli (.NET)
+ *   - @qodalis/server-node (Express)
+ *   - @qodalis/server-python (FastAPI)
+ *   - Qodalis.Server (.NET)
  *
  * Docs: https://qodalis-solutions.github.io/web-cli/docs/server-integration
  */

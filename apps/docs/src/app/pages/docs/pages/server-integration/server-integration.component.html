@@ -8,11 +8,11 @@
     <pre><code>Frontend CLI  &lt;-- REST / WebSocket --&gt;  Backend Server
 (Browser)                                 (Node.js / Python / .NET)
   |                                          |
-  |-- POST /api/v1/qcli/execute -----------&gt;  |-- Execute command
-  |-- GET  /api/v1/qcli/commands -----------&gt; |-- List commands
-  |-- WS   /ws/v1/qcli/shell ---------------&gt; |-- PTY shell session
-  |-- WS   /ws/v1/qcli/events --------------&gt; |-- Event streaming
-  |-- GET  /api/qcli/fs/* ------------------&gt; |-- Filesystem access</code></pre>
+  |-- POST /api/v1/qd/execute -----------&gt;  |-- Execute command
+  |-- GET  /api/v1/qd/commands -----------&gt; |-- List commands
+  |-- WS   /ws/v1/qd/shell ---------------&gt; |-- PTY shell session
+  |-- WS   /ws/v1/qd/events --------------&gt; |-- Event streaming
+  |-- GET  /api/qd/fs/* ------------------&gt; |-- Filesystem access</code></pre>
 </div>
 
 <h2 id="terminal">Using servers from the terminal</h2>
@@ -83,11 +83,11 @@ modules: [serverModule, ...otherModules]   // or [...fullPreset, ...otherModules
 </p>
 <ul>
     <li><strong>Approve in the browser</strong> (recommended): the terminal prints a link to the server's page
-        <code>/qcli/admin/link?code=ABCD-2345</code> and opens it. Sign in there, check that the code matches and approve:
+        <code>/qd/admin/link?code=ABCD-2345</code> and opens it. Sign in there, check that the code matches and approve:
         the terminal receives an API token for your account and connects. Needs the users and admin plugins on the server
         (1.0.0-beta.25 or later).</li>
     <li><strong>Paste an API token</strong> created with <code>token create &lt;name&gt;</code> (hidden input), or
-        <code>server add home https://cli.example.com --token qcli_pat_…</code> in scripts.</li>
+        <code>server add home https://cli.example.com --token qd_pat_…</code> in scripts.</li>
     <li><strong>User and password</strong>: the terminal signs in once, creates an API token for this device and signs
         the session out.</li>
 </ul>
@@ -107,14 +107,14 @@ server forget-all                         # unlink every linked server</code></p
     Apps decide whether users may link servers with the <code>userServers</code> option: <code>false</code> turns it off,
     <code>&#123; allowedOrigins: ['https://*.example.com'] &#125;</code> accepts only matching servers. The app's own
     servers cannot be removed or replaced from the terminal. To keep tokens in the platform's secure storage (Android
-    Keystore, Keychain, Electron <code>safeStorage</code>), provide <code>ICliSecretStore_TOKEN</code>.
+    Keystore, Keychain, Electron <code>safeStorage</code>), provide <code>IQdSecretStore_TOKEN</code>.
 </p>
 <h3 id="troubleshooting">When a server is unreachable</h3>
 <p><code>server status &lt;name&gt;</code> lists what to check. The usual causes:</p>
 <ul>
     <li>The server is not running, or the URL (port, <code>http</code> / <code>https</code>) is wrong.</li>
     <li>The server does not allow the page's origin. Browsers block the requests (CORS): add the origin to the server's
-        allowed origins (<code>allowedOrigins</code> / <code>QCLI_ALLOWED_ORIGINS</code>); the origins of the Android app, the PWA
+        allowed origins (<code>allowedOrigins</code> / <code>QD_ALLOWED_ORIGINS</code>); the origins of the Android app, the PWA
         and this site are in <a routerLink="/docs/android-app/connect-your-server" fragment="allow-origins">the app guide</a>.</li>
     <li>An <code>http</code> server from an <code>https</code> page (the Android app, the PWA, this site): the requests are
         blocked as mixed content. Serve the server over https
@@ -135,52 +135,52 @@ server forget-all                         # unlink every linked server</code></p
     </thead>
     <tbody>
         <tr>
-            <td><code>/api/qcli/versions</code></td>
+            <td><code>/api/qd/versions</code></td>
             <td>GET</td>
             <td>{{ 'docs.server-integration.api-versions' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/commands</code></td>
+            <td><code>/api/v1/qd/commands</code></td>
             <td>GET</td>
             <td>{{ 'docs.server-integration.api-commands' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/execute</code></td>
+            <td><code>/api/v1/qd/execute</code></td>
             <td>POST</td>
             <td>{{ 'docs.server-integration.api-execute' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/ws/v1/qcli/events</code></td>
+            <td><code>/ws/v1/qd/events</code></td>
             <td>WS</td>
             <td>{{ 'docs.server-integration.api-events' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/ws/v1/qcli/shell</code></td>
+            <td><code>/ws/v1/qd/shell</code></td>
             <td>WS</td>
             <td>{{ 'docs.server-integration.api-shell' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/execute/stream</code></td>
+            <td><code>/api/v1/qd/execute/stream</code></td>
             <td>POST</td>
             <td>{{ 'docs.server-integration.api-execute-stream' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/qcli/fs/*</code></td>
+            <td><code>/api/qd/fs/*</code></td>
             <td>Various</td>
             <td>{{ 'docs.server-integration.api-fs' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/jobs</code></td>
+            <td><code>/api/v1/qd/jobs</code></td>
             <td>GET</td>
             <td>{{ 'docs.server-integration.api-jobs-list' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/jobs/:id/trigger</code></td>
+            <td><code>/api/v1/qd/jobs/:id/trigger</code></td>
             <td>POST</td>
             <td>{{ 'docs.server-integration.api-jobs-trigger' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/jobs/:id/history</code></td>
+            <td><code>/api/v1/qd/jobs/:id/history</code></td>
             <td>GET</td>
             <td>{{ 'docs.server-integration.api-jobs-history' | translate }}</td>
         </tr>
@@ -197,17 +197,17 @@ server forget-all                         # unlink every linked server</code></p
 ...
 Rows 1–20 of 236 · next: accounts list --take 20 --skip 20</code></pre>
 <p>Writing such a command: declare the parameters, read them and write the rows with the paged table writer.</p>
-<pre><code class="language-csharp">// .NET (Qodalis.Cli.Abstractions.Helpers)
-Parameters = CliPaging.Parameters();
-var page = CliPaging.From(command);                       // page.Skip, page.Take
+<pre><code class="language-csharp">// .NET (Qodalis.Server.Abstractions.Helpers)
+Parameters = QdPaging.Parameters();
+var page = QdPaging.From(command);                       // page.Skip, page.Take
 builder.WritePagedTable(["Id", "Name"], rows, page, total);</code></pre>
 <pre><code class="language-typescript">// Node
-parameters = CliPaging.parameters();
-const page = CliPaging.from(command);                     // page.skip, page.take
+parameters = QdPaging.parameters();
+const page = QdPaging.from(command);                     // page.skip, page.take
 builder.writePagedTable(['Id', 'Name'], rows, page, &#123; total &#125;);</code></pre>
 <pre><code class="language-python"># Python
-parameters = CliPaging.parameters()
-page = CliPaging.from_command(command)                   # page.skip, page.take
+parameters = QdPaging.parameters()
+page = QdPaging.from_command(command)                   # page.skip, page.take
 builder.write_paged_table(["Id", "Name"], rows, page, total=total)</code></pre>
 <p>
     Without a total, pass <code>hasMore</code> (query one row more than the page). On the wire the table carries
@@ -304,7 +304,7 @@ const name = await out.input('Name', &#123; placeholder: 'nightly' &#125;);</cod
     Commands can ask <code>confirm</code>, <code>select</code>, <code>multiSelect</code>, <code>input</code> and
     <code>password</code> questions when they run in an interactive terminal: typed at the prompt, not piped,
     redirected, in a script or in <code>$(...)</code>. The server sends <code>event: prompt</code> on the stream; the
-    terminal asks and posts the answer to <code>POST /api/v1/qcli/execute/stream/answer</code>. Esc or Ctrl+C cancels
+    terminal asks and posts the answer to <code>POST /api/v1/qd/execute/stream/answer</code>. Esc or Ctrl+C cancels
     (a confirm is then <code>false</code>). The confirm's flag (<code>--yes</code>) answers without asking. Without an
     interactive terminal the prompt's default is used; a prompt without one ends the command with exit code 1 and
     says which flag to pass, so give destructive confirms a flag.
@@ -312,11 +312,11 @@ const name = await out.input('Name', &#123; placeholder: 'nightly' &#125;);</cod
 
 <h3 id="output-v2-session">Interactive sessions</h3>
 <pre><code class="language-typescript">// Node
-out.session('/ws/v1/qcli/docker/exec', &#123; host: 'local', container: 'web' &#125;, &#123; title: 'web' &#125;);
+out.session('/ws/v1/qd/docker/exec', &#123; host: 'local', container: 'web' &#125;, &#123; title: 'web' &#125;);
 # Python
-out.session('/ws/v1/qcli/docker/exec', &#123;'host': 'local', 'container': 'web'&#125;, title='web')
+out.session('/ws/v1/qd/docker/exec', &#123;'host': 'local', 'container': 'web'&#125;, title='web')
 // .NET
-out.Session("/ws/v1/qcli/docker/exec", new Dictionary&lt;string, string&gt; &#123; ["host"] = "local", ["container"] = "web" &#125;, "web");</code></pre>
+out.Session("/ws/v1/qd/docker/exec", new Dictionary&lt;string, string&gt; &#123; ["host"] = "local", ["container"] = "web" &#125;, "web");</code></pre>
 <p>
     A command cannot hold a terminal, so it can ask the web CLI to open a session on one of the server's WebSockets: a
     <code>session</code> block with a <code>path</code> on the same server (starting with <code>/ws/</code>),
@@ -330,7 +330,7 @@ out.Session("/ws/v1/qcli/docker/exec", new Dictionary&lt;string, string&gt; &#12
     Only web CLI 2.12 and newer in an interactive terminal send <code>sessions: true</code>
     (<code>GET /capabilities</code> says <code>sessions: true</code>). For any other caller
     (scripts, pipes, MCP, older terminals) <code>out.session</code> throws
-    <code>CliSessionUnavailableError</code> (<code>CliSessionUnavailableException</code> in .NET), and the command
+    <code>QdSessionUnavailableError</code> (<code>QdSessionUnavailableException</code> in .NET), and the command
     ends with the error "This command opens an interactive session (title). Run it in a web CLI terminal, version 2.12
     or newer" and exit code 1. <code>out.sessions</code> (<code>out.Sessions</code>) tells whether the caller can open one.
     Downgraded to v1, the block is the text <code>Interactive session: title</code>.
@@ -373,7 +373,7 @@ def examples(self):
 
 <h2 id="shell-security">Remote shell security</h2>
 <p>
-    The <code>ssh</code> command opens a PTY shell on the server (<code>/ws/v1/qcli/shell</code>). That is OS-level
+    The <code>ssh</code> command opens a PTY shell on the server (<code>/ws/v1/qd/shell</code>). That is OS-level
     access, so the shell is <strong>off by default</strong> and, once enabled, it is <strong>locked</strong> until you
     choose how callers are authorized. It works with and without the users module.
 </p>
@@ -411,17 +411,17 @@ def examples(self):
 </table>
 <p>Server options (names per server):</p>
 <pre><code class="language-typescript">// Node
-createCliServer(&#123; enableShell: true, shell: &#123; token: process.env.QCLI_SHELL_TOKEN, maxSessionsPerUser: 3,
+createQdServer(&#123; enableShell: true, shell: &#123; token: process.env.QD_SHELL_TOKEN, maxSessionsPerUser: 3,
     idleTimeoutMs: 15 * 60_000, env: &#123; allow: ['TZ'] &#125; &#125; &#125;);</code></pre>
 <pre><code class="language-python"># Python
-CliServerOptions(enable_shell=True, shell=CliShellOptions(token=os.environ["QCLI_SHELL_TOKEN"], idle_timeout=900))</code></pre>
+QdServerOptions(enable_shell=True, shell=QdShellOptions(token=os.environ["QD_SHELL_TOKEN"], idle_timeout=900))</code></pre>
 <pre><code class="language-csharp">// .NET
 cli.EnableShell(o =&gt; &#123; o.Token = builder.Configuration["Shell:Token"]; o.IdleTimeout = TimeSpan.FromMinutes(15); &#125;);</code></pre>
 <p>
     Client side, token mode needs the token as a header on the server entry (<code>headers: &#123; Authorization: 'Bearer ' + shellToken &#125;</code>).
     A browser cannot send headers on a WebSocket, and since 3.0 the terminal never copies them into the socket URL
     (<code>unsafeHeadersInWebSocketUrl</code> is gone): it asks the server for a single-use ticket
-    (<code>POST /api/v1/qcli/sessions/ws-ticket</code>, an endpoint of the users plugin) and opens the socket with
+    (<code>POST /api/v1/qd/sessions/ws-ticket</code>, an endpoint of the users plugin) and opens the socket with
     <code>?ticket=</code>. A server in token mode has no users plugin and so no ticket endpoint: <strong>a 3.0 browser
     terminal cannot open its shell</strong> (the socket connects without credentials and is refused, and the console warns once).
     Use users mode for a shell that is opened from a browser.
@@ -451,7 +451,7 @@ cli.EnableShell(o =&gt; &#123; o.Token = builder.Configuration["Shell:Token"]; o
 const server = cliDefaultServer(context);
 if (!server) &#123; context.writer.writeError('No server configured'); return; &#125;
 const headers = resolveServerHeaders(context.services, server.name, server.headers);
-const res = await fetch(`$&#123;server.url&#125;/api/v1/qcli/...`, &#123; headers &#125;);</code></pre>
+const res = await fetch(`$&#123;server.url&#125;/api/v1/qd/...`, &#123; headers &#125;);</code></pre>
 </div>
 <p>
     The same choice is available as <code>ICliServerManager.preferredServer()</code> (service
@@ -469,16 +469,16 @@ const res = await fetch(`$&#123;server.url&#125;/api/v1/qcli/...`, &#123; header
     the caller would have in the CLI.
 </p>
 <p>
-    The endpoint is <code>POST /api/qcli/mcp</code>: MCP "Streamable HTTP", stateless (no <code>Mcp-Session-Id</code>),
+    The endpoint is <code>POST /api/qd/mcp</code>: MCP "Streamable HTTP", stateless (no <code>Mcp-Session-Id</code>),
     JSON responses only. <code>GET</code> and <code>DELETE</code> return <code>405</code>.
 </p>
 
 <h3 id="mcp-enable">Enabling</h3>
 <pre><code class="language-typescript">// Node
-createCliServer(&#123; mcp: true &#125;);
-createCliServer(&#123; mcp: &#123; tools: ['weather_*', 'fs_*'], exclude: ['fs_delete'], instructions: 'Ops server' &#125; &#125;);</code></pre>
+createQdServer(&#123; mcp: true &#125;);
+createQdServer(&#123; mcp: &#123; tools: ['weather_*', 'fs_*'], exclude: ['fs_delete'], instructions: 'Ops server' &#125; &#125;);</code></pre>
 <pre><code class="language-python"># Python
-CliServerOptions(mcp=True)</code></pre>
+QdServerOptions(mcp=True)</code></pre>
 <pre><code class="language-csharp">// .NET
 cli.AddMcp(o =&gt; &#123; o.Exclude = ["fs_delete"]; &#125;);</code></pre>
 <table>
@@ -561,7 +561,7 @@ cli.AddMcp(o =&gt; &#123; o.Exclude = ["fs_delete"]; &#125;);</code></pre>
 <h3 id="mcp-security">Authentication and security</h3>
 <ul>
     <li><strong>With the users plugin</strong>: requests authenticate like any other server request, with a session or an
-        <strong>API token</strong> (<code>Authorization: Bearer qcli_pat_&hellip;</code>). The endpoint requires
+        <strong>API token</strong> (<code>Authorization: Bearer qd_pat_&hellip;</code>). The endpoint requires
         <code>commands:execute</code>; each tool then checks its own permissions. Create tokens with the
         <a routerLink="/docs/plugins/users">users plugin's</a> <code>token</code> command; a token created with
         <code>--permissions</code> only sees what that scope (and the user's current permissions) allows. Revoking a token
@@ -579,15 +579,15 @@ cli.AddMcp(o =&gt; &#123; o.Exclude = ["fs_delete"]; &#125;);</code></pre>
     <li>
         <strong>Enable MCP on the server</strong> (details in each server's README, "Using the MCP endpoint from an MCP client"):
         <ul>
-            <li>.NET: <code>cli.AddMcp()</code> &mdash; <a href="https://github.com/qodalis-solutions/cli-server-dotnet#using-the-mcp-endpoint-from-an-mcp-client" target="_blank" rel="noopener">cli-server-dotnet</a></li>
-            <li>Node: <code>createCliServer(&#123; mcp: true &#125;)</code> &mdash; <a href="https://github.com/qodalis-solutions/cli-server-node#using-the-mcp-endpoint-from-an-mcp-client" target="_blank" rel="noopener">cli-server-node</a></li>
-            <li>Python: <code>CliServerOptions(mcp=True)</code> &mdash; <a href="https://github.com/qodalis-solutions/cli-server-python#using-the-mcp-endpoint-from-an-mcp-client" target="_blank" rel="noopener">cli-server-python</a></li>
+            <li>.NET: <code>cli.AddMcp()</code> &mdash; <a href="https://github.com/qodalis-solutions/server-dotnet#using-the-mcp-endpoint-from-an-mcp-client" target="_blank" rel="noopener">server-dotnet</a></li>
+            <li>Node: <code>createQdServer(&#123; mcp: true &#125;)</code> &mdash; <a href="https://github.com/qodalis-solutions/server-node#using-the-mcp-endpoint-from-an-mcp-client" target="_blank" rel="noopener">server-node</a></li>
+            <li>Python: <code>QdServerOptions(mcp=True)</code> &mdash; <a href="https://github.com/qodalis-solutions/server-python#using-the-mcp-endpoint-from-an-mcp-client" target="_blank" rel="noopener">server-python</a></li>
         </ul>
     </li>
     <li>
         <strong>Get a token.</strong> With the users plugin, sign in to a CLI connected to the server
         (<code>usersModule.configure(&#123; server &#125;)</code>) as the user Claude Code should act as, and create an API token.
-        It (<code>qcli_pat_&hellip;</code>) is shown once, together with the Claude Code command:
+        It (<code>qd_pat_&hellip;</code>) is shown once, together with the Claude Code command:
         <div class="code-block"><pre><code>token create claude --expires=90</code></pre></div>
         Without the users plugin, use the server's static <code>token</code> option instead.
     </li>
@@ -596,31 +596,31 @@ cli.AddMcp(o =&gt; &#123; o.Exclude = ["fs_delete"]; &#125;);</code></pre>
         <ul>
             <li>
                 <strong>Direct HTTP</strong> (nothing to install):
-                <div class="code-block"><pre><code>claude mcp add --transport http qcli http://localhost:8047/api/qcli/mcp --header "Authorization: Bearer &lt;token&gt;"</code></pre></div>
+                <div class="code-block"><pre><code>claude mcp add --transport http qd http://localhost:8047/api/qd/mcp --header "Authorization: Bearer &lt;token&gt;"</code></pre></div>
             </li>
             <li>
                 <strong>The <a href="https://github.com/qodalis-solutions/mcp-cli" target="_blank" rel="noopener"><code>&#64;qodalis/mcp-cli</code></a> package</strong>,
                 a local stdio MCP server that proxies to the endpoint. It is configured with environment variables, can sign in with a
                 user name and password instead of a token (and signs in again when the session expires), and adds a read-only mode and
                 client-side tool filters:
-                <div class="code-block"><pre><code>claude mcp add qcli -e QCLI_URL=http://localhost:8047 -e QCLI_TOKEN=&lt;token&gt; -- npx -y &#64;qodalis/mcp-cli</code></pre></div>
+                <div class="code-block"><pre><code>claude mcp add qd -e QD_URL=http://localhost:8047 -e QD_TOKEN=&lt;token&gt; -- npx -y &#64;qodalis/mcp-cli</code></pre></div>
             </li>
         </ul>
         Add <code>--scope user</code> to make the server available in every project, or <code>--scope project</code> to share it
         through the project's <code>.mcp.json</code> (keep the token out of it: use an environment variable reference such as
-        <code>$&#123;QCLI_TOKEN&#125;</code>).
+        <code>$&#123;QD_TOKEN&#125;</code>).
     </li>
     <li>
         <strong>Check the endpoint</strong> with curl:
-        <div class="code-block"><pre><code>curl -s http://localhost:8047/api/qcli/mcp \
+        <div class="code-block"><pre><code>curl -s http://localhost:8047/api/qd/mcp \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
-  -H "Authorization: Bearer $QCLI_TOKEN" \
+  -H "Authorization: Bearer $QD_TOKEN" \
   -d '&#123;"jsonrpc":"2.0","id":1,"method":"tools/list"&#125;'</code></pre></div>
     </li>
 </ol>
 <p>
-    Troubleshooting: <code>claude mcp list</code> shows whether Claude Code can connect to <code>qcli</code>; inside a session,
+    Troubleshooting: <code>claude mcp list</code> shows whether Claude Code can connect to <code>qd</code>; inside a session,
     <code>/mcp</code> shows its status and tools (and lets you reconnect).
 </p>
 <table>
@@ -647,52 +647,52 @@ cli.AddMcp(o =&gt; &#123; o.Exclude = ["fs_delete"]; &#125;);</code></pre>
     </thead>
     <tbody>
         <tr>
-            <td><code>/api/v1/qcli/jobs</code></td>
+            <td><code>/api/v1/qd/jobs</code></td>
             <td>GET</td>
             <td>{{ 'docs.server-integration.jobs-list' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/jobs/:id</code></td>
+            <td><code>/api/v1/qd/jobs/:id</code></td>
             <td>GET</td>
             <td>{{ 'docs.server-integration.jobs-get' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/jobs/:id</code></td>
+            <td><code>/api/v1/qd/jobs/:id</code></td>
             <td>PUT</td>
             <td>{{ 'docs.server-integration.jobs-update' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/jobs/:id/trigger</code></td>
+            <td><code>/api/v1/qd/jobs/:id/trigger</code></td>
             <td>POST</td>
             <td>{{ 'docs.server-integration.jobs-trigger' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/jobs/:id/pause</code></td>
+            <td><code>/api/v1/qd/jobs/:id/pause</code></td>
             <td>POST</td>
             <td>{{ 'docs.server-integration.jobs-pause' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/jobs/:id/resume</code></td>
+            <td><code>/api/v1/qd/jobs/:id/resume</code></td>
             <td>POST</td>
             <td>{{ 'docs.server-integration.jobs-resume' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/jobs/:id/stop</code></td>
+            <td><code>/api/v1/qd/jobs/:id/stop</code></td>
             <td>POST</td>
             <td>{{ 'docs.server-integration.jobs-stop' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/jobs/:id/cancel</code></td>
+            <td><code>/api/v1/qd/jobs/:id/cancel</code></td>
             <td>POST</td>
             <td>{{ 'docs.server-integration.jobs-cancel' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/jobs/:id/history</code></td>
+            <td><code>/api/v1/qd/jobs/:id/history</code></td>
             <td>GET</td>
             <td>{{ 'docs.server-integration.jobs-history' | translate }}</td>
         </tr>
         <tr>
-            <td><code>/api/v1/qcli/jobs/:id/history/:execId</code></td>
+            <td><code>/api/v1/qd/jobs/:id/history/:execId</code></td>
             <td>GET</td>
             <td>{{ 'docs.server-integration.jobs-execution' | translate }}</td>
         </tr>
@@ -751,15 +751,15 @@ cli.AddMcp(o =&gt; &#123; o.Exclude = ["fs_delete"]; &#125;);</code></pre>
 <h3 id="jobs-elsewhere">Jobs that run elsewhere (.NET)</h3>
 <p>
     The jobs API, the <code>jobs_*</code> MCP tools, the <code>server jobs</code> commands and the Console's jobs
-    page work on an <code>ICliJobManager</code>. The default one runs the jobs registered with <code>AddJob</code> in
+    page work on an <code>IQdJobManager</code>. The default one runs the jobs registered with <code>AddJob</code> in
     the server's process. When your jobs run somewhere else (a worker service, a queue, your own scheduler), implement
-    <code>ICliJobManager</code> over them and register it; the CLI and the Console then list and control those jobs.
+    <code>IQdJobManager</code> over them and register it; the CLI and the Console then list and control those jobs.
 </p>
 <pre><code class="language-csharp">cli.SetJobManager&lt;MyJobManager&gt;();   // scoped: it may use the request's services
 
-public class MyJobManager : ICliJobManager
+public class MyJobManager : IQdJobManager
 &#123;
-    public Task&lt;IReadOnlyList&lt;CliJobInfo&gt;&gt; GetJobsAsync(CancellationToken ct) =&gt; ...;   // Actions = ["trigger", "pause", "resume"]
+    public Task&lt;IReadOnlyList&lt;QdJobInfo&gt;&gt; GetJobsAsync(CancellationToken ct) =&gt; ...;   // Actions = ["trigger", "pause", "resume"]
     public Task TriggerAsync(string jobId, CancellationToken ct) =&gt; ...;
     public Task PauseAsync(string jobId, CancellationToken ct) =&gt; ...;
     public Task ResumeAsync(string jobId, CancellationToken ct) =&gt; ...;
@@ -776,7 +776,7 @@ public class MyJobManager : ICliJobManager
 <p>{{ 'docs.server-integration.sse-streaming-desc' | translate }}</p>
 <div class="code-block">
     <span class="code-label">Request</span>
-    <pre><code>POST /api/v1/qcli/execute/stream
+    <pre><code>POST /api/v1/qd/execute/stream
 Content-Type: application/json
 
 &#123; "command": "echo hello" &#125;</code></pre>
@@ -830,7 +830,7 @@ data: &#123; "exitCode": 0 &#125;</code></pre>
     <code>light</code> schemes. Tokens you leave out keep their defaults.
 </p>
 <pre><code class="language-typescript">// Node
-new CliAdminBuilder()
+new QdAdminBuilder()
     .setTheme(&#123;
         mode: 'system',
         light: &#123; primary: '#2a6bba', primaryHover: '#1f5596', accent: '#2a6bba', background: '#f1f6fa',
@@ -848,7 +848,7 @@ cli.AddAdmin(o =&gt;
     o.Theme.Dark = new AdminThemeColors &#123; Primary = "#4f9be0", Background = "#0d1823", Surface = "#13212f" &#125;;
 &#125;);</code></pre>
 <pre><code class="language-python"># Python (token keys camelCase or snake_case)
-CliAdminBuilder().set_theme(&#123;
+QdAdminBuilder().set_theme(&#123;
     "mode": "system",
     "light": &#123;"primary": "#2a6bba", "background": "#f1f6fa", "text": "#142231"&#125;,
     "dark": &#123;"primary": "#4f9be0", "background": "#0d1823", "surface": "#13212f"&#125;,
@@ -861,11 +861,11 @@ CliAdminBuilder().set_theme(&#123;
     <code>;</code>&hellip;), so a theme cannot inject CSS.
 </p>
 <p>
-    The server publishes the validated scheme at <code>GET /qcli/admin/theme.json</code> (public, like the Console
+    The server publishes the validated scheme at <code>GET /qd/admin/theme.json</code> (public, like the Console
     files, because the sign-in page uses it too), for example
     <code>&#123;"mode":"light","dark":&#123;&#125;,"light":&#123;"primary":"#2a6bba"&#125;&#125;</code>. The Console
-    loads it before its first render and sets each token as a CSS custom property (<code>--qcli-primary</code>,
-    <code>--qcli-primary-hover</code>, &hellip;). The embedded terminal keeps the CLI's own terminal theme.
+    loads it before its first render and sets each token as a CSS custom property (<code>--qd-primary</code>,
+    <code>--qd-primary-hover</code>, &hellip;). The embedded terminal keeps the CLI's own terminal theme.
 </p>
 <p>The defaults match the Qodalis CLI panel: its grays, indigo accent with the violet glow, and status colors in dark; the same palette for light backgrounds in light.</p>
 <table>
@@ -904,14 +904,14 @@ CliAdminBuilder().set_theme(&#123;
     sign-in page, and the name its terminal shows in the welcome banner. Anything left out keeps the default.
 </p>
 <pre><code class="language-csharp">// .NET
-cli.AddAdmin(o =&gt; &#123; o.Branding.Name = "RateBell"; o.Branding.IconUrl = "/favicon.svg"; o.Branding.CliName = "RateBell CLI"; &#125;);</code></pre>
+cli.AddAdmin(o =&gt; &#123; o.Branding.Name = "RateBell"; o.Branding.IconUrl = "/favicon.svg"; o.Branding.QdName = "RateBell CLI"; &#125;);</code></pre>
 <pre><code class="language-typescript">// Node
-new CliAdminBuilder().setBranding(&#123; name: 'RateBell', iconUrl: '/favicon.svg', cliName: 'RateBell CLI' &#125;);</code></pre>
+new QdAdminBuilder().setBranding(&#123; name: 'RateBell', iconUrl: '/favicon.svg', cliName: 'RateBell CLI' &#125;);</code></pre>
 <pre><code class="language-python"># Python
-CliAdminBuilder().set_branding(&#123;"name": "RateBell", "icon_url": "/favicon.svg", "cli_name": "RateBell CLI"&#125;)</code></pre>
+QdAdminBuilder().set_branding(&#123;"name": "RateBell", "icon_url": "/favicon.svg", "cli_name": "RateBell CLI"&#125;)</code></pre>
 <p>
     The icon is an absolute http(s) URL, a root-relative path or a base64 <code>data:image</code> URL; the servers
-    validate the values at startup and publish them as <code>branding</code> in <code>/qcli/admin/theme.json</code>.
+    validate the values at startup and publish them as <code>branding</code> in <code>/qd/admin/theme.json</code>.
     The terminal's copyright line, documentation link and <code>version</code> stay Qodalis CLI's
     (<code>version</code> adds the name). In a web app, the same name and icon go in the CLI's
     <a routerLink="/docs/configuration"><code>branding</code></a> option.
@@ -936,20 +936,20 @@ CliAdminBuilder().set_branding(&#123;"name": "RateBell", "icon_url": "/favicon.s
 </p>
 
 <h3 id="config-contract">The contract</h3>
-<p>From the abstractions packages (<code>&#64;qodalis/cli-server-abstractions</code>, <code>Qodalis.Cli.Abstractions</code>, <code>qodalis-cli-server-abstractions</code>):</p>
+<p>From the abstractions packages (<code>&#64;qodalis/server-abstractions</code>, <code>Qodalis.Server.Abstractions</code>, <code>qodalis-server-abstractions</code>):</p>
 <div class="code-block">
     <span class="code-label">TypeScript</span>
-    <pre><code>type CliConfigEntryType = 'string' | 'number' | 'boolean' | 'string[]' | 'enum' | 'secret' | 'json' | 'duration' | 'url';
-type CliConfigSource = 'default' | 'file' | 'environment' | 'database' | 'runtime';
+    <pre><code>type QdConfigEntryType = 'string' | 'number' | 'boolean' | 'string[]' | 'enum' | 'secret' | 'json' | 'duration' | 'url';
+type QdConfigSource = 'default' | 'file' | 'environment' | 'database' | 'runtime';
 
-interface CliConfigEntry &#123;
+interface QdConfigEntry &#123;
     key: string;
     label?: string;              // default: key
     description?: string;
-    type: CliConfigEntryType;
-    value?: CliConfigValue;      // JSON; a duration is a string such as '30m'
-    default?: CliConfigValue;
-    source?: CliConfigSource;    // default 'default'
+    type: QdConfigEntryType;
+    value?: QdConfigValue;      // JSON; a duration is a string such as '30m'
+    default?: QdConfigValue;
+    source?: QdConfigSource;    // default 'default'
     mutable?: boolean;
     requiresRestart?: boolean;
     sensitive?: boolean;         // every 'secret' is sensitive: its value is never returned
@@ -958,28 +958,28 @@ interface CliConfigEntry &#123;
     editor?: string;             // 'tags', 'origins', 'textarea', 'cron', 'code', ...
 &#125;
 
-interface CliConfigSection &#123;
+interface QdConfigSection &#123;
     id: string;
     title?: string;
     description?: string;
-    entries: CliConfigEntry[];
+    entries: QdConfigEntry[];
     version?: string;            // writable sections: a change against an older version gets 409
     allowCustomKeys?: boolean;   // free key/value section
 &#125;
 
-interface ICliConfigProvider &#123;
+interface IQdConfigProvider &#123;
     readonly id: string;                    // lower case: letters, digits, _ and -
     readonly title: string;
     readonly description?: string;
     readonly order?: number;                // default 100
     readonly requiredPermission?: string;   // needed besides config:read / config:write
-    getSections(context: CliConfigContext): CliConfigSection[] | Promise&lt;CliConfigSection[]&gt;;
+    getSections(context: QdConfigContext): QdConfigSection[] | Promise&lt;QdConfigSection[]&gt;;
 &#125;
 
-interface ICliConfigWriter &#123;               // optional, on the same object
-    validate(sectionId: string, changes: Record&lt;string, CliConfigValue&gt;, context: CliConfigContext): CliConfigErrors | Promise&lt;CliConfigErrors&gt;;
-    update(sectionId: string, changes: Record&lt;string, CliConfigValue&gt;, expectedVersion: string | undefined,
-           context: CliConfigContext): Promise&lt;&#123; applied: string[]; requiresRestart: boolean; version: string &#125;&gt;;
+interface IQdConfigWriter &#123;               // optional, on the same object
+    validate(sectionId: string, changes: Record&lt;string, QdConfigValue&gt;, context: QdConfigContext): QdConfigErrors | Promise&lt;QdConfigErrors&gt;;
+    update(sectionId: string, changes: Record&lt;string, QdConfigValue&gt;, expectedVersion: string | undefined,
+           context: QdConfigContext): Promise&lt;&#123; applied: string[]; requiresRestart: boolean; version: string &#125;&gt;;
 &#125;</code></pre>
 </div>
 <p>
@@ -988,25 +988,25 @@ interface ICliConfigWriter &#123;               // optional, on the same object
     type and rules (numbers: <code>min</code>/<code>max</code> on the value; strings and secrets: on the length;
     lists: on the item count; durations such as <code>500ms</code>, <code>30s</code>, <code>15m</code>,
     <code>12h</code>, <code>7d</code>: in milliseconds; <code>enum</code> needs <code>options</code>). A writer throws
-    <code>CliConfigConflictError(currentVersion)</code> for a stale version and <code>CliConfigValidationError(errors)</code>
+    <code>QdConfigConflictError(currentVersion)</code> for a stale version and <code>QdConfigValidationError(errors)</code>
     for late errors.
 </p>
 
 <h3 id="config-register">Registering a provider</h3>
 <p>
-    <code>CliStoredConfigProvider</code> describes settings in code: the server attaches its store when the provider is
+    <code>QdStoredConfigProvider</code> describes settings in code: the server attaches its store when the provider is
     registered and calls <code>apply</code> with every stored value, then after each change. Any object implementing
     the provider (and the writer) works too; modules bring providers in their <code>configProviders</code>. A provider
     registered under a built-in id replaces the built-in one.
 </p>
 <div class="code-block">
     <span class="code-label">Node</span>
-    <pre><code>import &#123; CliStoredConfigProvider, JsonFileConfigStore &#125; from '&#64;qodalis/cli-server-node';
+    <pre><code>import &#123; QdStoredConfigProvider, JsonFileConfigStore &#125; from '&#64;qodalis/server-node';
 
-createCliServer(&#123;
+createQdServer(&#123;
     configure: (builder) =&gt; &#123;
         builder.setConfigStore(new JsonFileConfigStore('./data/config.json'));
-        builder.addConfigProvider(new CliStoredConfigProvider(&#123;
+        builder.addConfigProvider(new QdStoredConfigProvider(&#123;
             id: 'billing',
             title: 'Billing',
             sections: [&#123;
@@ -1023,29 +1023,29 @@ createCliServer(&#123;
 </div>
 <div class="code-block">
     <span class="code-label">.NET</span>
-    <pre><code>builder.Services.AddControllers().AddCli(cli =&gt;
+    <pre><code>builder.Services.AddControllers().AddQd(cli =&gt;
 &#123;
-    cli.AddConfigProvider&lt;BillingConfigProvider&gt;();      // your ICliConfigProvider (+ ICliConfigWriter)
-    cli.AddConfigProvider(new CliStoredConfigProvider(new CliStoredConfigProviderOptions
+    cli.AddConfigProvider&lt;BillingConfigProvider&gt;();      // your IQdConfigProvider (+ IQdConfigWriter)
+    cli.AddConfigProvider(new QdStoredConfigProvider(new QdStoredConfigProviderOptions
     &#123;
         Id = "billing", Title = "Billing",
         Sections = [new() &#123; Id = "invoices", Settings = [
-            new() &#123; Key = "dueDays", Type = CliConfigEntryTypes.Number, Default = 30,
+            new() &#123; Key = "dueDays", Type = QdConfigEntryTypes.Number, Default = 30,
                     Validation = new() &#123; Min = 1, Max = 90 &#125;, Apply = v =&gt; billing.DueDays = (int)v! &#125;,
-            new() &#123; Key = "apiKey", Type = CliConfigEntryTypes.Secret &#125;,
+            new() &#123; Key = "apiKey", Type = QdConfigEntryTypes.Secret &#125;,
         ] &#125;],
     &#125;));
 &#125;);</code></pre>
 </div>
 <div class="code-block">
     <span class="code-label">Python</span>
-    <pre><code>builder.add_config_provider(CliStoredConfigProvider(
+    <pre><code>builder.add_config_provider(QdStoredConfigProvider(
     id="billing", title="Billing",
-    sections=[CliConfigSectionDefinition(id="invoices", settings=[
-        CliConfigSettingDefinition(key="dueDays", type="number", default=30,
-            validation=CliConfigValidation(min=1, max=90),
+    sections=[QdConfigSectionDefinition(id="invoices", settings=[
+        QdConfigSettingDefinition(key="dueDays", type="number", default=30,
+            validation=QdConfigValidation(min=1, max=90),
             apply=lambda v: setattr(billing, "due_days", v)),
-        CliConfigSettingDefinition(key="apiKey", type="secret"),
+        QdConfigSettingDefinition(key="apiKey", type="secret"),
     ])],
 ))</code></pre>
 </div>
@@ -1058,7 +1058,7 @@ createCliServer(&#123;
     <tbody>
         <tr><td><code>InMemoryConfigStore</code> (default)</td><td><code>runtime</code></td><td>Memory: changes apply at once and are lost on restart</td></tr>
         <tr><td><code>JsonFileConfigStore(path)</code></td><td><code>file</code></td><td>One JSON file, rewritten on every change (temp file and rename, mode 0600)</td></tr>
-        <tr><td><code>CliDatabaseConfigStore</code> (databases plugin)</td><td><code>database</code></td><td>Table <code>QcliConfig</code> (PostgreSQL, MySQL, SQL Server, SQLite), one row per section, changed in a transaction with the row locked; migration source <code>qcli-config</code></td></tr>
+        <tr><td><code>QdDatabaseConfigStore</code> (databases plugin)</td><td><code>database</code></td><td>Table <code>QdConfig</code> (PostgreSQL, MySQL, SQL Server, SQLite), one row per section, changed in a transaction with the row locked; migration source <code>qd-config</code></td></tr>
     </tbody>
 </table>
 <p>
@@ -1076,7 +1076,7 @@ createCliServer(&#123;
     <tbody>
         <tr><td><code>server</code></td><td>0</td><td><code>runtime</code>: platform, version, pid, hostname, os, startedAt, uptime</td><td>no</td></tr>
         <tr><td><code>auth</code> (admin plugin)</td><td>10</td><td><code>admin</code>: sign-in mode, username, defaultCredentials, signInUrl</td><td>no</td></tr>
-        <tr><td><code>host</code></td><td>20</td><td><code>options</code>: basePath, cliRoutes, enableShell, trustProxy, protected, ...; <code>environment</code>: an allowlist of environment variables (<code>QCLI_*</code>, <code>NODE_ENV</code>, <code>PORT</code>, <code>HOST</code>, <code>TZ</code>, <code>LANG</code>; add names with <code>config.environment.allow</code>), secrets masked</td><td>no</td></tr>
+        <tr><td><code>host</code></td><td>20</td><td><code>options</code>: basePath, cliRoutes, enableShell, trustProxy, protected, ...; <code>environment</code>: an allowlist of environment variables (<code>QD_*</code>, <code>NODE_ENV</code>, <code>PORT</code>, <code>HOST</code>, <code>TZ</code>, <code>LANG</code>; add names with <code>config.environment.allow</code>), secrets masked</td><td>no</td></tr>
         <tr><td><code>cors</code></td><td>30</td><td><code>cors</code>: mode, allowedOrigins</td><td>allowedOrigins (CORS, WebSocket upgrades, MCP and CSRF checks follow at once)</td></tr>
         <tr><td><code>mcp</code></td><td>40</td><td><code>mcp</code>: enabled, path, tools, exclude, instructions, readOnly</td><td>when MCP is on</td></tr>
         <tr><td><code>filesystem</code></td><td>50</td><td><code>filesystem</code>: storage, allowedPaths, maxUploadBytes</td><td>maxUploadBytes</td></tr>
@@ -1097,13 +1097,13 @@ createCliServer(&#123;
         <tr><th>Method</th><th>Path</th><th>Answer</th></tr>
     </thead>
     <tbody>
-        <tr><td>GET</td><td><code>/api/v1/qcli/config</code></td><td><code>&#123; "providers": [provider, ...] &#125;</code>: the providers the caller may see, by order then id</td></tr>
-        <tr><td>GET</td><td><code>/api/v1/qcli/config/&#123;provider&#125;</code></td><td>One provider</td></tr>
-        <tr><td>PATCH</td><td><code>/api/v1/qcli/config/&#123;provider&#125;/&#123;section&#125;</code></td><td>Body <code>&#123; "changes": &#123; "key": value &#125;, "version": "3" &#125;</code> (<code>version</code> optional)</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/qd/config</code></td><td><code>&#123; "providers": [provider, ...] &#125;</code>: the providers the caller may see, by order then id</td></tr>
+        <tr><td>GET</td><td><code>/api/v1/qd/config/&#123;provider&#125;</code></td><td>One provider</td></tr>
+        <tr><td>PATCH</td><td><code>/api/v1/qd/config/&#123;provider&#125;/&#123;section&#125;</code></td><td>Body <code>&#123; "changes": &#123; "key": value &#125;, "version": "3" &#125;</code> (<code>version</code> optional)</td></tr>
     </tbody>
 </table>
 <div class="code-block">
-    <span class="code-label">GET /api/v1/qcli/config</span>
+    <span class="code-label">GET /api/v1/qd/config</span>
     <pre><code>&#123;
   "providers": [
     &#123;

@@ -3,7 +3,7 @@ import { QdError } from '../errors';
 import { LIBRARY_VERSION } from '../lib/version';
 
 /** The store's API below the registry URL. */
-export const API_PATH = '/api/v1/qcli/marketplace';
+export const API_PATH = '/api/v1/qd/marketplace';
 
 // ---------------------------------------------------------------- shapes (store contract, sections 3 and 9)
 

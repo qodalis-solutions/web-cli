@@ -1641,7 +1641,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                 const wsUrl = await resolveServerWebSocketUrl(
                     context.services,
                     serverName,
-                    baseUrl.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:') + '/ws/v1/qcli/events',
+                    baseUrl.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:') + '/ws/v1/qd/events',
                     config.headers,
                 );
                 // Ctrl+C while the URL was being resolved

@@ -38,7 +38,7 @@ function csproj(v: ServerVars): string {
     <None Include="README.md" Pack="true" PackagePath="\\" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Qodalis.Cli" Version="${SERVER_NUGET_VERSION}" />
+    <PackageReference Include="Qodalis.Server" Version="${SERVER_NUGET_VERSION}" />
   </ItemGroup>
   <ItemGroup>
     <!-- The package's icon on the Console's plugins page -->
@@ -51,7 +51,7 @@ function csproj(v: ServerVars): string {
 function store(v: ServerVars): string {
     const cls = `${v.pascal}Store`;
     return `using System.Text;
-using Qodalis.Cli.Abstractions.Cache;
+using Qodalis.Server.Abstractions.Cache;
 
 namespace ${v.dotnetNamespace};
 
@@ -72,13 +72,13 @@ public sealed class ${cls}Options
 }
 
 /// <summary>
-/// The server's cache store (the contract <see cref="ICliCacheStore"/>): the core's cache does JSON, namespaces, single flight, stale-while-revalidate and
+/// The server's cache store (the contract <see cref="IQdCacheStore"/>): the core's cache does JSON, namespaces, single flight, stale-while-revalidate and
 /// counters; a store only keeps entries. This one keeps them in a dictionary so that the plugin builds, runs and passes its tests as generated. Every
 /// place where you talk to your backend is marked <c>BACKEND:</c>; the rest is the contract, which a real backend must keep too.
 /// </summary>
-public sealed class ${cls} : ICliCacheStore
+public sealed class ${cls} : IQdCacheStore
 {
-    private sealed record Item(CliCacheStored Stored, int Bytes, long Sequence);
+    private sealed record Item(QdCacheStored Stored, int Bytes, long Sequence);
 
     private readonly ${cls}Options _options;
     private readonly Func<long> _now;
@@ -93,12 +93,12 @@ public sealed class ${cls} : ICliCacheStore
     {
         _options = options ?? new ${cls}Options();
         _now = _options.Now ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        Limits = new CliCacheLimits(_options.MaxEntries, 67_108_864);
+        Limits = new QdCacheLimits(_options.MaxEntries, 67_108_864);
     }
 
     /// <summary>
     /// What the Cache page and <c>GET /cache/stats</c> call the store. The server words it itself only for <c>memory</c>, <c>redis</c>, <c>hybrid</c> and
-    /// <c>distributed</c>; any other name is shown as it is. (<c>QCLI_CACHE_BACKEND=redis|hybrid</c> makes the server fail the start unless the store has
+    /// <c>distributed</c>; any other name is shown as it is. (<c>QD_CACHE_BACKEND=redis|hybrid</c> makes the server fail the start unless the store has
     /// that name, so leave the variable unset for a store of your own; <c>memory</c> makes the server ignore the plugin.)
     /// </summary>
     public string Name => ${csString(v.name)};
@@ -116,7 +116,7 @@ public sealed class ${cls} : ICliCacheStore
     public bool Lists => true;
 
     /// <summary>The bounds of a memory store, shown by the stats. Return <c>null</c> when the backend bounds itself.</summary>
-    public CliCacheLimits? Limits { get; }
+    public QdCacheLimits? Limits { get; }
 
     /// <summary>Set by the cache: invoke it with the key of every entry the store removed to make room (not for a delete or an expiry).</summary>
     public Action<string>? EvictionListener { get; set; }
@@ -125,7 +125,7 @@ public sealed class ${cls} : ICliCacheStore
     public string? Describe() => ${csString(`${v.name} (in memory)`)};
 
     /// <summary>Called once when the server starts. Connect here (or lazily on the first command); <see cref="PingAsync"/> is what proves the backend answers.</summary>
-    public Task StartAsync(CliCacheStoreHost host, CancellationToken ct = default)
+    public Task StartAsync(QdCacheStoreHost host, CancellationToken ct = default)
     {
         // BACKEND: open the connection with _options.ConnectionString.
         _started = true;
@@ -153,22 +153,22 @@ public sealed class ${cls} : ICliCacheStore
 
     // BACKEND: the entry is what you store, as JSON text if you like (Value is already JSON text). The entry lives until StaleUntil; ExpiresAt is when it
     // stops being fresh, and between the two only GetOrCreate may answer it, so the store keeps it (a TTL of StaleUntil - now in your backend).
-    public Task<CliCacheStored?> GetAsync(string key, CancellationToken ct = default)
+    public Task<QdCacheStored?> GetAsync(string key, CancellationToken ct = default)
     {
         var full = _options.KeyPrefix + key;
         lock (_gate)
         {
-            if (!_items.TryGetValue(full, out var item)) return Task.FromResult<CliCacheStored?>(null);
+            if (!_items.TryGetValue(full, out var item)) return Task.FromResult<QdCacheStored?>(null);
             if (_now() >= item.Stored.StaleUntil)
             {
                 _items.Remove(full);
-                return Task.FromResult<CliCacheStored?>(null);
+                return Task.FromResult<QdCacheStored?>(null);
             }
-            return Task.FromResult<CliCacheStored?>(item.Stored);
+            return Task.FromResult<QdCacheStored?>(item.Stored);
         }
     }
 
-    public Task SetAsync(string key, CliCacheStored entry, CancellationToken ct = default)
+    public Task SetAsync(string key, QdCacheStored entry, CancellationToken ct = default)
     {
         var full = _options.KeyPrefix + key;
         var bytes = Encoding.UTF8.GetByteCount(entry.Value);
@@ -225,7 +225,7 @@ public sealed class ${cls} : ICliCacheStore
     }
 
     /// <summary>The keys that start with <paramref name="prefix"/> and contain <paramref name="q"/> (any case), sorted, one page (<paramref name="page"/> counts from 1) and the total. For people: the Cache page.</summary>
-    public Task<(IReadOnlyList<CliCacheKeyInfo> Items, int Total)> KeysAsync(string prefix, string q, int page, int size, CancellationToken ct = default)
+    public Task<(IReadOnlyList<QdCacheKeyInfo> Items, int Total)> KeysAsync(string prefix, string q, int page, int size, CancellationToken ct = default)
     {
         // BACKEND: scan the keys of this store; answer only the page asked for.
         lock (_gate)
@@ -237,13 +237,13 @@ public sealed class ${cls} : ICliCacheStore
                 .OrderBy(x => x.Key, StringComparer.Ordinal)
                 .ToList();
             var from = Math.Max(0, (page - 1) * size);
-            IReadOnlyList<CliCacheKeyInfo> items = [.. matching.Skip(from).Take(size).Select(x => new CliCacheKeyInfo(x.Key, x.Item.Bytes, Iso(x.Item.Stored.ExpiresAt), [.. x.Item.Stored.Tags]))];
+            IReadOnlyList<QdCacheKeyInfo> items = [.. matching.Skip(from).Take(size).Select(x => new QdCacheKeyInfo(x.Key, x.Item.Bytes, Iso(x.Item.Stored.ExpiresAt), [.. x.Item.Stored.Tags]))];
             return Task.FromResult((items, matching.Count));
         }
     }
 
     /// <summary>Entries and bytes of the store, and per namespace (the text of a key before its first <c>:</c>, <c>default</c> without one).</summary>
-    public Task<CliCacheStoreStats> StatsAsync(CancellationToken ct = default)
+    public Task<QdCacheStoreStats> StatsAsync(CancellationToken ct = default)
     {
         // BACKEND: a backend that cannot count cheaply may sample or keep counters; Lists = false answers zeros.
         lock (_gate)
@@ -251,11 +251,11 @@ public sealed class ${cls} : ICliCacheStore
             var now = _now();
             var live = _items.Where(p => now < p.Value.Stored.StaleUntil).ToList();
             var namespaces = live
-                .GroupBy(p => CliCacheLimitsAndNames.NamespaceOf(p.Key[_options.KeyPrefix.Length..]), StringComparer.Ordinal)
+                .GroupBy(p => QdCacheLimitsAndNames.NamespaceOf(p.Key[_options.KeyPrefix.Length..]), StringComparer.Ordinal)
                 .OrderBy(g => g.Key, StringComparer.Ordinal)
-                .Select(g => new CliCacheStoreNamespace(g.Key, g.Count(), g.Sum(p => (long)p.Value.Bytes)))
+                .Select(g => new QdCacheStoreNamespace(g.Key, g.Count(), g.Sum(p => (long)p.Value.Bytes)))
                 .ToList();
-            return Task.FromResult(new CliCacheStoreStats(live.Count, live.Sum(p => (long)p.Value.Bytes), namespaces));
+            return Task.FromResult(new QdCacheStoreStats(live.Count, live.Sum(p => (long)p.Value.Bytes), namespaces));
         }
     }
 
@@ -273,49 +273,49 @@ public sealed class ${cls} : ICliCacheStore
 function pluginEntry(v: ServerVars): string {
     const cls = `${v.pascal}Store`;
     return `using Microsoft.Extensions.DependencyInjection;
-using Qodalis.Cli.Abstractions.Config;
-using Qodalis.Cli.Cache;
-using Qodalis.Cli.Plugins;
+using Qodalis.Server.Abstractions.Config;
+using Qodalis.Server.Cache;
+using Qodalis.Server.Plugins;
 
 // The entry a server loads once the package is installed (from the Console's Plugin store or \`admin plugins install\`), or \`cli.AddPlugin<${v.pascal}PluginEntry>(options)\`
-// in code: it hands the server a cache store. Two plugins providing one is an error that names both; QCLI_CACHE_BACKEND=memory makes the server ignore the
+// in code: it hands the server a cache store. Two plugins providing one is an error that names both; QD_CACHE_BACKEND=memory makes the server ignore the
 // store. The health entry \`cache\` is registered by the server and is ok once PingAsync of the store answered.
 // More about what an entry can do (settings, an API, a Console page): https://cli.qodalis.com/docs/server-plugin-commands
-[assembly: CliPlugin(typeof(${v.dotnetNamespace}.${v.pascal}PluginEntry), Id = ${csString(v.name)})]
+[assembly: QdPlugin(typeof(${v.dotnetNamespace}.${v.pascal}PluginEntry), Id = ${csString(v.name)})]
 
 namespace ${v.dotnetNamespace};
 
-public sealed class ${v.pascal}PluginEntry : ICliPluginEntry
+public sealed class ${v.pascal}PluginEntry : IQdPluginEntry
 {
     public const string DefaultKeyPrefix = ${csString(PREFIX_DEFAULT)};
 
     /// <summary>The settings the Console edits (<c>config set ${v.name}.settings.&lt;key&gt;</c>).</summary>
-    public static IReadOnlyList<CliConfigSettingDefinition> Settings =>
+    public static IReadOnlyList<QdConfigSettingDefinition> Settings =>
     [
         new()
         {
-            Key = ${csString(CONNECTION_KEY)}, Label = ${csString(CONNECTION_LABEL)}, Type = CliConfigEntryTypes.Secret, RequiresRestart = true,
+            Key = ${csString(CONNECTION_KEY)}, Label = ${csString(CONNECTION_LABEL)}, Type = QdConfigEntryTypes.Secret, RequiresRestart = true,
             Description = ${csString(`${CONNECTION_TEXT}. Default: the environment variable ${connectionEnv(v)}`)},
         },
         new()
         {
-            Key = ${csString(PREFIX_KEY)}, Label = ${csString(PREFIX_LABEL)}, Type = CliConfigEntryTypes.String, Default = DefaultKeyPrefix, RequiresRestart = true, Validation = new CliConfigValidation { Max = 200 },
+            Key = ${csString(PREFIX_KEY)}, Label = ${csString(PREFIX_LABEL)}, Type = QdConfigEntryTypes.String, Default = DefaultKeyPrefix, RequiresRestart = true, Validation = new QdConfigValidation { Max = 200 },
             Description = ${csString(PREFIX_TEXT)},
         },
     ];
 
-    public void Register(CliPluginContext context)
+    public void Register(QdPluginContext context)
     {
-        var settings = context.BootSettings(new CliPluginSettingsOptions { Title = ${csString(v.title)}, Description = ${csString(`The ${v.title} cache store of the server`)}, Settings = [.. Settings] });
+        var settings = context.BootSettings(new QdPluginSettingsOptions { Title = ${csString(v.title)}, Description = ${csString(`The ${v.title} cache store of the server`)}, Settings = [.. Settings] });
         var connectionString = settings.Text(${csString(CONNECTION_KEY)}) is { Length: > 0 } c ? c : Environment.GetEnvironmentVariable(${csString(connectionEnv(v))})?.Trim() ?? "";
         // BACKEND: when the plugin cannot work without a connection string, mark Required = true on that setting and stop here:
         //   if (connectionString.Length == 0) { context.NeedsConfiguration(${csString(CONNECTION_KEY)}); return; }
         // The server then keeps its memory cache and the plugin waits for the setting.
         var prefix = KeyPrefix(settings.Text(${csString(PREFIX_KEY)}), context.Builder.ServerOptions.ResolveDeploymentId());
-        context.Builder.Services.AddCliCacheStore(_ => new ${cls}(new ${cls}Options { ConnectionString = connectionString, KeyPrefix = prefix }));
+        context.Builder.Services.AddQdCacheStore(_ => new ${cls}(new ${cls}Options { ConnectionString = connectionString, KeyPrefix = prefix }));
     }
 
-    /// <summary>The key prefix: the setting when given, else <c>qcli:cache:&lt;id&gt;:</c> (the deployment id is <c>default</c> when the host sets none).</summary>
+    /// <summary>The key prefix: the setting when given, else <c>qd:cache:&lt;id&gt;:</c> (the deployment id is <c>default</c> when the host sets none).</summary>
     public static string KeyPrefix(string? setting, string? deploymentId)
     {
         if (!string.IsNullOrWhiteSpace(setting) && setting != DefaultKeyPrefix) return setting;
@@ -350,14 +350,14 @@ function test(v: ServerVars): string {
     const cls = `${v.pascal}Store`;
     return `using System.Text;
 using System.Text.Json;
-using Qodalis.Cli.Abstractions.Cache;
+using Qodalis.Server.Abstractions.Cache;
 using Xunit;
 using ${v.dotnetNamespace};
 
 namespace ${v.dotnetNamespace}.Tests;
 
 /// <summary>
-/// What the server's cache needs from any store, written against the contract (<see cref="ICliCacheStore"/>): when you replace the in-memory sample with your
+/// What the server's cache needs from any store, written against the contract (<see cref="IQdCacheStore"/>): when you replace the in-memory sample with your
 /// backend, these tests must still pass (point <c>Make</c> at a test instance of it; keep the clock injectable or use short real sleeps).
 /// </summary>
 public class ${cls}Tests
@@ -367,7 +367,7 @@ public class ${cls}Tests
     private ${cls} Make(string keyPrefix = "", int maxEntries = 10_000, string connectionString = "") =>
         new(new ${cls}Options { Now = () => _now, KeyPrefix = keyPrefix, MaxEntries = maxEntries, ConnectionString = connectionString });
 
-    private CliCacheStored Entry(object? value, long? expiresIn = null, long? staleIn = null, params string[] tags) => new()
+    private QdCacheStored Entry(object? value, long? expiresIn = null, long? staleIn = null, params string[] tags) => new()
     {
         Value = JsonSerializer.Serialize(value),
         WrittenAt = _now,
@@ -381,7 +381,7 @@ public class ${cls}Tests
     [Fact]
     public void NamesItselfAndSaysWhetherCopiesShareItAndWhetherItLists()
     {
-        ICliCacheStore store = Make();
+        IQdCacheStore store = Make();
         Assert.Equal(${csString(v.name)}, store.Name);
         Assert.False(store.Shared);
         Assert.True(store.Lists);
@@ -391,16 +391,16 @@ public class ${cls}Tests
     [Fact]
     public void DescribeNeverCarriesTheConnectionString()
     {
-        ICliCacheStore store = Make(connectionString: "secret://user:hunter2@host");
+        IQdCacheStore store = Make(connectionString: "secret://user:hunter2@host");
         Assert.DoesNotContain("hunter2", store.Describe());
     }
 
     [Fact]
     public async Task PingCompletesOnceTheStoreStartedAndThrowsBefore()
     {
-        ICliCacheStore store = Make();
+        IQdCacheStore store = Make();
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.PingAsync());
-        await store.StartAsync(new CliCacheStoreHost("a", null!));
+        await store.StartAsync(new QdCacheStoreHost("a", null!));
         await store.PingAsync();
         await store.StopAsync();
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.PingAsync());
@@ -507,13 +507,13 @@ public class ${cls}Tests
         long Bytes(string value) => Size(JsonSerializer.Serialize(value));
         Assert.Equal(3, stats.Entries);
         Assert.Equal(Bytes("xx") + Bytes("yyy") + Bytes("é"), stats.Bytes);
-        Assert.Equal([new CliCacheStoreNamespace("a", 2, Bytes("xx") + Bytes("yyy")), new CliCacheStoreNamespace("default", 1, Bytes("é"))], stats.Namespaces);
+        Assert.Equal([new QdCacheStoreNamespace("a", 2, Bytes("xx") + Bytes("yyy")), new QdCacheStoreNamespace("default", 1, Bytes("é"))], stats.Namespaces);
     }
 
     [Fact]
     public async Task TheKeyPrefixStaysInsideTheStoreKeysComeBackWithoutIt()
     {
-        var store = Make("qcli:cache:prod:");
+        var store = Make("qd:cache:prod:");
         await store.SetAsync("a:1", Entry(1));
         Assert.Equal(["a:1"], (await store.KeysAsync("", "", 1, 10)).Items.Select(i => i.Key));
         Assert.True(await store.DeleteAsync("a:1"));
@@ -536,8 +536,8 @@ public class ${cls}Tests
     [Fact]
     public void TheKeyPrefixDefaultsToTheDeploymentId()
     {
-        Assert.Equal("qcli:cache:default:", ${v.pascal}PluginEntry.KeyPrefix("", null));
-        Assert.Equal("qcli:cache:staging:", ${v.pascal}PluginEntry.KeyPrefix("", "staging"));
+        Assert.Equal("qd:cache:default:", ${v.pascal}PluginEntry.KeyPrefix("", null));
+        Assert.Equal("qd:cache:staging:", ${v.pascal}PluginEntry.KeyPrefix("", "staging"));
         Assert.Equal("mine:", ${v.pascal}PluginEntry.KeyPrefix("mine:", "staging"));
     }
 }

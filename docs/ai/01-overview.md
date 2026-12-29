@@ -5,8 +5,8 @@
 A Qodalis CLI command is either a web plugin running in the browser or a server plugin running in a CLI server; the user types both in the same terminal.
 
 - **Web plugin**: a TypeScript package exporting an `ICliModule` (from `@qodalis/cli-core`) whose `processors` implement `ICliCommandProcessor`. It runs in the page, writes to the xterm.js terminal through `context.writer`, can prompt (`context.reader`), keep state, call HTTP APIs, go full screen, run background services. Use it for anything that can run in the browser: tools, formatters, games, UIs over a REST API, interactive prompts. A plugin does not have to live in web-cli: the six game plugins (`@qodalis/cli-2048`, `-minesweeper`, `-snake`, `-tetris`, `-wordle`, `-sudoku`) are built and published from their own repository, [qodalis-solutions/cli-games](https://github.com/qodalis-solutions/cli-games), with `@qodalis/cli-core` as a peer dependency; it is a complete example of an external plugin repository (tsup build, Jasmine/Karma tests, npm publish on push to `main`).
-- **Server plugin**: a processor/module for a Qodalis CLI server (`@qodalis/cli-server-abstractions` for Node, `Qodalis.Cli.Abstractions` for .NET, `qodalis-cli-server-abstractions` for Python). It runs on the server, receives the parsed command over HTTP and returns text or structured output (`text`, `table`, `list`, `json`, `key-value`). Use it when the command needs server resources: the filesystem, databases, secrets, OS processes, private networks. Server commands are also exposed as MCP tools when the server enables MCP.
-- The browser terminal discovers server commands at startup (`GET /api/v1/qcli/commands`) and registers a proxy for each one as `<server>:<command>` (e.g. `node:weather`) plus the bare name (`weather`) when no local command owns it.
+- **Server plugin**: a processor/module for a Qodalis CLI server (`@qodalis/server-abstractions` for Node, `Qodalis.Server.Abstractions` for .NET, `qodalis-server-abstractions` for Python). It runs on the server, receives the parsed command over HTTP and returns text or structured output (`text`, `table`, `list`, `json`, `key-value`). Use it when the command needs server resources: the filesystem, databases, secrets, OS processes, private networks. Server commands are also exposed as MCP tools when the server enables MCP.
+- The browser terminal discovers server commands at startup (`GET /api/v1/qd/commands`) and registers a proxy for each one as `<server>:<command>` (e.g. `node:weather`) plus the bare name (`weather`) when no local command owns it.
 - Rule of thumb: no secrets and no server-only resources -> web plugin; otherwise server plugin. Both can coexist (a web command can call a server through `context.http`).
 
 ### Packages
@@ -26,10 +26,10 @@ The npm, NuGet and PyPI packages a plugin author uses, by role.
 | `@qodalis/vue-cli` | Vue 3 wrapper: `Cli`, `CliPanel`, `CliConfigProvider`. |
 | `qodalis` | The `qd` / `qodalis` command-line tool: scaffold (`qd init`), sign in, publish to npm and the plugin store (`npm i -g qodalis`). |
 | `@qodalis/cli-<name>` | Published web plugins (`@qodalis/cli-guid`, `@qodalis/cli-todo`, ...). Each exports `<name>Module`. |
-| `@qodalis/cli-server-abstractions` (npm) | Node server plugin API. Server: `@qodalis/cli-server-node`. |
-| `Qodalis.Cli.Abstractions` (NuGet) | .NET server plugin API. Server: `Qodalis.Cli`. |
-| `qodalis-cli-server-abstractions` (PyPI, import `qodalis_cli_server_abstractions`) | Python server plugin API. Server: `qodalis-cli-server` (import `qodalis_cli`). |
-| `@qodalis/mcp-cli` | MCP server for AI assistants: docs search, API lookup, plugin scaffolding, and (with `QCLI_URL`) driving a CLI server. |
+| `@qodalis/server-abstractions` (npm) | Node server plugin API. Server: `@qodalis/server-node`. |
+| `Qodalis.Server.Abstractions` (NuGet) | .NET server plugin API. Server: `Qodalis.Server`. |
+| `qodalis-server-abstractions` (PyPI, import `qodalis_server_abstractions`) | Python server plugin API. Server: `qodalis-server` (import `qodalis_server`). |
+| `@qodalis/mcp-cli` | MCP server for AI assistants: docs search, API lookup, plugin scaffolding, and (with `QD_URL`) driving a CLI server. |
 
 ### Minimal core and plugins
 

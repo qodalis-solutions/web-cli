@@ -32,7 +32,7 @@ export class CliJobsService {
     ) {}
 
     private async request<T>(path: string, init?: RequestInit): Promise<T> {
-        const url = `${this.baseUrl}/api/v1/qcli/jobs${path}`;
+        const url = `${this.baseUrl}/api/v1/qd/jobs${path}`;
         const response = await fetch(url, {
             ...init,
             headers: {

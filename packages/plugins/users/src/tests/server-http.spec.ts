@@ -37,7 +37,7 @@ describe('withUnauthorizedHandler', () => {
         const onUnauthorized = jasmine.createSpy('onUnauthorized');
         const http = withUnauthorizedHandler(failingHttp(error), { onUnauthorized });
 
-        await expectAsync(http.get('http://s/api/v1/qcli/users')).toBeRejectedWith(error);
+        await expectAsync(http.get('http://s/api/v1/qd/users')).toBeRejectedWith(error);
         expect(onUnauthorized).toHaveBeenCalledOnceWith(error);
     });
 
@@ -68,10 +68,10 @@ describe('withUnauthorizedHandler', () => {
         const onUnauthorized = jasmine.createSpy('onUnauthorized');
         const http = withUnauthorizedHandler(failingHttp(error), {
             onUnauthorized,
-            ignore: (url, method) => method === 'POST' && url === 'http://s/api/v1/qcli/sessions',
+            ignore: (url, method) => method === 'POST' && url === 'http://s/api/v1/qd/sessions',
         });
 
-        await expectAsync(http.post('http://s/api/v1/qcli/sessions', {})).toBeRejectedWith(error);
+        await expectAsync(http.post('http://s/api/v1/qd/sessions', {})).toBeRejectedWith(error);
         expect(onUnauthorized).not.toHaveBeenCalled();
     });
 
@@ -79,14 +79,14 @@ describe('withUnauthorizedHandler', () => {
         const error = new CliHttpError('expired', 401);
         const onUnauthorized = jasmine.createSpy('onUnauthorized');
         const ignore = jasmine.createSpy('ignore').and.callFake(
-            (url: string, method: string) => method === 'POST' && url === 'http://s/api/v1/qcli/sessions',
+            (url: string, method: string) => method === 'POST' && url === 'http://s/api/v1/qd/sessions',
         );
         const http = withUnauthorizedHandler(failingHttp(error), { onUnauthorized, ignore });
 
         // GET /sessions with an expired token is a real session expiry
-        await expectAsync(http.get('http://s/api/v1/qcli/sessions')).toBeRejected();
+        await expectAsync(http.get('http://s/api/v1/qd/sessions')).toBeRejected();
 
-        expect(ignore).toHaveBeenCalledWith('http://s/api/v1/qcli/sessions', 'GET', undefined);
+        expect(ignore).toHaveBeenCalledWith('http://s/api/v1/qd/sessions', 'GET', undefined);
         expect(onUnauthorized).toHaveBeenCalledTimes(1);
     });
 

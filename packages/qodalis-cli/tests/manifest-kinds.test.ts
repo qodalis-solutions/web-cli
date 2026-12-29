@@ -82,7 +82,7 @@ test('store rules: declared css missing, .mjs entry, platform names, plugin id, 
     assert.deepEqual(fields(serverPkg({ plugin: '1kanban' })), [], 'the store accepts a leading digit');
     assert.deepEqual(fields(serverPkg({ plugin: 'a'.repeat(65) })), ['qodalis.plugin']);
     assert.deepEqual(fields(serverPkg({ plugin: '-x' })), ['qodalis.plugin']);
-    for (const bad of [{ python: 'qodalis-cli-x' }, { python: 'Qodalis_CLI.x' }, { python: 'qodalis.cli-qodalis-x' }, { python: '-x' }, { python: 'a~b' }, { dotnet: 'Qodalis.Cli.X' }, { dotnet: 'qodalis.cli' }, { dotnet: 'bad id' }]) {
+    for (const bad of [{ python: 'qodalis-cli-x' }, { python: 'Qodalis_CLI.x' }, { python: 'qodalis.cli-qodalis-x' }, { python: '-x' }, { python: 'a~b' }, { dotnet: 'Qodalis.Server.X' }, { dotnet: 'qodalis.cli' }, { dotnet: 'bad id' }]) {
         assert.deepEqual(fields(serverPkg({ platforms: bad })), ['qodalis.platforms'], JSON.stringify(bad));
     }
     assert.deepEqual(fields(serverPkg({ platforms: { python: 'acme-qodalis-x', dotnet: '1Acme.Qodalis.X' } })), []);

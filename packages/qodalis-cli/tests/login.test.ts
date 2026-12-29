@@ -9,7 +9,7 @@ import { defaultDeps } from '../src/deps';
 import { oneJson, withStore } from './helpers/with-store';
 
 const TTY = { isTTY: true, stdinTTY: true };
-const TOKEN = 'qcli_pat_browsertoken';
+const TOKEN = 'qd_pat_browsertoken';
 
 interface Opened {
     url: URL;
@@ -68,7 +68,7 @@ test('a callback with the wrong state is refused with 400 and the login keeps wa
         const result = await run(['login'], {
             openBrowser: async (raw) => {
                 const opened = parseOpened(raw);
-                const wrong = await callback(opened, { state: 'x'.repeat(opened.state.length), token: 'qcli_pat_evil' });
+                const wrong = await callback(opened, { state: 'x'.repeat(opened.state.length), token: 'qd_pat_evil' });
                 statuses.push(wrong.status);
                 assert.match(await wrong.text(), /State mismatch, sign-in refused/);
                 statuses.push((await callback(opened, { state: opened.state })).status); // no token
@@ -79,13 +79,13 @@ test('a callback with the wrong state is refused with 400 and the login keeps wa
         assert.deepEqual(statuses, [400, 400, 404, 200]);
         assert.equal(result.code, 0);
         assert.match(result.out, /Logged in as ada/);
-        assert.equal(store.requests.some((r) => r.authorization === 'Bearer qcli_pat_evil'), false);
+        assert.equal(store.requests.some((r) => r.authorization === 'Bearer qd_pat_evil'), false);
     });
 });
 
 test('a token the store rejects is ENEEDAUTH and nothing is saved', async () => {
     await withStore(TTY, async ({ h, store, run }) => {
-        const result = await run(['login'], { openBrowser: async (raw) => void (await callback(parseOpened(raw), { state: parseOpened(raw).state, token: 'qcli_pat_bad' })) });
+        const result = await run(['login'], { openBrowser: async (raw) => void (await callback(parseOpened(raw), { state: parseOpened(raw).state, token: 'qd_pat_bad' })) });
         assert.equal(result.code, 1);
         assert.match(result.err, /ENEEDAUTH/);
         assert.equal(new ConfigStore(h.home).loadToken(store.url), undefined);
@@ -177,18 +177,18 @@ test('timeout: ETIMEOUT after the wait, the listener is closed and no timer is l
 
 test('--token verifies with the store, saves it and prints the user; a bad token saves nothing', async () => {
     await withStore({}, async ({ h, store, run }) => {
-        store.addAccount('qcli_pat_flag', { name: 'grace' });
-        const ok = await run(['login', '--token', 'qcli_pat_flag']);
+        store.addAccount('qd_pat_flag', { name: 'grace' });
+        const ok = await run(['login', '--token', 'qd_pat_flag']);
         assert.equal(ok.code, 0);
         assert.equal(ok.out, `Logged in as grace on ${store.url}.\n`);
-        assert.deepEqual(new ConfigStore(h.home).loadToken(store.url), { token: 'qcli_pat_flag', user: 'grace' });
+        assert.deepEqual(new ConfigStore(h.home).loadToken(store.url), { token: 'qd_pat_flag', user: 'grace' });
 
-        const bad = await run(['login', '--token', 'qcli_pat_nope', '--registry', store.url]);
+        const bad = await run(['login', '--token', 'qd_pat_nope', '--registry', store.url]);
         assert.equal(bad.code, 1);
         assert.match(bad.err, /ENEEDAUTH/);
-        assert.equal(new ConfigStore(h.home).loadToken(store.url)?.token, 'qcli_pat_flag');
+        assert.equal(new ConfigStore(h.home).loadToken(store.url)?.token, 'qd_pat_flag');
 
-        const json = oneJson((await run(['login', '--token', 'qcli_pat_flag', '--json'])).out) as { user: { name: string }; registry: string };
+        const json = oneJson((await run(['login', '--token', 'qd_pat_flag', '--json'])).out) as { user: { name: string }; registry: string };
         assert.deepEqual([json.user.name, json.registry], ['grace', store.url]);
     });
 });
@@ -200,7 +200,7 @@ test('without a terminal login explains --token (exit 2); with QODALIS_TOKEN set
         assert.match(none.err, /EUSAGE/);
         assert.match(none.err, /qd login --token <token>/);
     });
-    await withStore({ env: { QODALIS_TOKEN: 'qcli_pat_env' } }, async ({ run }) => {
+    await withStore({ env: { QODALIS_TOKEN: 'qd_pat_env' } }, async ({ run }) => {
         const result = await run(['login']);
         assert.equal(result.code, 2);
         assert.match(result.err, /warn QODALIS_TOKEN is set and wins over the saved token/);
@@ -209,24 +209,24 @@ test('without a terminal login explains --token (exit 2); with QODALIS_TOKEN set
 });
 
 test('QODALIS_TOKEN wins over the saved token; --token flag wins over both', async () => {
-    await withStore({ env: { QODALIS_TOKEN: 'qcli_pat_env' } }, async ({ store, run, signIn }) => {
-        signIn({ name: 'saved' }, 'qcli_pat_saved');
-        store.addAccount('qcli_pat_env', { name: 'envuser' });
-        store.addAccount('qcli_pat_flag', { name: 'flaguser' });
+    await withStore({ env: { QODALIS_TOKEN: 'qd_pat_env' } }, async ({ store, run, signIn }) => {
+        signIn({ name: 'saved' }, 'qd_pat_saved');
+        store.addAccount('qd_pat_env', { name: 'envuser' });
+        store.addAccount('qd_pat_flag', { name: 'flaguser' });
         assert.match((await run(['whoami'])).out, /^envuser /);
-        assert.match((await run(['whoami', '--token', 'qcli_pat_flag'])).out, /^flaguser /);
+        assert.match((await run(['whoami', '--token', 'qd_pat_flag'])).out, /^flaguser /);
     });
 });
 
 test('logout removes the saved token for the registry only; it says so when nobody was signed in and when the env token still applies', async () => {
     await withStore({}, async ({ h, store, run, signIn }) => {
         signIn();
-        new ConfigStore(h.home).saveToken('https://other.example', 'qcli_pat_other');
+        new ConfigStore(h.home).saveToken('https://other.example', 'qd_pat_other');
         const out = await run(['logout']);
         assert.match(out.out, new RegExp(`Logged out of ${store.url}\\.`));
         assert.match(out.out, /stays valid until it expires or you revoke it at .*\/account\/tokens/);
         assert.equal(new ConfigStore(h.home).loadToken(store.url), undefined);
-        assert.equal(new ConfigStore(h.home).loadToken('https://other.example')?.token, 'qcli_pat_other');
+        assert.equal(new ConfigStore(h.home).loadToken('https://other.example')?.token, 'qd_pat_other');
         const again = await run(['logout']);
         assert.equal(again.code, 0);
         assert.equal(again.out, 'Not signed in.\n');
@@ -241,9 +241,9 @@ test('helpers: device names are sanitized, pasted text is parsed', () => {
     assert.equal(sanitizeDevice("Ada's MacBook (2)"), 'Ada-s MacBook -2-');
     assert.equal(sanitizeDevice('x'.repeat(80)).length, 50);
     assert.equal(sanitizeDevice(''), 'computer');
-    assert.deepEqual(tokenFromPaste('qcli_pat_abc', 'S'), { token: 'qcli_pat_abc' });
-    assert.deepEqual(tokenFromPaste('http://127.0.0.1:5000/callback?state=S&token=qcli_pat_abc', 'S'), { token: 'qcli_pat_abc' });
-    assert.ok(tokenFromPaste('http://127.0.0.1:5000/callback?state=T&token=qcli_pat_abc', 'S').problem);
+    assert.deepEqual(tokenFromPaste('qd_pat_abc', 'S'), { token: 'qd_pat_abc' });
+    assert.deepEqual(tokenFromPaste('http://127.0.0.1:5000/callback?state=S&token=qd_pat_abc', 'S'), { token: 'qd_pat_abc' });
+    assert.ok(tokenFromPaste('http://127.0.0.1:5000/callback?state=T&token=qd_pat_abc', 'S').problem);
     assert.ok(tokenFromPaste('http://127.0.0.1:5000/other?state=S&token=x', 'S').problem);
     assert.ok(tokenFromPaste('http://127.0.0.1:5000/callback?state=S', 'S').problem);
     assert.ok(tokenFromPaste('nonsense', 'S').problem);

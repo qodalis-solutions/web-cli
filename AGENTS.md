@@ -43,7 +43,7 @@ Build order is `core` -> `cli` -> `angular-cli` -> plugins -> wrappers -> apps. 
 - Processors implement `ICliCommandProcessor` (`packages/core/src/lib/interfaces/command-processor.ts`). Write output through `context.writer`, prompts through `context.reader`, requests through `context.http`, and state through `context.state` with `stateConfiguration`.
 - Plugins depend only on `@qodalis/cli-core`, never on a framework.
 - Translations go in `ICliModule.translations`, keyed `cli.<command path>.<key>`. Always pass the English default to `translator.t()`.
-- API details and examples: https://cli.qodalis.com/llms-full.txt, or the `qcli_docs_search` / `qcli_api` tools of `@qodalis/mcp-cli`.
+- API details and examples: https://cli.qodalis.com/llms-full.txt, or the `qd_docs_search` / `qd_api` tools of `@qodalis/mcp-cli`.
 
 ## Conventions
 

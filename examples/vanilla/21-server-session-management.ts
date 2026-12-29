@@ -5,7 +5,7 @@
  * When `server` is set in the module config, all user CRUD, login,
  * session tracking, groups and the audit log are delegated over HTTP
  * to a Qodalis CLI server that has the users plugin installed
- * (cli-server-node, cli-server-dotnet or cli-server-python).
+ * (server-node, server-dotnet or server-python).
  *
  * Features:
  *   - usersModule.configure({ server }) pointing at a CliServerConfig name
@@ -30,9 +30,9 @@ import { usersModule } from '@qodalis/cli-users';
 //
 // `server` must match the `name` of an entry in `options.servers`. The server
 // users plugin is the authority (permissions, sessions, audit); the CLI:
-//   - signs in with POST /api/v1/qcli/sessions and keeps the bearer token
+//   - signs in with POST /api/v1/qd/sessions and keeps the bearer token
 //     (set `persistToken: false` to keep it in memory only)
-//   - restores the session on reload via GET /api/v1/qcli/sessions/current
+//   - restores the session on reload via GET /api/v1/qd/sessions/current
 //   - sends the token with every request to that server (exec, files, ...)
 //   - signs out automatically on 401 or when an admin kicks the session
 const serverUsersModule = usersModule.configure({
@@ -97,10 +97,10 @@ engine.start().then(() => {
     // Try in the terminal:
     //   login root            — prompts for password, stores the token
     //   whoami                — user info from the server session
-    //   adduser bob --email=bob@x.io   — POST /api/v1/qcli/users (users:create)
+    //   adduser bob --email=bob@x.io   — POST /api/v1/qd/users (users:create)
     //   groupadd ops --permissions=sessions:*  — a role, enforced by the server
     //   sessions              — list active sessions (sessions:read)
     //   session-kick <id>     — force-logout a session; that client logs out itself
     //   last                  — server-side login/logout history
-    //   logout                — DELETE /api/v1/qcli/sessions/current and clears the token
+    //   logout                — DELETE /api/v1/qd/sessions/current and clears the token
 });

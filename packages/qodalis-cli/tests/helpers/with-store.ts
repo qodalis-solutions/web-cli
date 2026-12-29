@@ -21,7 +21,7 @@ export async function withStore(options: HarnessOptions, body: (env: StoreEnv) =
             h,
             store,
             run: (argv, overrides) => h.exec(argv, { fetch: globalThis.fetch, ...overrides }),
-            signIn(account = {}, token = 'qcli_pat_testtoken1') {
+            signIn(account = {}, token = 'qd_pat_testtoken1') {
                 const full = store.addAccount(token, { name: 'ada', ...account });
                 new ConfigStore(h.home).saveToken(store.url, token, full.name);
                 return { token, account: full };

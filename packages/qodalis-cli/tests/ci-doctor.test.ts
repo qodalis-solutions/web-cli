@@ -145,7 +145,7 @@ test('doctor: not signed in and npm not signed in are warnings, not failures; mi
         assert.match(nonpm.out, /fail\s+Node\s+16\.20\.0 \(qd needs >= 20\.17\)/);
         assert.match(nonpm.out, /fail\s+npm\s+npm was not found/);
 
-        const bad = await run(['doctor', '--token', 'qcli_pat_nope'], { spawn: spawnWith({ stdout: 'x' }) });
+        const bad = await run(['doctor', '--token', 'qd_pat_nope'], { spawn: spawnWith({ stdout: 'x' }) });
         assert.equal(bad.code, 1);
         assert.match(bad.out, /fail\s+Store sign-in\s+the saved token was rejected/);
         signIn();
@@ -153,9 +153,9 @@ test('doctor: not signed in and npm not signed in are warnings, not failures; mi
 });
 
 test('doctor: env token wins over the saved token (warn); manifest errors fail; an unclaimed scope warns', async () => {
-    await withStore({ env: { QODALIS_TOKEN: 'qcli_pat_env' } }, async ({ h, store, run, signIn }) => {
+    await withStore({ env: { QODALIS_TOKEN: 'qd_pat_env' } }, async ({ h, store, run, signIn }) => {
         signIn();
-        store.addAccount('qcli_pat_env', { name: 'envuser' });
+        store.addAccount('qd_pat_env', { name: 'envuser' });
         fs.writeFileSync(path.join(h.cwd, 'package.json'), JSON.stringify({ name: '@ada/x', version: '1.0.0', keywords: [] }));
         const { code, out } = await run(['doctor'], { spawn: spawnWith({ stdout: 'x' }) });
         assert.equal(code, 1);

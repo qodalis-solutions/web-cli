@@ -298,7 +298,7 @@ describe('usersModule lifecycle', () => {
             const user = { id: 'u1', name: 'root', email: 'root@localhost', groups: ['admin'], disabled: false, createdAt: 1, updatedAt: 1 };
             const session = { id: 'S1', user, permissions: ['*'], loginTime: 1, lastActivity: 1 };
             const respond = async (method: string, url: string, _b?: any, o?: any) => {
-                calls.push(`${method} ${url.replace('http://srv/api/v1/qcli', '')} ${o?.headers?.Authorization ?? ''}`.trim());
+                calls.push(`${method} ${url.replace('http://srv/api/v1/qd', '')} ${o?.headers?.Authorization ?? ''}`.trim());
                 if (method === 'POST' && url.endsWith('/sessions')) return { token: 'TOKEN', session };
                 if (method === 'POST' && url.endsWith('/sessions/ws-ticket')) return { ticket: 'T1', expiresIn: 30 };
                 if (!state.valid) throw new CliHttpError('unauthorized', 401, 'Unauthorized', { error: 'not authenticated' });

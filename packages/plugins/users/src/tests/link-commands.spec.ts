@@ -26,7 +26,7 @@ function fakeServer(config: { approveStatus?: number; permissions?: string[] } =
         throw new CliHttpError(error, status, 'Error', { error });
     };
     const respond = async (method: string, url: string, body?: any, options?: any): Promise<any> => {
-        const path = url.replace('http://srv/api/v1/qcli', '');
+        const path = url.replace('http://srv/api/v1/qd', '');
         calls.push({ method, path, body, auth: options?.headers?.Authorization });
         if (path === '/sessions/current' && method === 'GET') return session;
         const match = /^\/link\/code\/([^/]+)(?:\/(approve|deny))?$/.exec(path);

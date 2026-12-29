@@ -216,8 +216,8 @@ test('NuGet ids may start with a digit; reserved or foreign prefixes are refused
 });
 
 test('PyPI names are checked after PEP 503 normalisation', async () => {
-    assert.throws(() => derivePythonPackageName('qd', 'x', '@qodalis.cli'), /reserves qodalis-cli/);
-    assert.throws(() => derivePythonPackageName('qd', 'x', '@qodalis_cli'), /reserves qodalis-cli/);
+    assert.throws(() => derivePythonPackageName('qd', 'x', '@qodalis.cli'), /reserves qodalis-server/);
+    assert.throws(() => derivePythonPackageName('qd', 'x', '@qodalis_server'), /reserves qodalis-server/);
     await withHarness({}, async (h) => {
         const r = await h.exec(['init', 'x', '--kind', 'server', '--package', '@qodalis.cli/x', '--platform', 'python', '--no-install']);
         assert.equal(r.code, 2);

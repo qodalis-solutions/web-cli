@@ -38,7 +38,7 @@ function fakeServerFetch(hosts: string[], seenHeaders: Record<string, string>[] 
         seenHeaders.push({ ...((init?.headers as Record<string, string>) ?? {}) });
         const json = (body: unknown) =>
             Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
-        if (url.endsWith('/api/qcli/versions')) return json({ supportedVersions: [1], preferredVersion: 1 });
+        if (url.endsWith('/api/qd/versions')) return json({ supportedVersions: [1], preferredVersion: 1 });
         if (url.endsWith('/commands')) return json([{ command: 'echo', description: 'Echo from the server' }]);
         return Promise.resolve(new Response('', { status: 404 }));
     }) as typeof fetch);

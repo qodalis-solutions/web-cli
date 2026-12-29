@@ -1,4 +1,4 @@
-import { CliServerCapabilities } from '@qodalis/cli-core';
+import { CliServerCapabilities, OLD_SERVER_MESSAGE, ServerVersionNegotiator } from '@qodalis/cli-core';
 
 // Talking to a server before it is linked: is it a Qodalis CLI server, and the
 // link request (browser approval), password sign-in and token creation.
@@ -30,7 +30,7 @@ export type CliLinkPoll =
     | { status: 'expired' }
     | { status: 'approved'; token: string; userName?: string };
 
-const V1 = '/api/v1/qcli';
+const V1 = '/api/v1/qd';
 
 /** Text from a server, safe to print: control characters (terminal escapes) dropped. */
 export function plainText(value: unknown): string {
@@ -46,19 +46,22 @@ async function readJson<T>(response: Response): Promise<T | null> {
 }
 
 /**
- * Whether `url` is a Qodalis CLI server: `GET /api/qcli/versions` answers with
+ * Whether `url` is a Qodalis CLI server: `GET /api/qd/versions` answers with
  * its supported versions. Throws with the reason when not.
  */
 export async function probeServer(fetchFn: CliFetch, url: string): Promise<CliServerProbe> {
     let versions: Response;
     try {
-        versions = await fetchFn(`${url}/api/qcli/versions`, { headers: { Accept: 'application/json' } });
+        versions = await fetchFn(`${url}/api/qd/versions`, { headers: { Accept: 'application/json' } });
     } catch (e) {
         throw new Error(`Cannot reach ${url}: ${(e as Error).message || 'network error'}`, { cause: e });
     }
     const body = versions.ok ? await readJson<{ supportedVersions?: unknown }>(versions) : null;
     if (!body || !Array.isArray(body.supportedVersions)) {
-        throw new Error(`${url} is not a Qodalis CLI server (no version discovery at /api/qcli/versions)`);
+        if (await ServerVersionNegotiator.isOlderServer(url, fetchFn)) {
+            throw new Error(OLD_SERVER_MESSAGE);
+        }
+        throw new Error(`${url} is not a Qodalis CLI server (no version discovery at /api/qd/versions)`);
     }
     let capabilities: CliServerCapabilities | null = null;
     try {

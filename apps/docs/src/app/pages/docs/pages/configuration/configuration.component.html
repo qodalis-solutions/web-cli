@@ -277,7 +277,7 @@
         Static or dynamic headers sent with every HTTP request. Use a function
         for rotating tokens (e.g. JWTs). WebSockets never carry them: the
         browser cannot set socket headers, so the client trades them for a
-        single-use ticket (<code>POST /api/v1/qcli/sessions/ws-ticket</code>,
+        single-use ticket (<code>POST /api/v1/qd/sessions/ws-ticket</code>,
         users plugin) and connects with <code>?ticket=</code>. A server without
         that endpoint gets unauthenticated sockets and a console warning. With
         the users module loaded for the server, leave <code>headers</code> out:
@@ -306,7 +306,7 @@
       <td>
         How the <code>server-health:&lt;name&gt;</code> background service
         (see <code>services</code>) watches the server: it pings
-        <code>/api/qcli/versions</code> every <code>interval</code> ms while
+        <code>/api/qd/versions</code> every <code>interval</code> ms while
         connected and marks the server disconnected when it stops answering;
         while it is down (also when it was down at startup) it retries without
         a limit, from <code>retryDelay</code> doubling up to

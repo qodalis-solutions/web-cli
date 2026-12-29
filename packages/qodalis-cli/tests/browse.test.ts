@@ -179,7 +179,7 @@ test('ls: empty says what to do; not signed in is ENEEDAUTH; a bad token says it
         assert.match(empty.out, /No plugins yet\. Run qd publish in your plugin's folder: it claims the package and submits it/);
         assert.deepEqual(oneJson((await run(['ls', '--json'])).out), { items: [], total: 0 });
 
-        const rejected = await run(['ls'], { env: { QODALIS_TOKEN: 'qcli_pat_unknown', QODALIS_REGISTRY: store.url } });
+        const rejected = await run(['ls'], { env: { QODALIS_TOKEN: 'qd_pat_unknown', QODALIS_REGISTRY: store.url } });
         assert.match(rejected.err, /ENEEDAUTH: the saved token was rejected/);
         void h;
     });
@@ -202,7 +202,7 @@ test('network failure is ENETWORK with a hint; a timeout too; --verbose logs req
     await withStore(N, async ({ store, run, signIn }) => {
         const { token } = signIn();
         const verbose = await run(['whoami', '--verbose']);
-        assert.match(verbose.err, /debug GET http:\/\/127\.0\.0\.1:\d+\/api\/v1\/qcli\/marketplace\/me -> 200/);
+        assert.match(verbose.err, /debug GET http:\/\/127\.0\.0\.1:\d+\/api\/v1\/qd\/marketplace\/me -> 200/);
         assert.ok(!verbose.err.includes(token) && !verbose.out.includes(token));
 
         await store.close();

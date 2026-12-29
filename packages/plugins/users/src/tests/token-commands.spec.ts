@@ -54,7 +54,7 @@ function fakeServer(config: { permissions?: 'missing' | 'empty' } = {}) {
         throw new CliHttpError(error, status, 'Error', { error });
     };
     const respond = async (method: string, url: string, body?: any, options?: any): Promise<any> => {
-        const path = url.replace('http://srv/api/v1/qcli', '');
+        const path = url.replace('http://srv/api/v1/qd', '');
         calls.push({ method, path, body, auth: options?.headers?.Authorization });
         if (path === '/sessions/current' && method === 'GET') return session;
         if (path.startsWith('/permissions') && method === 'GET') {
@@ -81,7 +81,7 @@ function fakeServer(config: { permissions?: 'missing' | 'empty' } = {}) {
                     permissions: body.permissions ?? null,
                 };
                 tokens.push(apiToken);
-                return { token: `qcli_pat_secret${apiToken.id}`, apiToken };
+                return { token: `qd_pat_secret${apiToken.id}`, apiToken };
             }
             if (method === 'DELETE') {
                 const id = decodeURIComponent(path.slice('/tokens/'.length));
@@ -142,9 +142,9 @@ describe('token commands (server mode)', () => {
         const r = await run('token create ci-bot');
         expect(r.err).toBe(WARNING);
         expect(r.out).toContain("Token 'ci-bot' created (id tok-1, expires");
-        expect(r.out).toContain('qcli_pat_secrettok-1');
+        expect(r.out).toContain('qd_pat_secrettok-1');
         expect(r.out).toContain(
-            'claude mcp add --transport http qcli http://srv/api/qcli/mcp --header "Authorization: Bearer qcli_pat_secrettok-1"',
+            'claude mcp add --transport http qd http://srv/api/qd/mcp --header "Authorization: Bearer qd_pat_secrettok-1"',
         );
         const post = srv.calls.find((c) => c.method === 'POST' && c.path === '/tokens')!;
         expect(post.body).toEqual({ name: 'ci-bot' });
@@ -406,14 +406,14 @@ describe('token helpers', () => {
 
     it('claudeMcpAddExample falls back to a placeholder without a server URL', () => {
         expect(claudeMcpAddExample(undefined, 'T')).toBe(
-            'claude mcp add --transport http qcli <server>/api/qcli/mcp --header "Authorization: Bearer T"',
+            'claude mcp add --transport http qd <server>/api/qd/mcp --header "Authorization: Bearer T"',
         );
-        expect(claudeMcpAddExample('https://cli.example.com/', 'T')).toContain('https://cli.example.com/api/qcli/mcp');
+        expect(claudeMcpAddExample('https://cli.example.com/', 'T')).toContain('https://cli.example.com/api/qd/mcp');
     });
 
     it('custom backends exposing baseUrl get the right server URL', async () => {
         const srv = fakeServer();
-        const { rt } = await harness({ backend: new CliHttpUsersBackend('http://srv/api/v1/qcli', srv.http) });
+        const { rt } = await harness({ backend: new CliHttpUsersBackend('http://srv/api/v1/qd', srv.http) });
         expect(rt.tokens.serverUrl).toBe('http://srv');
         expect(rt.tokens.supported).toBeTrue();
     });

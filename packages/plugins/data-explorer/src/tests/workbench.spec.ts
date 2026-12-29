@@ -773,7 +773,7 @@ describe('data explorer workbench commands', () => {
                 headers: {
                     'Content-Type': type,
                     'Content-Disposition': `attachment; filename="main-20261226-101010.${format}"`,
-                    'X-Qcli-Export-Max-Rows': '100000',
+                    'X-Qd-Export-Max-Rows': '100000',
                     ...headers,
                 },
             });
@@ -819,12 +819,12 @@ describe('data explorer workbench commands', () => {
         });
 
         it('says when the export reached the limit', async () => {
-            await exportAfterQuery('ndjson', exportResponse('ndjson', '{"a":1}\n{"a":2}\n', { 'X-Qcli-Export-Max-Rows': '2' }));
+            await exportAfterQuery('ndjson', exportResponse('ndjson', '{"a":1}\n{"a":2}\n', { 'X-Qd-Export-Max-Rows': '2' }));
             expect(fc.plain()).toContain('The export reached the limit of 2 rows; there may be more.');
         });
 
         it('does not say it when under the limit', async () => {
-            await exportAfterQuery('ndjson', exportResponse('ndjson', '{"a":1}\n', { 'X-Qcli-Export-Max-Rows': '2' }));
+            await exportAfterQuery('ndjson', exportResponse('ndjson', '{"a":1}\n', { 'X-Qd-Export-Max-Rows': '2' }));
             expect(fc.plain()).not.toContain('reached the limit');
         });
 

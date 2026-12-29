@@ -31,34 +31,34 @@ describe('WebSocket auth (tickets)', () => {
 
     it('fetches a ticket with the headers when no provider issues tickets, never putting them in the URL', async () => {
         fetchSpy.and.resolveTo(ticketResponse('T9'));
-        const url = await resolveServerWebSocketUrl(setup([bearer]), 'node', 'ws://h/ws/v1/qcli/events');
+        const url = await resolveServerWebSocketUrl(setup([bearer]), 'node', 'ws://h/ws/v1/qd/events');
 
-        expect(url).toBe('ws://h/ws/v1/qcli/events?ticket=T9');
+        expect(url).toBe('ws://h/ws/v1/qd/events?ticket=T9');
         expect(url).not.toContain('SECRET');
         expect(url).not.toContain('_header_');
         const [endpoint, init] = fetchSpy.calls.mostRecent().args;
-        expect(endpoint).toBe('http://h/api/v1/qcli/sessions/ws-ticket');
+        expect(endpoint).toBe('http://h/api/v1/qd/sessions/ws-ticket');
         expect(init.method).toBe('POST');
         expect(init.headers.Authorization).toBe('Bearer SECRET');
     });
 
     it('asks the ticket endpoint under the server base path, over https for wss', async () => {
         fetchSpy.and.resolveTo(ticketResponse('T2'));
-        const url = await buildServerWebSocketUrl('wss://h/app/ws/v1/qcli/logs?level=info', { 'X-Api-Key': 'k' });
+        const url = await buildServerWebSocketUrl('wss://h/app/ws/v1/qd/logs?level=info', { 'X-Api-Key': 'k' });
 
-        expect(fetchSpy.calls.mostRecent().args[0]).toBe('https://h/app/api/v1/qcli/sessions/ws-ticket');
-        expect(url).toBe('wss://h/app/ws/v1/qcli/logs?level=info&ticket=T2');
+        expect(fetchSpy.calls.mostRecent().args[0]).toBe('https://h/app/api/v1/qd/sessions/ws-ticket');
+        expect(url).toBe('wss://h/app/ws/v1/qd/logs?level=info&ticket=T2');
     });
 
     it('connects without credentials and warns once when the server issues no ticket', async () => {
         fetchSpy.and.resolveTo(new Response('', { status: 404 }));
         const headers = { Authorization: 'Bearer SECRET' };
 
-        expect(await buildServerWebSocketUrl('ws://no-ticket/ws/v1/qcli/events', headers)).toBe(
-            'ws://no-ticket/ws/v1/qcli/events',
+        expect(await buildServerWebSocketUrl('ws://no-ticket/ws/v1/qd/events', headers)).toBe(
+            'ws://no-ticket/ws/v1/qd/events',
         );
-        expect(await buildServerWebSocketUrl('ws://no-ticket/ws/v1/qcli/shell', headers)).toBe(
-            'ws://no-ticket/ws/v1/qcli/shell',
+        expect(await buildServerWebSocketUrl('ws://no-ticket/ws/v1/qd/shell', headers)).toBe(
+            'ws://no-ticket/ws/v1/qd/shell',
         );
         expect(warnSpy).toHaveBeenCalledTimes(1);
         expect(warnSpy.calls.mostRecent().args[0]).not.toContain('unsafeHeadersInWebSocketUrl');
@@ -67,8 +67,8 @@ describe('WebSocket auth (tickets)', () => {
 
     it('a network error while fetching the ticket also falls back to no credentials', async () => {
         fetchSpy.and.rejectWith(new TypeError('Failed to fetch'));
-        expect(await buildServerWebSocketUrl('ws://down/ws/v1/qcli/events', { Authorization: 'Bearer SECRET' })).toBe(
-            'ws://down/ws/v1/qcli/events',
+        expect(await buildServerWebSocketUrl('ws://down/ws/v1/qd/events', { Authorization: 'Bearer SECRET' })).toBe(
+            'ws://down/ws/v1/qd/events',
         );
     });
 
@@ -96,12 +96,12 @@ describe('WebSocket auth (tickets)', () => {
             getWebSocketParams: async (name) => (name === 'node' ? { ticket: 'T1' } : undefined),
         };
         const services = setup([ticketing]);
-        const url = await resolveServerWebSocketUrl(services, 'node', 'ws://h/ws/v1/qcli/logs?level=info');
-        expect(url).toBe('ws://h/ws/v1/qcli/logs?level=info&ticket=T1');
+        const url = await resolveServerWebSocketUrl(services, 'node', 'ws://h/ws/v1/qd/logs?level=info');
+        expect(url).toBe('ws://h/ws/v1/qd/logs?level=info&ticket=T1');
         expect(url).not.toContain('SECRET');
         // other servers get no header params either
-        expect(await resolveServerWebSocketUrl(services, 'python', 'ws://p/ws/v1/qcli/events')).toBe(
-            'ws://p/ws/v1/qcli/events',
+        expect(await resolveServerWebSocketUrl(services, 'python', 'ws://p/ws/v1/qd/events')).toBe(
+            'ws://p/ws/v1/qd/events',
         );
     });
 

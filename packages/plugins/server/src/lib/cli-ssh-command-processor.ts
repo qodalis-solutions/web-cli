@@ -285,7 +285,7 @@ export class CliSshCommandProcessor implements ICliCommandProcessor {
         serverName: string,
         context: ICliExecutionContext,
     ): Promise<void> {
-        const path = `/ws/v1/qcli/shell?cols=${context.terminal.cols}&rows=${context.terminal.rows}`;
+        const path = `/ws/v1/qd/shell?cols=${context.terminal.cols}&rows=${context.terminal.rows}`;
         return runShellSession(connection, path, context, {
             base: this,
             texts: sshSessionTexts(serverName, (event) => describeShellClose(event, serverName)),
@@ -405,7 +405,7 @@ export class CliSshCommandProcessor implements ICliCommandProcessor {
         rows: number,
         cmd?: string,
     ): Promise<string> {
-        let path = `/ws/v1/qcli/shell?cols=${cols}&rows=${rows}`;
+        let path = `/ws/v1/qd/shell?cols=${cols}&rows=${rows}`;
         if (cmd) {
             path += `&cmd=${encodeURIComponent(cmd)}`;
         }

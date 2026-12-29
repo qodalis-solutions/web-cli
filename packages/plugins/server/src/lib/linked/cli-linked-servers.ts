@@ -112,7 +112,7 @@ export function suggestServerName(url: string, taken: (name: string) => boolean)
     return candidate;
 }
 
-/** `qcli_pat_…abcd` → `••••abcd`. */
+/** `qd_pat_…abcd` → `••••abcd`. */
 export function maskToken(token: string | undefined): string {
     if (!token) return '-';
     return `••••${token.slice(-4)}`;

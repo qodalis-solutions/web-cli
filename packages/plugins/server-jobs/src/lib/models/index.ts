@@ -109,7 +109,7 @@ export interface JobStatsJobDto extends JobRunSummaryDto {
     recent: { id: string; status: string; startedAt: string; duration: number | null }[];
 }
 
-/** `GET /api/v1/qcli/jobs/stats` (servers 1.0.0-beta.19): runs of the last 24 hours by default. */
+/** `GET /api/v1/qd/jobs/stats` (servers 1.0.0-beta.19): runs of the last 24 hours by default. */
 export interface JobStatsResponse {
     since: string;
     until: string;

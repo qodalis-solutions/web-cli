@@ -493,7 +493,7 @@ function sseStream() {
 describe('Server output v2: requests and prompts', () => {
     function connection(): CliServerConnection {
         const c = new CliServerConnection({ name: 'node', url: 'http://srv' });
-        (c as any)._basePath = 'http://srv/api/v1/qcli';
+        (c as any)._basePath = 'http://srv/api/v1/qd';
         return c;
     }
 

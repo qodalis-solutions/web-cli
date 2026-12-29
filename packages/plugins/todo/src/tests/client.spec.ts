@@ -8,7 +8,7 @@ describe('tasks client', () => {
         const calls = installApi({ 'GET /tasks': { items: [], total: 0 } });
         const client = new TasksClient('main', 'https://main.test/', () => ({ Authorization: 'Bearer x' }));
         await client.listTasks({ project: 'DEMO', q: 'a b&c', page: undefined, size: '' });
-        expect(calls[0].url).toBe('https://main.test/api/v1/qcli/tasks/tasks?project=DEMO&q=a+b%26c');
+        expect(calls[0].url).toBe('https://main.test/api/v1/qd/tasks/tasks?project=DEMO&q=a+b%26c');
         expect(calls[0].headers['Authorization']).toBe('Bearer x');
     });
 

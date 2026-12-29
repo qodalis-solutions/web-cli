@@ -156,7 +156,7 @@ export class FakeConsole {
         const parsed = new URL(url);
         const call: FakeCall = {
             method: init?.method ?? 'GET',
-            path: parsed.pathname.replace('/api/qcli/data-explorer', ''),
+            path: parsed.pathname.replace('/api/qd/data-explorer', ''),
             query: parsed.searchParams,
             body: init?.body ? JSON.parse(String(init.body)) : undefined,
             signal: init?.signal,

@@ -1,0 +1,12 @@
+# path (a folder ends with /) | text the line must contain (* = any line of the path) | reason
+CHANGELOG.md | * | History: earlier sections name what those releases named, and the 3.1.0 section lists the old names it replaces
+docs/superpowers/ | * | Dated specs and plans are history
+docs/plans/ | * | Dated plans are history
+pnpm-lock.yaml | * | Generated
+tools/check-server-names.mjs | * | The list of forbidden names
+tools/check-server-names.test.mjs | * | Tests of the list
+tools/check-server-names.allow | * | This file
+packages/cli/src/tests/fixtures/commands-2.16.json | * | Frozen: the command list of 2.16 pins an old release
+packages/plugins/server/src/tests/stored-216-state.ts | * | Frozen: the state 2.16 stored pins an old release
+packages/core/src/lib/utils/server-version-negotiator.ts | /api/qcli/versions | The old-server probe: the one request to a server before 3.1, to tell the person it is older
+packages/plugins/server/src/tests/server-old-server.spec.ts | * | Test of the old-server probe

@@ -32,7 +32,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 keywords = ["qodalis", "cli", "plugin", "cache"]
 dependencies = [
-    "qodalis-cli-server-abstractions>=${SERVER_PYTHON_VERSION}",
+    "qodalis-server-abstractions>=${SERVER_PYTHON_VERSION}",
     "fastapi>=0.100",
 ]
 
@@ -43,7 +43,7 @@ test = [
 ]
 
 # How a server finds the plugin once the package is installed: the module's create_plugin
-[project.entry-points."qodalis_cli.plugins"]
+[project.entry-points."qodalis_server.plugins"]
 ${v.name} = ${tomlString(`${m}.plugin:create_plugin`)}
 
 [tool.hatch.build.targets.wheel]
@@ -73,7 +73,7 @@ __all__ = ["${v.pascal}Store"]
 
 function store(v: ServerVars): string {
     const cls = `${v.pascal}Store`;
-    return `"""The ${v.name} cache store: the contract \`ICliCacheStore\` of the server's cache."""
+    return `"""The ${v.name} cache store: the contract \`IQdCacheStore\` of the server's cache."""
 
 from __future__ import annotations
 
@@ -82,7 +82,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
-from qodalis_cli_server_abstractions.cache import CliCacheKeyInfo, CliCacheStored, CliCacheStoreStats, cache_namespace_of
+from qodalis_server_abstractions.cache import QdCacheKeyInfo, QdCacheStored, QdCacheStoreStats, cache_namespace_of
 
 
 class ${cls}:
@@ -91,7 +91,7 @@ class ${cls}:
     backend is marked \`\`BACKEND:\`\`; the rest is the contract, which a real backend must keep too."""
 
     #: What the Cache page and \`\`GET /cache/stats\`\` call the store.  The server words it itself only for \`\`memory\`\`, \`\`redis\`\`, \`\`hybrid\`\` and
-    #: \`\`distributed\`\`; any other name is shown as it is.  (\`\`QCLI_CACHE_BACKEND=redis|hybrid\`\` makes the server fail the start unless the store has
+    #: \`\`distributed\`\`; any other name is shown as it is.  (\`\`QD_CACHE_BACKEND=redis|hybrid\`\` makes the server fail the start unless the store has
     #: that name, so leave the variable unset for a store of your own; \`\`memory\`\` makes the server ignore the plugin.)
     name = ${pyString(v.name)}
 
@@ -126,7 +126,7 @@ class ${cls}:
         self.eviction_listener: Optional[Callable[[str], None]] = None
         self._started = False
         # BACKEND: replace this dict with your client (a connection, a pool, a collection...); the methods below say what each call needs.
-        self._items: "dict[str, tuple[CliCacheStored, int]]" = {}
+        self._items: "dict[str, tuple[QdCacheStored, int]]" = {}
 
     def describe(self) -> str:
         """What the health entry \`\`cache\`\` shows as the store in use.  Never the connection string."""
@@ -152,7 +152,7 @@ class ${cls}:
     # BACKEND: the entry is what you store, as JSON text if you like (\`\`value\`\` is already JSON text).  The entry lives until \`\`stale_until\`\`;
     # \`\`expires_at\`\` is when it stops being fresh, and between the two only \`\`get_or_create\`\` may answer it, so the store keeps it (a TTL of
     # \`\`stale_until - now\`\` in your backend).
-    async def get(self, key: str) -> Optional[CliCacheStored]:
+    async def get(self, key: str) -> Optional[QdCacheStored]:
         full = self._prefix + key
         item = self._items.get(full)
         if item is None:
@@ -162,7 +162,7 @@ class ${cls}:
             return None
         return dataclasses.replace(item[0], tags=list(item[0].tags))
 
-    async def set(self, key: str, entry: CliCacheStored) -> None:
+    async def set(self, key: str, entry: QdCacheStored) -> None:
         full = self._prefix + key
         size = len(entry.value.encode("utf-8"))
         if size > self.limits[1]:
@@ -212,10 +212,10 @@ class ${cls}:
             if full[len(self._prefix):].startswith(prefix) and now < stored.stale_until and (not needle or needle in full[len(self._prefix):].lower())
         )
         start = max(0, (page - 1) * size)
-        items = [CliCacheKeyInfo(key=key, bytes=size_bytes, expires_at=_iso(stored.expires_at), tags=list(stored.tags)) for key, stored, size_bytes in matching[start:start + size]]
+        items = [QdCacheKeyInfo(key=key, bytes=size_bytes, expires_at=_iso(stored.expires_at), tags=list(stored.tags)) for key, stored, size_bytes in matching[start:start + size]]
         return items, len(matching)
 
-    async def stats(self) -> CliCacheStoreStats:
+    async def stats(self) -> QdCacheStoreStats:
         """Entries and bytes of the store, and per namespace (the text of a key before its first \`\`:\`\`, \`\`default\`\` without one)."""
         now = self._now()
         by_namespace: dict[str, list] = {}
@@ -230,7 +230,7 @@ class ${cls}:
             row[1] += size_bytes
             entries += 1
             total += size_bytes
-        return CliCacheStoreStats(entries=entries, bytes=total, namespaces=[{"name": n, "entries": r[0], "bytes": r[1]} for n, r in sorted(by_namespace.items())])
+        return QdCacheStoreStats(entries=entries, bytes=total, namespaces=[{"name": n, "entries": r[0], "bytes": r[1]} for n, r in sorted(by_namespace.items())])
 
     # A shared store also implements \`\`lock\`\`, the cross-copy lock of \`\`get_or_create\`\` (return the async release function, or None when someone else
     # holds it).  In Redis it is \`\`SET <key> <token> NX PX <ms>\`\`, released by a compare-and-delete so a late release never frees another holder:
@@ -245,9 +245,9 @@ def _iso(ms: float) -> str:
 
 function pluginEntry(v: ServerVars): string {
     const cls = `${v.pascal}Store`;
-    return `"""The entry point a server loads once the package is installed (the \`\`qodalis_cli.plugins\`\` entry point of pyproject.toml, or
+    return `"""The entry point a server loads once the package is installed (the \`\`qodalis_server.plugins\`\` entry point of pyproject.toml, or
 \`\`builder.add_plugin(entry, options)\`\`): it hands the server a cache store.  The server takes the store from the result's \`\`cache_store\`\`; two plugins
-providing one fail the mount, naming both.  \`\`QCLI_CACHE_BACKEND=memory\`\` makes the server ignore the store.  The health entry \`\`cache\`\` is
+providing one fail the mount, naming both.  \`\`QD_CACHE_BACKEND=memory\`\` makes the server ignore the store.  The health entry \`\`cache\`\` is
 registered by the server and is \`\`ok\`\` once \`\`ping\`\` of the store answered.
 More about what an entry can do (settings, an API, a Console page): https://cli.qodalis.com/docs/server-plugin-commands"""
 
@@ -257,13 +257,13 @@ import os
 from typing import Any
 
 from fastapi import APIRouter
-from qodalis_cli_server_abstractions import CliPluginEntryInfo
-from qodalis_cli_server_abstractions.config import CliConfigSettingDefinition, CliConfigValidation
+from qodalis_server_abstractions import QdPluginEntryInfo
+from qodalis_server_abstractions.config import QdConfigSettingDefinition, QdConfigValidation
 
 from .store import ${cls}
 
 #: Who the plugin is, for \`\`builder.add_plugin(...)\`\`.
-plugin = CliPluginEntryInfo(id=${pyString(v.name)}, package=${pyString(v.pythonPackage)}, title=${pyString(v.title)}, icon=${pyString(v.icon)})
+plugin = QdPluginEntryInfo(id=${pyString(v.name)}, package=${pyString(v.pythonPackage)}, title=${pyString(v.title)}, icon=${pyString(v.icon)})
 
 #: Where the plugin loads among the others: the cache before the plugins that use it (cache-redis is 40 too; the default is 50).
 order = ${STORE_ORDER}
@@ -271,18 +271,18 @@ order = ${STORE_ORDER}
 DEFAULT_KEY_PREFIX = ${pyString(PREFIX_DEFAULT)}
 
 
-def settings() -> list[CliConfigSettingDefinition]:
+def settings() -> list[QdConfigSettingDefinition]:
     """The settings the Console edits (\`\`config set ${v.name}.settings.<key>\`\`)."""
     return [
-        CliConfigSettingDefinition(key=${pyString(CONNECTION_KEY)}, label=${pyString(CONNECTION_LABEL)}, type="secret", requires_restart=True,
+        QdConfigSettingDefinition(key=${pyString(CONNECTION_KEY)}, label=${pyString(CONNECTION_LABEL)}, type="secret", requires_restart=True,
                                    description=${pyString(`${CONNECTION_TEXT}. Default: the environment variable ${connectionEnv(v)}`)}),
-        CliConfigSettingDefinition(key=${pyString(PREFIX_KEY)}, label=${pyString(PREFIX_LABEL)}, type="string", default=DEFAULT_KEY_PREFIX, validation=CliConfigValidation(max=200),
+        QdConfigSettingDefinition(key=${pyString(PREFIX_KEY)}, label=${pyString(PREFIX_LABEL)}, type="string", default=DEFAULT_KEY_PREFIX, validation=QdConfigValidation(max=200),
                                    requires_restart=True, description=${pyString(PREFIX_TEXT)}),
     ]
 
 
 def cache_key_prefix(setting: str, deployment_id: str = "") -> str:
-    """The key prefix: the setting when given, else \`\`qcli:cache:<id>:\`\` (the deployment id is \`\`default\`\` when the host sets none)."""
+    """The key prefix: the setting when given, else \`\`qd:cache:<id>:\`\` (the deployment id is \`\`default\`\` when the host sets none)."""
     if setting and setting != DEFAULT_KEY_PREFIX:
         return setting
     return f"{DEFAULT_KEY_PREFIX}{deployment_id or 'default'}:"
@@ -293,7 +293,7 @@ class _StorePlugin:
     mounts only a result that has one."""
 
     prefix = ${pyString(`/${v.name}`)}
-    cli_routes = False
+    qd_routes = False
     events: list = []
 
     def __init__(self, store: Any) -> None:
@@ -320,14 +320,14 @@ async def create_plugin(context: Any) -> Any:
 function test(v: ServerVars): string {
     const cls = `${v.pascal}Store`;
     const m = v.pythonModule;
-    return `"""What the server's cache needs from any store, written against the contract (\`\`ICliCacheStore\`\`): when you replace the in-memory sample with
+    return `"""What the server's cache needs from any store, written against the contract (\`\`IQdCacheStore\`\`): when you replace the in-memory sample with
 your backend, these tests must still pass (point \`\`make()\`\` at a test instance of it; keep the clock injectable or use short real sleeps)."""
 
 import json
 from types import SimpleNamespace
 
 import pytest
-from qodalis_cli_server_abstractions.cache import CliCacheStored
+from qodalis_server_abstractions.cache import QdCacheStored
 
 from ${m} import ${cls}
 from ${m}.plugin import cache_key_prefix, create_plugin
@@ -339,11 +339,11 @@ def make(**options) -> ${cls}:
     return ${cls}(now=lambda: CLOCK["now"], **options)
 
 
-def entry(value, **over) -> CliCacheStored:
+def entry(value, **over) -> QdCacheStored:
     now = CLOCK["now"]
     fields = dict(value=json.dumps(value), written_at=now, expires_at=now + 60_000, stale_until=now + 60_000, tags=[])
     fields.update(over)
-    return CliCacheStored(**fields)
+    return QdCacheStored(**fields)
 
 
 def test_names_itself_and_says_whether_copies_share_it_and_whether_it_lists():
@@ -462,7 +462,7 @@ async def test_stats_count_entries_and_bytes_per_namespace_the_text_before_the_f
 
 
 async def test_the_key_prefix_stays_inside_the_store_keys_come_back_without_it():
-    store = make(key_prefix="qcli:cache:prod:")
+    store = make(key_prefix="qd:cache:prod:")
     await store.set("a:1", entry(1))
     items, _ = await store.keys("", "", 1, 10)
     assert [i.key for i in items] == ["a:1"]
@@ -499,8 +499,8 @@ async def test_the_plugin_hands_the_server_the_store_through_cache_store():
 
 
 def test_the_key_prefix_defaults_to_the_deployment_id():
-    assert cache_key_prefix("", "") == "qcli:cache:default:"
-    assert cache_key_prefix("", "staging") == "qcli:cache:staging:"
+    assert cache_key_prefix("", "") == "qd:cache:default:"
+    assert cache_key_prefix("", "staging") == "qd:cache:staging:"
     assert cache_key_prefix("mine:", "staging") == "mine:"
 `;
 }

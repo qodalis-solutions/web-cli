@@ -9,7 +9,7 @@ describe('connecting to a server that needs a sign-in', () => {
             input: RequestInfo | URL,
         ) => {
             const url = String(input);
-            if (url.endsWith('/api/qcli/versions')) {
+            if (url.endsWith('/api/qd/versions')) {
                 return Promise.resolve(
                     new Response(
                         JSON.stringify({

@@ -261,12 +261,12 @@ describe('CliLogsCommandProcessor', () => {
 
         it('does not send credentials to an ad-hoc URL', async () => {
             await run({ server: 'http://elsewhere.test' });
-            expect(urls).toEqual(['ws://elsewhere.test/ws/v1/qcli/logs']);
+            expect(urls).toEqual(['ws://elsewhere.test/ws/v1/qd/logs']);
         });
 
         it('matches configured server names case-insensitively', async () => {
             await run({ server: 'node' });
-            expect(urls).toEqual(['ws://node.test/ws/v1/qcli/logs?ticket=secret']);
+            expect(urls).toEqual(['ws://node.test/ws/v1/qd/logs?ticket=secret']);
         });
     });
 });

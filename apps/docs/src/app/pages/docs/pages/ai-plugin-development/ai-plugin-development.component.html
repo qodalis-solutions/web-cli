@@ -14,19 +14,19 @@
     </thead>
     <tbody>
         <tr>
-            <td><code>qcli_docs_search</code></td>
+            <td><code>qd_docs_search</code></td>
             <td>{{ 'docs.ai-plugin-development.tool-docs-search' | translate }}</td>
         </tr>
         <tr>
-            <td><code>qcli_docs_read</code></td>
+            <td><code>qd_docs_read</code></td>
             <td>{{ 'docs.ai-plugin-development.tool-docs-read' | translate }}</td>
         </tr>
         <tr>
-            <td><code>qcli_api</code></td>
+            <td><code>qd_api</code></td>
             <td>{{ 'docs.ai-plugin-development.tool-api' | translate }}</td>
         </tr>
         <tr>
-            <td><code>qcli_scaffold_plugin</code></td>
+            <td><code>qd_scaffold_plugin</code></td>
             <td>{{ 'docs.ai-plugin-development.tool-scaffold' | translate }}</td>
         </tr>
         <tr>
@@ -45,13 +45,13 @@
 <p>{{ 'docs.ai-plugin-development.setup-dev' | translate }}</p>
 <div class="code-block">
     <span class="code-label">shell</span>
-    <pre><code>claude mcp add qcli -- npx -y &#64;qodalis/mcp-cli</code></pre>
+    <pre><code>claude mcp add qd -- npx -y &#64;qodalis/mcp-cli</code></pre>
 </div>
 
 <p>{{ 'docs.ai-plugin-development.setup-server' | translate }}</p>
 <div class="code-block">
     <span class="code-label">shell</span>
-    <pre><code>claude mcp add qcli -e QCLI_URL=http://localhost:8047 -e QCLI_TOKEN=&lt;token&gt; -- npx -y &#64;qodalis/mcp-cli</code></pre>
+    <pre><code>claude mcp add qd -e QD_URL=http://localhost:8047 -e QD_TOKEN=&lt;token&gt; -- npx -y &#64;qodalis/mcp-cli</code></pre>
 </div>
 <p [innerHTML]="'docs.ai-plugin-development.setup-server-note' | translate"></p>
 
@@ -60,7 +60,7 @@
     <span class="code-label">.mcp.json</span>
     <pre><code>&#123;
   "mcpServers": &#123;
-    "qcli": &#123;
+    "qd": &#123;
       "command": "npx",
       "args": ["-y", "&#64;qodalis/mcp-cli"]
     &#125;

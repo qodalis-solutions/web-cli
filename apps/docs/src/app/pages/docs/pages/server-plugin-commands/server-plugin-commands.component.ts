@@ -48,7 +48,7 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
         name: 'Config (server core)',
         serverPackage: 'built into every server',
         intro:
-            'The server\'s configuration through its config providers (see Configuration providers on the Server Integration page). Paths are <provider>.<section>.<key>; values are read as the setting\'s type, and secrets are accepted but never printed. Leave the command out with createCliServer({ config: { command: false } }).',
+            'The server\'s configuration through its config providers (see Configuration providers on the Server Integration page). Paths are <provider>.<section>.<key>; values are read as the setting\'s type, and secrets are accepted but never printed. Leave the command out with createQdServer({ config: { command: false } }).',
         commands: [
             { syntax: 'config, config list', description: 'Providers and their sections (setting count, version)', permission: 'config:read', source: SERVER },
             { syntax: 'config get <provider>[.<section>[.<key>]]', description: 'A provider, a section, or one setting with its default, source, rules and version', permission: 'config:read', source: SERVER },
@@ -59,7 +59,7 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
     {
         id: 'admin',
         name: 'Admin',
-        serverPackage: '@qodalis/cli-server-plugin-admin',
+        serverPackage: '@qodalis/server-plugin-admin',
         intro:
             'The server\'s status, command modules, connected clients and log history, read from the same services as the admin routes. Every sub-command needs admin:access; admin logs also needs logs:read. Lists take --json (the payload of the matching route). The server\'s settings are the core config command; the live log stream is a web-cli command.',
         commands: [
@@ -85,7 +85,7 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
     {
         id: 'audit',
         name: 'Audit',
-        serverPackage: '@qodalis/cli-server-plugin-audit',
+        serverPackage: '@qodalis/server-plugin-audit',
         intro: 'The audit log (sign-ins, user, group, session, token and config changes). The users plugin adds it; the commands come with the web-cli users package.',
         commands: [
             { syntax: 'audit', description: 'The security audit log, newest first', permission: 'audit:read', source: USERS },
@@ -96,7 +96,7 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
     {
         id: 'aws',
         name: 'AWS',
-        serverPackage: '@qodalis/cli-server-plugin-aws',
+        serverPackage: '@qodalis/server-plugin-aws',
         intro:
             'AWS from the server\'s credentials. Every command needs aws:read (on the root aws command); aws configure set, s3 cp/rm/mb/rb, ec2 start/stop/reboot, lambda invoke, sqs send/purge and sns publish also need aws:write. Common flags: --region (-r), --output table|json|text (-o), --dry-run on destructive commands.',
         commands: [
@@ -139,9 +139,9 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
     {
         id: 'data-explorer',
         name: 'Data explorer',
-        serverPackage: '@qodalis/cli-server-plugin-data-explorer (+ a provider: sql, postgres, mysql, mssql, mongo, redis, elasticsearch)',
+        serverPackage: '@qodalis/server-plugin-data-explorer (+ a provider: sql, postgres, mysql, mssql, mongo, redis, elasticsearch)',
         intro:
-            'The server registers a data command (Node, Python and .NET) whenever the data explorer plugin is installed: data sources, schema, objects, describe, count, browse, query, explain, cancel, export, relations, access and saved, each with --json, which prints exactly what the REST route answers. It runs from any terminal connected to the server, from scripts and from agents through POST /api/v1/qcli/execute, as the calling user, with the same permissions, allowed objects, masks, read-only rule, row cap and audit as the REST routes and the MCP tools. Exit codes: 0 done, 1 failed or refused, 2 a statement that changes data needs confirmation (run the same line again with --confirm <token>; there is no --yes on the server) or the command line is wrong. The web plugin @qodalis/cli-data-explorer extends this command with a terminal UI: the query console, pickers, paging, the confirmation prompt, files and the old name data-explorer as an alias. A source can ask for more permissions (e.g. data:billing) and exports for data:export; sharing saved queries and reading the account\'s roles and grants need data:manage.',
+            'The server registers a data command (Node, Python and .NET) whenever the data explorer plugin is installed: data sources, schema, objects, describe, count, browse, query, explain, cancel, export, relations, access and saved, each with --json, which prints exactly what the REST route answers. It runs from any terminal connected to the server, from scripts and from agents through POST /api/v1/qd/execute, as the calling user, with the same permissions, allowed objects, masks, read-only rule, row cap and audit as the REST routes and the MCP tools. Exit codes: 0 done, 1 failed or refused, 2 a statement that changes data needs confirmation (run the same line again with --confirm <token>; there is no --yes on the server) or the command line is wrong. The web plugin @qodalis/cli-data-explorer extends this command with a terminal UI: the query console, pickers, paging, the confirmation prompt, files and the old name data-explorer as an alias. A source can ask for more permissions (e.g. data:billing) and exports for data:export; sharing saved queries and reading the account\'s roles and grants need data:manage.',
         commands: [
             { syntax: 'data [--server <name|url>]', description: 'With the web plugin: pick a data source and open the query console', permission: 'data:query (+ the source\'s own)', source: '@qodalis/cli-data-explorer' },
             { syntax: 'data sources, schema <source>', description: 'The sources and what each can do, the tables of one source (--json prints the REST answer)', permission: 'data:query', source: SERVER },
@@ -155,7 +155,7 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
     {
         id: 'databases',
         name: 'Databases',
-        serverPackage: '@qodalis/cli-server-plugin-databases',
+        serverPackage: '@qodalis/server-plugin-databases',
         intro: 'The databases the server knows, their load and their migrations. <db> can be left out when there is one database.',
         commands: [
             { syntax: 'databases, databases list (alias db)', description: 'The databases: size, applied and pending migrations', permission: 'databases:read', source: SERVER },
@@ -169,7 +169,7 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
     {
         id: 'docker',
         name: 'Docker',
-        serverPackage: '@qodalis/cli-server-plugin-docker',
+        serverPackage: '@qodalis/server-plugin-docker',
         intro: 'Containers, images, compose stacks, volumes and networks of one or more Docker hosts. The plugin needs an endpoint and a signed-in caller (or allowUnprotected). Every command takes --host <name> and, where data is printed, --json. Settings readOnly, hide and protect limit what the commands can change; compose needs the docker compose CLI on the server\'s machine.',
         commands: [
             { syntax: 'docker', description: 'The Docker hosts and a summary of the default host, with the sub-commands', permission: 'docker:read', source: SERVER },
@@ -199,7 +199,7 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
     {
         id: 'docs',
         name: 'Docs',
-        serverPackage: '@qodalis/cli-server-plugin-docs',
+        serverPackage: '@qodalis/server-plugin-docs',
         intro: 'The documentation pages the docs plugin serves, readable in the terminal. The pages are public, so no permission is needed.',
         commands: [
             { syntax: 'docs, docs list (alias ls) [--group <group>] [--json]', description: 'Slug and title of every page, by group, in page order', permission: '', source: SERVER },
@@ -210,7 +210,7 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
         id: 'filesystem',
         name: 'Filesystem',
         serverPackage: 'built into every server (opt-in); storage: filesystem-json, filesystem-s3, filesystem-sqlite',
-        intro: 'The server\'s file API (/api/qcli/fs), only for the paths the server allows.',
+        intro: 'The server\'s file API (/api/qd/fs), only for the paths the server allows.',
         commands: [
             { syntax: 'scp ls <server> <path>, scp cat <server> <path>, scp stat <server> <path>', description: 'List a directory, print a file, show file information', permission: 'files:read', source: '@qodalis/cli-scp' },
             { syntax: 'scp download <server> <remote> [local] [--save], scp <server>:<remote> [local]', description: 'Download into the virtual file system, or through the browser', permission: 'files:read', source: '@qodalis/cli-scp' },
@@ -221,7 +221,7 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
     {
         id: 'jobs',
         name: 'Jobs',
-        serverPackage: '@qodalis/cli-server-plugin-jobs',
+        serverPackage: '@qodalis/server-plugin-jobs',
         intro:
             'Background jobs, as server jobs sub-commands of the built-in server command. A job is picked by name (any case) or ID on every connected server; --server limits a command to one.',
         commands: [
@@ -241,7 +241,7 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
     {
         id: 'portal',
         name: 'Portal',
-        serverPackage: '@qodalis/cli-server-plugin-portal',
+        serverPackage: '@qodalis/server-plugin-portal',
         intro:
             'The documentation portal at a glance: where it is mounted, whether its site was found and where from, the sections it publishes (docs with the page count, the API reference) and the branding. The portal stays public; the command needs config:read because it shows the portal\'s settings. Change the branding with config set portal.branding.<key> <value> (name, logoUrl, themeMode, footerLinks): it applies to the next /portal.json, no restart. The site\'s content comes from the docs and public-api commands.',
         commands: [
@@ -252,7 +252,7 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
     {
         id: 'public-api',
         name: 'Public API',
-        serverPackage: '@qodalis/cli-server-plugin-public-api',
+        serverPackage: '@qodalis/server-plugin-public-api',
         intro: 'Requests counted per token and UTC day by the public API guard. The guarded routes are the host\'s own, so the plugin does not list them.',
         commands: [
             { syntax: 'api, api usage [--days 1-30] [--json]', description: 'Your requests per token and day (default 7 days, today included), totals, today\'s requests of every token (revoked ones too) and your quota', permission: '', source: SERVER },
@@ -262,7 +262,7 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
     {
         id: 'users',
         name: 'Users',
-        serverPackage: '@qodalis/cli-server-plugin-users (store: users-postgres)',
+        serverPackage: '@qodalis/server-plugin-users (store: users-postgres)',
         intro:
             'Accounts, groups, sessions, API tokens and terminal links. With usersModule.configure({ server }) the web-cli users package works against the server; the same commands also work locally, without a server, except token and link.',
         commands: [
@@ -282,7 +282,7 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
     {
         id: 'weather',
         name: 'Weather (example)',
-        serverPackage: '@qodalis/cli-server-plugin-weather',
+        serverPackage: '@qodalis/server-plugin-weather',
         intro: 'The example plugin: a command with sub-commands.',
         commands: [
             { syntax: 'weather [location], weather current [location] [-l <location>]', description: 'Current conditions (London by default)', permission: '', source: SERVER },
