@@ -103,7 +103,7 @@ All members:
 | `aliases?` | `string[]` | Alternative names. |
 | `description?` | `string` | Shown by `help`; translated via key `cli.<command>.description`. |
 | `author?` | `ICliCommandAuthor` | `{ name, email }`. `DefaultLibraryAuthor` is the Qodalis author; use your own for third-party plugins. |
-| `version?` | `string` | Default `'1.0.0'`. |
+| `version?` | `string` | Shown by `help` and `--version`. No default: help shows none when it is unset, and `--version` on a sub-command reports its parent's. |
 | `acceptsRawInput?` | `boolean` | Capture text after the command as `command.value` instead of treating it as sub-commands. |
 | `valueRequired?` | `boolean` | Like `acceptsRawInput`, and the engine errors (`Value required`) unless a positional value, piped data or named args are given; required-parameter checks are skipped when positional input exists. |
 | `metadata?` | `CliProcessorMetadata` | `sealed`, `hidden`, `requireServer`, `module`, `icon`, `requiredCoreVersion`, `requiredCliVersion`, `requireAuth`, `requiredGroups`, `requiredPermissions`, `literalInput` (see the metadata topic). |
