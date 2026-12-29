@@ -48,12 +48,17 @@ import {
 } from '../processors';
 import { lazyBuiltinProcessors } from '../processors/lazy-builtins';
 import { simpleRangeCheck } from './simple-range';
-import { restoreInstalledPackages } from './cli-installed-packages-restore';
+import { LEGACY_PACKAGES_KEY, PACKAGES_STORAGE_KEY } from './cli-package-manager';
 import { restoreSavedTheme } from './cli-theme-restore';
 import { restoreSavedConfiguration } from './cli-configure-restore';
 import { restoreSavedFontSize } from './cli-font-size-restore';
 
 const CORE_MODULE_NAME = '@qodalis/cli-core';
+
+/** Where the restore code of saved packages comes from (replaceable in specs). */
+export const packageRestoreChunk = {
+    load: () => import('./cli-installed-packages-restore'),
+};
 
 export class CliBoot {
     private initialized = false;
@@ -396,7 +401,7 @@ export class CliBoot {
                 : undefined;
         };
         const steps: [string, (state: ICliStateStore) => void | Promise<unknown>][] = [
-            ['pkg', (state) => restoreInstalledPackages(context, state)],
+            ['pkg', (state) => this.restorePackages(context, state)],
             ['theme', (state) => restoreSavedTheme(context.terminal, state, (m) => this.warn(context, m))],
             ['configure', (state) => restoreSavedConfiguration(context, state)],
             ['font-size', (state) => restoreSavedFontSize(context.terminal, state)],
@@ -410,6 +415,27 @@ export class CliBoot {
             } catch (e) {
                 context.logger.error(`Error restoring saved state of "${command}":`, e);
             }
+        }
+    }
+
+    /**
+     * Load the packages saved by `pkg add`. Its code loads only when one is saved: without any, the `pkg`
+     * command sets up its sources and services when it first runs.
+     */
+    private async restorePackages(context: CliExecutionContext, state: ICliStateStore): Promise<void> {
+        if (!(await this.hasSavedPackages())) return;
+        const { restoreInstalledPackages } = await packageRestoreChunk.load();
+        await restoreInstalledPackages(context, state);
+    }
+
+    private async hasSavedPackages(): Promise<boolean> {
+        const saved = await this.services.get<ICliKeyValueStore>(CliKeyValueStore_TOKEN)?.get<unknown[]>(PACKAGES_STORAGE_KEY);
+        if (saved?.length) return true;
+        try {
+            // Not yet moved from the 1.x key (the package manager does it on first read)
+            return !!localStorage.getItem(LEGACY_PACKAGES_KEY);
+        } catch {
+            return false;
         }
     }
 

@@ -2,9 +2,10 @@ import {
     ICliCompletionProvider,
     ICliCompletionContext,
     ICliServiceProvider,
+    ICliKeyValueStore,
 } from '@qodalis/cli-core';
 import { CliPackageManagerService } from '../services/cli-package-manager';
-import { CliPackageManagerService_TOKEN } from '../tokens';
+import { CliKeyValueStore_TOKEN, CliPackageManagerService_TOKEN } from '../tokens';
 
 /**
  * Sub-commands of `pkg` (and alias `packages`) that accept an installed
@@ -53,11 +54,17 @@ export class CliPackageNameCompletionProvider
             return [];
         }
 
-        const manager = this.services.get<CliPackageManagerService>(
+        // `pkg` has not run and nothing was restored at boot: read the saved list from the store
+        let manager = this.services.get<CliPackageManagerService>(
             CliPackageManagerService_TOKEN,
         );
         if (!manager) {
-            return [];
+            const store = this.services.get<ICliKeyValueStore>(CliKeyValueStore_TOKEN);
+            if (!store) {
+                return [];
+            }
+            manager = new CliPackageManagerService();
+            manager.setStore(store);
         }
 
         const packages = await manager.getPackages();
