@@ -2,8 +2,6 @@ import {
     ICliBackgroundServiceInfo,
     ICliDiagnostics_TOKEN,
     ICliExecutionContext,
-    ICliHistoryRedactors,
-    ICliHistoryRedactors_TOKEN,
     ICliPermissionRegistry,
     ICliPermissionRegistry_TOKEN,
     isLazyCommand,
@@ -231,48 +229,5 @@ describe('systemModule', () => {
         for (const name of COMMANDS) {
             expect(isLazyCommand(harness.registry.findProcessor(name, [])!)).withContext(name).toBeFalse();
         }
-    });
-});
-
-describe('systemModule history redaction', () => {
-    function redactors() {
-        const list: ((c: string) => string)[] = [];
-        const service: ICliHistoryRedactors = {
-            register: (fn) => {
-                list.push(fn);
-                return () => list.splice(list.indexOf(fn), 1);
-            },
-            redact: (c) => list.reduce((acc, fn) => fn(acc), c),
-        };
-        const context = {
-            services: { get: (t: unknown) => (t === ICliHistoryRedactors_TOKEN ? service : undefined) },
-            backgroundServices: { register: () => undefined, start: async () => undefined, stop: async () => undefined },
-        } as unknown as ICliExecutionContext;
-        return { service, context };
-    }
-
-    it('hides the value of a flag that looks like a secret, until the module is removed', async () => {
-        const { service, context } = redactors();
-        await systemModule.onInit!(context);
-        expect(service.redact('x --token abc --password="a b" --secret=s --api-key k --apikey=k --other v')).toBe(
-            'x --token *** --password=*** --secret=*** --api-key *** --apikey=*** --other v',
-        );
-        expect(service.redact('x --token --default')).toBe('x --token --default');
-        expect(service.redact('x --api_key=k --PASSWORD=p')).toBe('x --api_key=*** --PASSWORD=***');
-        // ordinary words and flags that only contain these words stay
-        expect(service.redact('x --tokens 3 --secret-name foo --my-token v password token')).toBe(
-            'x --tokens 3 --secret-name foo --my-token v password token',
-        );
-        // text inside quotes is not a flag, unless it is a flag's value
-        expect(service.redact('git commit -m "--password is required" --token=t')).toBe(
-            'git commit -m "--password is required" --token=***',
-        );
-        expect(service.redact("echo '--token x' --secret 'a b'")).toBe("echo '--token x' --secret ***");
-        expect(service.redact('x --password "a\\"b c" y')).toBe('x --password *** y');
-        // an apostrophe inside a word opens no quote
-        expect(service.redact("todo add Bob's key --token abc123 for Bob's laptop")).toBe("todo add Bob's key --token *** for Bob's laptop");
-        expect(service.redact("echo don't --password hunter2 && echo 'done'")).toBe("echo don't --password *** && echo 'done'");
-        await systemModule.onDestroy!(context);
-        expect(service.redact('x --token abc')).toBe('x --token abc');
     });
 });

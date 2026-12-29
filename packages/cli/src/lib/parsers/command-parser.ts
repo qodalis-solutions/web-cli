@@ -31,6 +31,14 @@ export type CommandPart = {
 };
 
 /**
+ * Flags (`--name`, `-n`, `--name=value`), then words. A word may contain quoted parts with spaces (`"hello world"`),
+ * kept as one word with its quotes; a lone quote is an ordinary character. Groups: 1 the dashes, 2 the flag name,
+ * 3 its value after `=`.
+ */
+export const COMMAND_TOKEN_REGEX =
+    /(?:(--?)([a-zA-Z0-9-_][^\s="'\\]*)(?:=("(?:[^"\\]|\\.)*"|'[^']*'|[^\s]+))?)|(?:(?:\\.|"(?:[^"\\]|\\.)*"|'[^']*'|[^\s"'\\]|["'\\](?![^"']*["']))+)/g;
+
+/**
  * A utility class for parsing command strings into command names and arguments.
  */
 export class CommandParser {
@@ -177,13 +185,7 @@ export class CommandParser {
      * @returns An object containing the full command name and arguments.
      */
     parse(command: string): CommandParserOutput {
-        // Flags (`--name`, `-n`, `--name=value`), then words. A word may
-        // contain quoted parts with spaces (`"hello world"`), kept as one
-        // word with its quotes; a lone quote is an ordinary character.
-        const regex =
-            /(?:(--?)([a-zA-Z0-9-_][^\s="'\\]*)(?:=("(?:[^"\\]|\\.)*"|'[^']*'|[^\s]+))?)|(?:(?:\\.|"(?:[^"\\]|\\.)*"|'[^']*'|[^\s"'\\]|["'\\](?![^"']*["']))+)/g;
-
-        const matches = Array.from(command.matchAll(regex));
+        const matches = Array.from(command.matchAll(COMMAND_TOKEN_REGEX));
 
         if (matches.length === 0) {
             return { commandName: '', args: [], tokens: [] };

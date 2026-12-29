@@ -366,6 +366,8 @@ export type CliServerCommandDescriptor = {
         allowedValues?: string[];
         /** Example values */
         examples?: string[];
+        /** The value is a secret: masked in the history and in events. A `password` or `secret` type means the same. */
+        secret?: boolean;
     }[];
     processors?: CliServerCommandDescriptor[];
 };

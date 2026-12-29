@@ -100,6 +100,20 @@ describe('server command metadata on proxy processors', () => {
         expect(proxy.parameters![0].aliases).toEqual(['a', 'alg']);
     });
 
+    it('marks a parameter the server declares secret, by field or by a password or secret type', () => {
+        const descriptor: CliServerCommandDescriptor = {
+            command: 'login',
+            parameters: [
+                { name: 'key', description: 'Key', required: false, type: 'string', secret: true },
+                { name: 'pass', aliases: ['p'], description: 'Password', required: false, type: 'password' },
+                { name: 'phrase', description: 'Phrase', required: false, type: 'Secret' },
+                { name: 'user', description: 'User', required: false, type: 'string' },
+            ],
+        };
+        const proxy = new CliServerProxyProcessor(connection([descriptor]), descriptor, 'node');
+        expect(proxy.parameters!.map((p) => !!p.secret)).toEqual([true, true, true, false]);
+    });
+
     it('drops terminal escapes from everything the server sends for help', () => {
         const ESC = '\u001b';
         const descriptor: CliServerCommandDescriptor = {
