@@ -421,22 +421,57 @@ describe('lazy commands through the engine', () => {
     describe('completion of parameter values', () => {
         const completion = (tokens: string[], token: string) => ({ tokens, tokenIndex: tokens.length, token } as any);
 
-        it('loads the command when the stub declares no allowed values, and offers the real ones', async () => {
+        const real = (): ICliCommandProcessor => ({
+            command: 'fmt2',
+            description: 'f',
+            parameters: [{ name: 'format', description: 'f', required: false, type: 'string', allowedValues: ['table', 'json'] }],
+            processCommand: async () => undefined,
+        });
+
+        it('does not load for an undeclared flag in the --flag value form (almost always a typo)', async () => {
             const registry = new CliCommandProcessorRegistry();
-            const real: ICliCommandProcessor = {
-                command: 'fmt2',
-                description: 'f',
-                parameters: [{ name: 'format', description: 'f', required: false, type: 'string', allowedValues: ['table', 'json'] }],
-                processCommand: async () => undefined,
-            };
-            const load = jasmine.createSpy('load').and.resolveTo({ processors: [real] });
-            const [stub] = lazyCommands([{ command: 'fmt2', parameters: [{ name: 'format', description: 'f', required: false, type: 'string' }] }], load);
+            const load = jasmine.createSpy('load').and.resolveTo({ processors: [real()] });
+            const [stub] = lazyCommands([{ command: 'fmt2', parameters: [] }], load);
             registry.registerProcessor(stub);
             const provider = new CliParameterValueCompletionProvider(registry);
-            expect(await provider.getCompletions(completion(['fmt2', '--format'], 'j'))).toEqual(['json']);
-            expect(load).toHaveBeenCalledTimes(1);
+            expect(await provider.getCompletions(completion(['fmt2', '--format'], 'j'))).toEqual([]);
+            expect(load).not.toHaveBeenCalled();
+        });
+
+        it('loads the command for an undeclared --flag=value too', async () => {
+            const registry = new CliCommandProcessorRegistry();
+            const load = jasmine.createSpy('load').and.resolveTo({ processors: [real()] });
+            const [stub] = lazyCommands([{ command: 'fmt2' }], load);
+            registry.registerProcessor(stub);
+            const provider = new CliParameterValueCompletionProvider(registry);
             expect(await provider.getCompletions(completion(['fmt2'], '--format=t'))).toEqual(['--format=table']);
             expect(load).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not load for a free-text flag the stub declares (--flag value)', async () => {
+            const registry = new CliCommandProcessorRegistry();
+            const load = jasmine.createSpy('load').and.resolveTo({ processors: [real()] });
+            const [stub] = lazyCommands([{ command: 'fmt2', parameters: [{ name: 'name', description: 'n', required: false, type: 'string' }] }], load);
+            registry.registerProcessor(stub);
+            const provider = new CliParameterValueCompletionProvider(registry);
+            expect(await provider.getCompletions(completion(['fmt2', '--name'], 'a'))).toEqual([]);
+            expect(await provider.getCompletions(completion(['fmt2', '--name'], ''))).toEqual([]);
+            expect(load).not.toHaveBeenCalled();
+        });
+
+        it('does not load for a free-text flag the stub declares (--flag=value, and an alias)', async () => {
+            const registry = new CliCommandProcessorRegistry();
+            const load = jasmine.createSpy('load').and.resolveTo({ processors: [real()] });
+            const [stub] = lazyCommands(
+                [{ command: 'fmt2', parameters: [{ name: 'name', aliases: ['n'], description: 'n', required: false, type: 'string' }] }],
+                load,
+            );
+            registry.registerProcessor(stub);
+            const provider = new CliParameterValueCompletionProvider(registry);
+            expect(await provider.getCompletions(completion(['fmt2'], '--name=a'))).toEqual([]);
+            expect(await provider.getCompletions(completion(['fmt2'], '-n=a'))).toEqual([]);
+            expect(await provider.getCompletions(completion(['fmt2', '-n'], 'a'))).toEqual([]);
+            expect(load).not.toHaveBeenCalled();
         });
 
         it('does not load when the stub already lists the values', async () => {
