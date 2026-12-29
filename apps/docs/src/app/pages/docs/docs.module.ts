@@ -183,6 +183,20 @@ const routes: Routes = [
                     ),
             },
             {
+                path: 'connections',
+                loadChildren: () =>
+                    import('./pages/connections/connections.module').then(
+                        (m) => m.ConnectionsModule,
+                    ),
+            },
+            {
+                path: 'secrets',
+                loadChildren: () =>
+                    import('./pages/secrets/secrets.module').then(
+                        (m) => m.SecretsModule,
+                    ),
+            },
+            {
                 path: 'system',
                 loadChildren: () =>
                     import('./pages/system/system.module').then(
