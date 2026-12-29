@@ -99,7 +99,6 @@ describe('the server module on unload and init again', () => {
         expect(registry.findProcessor('echo', [])?.description).not.toBe('Echo from the server');
         expect(manager()).toBeUndefined();
         expect(engine.getContext().services.get(ICliServerAuthService_TOKEN)).toBeUndefined();
-        expect(redacts()).toBeFalse();
         expect(completionProviders()).toBe(before.completion - 1);
         expect(connection.connected).toBeFalse();
         expect(connection.healthCheckRunning).toBeFalse();

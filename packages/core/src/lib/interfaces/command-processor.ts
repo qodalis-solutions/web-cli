@@ -57,6 +57,13 @@ export interface ICliCommandParameterDescriptor {
     defaultValue?: any;
 
     /**
+     * The value is a secret (a token, a password, a key): it is masked as `***` in the command history and in the
+     * `command:executed` event, whatever the form it is typed in (`--name v`, `--name=v`, `-n v`, quoted or not).
+     * The engine does this for every command that declares it, also for a command whose code is not loaded yet.
+     */
+    secret?: boolean;
+
+    /**
      * The only values the parameter takes. Help lists them and Tab completes
      * them after `--name ` and `--name=`. Add a `validator` to refuse other
      * values (server commands get one that ignores case).

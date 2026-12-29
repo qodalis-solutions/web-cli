@@ -73,6 +73,7 @@ export function serverCommandParameters(
             required: p.required,
             type: p.type,
             defaultValue: p.defaultValue,
+            ...(p.secret === true || ['password', 'secret'].includes(String(p.type).toLowerCase()) ? { secret: true } : {}),
             ...(examples?.length ? { examples } : {}),
             ...(allowed
                 ? {

@@ -101,7 +101,7 @@ export function flagTakesNextWord(
     return !!letters && letters[letters.length - 1].descriptor.type !== 'boolean';
 }
 
-function findDescriptor(
+export function findDescriptor(
     name: string,
     descriptors: ICliCommandParameterDescriptor[] | undefined,
 ): ICliCommandParameterDescriptor | undefined {
@@ -117,7 +117,7 @@ function findDescriptor(
  * The letters of `-abc` as short flags, when every letter is a parameter
  * name or alias and all but the last are boolean.
  */
-function expandShortFlags(
+export function expandShortFlags(
     name: string,
     descriptors: ICliCommandParameterDescriptor[] | undefined,
 ): { name: string; descriptor: ICliCommandParameterDescriptor }[] | undefined {
