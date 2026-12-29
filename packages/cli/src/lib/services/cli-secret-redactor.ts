@@ -1,28 +1,12 @@
-import { ICliCommandParameterDescriptor, ICliCommandProcessor } from '@qodalis/cli-core';
+import { ICliCommandParameterDescriptor, ICliCommandProcessor, ICliKeyValueStore } from '@qodalis/cli-core';
 import { COMMAND_TOKEN_REGEX, CommandParser, ParsedToken } from '../parsers/command-parser';
+import { redactSecretFlagsByName } from './cli-secret-flags';
 import { expandShortFlags, findDescriptor, flagTakesNextWord } from '../parsers/reconcile-args';
 
 const MASK = '***';
 
 /** A quoted string (double or single) from the start of the text, closed. */
 const CLOSED_QUOTE = /^(?:"(?:[^"\\]|\\.)*"|'[^']*')/;
-
-/**
- * A quoted string (kept as it is) or a secret flag with its value (`--token x`, `--password="a b"`, `--api_key=k`).
- * A quote opens only at a word boundary (start, whitespace or `=` before it): the apostrophe of `Bob's` opens nothing.
- * A value that opens a quote never closed runs to the end of the text.
- */
-const SECRET_FLAG_BY_NAME =
-    /(?:^|[\s=])(?:"(?:[^"\\]|\\.)*"|'[^']*')|(--(?:token|password|secret|api[-_]?key)(?:=|\s+))(?:"(?:[^"\\]|\\.)*"|'[^']*'|["'][\s\S]*$|(?!--)(?:(?!&&)[^\s;|>])+)/gi;
-
-/**
- * Masks the value of the flags whose name says it is a secret (`--token`, `--password`, `--secret`, `--api-key`),
- * for any command, declared or not. Text inside a closed quote that is not such a flag's value is left alone
- * (`git commit -m "--password is required"`).
- */
-export function redactSecretFlagsByName(command: string): string {
-    return command.replace(SECRET_FLAG_BY_NAME, (match, flag) => (flag ? `${flag}${MASK}` : match));
-}
 
 /** A range of the text to replace with the mask. */
 interface Edit {
@@ -147,22 +131,57 @@ function flagOf(match: RegExpMatchArray): Extract<ParsedToken, { kind: 'flag' }>
     };
 }
 
-/**
- * The redactor the engine registers: declared secrets first, then the names. It never throws: a line that cannot
- * be read by declaration is redacted by name only.
- */
-export function createSecretRedactor(getProcessors: () => ICliCommandProcessor[]): (command: string) => string {
+/** The declaration-based redactor over the registry's processors; a line it cannot read is returned as it is. */
+export function createDeclaredRedactor(getProcessors: () => ICliCommandProcessor[]): (command: string) => string {
     return (command) => {
-        let text = command;
         try {
-            text = redactDeclaredSecrets(command, getProcessors());
+            return redactDeclaredSecrets(command, getProcessors());
         } catch {
-            // Falls back to the name-based rule on the line as typed
-        }
-        try {
-            return redactSecretFlagsByName(text);
-        } catch {
-            return text;
+            return command;
         }
     };
+}
+
+/** Declared secrets first, then the names. */
+export function createSecretRedactor(getProcessors: () => ICliCommandProcessor[]): (command: string) => string {
+    const declared = createDeclaredRedactor(getProcessors);
+    return (command) => redactSecretFlagsByName(declared(command));
+}
+
+/** What the clean-up needs from the history it cleans. */
+export interface SavedHistoryCleanup {
+    store: ICliKeyValueStore;
+    /** The storage key of the history */
+    key: string;
+    /** Version of the rules; the clean-up runs once per version */
+    version: number;
+    redact: (command: string) => string;
+    entries: () => string[];
+    /** False once another user's history was loaded: its own load cleans it */
+    isCurrent: () => boolean;
+    /** Replaces the entries and saves them */
+    replace: (entries: string[]) => Promise<void>;
+}
+
+/**
+ * Rewrites the entries of a saved history that the redactors change, in place and in order (an entry that becomes
+ * equal to a later one is dropped, as `addCommand` does), and records the version of the rules in the store so it
+ * runs once.
+ */
+export async function cleanSavedHistory(h: SavedHistoryCleanup): Promise<void> {
+    const marker = `${h.key}:redacted`;
+    const done = await h.store.get<number>(marker);
+    if (typeof done === 'number' && done >= h.version) return;
+    if (!h.isCurrent()) return;
+    const entries = h.entries();
+    const cleaned: string[] = [];
+    for (const entry of entries) {
+        const redacted = h.redact(entry);
+        if (!redacted) continue;
+        const existing = cleaned.indexOf(redacted);
+        if (existing !== -1) cleaned.splice(existing, 1);
+        cleaned.push(redacted);
+    }
+    if (cleaned.length !== entries.length || cleaned.some((c, i) => c !== entries[i])) await h.replace(cleaned);
+    await h.store.set(marker, h.version);
 }

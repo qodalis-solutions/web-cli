@@ -9,7 +9,7 @@ import { CliKeyValueStore } from '../lib/storage/cli-key-value-store';
 import { CliCommandProcessorRegistry } from '../lib/registry';
 import { createSecretRedactor } from '../lib/services/cli-secret-redactor';
 import { CliCommandHistory, REDACTION_VERSION } from '../lib/services/cli-command-history';
-import { CliHistoryRedactors } from '../lib/services/cli-history-redactors';
+import { CliHistoryRedactors, redactionChunks } from '../lib/services/cli-history-redactors';
 
 class MemoryStore implements ICliKeyValueStore {
     private data = new Map<string, any>();
@@ -379,5 +379,78 @@ describe('clean-up of the saved history at boot', () => {
         await history.whenCleaned();
 
         expect(history.getHistory()).toEqual(['login -p ***', 'echo ok --token ***']);
+    });
+});
+
+describe('the declared-secret rules load lazily', () => {
+    let container: HTMLElement;
+    let engine: CliEngine | undefined;
+
+    beforeEach(() => {
+        localStorage.clear();
+        container = document.createElement('div');
+        container.style.width = '800px';
+        container.style.height = '400px';
+        document.body.appendChild(container);
+    });
+
+    afterEach(() => {
+        engine?.destroy();
+        engine = undefined;
+        container.remove();
+    });
+
+    const loginModule = {
+        apiVersion: 3,
+        name: 'login-module',
+        processors: [processor('login', [param('password', { aliases: ['p'], secret: true })])],
+    };
+
+    it('redacts a command executed right after boot by declaration, in the history and in the event', async () => {
+        let event: any;
+        engine = new CliEngine(container, { welcome: false } as any);
+        engine.registerModule({
+            ...loginModule,
+            onInit: async (ctx) => {
+                ctx.events!.on('command:executed', (e) => (event = e.data));
+            },
+        });
+        await engine.start();
+        await engine.execute('login -p hunter2');
+
+        expect(event.command).toBe('login -p ***');
+        expect(engine.getContext().commandHistory.getHistory().pop()).toBe('login -p ***');
+    });
+
+    it('falls back to the names when the chunk cannot load, and the history still saves', async () => {
+        spyOn(redactionChunks, 'declared').and.rejectWith(new Error('chunk 404'));
+        let event: any;
+        engine = new CliEngine(container, { welcome: false } as any);
+        engine.registerModule({
+            ...loginModule,
+            onInit: async (ctx) => {
+                ctx.events!.on('command:executed', (e) => (event = e.data));
+            },
+        });
+        await engine.start();
+        await engine.execute('login -p hunter2 --token abc');
+
+        const history = engine.getContext().commandHistory;
+        await history.whenCleaned();
+        expect(event.command).toBe('login -p hunter2 --token ***');
+        expect(history.getHistory().pop()).toBe('login -p hunter2 --token ***');
+    });
+
+    it('writes no marker when the chunk cannot load, so the clean-up runs on the next boot', async () => {
+        spyOn(redactionChunks, 'declared').and.rejectWith(new Error('chunk 404'));
+        const store = new MemoryStore();
+        await store.set('cli-command-history', ['login -p hunter2']);
+        const history = new CliCommandHistory(store, new CliHistoryRedactors());
+        await history.initialize();
+
+        await history.startCleanup();
+
+        expect(history.getHistory()).toEqual(['login -p hunter2']);
+        expect(await store.get('cli-command-history:redacted')).toBeUndefined();
     });
 });

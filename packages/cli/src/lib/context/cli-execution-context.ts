@@ -501,12 +501,14 @@ export class CliExecutionContext
             await this.commandHistory.addCommand(command);
             const startedAt = Date.now();
             await this.executor.executeCommand(command, this, { interactive: true });
+            const redactors = this.services.get<ICliHistoryRedactors & { whenReady?(): Promise<void> }>(
+                ICliHistoryRedactors_TOKEN,
+            );
+            await redactors?.whenReady?.();
             this.events?.emit('command:executed', {
                 // As in the history: `--token`/`--password` values never leave
                 command:
-                    this.services
-                        .get<ICliHistoryRedactors>(ICliHistoryRedactors_TOKEN)
-                        ?.redact(command) ?? command,
+                    redactors?.redact(command) ?? command,
                 exitCode:
                     (this.executor as { exitStatus?: number }).exitStatus ?? 0,
                 durationMs: Date.now() - startedAt,

@@ -31,7 +31,6 @@ import { CliServiceContainer } from '../services/cli-service-container';
 import { CliLogger } from '../services/cli-logger';
 import { CliCommandHistory } from '../services/cli-command-history';
 import { CliHistoryRedactors } from '../services/cli-history-redactors';
-import { createSecretRedactor } from '../services/cli-secret-redactor';
 import { CliStateStoreManager } from '../state/cli-state-store-manager';
 import { CliKeyValueStore } from '../storage/cli-key-value-store';
 import {
@@ -89,9 +88,7 @@ export async function initializeServices(
     // Build service container
     const services = new CliServiceContainer();
     const logger = new CliLogger();
-    const historyRedactors = new CliHistoryRedactors();
-    // Always on: a host without `@qodalis/cli-system` keeps its secrets out of the history too
-    historyRedactors.register(createSecretRedactor(() => registry.processors));
+    const historyRedactors = new CliHistoryRedactors(() => registry.processors);
     const commandHistory = new CliCommandHistory(store, historyRedactors);
     await commandHistory.initialize();
 
