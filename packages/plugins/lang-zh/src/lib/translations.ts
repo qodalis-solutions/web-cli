@@ -1283,6 +1283,7 @@ export const zhTranslations: Record<string, string> = {
     'cli.run.command_not_found': '未找到命令:{command}',
     'cli.run.command_load_failed': '无法加载命令“{command}”。请检查网络连接后重试。',
     'cli.run.command_missing': '已加载的包中没有“{command}”命令。',
+    'cli.run.no_version': '此命令没有版本。',
     'cli.run.command_moved': '{command}：未找到命令。它属于 {package}。\n为此浏览器安装：  pkg add {name}',
     'cli.run.script_runner_load_failed': '无法加载脚本运行器。请检查网络连接后重试。',
     'cli.run.unsupported': '此引擎无法从代码运行命令。',

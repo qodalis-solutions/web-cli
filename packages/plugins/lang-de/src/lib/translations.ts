@@ -1460,6 +1460,7 @@ export const deTranslations: Record<string, string> = {
     'cli.run.command_not_found': 'Befehl nicht gefunden: {command}',
     'cli.run.command_load_failed': 'Der Befehl „{command}“ konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
     'cli.run.command_missing': 'Der Befehl „{command}“ ist nicht in dem geladenen Paket enthalten.',
+    'cli.run.no_version': 'Dieser Befehl hat keine Version.',
     'cli.run.command_moved': '{command}: Befehl nicht gefunden. Er ist Teil von {package}.\nInstalliere ihn für diesen Browser:  pkg add {name}',
     'cli.run.script_runner_load_failed': 'Der Skript-Runner konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
     'cli.run.unsupported': 'Diese Engine kann keine Befehle aus Code ausführen.',

@@ -1303,6 +1303,7 @@ export const jaTranslations: Record<string, string> = {
     'cli.run.command_not_found': 'コマンドが見つかりません: {command}',
     'cli.run.command_load_failed': '「{command}」コマンドを読み込めませんでした。接続を確認して、もう一度お試しください。',
     'cli.run.command_missing': 'コマンド「{command}」は、読み込まれたパッケージに含まれていません。',
+    'cli.run.no_version': 'このコマンドにはバージョンがありません。',
     'cli.run.command_moved': '{command}: コマンドが見つかりません。{package} に含まれています。\nこのブラウザーにインストール:  pkg add {name}',
     'cli.run.script_runner_load_failed': 'スクリプトランナーを読み込めませんでした。接続を確認して、もう一度お試しください。',
     'cli.run.unsupported': 'このエンジンはコードからコマンドを実行できません。',

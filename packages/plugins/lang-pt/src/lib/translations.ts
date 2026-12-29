@@ -1446,6 +1446,7 @@ export const ptTranslations: Record<string, string> = {
     'cli.run.command_not_found': 'Comando não encontrado: {command}',
     'cli.run.command_load_failed': 'Não foi possível carregar o comando "{command}". Verifique a conexão e tente novamente.',
     'cli.run.command_missing': 'O comando «{command}» não está no pacote carregado.',
+    'cli.run.no_version': 'Este comando não tem versão.',
     'cli.run.command_moved': '{command}: comando não encontrado. Faz parte de {package}.\nInstale-o neste navegador:  pkg add {name}',
     'cli.run.script_runner_load_failed': 'Não foi possível carregar o executor de scripts. Verifique a conexão e tente novamente.',
     'cli.run.unsupported': 'Este mecanismo não pode executar comandos a partir de código.',

@@ -220,8 +220,8 @@ export interface ICliCommandProcessor {
     valueRequired?: boolean;
 
     /**
-     * The version of the command processor
-     * @default '1.0.0'
+     * The version help and `--version` show. None is shown when it is unset (a sub-command
+     * reports its parent's version for `--version`).
      */
     version?: string;
 
