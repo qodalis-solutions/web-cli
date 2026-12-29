@@ -1,1 +1,1 @@
-{ "demo-minimal": { "pageToPromptMs": 63, "engineToPromptMs": 27 }, "demo-vanilla": { "pageToPromptMs": 76, "engineToPromptMs": 44 } }
+{ "demo-minimal": { "pageToPromptMs": 112, "engineToPromptMs": 45 }, "demo-vanilla": { "pageToPromptMs": 125, "engineToPromptMs": 68 } }
