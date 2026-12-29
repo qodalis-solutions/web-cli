@@ -265,7 +265,8 @@ export class CliTestHarness {
     ): Promise<void> {
         for (const p of processors) {
             // Sub-commands added after the first pass (a lazy chunk, an extension) are still visited
-            (p as ICliCommandChildProcessor).parent = parent;
+            (p as ICliCommandChildProcessor).parent =
+                parent && (this.registry as { parentFor?: (c: ICliCommandProcessor, h: ICliCommandProcessor) => ICliCommandProcessor }).parentFor?.(p, parent) || parent;
             if (!this.initialized.has(p)) {
                 this.initialized.add(p);
                 if (p.initialize) {

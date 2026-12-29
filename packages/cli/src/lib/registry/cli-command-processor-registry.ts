@@ -74,6 +74,9 @@ export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry
         { target: ICliCommandProcessor; subs: ICliCommandProcessor[] }
     >();
 
+    /** What this registry made for itself: copies of stubs and views of a chunk's commands (the shared object they stand for). */
+    private readonly ownObjects = new WeakMap<ICliCommandProcessor, ICliCommandProcessor | null>();
+
     constructor(initialProcessors?: ICliCommandProcessor[]) {
         if (initialProcessors) {
             this.processors.push(...initialProcessors);
@@ -83,9 +86,21 @@ export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry
     /** A copy of a stub (deep for its sub-commands) that keeps `lazy`, `group`, `load` and the manifest data. */
     private copyStub(stub: ICliCommandProcessor, parent?: ICliCommandProcessor): ICliCommandProcessor {
         const copy: ICliCommandProcessor = { ...stub };
+        this.ownObjects.set(copy, stub);
         if (parent) (copy as ICliCommandChildProcessor).parent = parent;
         if (stub.processors) copy.processors = stub.processors.map((sub) => this.copyStub(sub, copy));
         return copy;
+    }
+
+    /**
+     * What a sub-command's `parent` is set to when `host` holds it in this registry. Processors of a module
+     * are shared by every engine of the page, so a shared sub-command points at the shared object (not at
+     * the copy or view this registry holds for it): the engine that sets it last cannot change what the
+     * others see. A sub-command this registry made itself (a copy of a stub's) points at its own host.
+     */
+    public parentFor(child: ICliCommandProcessor, host: ICliCommandProcessor): ICliCommandProcessor {
+        if (this.ownObjects.has(child)) return host;
+        return this.ownObjects.get(host) ?? host;
     }
 
     /** What this registry holds for a processor: its own copy of a stub, the processor itself otherwise. */
@@ -300,13 +315,14 @@ export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry
             // State `initialize` writes with `this.x = …` lands on the view (the object this registry runs); the real
             // sub-commands keep the real processor as `parent`, as they are shared by every registry
             target = Object.create(real) as ICliCommandProcessor;
+            this.ownObjects.set(target, real);
             target.processors = [...(real.processors ?? [])];
             for (const [ext, merged] of entries) {
                 const added: ICliCommandProcessor[] = [];
                 for (const sub of merged.subs) {
                     if (target.processors.some((p) => p.command === sub.command)) continue;
                     target.processors.push(sub);
-                    (sub as ICliCommandChildProcessor).parent = target;
+                    (sub as ICliCommandChildProcessor).parent = this.parentFor(sub, target);
                     added.push(sub);
                 }
                 this.mergedByExtension.set(ext, { target, subs: added });
@@ -365,7 +381,7 @@ export class CliCommandProcessorRegistry implements ICliCommandProcessorRegistry
                     continue;
                 }
                 host.processors.push(sub);
-                (sub as ICliCommandChildProcessor).parent = host;
+                (sub as ICliCommandChildProcessor).parent = this.parentFor(sub, host);
                 added.push(sub);
             }
             if (added.length > 0) {
