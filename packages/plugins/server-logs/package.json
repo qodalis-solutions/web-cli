@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-server-logs",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "description": "@qodalis/cli extension for streaming and viewing server logs via WebSocket.",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",

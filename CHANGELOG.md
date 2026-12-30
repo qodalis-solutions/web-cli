@@ -3,6 +3,15 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v3.2.0
+
+No code changes in this repository. Every package, `qodalis` (`qd`) included, is released at 3.2.0 together with the servers (`server-node`, `server-python`, `server-dotnet`) and the Console, which add a setup wizard for server plugins installed from the Plugin store.
+
+- **Setup wizard.** Right after a Plugin store install, the Console walks the person through the plugin's connections, secrets, settings and permissions. Python and .NET plugin packages carry a `qodalis.json` manifest for it.
+- **AI guide.** `docs/ai` gains the section "Setup wizard for Plugin store plugins (all servers)".
+
+There are no changes that need action.
+
 ## v3.1.1
 
 A fix and polish release of 3.1. Every package of this repository, `qodalis` (`qd`) included, is 3.1.1, and it is released together with the servers (`server-node`, `server-python`, `server-dotnet`) and the Console at 3.1.1. The Node server fixes a crash in the secrets routes. There are no changes that need action.
