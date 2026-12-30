@@ -927,3 +927,44 @@ application. Two levels, both customizable from the Console.
 - **Versions carry `siteRevision`** (the site's revision when the version was made, never changed afterwards);
   the Publish dialog shows "site-wide changes" when `site.revision` is greater.
 - **`GET /sites?q=`** searches names and addresses; the list stays paginated.
+
+## Everything from server commands (asked by the user 2026-12-30)
+
+Rule: whatever the Console can do to a site, the `site` server command can do too, on all three servers, with the
+same permissions, the same validation and the same errors as the routes (commands call the service, never the
+store). Found on 2026-12-30: the command covered only lists, publish, removal and redirects; creating or changing a
+site, page, part, menu, form, data set, theme or setting was Console-only.
+
+Conventions for every sub-command:
+- `list` commands are paginated (`--page`, `--size`, default 1 and 20) and print `total`; `--q` where the route has it.
+- `--json` prints the route's JSON instead of the table or text.
+- A target is an id, or for sites the name or address, for pages `<site>:<path>`; an ambiguous reference is an error
+  that lists the candidates.
+- Structured values (a page document, menu items, form fields, a theme) come as `--json '<text>'` or
+  `--file <path in Files>` (read through the file service with the caller's `files:read`); `show --json` prints what
+  `set --file` accepts, so a round trip is always possible.
+- Simple values are `key=value` pairs after the target (`site sites set shop name="Shop" language=de indexable=false`).
+- A command that deletes or replaces live content asks for `--yes`; without it, it prints what it would do.
+- Optimistic checks: `--revision <n>` where the route takes one; without it the command reads the current revision
+  first (last writer wins, said in the help).
+
+Commands (existing ones marked *):
+- `site info`, `site stats`
+- `site sites list*|show|create|set|rm|check-address` (set covers name, title, description, language, address:
+  `path=`, `hosts=`, `base-url=`, `indexable`, logo, favicon, header and footer parts, menus, footer text, media
+  folder; a move of a live site says whether it was rebuilt)
+- `site pages list*|show|create|set|mv|cp|rm*|publish*|unpublish*|revisions|restore`, `site pages doc get|set`
+- `site parts list*|show*|create|set|cp|rm*|usage`, `site parts doc get|set`
+- `site menus list|show|create|set|rm`, `site menus items get|set`
+- `site media list*|show|link <site> <path in Files>|set (alt)|usage|rm*` (a terminal cannot upload: put the file
+  in Files, then link it)
+- `site forms list*|show|create|set|rm|submissions*`, `site forms submission show|mark|rm`, `site forms export`
+- `site data collections*|sets*`, `site data sets show|create|set|rm|test`, `site data rows <site> <collection>`
+- `site theme show|set|presets|apply-preset` (later: `site themes list|install|apply|export|rm` with the themes work)
+- `site publish*` (`--pages`, `--unpublish`, `--all`, `--note`), `site versions list*|show|activate*|rm|export`
+- `site redirects list*|add*|rm*`, `site export*`
+- with the flows plugin: `site flows list <site>`; with error pages: `server error-pages show|set|reset` and
+  `server maintenance on|off|status` in the admin plugin's commands.
+
+Each command has help text with one example. Tests: every command against the same cases as its route (success,
+validation error, permission refusal, not found), plus one round-trip test per document kind.
