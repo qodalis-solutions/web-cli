@@ -1,0 +1,341 @@
+# Site themes
+
+Issue: server-node#107 (themes as packages). Builds on the site builder
+(`2026-12-30-site-builder-design.md`) and on Files (`2026-12-30-files-and-media-design.md`).
+Status: design, nothing built.
+
+## Intent
+
+A site picks a theme the way a WordPress site does: one package gives it a complete look (colours, type, fonts,
+block designs, header and footer, ready pages), and the site can change theme without losing content. Themes are
+files that travel: downloaded from one server, uploaded to another, published to the Plugin store. A custom theme
+may go beyond what the builder offers, with its own stylesheet, its own block types and its own scripts, so an
+agency can deliver a site whose UI the builder alone could not produce.
+
+The first release ships three themes made by Qodalis Solutions.
+
+Decided by the user (2026-12-30):
+
+- a theme carries the look, the layouts and ready pages with demo content;
+- a theme may ship CSS, its own blocks and JavaScript for visitors;
+- themes come from the Plugin store and from a file uploaded in the Console; every theme can be downloaded.
+
+## Goals, non-goals, anti-goals
+
+Goals
+
+- One package format, the same bytes whether it is uploaded, downloaded, bundled with a server or published.
+- Changing theme keeps every page, menu, form and file of the site.
+- "Download this site as a theme": the current look and chosen pages of a site become a theme package.
+- Three official themes of a quality that sells the product.
+- The Plugin store lists themes with screenshots, and a server installs one in two clicks.
+
+Non-goals (later)
+
+- Child themes that keep inheriting from a parent. A copy ("Duplicate") is a theme of its own.
+- Editing a theme's CSS, scripts and block templates inside the Console. First release: download, edit, upload.
+- A settings schema per theme (a "customizer" form defined by the theme). The site's theme form (colours, fonts,
+  spacing) is the customizer.
+- Code that runs on the server or while publishing. A theme never runs outside a visitor's browser.
+- Demo sites hosted by the Plugin store. A theme names its own demo address.
+
+Anti-goals
+
+- A theme's script must never reach the Console's session, the server's API as a signed-in person, or another
+  site on the same server. This replaces the site builder's anti-goal "a visitor's browser never runs script from
+  a site", which no longer holds for sites whose theme has scripts.
+- The three servers never accept different packages: one validator (the engine's) and shared vectors.
+- Installing a theme never changes a site by itself. Only applying it does, and that goes through publishing.
+
+## Approaches
+
+1. **A theme is a data package the engine understands; scripts are plain files it links** (chosen). Tokens,
+   block styles, parts and pages are JSON in the engine's formats. Own blocks are HTML templates with declared
+   fields, rendered by the engine with its own escaping. CSS and JS are static files, checked, hashed and linked.
+   Nothing of a theme executes on a server, so Python and .NET (which do not run the engine) only store, check
+   and serve. Pages with theme scripts are served in a browser sandbox.
+2. Themes as code plugins of the engine (render functions in JavaScript, as #107's "optional code"). Most freedom,
+   but code from an uploaded file would run inside the Node server and inside the Console's page (the Console
+   renders for Python and .NET), which breaks the first anti-goal. Rejected.
+3. Themes as full static site templates (any HTML, the builder only fills text holes). Easy for designers, but
+   the builder could no longer move, add or style blocks, and changing theme would lose the page structure.
+   Rejected.
+
+## The package
+
+A folder, packed as a `.zip` (upload and download) or as the npm tarball of the same folder (Plugin store).
+Both are read into the same in-memory file list; the validator sees no difference.
+
+```
+package.json          name, version, "qodalis": { "kind": "site-theme" }, keyword "qodalis-site-theme"
+theme.json            the manifest (below)
+screenshots/          cover.(png|jpg|webp) 1600x1000 required; up to 8 more
+fonts/                woff2 only
+assets/               images and svg the CSS, blocks or pages refer to
+css/                  stylesheets
+js/                   scripts (optional)
+blocks/<type>.html    templates of the theme's own blocks (optional)
+parts/<id>.json       header and footer designs: { kind, name, document }
+pages/<id>.json       ready pages: { name, description, slug, document, seo? }
+sections/<id>.json    ready sections: { name, category, blocks }
+```
+
+Limits: 20 MB packed, 40 MB unpacked, 400 files, one file 5 MB (script and stylesheet 512 KB each, at most 8 of
+each), paths `[a-z0-9._/-]`, no `..`, no leading `/`, no symlinks, no entry outside the list above (unknown files
+are an error, so a package cannot smuggle a file onto a site's address).
+
+### `theme.json`
+
+```ts
+interface ThemeManifest {
+    api: 1;                                   // siteThemeApi; a server refuses a higher number
+    id: string;                               // [a-z][a-z0-9-]{1,39}; the identity of the theme on a server
+    name: string; version: string;            // semver; with package.json these must agree
+    author: string; description: string; license?: string; homepage?: string; demo?: string;
+    engine: string;                           // range of @qodalis/site-engine the theme was made for
+    tokens: ThemeTokens;                      // the complete theme of the site builder spec, palette included
+    schemes?: Array<{ id; name; tokens: Partial<ThemeTokens> }>;   // colour variations the site can pick
+    fonts?: Array<{ family: string; file: string; weight: string; style: 'normal' | 'italic' }>;
+    css?: string[];                           // in order, after the engine's stylesheet
+    js?: string[];                            // in order, each linked with `defer`
+    blockStyles?: Record<string, Array<{ id; name; className }>>;  // per catalogue block type
+    blocks?: ThemeBlock[];                    // own block types
+    parts?: string[]; pages?: string[]; sections?: string[];       // ids of the files above
+    defaults?: { header?: string; footer?: string; home?: string }; // which part and page a new site gets
+}
+
+interface ThemeBlock {
+    type: string;                             // `<theme id>:<name>`, so it can never collide with the catalogue
+    name: string; category: string; icon?: string; description?: string;
+    template: string;                         // blocks/<name>.html
+    fields: FieldDefinition[];                // the catalogue's own field types, so the inspector, on-canvas
+                                              // editing, data binding and translations work without new code
+    container?: boolean;                      // takes child blocks
+}
+```
+
+### Own blocks: the template language
+
+Deliberately small and logic-free, rendered by the engine in the browser and in Node with one implementation:
+
+- `{{field}}` escaped text; `{{md field}}` Markdown through the engine's renderer; `{{link field}}` a checked
+  link address; `{{media field}}` the address of a media item, `{{media field "alt"}}` its alt text;
+  `{{asset "assets/x.svg"}}` the built address of a package file; `{{children}}` the child blocks.
+- `{{#if field}}…{{else}}…{{/if}}`, `{{#each list}}…{{/each}}` with `{{@index}}`.
+- No expressions, no helpers from the theme, no raw output.
+
+The template is parsed as HTML when the theme is checked. Refused: `<script>`, `<style>`, `<iframe>`, `<object>`,
+`<embed>`, `<base>`, `<meta>`, `<link>`, `<form>` (forms stay the builder's block), any `on*` attribute, `style`
+attributes, `javascript:` and `data:` addresses outside `img`. Allowed: any other element, `class`, `id`,
+`data-*`, `aria-*`, `role`. Scripts attach behaviour through `data-*` attributes. The engine adds the editor's
+markers (`data-block-id`, `data-qs-field`) to the root and to elements that hold exactly one text field, so
+on-canvas editing works for own blocks.
+
+A document that uses a block type no installed theme of the site provides stays valid: the editor shows a
+placeholder ("Block from theme X") and the built page leaves it out, with a publish warning.
+
+### CSS
+
+Checked, not sandboxed: no `@import`, `url()` only to a path inside the package (rewritten to the hashed built
+address) or a `data:` image, no `expression`, no `behavior`. Theme CSS is appended to the site stylesheet after
+the engine's rules, so it can restyle anything. Block styles are plain classes: choosing "Hero: split" puts
+`className` on the block's root. `StyleSet` stays enumerated.
+
+### Scripts
+
+Classic scripts only, linked as `<script src defer>` from the built address `/assets/theme.<hash>.js`. No inline
+script, anywhere. A theme with scripts is flagged `hasScripts` on every listing.
+
+## Safety of theme scripts
+
+A site with a path prefix shares its origin with the Console and the API, so a script there could act as the
+signed-in administrator. Therefore every HTML response of a site whose active version links a theme script is
+sent with:
+
+```
+Content-Security-Policy: default-src 'none'; script-src <origin>/<prefix>/assets/; style-src <origin>/<prefix>/assets/;
+  img-src 'self' data: https:; font-src <origin>; connect-src <origin>/api/qd/site/public/; media-src 'self' https:;
+  form-action 'self'; frame-ancestors 'self'; base-uri 'none';
+  sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation
+```
+
+`sandbox` without `allow-same-origin` gives the page an origin of its own: its scripts cannot read the Console's
+storage or cookies, and a request to the API arrives without the person's session. What the theme loses: cookies,
+`localStorage`, service workers. What the servers add: `Access-Control-Allow-Origin: *` on a site's fonts, assets
+and anonymous public routes (they carry no credentials). Sites without theme scripts keep today's headers,
+`script-src 'none'` included. Origins are written out because `'self'` is unreliable in a sandboxed page.
+
+To be proven by a spike before the build (Chrome, Firefox, Safari): the sandboxed page loads its stylesheet, fonts
+and script, submits a builder form, follows links, and cannot read `localStorage` of the Console.
+If a browser fails it, scripts are served only on a host that does not serve the Console, and the Address screen
+says so.
+
+Further rules:
+
+- Installing or uploading a theme needs the new permission `site:themes`. The dialog of a theme with scripts
+  says in plain words that it runs its own scripts on the site's pages and names the files.
+- Server option `themeScripts: 'allow' | 'official' | 'deny'` (default `allow`). `official` accepts scripts only
+  from themes whose package integrity the Plugin store vouches for and whose publisher is verified; `deny`
+  installs such themes without their scripts and says so.
+- The Console's preview and the builder's canvas run theme scripts only inside the existing sandboxed frame.
+- Python and .NET check built files by form. Their rule "no `<script`" becomes: only
+  `<script src="<prefix>/assets/theme.<hash>.js" defer></script>` where the hash is a script of the theme the
+  version was built with.
+
+## Server (Node is the reference; rules go into `plugins/site/CHOICES.md`)
+
+### Data
+
+```
+QdSiteThemes      Id, Version, Name, Author, Description, Source ('bundled'|'store'|'upload'|'export'),
+                  Package (npm name, null), Integrity (sha512 of the packed file), Manifest (JSON), HasScripts,
+                  Size, InstalledAt, InstalledBy                                  PK (Id)
+QdSiteThemeFiles  ThemeId, Path, ContentType, Size, Hash (sha256), in the media storage    PK (ThemeId, Path)
+QdSiteSites       + ThemeId (null = the built-in look), ThemeVersion, ThemeScheme
+```
+
+One version of a theme per server. Installing another version replaces it (an update); sites pick it up at their
+next publish, and each site version records the theme id and version it was built with, so activating an older
+site version still serves the old theme's files (they are part of the version's built files).
+
+The site's `theme` column keeps holding the tokens in use. Applying a theme copies the theme's tokens into it;
+the theme form edits the copy; "Reset to the theme" copies again.
+
+The built-in look of today is the theme with id `base`: no files, cannot be removed, the eight presets become its
+colour schemes. Existing sites are on `base` after the migration, unchanged.
+
+### Admin API (`/api/v1/qd/site`)
+
+| Route | Permission | |
+|---|---|---|
+| `GET /themes?page&size&q` | `site:read` | `{ items, total }`; item: id, name, version, author, description, source, hasScripts, cover address, `usedBy` (count of sites), `update` (version in the store, when newer) |
+| `GET /themes/{id}` | `site:read` | the manifest, the file list, the sites using it |
+| `GET /themes/{id}/files/{path}` | `site:read` | a file (screenshots, assets for the preview); `nosniff`, CSP `default-src 'none'; sandbox` |
+| `POST /themes/check` (multipart) | `site:themes` | validates a file without installing: `{ ok, manifest, errors, warnings, replaces? }` |
+| `POST /themes/upload?replace=1` (multipart) | `site:themes` | installs; 409 `theme_exists` without `replace` when the id is installed; 409 `theme_newer` when replacing with a lower version unless `downgrade=1` |
+| `POST /themes/install` `{ name, version? }` | `site:themes` | from the Plugin store: resolves, downloads the tarball, verifies the integrity the store answered, then as upload |
+| `DELETE /themes/{id}` | `site:themes` | 409 `theme_in_use` with the sites; `base` and bundled themes: 409 `theme_builtin` |
+| `GET /themes/{id}/download` | `site:themes` | the `.zip`, byte-identical content to what was installed |
+| `POST /sites/{id}/theme` `{ themeId, scheme?, tokens: 'theme'|'keep', chrome: 'theme'|'keep', revision }` | `site:design` | applies (below) |
+| `POST /sites/{id}/theme/export` `{ id, name, version, author, description, pages: [pageId], sections: [partId] }` | `site:design` + `site:themes` | builds a theme from the site and installs it with source `export`; download it like any other |
+| `POST /sites` gains `themeId`, `pages: [theme page id]` | `site:admin` | a new site starts from a theme |
+
+403 before 400, as everywhere in the plugin. Every changing route is audited (`site.theme.install`, `.update`,
+`.remove`, `.apply`, `.export`) and raises the matching event.
+
+### Applying a theme to a site
+
+Inside the site's lock, in one transaction:
+
+1. `ThemeId`, `ThemeVersion`, `ThemeScheme` are set; with `tokens: 'theme'` the tokens are copied (custom fonts
+   the site uploaded stay).
+2. With `chrome: 'theme'` the theme's default header and footer are added as new parts and become the site's
+   default ones. The old parts stay in the library. They take the site's own menus (the header and footer menu
+   of the site), never the demo menus.
+3. Blocks keep their settings. A block style id the new theme does not have falls back to the block's default
+   look. Own blocks of the old theme become placeholders.
+4. Nothing is published. The answer lists what changed and the warnings; the site shows "unpublished changes".
+   With `publishMode: 'auto'` the usual publish follows.
+
+Ready pages and sections of a theme are offered where pages and sections are added ("From the theme"); adding
+one copies its document, bringing its images into the site's files (folder `theme/<id>/`).
+
+### Exporting a site as a theme
+
+Tokens as edited, the site's uploaded fonts, the default header and footer parts, the chosen pages and shared
+sections, the media they use (copied into `assets/`), and from the current theme its CSS, scripts, block styles
+and own blocks (so the copy keeps working alone). Forms, menus' items, submissions, collections' rows, redirects
+and addresses are not included: a theme is a look, not a backup. Links to pages that are not in the export
+become `#`.
+
+### Bundled themes
+
+The three official themes are in the site plugin's package (copied at build time like the Console build) and
+installed on start when missing or older than the bundled copy, with source `bundled`. A server without internet
+has them; the Plugin store delivers their later versions.
+
+## Engine (`@qodalis/site-engine`)
+
+- `readThemePackage(files) → { manifest, errors, warnings }`, `validateTheme` grows into the package validator:
+  manifest schema, every referenced file present, templates, CSS, parts/pages/sections validated as documents
+  against the catalogue plus the theme's own blocks, contrast warnings, size limits.
+- `SiteBundle` gains `theme?: { id, version, css: string[], js: Array<{ path, content }>, files, blocks,
+  blockStyles }`. `buildSite` emits the theme CSS into the site stylesheet, scripts and referenced assets as
+  hashed files, and the script tags. `renderPreview` does the same with addresses the Console gives it.
+- `catalogFor(theme)` merges the theme's own blocks and block styles into the catalogue the editor shows.
+- `BlockNode` gains `variant?: string` (a block style id).
+- Command line: `site-engine theme check <folder|file>`, `theme pack <folder>`, `theme dev <folder>` (a local
+  preview of every page, part, section and block of the theme with its demo content, reloading on change).
+- Vectors for the three servers: valid and invalid packages (each refusal above), built-file form checks with
+  script tags.
+
+## Console (`modules/site`)
+
+- **Themes** (new entry in the site module's navigation, next to Sites): a grid of cards with the cover, name,
+  version, "Official"/"Uploaded"/"From this server" and a "Scripts" badge; tabs **Installed** and **Store**;
+  **Upload theme** (drop a file, the check result with errors in plain words, then Install); card menu: Details,
+  Download, Update, Remove. Paginated, search in the address.
+- **Theme details**: screenshots, description, what it contains (pages, sections, header and footer designs, own
+  blocks, colour schemes), the sites using it, **Use on a site**.
+- **A site's Design screen**: the current theme with its cover and **Change theme**. Changing opens a full-screen
+  preview of this site's own pages rendered with the candidate theme (desktop, tablet, phone), the two choices
+  (colours and fonts: the theme's or keep mine; header and footer: the theme's or keep mine), then Apply. Below:
+  colour scheme picker, the existing tokens form, **Reset to the theme**, **Download this site as a theme**.
+- **New site**: step "Pick a theme" with the three covers, then "Pick the pages" from the theme's ready pages.
+- **Builder**: the block inspector gets a **Style** picker with small previews when the theme has styles for the
+  block; the block palette gets a "From the theme" group; "Add section" and "New page" offer the theme's ones.
+- `site:themes` gates install, upload, remove, download and export.
+
+## Plugin store (`plugins-store`) and the developer tool
+
+- New kind `site-theme` (wire value as written; clients that send no `kind` keep getting only CLI plugins).
+  Found by `qodalis.kind` or the keyword `qodalis-site-theme`. The indexer reads `theme.json` and the cover from
+  the CDN and records: theme id, `api`, `engine`, `hasScripts`, screenshots, demo address, counts of pages,
+  sections and blocks, and the tarball's `dist.integrity` and size.
+- `GET /plugins?kind=site-theme&siteThemeApi=1`; `GET /resolve` answers the tarball address and integrity.
+- Site: a **Themes** chip, cards with the cover, a theme page with the screenshot gallery, "Live demo",
+  "Contains scripts" and the install hint ("Console → Site → Themes → Store").
+- Review: a theme with scripts from a publisher that is not verified waits for a moderator before it is listed.
+- `qd init --kind site-theme` scaffolds a theme folder (manifest, one block, one page, the check script);
+  `qd publish` in a theme folder runs `theme check`, then publishes as for other kinds.
+
+## The three first themes
+
+Sources in the `site-engine` repo under `themes/<id>`, published as `@qodalis/site-theme-<id>` at the shared
+version. Each: light and dark tokens meeting AA, 3 colour schemes, a self-hosted font pair, 2 header and 2 footer
+designs, 6 ready pages, about 12 sections, styles for the main blocks, 2 own blocks, one small script.
+
+| Theme | For | Character | Own blocks, script |
+|---|---|---|---|
+| **Harbor** | services and local business | calm, roomy, rounded, photo-led (the current demo site's look, finished) | opening hours strip, before/after image slider; scroll reveal |
+| **Lumen** | software and product landing | dark-first, bold type, gradients, dense feature grids | pricing toggle (month/year), logo marquee; animated counters |
+| **Quill** | blog, magazine, portfolio | editorial serif, narrow measure, strong article pages | featured-story hero, reading-progress bar; progress script |
+
+Each is reviewed like the administration screens: every ready page in a real browser, light and dark, at 1440,
+1024 and 390, before it is called done.
+
+## Order of work
+
+On `feature/site` in every repo, after site media on Files, one builder at a time:
+
+1. Spike: the sandbox headers in three browsers (an hour, decides the fallback).
+2. Engine: package format, validator, template language, build and preview, command line, vectors.
+3. Node: tables, routes, apply, export, bundled themes, headers; `CHOICES.md`.
+4. Console: Themes, details, change-theme preview, new-site steps, builder pickers.
+5. The three themes, one after another, each with the browser review.
+6. Plugin store kind and site; `qd init` / `qd publish`.
+7. Python and .NET ports from `CHOICES.md` and the vectors.
+
+## Left to the builder
+
+File names inside the modules, the exact wording of errors (codes are fixed above), the parser used for
+templates and CSS in the engine (no DOM dependency at runtime), how the Console draws block style previews.
+
+## Calls made by the designer (not asked)
+
+- The archive is `.zip` for people and the npm tarball for the store, one reader for both.
+- Scripts are made safe by a browser sandbox on every address instead of being limited to separate hosts.
+- No child themes, no in-Console theme code editor and no per-theme settings schema in the first release.
+- An exported theme carries look and chosen pages, not the site's data.
+- One installed version of a theme per server.
+- Today's look becomes the built-in theme `base`; its presets become colour schemes.
