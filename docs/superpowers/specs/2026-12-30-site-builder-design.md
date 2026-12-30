@@ -1,0 +1,532 @@
+# Site builder (first release): engine, server plugins, Console module
+
+Date: 2026-12-30. Packages at 3.1.1 (no version bump in the feature branches; the release bumps everything
+together). Issues: server-node#100, server-dotnet#125, server-python#105. Related, not part of this work:
+server-node#107 (themes as plugins), server-node#115 (media library).
+
+## Intent
+
+Build and maintain a website from the Qodalis Console without writing code: pages made of blocks, a theme, menus,
+forms and uploads. The server that runs the Console also serves the site, by host name or under a path. The same
+feature in the three servers.
+
+## Scope of this release
+
+In:
+
+- `@qodalis/site-engine` (new repo `site-engine`): block catalogue, document validation, theme compiler, page and
+  site rendering to static files, page templates, a command-line `build`/`publish`.
+- Server plugin `site` in Node, Python and .NET: several sites, page tree with slugs, drafts and publishing,
+  revisions with restore, site versions with rollback, redirects, menus, forms and submissions, uploads with
+  required alt text, sitemap and robots, zip export, commands, MCP tools, permissions, audit.
+- Console module `site`: sites, page tree, block editor (outline, typed settings form, live preview with device
+  sizes, undo/redo), menus, uploads, forms and submissions, theme, versions, redirects, settings.
+
+Out (later issues): theme packages and the customizer (#107), image variants and the shared media library (#115),
+per-language pages and hreflang, global sections, dynamic blocks (latest articles, products, booking, the CLI
+terminal), islands (any JavaScript for visitors), scheduled publishing, draft preview links, custom HTML and custom
+CSS, the map block, Google Fonts, webhooks on form submit, captcha, a free drag-and-drop canvas, Lighthouse budgets.
+
+Anti-goals: a visitor's browser never runs script from a site (so a rendered page can never attack the Console's
+origin); the three servers never render differently (only the engine renders).
+
+## Approaches
+
+1. **One engine package renders; servers store and serve** (chosen, as the issue asks). The engine is plain
+   TypeScript, runs in the browser and in Node. The Node server renders in-process; on Python and .NET the Console
+   (or the engine's command line) renders and uploads the files. One implementation of every block.
+2. Each server renders with its own templates. Three implementations of every block and theme rule; the preview in
+   the Console would need a fourth. Rejected.
+3. Render on request in a Node sidecar for every server. Adds a process to run and a request-time dependency;
+   static output is faster and exportable. Rejected.
+
+Where the code lives: the engine in its own repo (it must be on npm before the Console and the Node plugin install
+it; it later holds starter themes and the theme scaffolder); the plugins in the three server repos as
+`plugins/site`; the Console module in `qodalis-console/modules/site`.
+
+## The engine: `@qodalis/site-engine`
+
+TypeScript, tsup (CJS, ESM, d.ts), vitest. Runtime dependency: `markdown-it` only. No DOM, no Node API in the
+library entry (the `bin` uses Node). Everything below is exported from the package root.
+
+### Document
+
+```ts
+interface PageDocument { version: 1; blocks: BlockNode[] }
+interface BlockNode {
+    id: string;                 // unique in the document, [A-Za-z0-9_-]{1,32}
+    type: string;               // a catalogue block type
+    settings: Record<string, unknown>;
+    hideOn?: Array<'mobile' | 'tablet' | 'desktop'>;
+    children?: BlockNode[];     // only for container blocks
+}
+```
+
+Limits: 300 blocks per document, nesting depth 3 (`section` → `columns` → leaf), serialized size 512 KB.
+
+### Catalogue (`catalog`, also published as `dist/catalog.json`)
+
+```ts
+interface BlockDefinition {
+    type: string; title: string; category: 'layout' | 'content' | 'media' | 'marketing' | 'form';
+    container?: boolean;        // accepts children
+    allowedChildren?: string[]; // block types; absent = any non-section block
+    fields: Field[];
+}
+interface Field {
+    name: string; label: string;
+    type: 'string' | 'text' | 'markdown' | 'number' | 'boolean' | 'select' | 'media' | 'link' | 'form' | 'list';
+    required?: boolean; maxLength?: number; min?: number; max?: number;
+    options?: Array<{ value: string; label: string }>;   // select
+    default?: unknown;
+    itemFields?: Field[]; maxItems?: number; itemLabel?: string;   // list: rows of fields; itemLabel = field shown as the row title
+}
+interface Catalog { version: 1; blocks: BlockDefinition[] }
+```
+
+Values: `string` ≤ `maxLength` (default 300), one line; `text` (default 2000) and `markdown` (default 20000) allow
+line breaks; `number` finite, within `min`/`max`; `media` is a media id string; `form` a form id string; `link` is
+`{ type: 'page', pageId } | { type: 'url', url }` where `url` is `http://`, `https://`, `mailto:`, `tel:`, starts
+with `/` (not `//`) or with `#`; `list` an array of objects of `itemFields` (default `maxItems` 24). Unknown
+settings keys are dropped by `normalizeDocument`, never an error. NUL characters are removed.
+
+Blocks (18):
+
+| type | category | settings |
+|---|---|---|
+| `section` | layout, container | `background` (none, surface, primary), `width` (normal, wide, full), `padding` (none, small, medium, large), `anchor` (string, `[a-z0-9-]`) |
+| `columns` | layout, container | `count` (2, 3, 4), `gap` (small, medium, large), `align` (top, center), `stackOn` (mobile, tablet) |
+| `spacer` | layout | `size` (small, medium, large), `divider` (boolean) |
+| `hero` | marketing | `eyebrow`, `title` (required), `text` (markdown), `image` (media), `layout` (centered, split, image-background), `primaryLabel`, `primaryLink`, `secondaryLabel`, `secondaryLink` |
+| `richText` | content | `body` (markdown, required), `align` (left, center), `width` (narrow, normal) |
+| `image` | media | `image` (media, required), `caption`, `link`, `width` (normal, wide, full), `rounded` (boolean) |
+| `gallery` | media | `images` (list: `image` required, `caption`), `columns` (2, 3, 4) |
+| `video` | media | `url` (required; YouTube or Vimeo watch URL), `title` (required, the frame's title), `caption` |
+| `cards` | content | `title`, `items` (list: `title` required, `text`, `image`, `linkLabel`, `link`), `columns` (2, 3, 4), `style` (outlined, elevated, plain) |
+| `features` | marketing | `title`, `text`, `items` (list: `icon` select, `title` required, `text`), `columns` (2, 3, 4) |
+| `cta` | marketing | `title` (required), `text`, `primaryLabel`, `primaryLink`, `secondaryLabel`, `secondaryLink`, `style` (band, card) |
+| `pricing` | marketing | `title`, `text`, `plans` (list: `name` required, `price` required, `period`, `description`, `features` text one per line, `buttonLabel`, `buttonLink`, `highlighted` boolean) |
+| `faq` | content | `title`, `items` (list: `question` required, `answer` markdown required) |
+| `testimonials` | marketing | `title`, `items` (list: `quote` text required, `name` required, `role`, `photo` media), `columns` (1, 2, 3) |
+| `logos` | marketing | `title`, `items` (list: `image` required, `link`), `grayscale` (boolean) |
+| `stats` | marketing | `items` (list: `value` required, `label` required), `columns` (2, 3, 4) |
+| `heading` | content | `text` (required), `level` (2, 3, 4), `align` (left, center), `anchor` |
+| `form` | form | `form` (form id, required), `title`, `text` |
+
+`features.icon` is one of about 30 built-in line icons (inline SVG paths in the engine; `none` allowed).
+
+### Validation
+
+`validateDocument(doc, catalog, refs?) → ValidationError[]` with
+`ValidationError { path: string; blockId?: string; code: string; message: string }`. Codes: `invalid_document`,
+`unknown_block`, `duplicate_id`, `invalid_id`, `not_container`, `child_not_allowed`, `too_deep`, `too_many_blocks`,
+`required`, `invalid_type`, `too_long`, `out_of_range`, `invalid_option`, `invalid_link`, `too_many_items`,
+`unknown_media`, `unknown_form`, `unknown_page`. `refs` (`{ mediaIds, formIds, pageIds }`) is optional; without it
+the `unknown_*` checks are skipped. `path` is like `blocks[2].children[0].settings.items[1].title`.
+
+The servers validate documents with their own implementation of these rules against the same `catalog.json`
+(Node calls the engine). The engine repo ships `vectors/validation.json` (`[{ name, document, refs?, errors:
+[{ path, code }] }]`); every server's tests run it. Order of errors: document order, then field order of the
+catalogue.
+
+### Theme
+
+```ts
+interface ThemeTokens {
+    colors: Palette; darkMode: 'off' | 'auto'; darkColors: Palette;
+    fontBody: FontKey; fontHeading: FontKey;          // 'system-sans' | 'system-serif' | 'system-mono' | 'humanist' | 'geometric' | 'classic'
+    scale: 'compact' | 'regular' | 'spacious';
+    radius: number;                                   // 0..24 px
+    containerWidth: number;                           // 960..1440 px
+    buttonStyle: 'solid' | 'outline';
+}
+interface Palette { background: string; surface: string; text: string; muted: string; primary: string; primaryText: string; border: string }  // #rgb or #rrggbb
+```
+
+Fonts are system font stacks (no font files, no requests). `compileTheme(tokens) → string` gives the `:root`
+custom properties (and the `prefers-color-scheme: dark` set when `darkMode` is `auto`). `validateTheme(tokens)`
+returns errors like the document validator. `defaultTheme` is exported. `contrastRatio(a, b)` is exported for the
+Console's warnings.
+
+### Rendering
+
+```ts
+interface SiteBundle {
+    engine: 1;
+    site: {
+        id: string; name: string; language: string;           // BCP-47
+        baseUrl: string;                                       // absolute origin + prefix, no trailing slash; '' when unknown
+        basePath: string;                                      // '' or '/prefix'
+        title: string; description: string;
+        logoMediaId: string | null; faviconMediaId: string | null;
+        headerMenuId: string | null; footerMenuId: string | null; footerText: string;
+        indexable: boolean; theme: ThemeTokens; homePageId: string;
+    };
+    pages: BundlePage[];          // the pages to render
+    menus: Array<{ id: string; items: MenuItem[] }>;
+    forms: BundleForm[];
+    media: Record<string, { url: string; alt: string; width: number | null; height: number | null; contentType: string }>;
+}
+interface BundlePage {
+    id: string; path: string;     // '/', '/about', '/about/team'
+    title: string; layout: 'default' | 'narrow' | 'landing';
+    document: PageDocument;
+    seo: { title: string; description: string; ogImageMediaId: string | null; canonicalUrl: string; noindex: boolean };
+    inSitemap: boolean; updatedAt: string;
+}
+interface MenuItem { label: string; link: LinkValue; newTab?: boolean; children?: MenuItem[] }   // one level of children
+interface BundleForm { id: string; action: string; fields: FormField[]; submitLabel: string; successMessage: string;
+                       errorMessage: string; consentLabel: string | null }
+
+buildSite(bundle) → { files: SiteFile[]; routes: Array<{ pageId: string; path: string }>; warnings: string[] }
+interface SiteFile { path: string; contentType: string; content: string; status?: 404 }
+renderPreview(bundle, pageId) → string     // one HTML document, the stylesheet inline, every block root carrying data-block-id
+```
+
+Files of a build, keyed by URL path below the site's base: one per page at its `path`; `/404` (status 404; a
+built-in page saying the page was not found, with the site's header and footer); `/sitemap.xml` (pages with
+`inSitemap` and without `noindex`; absolute URLs when `baseUrl` is set, else left out with a warning);
+`/robots.txt` (`Disallow: /` when the site is not indexable; the sitemap line when `baseUrl` is set);
+`/assets/site.<hash>.css` (base styles, the compiled theme and the styles of the block types the site uses;
+`<hash>` = first 12 hex of its SHA-256). Only text files; the engine never emits a script.
+
+Rules:
+
+- HTML first, no JavaScript: `faq` uses `<details>`, the phone menu uses `<details>`, the form is a plain
+  `<form method="post">`. No `style` attributes and no inline `<style>` in built pages (every choice is a class),
+  so sites are served with `script-src 'none'; style-src 'self'`.
+- Every text value is HTML-escaped. Markdown goes through `markdown-it` with `html: false` and its link
+  validation; links get `rel="noopener"` when external.
+- Links: `page` links resolve to `basePath + path` of a page in the bundle; a link to a page that is not in the
+  bundle renders as plain text and adds a warning. Root-relative URLs get `basePath` in front.
+- Images: `<img src alt width height loading="lazy" decoding="async">`; the first image of the page is
+  `loading="eager" fetchpriority="high"`. A missing media id renders nothing and adds a warning.
+- Video: only YouTube (`youtube-nocookie.com/embed/<id>`) and Vimeo (`player.vimeo.com/video/<id>`) frames,
+  `loading="lazy"`; any other URL renders a link.
+- Head: `<title>` = seo title, else `page title · site title` (home: site title); description; canonical (seo
+  value, else `baseUrl + path` when known); `robots noindex` when asked or the site is not indexable; Open Graph
+  title, description, type, url and image; `lang`; favicon; viewport; the stylesheet link.
+- Layout: `default` and `narrow` have the header (logo or site title, header menu) and the footer (footer menu,
+  footer text); `landing` has neither. The current page's menu item gets `aria-current="page"`.
+- A skip link, landmarks (`header`, `nav`, `main`, `footer`) and one `h1` per page (the hero's title, else the
+  page title is rendered as a visually hidden `h1`).
+- Form block: fields from the form (`text`, `email`, `tel`, `url`, `number`, `date`, `textarea`, `select`,
+  `checkbox`), HTML validation attributes, a hidden honeypot input named `website`, hidden `_page` (the page
+  path) and `_block` (the block id), `action` from the bundle. The success and error messages are elements with
+  ids `<blockId>-sent` and `<blockId>-error`, shown with `:target`.
+- Output is deterministic: the same bundle gives the same bytes (the stamp below depends on it).
+
+`vectors/render/*.json` (`{ bundle, files: { path: sha256 } }`) pin the output; the engine's tests also keep an
+HTML snapshot per block.
+
+### Templates and command line
+
+`templates: Array<{ id; name; description; document: PageDocument }>`: `blank`, `landing`, `about`, `pricing`,
+`contact`, `faq`. `newBlock(type)` returns a block with a fresh id and the catalogue defaults.
+
+`site-engine build <bundle.json> --out <dir>` writes a build to a folder. `site-engine publish --server <url>
+--token <qd_pat_…> --site <id>` does what the Console does on a server that cannot render (below): fetch the
+bundle, build, upload.
+
+## Who renders
+
+`GET /api/v1/qd/site/info` → `{ engine: 1, engineVersion, render: 'server' | 'client', maxUploadBytes, mediaTypes }`.
+
+- **Node** (`render: 'server'`): the plugin depends on the engine and renders in-process.
+- **Python and .NET** (`render: 'client'`): the Console (or `site-engine publish`) asks for the bundle, builds it
+  with the engine and uploads the files. These servers carry a copy of `catalog.json` and of the validation
+  vectors, refreshed by `scripts/sync-site-engine` from the engine repo, and never run JavaScript.
+
+Because uploaded files come from a browser, a server never trusts them to be harmless: only text files are
+accepted, and every site response forbids script (headers below). The worst a holder of `site:publish` can do is
+publish wrong content on the site they may already publish.
+
+## Data model
+
+Tables follow the plugin table rule (`Qd` + PascalCase, `tablePrefix` option). Migration source `qd-site`. Node and
+Python: a `code` source of the databases plugin; .NET: `Qodalis.Server.Plugin.Site.EfCore` (`site-efcore`). An
+in-memory store when no database is given. Ids are uppercase ULIDs. Times are UTC ISO text as in content.
+
+```
+QdSiteSites        Id, Name, PathPrefix, Hosts (JSON array), BaseUrl, Language, Title, Description,
+                   LogoMediaId, FaviconMediaId, HeaderMenuId, FooterMenuId, FooterText, Indexable, Theme (JSON),
+                   HomePageId, ActiveVersionId (null), Revision, CreatedAt, UpdatedAt
+QdSitePages        Id, SiteId, ParentId ('' at the root), Slug ('' only for the home page), Title, Position, Layout,
+                   Document (JSON), SeoTitle, SeoDescription, SeoOgImageMediaId, SeoCanonicalUrl, SeoNoindex,
+                   InSitemap, Status ('draft'|'published'), PublishedRevision (null), PublishedAt (null),
+                   Revision, CreatedAt, UpdatedAt, CreatedBy, UpdatedBy        unique (SiteId, ParentId, Slug)
+QdSiteRevisions    PageId, Revision, Snapshot (JSON), CreatedAt, CreatedBy     PK (PageId, Revision)
+QdSiteMenus        Id, SiteId, Name, Items (JSON), UpdatedAt
+QdSiteForms        Id, SiteId, Name, Fields (JSON), SubmitLabel, SuccessMessage, ErrorMessage, ConsentLabel (null),
+                   Notify, RetentionDays, UpdatedAt
+QdSiteSubmissions  Id, FormId, SiteId, CreatedAt, Data (JSON), PagePath, IpHash, Status ('new'|'read'|'spam')
+QdSiteMedia        Id, SiteId, FileName, ContentType, Size, Width (null), Height (null), Alt, CreatedAt, CreatedBy
+QdSiteVersions     Id, SiteId, Number, CreatedAt, CreatedBy, EngineVersion, Routes (JSON), FileCount, Note
+QdSiteVersionFiles VersionId, Path, ContentType, Status, Content (long text), ETag     PK (VersionId, Path)
+QdSiteRedirects    Id, SiteId, FromPath, ToPath, Auto, CreatedAt                unique (SiteId, FromPath)
+```
+
+Uploaded files themselves are on local disk under `mediaDir` (default `<serverDataDir>/site/media`), one file per
+media id, as the reports plugin keeps its files. The shared media library (#115) replaces this later. The in-memory
+store keeps bytes in memory.
+
+Rules:
+
+- **Address.** `PathPrefix` is `''` or 1 to 3 segments `/[a-z0-9][a-z0-9-]{0,62}`; the first segment is never
+  `api`, `ws` or `qd`. `Hosts` are lowercase host names without port (0 to 20). Two sites conflict (409
+  `address_taken`) when their prefixes are equal and either has no hosts or they share a host. `BaseUrl` is `''` or
+  an absolute http(s) URL without a trailing slash; it is only used for absolute links (canonical, sitemap).
+- **Pages.** Creating a site creates its home page (slug `''`, the `blank` template, title = the site's name). The
+  home page cannot be deleted, moved or be a parent. Slug `[a-z0-9-]{1,100}`, generated from the title when not
+  given (ASCII-folded as in content, `-2`, `-3` on collision within the parent). At the root, `api`, `ws`, `qd`,
+  `assets` and `404` are refused. Depth at most 4 below the root. `path` = parent path + `/` + slug (home: `/`).
+  At most 2000 pages per site.
+- **Saving.** Every update of a page writes a revision (title, slug, layout, document, seo, inSitemap) and bumps
+  `Revision`; updates are optimistic (`revision` in the body, 409 `conflict` when stale). The document is
+  normalized and validated with references (media, forms and pages of the same site); errors → 400
+  `invalid_document` with `errors: [{ path, blockId?, code, message }]`. Keep the last 50 revisions per page plus
+  the published one. Restore = an update from the snapshot.
+- **State.** A page is `draft` (never published), `published` (`PublishedRevision = Revision`) or shown as
+  `changed` (`published` with a newer revision). The API returns `state: 'draft' | 'published' | 'changed'`.
+- **Deleting.** A page with children → 409 `has_children`; a published page → 409 `published` (unpublish first).
+  A media file or form used by the current or the published revision of any page, or a media file used as a
+  site's logo or favicon → 409 `in_use` with `usage`. A menu used as the header or footer → 409 `in_use`.
+  Deleting a site (`site:admin`) removes everything it owns, files included.
+- **Menus.** Items as in the bundle; at most 50 items, one level of children. A `page` link to a page that is not
+  published is left out at render time.
+- **Forms.** `Fields: [{ name, label, type, required, maxLength?, options?, placeholder? }]`, `name`
+  `[a-z][a-z0-9_]{0,39}` unique in the form and never `website`, `_page`, `_block`, `_consent`; 1 to 30 fields;
+  types as in the engine; `options` (1 to 50 strings) for `select`.
+- **Uploads.** One file per request, `multipart/form-data` with `file`, `alt`, and optional `width`, `height`
+  (the Console reads them in the browser). Types: PNG, JPEG, GIF, WebP, AVIF, PDF, recognised by their first
+  bytes (the declared type is ignored); anything else → 415 `unsupported_type`. SVG is refused. Size over
+  `maxUploadMb` (setting, default 10) → 413. `alt` is required for images (1 to 500 characters). `FileName` is
+  reduced to `[A-Za-z0-9._-]`, at most 100 characters, with the extension of the recognised type.
+
+## Publishing
+
+Publishing always builds the whole site (sites are small) and makes the result the active version.
+
+A publish request names page ids to `publish` and to `unpublish` (both may be empty: "publish the site again",
+for a menu or theme change). The bundle then holds every page that is published after the change: the pages named
+in `publish` at their current revision, the others at their published revision. Menus, forms, the theme and
+uploads are taken as they are at that moment.
+
+- **Server render** (Node): `POST /sites/{id}/publish { publish, unpublish, note? }` → `SiteVersion`.
+- **Client render** (every server, used by the Console when `render` is `client`):
+  1. `POST /sites/{id}/bundle { publish, unpublish }` → `{ bundle, stamp }` (`stamp` is opaque: a hash of what
+     the bundle was made from).
+  2. The client runs `buildSite(bundle)`.
+  3. `POST /sites/{id}/versions { stamp, publish, unpublish, note?, files, routes }` → `SiteVersion`. The server
+     makes the bundle again; a different stamp → 409 `stale`.
+
+Checks on an uploaded build: at most 2500 files and 20 MB in all; paths match `^/[A-Za-z0-9._~/-]*$` without `//`
+or `..` segments; content types only `text/html`, `text/css`, `application/xml`, `text/plain`; `status` absent or
+404 and only on `/404`; every route's page is in the bundle and has a file. Otherwise 400 `invalid_build`.
+
+In one transaction: the pages' status and published revision, the version and its files (`Number` = last + 1),
+the site's `ActiveVersionId`, and the redirects: for every page whose path differs from the previous active
+version, an automatic redirect old → new; any redirect whose `FromPath` is now a live path is removed. Versions
+beyond `keepVersions` (setting, default 20) are deleted, never the active one.
+
+`POST /versions/{id}/activate` switches the active version (rollback). It changes what visitors see, not the
+pages' state in the editor. `POST /sites/{id}/bundle { draft: true }` (permission `site:read`) returns every page
+at its current revision, without a stamp: the Console's preview uses it.
+
+## Serving
+
+One handler at the server's root, for `GET` and `HEAD` only, never for paths starting with `/api/`, `/ws/` or
+`/qd/`. The site is chosen by the request's host name and path: among sites with an active version whose prefix
+matches, a site listing the host wins over one with no hosts, then the longest prefix. No site → the request goes
+on to the host application.
+
+Within the site (path below the prefix; empty = `/`): a trailing slash → 301 to the path without it; a file of the
+active version → 200 with its content type, `ETag`, `If-None-Match` → 304; else a redirect → 301; else the
+version's `/404` file with status 404, except for a site with no prefix and no hosts, where the request goes on to
+the host application.
+
+Headers on every site response: `Content-Security-Policy: default-src 'none'; img-src 'self' data: https:;
+style-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; form-action 'self';
+base-uri 'none'; frame-ancestors 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy:
+strict-origin-when-cross-origin`. `Cache-Control`: `public, max-age=<cacheSeconds>` (setting, default 60) for
+pages, `public, max-age=31536000, immutable` under `/assets/`.
+
+The handler keeps the routing table (sites, prefixes, hosts, active version) in memory for at most 5 seconds and
+drops it on every write and on the `site:changed` event, so other copies of the server follow.
+
+Notes for hosts: a server without sign-in refuses unknown host names before any plugin sees them, so a site's
+hosts must be in the server's allowed hosts; the admin plugin's `redirectRoot` should be off when a site is served
+at `/`.
+
+## Public routes (`/api/qd/site/public`, anonymous)
+
+```
+GET  /media/{id}/{fileName}     the file; Cache-Control immutable, nosniff, Content-Security-Policy: default-src 'none'; sandbox
+POST /forms/{formId}            application/x-www-form-urlencoded, at most 64 KB
+```
+
+Form posts: a filled `website` field → stored as `spam`, answered as a success. More than `submissionsPerHour`
+(setting, default 10) from one hashed IP for the form → error. Values are validated against the form (required,
+type, length: default 2000, `textarea` 5000; `select` option; `checkbox` → boolean; a required consent). Unknown
+fields are dropped. Stored `Data` is `{ name: string | boolean }` plus `_consent: true` when given.
+
+Answer: `303` to the site's prefix + `_page` (when it is a path of the active version, else `/`) + `#<_block>-sent`
+or `#<_block>-error` (the fragment only when `_block` is a valid block id). A request with `Accept:
+application/json` gets `201 { ok: true }` or `{ error, code, field? }` with 400 / 429 instead.
+
+A stored submission (not spam) publishes `site:form-submitted` and, when the form has `Notify` and the server has
+the notifications service, a notification of kind `site.form.submission` for holders of `site:forms`. Submissions
+older than the form's `RetentionDays` (0 = keep) are removed by the job `site-purge-submissions` (hourly, with the
+jobs plugin; else on a timer).
+
+## Admin API (`/api/v1/qd/site`)
+
+Every list takes `page` (≥ 1) and `size` (1..100, default 20; else 400) and returns `{ items, total }`. Errors are
+`{ error, code, field? }`. camelCase JSON, nulls kept, unknown body fields ignored.
+
+```
+GET    /info                                   GET /catalog                      GET /stats -> { sites, pages, newSubmissions }
+GET    /sites            POST /sites           GET|PUT|DELETE /sites/{id}
+GET    /sites/{id}/pages?parent=&state=&q=     POST /sites/{id}/pages            GET|PUT|DELETE /pages/{id}
+POST   /pages/{id}/move { parentId, position } POST /pages/{id}/duplicate
+GET    /pages/{id}/revisions                   GET /pages/{id}/revisions/{rev}   POST /pages/{id}/revisions/{rev}/restore
+POST   /sites/{id}/bundle                      POST /sites/{id}/publish (server render only; else 409 render_on_client)
+GET    /sites/{id}/versions                    POST /sites/{id}/versions         GET|DELETE /versions/{id}
+POST   /versions/{id}/activate                 GET /versions/{id}/export  (zip)
+GET    /sites/{id}/menus  POST /sites/{id}/menus    GET|PUT|DELETE /menus/{id}
+GET    /sites/{id}/forms  POST /sites/{id}/forms    GET|PUT|DELETE /forms/{id}
+GET    /forms/{id}/submissions?status=         PATCH|DELETE /submissions/{id}    GET /forms/{id}/submissions/export (CSV)
+GET    /sites/{id}/media?q=                    POST /sites/{id}/media (multipart)
+GET|PUT|DELETE /media/{id}                     GET /media/{id}/usage
+GET    /sites/{id}/redirects                   POST /sites/{id}/redirects { fromPath, toPath }    DELETE /redirects/{id}
+```
+
+Shapes:
+
+```
+Site         { id, name, pathPrefix, hosts, baseUrl, language, title, description, logoMediaId, faviconMediaId,
+               headerMenuId, footerMenuId, footerText, indexable, theme, homePageId, activeVersionId, revision,
+               createdAt, updatedAt, pageCount, url }     // url: baseUrl, else the prefix
+PageSummary  { id, siteId, parentId, slug, path, title, position, layout, state, publishedAt, updatedAt,
+               updatedBy, childCount }
+Page         = PageSummary + { document, seo: { title, description, ogImageMediaId, canonicalUrl, noindex },
+               inSitemap, revision, publishedRevision, createdAt, createdBy }
+SiteVersion  { id, siteId, number, createdAt, createdBy, engineVersion, fileCount, note, active, routes }
+Menu         { id, siteId, name, items, updatedAt }
+Form         { id, siteId, name, fields, submitLabel, successMessage, errorMessage, consentLabel, notify,
+               retentionDays, updatedAt, submissionCount, newCount }
+Submission   { id, formId, createdAt, data, pagePath, status }
+Media        { id, siteId, fileName, contentType, size, width, height, alt, url, createdAt, createdBy }
+Redirect     { id, siteId, fromPath, toPath, auto, createdAt }
+```
+
+`Media.url` is `/api/qd/site/public/media/<id>/<fileName>`; the bundle carries the same URL, so the preview and
+the published page load the same file. The export zip holds the version's files (`/about` →
+`about/index.html`, `/` → `index.html`, `/404` → `404.html`, others at their path) and the uploads the bundle
+used at `api/qd/site/public/media/<id>/<fileName>`, so the folder works on any static host at the same prefix.
+
+`PUT /sites/{id}` checks the permission per changed field: `pathPrefix`, `hosts`, `baseUrl`, `indexable` need
+`site:admin`; everything else `site:design`.
+
+## Permissions, events, audit, settings
+
+| Permission | Allows |
+|---|---|
+| `site:read` | read everything except submissions; the Console page |
+| `site:edit` | pages (create, save, move, delete, restore), menus, forms' definitions, uploads |
+| `site:publish` | publish and unpublish, versions (activate), redirects |
+| `site:design` | a site's name, texts, logo, menus in use and theme |
+| `site:forms` | submissions (read, mark, delete, export) |
+| `site:admin` | create and delete sites, addresses, delete versions, export |
+
+Events: `site:changed` (internal; `{ kind, action, siteId }`), `site:published` (`{ siteId, versionId, number }`)
+and `site:form-submitted` (`{ siteId, formId, submissionId }`), the last two usable as flow triggers. Audit:
+`site.site.create|update|delete`, `site.page.create|update|move|delete|restore`, `site.publish`,
+`site.version.activate|delete`, `site.menu.*`, `site.form.*`, `site.submission.delete`, `site.media.upload|
+update|delete`, `site.redirect.create|delete`.
+
+Plugin settings: `database` (connection), `mediaDir`, `maxUploadMb` (10), `cacheSeconds` (60),
+`submissionsPerHour` (10), `keepVersions` (20).
+
+## Commands and MCP
+
+`site sites list`; `site pages list <site> [--state]`; `site pages publish|unpublish <page>...`; `site pages rm
+<page>`; `site publish <site>`; `site versions list <site>`; `site versions activate <version>`; `site redirects
+list <site> | add <site> <from> <to> | rm <id>`; `site forms list <site>`; `site forms submissions <form>
+[--status]`; `site media list <site>`; `site media rm <id>`; `site export <site>` (prints the export address).
+Lists take `--json` and the paging parameters. On a server that cannot render, the publishing commands end with 1
+and say to publish from the Console or with `site-engine publish`.
+
+MCP tools: `site_sites_list`, `site_pages_list`, `site_page_get`, `site_blocks_catalog`, `site_page_create`,
+`site_page_update`, `site_publish`, `site_form_submissions_list` (the three writing ones not on a read-only
+server; `site_publish` answers an error where the server cannot render).
+
+## Registration
+
+```ts
+// Node: @qodalis/server-plugin-site (plugins/site), entry `site`, load order 60
+mountPlugin(new QdSiteBuilder().useDatabase(databases, 'main').mediaDir('/data/site-media').build());
+```
+```python
+# Python: qodalis-server-plugin-site (plugins/site, package qodalis_server_site)
+result.mount_plugin(QdSiteBuilder().use_database(databases, "main").build())
+```
+```csharp
+// .NET: Qodalis.Server.Plugin.Site (+ Qodalis.Server.Plugin.Site.EfCore)
+qd.AddSite(s => s.MediaDir("/data/site-media")).AddSiteEfCore(o => o.UseNpgsql(...));
+```
+
+Each follows its `content` plugin for everything not said here: plugin entry and settings, stores, error format,
+route permissions with finer checks in the service, the public prefix, commands, MCP provider, Console page
+(`/qd/modules/site`, group `content`, permission `site:read`, titles in the 11 languages), the lists a new plugin
+must be added to (workflows, solution, official plugin ids, demo).
+
+## Console module (`qodalis-console/modules/site`, `@qodalis/console-module-site`)
+
+Built like `content` (two files, the engine bundled in). Routes below the page:
+
+- `/` — sites: cards with address, state and page count; "New site".
+- `/<site>?tab=pages|menus|media|forms|theme|versions|redirects|settings`
+  - **Pages:** the tree (the kit's `Tree`) with state badges; add (pick a template), rename, move, duplicate,
+    delete; publish / unpublish one or several; "Publish site" with what will change.
+  - **Menus:** items editor (label, link picker, new tab, children), reorder.
+  - **Media:** grid with search and pager; upload (drag and drop, alt text asked before sending, dimensions read
+    in the browser); detail with alt text, usage, delete.
+  - **Forms:** list; editor (fields, labels, messages, consent, notify, retention); submissions (filter, mark,
+    delete, CSV).
+  - **Theme:** the tokens form with a live preview of the home page and contrast warnings below 4.5:1.
+  - **Versions:** list with the active one marked; activate, export, delete.
+  - **Redirects**, **Settings** (name, texts, language, logo, favicon, menus in use, address).
+- `/<site>/pages/<page>` — the editor, full height, three columns (one tabbed column on a phone):
+  outline with the block library (add, drag to reorder and nest with `@dnd-kit`, duplicate, delete, hide per
+  device) | preview | the selected block's form, or the page's (title, slug, layout, SEO).
+  - The preview is an `<iframe sandbox="allow-same-origin" srcdoc>` of `renderPreview`; clicking a block in it
+    selects the block (the parent listens on the frame's document; nothing runs inside it); widths 390, 820 and
+    full.
+  - The block form is generated from the catalogue: one control per field type, with a media picker, a link
+    picker (page or URL), a form picker and a rows editor for lists.
+  - Undo and redo (Ctrl/Cmd+Z, Shift+Z), copy and paste of blocks (also between pages, through localStorage),
+    Save with the revision check (409 → offer to reload), a leave guard for unsaved changes, "Save and publish".
+- Publishing calls `/publish` when the server renders, else the three client steps.
+
+Every list has the kit's pager with page and size in the URL; every form uses the kit's form components (Save
+disabled while invalid). Texts in the 11 languages with a completeness test; block and field names come from the
+catalogue in English and are translated through keys `site.block.<type>` and `site.field.<type>.<name>` with the
+catalogue text as the fallback. Register the module in `modules/serverPlugins.test.tsx`,
+`modules/tailwind.module.test.ts` and `docs/extensions.md`.
+
+## Verification
+
+- Engine: validation vectors, a snapshot per block, render vectors (deterministic bytes), theme compiler, escaping
+  (script in every text field never reaches the output unescaped), link and video rules, the command line.
+- Each server: the engine's validation vectors; slugs, paths, depth and reserved names; revisions and restore;
+  state changes; publishing (client path everywhere, server path on Node), stale stamp, build checks; rollback and
+  automatic redirects; serving by prefix and by host, 301/304/404, headers; uploads (type by bytes, size, alt);
+  form posts (honeypot, rate limit, validation, redirect target); permissions on every route; address conflicts;
+  export; commands and MCP. Memory and SQLite stores (and the databases the repo's tests already run).
+- Console: vitest for the api client, the editor's state (add, move, nest, undo, paste), the block form per field
+  type, publishing in both modes, each tab; `npm run build`.
+- By hand on the Node demo: create a site, build a page from a template, upload an image, add a form, publish,
+  open it, submit the form, roll back.
+
+No version bumps and no publishing in the feature branches. Release order: engine, then Console, then servers.
