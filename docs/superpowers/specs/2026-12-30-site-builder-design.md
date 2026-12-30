@@ -978,3 +978,48 @@ The builder's canvas reads and changes the page's DOM from the Console, so its f
 - before the HTML is written, and again on every in-place update, the Console removes `script`, `on*` attributes, `javascript:` addresses, `<base>`, refresh metas, `object`, `embed`, `iframe` and `target=_top`.
 
 A block whose pack has a script shows a hint, and "Preview with scripts" opens the page in a second frame with `sandbox="allow-scripts"` (opaque origin, the engine's policy) at desktop, tablet or phone width. The theme preview uses the same kind of frame. A frame never has both `allow-scripts` and `allow-same-origin`.
+
+## Site scripts (asked by the user 2026-12-31; design, not built)
+
+A site's owner can add scripts to the site: analytics, tag managers, chat widgets, consent banners, their own code. This is separate from theme and block-pack scripts: those come with a package and are checked; these are the owner's own choice and are trusted as the owner is.
+
+### Model
+
+`site.scripts` is a list (at most 20), kept in the site document and therefore versioned, published and rolled back with it:
+
+| Field | Meaning |
+|---|---|
+| `id`, `name` | identity and the label in the list |
+| `enabled` | off keeps the entry without sending it |
+| `kind` | `preset`, `external` or `code` |
+| `preset`, `values` | for a preset: its id and the few values it asks for (a measurement id, a domain) |
+| `src`, `attributes` | for `external`: an absolute `https` address; `async`/`defer`/`type="module"`, `crossorigin`, `integrity` and `data-*` attributes |
+| `code` | for `code`: JavaScript text, at most 64 KB |
+| `placement` | `head` or `bodyEnd` |
+| `pages` | `all`, or a list of page ids, or all except a list |
+| `consent` | `none`, or a category (`analytics`, `marketing`, `preferences`) |
+
+Presets live in the engine's catalogue (`siteScriptPresets`), each a small template of the two other kinds: Google Analytics 4, Google Tag Manager, Plausible, Matomo, Umami, Fathom, Microsoft Clarity, Meta Pixel, Hotjar, Cloudflare Web Analytics. A preset states the hosts it talks to.
+
+### Rendering (engine)
+
+- The built page never holds inline script. Code of kind `code`, and the inline part of a preset, is written to a file `/assets/site.<hash20>.js` and loaded with `<script src>`; `external` is a `<script src>` to its address. `checkBuiltScripts` receives these addresses as allowed, so the rule "every script of a page is one the build knows" stays true.
+- Order: theme script, pack scripts, then site scripts in list order, each at its placement.
+- `buildSite` returns the outside hosts the site's scripts use (`scriptHosts`), from `src` and from the presets. A server that sends a Content-Security-Policy for the site adds them to `script-src`, `connect-src` and `img-src`.
+- Consent: a script with a category is written as `<script type="text/plain" data-qs-consent="analytics" data-src="…">`, which a browser does not run. The engine's small consent script (same file mechanism, only present when a script has a category) shows a banner from the site's texts, stores the choice in `localStorage`, and activates the scripts of the accepted categories. Without any categorised script there is no banner and no extra file.
+- Previews and the canvas never include site scripts, so editing a page is not counted as a visit. The canvas stays script-free.
+
+### Servers
+
+- Permission `site:scripts`, separate from `site:edit` and held by administrators by default: whoever has it can run code in every visitor's browser. Without it the list is readable but a change to `scripts` in a site save is refused (403) and the rest of the save is unaffected only when `scripts` is unchanged.
+- Every change is audited with the entry's name and kind (never the code itself beyond a hash).
+- Routes: the list travels with the site document; `GET /site/script-presets` lists the presets. Commands `site scripts list|add|set|enable|disable|remove|presets`, MCP `site_scripts_list` and `site_script_set`.
+- A theme export leaves site scripts out; applying a theme never touches them.
+
+### Console
+
+Site → Settings → Scripts: a list (name, kind, where, pages, consent, on/off switch), "Add script" with the presets as cards first and "External script" and "Custom code" after them; a preset asks only for its values. A person without `site:scripts` sees the list read-only with the reason. The consent texts sit on the same screen once a script has a category.
+
+### Not in the first version
+
+`<noscript>` fallbacks, inline HTML snippets that are not scripts (pasting a vendor's whole snippet is turned into `external` or `code` where the Console can recognise it, refused with an explanation otherwise), server-side tagging, and per-visitor conditions.
