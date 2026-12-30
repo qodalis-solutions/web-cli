@@ -516,3 +516,31 @@ The ten themes ship inside the engine package (`@qodalis/site-engine/themes`: `l
 ### Blocks that need another plugin
 
 The kit component `PluginRequired` shows what a missing plugin would add and, for someone who may install plugins, a button that installs it. The Flows tab of a site is always shown and uses it when the flows plugin is absent; the form editor shows a one-line version.
+
+## More flow steps and events from the site plugin (allowed by the user 2026-12-31)
+
+The visitor's only real interaction with a site goes through flows, so the site plugin offers flows enough steps and events to build those interactions without code. All are registered only when the flows plugin is present, carry the site's permission checks, and are scoped to one site.
+
+Steps (beside publish, unpublish page, rebuild, apply theme, mark submission read/spam):
+
+| Step | Does |
+|---|---|
+| `site.submission.get` | reads a submission's values |
+| `site.submission.set_status` | `new`, `approved`, `rejected`, `spam`, `done`; only `approved` ones appear in a public list of submissions when the form has moderation on |
+| `site.submission.update` | sets fields a flow may write (declared on the form as "set by a flow", e.g. `estimate`, `reply`) |
+| `site.submission.delete` | removes one |
+| `site.page.create` | from a template or a theme page, as draft |
+| `site.page.update` | title, address, SEO fields, and the fields of one block by id |
+| `site.page.duplicate`, `site.page.delete` | |
+| `site.block.set` | sets fields of a block on a page or a shared part (e.g. an announcement bar's text) |
+| `site.menu.set_item` | adds, changes or removes a menu item |
+| `site.media.add` | from a file of Files or a URL of an allowed host |
+| `site.setting.set` | a named site text (see below) |
+| `site.maintenance.set` | on or off with a message |
+| `site.respond` | for a flow started by a button or a form: the message or page the visitor is shown, when the action is marked "wait for the flow" (limit 10 seconds, then the default message) |
+
+Events (in the catalogue with their fields, so the flow editor shows pickers): `site:form-submitted`, `site:submission-status-changed`, `site:action-pressed`, `site:page-published`, `site:page-unpublished`, `site:site-published`, `site:publish-failed`, `site:theme-applied`, `site:media-added`, `site:page-not-found` (sampled, with the address and referrer, for "tell me about broken links").
+
+Site texts: a small list of named values (`site.texts`, e.g. `announcement`, `opening_hours`) that any block field can show with a binding and a flow can change with `site.setting.set`; changing one republishes the pages that use it.
+
+Forms gain two settings used by these steps: **moderation** (public lists show only approved submissions) and **fields set by a flow**.
