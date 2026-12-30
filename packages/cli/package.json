@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "description": "Framework-agnostic CLI engine for @qodalis terminal applications.",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",

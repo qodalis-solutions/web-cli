@@ -8,7 +8,7 @@ export const manifest: CliLazyCommandManifest[] = [
         aliases: ['conv'],
         description:
             'Convert between units (length, weight, temperature, data)',
-        version: '3.1.1',
+        version: '3.2.0',
         acceptsRawInput: true,
         valueRequired: true,
         metadata: {
@@ -20,7 +20,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'color',
         aliases: ['colour'],
         description: 'Convert and preview colors (hex, rgb, hsl)',
-        version: '3.1.1',
+        version: '3.2.0',
         acceptsRawInput: true,
         valueRequired: true,
         metadata: {
