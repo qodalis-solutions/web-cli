@@ -82,7 +82,9 @@ sections/<id>.json    ready sections: { name, category, blocks }
 
 Limits: 20 MB packed, 40 MB unpacked, 400 files, one file 5 MB (script and stylesheet 512 KB each, at most 8 of
 each), paths `[a-z0-9._/-]`, no `..`, no leading `/`, no symlinks, no entry outside the list above (unknown files
-are an error, so a package cannot smuggle a file onto a site's address).
+are an error, so a package cannot smuggle a file onto a site's address). Allowed besides the list and never
+served: `README.md`, `LICENSE`, `LICENSE.md` and `licenses/*.txt` at the root (fonts under the SIL Open Font
+Licence must travel with their licence text).
 
 ### `theme.json`
 

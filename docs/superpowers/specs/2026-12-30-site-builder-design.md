@@ -901,3 +901,29 @@ application. Two levels, both customizable from the Console.
   `/qd` or a route another plugin serves, instead of handing the request on. A site under a path or host already
   does this.
 - Order for an unmatched HTML request: the site that owns the address (its page), else the server's 404 page.
+
+## Administration (decisions of 2026-12-30, built on Node and in the Console; binding text in `plugins/site/CHOICES.md`, "Administration rules")
+
+- **One branch.** Site builder and Files are released together: both live on `feature/site` in every repo.
+- **Screens.** Sites list as cards; a site workspace with a side navigation (Overview; Content: Pages, Menus,
+  Media, Forms, Data; Design: Theme, Header & footer, Reusable blocks, Page templates; Publishing: Versions,
+  Redirects; Settings: General, Address, Search engines, Danger zone). One layout for all of them
+  (`modules/site/src/layout.tsx`): lists at most 1200 px, settings at most 880 px, 52 px rows with a header row
+  and dividers, one row button plus a "…" menu, relative dates with the full date in a tooltip, a sticky
+  "Unsaved changes" bar on settings.
+- **Address.** Three choices: under a path, at the root of the server, on its own domain.
+  `POST /sites/address-check` `{ siteId?, pathPrefix, hosts }` answers `{ ok, addresses: [{ url, host, state:
+  served | host_not_allowed | taken, takenBy? }], errors, notes }`. When the only error is a clash, `addresses`
+  is still answered with `state: taken` (Node's behaviour, followed by the ports; the earlier wording "empty on
+  error" was wrong). The server publishes the services `server.hosts` (`{ enforcing, knows(host) }`) and
+  `server.root` (owners of `/`).
+- **Root.** A live site at the root wins over the admin plugin's `redirectRoot`; the Console stays at
+  `/qd/admin`; the address check answers the note `console_root_redirect` while that setting is on.
+- **Moving a live site.** Saving a changed `pathPrefix` or `baseUrl` on a site with an active version builds the
+  site again in the same step (same pages at their published revisions, note "Address changed") and answers
+  `rebuilt: true`; a failing build saves nothing. A server that cannot render (Python, .NET) saves, keeps serving
+  the old version and answers `rebuildNeeded: true`; the Console then builds and uploads at once. Found by hand:
+  without this a moved site kept linking its stylesheet and pages at the old address.
+- **Versions carry `siteRevision`** (the site's revision when the version was made, never changed afterwards);
+  the Publish dialog shows "site-wide changes" when `site.revision` is greater.
+- **`GET /sites?q=`** searches names and addresses; the list stays paginated.
