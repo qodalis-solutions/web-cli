@@ -82,9 +82,7 @@ sections/<id>.json    ready sections: { name, category, blocks }
 
 Limits: 20 MB packed, 40 MB unpacked, 400 files, one file 5 MB (script and stylesheet 512 KB each, at most 8 of
 each), paths `[a-z0-9._/-]`, no `..`, no leading `/`, no symlinks, no entry outside the list above (unknown files
-are an error, so a package cannot smuggle a file onto a site's address). Allowed besides the list and never
-served: `README.md`, `LICENSE`, `LICENSE.md` and `licenses/*.txt` at the root (fonts under the SIL Open Font
-Licence must travel with their licence text).
+are an error, so a package cannot smuggle a file onto a site's address).
 
 ### `theme.json`
 
@@ -167,14 +165,7 @@ storage or cookies, and a request to the API arrives without the person's sessio
 and anonymous public routes (they carry no credentials). Sites without theme scripts keep today's headers,
 `script-src 'none'` included. Origins are written out because `'self'` is unreliable in a sandboxed page.
 
-Spike, 2026-12-30, Chromium (a local server with exactly these headers): the sandboxed page loaded its
-stylesheet, its font (with `Access-Control-Allow-Origin: *`) and its script; an inline script did not run; the
-script's origin was `null`; reading `localStorage` (where the Console keeps `qd_admin_token`) and
-`document.cookie` threw `SecurityError`; a request to a private route was blocked; a request to a public route
-with `Access-Control-Allow-Origin: *` worked; the builder-style form post and a link worked. Firefox and Safari
-are not tried yet and must be before release.
-
-Still to be proven in Firefox and Safari: the sandboxed page loads its stylesheet, fonts
+To be proven by a spike before the build (Chrome, Firefox, Safari): the sandboxed page loads its stylesheet, fonts
 and script, submits a builder form, follows links, and cannot read `localStorage` of the Console.
 If a browser fails it, scripts are served only on a host that does not serve the Console, and the Address screen
 says so.
@@ -190,71 +181,6 @@ Further rules:
 - Python and .NET check built files by form. Their rule "no `<script`" becomes: only
   `<script src="<prefix>/assets/theme.<hash>.js" defer></script>` where the hash is a script of the theme the
   version was built with.
-
-## Blocks from other plugins
-
-Asked by the user (2026-12-30): any plugin can add blocks and builder components through the kit, and those
-blocks may run JavaScript for visitors. A store plugin brings a product grid and a cart button, a calendar plugin
-a booking widget, without the site plugin knowing them.
-
-It is the theme mechanism without the look: a **block pack** is `{ id, name, blocks: ThemeBlock[], css?, js?,
-files }`, the same block format, template language and checks as a theme's own blocks. Block types are
-`<plugin id>:<name>`.
-
-- **Server side.** The site plugin publishes the service `site.blocks` (as `server.hosts` is published):
-  `register(pack)` and `unregister(id)`. A server plugin calls it when it loads (Node `services.get('site.blocks')`,
-  the same in Python and .NET; optional dependency, so the plugin works without the site plugin). Packs are held
-  in memory, not in the database: they live and die with their plugin. `GET /block-packs` lists them for the
-  Console, `GET /block-packs/{id}/files/{path}` serves their files to the preview. A pack may also name data
-  sources of its plugin (the phase 3 source contract), so its blocks bind to the plugin's data like any other.
-- **Kit side (`@qodalis/console-kit`).** `registerSiteBuilderExtension({ id, fieldEditors?, blockPreviews?,
-  inspectorPanels? })` lets a plugin's Console page add React components to the builder: an editor for a field
-  type of its own (`type: '<plugin id>:<name>'`, e.g. a product picker), a richer canvas preview for a block, a
-  panel in the inspector. The site module looks extensions up through the kit's registry; without one, the
-  block's fields get the standard editors. The kit also exports the types of the pack format.
-- **Engine.** `SiteBundle.packs` next to `theme`; the catalogue the editor shows is the engine's blocks, the
-  theme's and every registered pack's ("From plugins" group in the palette, grouped by plugin). A page that uses
-  a pack's block gets the pack's CSS in the site stylesheet and its scripts linked, and only those pages do.
-- **Removed plugin.** Its blocks become placeholders in the editor and are left out of the built page with a
-  publish warning, like blocks of a theme that is gone.
-- **Scripts and trust.** A server plugin already runs with the server's full rights, so its scripts are trusted
-  and a page that has only plugin scripts is served **without** the sandbox (cookies and `localStorage` work: a
-  cart needs them), with `script-src` limited to the site's assets and `connect-src` to the public routes the
-  pack declares (`publicRoutes: ['/api/qd/store/public/']`). A page that also has scripts of an uploaded theme
-  is sandboxed, as above; a pack whose block says `needsStorage: true` then gives a publish warning that names
-  the block and the theme. A server may mark an installed theme as trusted (`site:admin`), which lifts the
-  sandbox for it: the person vouches for its scripts as they would for a plugin.
-- **Permissions.** Registering needs none (it is server code). Using a pack's block in a page is `site:edit`.
-
-## Site flows (optional)
-
-Asked by the user (2026-12-30): a site can have flows. The flows plugin stays an optional dependency of the site
-plugin: without it nothing below is shown and nothing fails.
-
-- **Events as triggers.** The site plugin declares its events in the event catalogue with their data, so the
-  flow editor offers them with fields to pick: `site:form-submitted` (`siteId`, `formId`, `formName`,
-  `submissionId`, `data`, `pagePath`), `site:published`, `site:page-saved`, `site:page-published`,
-  `site:theme-applied`, `site:address-changed`, and with managed data `site:data-changed` (`collection`, `rowId`,
-  `action`). Every event carries `siteId` and `siteName`, so a flow filters on its site.
-- **Steps.** Registered with the flows plugin's step registry when it is present: `site.publish` (a site, or
-  chosen pages), `site.page.unpublish`, `site.rebuild`, `site.submission.mark` (read, spam), and with managed
-  data `site.data.add`, `site.data.update`, `site.data.remove`, `site.data.find`. Each checks the permission of
-  the run's identity, as other plugin steps do.
-- **Flows of a site.** A flow belongs to a site through a generic `scope` on the flow definition
-  (`{ plugin: 'site', id: '<site id>' }`; added to the flows plugin for every plugin to use, listed and filtered
-  by `GET /flows?scope=site:<id>`). The site workspace gets a **Flows** entry under Publishing: the site's flows
-  with their state, last run and a link into the flow editor, and **New flow** from starters ("Email me every
-  form submission", "Save submissions to a collection", "Publish every night at 02:00", "Ask for approval before
-  publishing", "Tell the team channel when the site is published"). A starter creates a normal flow with the
-  trigger's filter set to this site; deleting a site disables its flows and says so.
-- **Forms.** The form editor shows "When someone submits this form" with the flows that react to it and
-  **Add a flow** (the first starter with `formId` filled in). The visitor's answer never waits for a flow.
-- **Actions for visitors (second step).** A site can name actions (`id`, a flow, an input schema, a success
-  message, a rate limit). `POST /api/qd/site/public/sites/{id}/actions/{actionId}` starts the flow with the
-  checked input, anonymously, under the site's run identity, and answers only "accepted". A button block and
-  plugin or theme scripts can call it. Nothing a flow returns is sent to the visitor in the first release.
-- **Approval before publishing (second step).** Site setting `publishMode: 'approval'` with a flow: Publish
-  starts the flow, which holds a task for a person (the flows plugin's tasks) and ends in `site.publish`.
 
 ## Server (Node is the reference; rules go into `plugins/site/CHOICES.md`)
 
@@ -373,28 +299,17 @@ has them; the Plugin store delivers their later versions.
 - `qd init --kind site-theme` scaffolds a theme folder (manifest, one block, one page, the check script);
   `qd publish` in a theme folder runs `theme check`, then publishes as for other kinds.
 
-## The ten first themes
-
-Asked by the user on 2026-12-30: the first release ships **ten** themes, each a complete example site, not three.
+## The three first themes
 
 Sources in the `site-engine` repo under `themes/<id>`, published as `@qodalis/site-theme-<id>` at the shared
-version. Each: light and dark tokens meeting AA, 3 colour schemes, a self-hosted font pair (SIL OFL, licence texts
-under `licenses/`), 2 header and 2 footer designs, 6 ready pages with real-sounding copy for a made-up business,
-about 12 sections, styles for the main blocks, 2 own blocks, one small script, own SVG pictures (no stock photos).
-No two themes share a font pair, a palette or a layout idea: a person choosing must see ten different sites.
+version. Each: light and dark tokens meeting AA, 3 colour schemes, a self-hosted font pair, 2 header and 2 footer
+designs, 6 ready pages, about 12 sections, styles for the main blocks, 2 own blocks, one small script.
 
-| Theme | For | Character | Own blocks |
+| Theme | For | Character | Own blocks, script |
 |---|---|---|---|
-| **Harbor** | studios, services, local business | calm, roomy, rounded, warm serif headings | opening hours, plan comparison |
-| **Lumen** | software and product landing | dark-first, bold type, glow, dense feature grids | terminal, changelog |
-| **Quill** | journal, magazine, writing | editorial serif, masthead, narrow measure, strong article page | contents list, margin note |
-| **Atlas** | consulting, finance, law, B2B | sober, navy and stone, strict grid, numbers and case studies | key-figures band, case-study card |
-| **Ember** | restaurant, café, bakery, bar | warm dark, large food pictures, handwritten accent | menu with prices and dietary marks, reservation strip |
-| **Folio** | personal portfolio, freelancer, designer | oversized type, lots of white, project case studies | project cover with facts, experience timeline |
-| **Market** | shop window, product catalogue, makers (no checkout) | bright, tidy product grids, price tags, badges | product card with variants, price list |
-| **Summit** | conference, event, launch, course | loud colour, big dates, diagonal shapes | schedule by day and track, speaker card |
-| **Verde** | clinic, wellness, care, local trades | soft green, friendly, rounded, very readable | service with duration and price, team member |
-| **Manual** | documentation, help centre, handbook | quiet, dense, sidebar navigation, code-friendly | callout (note, tip, warning), step list |
+| **Harbor** | services and local business | calm, roomy, rounded, photo-led (the current demo site's look, finished) | opening hours strip, before/after image slider; scroll reveal |
+| **Lumen** | software and product landing | dark-first, bold type, gradients, dense feature grids | pricing toggle (month/year), logo marquee; animated counters |
+| **Quill** | blog, magazine, portfolio | editorial serif, narrow measure, strong article pages | featured-story hero, reading-progress bar; progress script |
 
 Each is reviewed like the administration screens: every ready page in a real browser, light and dark, at 1440,
 1024 and 390, before it is called done.
@@ -405,13 +320,11 @@ On `feature/site` in every repo, after site media on Files, one builder at a tim
 
 1. Spike: the sandbox headers in three browsers (an hour, decides the fallback).
 2. Engine: package format, validator, template language, build and preview, command line, vectors.
-3. Node: tables, routes, apply, export, bundled themes, headers, the `site.blocks` service; `CHOICES.md`.
-4. Console: Themes, details, change-theme preview, new-site steps, builder pickers; the kit's
-   `registerSiteBuilderExtension` and one example pack (the content plugin: latest articles carousel).
+3. Node: tables, routes, apply, export, bundled themes, headers; `CHOICES.md`.
+4. Console: Themes, details, change-theme preview, new-site steps, builder pickers.
 5. The three themes, one after another, each with the browser review.
 6. Plugin store kind and site; `qd init` / `qd publish`.
-7. Site flows: events in the catalogue, steps, the `scope` on flows, the Flows entry and starters.
-8. Python and .NET ports from `CHOICES.md` and the vectors.
+7. Python and .NET ports from `CHOICES.md` and the vectors.
 
 ## Left to the builder
 
@@ -426,121 +339,3 @@ templates and CSS in the engine (no DOM dependency at runtime), how the Console 
 - An exported theme carries look and chosen pages, not the site's data.
 - One installed version of a theme per server.
 - Today's look becomes the built-in theme `base`; its presets become colour schemes.
-- Scripts of server plugins' block packs are trusted and run unsandboxed; scripts of uploaded themes are
-  sandboxed unless an administrator marks the theme as trusted.
-
-## Rules after the security review of 2026-12-30
-
-The first engine build of themes was reviewed by code reading (`wt-site/_reviews/engine-themes-review-2026-12-30.md`). The findings showed that checking a template as a string is not enough: a branch of `{{#if}}` could open an element that the other branch closed, a value could land inside an attribute, and an SVG file could carry script. These rules replace the looser wording above wherever they differ. A package that breaks one is refused by `theme check`, by the upload and by the store, with the file and line.
-
-### Block templates
-
-- `{{#if}}`, `{{#each}}` and their closers stand only in element content, never inside a tag or an attribute value. The body of each block is balanced on its own: every element opened in a branch is closed in the same branch.
-- `{{children}}` and `{{md …}}` stand only in element content. `{{children}}` appears at most once in a template.
-- No `<svg>` and no `<math>` in a block template. An icon is a package file shown with `<img src="{{asset …}}">`.
-- An unbalanced element is an error, not a warning.
-- An absolute `http(s)` address is allowed only in `<a href>`. `target` is `_blank` or `_self`. No `form*` attributes and no `ping`.
-- Rendering has a work budget (nodes and expansions). A template that exceeds it fails the build with an error; it never hangs and never yields an empty page silently. A file over the size limit is an error too.
-
-### SVG files of a package
-
-Checked by an allow-list, not by looking for bad words:
-
-- No `<style>`, no `style` attribute, no `<a>`, `<image>`, `<foreignObject>`, `<script>` or animation elements.
-- No prefixed names except `xlink:href` and `xml:space`. `href` is only `#id`. `url()` is only `url(#id)`.
-- No event attributes.
-
-### Stylesheets
-
-- Each stylesheet is balanced on its own (braces, parentheses, strings, comments).
-- The processed CSS never contains `<`, so no value can close the `<style>` element it is placed in.
-- The CSS of a block pack is sent only on pages that use a block of that pack.
-
-### Built addresses and the script check
-
-- Built files of a theme are `/assets/theme.<hash20>.<ext>`, those of a block pack `/assets/pack.<id>.<hash20>.<ext>` (20 hex characters of the SHA-256; two different files with one address fail the build).
-- `checkBuiltScripts(html, allowedAddresses)` is one pass over the built page with ASCII case folding: every script element must load one of the allowed addresses, and no inline script, event attribute or `javascript:` address may exist. Its result does not depend on the order of the elements.
-- `renderPreview` returns the Content-Security-Policy for the preview frame together with the page; the Console uses that value and does not write its own.
-
-### How the servers send theme and pack files
-
-Every file of a theme or a block pack, published or in a preview, is sent with `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'` and `X-Content-Type-Options: nosniff`. An SVG opened directly in a tab then runs nothing, even on the Console's origin.
-
-### Other files of a package
-
-A package may hold `README.md`, `LICENSE`, `LICENSE.md` and `licenses/*.txt` (text, at most 64 KB each), so font and picture licences travel with the theme. `theme pack` and `theme check` skip entries whose name starts with a dot, `node_modules` and `*.zip`.
-
-### For the ports
-
-Python and .NET do not run the engine, but they receive uploads. They implement the package checks (file list, sizes, manifest, the SVG allow-list, the template rules, the stylesheet balance) from the engine's vectors under `vectors/site-theme/`, and the headers above. The order of work comes from the engine fixer's report.
-
-## Rules after the reviews of 2026-12-30 (round 2) and 2026-12-31 (round 3)
-
-Two more reviews attacked the fixed engine (`wt-site/_reviews/engine-themes-rereview-2026-12-30.md`, `engine-review-3-2026-12-31.md`). Round 3 found nothing Critical or High. These rules add to the section above.
-
-### Block templates
-
-- A bare `<` in template text is refused (`bare_less_than`); the author writes `&lt;`. A raw `<` inside an attribute value is refused too, so `theme check` and the build agree (a `data:image/svg+xml` picture is percent-encoded).
-- Character references are decoded before an address is checked, so `&#47;&#47;host` is read as `//host`.
-- Attributes that carry an address are a closed list. An attribute the engine does not know as address-free is refused when its value can be an address (`attributionsrc`, `itemtype`, `itemid`, `ping`, and so on). `name` is refused on `img`, `form`, `embed`, `object` and `iframe`, and an `id` or `name` that is a property of `document` or `window` is refused, so markup cannot replace a DOM function that a pack's script calls.
-- Content model. HTML closes some elements by itself, so string balance is not enough. `li` stands only inside a `ul`, `ol` or `menu` opened in the same template; `dt` and `dd` only inside a `dl` of the same template (`root_needs_parent`). `{{children}}` stands only inside flow containers (`div`, `section`, `article`, `aside`, `main`, `header`, `footer`, `nav`, `figure`), never inside `p`, `a`, `button`, `select`, `option`, `datalist`, `li`, `dt`, `dd`, a heading or a table part (`children_in_restricted_element`). The build checks the tree of every block's output a second time (`block_output_unsafe`), and that check accepts the inline SVG the engine itself writes for icons.
-- `{{#if (eq field "value")}}` compares a text or choice field with a literal. Nothing else is callable.
-- Field type `anchorRef` renders `#` plus `[a-z0-9-]{1,64}`, or `#`.
-- A picture field has a sibling setting `<field>Alt`. An empty string means decorative; a missing one is the warning `missing_alt`. Hosts copy it to the media item when a theme is imported.
-
-### Work budget
-
-The budget is per page, with a total proportional to the number of pages, sized so the worst accepted theme costs under five seconds of CPU for a whole build. Hosts run `buildSite` off the request path.
-
-### Stylesheets
-
-- A stylesheet must end between rules (after a block's `}` or an at-rule's `;`); otherwise `css_unfinished`.
-- The preview writes each stylesheet in its own `<style>` element, so one package can never swallow a rule of another.
-
-### Preview
-
-`renderPreviewDocument` returns `{ html, csp, sandbox }`. With scripts `sandbox` is `allow-scripts` and never `allow-same-origin`; the policy lists the exact script addresses and holds `form-action 'none'` and `base-uri 'none'`. Without scripts `sandbox` is empty. The frame is always a `srcdoc` frame. The servers make the preview self-sufficient (fonts and pictures inline, the script at a public immutable address) and cap it at 8 MB. A theme's script can read whatever its preview shows and can navigate its own frame, so a preview carries only the draft page and sample rows, never a token or data of another site. Setting `themeScripts` (`allow`, `official`, `deny`) decides whether a preview and a published site run a theme's script at all.
-
-### Zip
-
-The engine reads and writes packages itself (`@qodalis/site-engine/zip`, Node only): `readThemeZip` never throws and refuses trailing or prepended bytes, duplicate names, upper-case names, `..`, absolute paths, backslashes, links, nested zips, wrong checksums and sizes that lie.
-
-### Addresses a theme may not take
-
-A page or link of a package under a reserved prefix of the server (`/api`, `/ws`, the Console's prefix, `/assets`, a plugin's own paths) is refused at install and at apply with `reserved_address`. The engine does not know the host's prefixes; each server checks.
-
-### Bundled themes
-
-The ten themes ship inside the engine package (`@qodalis/site-engine/themes`: `listBundledThemes()`, `bundledThemeDir(id)`), not as packages of their own. A server packs them at build time (`scripts/pack-themes.js`) into a git-ignored folder and installs them on start. A bundled theme cannot be deleted (409 `theme_builtin`); a newer upload with the same id supersedes it, an older one is refused.
-
-### Blocks that need another plugin
-
-The kit component `PluginRequired` shows what a missing plugin would add and, for someone who may install plugins, a button that installs it. The Flows tab of a site is always shown and uses it when the flows plugin is absent; the form editor shows a one-line version.
-
-## More flow steps and events from the site plugin (allowed by the user 2026-12-31)
-
-The visitor's only real interaction with a site goes through flows, so the site plugin offers flows enough steps and events to build those interactions without code. All are registered only when the flows plugin is present, carry the site's permission checks, and are scoped to one site.
-
-Steps (beside publish, unpublish page, rebuild, apply theme, mark submission read/spam):
-
-| Step | Does |
-|---|---|
-| `site.submission.get` | reads a submission's values |
-| `site.submission.set_status` | `new`, `approved`, `rejected`, `spam`, `done`; only `approved` ones appear in a public list of submissions when the form has moderation on |
-| `site.submission.update` | sets fields a flow may write (declared on the form as "set by a flow", e.g. `estimate`, `reply`) |
-| `site.submission.delete` | removes one |
-| `site.page.create` | from a template or a theme page, as draft |
-| `site.page.update` | title, address, SEO fields, and the fields of one block by id |
-| `site.page.duplicate`, `site.page.delete` | |
-| `site.block.set` | sets fields of a block on a page or a shared part (e.g. an announcement bar's text) |
-| `site.menu.set_item` | adds, changes or removes a menu item |
-| `site.media.add` | from a file of Files or a URL of an allowed host |
-| `site.setting.set` | a named site text (see below) |
-| `site.maintenance.set` | on or off with a message |
-| `site.respond` | for a flow started by a button or a form: the message or page the visitor is shown, when the action is marked "wait for the flow" (limit 10 seconds, then the default message) |
-
-Events (in the catalogue with their fields, so the flow editor shows pickers): `site:form-submitted`, `site:submission-status-changed`, `site:action-pressed`, `site:page-published`, `site:page-unpublished`, `site:site-published`, `site:publish-failed`, `site:theme-applied`, `site:media-added`, `site:page-not-found` (sampled, with the address and referrer, for "tell me about broken links").
-
-Site texts: a small list of named values (`site.texts`, e.g. `announcement`, `opening_hours`) that any block field can show with a binding and a flow can change with `site.setting.set`; changing one republishes the pages that use it.
-
-Forms gain two settings used by these steps: **moderation** (public lists show only approved submissions) and **fields set by a flow**.
