@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-text",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Produce, change, format and compare text",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",

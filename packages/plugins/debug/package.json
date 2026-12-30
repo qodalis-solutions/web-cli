@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-debug",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Look inside the CLI and report a problem",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",
