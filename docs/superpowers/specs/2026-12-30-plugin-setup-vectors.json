@@ -1,0 +1,1017 @@
+{
+  "description": "Shared test vectors for the plugin setup wizard plan (see 2026-12-30-plugin-setup-wizard-design.md). Every server copies this file into its tests and must pass all of it. `qodalis` is the package.json block; `options` (default `{}`) are `usersPlugin` (the server has a users plugin), `canUpdateGroups` (the caller holds groups:update, default true) and `held` (the permissions the caller holds, wildcards allowed; absent: every one). `expected` is the plan: `hasSetup` and the steps with their keys (the permission names for `permissions`).",
+  "plans": [
+    {
+      "name": "no qodalis block data",
+      "qodalis": {
+        "kind": "server"
+      },
+      "expected": {
+        "hasSetup": false,
+        "steps": []
+      }
+    },
+    {
+      "name": "only optional settings with defaults",
+      "qodalis": {
+        "kind": "server",
+        "config": {
+          "entries": [
+            {
+              "key": "region",
+              "type": "string",
+              "default": "eu"
+            },
+            {
+              "key": "days",
+              "type": "number",
+              "default": 3
+            }
+          ]
+        }
+      },
+      "expected": {
+        "hasSetup": false,
+        "steps": []
+      }
+    },
+    {
+      "name": "required without default",
+      "qodalis": {
+        "kind": "server",
+        "config": {
+          "entries": [
+            {
+              "key": "region",
+              "type": "string",
+              "default": null,
+              "required": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": [
+          {
+            "id": "settings",
+            "keys": [
+              "region"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "required with a default is not setup",
+      "qodalis": {
+        "kind": "server",
+        "config": {
+          "entries": [
+            {
+              "key": "region",
+              "type": "string",
+              "default": "eu",
+              "required": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "hasSetup": false,
+        "steps": []
+      }
+    },
+    {
+      "name": "required with empty-string default",
+      "qodalis": {
+        "kind": "server",
+        "config": {
+          "entries": [
+            {
+              "key": "region",
+              "type": "string",
+              "default": "",
+              "required": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": [
+          {
+            "id": "settings",
+            "keys": [
+              "region"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "connection setting",
+      "qodalis": {
+        "kind": "server",
+        "config": {
+          "entries": [
+            {
+              "key": "cache",
+              "type": "connection",
+              "default": null,
+              "connection": {
+                "kind": "redis"
+              }
+            },
+            {
+              "key": "ttl",
+              "type": "number",
+              "default": 60
+            }
+          ]
+        }
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": [
+          {
+            "id": "connections",
+            "keys": [
+              "cache"
+            ]
+          },
+          {
+            "id": "settings",
+            "keys": [
+              "ttl"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "secret setting",
+      "qodalis": {
+        "kind": "server",
+        "config": {
+          "entries": [
+            {
+              "key": "apiKey",
+              "type": "secret",
+              "default": null,
+              "sensitive": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": [
+          {
+            "id": "secrets",
+            "keys": [
+              "apiKey"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "sensitive string setting goes to secrets",
+      "qodalis": {
+        "kind": "server",
+        "config": {
+          "entries": [
+            {
+              "key": "token",
+              "type": "string",
+              "default": null,
+              "sensitive": true
+            },
+            {
+              "key": "mode",
+              "type": "string",
+              "default": "a"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": [
+          {
+            "id": "secrets",
+            "keys": [
+              "token"
+            ]
+          },
+          {
+            "id": "settings",
+            "keys": [
+              "mode"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "settings order: required, then plain, then advanced",
+      "qodalis": {
+        "kind": "server",
+        "config": {
+          "entries": [
+            {
+              "key": "adv",
+              "type": "string",
+              "default": "x",
+              "advanced": true
+            },
+            {
+              "key": "plain",
+              "type": "string",
+              "default": "y"
+            },
+            {
+              "key": "need",
+              "type": "string",
+              "default": null,
+              "required": true
+            },
+            {
+              "key": "adv2",
+              "type": "string",
+              "default": null,
+              "advanced": true,
+              "required": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": [
+          {
+            "id": "settings",
+            "keys": [
+              "need",
+              "adv2",
+              "plain",
+              "adv"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "all steps in fixed order",
+      "qodalis": {
+        "kind": "server",
+        "config": {
+          "entries": [
+            {
+              "key": "k",
+              "type": "string",
+              "default": null,
+              "required": true
+            },
+            {
+              "key": "sec",
+              "type": "secret",
+              "default": null,
+              "sensitive": true
+            },
+            {
+              "key": "conn",
+              "type": "connection",
+              "default": null
+            }
+          ]
+        },
+        "setup": {
+          "permissions": [
+            {
+              "name": "weather:read",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            }
+          ]
+        }
+      },
+      "options": {
+        "usersPlugin": true,
+        "canUpdateGroups": true
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": [
+          {
+            "id": "connections",
+            "keys": [
+              "conn"
+            ]
+          },
+          {
+            "id": "secrets",
+            "keys": [
+              "sec"
+            ]
+          },
+          {
+            "id": "settings",
+            "keys": [
+              "k"
+            ]
+          },
+          {
+            "id": "permissions",
+            "keys": [
+              "weather:read"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "setup block only: intro",
+      "qodalis": {
+        "kind": "server",
+        "setup": {
+          "intro": "Hello"
+        }
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": []
+      }
+    },
+    {
+      "name": "setup block only: empty block is no setup",
+      "qodalis": {
+        "kind": "server",
+        "setup": {}
+      },
+      "expected": {
+        "hasSetup": false,
+        "steps": []
+      }
+    },
+    {
+      "name": "setup block only: docs alone is no setup",
+      "qodalis": {
+        "kind": "server",
+        "setup": {
+          "docs": "https://example.com/x"
+        }
+      },
+      "expected": {
+        "hasSetup": false,
+        "steps": []
+      }
+    },
+    {
+      "name": "setup block only: permission",
+      "qodalis": {
+        "kind": "server",
+        "setup": {
+          "permissions": [
+            {
+              "name": "a:b",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            }
+          ]
+        }
+      },
+      "options": {
+        "usersPlugin": true,
+        "canUpdateGroups": true
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": [
+          {
+            "id": "permissions",
+            "keys": [
+              "a:b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "malformed block: intro is a number",
+      "qodalis": {
+        "kind": "server",
+        "setup": {
+          "intro": 5,
+          "permissions": [
+            {
+              "name": "a:b",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            }
+          ]
+        }
+      },
+      "options": {
+        "usersPlugin": true,
+        "canUpdateGroups": true
+      },
+      "expected": {
+        "hasSetup": false,
+        "steps": []
+      }
+    },
+    {
+      "name": "malformed block is ignored but settings still count",
+      "qodalis": {
+        "kind": "server",
+        "config": {
+          "entries": [
+            {
+              "key": "k",
+              "type": "string",
+              "default": null,
+              "required": true
+            }
+          ]
+        },
+        "setup": "nope"
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": [
+          {
+            "id": "settings",
+            "keys": [
+              "k"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "malformed block: docs is not https",
+      "qodalis": {
+        "kind": "server",
+        "setup": {
+          "intro": "x",
+          "docs": "http://example.com"
+        }
+      },
+      "expected": {
+        "hasSetup": false,
+        "steps": []
+      }
+    },
+    {
+      "name": "malformed block: permission without a valid name",
+      "qodalis": {
+        "kind": "server",
+        "setup": {
+          "intro": "x",
+          "permissions": [
+            {
+              "name": "bad name"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "hasSetup": false,
+        "steps": []
+      }
+    },
+    {
+      "name": "unknown fields in the block are ignored",
+      "qodalis": {
+        "kind": "server",
+        "setup": {
+          "intro": "x",
+          "color": "red"
+        }
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": []
+      }
+    },
+    {
+      "name": "permissions: no users plugin leaves the step out",
+      "qodalis": {
+        "kind": "server",
+        "setup": {
+          "intro": "x",
+          "permissions": [
+            {
+              "name": "a:b",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            }
+          ]
+        }
+      },
+      "options": {
+        "usersPlugin": false,
+        "canUpdateGroups": true
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": []
+      }
+    },
+    {
+      "name": "permissions: users plugin without groups:update leaves the step out",
+      "qodalis": {
+        "kind": "server",
+        "setup": {
+          "intro": "x",
+          "permissions": [
+            {
+              "name": "a:b",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            }
+          ]
+        }
+      },
+      "options": {
+        "usersPlugin": true,
+        "canUpdateGroups": false
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": []
+      }
+    },
+    {
+      "name": "permissions: only those the caller holds",
+      "qodalis": {
+        "kind": "server",
+        "setup": {
+          "permissions": [
+            {
+              "name": "a:read",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "b:read",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "c:write",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            }
+          ]
+        }
+      },
+      "options": {
+        "usersPlugin": true,
+        "canUpdateGroups": true,
+        "held": [
+          "a:*",
+          "c:write"
+        ]
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": [
+          {
+            "id": "permissions",
+            "keys": [
+              "a:read",
+              "c:write"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "permissions: caller holds none",
+      "qodalis": {
+        "kind": "server",
+        "setup": {
+          "intro": "x",
+          "permissions": [
+            {
+              "name": "a:read",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            }
+          ]
+        }
+      },
+      "options": {
+        "usersPlugin": true,
+        "canUpdateGroups": true,
+        "held": []
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": []
+      }
+    },
+    {
+      "name": "permissions: exactly 20 are fine",
+      "qodalis": {
+        "kind": "server",
+        "setup": {
+          "permissions": [
+            {
+              "name": "p:0",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:1",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:2",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:3",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:4",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:5",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:6",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:7",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:8",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:9",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:10",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:11",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:12",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:13",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:14",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:15",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:16",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:17",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:18",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:19",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            }
+          ]
+        }
+      },
+      "options": {
+        "usersPlugin": true,
+        "canUpdateGroups": true
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": [
+          {
+            "id": "permissions",
+            "keys": [
+              "p:0",
+              "p:1",
+              "p:2",
+              "p:3",
+              "p:4",
+              "p:5",
+              "p:6",
+              "p:7",
+              "p:8",
+              "p:9",
+              "p:10",
+              "p:11",
+              "p:12",
+              "p:13",
+              "p:14",
+              "p:15",
+              "p:16",
+              "p:17",
+              "p:18",
+              "p:19"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "permissions: more than 20 is a malformed block",
+      "qodalis": {
+        "kind": "server",
+        "setup": {
+          "permissions": [
+            {
+              "name": "p:0",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:1",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:2",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:3",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:4",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:5",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:6",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:7",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:8",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:9",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:10",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:11",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:12",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:13",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:14",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:15",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:16",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:17",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:18",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:19",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            },
+            {
+              "name": "p:20",
+              "description": "d",
+              "groups": [
+                "users"
+              ]
+            }
+          ]
+        }
+      },
+      "options": {
+        "usersPlugin": true,
+        "canUpdateGroups": true
+      },
+      "expected": {
+        "hasSetup": false,
+        "steps": []
+      }
+    },
+    {
+      "name": "a duplicated key belongs to the first step it fits",
+      "qodalis": {
+        "kind": "server",
+        "config": {
+          "entries": [
+            {
+              "key": "k",
+              "type": "string",
+              "default": null,
+              "required": true
+            },
+            {
+              "key": "k",
+              "type": "connection",
+              "default": null
+            }
+          ]
+        }
+      },
+      "expected": {
+        "hasSetup": true,
+        "steps": [
+          {
+            "id": "settings",
+            "keys": [
+              "k"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
