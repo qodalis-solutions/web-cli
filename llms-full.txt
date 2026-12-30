@@ -2473,6 +2473,66 @@ The install, update and remove endpoints answer `409` with `code` `dependency-co
 
 **Official plugins.** The store that gives `users` its persistence requires `users` (`before:*`) where it exists: `users-postgres` on Node, `users-efcore` on .NET; Python has neither. The data explorer sources declare `data-explorer` as optional (a source works without it; with it, its rules apply), `public-api` declares `users` optional and `portal` declares `docs` and `public-api` optional. The filesystem storage plugins (on .NET also the other stores and the database drivers) declare nothing; each storage refuses to load when another storage is set.
 
+### Setup wizard for Plugin store plugins (all servers)
+
+After a server plugin is installed from the Plugin store, Qodalis Console opens a wizard that asks for what the plugin needs. The server builds the wizard from the settings the plugin already declares, plus an optional `setup` block in its manifest. Spec: `docs/superpowers/specs/2026-12-30-plugin-setup-wizard-design.md`. Only server plugins get a wizard. Console plugins and plugins mounted from code do not.
+
+**When a plugin has a wizard.** It has one when at least one of these is true:
+
+- a declared setting is `required` and its default is empty;
+- a declared setting has type `connection` or `secret`, or is `sensitive`;
+- the manifest has a `setup` block with an `intro` (or `intros`) or at least one permission.
+
+Otherwise the plugin installs as before: no wizard and no `setup` field in any response.
+
+**Steps.** The server derives them in this fixed order and leaves out an empty one:
+
+| Step | Holds |
+|---|---|
+| `connections` | every `connection` setting |
+| `secrets` | every `secret` or `sensitive` setting |
+| `settings` | all other settings: `required` first, then the rest, `advanced` last |
+| `permissions` | the `setup.permissions` the caller may grant |
+
+A finish page always closes the wizard. A setting is in exactly one step. The Console hides settings whose `visibleWhen` is false. The person can skip the wizard. A plugin whose setup is `pending` or `skipped` shows "Continue setup" on the Plugins page. The state is stored on the plugin's record: `pending`, `skipped` or `done`.
+
+**The `setup` block.** Optional, next to `config`. Unknown fields are ignored. A malformed block is ignored as a whole and logged. It never fails an install.
+
+```json
+"setup": {
+  "intro": "Weather needs a default place. It needs no account or API key.",
+  "intros": { "ro": "..." },
+  "docs": "https://example.com/weather/setup",
+  "permissions": [
+    { "name": "weather:read", "description": "See the weather page", "groups": ["users"] }
+  ]
+}
+```
+
+- `intro`: plain text, at most 500 characters. `intros`: the same per language, each at most 500 characters.
+- `docs`: an `https` link, shown as "Setup guide".
+- `permissions`: at most 20. Each has `name` (like `weather:read`), `description` (at most 200 characters) and `groups`, the groups preselected in the wizard. A group that does not exist on the server is dropped.
+
+**Where the manifest lives.** The server reads it before the plugin has ever loaded, so it must be in the package.
+
+| Platform | File | Made by |
+|---|---|---|
+| Node | `qodalis` in `package.json` | `npm run sync:plugin-config` writes `config` |
+| Python | `qodalis.json` inside the import package, shipped in the wheel | `python scripts/sync_plugin_config.py` |
+| .NET | `qodalis.json` at the root of the `.nupkg` | `scripts/sync-plugin-manifests.sh` |
+
+`qodalis.json` holds `{ "order"?, "config": { "entries": [...], "needsConfiguration"? }, "setup"? }`. The scripts write `config` and `order` from the settings declared in code and keep a hand-written `setup` block. A test fails when a file is behind its code (`tests/test_plugin_config_manifest.py` in Python, `PluginManifestFilesTests` in .NET). On .NET `plugins/Directory.Build.props` packs the file when it sits next to the project. A file over 256 KiB or one that is not valid is ignored and logged. A package without the file has no wizard and behaves as before.
+
+**Behaviour to know.**
+
+- Answers given before the plugin first loads are kept in `server-plugins/setup-answers.json` and applied when the plugin loads, inside its `context.settings(...)` call. The person restarts once, not twice.
+- A kept answer goes to whichever `context.settings(...)` call of that plugin declares its key. A key no call declares, or one two sections declare, is dropped and logged. An answer that no longer validates is dropped and logged.
+- A secret typed as a value goes to the vault at once as `setup:<plugin id>:<key>`, owned by the plugin. It moves into the setting when the plugin loads. A read-only vault answers 409 `vault-read-only`.
+- A plugin that loads at order 20 or lower (users, their stores, `config-redis`) takes no answers before its first load: a `PUT` with values answers 409 `needs-load` until it has loaded once.
+- Permissions are granted through the users plugin's groups as the caller. The caller needs `groups:update` and must hold each permission. They are added to a group, never removed, and never to `admin`. Without the users plugin, without `groups:update`, or when the host manages groups (`readOnlyGroups`), there is no permissions step; a `PUT` that carries grants then answers 501.
+- Routes, under `/api/v1/qd/server/marketplace`, all need `plugins:install`: `GET /installed/{name}/setup` (404 `no-setup` for a plugin without setup), `PUT /installed/{name}/setup` (answers and grants of one step; `finish: true` marks it done, or answers 400 `setup-incomplete` with `missing`) and `POST /installed/{name}/setup/skip`.
+- Every save is audited as `server.plugin.setup` (the keys, never the values). Removing the plugin deletes its kept answers and `setup:` secrets.
+
 ### Console statistics endpoints (all servers)
 
 Since 1.0.0-beta.19 every server answers read-only endpoints the Console (Qodalis Console, 1.0.0-beta.15) charts; the JSON is the same on .NET, Node and Python. Times are ISO 8601 (no offset = UTC), durations milliseconds; a range is `[since, until)` cut into `buckets` equal columns (1-200, default 24; the default range is the last 24 hours) and a start not before its end answers 400.
@@ -4337,6 +4397,7 @@ export async function createPlugin(context: QdPluginContext): Promise<QdPluginEn
 }
 ```
 
+- A `connection` setting also adds a step to the setup wizard of a plugin installed from the Plugin store: see "Setup wizard for Plugin store plugins (all servers)" in the server plugins guide.
 - The definition: `type: 'connection'` and `connection: { kind?, types?, optional?, noneLabel?, legacy? }`. `kind` (or `types`) narrows what the picker offers and what a write accepts: the API refuses a name that does not exist or does not match.
 - Stored value: a connection name; `''` is the default of `kind`; `none` is no connection (the picker offers it when `optional` is true, with `noneLabel` as its words). The config API's entry carries `resolved: { name, type, isDefault } | null`, so a form can show "Default (main)".
 - Reading: `context.connections.forSetting(key)` gives the connection the setting names (the default of the kind when empty; nothing for `none`). `context.connections` also has `resolve(name?, { kind, types })`, `get`, `list`, `defaultOf(kind)`, `onChange(listener)` and `registerExternal(...)`.
