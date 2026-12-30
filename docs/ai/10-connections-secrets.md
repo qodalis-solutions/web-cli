@@ -54,6 +54,7 @@ export async function createPlugin(context: QdPluginContext): Promise<QdPluginEn
 }
 ```
 
+- A `connection` setting also adds a step to the setup wizard of a plugin installed from the Plugin store: see "Setup wizard for Plugin store plugins (all servers)" in the server plugins guide.
 - The definition: `type: 'connection'` and `connection: { kind?, types?, optional?, noneLabel?, legacy? }`. `kind` (or `types`) narrows what the picker offers and what a write accepts: the API refuses a name that does not exist or does not match.
 - Stored value: a connection name; `''` is the default of `kind`; `none` is no connection (the picker offers it when `optional` is true, with `noneLabel` as its words). The config API's entry carries `resolved: { name, type, isDefault } | null`, so a form can show "Default (main)".
 - Reading: `context.connections.forSetting(key)` gives the connection the setting names (the default of the kind when empty; nothing for `none`). `context.connections` also has `resolve(name?, { kind, types })`, `get`, `list`, `defaultOf(kind)`, `onChange(listener)` and `registerExternal(...)`.
