@@ -697,3 +697,10 @@ of dynamic blocks were settled while the engine was built: the "Dynamic data" se
 and its vectors are binding where this section is silent (`validateDocument(doc, catalog, refs?, page?)`; an item
 file starts with its marker and `routes` list it as `<path>/[key]`; `|url` adds no base path; a region for a
 collection the site may not use is filled as "unavailable", the build is not refused for it).
+
+Changed on 2026-12-30 after the first Node build: an item page is addressed under its **parent**, not under its own
+slug, so a list at `/blog` has its items at `/blog/<key>`. The item file is `<parent path>/[key]` (a root-level item
+page: `/[key]`), the item page's slug is only its name in the tree, a static page of the same parent wins over a key,
+and a parent has at most one item page (409 `item_page_exists`). Item pages get no automatic redirects. `data-text`
+takes `longtext` and `markdown` fields and `data-image` takes `image` fields; a short text field is shown with a
+`{{field}}` token. The event `site:data-changed` is declared publishable by other plugins.
