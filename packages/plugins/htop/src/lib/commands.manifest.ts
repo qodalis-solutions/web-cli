@@ -6,7 +6,7 @@ export const manifest: CliLazyCommandManifest[] = [
     {
         command: 'htop',
         description: 'Interactive process and service monitor',
-        version: '3.1.0',
+        version: '3.1.1',
         metadata: {
             icon: '📊',
             sealed: true,
