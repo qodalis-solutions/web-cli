@@ -99,3 +99,29 @@ Tags, captions, focal point, responsive variants and `srcset`, EXIF stripping, u
 ## Verification
 
 Contract tests for every route on every built-in provider (Node), ported to Python and .NET with the same cases; conflict, range, zip limit, search truncation, usage guard and rename-follows-link cases; the site's contract tests updated for linked media; kit and module tests; a hand run on the Node demo: upload a folder of pictures in Files, pick one in the site editor, rename it in Files, see the site still show it, delete it and see the warning.
+
+## Decisions after the review of 2026-12-30 (Node; the ports follow `plugins/filesystem/CONTRACT.md`)
+
+The independent review is kept at `wt-site/_reviews/files-node-review-2026-12-30.md`. What it changed:
+
+- Paths are canonical before anything else: one slash, no `.` or `..` segment (403 `forbidden`); locks use the
+  canonical path. On disk storage, aliases (symlinks, case variants) are compared by real path.
+- Move or copy with overwrite is refused (400 `invalid_target`) when the destination is the source or contains
+  it, before anything is removed. Overwriting runs the same "in use" guard as a delete of the destination.
+- SQLite matches a folder's contents by exact, case-sensitive prefix; `%` and `_` are ordinary characters.
+- Deleting `/` is 400 `invalid_target` on every storage.
+- Disk storage never writes through a link that leaves the root; a dangling link is refused.
+- S3 copy sources are percent-encoded per key segment.
+- A folder walk that cannot visit every entry (over 20 000) does not skip silently: the operation goes through
+  and the item carries `usage_unknown`, logged. (Decided: no refusal, since move has no `force`.)
+- Multipart text fields at most 4 KiB each; a JSON write at most the text limit.
+- Zip: at most 65 535 entries and under 4 GiB (no ZIP64); entry names are made safe.
+- `HEAD /download` needs `files:read`; the ticket flag check comes before any file access; 500 answers are
+  generic; a move in the JSON storage keeps the etag; a write checks the name of every folder it creates.
+- Known limits, documented and not changed: narrow windows where two simultaneous conditional writes can clash,
+  case-only renames on case-insensitive disks, Unicode look-alike names, Windows path separators.
+
+Site media (Part C), decided during the build: uploading from a site needs `site:edit` only (the media folder
+is the site's own, set by an administrator); linking an existing file needs `site:edit` and `files:read`; without
+the file service the media routes answer 503 `files_unavailable`; without a writable root an upload is 409
+`no_writable_root` while linking still works.
