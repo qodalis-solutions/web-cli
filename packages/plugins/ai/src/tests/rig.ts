@@ -1,6 +1,14 @@
 import { CliProcessCommand, ICliExecutionContext } from '@qodalis/cli-core';
 import { CliAiCommandProcessor } from '../lib/processors/cli-ai-command-processor';
 
+/** The engine's `ProcessExitedError`. */
+export class ProcessExitedError extends Error {
+    constructor(readonly code: number) {
+        super(`Process exited with code ${code}`);
+        this.name = 'ProcessExitedError';
+    }
+}
+
 export interface Req {
     method: string;
     url: string;
@@ -34,6 +42,8 @@ export class AiRig {
     readonly out: string[] = [];
     readonly errors: string[] = [];
     readonly json: unknown[] = [];
+    /** What the command handed to `context.process.output` (the structured result of a pipe or `run()`). */
+    readonly outputs: unknown[] = [];
     readonly tables: { headers: string[]; rows: string[][] }[] = [];
     readonly selects: { prompt: string; options: { label: string; value: string }[] }[] = [];
     readonly exits: number[] = [];
@@ -94,7 +104,14 @@ export class AiRig {
                 readLine: async () => (this.lineAnswers.length ? this.lineAnswers.shift()! : null),
             },
             http: { fetch: fetchImpl },
-            process: { exit: (code: number) => this.exits.push(code) },
+            process: {
+                // As the engine's: a non-silent exit throws, a silent one only records the code
+                exit: (code: number, options?: { silent?: boolean }) => {
+                    this.exits.push(code);
+                    if (!options?.silent) throw new ProcessExitedError(code);
+                },
+                output: (data: unknown) => this.outputs.push(data),
+            },
             executor: { showHelp: async () => this.out.push('HELP') },
         } as unknown as ICliExecutionContext;
         // A request after Ctrl+C goes around the command's own client (its signal is aborted)
