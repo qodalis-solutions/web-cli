@@ -7817,7 +7817,7 @@
       ]
     },
     "openai": {
-      "description": "Task A10, provider ai-openai (spec section 2 and 8): the Chat Completions API (POST {baseUrl}/chat/completions, streaming with stream_options.include_usage). requestCases: toOpenAiBody(request) equals body. streamCases: the recorded server-sent lines (data: lines, blanks, comments, as received) give exactly events (then, with error, the stream throws an AiProviderError of that code); a stream ends with a finish_reason (otherwise unavailable), then usage, then [DONE]. responseCases: the whole JSON answer of a model without streaming gives events. errorCases: the HTTP status, headers and body of a failed call give an AiProviderError with code (and retryAfterMs from retry-after-ms, else retry-after); networkCases: the fetch fails. Every case is built from the examples of the current documentation (source \"documentation\"), none recorded with a key. Usage: input is prompt_tokens minus prompt_tokens_details.cached_tokens, output is completion_tokens (reasoning tokens included), cacheRead is cached_tokens when the endpoint says it; an endpoint without usage gives zeros. Tool calls are emitted whole, after the last chunk, in index order; arguments that are not valid JSON give args {} and an end with reason error. Tool call ids sent to the API contain only [a-zA-Z0-9_-], at most 40 characters; a second different id that maps to an id already used gets _2, _3, ... (inside the 40). The request never has an empty message, a tool message without its assistant call, or an assistant call without its tool message; the tool messages follow their assistant message directly. Chat Completions of OpenAI carries no reasoning between turns, so end has no providerData.",
+      "description": "Task A10, provider ai-openai (spec section 2 and 8): the Chat Completions API (POST {baseUrl}/chat/completions, streaming with stream_options.include_usage). requestCases: toOpenAiBody(request) equals body. streamCases: the recorded server-sent lines (data: lines, blanks, comments, as received) give exactly events (then, with error, the stream throws an AiProviderError of that code); a stream ends with a finish_reason (otherwise unavailable), then usage, then [DONE]. responseCases: the whole JSON answer of a model without streaming gives events. errorCases: the HTTP status, headers and body of a failed call give an AiProviderError with code (and retryAfterMs from retry-after-ms, else retry-after); networkCases: the fetch fails. Every case is built from the examples of the current documentation (source \"documentation\"), none recorded with a key. Usage: input is prompt_tokens minus prompt_tokens_details.cached_tokens, output is completion_tokens (reasoning tokens included), cacheRead is cached_tokens when the endpoint says it; an endpoint without usage gives zeros. Tool calls are emitted whole, after the last chunk, in index order; arguments that are not valid JSON give args {} and an end with reason error. Tool call ids sent to the API contain only [a-zA-Z0-9_-], at most 40 characters; a second different id that maps to an id already used gets _2, _3, ... (inside the 40). The request never has an empty message, a tool message without its assistant call, or an assistant call without its tool message; the tool messages follow their assistant message directly. Chat Completions of OpenAI carries no reasoning between turns, so end has no providerData. cacheWrite is prompt_tokens_details.cache_write_tokens when the endpoint reports it and is subtracted from input together with cached_tokens (never below zero). A model whose table row says toolsNeedNoReasoning (gpt-6-sol, gpt-6-luna) gets reasoning_effort none whenever the request has tools.",
       "apiVersion": "Chat Completions, API of 2026-12-30 (OpenAPI 2.3.0)",
       "requestCases": [
         {
@@ -9085,6 +9085,127 @@
               }
             ]
           }
+        },
+        {
+          "name": "a model that takes function calling only with reasoning_effort none (gpt-6-luna, gpt-6-sol): with tools the request carries reasoning_effort none whatever the effort asked",
+          "source": "documentation",
+          "note": "Model pages gpt-6-sol and gpt-6-luna: \"Chat Completions supports function calling only with reasoning_effort set to none\". The rule is the capability flag toolsNeedNoReasoning of the table rows gpt-6-sol and gpt-6-luna (a dated id included).",
+          "request": {
+            "model": "gpt-6-luna",
+            "system": "You are a helpful assistant.",
+            "tools": [
+              {
+                "name": "get_weather",
+                "description": "Get the current weather in a given location",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "type": "string",
+                      "description": "The city and state, e.g. San Francisco, CA"
+                    }
+                  },
+                  "required": [
+                    "location"
+                  ]
+                }
+              }
+            ],
+            "maxOutputTokens": 1024,
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Weather in Rome?"
+                  }
+                ]
+              }
+            ],
+            "effort": "high"
+          },
+          "body": {
+            "model": "gpt-6-luna",
+            "max_completion_tokens": 1024,
+            "stream": true,
+            "stream_options": {
+              "include_usage": true
+            },
+            "reasoning_effort": "none",
+            "tools": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "get_weather",
+                  "description": "Get the current weather in a given location",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "location": {
+                        "type": "string",
+                        "description": "The city and state, e.g. San Francisco, CA"
+                      }
+                    },
+                    "required": [
+                      "location"
+                    ]
+                  }
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are a helpful assistant."
+              },
+              {
+                "role": "user",
+                "content": "Weather in Rome?"
+              }
+            ]
+          }
+        },
+        {
+          "name": "the same model without tools keeps the effort asked",
+          "source": "documentation",
+          "request": {
+            "model": "gpt-6-luna",
+            "system": "You are a helpful assistant.",
+            "tools": [],
+            "maxOutputTokens": 1024,
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Think about it"
+                  }
+                ]
+              }
+            ],
+            "effort": "high"
+          },
+          "body": {
+            "model": "gpt-6-luna",
+            "max_completion_tokens": 1024,
+            "stream": true,
+            "stream_options": {
+              "include_usage": true
+            },
+            "reasoning_effort": "high",
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are a helpful assistant."
+              },
+              {
+                "role": "user",
+                "content": "Think about it"
+              }
+            ]
+          }
         }
       ],
       "streamCases": [
@@ -9206,6 +9327,61 @@
             {
               "type": "end",
               "reason": "tool-calls"
+            }
+          ]
+        },
+        {
+          "name": "cache writes (implicit caching of GPT-5.6 and later): input is prompt - cached - written, cacheWrite is reported",
+          "source": "documentation",
+          "note": "The documentation (guides/prompt-caching) computes ordinary input as input - cached_tokens - cache_write_tokens and bills a 30m write at 1.25x the input price.",
+          "lines": [
+            "data: {\"id\":\"chatcmpl-9xyz\",\"object\":\"chat.completion.chunk\",\"created\":1694268190,\"model\":\"gpt-6.2-sol\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Hi\"},\"logprobs\":null,\"finish_reason\":null}]}",
+            "data: {\"id\":\"chatcmpl-9xyz\",\"object\":\"chat.completion.chunk\",\"created\":1694268190,\"model\":\"gpt-6.2-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}",
+            "data: {\"id\":\"chatcmpl-9xyz\",\"object\":\"chat.completion.chunk\",\"created\":1694268190,\"model\":\"gpt-6.2-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":12000,\"completion_tokens\":30,\"total_tokens\":12030,\"prompt_tokens_details\":{\"cached_tokens\":4000,\"cache_write_tokens\":7000,\"audio_tokens\":0}}}",
+            "data: [DONE]"
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "Hi"
+            },
+            {
+              "type": "usage",
+              "input": 1000,
+              "output": 30,
+              "cacheRead": 4000,
+              "cacheWrite": 7000
+            },
+            {
+              "type": "end",
+              "reason": "stop"
+            }
+          ]
+        },
+        {
+          "name": "cache writes larger than what is left of the prompt: input never goes below zero",
+          "source": "documentation",
+          "lines": [
+            "data: {\"id\":\"chatcmpl-9xyz\",\"object\":\"chat.completion.chunk\",\"created\":1694268190,\"model\":\"gpt-6.2-sol\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hi\"},\"logprobs\":null,\"finish_reason\":null}]}",
+            "data: {\"id\":\"chatcmpl-9xyz\",\"object\":\"chat.completion.chunk\",\"created\":1694268190,\"model\":\"gpt-6.2-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"logprobs\":null,\"finish_reason\":\"stop\"}]}",
+            "data: {\"id\":\"chatcmpl-9xyz\",\"object\":\"chat.completion.chunk\",\"created\":1694268190,\"model\":\"gpt-6.2-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":100,\"completion_tokens\":5,\"total_tokens\":105,\"prompt_tokens_details\":{\"cached_tokens\":20,\"cache_write_tokens\":90,\"audio_tokens\":0}}}",
+            "data: [DONE]"
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "Hi"
+            },
+            {
+              "type": "usage",
+              "input": 0,
+              "output": 5,
+              "cacheRead": 20,
+              "cacheWrite": 90
+            },
+            {
+              "type": "end",
+              "reason": "stop"
             }
           ]
         },
@@ -9552,7 +9728,7 @@
             "id": "chatcmpl-B9MHDbslfkBeAs8l4bebGdFOJ6PeG",
             "object": "chat.completion",
             "created": 1741570283,
-            "model": "gpt-3.5-turbo",
+            "model": "gpt-6.2-sol",
             "choices": [
               {
                 "index": 0,
@@ -9608,7 +9784,7 @@
             "id": "chatcmpl-B9MHDbslfkBeAs8l4bebGdFOJ6PeG",
             "object": "chat.completion",
             "created": 1741570283,
-            "model": "gpt-3.5-turbo",
+            "model": "gpt-6.2-sol",
             "choices": [
               {
                 "index": 0,
@@ -9678,7 +9854,7 @@
             "id": "chatcmpl-B9MHDbslfkBeAs8l4bebGdFOJ6PeG",
             "object": "chat.completion",
             "created": 1741570283,
-            "model": "gpt-3.5-turbo",
+            "model": "gpt-6.2-sol",
             "choices": [
               {
                 "index": 0,
@@ -9734,7 +9910,7 @@
             "id": "chatcmpl-B9MHDbslfkBeAs8l4bebGdFOJ6PeG",
             "object": "chat.completion",
             "created": 1741570283,
-            "model": "gpt-3.5-turbo",
+            "model": "gpt-6.2-sol",
             "choices": [
               {
                 "index": 0,
