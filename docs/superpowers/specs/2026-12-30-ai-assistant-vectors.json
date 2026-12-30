@@ -5068,5 +5068,2051 @@
       }
     ],
     "note": "In `providerModels` and `manual` an entry is `{ id, images }`: the other capabilities are `unknown`'s, with `images` as given."
+  },
+  "providers": {
+    "anthropic": {
+      "description": "Task A9, provider ai-anthropic (spec section 2 and 8): the Anthropic Messages API (POST /v1/messages, streaming). requestCases: toAnthropicBody(request) equals body. streamCases: the recorded server-sent lines (event:/data:/blank) give exactly events (then, with error, the stream throws an AiProviderError of that code). errorCases: the HTTP status, headers and body of a failed call give an AiProviderError with code (and retryAfterMs); networkCases: the fetch fails. Every case is built from the examples of the current documentation (source \"documentation\"), none recorded with a key. providerData of a finished turn is { thinking: [the thinking and redacted_thinking blocks in the order received] }; a request puts them back first in the assistant message when the message carries providerData of type anthropic. Tool call ids sent to the API contain only [a-zA-Z0-9_-]: any other character becomes _, and a second different id that maps to an id already used gets _2, _3, ... appended; the same map applies to tool_use and tool_result of one request. At most four cache_control marks, the last four asked for.",
+      "apiVersion": "2026-10-21",
+      "requestCases": [
+        {
+          "name": "text only: the system prompt is a string, content is blocks",
+          "source": "documentation",
+          "request": {
+            "model": "claude-opus-5-6",
+            "system": "You are a helpful assistant.",
+            "tools": [],
+            "maxOutputTokens": 1024,
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Hello"
+                  }
+                ]
+              }
+            ]
+          },
+          "body": {
+            "model": "claude-opus-5-6",
+            "max_tokens": 1024,
+            "stream": true,
+            "system": "You are a helpful assistant.",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Hello"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "no system prompt: the field is left out; empty and blank text parts are dropped; a message left empty is dropped",
+          "source": "documentation",
+          "request": {
+            "model": "claude-opus-5-6",
+            "system": "",
+            "tools": [],
+            "maxOutputTokens": 1024,
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "Hi"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "   "
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "reasoning",
+                    "text": "only thoughts"
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Still there?"
+                  }
+                ]
+              }
+            ]
+          },
+          "body": {
+            "model": "claude-opus-5-6",
+            "max_tokens": 1024,
+            "stream": true,
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Hi"
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Still there?"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "one tool call and its result sent back",
+          "source": "documentation",
+          "request": {
+            "model": "claude-opus-5-6",
+            "system": "You are a helpful assistant.",
+            "tools": [
+              {
+                "name": "get_weather",
+                "description": "Get the current weather in a given location",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "type": "string",
+                      "description": "The city and state, e.g. San Francisco, CA"
+                    }
+                  },
+                  "required": [
+                    "location"
+                  ]
+                }
+              }
+            ],
+            "maxOutputTokens": 1024,
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "What's the weather in San Francisco?"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "I'll check the current weather in San Francisco for you."
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "toolu_01A09q90qw90lq917835lq9",
+                    "name": "get_weather",
+                    "args": {
+                      "location": "San Francisco, CA",
+                      "unit": "celsius"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "callId": "toolu_01A09q90qw90lq917835lq9",
+                "text": "15 degrees",
+                "isError": false
+              }
+            ]
+          },
+          "body": {
+            "model": "claude-opus-5-6",
+            "max_tokens": 1024,
+            "stream": true,
+            "system": "You are a helpful assistant.",
+            "tools": [
+              {
+                "name": "get_weather",
+                "description": "Get the current weather in a given location",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "type": "string",
+                      "description": "The city and state, e.g. San Francisco, CA"
+                    }
+                  },
+                  "required": [
+                    "location"
+                  ]
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "What's the weather in San Francisco?"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "I'll check the current weather in San Francisco for you."
+                  },
+                  {
+                    "type": "tool_use",
+                    "id": "toolu_01A09q90qw90lq917835lq9",
+                    "name": "get_weather",
+                    "input": {
+                      "location": "San Francisco, CA",
+                      "unit": "celsius"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "toolu_01A09q90qw90lq917835lq9",
+                    "content": "15 degrees"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "two parallel tool calls: the results of both go in one user message, an error result carries is_error",
+          "source": "documentation",
+          "request": {
+            "model": "claude-opus-5-6",
+            "system": "You are a helpful assistant.",
+            "tools": [
+              {
+                "name": "get_weather",
+                "description": "Get the current weather in a given location",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "type": "string",
+                      "description": "The city and state, e.g. San Francisco, CA"
+                    }
+                  },
+                  "required": [
+                    "location"
+                  ]
+                }
+              }
+            ],
+            "maxOutputTokens": 1024,
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Weather in Paris and Oslo?"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "tool-call",
+                    "callId": "toolu_01",
+                    "name": "get_weather",
+                    "args": {
+                      "location": "Paris"
+                    }
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "toolu_02",
+                    "name": "get_weather",
+                    "args": {
+                      "location": "Oslo"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "callId": "toolu_01",
+                "text": "20 degrees",
+                "isError": false
+              },
+              {
+                "role": "tool",
+                "callId": "toolu_02",
+                "text": "ConnectionError: the weather service API is not available (HTTP 500)",
+                "isError": true
+              }
+            ]
+          },
+          "body": {
+            "model": "claude-opus-5-6",
+            "max_tokens": 1024,
+            "stream": true,
+            "system": "You are a helpful assistant.",
+            "tools": [
+              {
+                "name": "get_weather",
+                "description": "Get the current weather in a given location",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "type": "string",
+                      "description": "The city and state, e.g. San Francisco, CA"
+                    }
+                  },
+                  "required": [
+                    "location"
+                  ]
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Weather in Paris and Oslo?"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "tool_use",
+                    "id": "toolu_01",
+                    "name": "get_weather",
+                    "input": {
+                      "location": "Paris"
+                    }
+                  },
+                  {
+                    "type": "tool_use",
+                    "id": "toolu_02",
+                    "name": "get_weather",
+                    "input": {
+                      "location": "Oslo"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "toolu_01",
+                    "content": "20 degrees"
+                  },
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "toolu_02",
+                    "content": "ConnectionError: the weather service API is not available (HTTP 500)",
+                    "is_error": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "a call id the core renamed (call_1~2): the same mapped id on the tool_use and the tool_result, never a character outside [a-zA-Z0-9_-], distinct ids stay distinct",
+          "source": "documentation",
+          "note": "The documentation does not state the pattern of a tool_use id; the API is known to validate ^[a-zA-Z0-9_-]+$, so the provider maps every other character to _ and keeps two different ids apart with a numeric suffix.",
+          "request": {
+            "model": "claude-opus-5-6",
+            "system": "You are a helpful assistant.",
+            "tools": [
+              {
+                "name": "get_weather",
+                "description": "Get the current weather in a given location",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "type": "string",
+                      "description": "The city and state, e.g. San Francisco, CA"
+                    }
+                  },
+                  "required": [
+                    "location"
+                  ]
+                }
+              }
+            ],
+            "maxOutputTokens": 1024,
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Again, please."
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_1",
+                    "name": "get_weather",
+                    "args": {
+                      "location": "A"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "callId": "call_1",
+                "text": "one",
+                "isError": false
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_1~2",
+                    "name": "get_weather",
+                    "args": {
+                      "location": "B"
+                    }
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_1_2",
+                    "name": "get_weather",
+                    "args": {
+                      "location": "C"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "callId": "call_1~2",
+                "text": "two",
+                "isError": false
+              },
+              {
+                "role": "tool",
+                "callId": "call_1_2",
+                "text": "three",
+                "isError": false
+              }
+            ]
+          },
+          "body": {
+            "model": "claude-opus-5-6",
+            "max_tokens": 1024,
+            "stream": true,
+            "system": "You are a helpful assistant.",
+            "tools": [
+              {
+                "name": "get_weather",
+                "description": "Get the current weather in a given location",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "type": "string",
+                      "description": "The city and state, e.g. San Francisco, CA"
+                    }
+                  },
+                  "required": [
+                    "location"
+                  ]
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Again, please."
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "tool_use",
+                    "id": "call_1",
+                    "name": "get_weather",
+                    "input": {
+                      "location": "A"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "call_1",
+                    "content": "one"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "tool_use",
+                    "id": "call_1_2",
+                    "name": "get_weather",
+                    "input": {
+                      "location": "B"
+                    }
+                  },
+                  {
+                    "type": "tool_use",
+                    "id": "call_1_2_2",
+                    "name": "get_weather",
+                    "input": {
+                      "location": "C"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "call_1_2",
+                    "content": "two"
+                  },
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "call_1_2_2",
+                    "content": "three"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "reasoning with effort: adaptive thinking is asked for, the signed blocks of providerData go back first, the reasoning text part is not sent",
+          "source": "documentation",
+          "request": {
+            "model": "claude-opus-5-6",
+            "system": "You are a helpful assistant.",
+            "tools": [
+              {
+                "name": "get_weather",
+                "description": "Get the current weather in a given location",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "type": "string",
+                      "description": "The city and state, e.g. San Francisco, CA"
+                    }
+                  },
+                  "required": [
+                    "location"
+                  ]
+                }
+              }
+            ],
+            "maxOutputTokens": 16000,
+            "effort": "high",
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Plan my trip and check the weather."
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "reasoning",
+                    "text": "I should look at the weather first."
+                  },
+                  {
+                    "kind": "text",
+                    "text": "Let me check."
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "toolu_01A09q90qw90lq917835lq9",
+                    "name": "get_weather",
+                    "args": {
+                      "location": "Oslo"
+                    }
+                  }
+                ],
+                "providerData": {
+                  "type": "anthropic",
+                  "data": {
+                    "thinking": [
+                      {
+                        "type": "thinking",
+                        "thinking": "I should look at the weather first.",
+                        "signature": "EqQBCgIYAhIM1gbcDa9GJwZA2b3hGgxBdjrkzLoky3dl1pkiMOYds"
+                      },
+                      {
+                        "type": "redacted_thinking",
+                        "data": "EmwKAhgBEgy3va3pzix/LafPsn4aDFIT2Xlxh0L5L8rLVyIwxtE3rAFBa8cr3qpPkNRj2YfWXGmKDxH4mPnZ5sQ7vB9aqCyIUIZpYWD"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "role": "tool",
+                "callId": "toolu_01A09q90qw90lq917835lq9",
+                "text": "Rain, 8 degrees",
+                "isError": false
+              }
+            ]
+          },
+          "body": {
+            "model": "claude-opus-5-6",
+            "max_tokens": 16000,
+            "stream": true,
+            "system": "You are a helpful assistant.",
+            "thinking": {
+              "type": "adaptive",
+              "display": "summarized"
+            },
+            "output_config": {
+              "effort": "high"
+            },
+            "tools": [
+              {
+                "name": "get_weather",
+                "description": "Get the current weather in a given location",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "type": "string",
+                      "description": "The city and state, e.g. San Francisco, CA"
+                    }
+                  },
+                  "required": [
+                    "location"
+                  ]
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Plan my trip and check the weather."
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "thinking",
+                    "thinking": "I should look at the weather first.",
+                    "signature": "EqQBCgIYAhIM1gbcDa9GJwZA2b3hGgxBdjrkzLoky3dl1pkiMOYds"
+                  },
+                  {
+                    "type": "redacted_thinking",
+                    "data": "EmwKAhgBEgy3va3pzix/LafPsn4aDFIT2Xlxh0L5L8rLVyIwxtE3rAFBa8cr3qpPkNRj2YfWXGmKDxH4mPnZ5sQ7vB9aqCyIUIZpYWD"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Let me check."
+                  },
+                  {
+                    "type": "tool_use",
+                    "id": "toolu_01A09q90qw90lq917835lq9",
+                    "name": "get_weather",
+                    "input": {
+                      "location": "Oslo"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "toolu_01A09q90qw90lq917835lq9",
+                    "content": "Rain, 8 degrees"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "an assistant message from another provider (providerData.type openai) is sent without its provider data and without the reasoning text",
+          "source": "documentation",
+          "request": {
+            "model": "claude-opus-5-6",
+            "system": "You are a helpful assistant.",
+            "tools": [],
+            "maxOutputTokens": 1024,
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Hi"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "reasoning",
+                    "text": "openai reasoning summary"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "Hello there."
+                  }
+                ],
+                "providerData": {
+                  "type": "openai",
+                  "data": {
+                    "reasoning_items": [
+                      {
+                        "id": "rs_1",
+                        "encrypted_content": "abc"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Continue."
+                  }
+                ]
+              }
+            ]
+          },
+          "body": {
+            "model": "claude-opus-5-6",
+            "max_tokens": 1024,
+            "stream": true,
+            "system": "You are a helpful assistant.",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Hi"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Hello there."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Continue."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "an image, a PDF and a text file in a user message",
+          "source": "documentation",
+          "request": {
+            "model": "claude-opus-5-6",
+            "system": "You are a helpful assistant.",
+            "tools": [],
+            "maxOutputTokens": 1024,
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "What is in these?"
+                  },
+                  {
+                    "kind": "image",
+                    "mediaType": "image/png",
+                    "data": "iVBORw0KGgo="
+                  },
+                  {
+                    "kind": "file",
+                    "name": "report.pdf",
+                    "mediaType": "application/pdf",
+                    "data": "JVBERi0xLjQK"
+                  },
+                  {
+                    "kind": "file",
+                    "name": "notes.txt",
+                    "mediaType": "text/plain",
+                    "data": "aGVsbG8gbm90ZXM="
+                  }
+                ]
+              }
+            ]
+          },
+          "body": {
+            "model": "claude-opus-5-6",
+            "max_tokens": 1024,
+            "stream": true,
+            "system": "You are a helpful assistant.",
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "What is in these?"
+                  },
+                  {
+                    "type": "image",
+                    "source": {
+                      "type": "base64",
+                      "media_type": "image/png",
+                      "data": "iVBORw0KGgo="
+                    }
+                  },
+                  {
+                    "type": "document",
+                    "source": {
+                      "type": "base64",
+                      "media_type": "application/pdf",
+                      "data": "JVBERi0xLjQK"
+                    },
+                    "title": "report.pdf"
+                  },
+                  {
+                    "type": "document",
+                    "source": {
+                      "type": "text",
+                      "media_type": "text/plain",
+                      "data": "hello notes"
+                    },
+                    "title": "notes.txt"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "cacheBreakpoints: cache_control on the last block built from each message (a tool message: its tool_result)",
+          "source": "documentation",
+          "request": {
+            "model": "claude-opus-5-6",
+            "system": "You are a helpful assistant.",
+            "tools": [
+              {
+                "name": "lookup",
+                "description": "Look something up",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "q": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            ],
+            "maxOutputTokens": 1024,
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Question one"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Let me look."
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "toolu_c1",
+                    "name": "lookup",
+                    "args": {
+                      "q": "a"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "callId": "toolu_c1",
+                "text": "result a",
+                "isError": false
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Found it."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Thanks, and now?"
+                  }
+                ]
+              }
+            ],
+            "cacheBreakpoints": [
+              2,
+              4
+            ]
+          },
+          "body": {
+            "model": "claude-opus-5-6",
+            "max_tokens": 1024,
+            "stream": true,
+            "system": "You are a helpful assistant.",
+            "tools": [
+              {
+                "name": "lookup",
+                "description": "Look something up",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "q": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Question one"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Let me look."
+                  },
+                  {
+                    "type": "tool_use",
+                    "id": "toolu_c1",
+                    "name": "lookup",
+                    "input": {
+                      "q": "a"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "toolu_c1",
+                    "content": "result a",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Found it."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Thanks, and now?",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "cacheBreakpoints: five asked for, the API takes four, the last four are kept; an index out of range or a repeat is ignored",
+          "source": "documentation",
+          "request": {
+            "model": "claude-opus-5-6",
+            "system": "You are a helpful assistant.",
+            "tools": [
+              {
+                "name": "lookup",
+                "description": "Look something up",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "q": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            ],
+            "maxOutputTokens": 1024,
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Question one"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Let me look."
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "toolu_c1",
+                    "name": "lookup",
+                    "args": {
+                      "q": "a"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "callId": "toolu_c1",
+                "text": "result a",
+                "isError": false
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Found it."
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Thanks, and now?"
+                  }
+                ]
+              }
+            ],
+            "cacheBreakpoints": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              4,
+              9,
+              -1
+            ]
+          },
+          "body": {
+            "model": "claude-opus-5-6",
+            "max_tokens": 1024,
+            "stream": true,
+            "system": "You are a helpful assistant.",
+            "tools": [
+              {
+                "name": "lookup",
+                "description": "Look something up",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "q": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Question one"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Let me look."
+                  },
+                  {
+                    "type": "tool_use",
+                    "id": "toolu_c1",
+                    "name": "lookup",
+                    "input": {
+                      "q": "a"
+                    },
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "tool_result",
+                    "tool_use_id": "toolu_c1",
+                    "content": "result a",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Found it.",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Thanks, and now?",
+                    "cache_control": {
+                      "type": "ephemeral"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "responseSchema goes in output_config.format next to the effort",
+          "source": "documentation",
+          "request": {
+            "model": "claude-opus-5-6",
+            "system": "You are a helpful assistant.",
+            "tools": [],
+            "maxOutputTokens": 1024,
+            "effort": "medium",
+            "responseSchema": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "email"
+              ],
+              "additionalProperties": false
+            },
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Extract the key information from this email: John Smith (john@example.com) wants a demo."
+                  }
+                ]
+              }
+            ]
+          },
+          "body": {
+            "model": "claude-opus-5-6",
+            "max_tokens": 1024,
+            "stream": true,
+            "system": "You are a helpful assistant.",
+            "thinking": {
+              "type": "adaptive",
+              "display": "summarized"
+            },
+            "output_config": {
+              "effort": "medium",
+              "format": {
+                "type": "json_schema",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "email"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Extract the key information from this email: John Smith (john@example.com) wants a demo."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "streamCases": [
+        {
+          "name": "text only, with a ping",
+          "source": "documentation",
+          "lines": [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01XFDUDYJgAACzvnptvVoYEL\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-opus-5-6\",\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":25,\"output_tokens\":1}}}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}",
+            "",
+            "event: ping",
+            "data: {\"type\":\"ping\"}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hello\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"!\"}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":0}",
+            "",
+            "event: message_delta",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":15}}",
+            "",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}",
+            ""
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "Hello"
+            },
+            {
+              "type": "text",
+              "delta": "!"
+            },
+            {
+              "type": "usage",
+              "input": 25,
+              "output": 15
+            },
+            {
+              "type": "end",
+              "reason": "stop"
+            }
+          ]
+        },
+        {
+          "name": "one tool call: the arguments arrive as partial JSON and come out whole",
+          "source": "documentation",
+          "lines": [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01XFDUDYJgAACzvnptvVoYEL\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-opus-5-6\",\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":472,\"output_tokens\":2}}}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Okay, let's check the weather for San Francisco, CA:\"}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":0}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_01T1x1fJ34qAmk2tNTrN7Up6\",\"name\":\"get_weather\",\"input\":{}}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"location\\\":\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\" \\\"San\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\" Francisco\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\", CA\\\"\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\", \\\"unit\\\": \\\"fahrenheit\\\"}\"}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":1}",
+            "",
+            "event: message_delta",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":89}}",
+            "",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}",
+            ""
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "Okay, let's check the weather for San Francisco, CA:"
+            },
+            {
+              "type": "tool-call",
+              "callId": "toolu_01T1x1fJ34qAmk2tNTrN7Up6",
+              "name": "get_weather",
+              "args": {
+                "location": "San Francisco, CA",
+                "unit": "fahrenheit"
+              }
+            },
+            {
+              "type": "usage",
+              "input": 472,
+              "output": 89
+            },
+            {
+              "type": "end",
+              "reason": "tool-calls"
+            }
+          ]
+        },
+        {
+          "name": "two parallel tool calls, the second without arguments (no deltas)",
+          "source": "documentation",
+          "lines": [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01XFDUDYJgAACzvnptvVoYEL\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-opus-5-6\",\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":300,\"output_tokens\":1}}}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"get_weather\",\"input\":{}}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"location\\\": \\\"Paris\\\"}\"}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":0}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_02\",\"name\":\"get_time\",\"input\":{}}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":1}",
+            "",
+            "event: message_delta",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":40}}",
+            "",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}",
+            ""
+          ],
+          "events": [
+            {
+              "type": "tool-call",
+              "callId": "toolu_01",
+              "name": "get_weather",
+              "args": {
+                "location": "Paris"
+              }
+            },
+            {
+              "type": "tool-call",
+              "callId": "toolu_02",
+              "name": "get_time",
+              "args": {}
+            },
+            {
+              "type": "usage",
+              "input": 300,
+              "output": 40
+            },
+            {
+              "type": "end",
+              "reason": "tool-calls"
+            }
+          ]
+        },
+        {
+          "name": "reasoning: thinking deltas become reasoning events, the signed block goes to providerData",
+          "source": "documentation",
+          "lines": [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01XFDUDYJgAACzvnptvVoYEL\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-opus-5-6\",\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":40,\"output_tokens\":3}}}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"I need to find the GCD of 1071 and 462 using the Euclidean algorithm.\\n\\n\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"1071 = 2 × 462 + 147\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"signature_delta\",\"signature\":\"EqQBCgIYAhIM1gbcDa9GJwZA2b3hGgxBdjrkzLoky3dl1pkiMOYds\"}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":0}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"The GCD is 21.\"}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":1}",
+            "",
+            "event: message_delta",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":120}}",
+            "",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}",
+            ""
+          ],
+          "events": [
+            {
+              "type": "reasoning",
+              "delta": "I need to find the GCD of 1071 and 462 using the Euclidean algorithm.\n\n"
+            },
+            {
+              "type": "reasoning",
+              "delta": "1071 = 2 × 462 + 147"
+            },
+            {
+              "type": "text",
+              "delta": "The GCD is 21."
+            },
+            {
+              "type": "usage",
+              "input": 40,
+              "output": 120
+            },
+            {
+              "type": "end",
+              "reason": "stop",
+              "providerData": {
+                "thinking": [
+                  {
+                    "type": "thinking",
+                    "thinking": "I need to find the GCD of 1071 and 462 using the Euclidean algorithm.\n\n1071 = 2 × 462 + 147",
+                    "signature": "EqQBCgIYAhIM1gbcDa9GJwZA2b3hGgxBdjrkzLoky3dl1pkiMOYds"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "omitted thinking text (empty deltas) and a redacted block before a tool call: no reasoning events, both blocks kept for the next request",
+          "source": "documentation",
+          "lines": [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01XFDUDYJgAACzvnptvVoYEL\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-opus-5-6\",\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":90,\"output_tokens\":4}}}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"signature_delta\",\"signature\":\"EqQBCgIYAhIM1gbcDa9GJwZA2b3hGgxBdjrkzLoky3dl1pkiMOYds\"}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":0}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"redacted_thinking\",\"data\":\"EmwKAhgBEgy3va3pzix/LafPsn4aDFIT2Xlxh0L5L8rLVyIwxtE3rAFBa8cr3qpPkNRj2YfWXGmKDxH4mPnZ5sQ7vB9aqCyIUIZpYWD\"}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":1}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":2,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_01A09q90qw90lq917835lq9\",\"name\":\"get_weather\",\"input\":{}}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":2,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"location\\\": \\\"Oslo\\\"}\"}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":2}",
+            "",
+            "event: message_delta",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":200}}",
+            "",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}",
+            ""
+          ],
+          "events": [
+            {
+              "type": "tool-call",
+              "callId": "toolu_01A09q90qw90lq917835lq9",
+              "name": "get_weather",
+              "args": {
+                "location": "Oslo"
+              }
+            },
+            {
+              "type": "usage",
+              "input": 90,
+              "output": 200
+            },
+            {
+              "type": "end",
+              "reason": "tool-calls",
+              "providerData": {
+                "thinking": [
+                  {
+                    "type": "thinking",
+                    "thinking": "",
+                    "signature": "EqQBCgIYAhIM1gbcDa9GJwZA2b3hGgxBdjrkzLoky3dl1pkiMOYds"
+                  },
+                  {
+                    "type": "redacted_thinking",
+                    "data": "EmwKAhgBEgy3va3pzix/LafPsn4aDFIT2Xlxh0L5L8rLVyIwxtE3rAFBa8cr3qpPkNRj2YfWXGmKDxH4mPnZ5sQ7vB9aqCyIUIZpYWD"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "usage with cache counts: the cumulative output of message_delta, the cache fields of message_start",
+          "source": "documentation",
+          "lines": [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01XFDUDYJgAACzvnptvVoYEL\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-opus-5-6\",\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":25,\"cache_creation_input_tokens\":248,\"cache_read_input_tokens\":1800,\"output_tokens\":1}}}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Cached.\"}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":0}",
+            "",
+            "event: message_delta",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":15}}",
+            "",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}",
+            ""
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "Cached."
+            },
+            {
+              "type": "usage",
+              "input": 25,
+              "output": 15,
+              "cacheRead": 1800,
+              "cacheWrite": 248
+            },
+            {
+              "type": "end",
+              "reason": "stop"
+            }
+          ]
+        },
+        {
+          "name": "max_tokens ends with length",
+          "source": "documentation",
+          "lines": [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01XFDUDYJgAACzvnptvVoYEL\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-opus-5-6\",\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Once upon\"}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":0}",
+            "",
+            "event: message_delta",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":4}}",
+            "",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}",
+            ""
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "Once upon"
+            },
+            {
+              "type": "usage",
+              "input": 10,
+              "output": 4
+            },
+            {
+              "type": "end",
+              "reason": "length"
+            }
+          ]
+        },
+        {
+          "name": "a stop sequence ends with stop",
+          "source": "documentation",
+          "lines": [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01XFDUDYJgAACzvnptvVoYEL\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-opus-5-6\",\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"ABC\"}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":0}",
+            "",
+            "event: message_delta",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"stop_sequence\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":2}}",
+            "",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}",
+            ""
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "ABC"
+            },
+            {
+              "type": "usage",
+              "input": 10,
+              "output": 2
+            },
+            {
+              "type": "end",
+              "reason": "stop"
+            }
+          ]
+        },
+        {
+          "name": "a refusal ends with refused and the explanation of stop_details",
+          "source": "documentation",
+          "lines": [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01XFDUDYJgAACzvnptvVoYEL\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-opus-5-6\",\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}",
+            "",
+            "event: message_delta",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"refusal\",\"stop_sequence\":null,\"stop_details\":{\"type\":\"refusal\",\"category\":\"cyber\",\"explanation\":\"This request was declined by a safety classifier.\"}},\"usage\":{\"output_tokens\":1}}",
+            "",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}",
+            ""
+          ],
+          "events": [
+            {
+              "type": "usage",
+              "input": 10,
+              "output": 1
+            },
+            {
+              "type": "end",
+              "reason": "refused",
+              "message": "This request was declined by a safety classifier."
+            }
+          ]
+        },
+        {
+          "name": "tool arguments that are not valid JSON end the turn with an error, no tool-call",
+          "source": "documentation",
+          "lines": [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01XFDUDYJgAACzvnptvVoYEL\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-opus-5-6\",\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":10,\"output_tokens\":1}}}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_bad\",\"name\":\"get_weather\",\"input\":{}}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"location\\\": \\\"Par\"}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":0}",
+            "",
+            "event: message_delta",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":5}}",
+            "",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}",
+            ""
+          ],
+          "events": [
+            {
+              "type": "usage",
+              "input": 10,
+              "output": 5
+            },
+            {
+              "type": "end",
+              "reason": "error",
+              "message": "the model sent tool arguments that are not valid JSON (get_weather)"
+            }
+          ]
+        },
+        {
+          "name": "unknown events and block types are ignored",
+          "source": "documentation",
+          "lines": [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01XFDUDYJgAACzvnptvVoYEL\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-opus-5-6\",\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":5,\"output_tokens\":1}}}",
+            "",
+            "event: future_event",
+            "data: {\"type\":\"future_event\",\"x\":1}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"server_tool_use\",\"id\":\"srvtoolu_1\",\"name\":\"web_search\",\"input\":{}}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":0}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"ok\"}}",
+            "",
+            "event: content_block_stop",
+            "data: {\"type\":\"content_block_stop\",\"index\":1}",
+            "",
+            "event: message_delta",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":2}}",
+            "",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}",
+            ""
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "ok"
+            },
+            {
+              "type": "usage",
+              "input": 5,
+              "output": 2
+            },
+            {
+              "type": "end",
+              "reason": "stop"
+            }
+          ]
+        },
+        {
+          "name": "an error event in the stream (overloaded_error) is thrown after the events before it",
+          "source": "documentation",
+          "lines": [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01XFDUDYJgAACzvnptvVoYEL\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-opus-5-6\",\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":25,\"output_tokens\":1}}}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hel\"}}",
+            "",
+            "event: error",
+            "data: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}",
+            ""
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "Hel"
+            }
+          ],
+          "error": {
+            "code": "overloaded"
+          }
+        },
+        {
+          "name": "a stream that ends before message_stop is unavailable",
+          "source": "documentation",
+          "lines": [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01XFDUDYJgAACzvnptvVoYEL\",\"type\":\"message\",\"role\":\"assistant\",\"content\":[],\"model\":\"claude-opus-5-6\",\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":25,\"output_tokens\":1}}}",
+            "",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}",
+            "",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hel\"}}",
+            ""
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "Hel"
+            }
+          ],
+          "error": {
+            "code": "unavailable"
+          }
+        }
+      ],
+      "errorCases": [
+        {
+          "name": "401 authentication_error",
+          "source": "documentation",
+          "status": 401,
+          "headers": {},
+          "body": "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011CSHoEeqs5C35K2UUqR7Fy\"}",
+          "code": "auth"
+        },
+        {
+          "name": "402 billing_error",
+          "source": "documentation",
+          "status": 402,
+          "headers": {},
+          "body": "{\"type\":\"error\",\"error\":{\"type\":\"billing_error\",\"message\":\"Your credit balance is too low to access the Anthropic API.\"},\"request_id\":\"req_011CSHoEeqs5C35K2UUqR7Fy\"}",
+          "code": "auth"
+        },
+        {
+          "name": "403 permission_error",
+          "source": "documentation",
+          "status": 403,
+          "headers": {},
+          "body": "{\"type\":\"error\",\"error\":{\"type\":\"permission_error\",\"message\":\"Your API key does not have permission to use the specified resource.\"},\"request_id\":\"req_011CSHoEeqs5C35K2UUqR7Fy\"}",
+          "code": "auth"
+        },
+        {
+          "name": "404 not_found_error (a model that does not exist)",
+          "source": "documentation",
+          "status": 404,
+          "headers": {},
+          "body": "{\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-nope\"},\"request_id\":\"req_011CSHoEeqs5C35K2UUqR7Fy\"}",
+          "code": "bad_request"
+        },
+        {
+          "name": "413 request_too_large",
+          "source": "documentation",
+          "status": 413,
+          "headers": {},
+          "body": "{\"type\":\"error\",\"error\":{\"type\":\"request_too_large\",\"message\":\"Request exceeds the maximum allowed number of bytes.\"},\"request_id\":\"req_011CSHoEeqs5C35K2UUqR7Fy\"}",
+          "code": "context_too_long"
+        },
+        {
+          "name": "400 prompt too long",
+          "source": "documentation",
+          "note": "The documentation names no message for an input over the context window; the provider recognises the wording the API is known to use (\"prompt is too long\", \"exceed ... context\").",
+          "status": 400,
+          "headers": {},
+          "body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"prompt is too long: 215000 tokens > 200000 maximum\"},\"request_id\":\"req_011CSHoEeqs5C35K2UUqR7Fy\"}",
+          "code": "context_too_long"
+        },
+        {
+          "name": "400 invalid_request_error otherwise",
+          "source": "documentation",
+          "status": 400,
+          "headers": {},
+          "body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"messages.1.content.0: `thinking` or `redacted_thinking` blocks in the latest assistant message cannot be modified. These blocks must remain as they were in the original response.\"},\"request_id\":\"req_011CSHoEeqs5C35K2UUqR7Fy\"}",
+          "code": "bad_request"
+        },
+        {
+          "name": "429 rate_limit_error with retry-after: 2",
+          "source": "documentation",
+          "status": 429,
+          "headers": {
+            "retry-after": "2"
+          },
+          "body": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"Number of request tokens has exceeded your per-minute rate limit\"},\"request_id\":\"req_011CSHoEeqs5C35K2UUqR7Fy\"}",
+          "code": "rate_limited",
+          "retryAfterMs": 2000
+        },
+        {
+          "name": "429 without retry-after",
+          "source": "documentation",
+          "status": 429,
+          "headers": {},
+          "body": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"This request would exceed your organization rate limit\"},\"request_id\":\"req_011CSHoEeqs5C35K2UUqR7Fy\"}",
+          "code": "rate_limited"
+        },
+        {
+          "name": "429 spend limit reached keeps failing, not retried",
+          "source": "documentation",
+          "status": 429,
+          "headers": {},
+          "body": "{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"You have reached your API usage limits.\",\"details\":{\"error_code\":\"enforced_spend_limit_reached\"}},\"request_id\":\"req_011CSHoEeqs5C35K2UUqR7Fy\"}",
+          "code": "bad_request"
+        },
+        {
+          "name": "529 overloaded_error",
+          "source": "documentation",
+          "status": 529,
+          "headers": {},
+          "body": "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"},\"request_id\":\"req_011CSHoEeqs5C35K2UUqR7Fy\"}",
+          "code": "overloaded"
+        },
+        {
+          "name": "500 api_error",
+          "source": "documentation",
+          "status": 500,
+          "headers": {},
+          "body": "{\"type\":\"error\",\"error\":{\"type\":\"api_error\",\"message\":\"Internal server error\"},\"request_id\":\"req_011CSHoEeqs5C35K2UUqR7Fy\"}",
+          "code": "unavailable"
+        },
+        {
+          "name": "504 timeout_error",
+          "source": "documentation",
+          "status": 504,
+          "headers": {},
+          "body": "{\"type\":\"error\",\"error\":{\"type\":\"timeout_error\",\"message\":\"Request timed out\"},\"request_id\":\"req_011CSHoEeqs5C35K2UUqR7Fy\"}",
+          "code": "unavailable"
+        },
+        {
+          "name": "502 with a body that is not JSON",
+          "source": "documentation",
+          "status": 502,
+          "headers": {},
+          "body": "<html>Bad gateway</html>",
+          "code": "unavailable"
+        }
+      ],
+      "networkCases": [
+        {
+          "name": "the fetch itself fails (connection refused, DNS, TLS)",
+          "source": "documentation",
+          "failure": "network",
+          "code": "unavailable"
+        }
+      ]
+    }
   }
 }
