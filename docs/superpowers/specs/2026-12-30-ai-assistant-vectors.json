@@ -607,6 +607,118 @@
         "query": "anything",
         "class": "destructive",
         "why": "a language the guard cannot read"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "drop table t",
+        "class": "destructive",
+        "why": "a drop cannot be undone"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "DROP INDEX i",
+        "class": "destructive",
+        "why": "any object"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "/* cleanup */ drop view v",
+        "class": "destructive",
+        "why": "a comment before the keyword"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "truncate table t",
+        "class": "destructive",
+        "why": "a truncate cannot be undone"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "alter table t drop column c",
+        "class": "destructive",
+        "why": "alter with a DROP clause"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "ALTER TABLE t DROP CONSTRAINT k",
+        "class": "destructive",
+        "why": "alter with a DROP clause"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "alter table t add c int",
+        "class": "change",
+        "why": "alter that only adds"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "delete from t",
+        "class": "destructive",
+        "why": "delete with no WHERE"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "-- all\nDELETE FROM t",
+        "class": "destructive",
+        "why": "a comment before the keyword"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "update t set a=1",
+        "class": "destructive",
+        "why": "update with no WHERE"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "update t set a = (select max(b) from u where u.id = 1)",
+        "class": "destructive",
+        "why": "a WHERE inside a subquery is not the statement's own"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "delete from t where 1=1",
+        "class": "change",
+        "why": "a condition, even a trivial one, is a WHERE"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "delete from t where id in (select id from u)",
+        "class": "change",
+        "why": "a WHERE of its own"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "update t set a = 'where'",
+        "class": "destructive",
+        "why": "a word inside a string is no WHERE"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "create table x (a int)",
+        "class": "change",
+        "why": "create"
+      },
+      {
+        "language": "sql",
+        "readOnly": true,
+        "query": "drop table t",
+        "class": "read",
+        "why": "the source refuses writes itself"
       }
     ]
   },
