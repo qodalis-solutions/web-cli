@@ -262,9 +262,11 @@ shared form components (`useForm`, `SubmitButton`), so Next and Finish are disab
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-- **Connections**: `ConnectionSelect` per setting. The server's default of the kind is preselected (empty value),
-  which answers the issue's question. When no connection of the kind exists the field shows "New connection…" as
-  the primary action and opens the shared `ConnectionDialog`.
+- **Connections**: `ConnectionSelect` per setting. A setting that is not required starts on the default (empty
+  value). A **required** one follows the product's rule for `needs-configuration` (`missingRequired()`: an empty
+  required value is missing for every type): the server's default of the kind is preselected **by name**, so it is
+  sent as an explicit answer; with no default the field is empty, Next is disabled, and "New connection…" opens the
+  shared `ConnectionDialog`. `none` is a value where the setting is `optional`.
 - **Secrets**: `SecretInput` per setting: type a value, or use a saved secret. The picker gains "New secret…",
   which opens a small create dialog (name, value) in the kit, so a shared secret can be made without leaving the
   wizard. The full `SecretWizard` stays on the Secrets page.
@@ -350,3 +352,6 @@ this text (the owner chose only approach 1):
 6. Grants follow the users plugin's existing rules; the wizard offers only what the caller may grant.
 7. A kept secret is owned by the plugin, and a read-only vault is an error of the save.
 8. Corrected: a Console plugin install never rejected a missing required setting.
+9. `missing` in the view is the provider's own rule (`missingRequired()`), so a finished wizard never leaves a
+   plugin that loads as `needs-configuration`. The first build let an empty required connection through.
+10. `PUT` and skip answer with the fresh view; a refused finish is 400 `setup-incomplete` with `missing`.
