@@ -569,3 +569,125 @@ No version bumps and no publishing in the feature branches. Release order: engin
   `POST /versions` checks the permission before it reads the body.
 - The form rate limit counts and saves under one lock per form and address hash. The submissions CSV has a
   `_consent` column only for a form with a consent text.
+
+## Dynamic data (phase 3)
+
+Asked for on 2026-12-30: a site is not only static; blocks show rows from the database. Decided with the owner:
+lists and a page per row; rows from content articles, database queries, approved form submissions, and any plugin
+that registers a source.
+
+### Principles
+
+- Still no JavaScript for visitors. A built file may hold **regions** that the server fills on every request. A
+  build stays a set of text files; the three servers fill regions the same way, checked by shared vectors
+  (`vectors/template/*.json`, `vectors/data/*.json`, `vectors/markdown-lite.json`). The engine exports the reference
+  implementation (`fillTemplate`, `queryRows`, `renderMarkdownLite`) and the Node plugin and the preview use it.
+- A region can only read a collection the site is allowed to use, and only the fields the collection declares
+  public. So the query written in a file gives nobody more than a block on a page already gives; an uploaded build
+  is checked the same way at request time.
+- A source that fails never breaks a page: a list shows its "unavailable" text; an item page answers 503 with
+  `Retry-After: 30` and the site's 404 design.
+
+### Sources (server contract, all three servers)
+
+A plugin registers a source under the service name `site.sources:<id>` (the pattern of `reports.definitions:*`;
+looked up at request time, so load order does not matter):
+
+```ts
+interface SiteDataSource {
+    id: string;                      // [a-z][a-z0-9-]{0,31}
+    label: string;
+    collections(): Promise<SiteCollection[]>;
+    rows(collection: string, options: { limit: number }): Promise<SiteRow[]>;   // in the source's own order
+    get?(collection: string, key: string): Promise<SiteRow | null>;             // else: the row whose key matches
+}
+interface SiteCollection {
+    id: string;                      // [a-z0-9][a-z0-9-]{0,63}
+    label: string;
+    keyField?: string;               // needed for item pages; values match [A-Za-z0-9._~-]{1,200}
+    fields: { name: string; label: string; type: 'text' | 'longtext' | 'markdown' | 'number' | 'boolean' | 'date' | 'url' | 'image' | 'list' }[];
+}
+type SiteRow = Record<string, string | number | boolean | string[] | null>;
+```
+
+The site plugin fetches at most `dataMaxRows` (setting, default 1000, at most 5000) rows of a collection, keeps
+them `dataCacheSeconds` (default 30; 0: no cache) per process, and filters, sorts and pages them in memory
+(`queryRows`). A source may emit `site:data-changed { source, collection? }` to drop the cache. Values that do not
+fit a field's type are treated as `null`. Field names match `[A-Za-z][A-Za-z0-9_]{0,63}`.
+
+Sources of the first release:
+
+- **`content`**, registered by the content plugin when it is loaded: collection `articles` (public articles only,
+  newest first; key `slug`; fields `title`, `slug`, `excerpt` longtext, `body` markdown, `coverUrl` image,
+  `publishedAt` date, `authors` list, `categories` list (names), `tags` list, `language`, `sourceUrl` url).
+  `get` uses the public lookup by slug. It emits `site:data-changed` on `content:changed`.
+- **`datasets`**, part of the site plugin: a collection per data set. A data set is defined by an administrator:
+  `{ id, name, source, query, keyField?, fields[] }`, where `source` is a data explorer source and `query` one
+  read-only statement without parameters. Rows come from the `data-explorer` service's `execute` (always read-only,
+  the source's limits, masking and allowed objects apply; `origin: 'site'`). Table `QdSiteDatasets`; admin API
+  `GET|POST /datasets`, `GET|PUT|DELETE /datasets/{id}`, `POST /datasets/test` (`{ source, query }` → columns and
+  the first 20 rows, to pick fields); all need `site:admin`. Without the data explorer the API answers 409
+  `no_data_explorer` and the source has no collections.
+- **`forms`**, part of the site plugin: a collection per form of the same site that has `publicFields` (new form
+  property, a list of its field names; empty: not a collection). Rows are the submissions with the new status
+  `approved`, newest first, with the public fields and `createdAt`; key: the submission id.
+
+A site uses a collection only when it is in the site's `dataCollections` (new site property, a list of
+`<source>/<collection>`, changed with `site:admin`; a form collection of the site itself is always allowed).
+`GET /sites/{id}/data/collections` lists what the server offers with `allowed`; `POST /sites/{id}/data/rows`
+(`{ collection, limit ≤ 50 }`, `site:read`) answers sample rows of an allowed collection for the preview.
+
+### Document and catalogue
+
+- Field type **`collection`** (value `"<source>/<collection>"`) and **`datafield`** (a field name of the block's
+  collection, optionally limited to some types). New codes: `unknown_collection`, `unknown_field`,
+  `multiple_paged_lists`, `item_block_outside_item_page`, `not_an_item_collection`. `refs` gains `collections`
+  (id → fields and `keyField`).
+- Block **`data-list`**: `collection`, `layout` (`cards` | `list` | `table`), `titleField`, `textField?`,
+  `imageField?`, `dateField?`, `columns` (for `table`: up to 8 fields with a label), `linkTo` (`none` | `item` |
+  `field`) with `itemPage?` (an item page of the same collection) or `linkField?` (a `url` field), `filters` (up to
+  5 of `{ field, op, value }`, `op` one of `eq`, `ne`, `contains`, `gt`, `lt`, `empty`, `notEmpty`), `sortField?`,
+  `sortDir`, `size` (1–50), `paged` (at most one paged list on a page; the page number is `?p=`), `heading?`,
+  `emptyText?`.
+- A page has `kind`: `page` (default) or `item`. An **item page** has `itemCollection` (a collection with a
+  `keyField`), cannot be the home page and has no children; it is served at `<its path>/<key>` and its own path
+  answers 404. On an item page, every `string`, `text` and `markdown` setting and the SEO title and description
+  may hold `{{field}}` tokens of the collection, and two more blocks exist: **`data-text`** (`field`: a
+  `longtext` or `markdown` field) and **`data-image`** (`field`: an `image` field, `altField?`).
+- Outside those places `{{` is plain text: the engine writes it as `&#123;&#123;`.
+
+### Regions in a built file
+
+- List: `<!--qs:list {json}-->` … `<!--qs:each-->row<!--/qs:each-->` `<!--qs:empty-->…<!--/qs:empty-->`
+  `<!--qs:pager-->…<!--/qs:pager-->` … `<!--/qs:list-->`. The JSON holds `collection`, `filters`, `sort`, `size`,
+  `paged`, `months` (12 names in the site language) and `unavailable` (text); the engine writes `-` and `>` in it
+  as `\u002d` and `\u003e`.
+- Item page: the file path ends in `/[key]` and starts with `<!--qs:item {json}-->` (`collection`, `months`);
+  the whole file is the region. The sitemap holds one list region per item page (at most 1000 rows).
+- Inside a region: `{{name}}` (escaped text; a list joined with `, `), `{{name|date}}` (`D Month YYYY`, UTC),
+  `{{name|url}}` (the value when it is a root-relative path or an http(s) address, else empty), `{{name|seg}}`
+  (percent-encoded path segment), `{{name|text}}` (escaped paragraphs and line breaks), `{{name|md}}`
+  (`renderMarkdownLite`: paragraphs, headings, emphasis, code, links to http(s), mailto and root-relative
+  addresses, lists, quotes, rules, images from http(s) and root-relative addresses; everything else is escaped
+  text), and `<!--qs:if name-->…<!--/qs:if-->` (kept when the value is not null, empty or false; not nested).
+  In a pager also `prevUrl` and `nextUrl`. A row's value is inserted once and never read again as a template.
+- `queryRows` rules (pinned by vectors): strings compare by code point, `contains` folds ASCII case only, numbers
+  compare as numbers, dates as their ISO text, `null` sorts last, the sort is stable; a `list` field matches `eq`
+  and `contains` when one of its items does.
+
+### Serving, bundle, preview
+
+- A request is matched to a file as before; when none matches and the path is `<item page path>/<key>`, the item
+  file is filled with the row (no row: the site's 404). A response with a region has
+  `Cache-Control: public, max-age=<min(cacheSeconds, dataCacheSeconds)>` and an ETag of the filled body.
+- The bundle carries `collections` (the allowed ones with their fields) and each page's `kind` and
+  `itemCollection`; the stamp covers them. The build check accepts the `qs:` comments and `[key]` as the last
+  segment of a path.
+- `renderPreview(bundle, { data })` fills regions with the sample rows (`data` by collection id; an item page
+  shows the first row).
+- Console: a "Data" tab on a site (allowed collections; data sets for administrators; public fields of forms),
+  an "Approve" action on submissions, the item page option when a page is added, a field picker for `datafield`
+  settings and an "Insert field" menu on text settings of an item page.
+
+Order of work: engine (catalogue, validation, regions, the three reference functions, vectors), Node plugin and
+the content source, Console, then Python and .NET.
