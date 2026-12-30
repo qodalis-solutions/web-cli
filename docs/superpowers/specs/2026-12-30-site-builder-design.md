@@ -691,3 +691,9 @@ A site uses a collection only when it is in the site's `dataCollections` (new si
 
 Order of work: engine (catalogue, validation, regions, the three reference functions, vectors), Node plugin and
 the content source, Console, then Python and .NET.
+
+Details of the regions, tokens, `queryRows`, `formatNumber`, `formatDate`, `renderMarkdownLite` and the validation
+of dynamic blocks were settled while the engine was built: the "Dynamic data" section of the engine's `README.md`
+and its vectors are binding where this section is silent (`validateDocument(doc, catalog, refs?, page?)`; an item
+file starts with its marker and `routes` list it as `<path>/[key]`; `|url` adds no base path; a region for a
+collection the site may not use is filled as "unavailable", the build is not refused for it).
