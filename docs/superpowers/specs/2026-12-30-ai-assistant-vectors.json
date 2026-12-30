@@ -10120,7 +10120,7 @@
       ]
     },
     "ollama": {
-      "description": "Task A11, provider ai-ollama (spec section 2 and 8): Ollama's own chat API (POST {baseUrl}/api/chat, newline-delimited JSON), models from GET /api/tags, capabilities from POST /api/show. requestCases: toOllamaBody(request, options) equals body (options: numCtx, the context size sent as options.num_ctx, and think, sent as `think` when present; a case without think in options has no think in the body). streamCases: the lines of the response body (one JSON object each) give exactly events (then, with error, the stream throws an AiProviderError of that code); tool calls come whole in a line, Ollama gives no call id, so the Nth call of the response (from 0, in the order received) gets callId call_N, and the calls are emitted after the last line, before usage and end; a stream without a line with done: true ends with reason error and drops the calls. Usage: input is prompt_eval_count minus prompt_eval_cached_count (never below zero), output is eval_count, cacheRead is prompt_eval_cached_count when present; no counts: zeros. end has providerData {thinking} when the model sent thinking. Tool results go back as role tool messages with tool_name, in the order of the calls (Ollama pairs a result by name and position), the call ids never reach the server. errorCases: the HTTP status, headers and body of a failed POST /api/chat (after a successful POST /api/show) give an AiProviderError with code (and retryAfterMs from retry-after); the body is {\"error\": \"text\"} or an object with message. networkCases: the first request (POST /api/show) fails to connect: the thrown message contains baseUrl. capabilityCases: tag (an entry of GET /api/tags) and show (the answer of POST /api/show, null when unreadable) give capabilities (no prices), numCtx (the context size sent in options.num_ctx for chat), chat (false: left out of the list), thinking (the thinking object of show, or null) and think (the value sent as `think` per effort, null: not sent; a model without the thinking capability never gets think). Context: Ollama's own default context length depends on the machine (4096, 32k or 256k by VRAM; the docs also say 2048 and 4096), so the provider always sends num_ctx: the context length of the model (the key ending .context_length of model_info), at most 32768, 8192 when unknown. maxOutput is a quarter of it, at most 8192; contextWindow (the usable input) is the rest. Every case is built from the examples of the current documentation (source \"documentation\"), none recorded against a server. A port runs the sections requestCases, streamCases, errorCases, networkCases and capabilityCases.",
+      "description": "Task A11, provider ai-ollama (spec section 2 and 8): Ollama's own chat API (POST {baseUrl}/api/chat, newline-delimited JSON), models from GET /api/tags, capabilities from POST /api/show. requestCases: toOllamaBody(request, options) equals body (options: numCtx, the context size sent as options.num_ctx, and think, sent as `think` when present; a case without think in options has no think in the body). streamCases: the lines of the response body (one JSON object each) give exactly events (then, with error, the stream throws an AiProviderError of that code); tool calls come whole in a line, Ollama gives no call id, so the Nth call of the response (from 0, in the order received) gets callId call_N, and the calls are emitted after the last line, before usage and end; a stream without a line with done: true throws unavailable (after the events of the lines it had) and drops the calls. Usage: input is prompt_eval_count minus prompt_eval_cached_count (never below zero), output is eval_count, cacheRead is prompt_eval_cached_count when present; no counts: zeros. end has providerData {thinking} when the model sent thinking. Tool results go back as role tool messages with tool_name, in the order of the calls (Ollama pairs a result by name and position), the call ids never reach the server. errorCases: the HTTP status, headers and body of a failed POST /api/chat (after a successful POST /api/show) give an AiProviderError with code (and retryAfterMs from retry-after); the body is {\"error\": \"text\"} or an object with message. networkCases: the first request (POST /api/show) fails to connect: the thrown message contains baseUrl. capabilityCases: settings (the connection's settings), tag (an entry of GET /api/tags) and show (the answer of POST /api/show, null when unreadable) give capabilities (no prices), numCtx (the context size sent in options.num_ctx for chat), chat (false: left out of the list), listed, thinking (the thinking object of show, or null) and think (the value sent as `think` per effort, null: not sent; a model without the thinking capability never gets think). Context: Ollama's own default context length depends on the operator (OLLAMA_CONTEXT_LENGTH, the app, a Modelfile num_ctx, else 4k/32k/256k by VRAM), so the number reported as context is the one the server really applies, in this order: the connection's contextLength (a positive whole number, cut to the model's maximum when known; sent as options.num_ctx), else show.serving_context_length when it is greater than 0 (the server's own configured limit; num_ctx is NOT sent), else min(the model's maximum from the key ending .context_length of model_info, 32768), 8192 when unknown (sent). sendNumCtx says whether the request carries num_ctx. maxOutput is a quarter of the context, at most 8192; contextWindow (the usable input) is the rest. Capabilities: show.capabilities wins when it is a list; only when it is absent (an older server) or show is unreadable does the table apply (name patterns of the plugin, matched on the whole family name after the last / and before the :, listed 'table'); a model in no pattern is conservative (tools false, listed 'api'). Every case is built from the examples of the current documentation (source \"documentation\"), none recorded against a server. A port runs the sections requestCases, streamCases, errorCases, networkCases and capabilityCases.",
       "apiVersion": "docs.ollama.com / ollama repository docs of 2026-12-30 (api.md, openapi.yaml, capabilities, errors, context-length)",
       "requestCases": [
         {
@@ -11418,6 +11418,41 @@
               }
             ]
           }
+        },
+        {
+          "name": "the context size is not sent when it is not given (the server applies its own, which the operator set): options carry only the output limit",
+          "source": "documentation",
+          "request": {
+            "model": "llama3.2",
+            "system": "",
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "hi"
+                  }
+                ]
+              }
+            ],
+            "tools": [],
+            "maxOutputTokens": 1024
+          },
+          "options": {},
+          "body": {
+            "model": "llama3.2",
+            "stream": true,
+            "options": {
+              "num_predict": 1024
+            },
+            "messages": [
+              {
+                "role": "user",
+                "content": "hi"
+              }
+            ]
+          }
         }
       ],
       "streamCases": [
@@ -11814,7 +11849,7 @@
           }
         },
         {
-          "name": "a stream that ends without a done line is incomplete: the end says error (the text sent stays, calls received are dropped)",
+          "name": "a stream that ends without a done line is incomplete (errors.mdx): the text sent stays, the calls received are dropped, and the stream throws unavailable so the core retries",
           "source": "documentation",
           "lines": [
             "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"The sky\"},\"done\":false}",
@@ -11824,18 +11859,11 @@
             {
               "type": "text",
               "delta": "The sky"
-            },
-            {
-              "type": "usage",
-              "input": 0,
-              "output": 0
-            },
-            {
-              "type": "end",
-              "reason": "error",
-              "message": "the stream of Ollama ended before the answer was complete"
             }
-          ]
+          ],
+          "error": {
+            "code": "unavailable"
+          }
         }
       ],
       "errorCases": [
@@ -11975,6 +12003,7 @@
             "name": "llava:latest",
             "model": "llava:latest"
           },
+          "settings": {},
           "show": {
             "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
             "details": {
@@ -11998,7 +12027,9 @@
             ]
           },
           "chat": true,
+          "listed": "api",
           "numCtx": 8192,
+          "sendNumCtx": true,
           "capabilities": {
             "tools": false,
             "parallelTools": false,
@@ -12025,6 +12056,7 @@
             "name": "llama3.1:8b",
             "model": "llama3.1:8b"
           },
+          "settings": {},
           "show": {
             "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
             "details": {
@@ -12047,7 +12079,9 @@
             ]
           },
           "chat": true,
+          "listed": "api",
           "numCtx": 32768,
+          "sendNumCtx": true,
           "capabilities": {
             "tools": true,
             "parallelTools": true,
@@ -12074,6 +12108,7 @@
             "name": "gemma3:4b",
             "model": "gemma3:4b"
           },
+          "settings": {},
           "show": {
             "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
             "details": {
@@ -12096,7 +12131,9 @@
             ]
           },
           "chat": true,
+          "listed": "api",
           "numCtx": 32768,
+          "sendNumCtx": true,
           "capabilities": {
             "tools": false,
             "parallelTools": false,
@@ -12123,6 +12160,7 @@
             "name": "qwen3:8b",
             "model": "qwen3:8b"
           },
+          "settings": {},
           "show": {
             "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
             "details": {
@@ -12153,7 +12191,9 @@
             }
           },
           "chat": true,
+          "listed": "api",
           "numCtx": 32768,
+          "sendNumCtx": true,
           "capabilities": {
             "tools": true,
             "parallelTools": true,
@@ -12186,6 +12226,7 @@
             "name": "gpt-oss:20b",
             "model": "gpt-oss:20b"
           },
+          "settings": {},
           "show": {
             "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
             "details": {
@@ -12217,7 +12258,9 @@
             }
           },
           "chat": true,
+          "listed": "api",
           "numCtx": 32768,
+          "sendNumCtx": true,
           "capabilities": {
             "tools": true,
             "parallelTools": true,
@@ -12251,6 +12294,7 @@
             "name": "custom-think:1b",
             "model": "custom-think:1b"
           },
+          "settings": {},
           "show": {
             "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
             "details": {
@@ -12280,7 +12324,9 @@
             }
           },
           "chat": true,
+          "listed": "api",
           "numCtx": 16384,
+          "sendNumCtx": true,
           "capabilities": {
             "tools": false,
             "parallelTools": false,
@@ -12313,6 +12359,7 @@
             "name": "deepseek-r1:7b",
             "model": "deepseek-r1:7b"
           },
+          "settings": {},
           "show": {
             "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
             "details": {
@@ -12335,7 +12382,9 @@
             ]
           },
           "chat": true,
+          "listed": "api",
           "numCtx": 32768,
+          "sendNumCtx": true,
           "capabilities": {
             "tools": false,
             "parallelTools": false,
@@ -12362,6 +12411,7 @@
             "name": "plain:1b",
             "model": "plain:1b"
           },
+          "settings": {},
           "show": {
             "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
             "details": {
@@ -12389,7 +12439,9 @@
             }
           },
           "chat": true,
+          "listed": "api",
           "numCtx": 8192,
+          "sendNumCtx": true,
           "capabilities": {
             "tools": false,
             "parallelTools": false,
@@ -12421,6 +12473,7 @@
             "name": "nomic-embed-text:latest",
             "model": "nomic-embed-text:latest"
           },
+          "settings": {},
           "show": {
             "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
             "details": {
@@ -12442,7 +12495,9 @@
             ]
           },
           "chat": false,
+          "listed": "api",
           "numCtx": 2048,
+          "sendNumCtx": true,
           "capabilities": {
             "tools": false,
             "parallelTools": false,
@@ -12469,6 +12524,7 @@
             "name": "tiny:latest",
             "model": "tiny:latest"
           },
+          "settings": {},
           "show": {
             "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
             "details": {
@@ -12490,7 +12546,9 @@
             ]
           },
           "chat": true,
+          "listed": "api",
           "numCtx": 2048,
+          "sendNumCtx": true,
           "capabilities": {
             "tools": false,
             "parallelTools": false,
@@ -12517,6 +12575,7 @@
             "name": "mistral:7b",
             "model": "mistral:7b"
           },
+          "settings": {},
           "show": {
             "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
             "details": {
@@ -12535,7 +12594,9 @@
             }
           },
           "chat": true,
+          "listed": "api",
           "numCtx": 32768,
+          "sendNumCtx": true,
           "capabilities": {
             "tools": false,
             "parallelTools": false,
@@ -12562,6 +12623,7 @@
             "name": "odd:latest",
             "model": "odd:latest"
           },
+          "settings": {},
           "show": {
             "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
             "details": {
@@ -12583,7 +12645,9 @@
             ]
           },
           "chat": true,
+          "listed": "api",
           "numCtx": 8192,
+          "sendNumCtx": true,
           "capabilities": {
             "tools": true,
             "parallelTools": true,
@@ -12610,9 +12674,12 @@
             "name": "broken:latest",
             "model": "broken:latest"
           },
+          "settings": {},
           "show": null,
           "chat": true,
+          "listed": "api",
           "numCtx": 8192,
+          "sendNumCtx": true,
           "capabilities": {
             "tools": false,
             "parallelTools": false,
@@ -12641,6 +12708,7 @@
             "remote_model": "gpt-oss:120b",
             "remote_host": "https://ollama.com:443"
           },
+          "settings": {},
           "show": {
             "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
             "details": {
@@ -12672,7 +12740,9 @@
             }
           },
           "chat": true,
+          "listed": "api",
           "numCtx": 32768,
+          "sendNumCtx": true,
           "capabilities": {
             "tools": true,
             "parallelTools": true,
@@ -12697,6 +12767,520 @@
             "low": "low",
             "medium": "medium",
             "high": "high"
+          }
+        },
+        {
+          "name": "the server says the context it applies (serving_context_length: set by the operator with OLLAMA_CONTEXT_LENGTH, the app or a Modelfile): that is the context reported, and num_ctx is not sent so the operator keeps control and the model is not reloaded",
+          "source": "documentation",
+          "tag": {
+            "name": "llama3.1:8b",
+            "model": "llama3.1:8b"
+          },
+          "settings": {},
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "llama",
+              "llama.context_length": 131072
+            },
+            "capabilities": [
+              "completion",
+              "tools"
+            ],
+            "serving_context_length": 65536
+          },
+          "chat": true,
+          "listed": "api",
+          "numCtx": 65536,
+          "sendNumCtx": false,
+          "capabilities": {
+            "tools": true,
+            "parallelTools": true,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 57344,
+            "maxOutput": 8192
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "serving_context_length below the model maximum, a 4k default of a small machine: reported as it is, not sent",
+          "source": "documentation",
+          "tag": {
+            "name": "llama3.1:8b",
+            "model": "llama3.1:8b"
+          },
+          "settings": {},
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "llama",
+              "llama.context_length": 131072
+            },
+            "capabilities": [
+              "completion",
+              "tools"
+            ],
+            "serving_context_length": 4096
+          },
+          "chat": true,
+          "listed": "api",
+          "numCtx": 4096,
+          "sendNumCtx": false,
+          "capabilities": {
+            "tools": true,
+            "parallelTools": true,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 3072,
+            "maxOutput": 1024
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "the connection sets contextLength: it is reported and sent, it wins over what show says the server applies",
+          "source": "documentation",
+          "tag": {
+            "name": "llama3.1:8b",
+            "model": "llama3.1:8b"
+          },
+          "settings": {
+            "contextLength": 16384
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "llama",
+              "llama.context_length": 131072
+            },
+            "capabilities": [
+              "completion",
+              "tools"
+            ],
+            "serving_context_length": 4096
+          },
+          "chat": true,
+          "listed": "api",
+          "numCtx": 16384,
+          "sendNumCtx": true,
+          "capabilities": {
+            "tools": true,
+            "parallelTools": true,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 12288,
+            "maxOutput": 4096
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "contextLength above the model maximum is cut to it (the server would)",
+          "source": "documentation",
+          "tag": {
+            "name": "llava:latest",
+            "model": "llava:latest"
+          },
+          "settings": {
+            "contextLength": 200000
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "llama",
+              "llama.context_length": 8192
+            },
+            "capabilities": [
+              "completion",
+              "vision"
+            ]
+          },
+          "chat": true,
+          "listed": "api",
+          "numCtx": 8192,
+          "sendNumCtx": true,
+          "capabilities": {
+            "tools": false,
+            "parallelTools": false,
+            "streaming": true,
+            "images": true,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 6144,
+            "maxOutput": 2048
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "contextLength with a show that says nothing about the maximum: reported and sent as set",
+          "source": "documentation",
+          "tag": {
+            "name": "broken:latest",
+            "model": "broken:latest"
+          },
+          "settings": {
+            "contextLength": 65536
+          },
+          "show": null,
+          "chat": true,
+          "listed": "api",
+          "numCtx": 65536,
+          "sendNumCtx": true,
+          "capabilities": {
+            "tools": false,
+            "parallelTools": false,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 57344,
+            "maxOutput": 8192
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "contextLength that is not a positive whole number is ignored",
+          "source": "documentation",
+          "tag": {
+            "name": "llava:latest",
+            "model": "llava:latest"
+          },
+          "settings": {
+            "contextLength": -5
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "llama",
+              "llama.context_length": 8192
+            },
+            "capabilities": [
+              "completion",
+              "vision"
+            ]
+          },
+          "chat": true,
+          "listed": "api",
+          "numCtx": 8192,
+          "sendNumCtx": true,
+          "capabilities": {
+            "tools": false,
+            "parallelTools": false,
+            "streaming": true,
+            "images": true,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 6144,
+            "maxOutput": 2048
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "show reports capabilities: show wins over the table (llama3.1 is in the table with tools, this build says it has none)",
+          "source": "documentation",
+          "tag": {
+            "name": "llama3.1:8b-custom",
+            "model": "llama3.1:8b-custom"
+          },
+          "settings": {},
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "llama",
+              "llama.context_length": 8192
+            },
+            "capabilities": [
+              "completion"
+            ]
+          },
+          "chat": true,
+          "listed": "api",
+          "numCtx": 8192,
+          "sendNumCtx": true,
+          "capabilities": {
+            "tools": false,
+            "parallelTools": false,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 6144,
+            "maxOutput": 2048
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "show is silent about capabilities (an older server) and the family is in the table: tools, from the table, listed table; the context still comes from model_info",
+          "source": "documentation",
+          "tag": {
+            "name": "llama3.1:70b",
+            "model": "llama3.1:70b"
+          },
+          "settings": {},
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "llama",
+              "llama.context_length": 131072
+            }
+          },
+          "chat": true,
+          "listed": "table",
+          "numCtx": 32768,
+          "sendNumCtx": true,
+          "capabilities": {
+            "tools": true,
+            "parallelTools": true,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 24576,
+            "maxOutput": 8192
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "show unreadable and the family is in the table with thinking and vision (qwen3.8): the table says tools, images, reasoning; effort means true",
+          "source": "documentation",
+          "tag": {
+            "name": "qwen3.8:7b",
+            "model": "qwen3.8:7b"
+          },
+          "settings": {},
+          "show": null,
+          "chat": true,
+          "listed": "table",
+          "numCtx": 8192,
+          "sendNumCtx": true,
+          "capabilities": {
+            "tools": true,
+            "parallelTools": true,
+            "streaming": true,
+            "images": true,
+            "files": false,
+            "reasoning": true,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 6144,
+            "maxOutput": 2048
+          },
+          "thinking": null,
+          "think": {
+            "low": true,
+            "medium": true,
+            "high": true
+          }
+        },
+        {
+          "name": "the family name must match whole: qwen3.8 is not qwen3 and a namespace in front is dropped",
+          "source": "documentation",
+          "tag": {
+            "name": "someone/gpt-oss:20b",
+            "model": "someone/gpt-oss:20b"
+          },
+          "settings": {},
+          "show": null,
+          "chat": true,
+          "listed": "table",
+          "numCtx": 8192,
+          "sendNumCtx": true,
+          "capabilities": {
+            "tools": true,
+            "parallelTools": true,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": true,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 6144,
+            "maxOutput": 2048
+          },
+          "thinking": null,
+          "think": {
+            "low": true,
+            "medium": true,
+            "high": true
+          }
+        },
+        {
+          "name": "show silent and the model is in no pattern: conservative, tools false, listed api",
+          "source": "documentation",
+          "tag": {
+            "name": "mystery:1b",
+            "model": "mystery:1b"
+          },
+          "settings": {},
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "mystery",
+              "mystery.context_length": 8192
+            }
+          },
+          "chat": true,
+          "listed": "api",
+          "numCtx": 8192,
+          "sendNumCtx": true,
+          "capabilities": {
+            "tools": false,
+            "parallelTools": false,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 6144,
+            "maxOutput": 2048
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
           }
         }
       ]
