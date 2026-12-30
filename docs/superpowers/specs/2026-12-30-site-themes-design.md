@@ -182,6 +182,41 @@ Further rules:
   `<script src="<prefix>/assets/theme.<hash>.js" defer></script>` where the hash is a script of the theme the
   version was built with.
 
+## Blocks from other plugins
+
+Asked by the user (2026-12-30): any plugin can add blocks and builder components through the kit, and those
+blocks may run JavaScript for visitors. A store plugin brings a product grid and a cart button, a calendar plugin
+a booking widget, without the site plugin knowing them.
+
+It is the theme mechanism without the look: a **block pack** is `{ id, name, blocks: ThemeBlock[], css?, js?,
+files }`, the same block format, template language and checks as a theme's own blocks. Block types are
+`<plugin id>:<name>`.
+
+- **Server side.** The site plugin publishes the service `site.blocks` (as `server.hosts` is published):
+  `register(pack)` and `unregister(id)`. A server plugin calls it when it loads (Node `services.get('site.blocks')`,
+  the same in Python and .NET; optional dependency, so the plugin works without the site plugin). Packs are held
+  in memory, not in the database: they live and die with their plugin. `GET /block-packs` lists them for the
+  Console, `GET /block-packs/{id}/files/{path}` serves their files to the preview. A pack may also name data
+  sources of its plugin (the phase 3 source contract), so its blocks bind to the plugin's data like any other.
+- **Kit side (`@qodalis/console-kit`).** `registerSiteBuilderExtension({ id, fieldEditors?, blockPreviews?,
+  inspectorPanels? })` lets a plugin's Console page add React components to the builder: an editor for a field
+  type of its own (`type: '<plugin id>:<name>'`, e.g. a product picker), a richer canvas preview for a block, a
+  panel in the inspector. The site module looks extensions up through the kit's registry; without one, the
+  block's fields get the standard editors. The kit also exports the types of the pack format.
+- **Engine.** `SiteBundle.packs` next to `theme`; the catalogue the editor shows is the engine's blocks, the
+  theme's and every registered pack's ("From plugins" group in the palette, grouped by plugin). A page that uses
+  a pack's block gets the pack's CSS in the site stylesheet and its scripts linked, and only those pages do.
+- **Removed plugin.** Its blocks become placeholders in the editor and are left out of the built page with a
+  publish warning, like blocks of a theme that is gone.
+- **Scripts and trust.** A server plugin already runs with the server's full rights, so its scripts are trusted
+  and a page that has only plugin scripts is served **without** the sandbox (cookies and `localStorage` work: a
+  cart needs them), with `script-src` limited to the site's assets and `connect-src` to the public routes the
+  pack declares (`publicRoutes: ['/api/qd/store/public/']`). A page that also has scripts of an uploaded theme
+  is sandboxed, as above; a pack whose block says `needsStorage: true` then gives a publish warning that names
+  the block and the theme. A server may mark an installed theme as trusted (`site:admin`), which lifts the
+  sandbox for it: the person vouches for its scripts as they would for a plugin.
+- **Permissions.** Registering needs none (it is server code). Using a pack's block in a page is `site:edit`.
+
 ## Server (Node is the reference; rules go into `plugins/site/CHOICES.md`)
 
 ### Data
@@ -320,8 +355,9 @@ On `feature/site` in every repo, after site media on Files, one builder at a tim
 
 1. Spike: the sandbox headers in three browsers (an hour, decides the fallback).
 2. Engine: package format, validator, template language, build and preview, command line, vectors.
-3. Node: tables, routes, apply, export, bundled themes, headers; `CHOICES.md`.
-4. Console: Themes, details, change-theme preview, new-site steps, builder pickers.
+3. Node: tables, routes, apply, export, bundled themes, headers, the `site.blocks` service; `CHOICES.md`.
+4. Console: Themes, details, change-theme preview, new-site steps, builder pickers; the kit's
+   `registerSiteBuilderExtension` and one example pack (the content plugin: latest articles carousel).
 5. The three themes, one after another, each with the browser review.
 6. Plugin store kind and site; `qd init` / `qd publish`.
 7. Python and .NET ports from `CHOICES.md` and the vectors.
@@ -339,3 +375,5 @@ templates and CSS in the engine (no DOM dependency at runtime), how the Console 
 - An exported theme carries look and chosen pages, not the site's data.
 - One installed version of a theme per server.
 - Today's look becomes the built-in theme `base`; its presets become colour schemes.
+- Scripts of server plugins' block packs are trusted and run unsandboxed; scripts of uploaded themes are
+  sandboxed unless an administrator marks the theme as trusted.
