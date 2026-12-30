@@ -755,10 +755,39 @@ the CSP beyond `font-src 'self'`.
   in pages through the `shared` block (not inside another part: `shared_in_part`); editing it changes every page at
   the next publish. A `snippet` is a saved block (inserted as a copy), a `template` a saved page document (a new
   page can start from it). Limits: 100 parts a site.
-- Servers: table `QdSiteParts` (migration step 3), routes `GET/POST /sites/{id}/parts`, `GET/PUT/DELETE
-  /sites/{id}/parts/{partId}` (paged, `?kind=`), revision checks as for pages, `site:edit`; a header, footer or
-  shared part in use cannot be deleted (409 `in_use` with the pages); the bundle and stamp carry the header, footer
-  and shared parts; validation gets `refs.parts`. Publishing a site publishes its parts at their saved state.
+- Servers: table `QdSiteParts` (migration step 4; step 3 is the SQL Server column widths), routes `GET/POST
+  /sites/{id}/parts` (paged, `?kind=`, `?q=`) and flat `GET/PUT/DELETE /parts/{partId}`, `POST
+  /parts/{partId}/duplicate`, `GET /parts/{partId}/usage`; revision checks as for pages; a header, footer or shared
+  part in use cannot be deleted (409 `in_use` with the pages); the bundle and stamp carry the header, footer and
+  shared parts; validation gets `refs.parts`. Publishing a site publishes its parts at their saved state. Snippets
+  and templates are library items and are never sent to the engine. There are no server preview routes: the Console
+  renders previews with the engine.
+
+### Decisions made during the phase 4 build (binding; the full text is the Node plugin's `CHOICES.md`, "Phase 4 rules")
+
+- **Breakpoints**: mobile up to 640 px, tablet 641 to 1024 px, desktop from 1025 px.
+- **Limits**: 500 blocks and depth 6 a document, 512 KB a document, 20 `shared` blocks a page, 2000 rendered blocks
+  and 2 MB of block HTML a page (`page_too_large`), tables 100 rows by 12 columns, 100 parts a site.
+- **Normalize**: documents are normalized on write, on read and at build (`hideOn` into `style`, hero `layout` into
+  `variant`), independent of key order; a revision read is normalized too.
+- **Permissions**: header and footer parts need `site:design` and `site:edit` for every write, by kind and not by
+  whether the site uses them; shared, snippet and template parts need `site:edit`. Changing or deleting a menu needs
+  `site:design` when it is the site's header or footer menu or is shown by a `menu` block in a header or footer part.
+- **One lock**: every write that can change or break a reference (site settings and chrome, theme, menus, media
+  delete, form delete, pages, parts) runs under the per-site lock; the permission check comes first and outside it;
+  rows are read again inside it before the revision and reference checks. Across several copies of a server the name
+  and limit checks are best effort.
+- **Order of answers**: 403 before 400; the revision 409 before the palette 409 (a palette colour in use cannot be
+  removed). `document: null` is 400 `invalid_document`; a missing document on create is the empty one.
+- **Names**: stored trimmed and in NFC; unique per site and kind compared trimmed, NFC, lowercase without locale
+  (Straße and STRASSE differ). A copy is named `<name> (copy)`, then `(copy 2)`…, the base cut by code points to fit
+  100. The list is sorted in the service by name in UTF-16 code-unit order, then id, so every store answers alike.
+- **Warnings** on a published version: at most 100 lines of 500 code points, control characters removed, the last
+  line `… and N more` when cut.
+- **Usage and bundles** load revisions in batches, never one query a page.
+- **Real databases**: the stores are tested on PostgreSQL, MySQL and SQL Server in all three servers. On SQL Server
+  the slug stays `nvarchar(200)` with a binary collation; other free-text columns are doubled; path columns never.
+- **Deferred to phase 5**: renaming a layer (needs a field in the engine).
 
 ### Canvas editing (Console)
 
