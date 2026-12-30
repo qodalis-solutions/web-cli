@@ -12,8 +12,11 @@ import {
     toolErrorLine,
 } from '../render';
 
-/** How often the stream is opened again after the server went away or restarts, and how long to wait before. */
-export const retryPolicy = { attempts: 4, delayMs: 1500 };
+/**
+ * How often a request is tried again after the server went away or restarts: the wait starts at `delayMs` and doubles up
+ * to `maxDelayMs` (3 s, 6 s ... 30 s, about 100 s in all). The count starts again whenever an event arrives.
+ */
+export const retryPolicy = { attempts: 6, delayMs: 3000, maxDelayMs: 30000 };
 
 /** Fixed texts of the codes the API answers with: no text of the server is shown for the ones that may name a provider. */
 const MESSAGES: Record<string, [string, string]> = {
@@ -50,6 +53,30 @@ export function errorText(context: ICliExecutionContext, code: string | undefine
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** The wait before try number `n` (from 0). */
+const backoff = (n: number) => Math.min(retryPolicy.maxDelayMs, retryPolicy.delayMs * 2 ** n);
+
+/** A failure of the server going down: the request was not taken. */
+function shuttingDown(error: unknown): boolean {
+    return error instanceof AiApiError && error.code === 'shutting_down';
+}
+
+/**
+ * Runs `request`, and again (waiting longer each time) while it fails in a way `again` accepts, up to the attempts of
+ * {@link retryPolicy}; says once that the server restarts.
+ */
+async function retrying<T>(context: ICliExecutionContext, request: () => Promise<T>, again: (error: unknown) => boolean): Promise<T> {
+    for (let tried = 0; ; tried++) {
+        try {
+            return await request();
+        } catch (error) {
+            if (context.signal?.aborted || !again(error) || tried >= retryPolicy.attempts) throw error;
+            if (tried === 0) context.writer.writeln(dim(tr(context, 'cli.ai.reconnecting', 'The server is restarting. Reconnecting…')));
+            await sleep(backoff(tried));
+        }
+    }
+}
+
 /** A failure that a new connection may fix: the server is going down, or the connection broke. */
 function retryable(error: unknown): boolean {
     if (error instanceof AiApiError) return error.code === 'shutting_down' || error.status === 502 || error.status === 503 || error.status === 504;
@@ -81,73 +108,82 @@ async function ask(
     return { decision: 'deny' };
 }
 
+/** How a turn ended, for the caller: a turn that ended with an error does not throw, the caller sets the exit code. */
+export interface TurnResult {
+    failed: boolean;
+}
+
 /**
  * Runs one turn of a conversation in the terminal: starts it (`start`), reads the stream and writes what comes, asks for
- * the approvals the model needs and goes on, until the turn ends. Ctrl+C stops the turn on the server.
+ * the approvals the model needs and goes on, until the turn ends. Ctrl+C stops the turn on the server, also when it comes
+ * before `start` answered (the message may have been taken).
  */
 export async function runTurn(
     context: ICliExecutionContext,
     client: AiClient,
     conversationId: string,
     start: () => Promise<TurnStart>,
-): Promise<void> {
+): Promise<TurnResult> {
     const writer = context.writer;
     const cols = context.terminal?.cols || 80;
     const signal = context.signal;
-    let begin: TurnStart;
-    try {
-        begin = await start();
-    } catch (error) {
-        if (!(error instanceof AiApiError) || error.code !== 'turn_running') throw error;
-        // a turn is already running (another terminal, the Console): watch it
-        const current = await client.get(conversationId);
-        writer.writeln(dim(tr(context, 'cli.ai.attached', 'A turn is already running in this conversation. Showing it.')));
-        begin = { seq: current.lastSeq };
-    }
-
-    let after = begin.seq;
-    const markdown = new MarkdownStream();
-    const writeLines = (lines: string[]) => lines.forEach((l) => writer.writeln(l));
-    const flush = () => writeLines(markdown.flush());
-    let done: { status?: string; code?: string; message?: string } | undefined;
-    let approvals: AiApproval[] = [];
-    let waiting = begin.waiting === true;
     let stopped = false;
-
     const stopOnServer = () => {
         stopped = true;
         client.stop(conversationId).catch(() => undefined);
     };
+    // Before the start: a message the server took while Ctrl+C was pressed would run with nobody watching
     signal?.addEventListener('abort', stopOnServer, { once: true });
 
-    const handle = (event: SseEvent): boolean => {
-        const data = (event.data ?? {}) as Record<string, any>;
-        after = Math.max(after, event.seq);
-        switch (event.type) {
-            case 'text':
-                writeLines(markdown.push(String(data['delta'] ?? '')));
-                break;
-            case 'tool-call':
-                flush();
-                writer.writeln(toolCallLine(data, cols));
-                break;
-            case 'tool-result':
-                flush();
-                if (data['isError']) writer.writeln(toolErrorLine(data['text'], cols));
-                else renderBlocks(data['blocks'], blockEnv(context)).forEach((l) => writer.writeln(`  ${l}`));
-                break;
-            case 'approval':
-                approvals.push(data as unknown as AiApproval);
-                break;
-            case 'done':
-                done = data;
-                return true;
-        }
-        return false;
-    };
-
+    const markdown = new MarkdownStream();
+    const writeLines = (lines: string[]) => lines.forEach((l) => writer.writeln(l));
+    const flush = () => writeLines(markdown.flush());
+    let failed = false;
     try {
+        let begin: TurnStart;
+        try {
+            begin = await retrying(context, start, shuttingDown);
+        } catch (error) {
+            if (stopped) return { failed: false };
+            if (!(error instanceof AiApiError) || error.code !== 'turn_running') throw error;
+            // a turn is already running (another terminal, the Console): watch it; the line was not sent
+            const current = await client.get(conversationId);
+            writer.writeln(dim(tr(context, 'cli.ai.attached', 'A turn is already running in this conversation, so your message was not sent. Showing the running turn.')));
+            begin = { seq: current.lastSeq };
+        }
+
+        let after = begin.seq;
+        let done: { status?: string; code?: string; message?: string } | undefined;
+        let approvals: AiApproval[] = [];
+        let waiting = begin.waiting === true;
         let retries = 0;
+
+        const handle = (event: SseEvent): boolean => {
+            const data = (event.data ?? {}) as Record<string, any>;
+            after = Math.max(after, event.seq);
+            retries = 0;
+            switch (event.type) {
+                case 'text':
+                    writeLines(markdown.push(String(data['delta'] ?? '')));
+                    break;
+                case 'tool-call':
+                    flush();
+                    writer.writeln(toolCallLine(data, cols));
+                    break;
+                case 'tool-result':
+                    flush();
+                    showResult(context, data);
+                    break;
+                case 'approval':
+                    approvals.push(data as unknown as AiApproval);
+                    break;
+                case 'done':
+                    done = data;
+                    return true;
+            }
+            return false;
+        };
+
         for (;;) {
             if (stopped || signal?.aborted) break;
             if (waiting) {
@@ -164,13 +200,12 @@ export async function runTurn(
                 if (stopped || signal?.aborted) break;
                 if (retryable(error) && retries < retryPolicy.attempts) {
                     if (retries === 0) writer.writeln(dim(tr(context, 'cli.ai.reconnecting', 'The server is restarting. Reconnecting…')));
+                    await sleep(backoff(retries));
                     retries++;
-                    await sleep(retryPolicy.delayMs);
                     continue;
                 }
                 throw error;
             }
-            retries = 0;
             const end = done as { status?: string; code?: string; message?: string } | undefined;
             if (end?.status === 'waiting_approval') {
                 flush();
@@ -178,7 +213,7 @@ export async function runTurn(
                 continue;
             }
             flush();
-            report(context, end);
+            failed = report(context, end);
             break;
         }
     } finally {
@@ -186,6 +221,26 @@ export async function runTurn(
         flush();
     }
     if (stopped || signal?.aborted) writer.writeln(dim(tr(context, 'cli.ai.stopped', 'Stopped.')));
+    return { failed };
+}
+
+/** What a tool returned: its blocks with the server renderer, else one dim line of its text. */
+function showResult(context: ICliExecutionContext, data: Record<string, any>): void {
+    const writer = context.writer;
+    const cols = context.terminal?.cols || 80;
+    if (data['isError']) {
+        writer.writeln(toolErrorLine(data['text'], cols));
+        return;
+    }
+    const blocks = renderBlocks(data['blocks'], blockEnv(context));
+    if (blocks.length) {
+        blocks.forEach((l) => writer.writeln(`  ${l}`));
+        return;
+    }
+    const truncated = data['truncated'] ? tr(context, 'cli.ai.truncated', '(result truncated)') : '';
+    const line = cleanLine(data['text'], Math.max(20, cols - 8));
+    const text = [line, line ? (truncated ? '…' : '') : '', line ? '' : truncated].join('').trim();
+    if (text) writer.writeln(dim(`    ↳ ${text}`));
 }
 
 /** Asks for each pending approval and posts the answer; true when the person aborted (Ctrl+C), which ends the turn. */
@@ -195,7 +250,7 @@ async function settle(context: ICliExecutionContext, client: AiClient, conversat
         const approval = queue.shift()!;
         const answer = await ask(context, approval);
         try {
-            await client.decide(conversationId, approval.id, answer);
+            await retrying(context, () => client.decide(conversationId, approval.id, answer), retryable);
         } catch (error) {
             if (!(error instanceof AiApiError) || error.code !== 'approval_stale') throw error;
             // decided elsewhere or expired: take the state of the conversation and go on with what is still open
@@ -207,19 +262,19 @@ async function settle(context: ICliExecutionContext, client: AiClient, conversat
     return false;
 }
 
-/** The message at the end of a turn that did not complete. */
-function report(context: ICliExecutionContext, end: { status?: string; code?: string; message?: string } | undefined): void {
+/** The message at the end of a turn that did not complete; true when the turn failed. */
+function report(context: ICliExecutionContext, end: { status?: string; code?: string; message?: string } | undefined): boolean {
     const writer = context.writer;
     switch (end?.status) {
         case 'stopped':
             writer.writeln(dim(tr(context, 'cli.ai.stopped', 'Stopped.')));
-            break;
+            return false;
         case 'limit':
             writer.writeln(end.code && MESSAGES[end.code] ? errorText(context, end.code, end.message) : tr(context, 'cli.ai.limit', 'The turn reached its limit.'));
-            break;
+            return false;
         case 'error':
             writer.writeError(errorText(context, end.code, end.message));
-            context.process?.exit(1);
-            break;
+            return true;
     }
+    return false;
 }

@@ -15,8 +15,16 @@ describe('ai: command routing', () => {
         expect(result.output + result.stderr.join('\n')).toMatch(/connect/i);
     });
 
-    it('reaches a sub-command', async () => {
-        const result = await harness.execute('ai history');
-        expect(result.output + result.stderr.join('\n')).toMatch(/connect/i);
+    it('reaches the history handler for `ai history --page 2`, and no handler for free text', async () => {
+        const processor = new CliAiCommandProcessor();
+        const history = processor.subCommands.find((s) => s.command === 'history')!;
+        const spy = spyOn(history, 'processCommand').and.callFake(async () => undefined);
+        const routed = new CliTestHarness();
+        routed.registerProcessor(processor);
+        await routed.execute('ai history --page 2');
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect((spy.calls.mostRecent().args[0] as any).args['page']).toBe(2);
+        await routed.execute('ai what is the history of this');
+        expect(spy).toHaveBeenCalledTimes(1);
     });
 });

@@ -1,4 +1,5 @@
 import { AiRig, sse } from './rig';
+import { ProcessExitedError } from './rig';
 import { retryPolicy } from '../lib/services/turn';
 
 const CONV = { id: 'c1', title: '', status: 'idle', lastSeq: 0 };
@@ -265,8 +266,9 @@ describe('ai history, show and usage', () => {
         const rig = new AiRig();
         rig.on('GET /conversations', { json: { items: [{ id: 'c1', title: 'T', status: 'idle', providerType: 'anthropic', model: 'claude-x', updatedAt: '2026-12-30T10:00:00Z' }], total: 1 } });
         await rig.run(['history'], { args: { json: true } });
-        expect(rig.json.length).toBe(1);
-        expect(JSON.stringify(rig.json[0])).toContain('c1');
+        expect(rig.outputs.length).toBe(1);
+        expect(JSON.stringify(rig.outputs[0])).toContain('c1');
+        expect(JSON.parse(rig.out[0])).toEqual(rig.outputs[0]);
         expect(rig.text).not.toMatch(/anthropic|claude/i);
     });
 
@@ -318,7 +320,7 @@ describe('ai history, show and usage', () => {
         const rig = new AiRig();
         rig.on('GET /usage', { json: { items: [{ day: '2026-12-29', model: 'claude-x', input: 1, output: 1, billable: 2 }], total: 1 } });
         await rig.run(['usage'], { args: { json: true } });
-        expect(JSON.stringify(rig.json[0])).not.toMatch(/claude|model/);
+        expect(JSON.stringify(rig.outputs[0])).not.toMatch(/claude|model/);
     });
 
     it('works against a status without provider or model, and names none of them', async () => {
@@ -330,5 +332,152 @@ describe('ai history, show and usage', () => {
         });
         await rig.run([], { value: 'hi' });
         expect(rig.text).not.toMatch(/anthropic|claude/i);
+    });
+});
+
+
+describe('ai: a turn that ends with an error', () => {
+    beforeEach(() => (retryPolicy.delayMs = 0));
+
+    for (const [code, expected] of [
+        ['identity_ended', /sign-in/i],
+        ['interrupted', /interrupted/i],
+        ['budget_user', /limit/i],
+        ['provider_unavailable', /not available/i],
+    ] as const) {
+        it(`reports ${code}, prints the conversation id with its hint, and sets the exit code without throwing`, async () => {
+            const rig = rigWith([TURN, sse('done', 2, { status: 'error', code, message: 'x' })]);
+            await rig.run([], { value: 'hi' });
+            expect(rig.text).toMatch(expected);
+            expect(rig.text).not.toContain('Cannot reach');
+            expect(rig.out[rig.out.length - 1]).toContain('ai chat --continue c1');
+            expect(rig.exits).toEqual([1]);
+        });
+    }
+
+    it('lets a ProcessExitedError pass through untouched', async () => {
+        const rig = rigWith([TURN, DONE]);
+        rig.on('POST /conversations', () => {
+            throw new ProcessExitedError(3);
+        });
+        await expectAsync(rig.run([], { value: 'hi' })).toBeRejectedWithError(/exited with code 3/);
+        expect(rig.text).not.toContain('Cannot reach');
+    });
+
+    it('stays in the ai chat loop after a failed turn', async () => {
+        const rig = rigWith([]);
+        rig.on(
+            'GET /conversations/:id/events',
+            { sse: [TURN, sse('done', 2, { status: 'error', code: 'budget_user' })] },
+            { sse: [sse('text', 3, { messageId: 'm', delta: 'second answer' }), sse('done', 4, { status: 'completed' })] },
+        );
+        rig.on('POST /conversations/:id/messages', { status: 202, json: { turnId: 't', seq: 1 } }, { status: 202, json: { turnId: 't', seq: 2 } });
+        rig.lineAnswers = ['one', 'two', ''];
+        await rig.run(['chat']);
+        expect(rig.called('POST /conversations/c1/messages').length).toBe(2);
+        expect(rig.text).toContain('second answer');
+        expect(rig.text).toContain('c1');
+        expect(rig.exits).toEqual([1]);
+    });
+});
+
+describe('ai: restarts, Ctrl+C and results', () => {
+    beforeEach(() => (retryPolicy.delayMs = 0));
+
+    it('rides out a long restart: the retry count starts again after an event arrives', async () => {
+        const down = { status: 503, json: { error: 'shutting_down', message: 'bye' } };
+        const rig = rigWith([]);
+        rig.on(
+            'GET /conversations/:id/events',
+            down, down, down, down,
+            { sse: [sse('text', 2, { messageId: 'm', delta: 'part one ' })] },
+            down, down, down, down,
+            { sse: [sse('text', 3, { messageId: 'm', delta: 'part two' }), sse('done', 4, { status: 'completed' })] },
+        );
+        await rig.run([], { value: 'x' });
+        expect(rig.called('GET /conversations/c1/events').length).toBe(10);
+        expect(rig.text).toContain('part one');
+        expect(rig.text).toContain('part two');
+    });
+
+    it('stops the turn when Ctrl+C comes before the message request answers', async () => {
+        const rig = rigWith([TURN, DONE]);
+        rig.on('POST /conversations/:id/stop', { status: 202, json: {} });
+        rig.on('POST /conversations/:id/messages', () => {
+            rig.abortController.abort();
+            return { status: 202, json: { turnId: 't', seq: 1 } };
+        });
+        await rig.run([], { value: 'x' });
+        expect(rig.called('POST /conversations/c1/stop').length).toBe(1);
+    });
+
+    it('retries a decision refused with shutting_down, and says the server restarts', async () => {
+        const rig = new AiRig();
+        rig.on('POST /conversations', { status: 201, json: CONV });
+        rig.on('POST /conversations/:id/messages', { status: 202, json: { turnId: 't', seq: 1 } });
+        rig.on(
+            'GET /conversations/:id/events',
+            { sse: [TURN, sse('approval', 2, { id: 'a1', callId: 'k', tool: 't', args: {}, class: 'change', canGrant: false, status: 'pending' }), sse('done', 3, { status: 'waiting_approval' })] },
+            { sse: [sse('done', 4, { status: 'completed' })] },
+        );
+        rig.on('POST /conversations/:id/approvals/:aid', { status: 503, json: { error: 'shutting_down', message: 'bye' } }, { status: 202, json: {} });
+        rig.selectAnswers = ['once'];
+        await rig.run([], { value: 'x' });
+        expect(rig.called('POST /conversations/c1/approvals/a1').length).toBe(2);
+        expect(rig.text.toLowerCase()).toContain('restart');
+    });
+
+    it('shows a successful result without blocks as a dim line, and says when it was cut', async () => {
+        const rig = rigWith([
+            TURN,
+            sse('tool-result', 2, { callId: 'k1', isError: false, text: 'three jobs are running', truncated: false }),
+            sse('tool-result', 3, { callId: 'k2', isError: false, text: '', truncated: true }),
+            DONE,
+        ]);
+        await rig.run([], { value: 'x' });
+        expect(rig.text).toContain('three jobs are running');
+        expect(rig.text.toLowerCase()).toContain('truncated');
+    });
+
+    it('removes bidi overrides from the arguments shown with an approval', async () => {
+        const rig = new AiRig();
+        rig.on('POST /conversations', { status: 201, json: CONV });
+        rig.on('POST /conversations/:id/messages', { status: 202, json: { turnId: 't', seq: 1 } });
+        rig.on('GET /conversations/:id/events', {
+            sse: [TURN, sse('approval', 2, { id: 'a1', callId: 'k', tool: 'fs_rm', args: { path: 'a\u202Egnp.txt\u2066' }, class: 'destructive', canGrant: false, status: 'pending' }), sse('done', 3, { status: 'waiting_approval' })],
+        });
+        rig.on('POST /conversations/:id/approvals/:aid', { status: 202, json: {} });
+        rig.selectAnswers = ['deny'];
+        await rig.run([], { value: 'x' });
+        expect(rig.text).not.toMatch(/[\u202a-\u202e\u2066-\u2069\u2028\u2029]/);
+        expect(rig.text).toContain('gnp.txt');
+    });
+});
+
+describe('ai --json follows the commands\' convention', () => {
+    it('writes one JSON line and hands the data to process.output, for history, show and usage', async () => {
+        const rig = new AiRig();
+        rig.on('GET /conversations', { json: { items: [{ id: 'c1', title: 'T', status: 'idle' }], total: 1 } });
+        rig.on('GET /conversations/:id/messages', { json: { items: [{ id: 'm1', role: 'user', parts: [{ kind: 'text', text: 'hi' }] }], total: 1 } });
+        rig.on('GET /usage', { json: { items: [{ day: '2026-12-29', input: 1, output: 1, billable: 2 }], total: 1 } });
+        await rig.run(['history'], { args: { json: true } });
+        await rig.run(['show'], { value: 'c1', args: { json: true } });
+        await rig.run(['usage'], { args: { json: true } });
+        expect(rig.outputs.length).toBe(3);
+        expect(rig.out.length).toBe(3);
+        rig.out.forEach((line, i) => expect(JSON.parse(line)).toEqual(rig.outputs[i]));
+    });
+
+    it('answers a failure in JSON mode with one JSON line and the exit code', async () => {
+        const rig = new AiRig();
+        rig.on('GET /conversations', { status: 503, json: { error: 'not_configured', message: 'no' } });
+        await rig.run(['history'], { args: { json: true } });
+        expect(rig.out.length).toBe(1);
+        expect(JSON.parse(rig.out[0]).success).toBe(false);
+        expect(rig.exits).toEqual([1]);
+    });
+
+    it('declares supportsJsonOutput', () => {
+        expect(new AiRig().processor.supportsJsonOutput).toBeTrue();
     });
 });

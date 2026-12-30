@@ -8,8 +8,11 @@ const RED = '\x1b[31m';
 const CYAN = '\x1b[36m';
 const BOLD = '\x1b[1m';
 
-/** Everything that moves the cursor, changes the screen or the terminal: escape sequences and control characters. */
-const CONTROL = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b[\]PX^_][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-Z\\-_]|\x9b[0-?]*[ -/]*[@-~]|[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
+/**
+ * Everything that moves the cursor, changes the screen or the terminal: escape sequences and control characters; also
+ * the line and paragraph separators and the bidi overrides, which can make an argument read differently from what runs.
+ */
+const CONTROL = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b[\]PX^_][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-Z\\-_]|\x9b[0-?]*[ -/]*[@-~]|[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
 
 /**
  * Text from the server or the model made safe to write: no escape sequence, no control character. New lines stay (the

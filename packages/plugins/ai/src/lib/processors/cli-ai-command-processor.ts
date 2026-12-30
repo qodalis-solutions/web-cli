@@ -6,6 +6,8 @@ import {
     ICliCommandParameterDescriptor,
     ICliCommandProcessor,
     ICliExecutionContext,
+    isJsonOutput,
+    writeJsonResult,
 } from '@qodalis/cli-core';
 import { renderMarkdown } from '@qodalis/cli-markdown';
 import { AiApiError, AiClient, AiClientError, AiConversationView } from '../services/ai-client';
@@ -47,25 +49,30 @@ async function withClient(
     command: CliProcessCommand,
     work: (client: AiClient) => Promise<void>,
 ): Promise<void> {
-    const fail = (message: string) => {
-        context.writer.writeError(message);
-        context.process?.exit(1);
+    const fail = (message: string, code = 'failed') => {
+        if (isJsonOutput(command.args)) writeJsonResult(context, { success: false, error: message, errorCode: code }, { exitCode: 1 });
+        else {
+            context.writer.writeError(message);
+            context.process?.exit(1, { silent: true });
+        }
     };
     try {
         await work(new AiClient(context, command.args['server'] as string | undefined));
     } catch (error) {
+        // The engine's own exit (a non-silent `process.exit`) is not a failure of the request
+        if ((error as Error)?.name === 'ProcessExitedError') throw error;
         if (context.signal?.aborted) return;
         if (error instanceof AiClientError) {
             if (error.code === 'no_server') {
-                fail(tr(context, 'cli.ai.no_server', 'No server is connected. Connect one with `server add`, then try again.'));
+                fail(tr(context, 'cli.ai.no_server', 'No server is connected. Connect one with `server add`, then try again.'), 'no_server');
             } else {
                 const linked = error.known.length ? error.known.join(', ') : tr(context, 'cli.ai.none', 'none');
-                fail(tr(context, 'cli.ai.unknown_server', `${error.message} Linked servers: {servers}`, { servers: linked }));
+                fail(tr(context, 'cli.ai.unknown_server', "Server '{name}' is not linked. Linked servers: {servers}", { name: cleanLine(command.args['server'], 60), servers: linked }), 'unknown_server');
             }
         } else if (error instanceof AiApiError) {
-            fail(errorText(context, error.code, error.message, error.status));
+            fail(errorText(context, error.code, error.message, error.status), error.code);
         } else {
-            fail(tr(context, 'cli.ai.unreachable', 'Cannot reach the server.'));
+            fail(tr(context, 'cli.ai.unreachable', 'Cannot reach the server.'), 'unreachable');
         }
     }
 }
@@ -77,10 +84,10 @@ function paging(command: CliProcessCommand): { page?: number; size?: number } {
 }
 
 /** Asks one question in a new conversation. */
-async function ask(context: ICliExecutionContext, client: AiClient, text: string): Promise<string> {
+async function ask(context: ICliExecutionContext, client: AiClient, text: string): Promise<{ id: string; failed: boolean }> {
     const conversation = await client.create();
-    await runTurn(context, client, conversation.id, async () => client.send(conversation.id, text));
-    return conversation.id;
+    const { failed } = await runTurn(context, client, conversation.id, async () => client.send(conversation.id, text));
+    return { id: conversation.id, failed };
 }
 
 function writeConversationId(context: ICliExecutionContext, id: string): void {
@@ -102,27 +109,31 @@ class CliAiChatProcessor implements ICliCommandProcessor {
         await withClient(context, command, async (client) => {
             let id = command.args['continue'] as string | undefined;
             let pending: AiConversationView | undefined;
+            let resumed = false;
             if (id) {
                 pending = await client.get(id);
                 if (pending.status === 'interrupted' || pending.status === 'waiting_approval') {
                     const conversation = pending;
-                    await runTurn(context, client, conversation.id, async () =>
+                    resumed = (await runTurn(context, client, conversation.id, async () =>
                         conversation.status === 'interrupted'
                             ? client.resume(conversation.id)
                             : { seq: conversation.lastSeq, waiting: true },
-                    );
+                    )).failed;
                 }
             }
             context.writer.writeln(dim(tr(context, 'cli.ai.chat_hint', 'An empty line ends the conversation.')));
+            let failedTurn = resumed;
             for (;;) {
                 if (context.signal?.aborted) break;
                 const line = await context.reader.readLine(tr(context, 'cli.ai.prompt', 'You> '));
                 if (line === null || !line.trim()) break;
                 if (!id) id = (await client.create()).id;
                 const conversationId = id;
-                await runTurn(context, client, conversationId, () => client.send(conversationId, line.trim()));
+                // a failed turn is told and the conversation goes on: the next line may work (a limit ends at midnight)
+                failedTurn = (await runTurn(context, client, conversationId, () => client.send(conversationId, line.trim()))).failed || failedTurn;
             }
             if (id) writeConversationId(context, id);
+            if (failedTurn) context.process?.exit(1, { silent: true });
         });
     }
 }
@@ -137,8 +148,8 @@ class CliAiHistoryProcessor implements ICliCommandProcessor {
     async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
         await withClient(context, command, async (client) => {
             const result = await client.list(paging(command));
-            if (command.args['json']) {
-                context.writer.writeJson(withoutModelFields(result));
+            if (isJsonOutput(command.args)) {
+                writeJsonResult(context, withoutModelFields(result));
                 return;
             }
             if (!result.items.length) {
@@ -167,7 +178,7 @@ class CliAiShowProcessor implements ICliCommandProcessor {
         const id = textOf(command);
         if (!id) {
             context.writer.writeError(tr(context, 'cli.ai.show_usage', 'Usage: ai show <conversation id>'));
-            context.process?.exit(1);
+            context.process?.exit(1, { silent: true });
             return;
         }
         await withClient(context, command, async (client) => {
@@ -177,8 +188,8 @@ class CliAiShowProcessor implements ICliCommandProcessor {
                 items.push(...result.items);
                 if (!result.items.length || items.length >= result.total) break;
             }
-            if (command.args['json']) {
-                context.writer.writeJson(withoutModelFields(items));
+            if (isJsonOutput(command.args)) {
+                writeJsonResult(context, withoutModelFields(items));
                 return;
             }
             const cols = context.terminal?.cols || 80;
@@ -226,8 +237,8 @@ class CliAiUsageProcessor implements ICliCommandProcessor {
                 byDay.set(day, entry);
             }
             const days = [...byDay.values()];
-            if (command.args['json']) {
-                context.writer.writeJson({ items: days, total: days.length });
+            if (isJsonOutput(command.args)) {
+                writeJsonResult(context, { items: days, total: days.length });
                 return;
             }
             if (!days.length) {
@@ -257,6 +268,9 @@ export class CliAiCommandProcessor implements ICliCommandProcessor {
     version = LIBRARY_VERSION;
 
     acceptsRawInput = true;
+
+    /** `--json` of history, show and usage (`isJsonOutput`, `writeJsonResult`). */
+    supportsJsonOutput = true;
 
     /** The options of the command and of its sub-commands: the engine then reads their values as options, not as text. */
     parameters: ICliCommandParameterDescriptor[] = [
@@ -298,8 +312,9 @@ export class CliAiCommandProcessor implements ICliCommandProcessor {
             return;
         }
         await withClient(context, command, async (client) => {
-            const id = await ask(context, client, text);
+            const { id, failed } = await ask(context, client, text);
             writeConversationId(context, id);
+            if (failed) context.process?.exit(1, { silent: true });
         });
     }
 
