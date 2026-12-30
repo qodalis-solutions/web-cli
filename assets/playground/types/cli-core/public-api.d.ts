@@ -3388,6 +3388,12 @@ interface ICliCommandParameterDescriptor {
      */
     defaultValue?: any;
     /**
+     * The value is a secret (a token, a password, a key): it is masked as `***` in the command history and in the
+     * `command:executed` event, whatever the form it is typed in (`--name v`, `--name=v`, `-n v`, quoted or not).
+     * The engine does this for every command that declares it, also for a command whose code is not loaded yet.
+     */
+    secret?: boolean;
+    /**
      * The only values the parameter takes. Help lists them and Tab completes
      * them after `--name ` and `--name=`. Add a `validator` to refuse other
      * values (server commands get one that ignores case).
@@ -3533,8 +3539,8 @@ interface ICliCommandProcessor {
      */
     valueRequired?: boolean;
     /**
-     * The version of the command processor
-     * @default '1.0.0'
+     * The version help and `--version` show. None is shown when it is unset (a sub-command
+     * reports its parent's version for `--version`).
      */
     version?: string;
     /**
@@ -4404,6 +4410,8 @@ type CliServerCommandDescriptor = {
         allowedValues?: string[];
         /** Example values */
         examples?: string[];
+        /** The value is a secret: masked in the history and in events. A `password` or `secret` type means the same. */
+        secret?: boolean;
     }[];
     processors?: CliServerCommandDescriptor[];
 };
@@ -4687,6 +4695,25 @@ declare const setPageRegistry: (registry: CliModuleRegistry) => void;
  * else set it directly. One hold at a time (the engine runs injections through a queue).
  */
 declare const holdPageRegistry: (registry: CliModuleRegistry) => (() => void);
+/**
+ * For the engine only (plugins must not call it). A new token for one injected script: the engine puts it
+ * on the script element (`data-cli-injection`) so the bundle can name its target (see `currentInjection`).
+ */
+declare const createInjectionToken: () => string;
+/**
+ * For the engine only (plugins must not call it). A bundle that names `token` registers into `registry`,
+ * whichever engine booted last. Returns a function that removes the entry (a registration with the token
+ * is then dropped).
+ */
+declare const registerInjectionTarget: (token: string, registry: CliModuleRegistry) => (() => void);
+/** For the engine only (plugins must not call it). Forget every token of `registry`'s engine (it was destroyed). */
+declare const dropInjectionTargets: (registry: CliModuleRegistry) => void;
+/**
+ * The token of the script that is running right now, or `undefined` (not run by the engine's script
+ * loader, or already past its synchronous part). A bundle that registers after an `await` reads it
+ * first and passes it on: `const injection = currentInjection(); ...; bootCliModule(module, { injection })`.
+ */
+declare const currentInjection: () => string | undefined;
 declare const initializeBrowserEnvironment: ({ context, registry, }: {
     context: ICliExecutionContext;
     registry: CliModuleRegistry;
@@ -4694,8 +4721,15 @@ declare const initializeBrowserEnvironment: ({ context, registry, }: {
 /**
  * Boot a CLI module by registering it with the global module registry.
  * Used by UMD entrypoints to register themselves when loaded dynamically.
+ *
+ * The module goes to the engine that injected the script: the one named by `options.injection`, else by
+ * the script that is running now (`currentInjection`). A bundle that registers late passes the token it
+ * read while its script ran. A token of an engine that is gone drops the registration; without a token
+ * (or one nobody issued) the module goes to the page's registry.
  */
-declare const bootCliModule: (module: ICliModule) => Promise<void>;
+declare const bootCliModule: (module: ICliModule, options?: {
+    injection?: string;
+}) => Promise<void>;
 
 declare class ObjectDescriber {
     static describe(obj: any, options?: {
@@ -5387,7 +5421,7 @@ declare function readThemeCache(): {
 /** Remember the applied theme (`name` is empty for custom colors); without `theme` the cache is cleared. */
 declare function writeThemeCache(name: string, theme?: CliTheme): void;
 
-declare const LIBRARY_VERSION = "3.1.0";
+declare const LIBRARY_VERSION = "3.1.1";
 declare const API_VERSION = 3;
 
 /**
@@ -5489,5 +5523,5 @@ interface ICliLazyCommandProcessor extends ICliCommandProcessor {
 declare function lazyCommands(manifest: CliLazyCommandManifest[], load: () => Promise<CliLazyCommandsModule>): ICliLazyCommandProcessor[];
 declare function isLazyCommand(p: ICliCommandProcessor): p is ICliLazyCommandProcessor;
 
-export { API_VERSION, BrowserFileTransferService, BuiltInThemeAliases, BuiltInThemeNames, CANCELLATION_ERROR_MESSAGE, CLI_CONFIGURE_STORE_NAME, CLI_JSON_OPTION, CLI_WS_TICKET_PATH, CancellablePromise, CliAccessDeniedError, CliBackgroundColor, CliFileSystemError, CliForegroundColor, CliHttpError, CliIcon, CliKeyData, CliLogLevel, CliMemoryFileSystem, CliModuleRegistry, CliPanelPalettes, CliRunExitCode, CliServerPermissions, CliUsersPermissions, DEFAULT_DIR_PERMISSIONS, DEFAULT_FILE_PERMISSIONS, DefaultLibraryAuthor, DefaultTheme, ICliAuditService_TOKEN, ICliAuthService_TOKEN, ICliAuthorizationService_TOKEN, ICliBootLog_TOKEN, ICliBootMetrics_TOKEN, ICliCommandGuard_TOKEN, ICliCommandOffers_TOKEN, ICliCommandProcessorRegistry_TOKEN, ICliCompletionProvider_TOKEN, ICliDiagnostics_TOKEN, ICliDragDropService_TOKEN, ICliEventBus_TOKEN, ICliFilePickerProvider_TOKEN, ICliFileSystem_TOKEN, ICliFileTransferService_TOKEN, ICliGroupsStoreService_TOKEN, ICliHistoryRedactors_TOKEN, ICliHttpClient_TOKEN, ICliKeyValueStore_TOKEN, ICliModuleRegistry_TOKEN, ICliPermissionRegistry_TOKEN, ICliPermissionService_TOKEN, ICliProcessRegistry_TOKEN, ICliSecretStore_TOKEN, ICliServerAuthService_TOKEN, ICliServerAuthTokenProvider_TOKEN, ICliServerManager_TOKEN, ICliSessionsService_TOKEN, ICliSyntaxHighlighterRegistry_TOKEN, ICliTranslationService_TOKEN, ICliUserEventService_TOKEN, ICliUserSessionService_TOKEN, ICliUsersStoreService_TOKEN, ICliWasmAccelerator_TOKEN, LIBRARY_VERSION, LightTheme, OLD_SERVER_MESSAGE, ObjectDescriber, PANEL_CUSTOM_COLOR_KEYS, PANEL_CUSTOM_THEME, PANEL_THEME_MODES, ServerVersionNegotiator, apiVersionRefusal, appendQueryParams, bootCliModule, buildServerWebSocketUrl, builtInThemesLoaded, clearTerminalLine, cliAccessMetadataGuards, cliAuthorize, cliCanAccess, cliDefaultServer, cliEvaluateAccess, cliHasPermission, cliMergePermissions, cliMissingPermissions, cliPermissionMatches, cliRequireAuthGuard, cliRequiredGroupsGuard, cliRequiredPermissionsGuard, colorFirstWord, colorSchemeOf, colorizeJson, compareVersions, constants, createCliToken, createWorkerService, customPanelTheme, delay, derivePanelColors, derivePanelThemeStyles, enums, escapeControl, escapeJsonForTerminal, formatJson, getBuiltInThemes, getConfigValue, getFileSystem, getParameterValue, getPluginConfigValue, getRightOfWord, highlightTextWithBg, holdPageRegistry, initializeBrowserEnvironment, isApiVersionRefused, isCliAccessDeniedError, isCliFileSystemError, isJsonOutput, isLazyCommand, isPanelThemeChoice, joinShellWords, lazyCommands, loadBuiltInThemes, loadPanelCustomColors, loadPanelPosition, loadPanelTheme, matchesEventPattern, minVersionOfRange, nextPanelPosition, normalizeHexColor, normalizePanelCustomColors, normalizePath, panelColorStyles, prefersDarkScheme, quoteShellWord, readThemeCache, requireFileSystem, resolveConfigurationCategories, resolveHeaders, resolvePanelTheme, resolveServerHeaders, resolveServerWebSocketUrl, runCommand, satisfiesMinVersion, satisfiesRangeOffline, satisfiesVersionRange, savePanelCustomColors, savePanelPosition, savePanelTheme, setPageRegistry, splitShellWords, stripAnsi, stripControlChars, toQueryString, translateChoiceLabel, translateCommandDescription, translateExample, translateLongDescription, translateOptionDescription, translateOptionExample, translatorForLocale, truncateAnsi, truncateToWidth, unquoteRawArgument, utils, visibleLength, withLocale, writeExamples, writeHint, writeJsonResult, writeThemeCache, writeUsage, writeWrapped };
+export { API_VERSION, BrowserFileTransferService, BuiltInThemeAliases, BuiltInThemeNames, CANCELLATION_ERROR_MESSAGE, CLI_CONFIGURE_STORE_NAME, CLI_JSON_OPTION, CLI_WS_TICKET_PATH, CancellablePromise, CliAccessDeniedError, CliBackgroundColor, CliFileSystemError, CliForegroundColor, CliHttpError, CliIcon, CliKeyData, CliLogLevel, CliMemoryFileSystem, CliModuleRegistry, CliPanelPalettes, CliRunExitCode, CliServerPermissions, CliUsersPermissions, DEFAULT_DIR_PERMISSIONS, DEFAULT_FILE_PERMISSIONS, DefaultLibraryAuthor, DefaultTheme, ICliAuditService_TOKEN, ICliAuthService_TOKEN, ICliAuthorizationService_TOKEN, ICliBootLog_TOKEN, ICliBootMetrics_TOKEN, ICliCommandGuard_TOKEN, ICliCommandOffers_TOKEN, ICliCommandProcessorRegistry_TOKEN, ICliCompletionProvider_TOKEN, ICliDiagnostics_TOKEN, ICliDragDropService_TOKEN, ICliEventBus_TOKEN, ICliFilePickerProvider_TOKEN, ICliFileSystem_TOKEN, ICliFileTransferService_TOKEN, ICliGroupsStoreService_TOKEN, ICliHistoryRedactors_TOKEN, ICliHttpClient_TOKEN, ICliKeyValueStore_TOKEN, ICliModuleRegistry_TOKEN, ICliPermissionRegistry_TOKEN, ICliPermissionService_TOKEN, ICliProcessRegistry_TOKEN, ICliSecretStore_TOKEN, ICliServerAuthService_TOKEN, ICliServerAuthTokenProvider_TOKEN, ICliServerManager_TOKEN, ICliSessionsService_TOKEN, ICliSyntaxHighlighterRegistry_TOKEN, ICliTranslationService_TOKEN, ICliUserEventService_TOKEN, ICliUserSessionService_TOKEN, ICliUsersStoreService_TOKEN, ICliWasmAccelerator_TOKEN, LIBRARY_VERSION, LightTheme, OLD_SERVER_MESSAGE, ObjectDescriber, PANEL_CUSTOM_COLOR_KEYS, PANEL_CUSTOM_THEME, PANEL_THEME_MODES, ServerVersionNegotiator, apiVersionRefusal, appendQueryParams, bootCliModule, buildServerWebSocketUrl, builtInThemesLoaded, clearTerminalLine, cliAccessMetadataGuards, cliAuthorize, cliCanAccess, cliDefaultServer, cliEvaluateAccess, cliHasPermission, cliMergePermissions, cliMissingPermissions, cliPermissionMatches, cliRequireAuthGuard, cliRequiredGroupsGuard, cliRequiredPermissionsGuard, colorFirstWord, colorSchemeOf, colorizeJson, compareVersions, constants, createCliToken, createInjectionToken, createWorkerService, currentInjection, customPanelTheme, delay, derivePanelColors, derivePanelThemeStyles, dropInjectionTargets, enums, escapeControl, escapeJsonForTerminal, formatJson, getBuiltInThemes, getConfigValue, getFileSystem, getParameterValue, getPluginConfigValue, getRightOfWord, highlightTextWithBg, holdPageRegistry, initializeBrowserEnvironment, isApiVersionRefused, isCliAccessDeniedError, isCliFileSystemError, isJsonOutput, isLazyCommand, isPanelThemeChoice, joinShellWords, lazyCommands, loadBuiltInThemes, loadPanelCustomColors, loadPanelPosition, loadPanelTheme, matchesEventPattern, minVersionOfRange, nextPanelPosition, normalizeHexColor, normalizePanelCustomColors, normalizePath, panelColorStyles, prefersDarkScheme, quoteShellWord, readThemeCache, registerInjectionTarget, requireFileSystem, resolveConfigurationCategories, resolveHeaders, resolvePanelTheme, resolveServerHeaders, resolveServerWebSocketUrl, runCommand, satisfiesMinVersion, satisfiesRangeOffline, satisfiesVersionRange, savePanelCustomColors, savePanelPosition, savePanelTheme, setPageRegistry, splitShellWords, stripAnsi, stripControlChars, toQueryString, translateChoiceLabel, translateCommandDescription, translateExample, translateLongDescription, translateOptionDescription, translateOptionExample, translatorForLocale, truncateAnsi, truncateToWidth, unquoteRawArgument, utils, visibleLength, withLocale, writeExamples, writeHint, writeJsonResult, writeThemeCache, writeUsage, writeWrapped };
 export type { CliAccessAction, CliAddUser, CliBackgroundServiceStatus, CliBackgroundServiceType, CliBootMetrics, CliBootOptions, CliBranding, CliBuiltInThemes, CliCommandCategory, CliCommandDescription, CliCommandGuardResult, CliCommandResult, CliDateOptions, CliDescribeOptions, CliDiagnosticsService, CliDiagnosticsSnapshot, CliEmitOptions, CliEngineSnapshot, CliEvent, CliEventData, CliEventHandler, CliEventMap, CliEventType, CliFactoryProvider, CliFileEntry, CliFileKind, CliFilePickerOptions, CliFileResult, CliFileStat, CliFileSystemErrorCode, CliFileWriteOptions, CliFullScreenOptions, CliHeadersProvider, CliHelpRow, CliHiddenServerCommand, CliHttpRequestOptions, CliLazyCommandManifest, CliLazyCommandsModule, CliLineOptions, CliMultiSelectOption, CliMultiSelectOptions, CliNotification, CliNotificationLevel, CliNumberOptions, CliOptions, CliPackageSource, CliPanelColorScheme, CliPanelColors, CliPanelConfig, CliPanelCustomColors, CliPanelHideAlignment, CliPanelPaneState, CliPanelPosition, CliPanelState, CliPanelTabState, CliPanelTheme, CliPanelThemeChange, CliPanelThemeInput, CliParameterDescription, CliPercentageProgressBarUpdateValueOptions, CliPermissionDefinition, CliProcessCommand, CliProcessorMetadata, CliProvider, CliResolvedPanelTheme, CliRunCommand, CliRunOptions, CliSelectOption, CliSelectOptions, CliServerAction, CliServerCapabilities, CliServerCellValue, CliServerColumn, CliServerColumnType, CliServerCommandDescriptor, CliServerConfig, CliServerHealthCheckOptions, CliServerIconName, CliServerKeyValueEntry, CliServerOutput, CliServerPrompt, CliServerPromptAnswer, CliServerPromptKind, CliServerResponse, CliServerSpan, CliServerTablePage, CliServerTone, CliServerTreeNode, CliServiceEventHandler, CliServiceExecutionMode, CliServiceLogLevel, CliState, CliStateConfiguration, CliStateScope, CliStateStoreOptions, CliTableOptions, CliTextAnimatorOptions, CliTheme, CliThemeCategory, CliThemeInfo, CliToken, CliTypeProvider, CliUpdateUser, CliValueProvider, CliWorkerInboundMessage, CliWorkerOutboundMessage, CustomEventType, ICliAuditEntry, ICliAuditService, ICliAuthService, ICliAuthorizationService, ICliBackgroundService, ICliBackgroundServiceInfo, ICliBackgroundServiceRegistry, ICliBootLog, ICliBootMetricsProvider, ICliClipboard, ICliCommandAuthor, ICliCommandChildProcessor, ICliCommandControls, ICliCommandExecutorService, ICliCommandGuard, ICliCommandKey, ICliCommandOffers, ICliCommandParameterDescriptor, ICliCommandProcessor, ICliCommandProcessorRegistry, ICliCompletionContext, ICliCompletionProvider, ICliConfigurableModule, ICliConfigurationOption, ICliDiagnostics, ICliDragDropService, ICliEventBus, ICliExecutionContext, ICliExecutionProcess, ICliFileEntry, ICliFilePickerProvider, ICliFileSystem, ICliFileTransferService, ICliGlobalParameterHandler, ICliGroup, ICliGroupsStoreService, ICliHistoryRedactors, ICliHttpClient, ICliInputReader, ICliKeyValueStore, ICliLazyCommandProcessor, ICliLogger, ICliManagedInterval, ICliManagedTimer, ICliModule, ICliModuleRegistry, ICliNotifier, ICliOwnership, ICliPanelRef, ICliPercentageProgressBar, ICliPermissionRegistry, ICliPermissionService, ICliPingServerService, ICliPrincipal, ICliProcessEntry, ICliProcessRegisterOptions, ICliProcessRegistry, ICliProcessorHook, ICliProgressBar, ICliProtectedResource, ICliSecretStore, ICliServerAuthService, ICliServerAuthTokenProvider, ICliServerConnection, ICliServerManager, ICliServiceContext, ICliServiceEvent, ICliServiceLogEntry, ICliServiceProvider, ICliSessionInfo, ICliSessionsService, ICliSpinner, ICliStateStore, ICliSyntaxHighlightEngine, ICliSyntaxHighlighterRegistry, ICliTerminalWriter, ICliTextAnimator, ICliTranslationService, ICliUser, ICliUserCredentials, ICliUserEvent, ICliUserEventService, ICliUserSession, ICliUserSessionService, ICliUsersStoreService, ICliWasmAccelerator, ISyntaxHighlightRule, ISyntaxHighlighter, ISyntaxTheme, LineState, Package, ServerVersionInfo, WorkerServiceContext };
