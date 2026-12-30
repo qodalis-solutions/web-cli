@@ -7,7 +7,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'pkg',
         aliases: ['packages'],
         description: 'Manage packages in the cli',
-        version: '3.2.0',
+        version: '3.3.0',
         metadata: {
             sealed: true,
             icon: '📦',
@@ -99,7 +99,7 @@ export const manifest: CliLazyCommandManifest[] = [
     {
         command: 'configure',
         description: 'Manage system and plugin configuration',
-        version: '3.2.0',
+        version: '3.3.0',
         metadata: {
             sealed: true,
             icon: '⚙',
@@ -157,7 +157,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'theme',
         aliases: ['themes'],
         description: 'Interact with the theme',
-        version: '3.2.0',
+        version: '3.3.0',
         metadata: {
             sealed: true,
             icon: '🎨',
@@ -234,7 +234,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'font-size',
         aliases: ['fontsize'],
         description: 'Adjust the terminal font size',
-        version: '3.2.0',
+        version: '3.3.0',
         metadata: {
             icon: '⚙️',
             module: 'settings',
@@ -268,7 +268,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'snippet',
         aliases: ['snip'],
         description: 'Save and reuse parameterized command templates',
-        version: '3.2.0',
+        version: '3.3.0',
         metadata: {
             icon: '📝',
             module: 'productivity',

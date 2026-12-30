@@ -1323,6 +1323,7 @@ const same = context.process.data;          // read straight after, one slot per
 The Console's Logs page reads `GET /api/v1/qd/logs?level=&search=&service=&from=&to=&limit=&offset=` (`logs:read`; `level` is one level or a comma list of `DEBUG`, `INFO`, `WARN`, `ERROR`; `from`/`to` ISO 8601; at most 500 per page) and tails `/ws/v1/qd/logs` live. By default the history is the admin plugin's in-memory buffer: the latest 1000 entries of that process, gone on restart.
 
 - .NET: `cli.AddSeqLogs(seq => { seq.ServerUrl = "http://seq:5341"; seq.ApiKey = ...; seq.ServiceName = "my-api"; })` (`Qodalis.Server.Plugin.Logs.Seq`) sends every log entry to Seq as CLEF, tagged `Service`, and makes Seq the history: it survives restarts and holds every service that writes there, filtered by service, level, text and time. A service that only writes (a worker without the admin plugin) sets `seq.ReadHistory = false`. Logging never waits for Seq or fails because of it.
+- Node and Python: the same plugin exists as `@qodalis/server-plugin-logs-seq` (Node) and `qodalis-server-plugin-logs-seq` (Python): it sends the server's logs to Seq and makes Seq the history, as in .NET.
 - The answer carries `store` (`memory`, `seq`), `persistent`, `services` and `hasMore`; `total` is null when the store cannot count (Seq). 502 with `{ error }` when the store is unreachable.
 - Another store: implement `ILogStore` (`Qodalis.Server.Abstractions.Logs`) and register it as a singleton.
 

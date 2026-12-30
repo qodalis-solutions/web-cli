@@ -6,7 +6,7 @@ export const manifest: CliLazyCommandManifest[] = [
     {
         command: 'open',
         description: 'Open a URL in a new browser tab',
-        version: '3.2.0',
+        version: '3.3.0',
         acceptsRawInput: true,
         valueRequired: true,
         metadata: {
@@ -18,7 +18,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'clipboard',
         aliases: ['cb', 'pbcopy'],
         description: 'Copy to or paste from the clipboard',
-        version: '3.2.0',
+        version: '3.3.0',
         metadata: {
             icon: '📎',
             module: 'browser',
@@ -42,7 +42,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'capture',
         aliases: ['export-output'],
         description: 'Export terminal output to a downloadable file',
-        version: '3.2.0',
+        version: '3.3.0',
         metadata: {
             icon: '💾',
             module: 'browser',
@@ -71,7 +71,7 @@ export const manifest: CliLazyCommandManifest[] = [
     {
         command: 'ping',
         description: 'Send ICMP-like pings to a host',
-        version: '3.2.0',
+        version: '3.3.0',
         acceptsRawInput: true,
         metadata: {
             module: 'network',
@@ -99,7 +99,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'eval',
         aliases: ['calc', 'js'],
         description: 'Evaluate a JavaScript expression',
-        version: '3.2.0',
+        version: '3.3.0',
         acceptsRawInput: true,
         metadata: {
             icon: '🧮',
