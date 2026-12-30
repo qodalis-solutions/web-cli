@@ -15,7 +15,7 @@ Or install it at runtime in a running terminal:
 pkg add ai
 ```
 
-The Console's embedded terminal includes the plugin.
+A host that builds its own terminal adds `aiModule` (exported by `@qodalis/cli-ai`) to its modules.
 
 ## What you need
 
@@ -28,7 +28,7 @@ The Console's embedded terminal includes the plugin.
 | Command | Does |
 |---|---|
 | `ai <request>` | One turn in a new conversation; prints the conversation id at the end |
-| `ai chat [--continue <id>]` | A conversation: reads a line, runs the turn, repeats. An empty line or Ctrl+D ends it. `--continue` goes on with a conversation (an interrupted one runs again) |
+| `ai chat [--continue <id>]` | A conversation: reads a line, runs the turn, repeats. An empty line, Ctrl+C or Escape at the prompt ends it. `--continue` goes on with a conversation (an interrupted one runs again) |
 | `ai history [--json]` | Your conversations (`--page`, `--size`) |
 | `ai show <id> [--json]` | The messages of a conversation |
 | `ai usage [--json]` | Your token usage by day |
@@ -44,7 +44,7 @@ ai history --json
 
 - The answer is rendered as Markdown. Each tool call is one dim line; results and previews use the same renderer as other server commands.
 - **Approvals.** When a call needs your approval the terminal shows what will run and its preview (when the tool has one), then asks **Run**,
-  **Run, don't ask again** (only when the server allows it for that tool) or **No**. You cannot edit the arguments here (the Console panel can) and there
+  **Run, don't ask again** (when the server offers it for that tool; a tool the administrator set to always ask keeps asking) or **No**. You cannot edit the arguments here (the Console panel can) and there
   is no `--yes`: nothing changes without an answer.
 - **Ctrl+C** stops the turn on the server.
 - A failed turn, a restart of the server and a conversation that waits for an approval are reported in the terminal; `ai chat --continue <id>` picks them up.
