@@ -547,7 +547,8 @@
         "language": "shell",
         "readOnly": false,
         "query": "db.c.updateMany({}, {$set: {a: 1}})",
-        "class": "change"
+        "class": "destructive",
+        "why": "updateMany with an empty filter touches every document"
       },
       {
         "language": "shell",
@@ -719,6 +720,85 @@
         "query": "drop table t",
         "class": "read",
         "why": "the source refuses writes itself"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "WITH c AS (SELECT 1) DELETE FROM t",
+        "class": "destructive",
+        "why": "a CTE prefix does not hide a delete with no WHERE"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "WITH c AS (SELECT 1) DELETE FROM t WHERE id = 1",
+        "class": "change",
+        "why": "a CTE prefix and a WHERE"
+      },
+      {
+        "language": "sql",
+        "dialect": "postgres",
+        "readOnly": false,
+        "query": "UPDATE t SET a = $$ where $$",
+        "class": "destructive",
+        "why": "a dollar-quoted string holds the word, it is no WHERE"
+      },
+      {
+        "language": "sql",
+        "dialect": "mysql",
+        "readOnly": false,
+        "query": "UPDATE t SET a = 'x\\' where 1=1 -- '",
+        "class": "destructive",
+        "why": "a MySQL backslash escape: the WHERE is inside the string"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "UPDATE t SET a = '/*', b = 'x' -- */ where 1=1",
+        "class": "destructive",
+        "why": "a comment opener inside a string hides nothing, and the WHERE is in a comment"
+      },
+      {
+        "language": "shell",
+        "readOnly": false,
+        "query": "db.c.deleteMany({})",
+        "class": "destructive",
+        "why": "deleteMany with an empty filter"
+      },
+      {
+        "language": "shell",
+        "readOnly": false,
+        "query": "db.c.deleteMany()",
+        "class": "destructive",
+        "why": "deleteMany with no filter"
+      },
+      {
+        "language": "shell",
+        "readOnly": false,
+        "query": "db.c.deleteMany({a: 1})",
+        "class": "change",
+        "why": "a filter"
+      },
+      {
+        "language": "shell",
+        "readOnly": false,
+        "query": "db.c.updateMany({a: 1}, {$set: {a: 2}})",
+        "class": "change",
+        "why": "a filter"
+      },
+      {
+        "language": "shell",
+        "readOnly": false,
+        "query": "db.c.deleteOne({})",
+        "class": "change",
+        "why": "one document"
+      },
+      {
+        "language": "shell",
+        "readOnly": false,
+        "query": "db.c.updateOne({}, {$set: {a: 2}})",
+        "class": "change",
+        "why": "one document"
       }
     ]
   },
