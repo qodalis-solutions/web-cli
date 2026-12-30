@@ -306,6 +306,15 @@
     "notifications_clear": "destructive",
     "notifications_list": "read",
     "notifications_read": "change",
+    "plugins_info": "read",
+    "plugins_install": "change",
+    "plugins_installed": "read",
+    "plugins_plan": "read",
+    "plugins_remove": "destructive",
+    "plugins_search": "read",
+    "plugins_settings_get": "read",
+    "plugins_settings_set": "change",
+    "plugins_update": "change",
     "portal": "read",
     "portal_status": "read",
     "reports_blocks_add": "change",
@@ -711,6 +720,17 @@
         "args": {
           "plugin": "ai",
           "changes": {}
+        },
+        "expected": true
+      },
+      {
+        "name": "plugins_settings_set plugin ai-openai with values",
+        "tool": "plugins_settings_set",
+        "args": {
+          "plugin": "ai-openai",
+          "values": {
+            "main.apiKey": "secret://openai-key"
+          }
         },
         "expected": true
       },
