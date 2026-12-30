@@ -373,17 +373,28 @@ has them; the Plugin store delivers their later versions.
 - `qd init --kind site-theme` scaffolds a theme folder (manifest, one block, one page, the check script);
   `qd publish` in a theme folder runs `theme check`, then publishes as for other kinds.
 
-## The three first themes
+## The ten first themes
+
+Asked by the user on 2026-12-30: the first release ships **ten** themes, each a complete example site, not three.
 
 Sources in the `site-engine` repo under `themes/<id>`, published as `@qodalis/site-theme-<id>` at the shared
-version. Each: light and dark tokens meeting AA, 3 colour schemes, a self-hosted font pair, 2 header and 2 footer
-designs, 6 ready pages, about 12 sections, styles for the main blocks, 2 own blocks, one small script.
+version. Each: light and dark tokens meeting AA, 3 colour schemes, a self-hosted font pair (SIL OFL, licence texts
+under `licenses/`), 2 header and 2 footer designs, 6 ready pages with real-sounding copy for a made-up business,
+about 12 sections, styles for the main blocks, 2 own blocks, one small script, own SVG pictures (no stock photos).
+No two themes share a font pair, a palette or a layout idea: a person choosing must see ten different sites.
 
-| Theme | For | Character | Own blocks, script |
+| Theme | For | Character | Own blocks |
 |---|---|---|---|
-| **Harbor** | services and local business | calm, roomy, rounded, photo-led (the current demo site's look, finished) | opening hours strip, before/after image slider; scroll reveal |
-| **Lumen** | software and product landing | dark-first, bold type, gradients, dense feature grids | pricing toggle (month/year), logo marquee; animated counters |
-| **Quill** | blog, magazine, portfolio | editorial serif, narrow measure, strong article pages | featured-story hero, reading-progress bar; progress script |
+| **Harbor** | studios, services, local business | calm, roomy, rounded, warm serif headings | opening hours, plan comparison |
+| **Lumen** | software and product landing | dark-first, bold type, glow, dense feature grids | terminal, changelog |
+| **Quill** | journal, magazine, writing | editorial serif, masthead, narrow measure, strong article page | contents list, margin note |
+| **Atlas** | consulting, finance, law, B2B | sober, navy and stone, strict grid, numbers and case studies | key-figures band, case-study card |
+| **Ember** | restaurant, café, bakery, bar | warm dark, large food pictures, handwritten accent | menu with prices and dietary marks, reservation strip |
+| **Folio** | personal portfolio, freelancer, designer | oversized type, lots of white, project case studies | project cover with facts, experience timeline |
+| **Market** | shop window, product catalogue, makers (no checkout) | bright, tidy product grids, price tags, badges | product card with variants, price list |
+| **Summit** | conference, event, launch, course | loud colour, big dates, diagonal shapes | schedule by day and track, speaker card |
+| **Verde** | clinic, wellness, care, local trades | soft green, friendly, rounded, very readable | service with duration and price, team member |
+| **Manual** | documentation, help centre, handbook | quiet, dense, sidebar navigation, code-friendly | callout (note, tip, warning), step list |
 
 Each is reviewed like the administration screens: every ready page in a real browser, light and dark, at 1440,
 1024 and 390, before it is called done.
