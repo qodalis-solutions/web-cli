@@ -18,7 +18,7 @@ The data explorer reads and queries the databases the server has connections to 
 
 ## Running a query
 
-`data_query` runs a query in the language of the source (SQL, a MongoDB command, a Redis command) and returns rows. Treat it as a tool that can change data, because a query can: it is classified as destructive, and every call asks for approval.
+`data_query` runs a query in the language of the source (SQL, a MongoDB command, a Redis command) and returns rows. Treat it as a tool that can change data, because a query can. The class follows the statement: a query that only reads (a `SELECT`, or any statement on a source that is read-only) runs without asking; one statement that inserts, updates, deletes or changes the schema is a change and asks for approval; several statements in one call, a routine call (`EXEC`, `CALL`), a text the server cannot check and any other write count as destructive and ask every time.
 
 - Prefer `data_browse` and `data_count` for simple reading.
 - Write a read query (`SELECT`) with a `LIMIT` or `TOP`. Say what it reads. Pass values as `parameters` and not inside the text of the query.

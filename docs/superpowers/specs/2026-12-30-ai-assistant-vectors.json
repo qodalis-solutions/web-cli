@@ -408,6 +408,208 @@
     "weather_current": "read",
     "weather_forecast": "read"
   },
+  "dataQueryClasses": {
+    "description": "Section 5.1 and 9: the class of data_query (and of data_saved_run, from the saved statement) for a source with this language, dialect and read-only flag. read: the source itself refuses writes (readOnly), or the data explorer's read-only guard says the text only reads. change: one statement that inserts, updates, deletes or changes the schema. destructive: anything not told apart from the worst (several statements, a routine call, a text that cannot be read, any other write of Mongo or Redis, an empty text). Arguments that are no source and text, and an unknown source, are destructive. The tool's own class without arguments stays destructive (toolClasses).",
+    "cases": [
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "select 1",
+        "class": "read"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "/* note */ SeLeCt 1 -- trailing",
+        "class": "read",
+        "why": "comments and casing do not change it"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "update t set a = 1 where id = 2",
+        "class": "change"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "insert into t (a) values (1)",
+        "class": "change"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "delete from t where id = 2",
+        "class": "change"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "create table x (a int)",
+        "class": "change"
+      },
+      {
+        "language": "sql",
+        "readOnly": true,
+        "query": "update t set a = 1",
+        "class": "read",
+        "why": "a source that is read-only refuses writes itself"
+      },
+      {
+        "language": "sql",
+        "readOnly": true,
+        "query": "drop table t",
+        "class": "read",
+        "why": "a source that is read-only refuses writes itself"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "select 1; drop table t",
+        "class": "destructive",
+        "why": "several statements: the worst one counts"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "select 1 ; /* hi */ delete from t",
+        "class": "destructive",
+        "why": "a comment between statements"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "SeLeCt 1; DrOp TaBlE t",
+        "class": "destructive"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "select 1 --\n; drop table t",
+        "class": "destructive"
+      },
+      {
+        "language": "sql",
+        "dialect": "postgres",
+        "readOnly": false,
+        "query": "WITH x AS (DELETE FROM t RETURNING *) SELECT * FROM x",
+        "class": "destructive",
+        "why": "a read that holds a write inside a CTE is not told apart from the worst"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "select * into copy from t",
+        "class": "change",
+        "why": "SELECT INTO creates a table"
+      },
+      {
+        "language": "sql",
+        "dialect": "mssql",
+        "readOnly": false,
+        "query": "exec sp_who",
+        "class": "destructive",
+        "why": "a routine can do anything"
+      },
+      {
+        "language": "sql",
+        "dialect": "mysql",
+        "readOnly": false,
+        "query": "call do_it()",
+        "class": "destructive"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "",
+        "class": "destructive",
+        "why": "nothing to check"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "   ",
+        "class": "destructive"
+      },
+      {
+        "language": "shell",
+        "readOnly": false,
+        "query": "db.c.find({})",
+        "class": "read"
+      },
+      {
+        "language": "shell",
+        "readOnly": false,
+        "query": "db.c.insertOne({a: 1})",
+        "class": "change"
+      },
+      {
+        "language": "shell",
+        "readOnly": false,
+        "query": "db.c.updateMany({}, {$set: {a: 1}})",
+        "class": "change"
+      },
+      {
+        "language": "shell",
+        "readOnly": false,
+        "query": "db.c.drop()",
+        "class": "destructive",
+        "why": "no read, insert, update or delete: the worst"
+      },
+      {
+        "language": "shell",
+        "readOnly": false,
+        "query": "db.c.aggregate([{$out: \"x\"}])",
+        "class": "destructive",
+        "why": "$out writes a collection"
+      },
+      {
+        "language": "shell",
+        "readOnly": false,
+        "query": "not mongo at all",
+        "class": "destructive",
+        "why": "a text the policy cannot read"
+      },
+      {
+        "language": "shell",
+        "readOnly": true,
+        "query": "db.c.insertOne({a: 1})",
+        "class": "read"
+      },
+      {
+        "language": "redis",
+        "readOnly": false,
+        "query": "GET key",
+        "class": "read"
+      },
+      {
+        "language": "redis",
+        "readOnly": false,
+        "query": "SET a 1",
+        "class": "destructive",
+        "why": "any Redis command that is no read"
+      },
+      {
+        "language": "redis",
+        "readOnly": false,
+        "query": "FLUSHALL",
+        "class": "destructive"
+      },
+      {
+        "language": "redis",
+        "readOnly": true,
+        "query": "FLUSHALL",
+        "class": "read"
+      },
+      {
+        "language": "unknown-language",
+        "readOnly": false,
+        "query": "anything",
+        "class": "destructive",
+        "why": "a language the guard cannot read"
+      }
+    ]
+  },
   "approvalDecisions": {
     "description": "Section 5.1, rules in order: 1 the shell tools except shell_read ask and cannot be granted; 2 destructive asks, cannot be granted; 3 a tool in alwaysAsk asks (a trailing * matches a prefix, case ignored), can be granted; 4 read runs; 5 change in grants runs; 6 otherwise ask, can be granted.",
     "cases": [
