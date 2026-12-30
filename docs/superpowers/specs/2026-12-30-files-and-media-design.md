@@ -125,3 +125,7 @@ Site media (Part C), decided during the build: uploading from a site needs `site
 is the site's own, set by an administrator); linking an existing file needs `site:edit` and `files:read`; without
 the file service the media routes answer 503 `files_unavailable`; without a writable root an upload is 409
 `no_writable_root` while linking still works.
+
+## SVG in site media (decided 2026-12-30)
+
+An SVG is accepted from every source (upload, a link to a file, a theme import) when the engine's SVG check finds nothing; otherwise the answer is 400 `unsafe_svg`. The type is decided from the content, not the name. The public media route always sends an SVG as `image/svg+xml` with `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'` and `X-Content-Type-Options: nosniff`, so one opened directly in a tab runs nothing. The engine writes a media SVG only as `<img>` or CSS `url()`, never inline. Python and .NET, which do not run the engine, implement the same check from the engine's vectors.
