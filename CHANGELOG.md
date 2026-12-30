@@ -3,6 +3,15 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v3.3.0
+
+No code changes in this repository. Every package, `qodalis` (`qd`) included, is released at 3.3.0 together with the servers (`server-node`, `server-python`, `server-dotnet`) and the Console.
+
+- **Logs on Seq for the Node and Python servers.** The plugin `logs-seq`, until now .NET only, also exists for Node (`@qodalis/server-plugin-logs-seq`) and Python (`qodalis-server-plugin-logs-seq`). It ships the server's logs to Seq, and the Console's Logs page and `admin logs` read their history from there.
+- **Docker plugin.** A folder under `composeRoots` whose compose file already runs as a project of another name (`name:` in the file or `-p`) is no longer listed a second time as a `down` stack.
+
+There are no changes that need action.
+
 ## v3.2.0
 
 No code changes in this repository. Every package, `qodalis` (`qd`) included, is released at 3.2.0 together with the servers (`server-node`, `server-python`, `server-dotnet`) and the Console, which add a setup wizard for server plugins installed from the Plugin store.
