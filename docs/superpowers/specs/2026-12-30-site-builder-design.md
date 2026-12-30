@@ -704,3 +704,133 @@ page: `/[key]`), the item page's slug is only its name in the tree, a static pag
 and a parent has at most one item page (409 `item_page_exists`). Item pages get no automatic redirects. `data-text`
 takes `longtext` and `markdown` fields and `data-image` takes `image` fields; a short text field is shown with a
 `{{field}}` token. The event `site:data-changed` is declared publishable by other plugins.
+
+## The visual builder (phase 4)
+
+Asked for on 2026-12-30 after the first hand test: the editor reads like a form and the pages look plain. The owner
+wants, in this order: editing on the canvas, style controls per block, free layout and reuse, more and nicer blocks;
+and a design pass on both the editor and the published pages. Nothing here adds JavaScript for visitors or loosens
+the CSP beyond `font-src 'self'`.
+
+### Styles (engine, validated by all three servers through the vectors)
+
+- `BlockNode.style?: { base?: StyleSet; tablet?: StyleSet; mobile?: StyleSet }`. `tablet` applies at 1024 px and
+  below, `mobile` at 640 px and below; a narrower set overrides a wider one key by key. `hideOn` stays accepted and is
+  normalized into `style.<breakpoint>.hidden` (and `desktop` into `base.hidden` with `tablet.hidden: false` etc.; the
+  engine's normalize vectors fix the exact result).
+- A `StyleSet` holds only enumerated values, never free CSS, so a page cannot carry arbitrary styles and themes keep
+  working: `paddingTop`, `paddingBottom`, `paddingX`, `marginTop`, `marginBottom`, `gap` (`none|xs|sm|md|lg|xl|2xl`);
+  `width` (`narrow|normal|wide|full`); `align` (`left|center|right`); `background` and `textColor` and `borderColor`
+  (a colour name: `none|default|surface|muted|primary|onPrimary|dark|gradient` as far as each makes sense, or
+  `palette:<id>`); `backgroundImage` (a media id, `base` only) with `overlay` (`none|light|dark`); `textSize`
+  (`sm|md|lg|xl`); `radius` (`none|sm|md|lg|full`); `border` (`none|thin|thick`); `shadow` (`none|sm|md|lg`);
+  `minHeight` (`none|sm|md|lg|screen`); `hidden` (boolean). Unknown keys and values are validation errors
+  (`unknown_style`, `invalid_style`).
+- Output is classes only (`qs-pt-lg`, `qs-t:pt-sm`, `qs-m:hidden`, `qs-bg-palette-3`); the rules are in the site
+  stylesheet, which the engine writes from the theme, so there are no inline styles and no per-page stylesheet.
+- Theme additions: `palette` (up to 12 named colours `{ id, name, light, dark }`), `radius`, `shadow`, `buttons`
+  (`solid|outline|pill`), `density` (`compact|normal|airy`), `containerWidth`, `headingWeight`, and `fonts.custom`
+  (up to 4 uploaded `woff2` files with a family name, usable as heading or body font; the engine writes
+  `@font-face` with the media address). The served CSP gains `font-src 'self'`; `woff2` joins the media types
+  (sniffed by its signature, 2 MB at most). The engine ships at least eight theme presets; the default theme is
+  redesigned (type scale, spacing rhythm, buttons, cards, forms, focus states, dark mode).
+
+### Blocks and layout
+
+- New containers `container` (a box that takes any blocks) and `grid` (1 to 6 columns per breakpoint, any blocks);
+  `section` and `columns` stay. Nesting depth 6, 500 blocks a document.
+- New blocks: `buttons`, `divider`, `iconList`, `quote`, `table`, `tabs` and `carousel` (both without JavaScript:
+  radio inputs and scroll snap), `steps`, `team`, `banner`, `breadcrumbs`, `social`, `menu` (a site menu, any
+  place), `logo`, `shared` (a shared section, below).
+- Every marketing and content block has a `variant` select with at least three designs (`hero`: centred, image
+  left, image right, image behind, minimal; `cards`, `features`, `cta`, `pricing`, `testimonials`, `logos`,
+  `stats`, `faq`, `gallery` likewise). A variant never changes the fields, only the markup and classes.
+
+### Parts: header, footer, shared sections, saved blocks, templates
+
+- A site has **parts**: `{ id, siteId, kind: 'header'|'footer'|'shared'|'snippet'|'template', name, document,
+  revision }`. `header` and `footer` parts are documents built from the same blocks (plus `menu`, `logo`); a site
+  has one default of each (created from today's fixed header and footer, so existing sites look the same) and a page
+  may pick another or none (`page.header`, `page.footer`: a part id, `default` or `none`). A `shared` part is shown
+  in pages through the `shared` block (not inside another part: `shared_in_part`); editing it changes every page at
+  the next publish. A `snippet` is a saved block (inserted as a copy), a `template` a saved page document (a new
+  page can start from it). Limits: 100 parts a site.
+- Servers: table `QdSiteParts` (migration step 3), routes `GET/POST /sites/{id}/parts`, `GET/PUT/DELETE
+  /sites/{id}/parts/{partId}` (paged, `?kind=`), revision checks as for pages, `site:edit`; a header, footer or
+  shared part in use cannot be deleted (409 `in_use` with the pages); the bundle and stamp carry the header, footer
+  and shared parts; validation gets `refs.parts`. Publishing a site publishes its parts at their saved state.
+
+### Canvas editing (Console)
+
+- The preview frame stays script-free and same-origin; the Console attaches its handlers to the frame's document.
+  The engine marks, in preview only, every block root (`data-block-id`, as today), every plainly editable text
+  (`data-qs-field="<settings path>"`, e.g. `title`, `items.2.text`) and every image (`data-qs-media="<path>"`), and
+  offers `renderPreviewBlock(bundle, pageId, blockId, options)` so one block can be replaced without reloading the
+  frame.
+- Select by click, outline and type label on hover, a floating toolbar (move, duplicate, delete, add after, select
+  parent, save as snippet), breadcrumb of ancestors, "+" handles between blocks that open a searchable block picker
+  with thumbnails and variants, drag from the picker and drag to reorder with drop indicators (pointer and
+  keyboard), text edited in place (plain text; Enter or blur commits, Escape cancels), a click on an image opens the
+  media picker, a context menu, copy and paste of blocks (also between pages), keyboard: arrows, Delete,
+  Ctrl/Cmd+D, C, V, Z, Shift+Z.
+- Left: a Layers tree (collapse, drag to nest, rename, hide) and the block library (blocks, snippets, shared
+  sections, templates). Right: tabs Content, Style (the `StyleSet` controls; editing while a phone or tablet width
+  is chosen writes that breakpoint, with a marker and a reset per overridden value), Advanced (anchor, visibility,
+  conditions). Top: widths, zoom to fit, undo and redo, a full-screen mode that hides the Console's chrome, the save
+  state. Header, footer and shared sections are edited in the same editor (double-click one on the canvas).
+- Theme tab: presets, palette editor, fonts (upload), the new tokens, a live sample.
+
+## Managed data (phase 5)
+
+The owner wants a site that is "fully managed dynamically": own content types, any block bound to data, pages
+driven by the visitor's choices, and changes that go live without a publish step.
+
+### Own content types
+
+- A built-in source `own`: per site, **types** `{ id, siteId, name, singular, fields, titleField, keyField,
+  order: 'manual'|{ field, dir }, revision }` and **rows** `{ id, typeId, key, data, status: 'draft'|'published',
+  position, publishedAt, createdAt, updatedAt, revision }`. Field types: `text`, `longtext`, `markdown`, `number`,
+  `boolean`, `date`, `datetime`, `image`, `file`, `url`, `email`, `select`, `multiselect`, `color`, `reference`
+  (a row of another type of the site). The key is a slug made from the title field unless given, unique in the
+  type. The collection `own/<typeId>` is allowed for its own site without a switch and shows published rows only;
+  a reference is offered to tokens one level deep as `{{author.name}}` (the engine's token names gain dots).
+- Tables `QdSiteTypes`, `QdSiteRows` (migration step 4). Routes under `/sites/{id}/types` and
+  `/sites/{id}/types/{typeId}/rows` (paged, `?q=`, `?status=`, sort), reorder, duplicate, bulk publish and delete,
+  CSV and JSON export and import. Types need `site:admin`, rows `site:edit`. Limits: 50 types a site, 60 fields a
+  type, 20,000 rows a type; a public list still reads at most `dataMaxRows` rows. Every row change drops the cache.
+  A type in use by a page or a reference cannot be deleted (409 `in_use`).
+- Console: a Content tab: types, a field builder, a paged and searchable row table per type, a row form generated
+  from the fields (media, markdown, reference pickers), publish switch, manual order.
+
+### Any block bound to data
+
+- `repeater`: a container whose children are the template of one row (`collection`, filters, sort, limit, page
+  size, empty text); it is a list region whose `each` part is the children's markup. No repeater in a repeater.
+- Inside a data context (an item or group page, a repeater) every `tokens`-enabled text takes `{{field}}`, every
+  `media` and `link` setting may be `{ field: '<name>' }` instead of a fixed value, and every block may carry
+  `visibleWhen: { field, op: 'empty'|'notEmpty'|'eq'|'ne'|'gt'|'lt'|'contains', value? }`, written as an extended
+  `qs:if` region. `data-text` and `data-image` stay as shortcuts.
+
+### Pages driven by the visitor
+
+- A list or repeater may offer **search** (fields), **filters** (fields, as select or checkboxes, options from the
+  distinct values) and **sort choices**; they are a plain GET form and links, read by the server from `?q=`,
+  `?f.<field>=`, `?s=`, with `?p=`. One such list a page (`multiple_interactive_lists`); only declared fields are
+  read, values are capped at 100 characters, and everything stays linear in the rows read.
+- **Group pages**: `kind: 'group'` with `groupCollection` and `groupField`: one page per distinct value at
+  `<parent>/<value as a segment>`, with `{{value}}` and `{{count}}` in its context. A filter value in a list may be a
+  token of the page's context (`{{category}}`, `{{value}}`), which gives category pages and "related items".
+- A form may **save to a type** (`saveTo: own/<typeId>` with a field mapping): a post creates a `draft` row, public
+  only after someone publishes it.
+
+### Live changes
+
+- Site setting `publishMode: 'manual'|'auto'`. With `auto`, saving a page, part, menu, theme or setting publishes
+  the site: on Node the server does it after the save (debounced, under the publish lock); on servers that render
+  on the client the Console does it after each save and says so (a change made through the API by another client
+  is published at the next Console or CLI publish). Rows of collections are live at once in both modes. Versions
+  and rollback stay.
+
+Order of work: phase 4 engine (styles, theme, blocks, parts, preview markers), then Node (parts, fonts) and the
+Console editor in parallel, then the ports; phase 5 engine and Node, Console, ports. Each step ships with vectors
+and contract tests as before, and each is reviewed before it is ported.
