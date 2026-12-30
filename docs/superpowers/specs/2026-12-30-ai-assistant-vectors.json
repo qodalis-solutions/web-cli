@@ -10118,6 +10118,2588 @@
           "code": "unavailable"
         }
       ]
+    },
+    "ollama": {
+      "description": "Task A11, provider ai-ollama (spec section 2 and 8): Ollama's own chat API (POST {baseUrl}/api/chat, newline-delimited JSON), models from GET /api/tags, capabilities from POST /api/show. requestCases: toOllamaBody(request, options) equals body (options: numCtx, the context size sent as options.num_ctx, and think, sent as `think` when present; a case without think in options has no think in the body). streamCases: the lines of the response body (one JSON object each) give exactly events (then, with error, the stream throws an AiProviderError of that code); tool calls come whole in a line, Ollama gives no call id, so the Nth call of the response (from 0, in the order received) gets callId call_N, and the calls are emitted after the last line, before usage and end; a stream without a line with done: true ends with reason error and drops the calls. Usage: input is prompt_eval_count minus prompt_eval_cached_count (never below zero), output is eval_count, cacheRead is prompt_eval_cached_count when present; no counts: zeros. end has providerData {thinking} when the model sent thinking. Tool results go back as role tool messages with tool_name, in the order of the calls (Ollama pairs a result by name and position), the call ids never reach the server. errorCases: the HTTP status, headers and body of a failed POST /api/chat (after a successful POST /api/show) give an AiProviderError with code (and retryAfterMs from retry-after); the body is {\"error\": \"text\"} or an object with message. networkCases: the first request (POST /api/show) fails to connect: the thrown message contains baseUrl. capabilityCases: tag (an entry of GET /api/tags) and show (the answer of POST /api/show, null when unreadable) give capabilities (no prices), numCtx (the context size sent in options.num_ctx for chat), chat (false: left out of the list), thinking (the thinking object of show, or null) and think (the value sent as `think` per effort, null: not sent; a model without the thinking capability never gets think). Context: Ollama's own default context length depends on the machine (4096, 32k or 256k by VRAM; the docs also say 2048 and 4096), so the provider always sends num_ctx: the context length of the model (the key ending .context_length of model_info), at most 32768, 8192 when unknown. maxOutput is a quarter of it, at most 8192; contextWindow (the usable input) is the rest. Every case is built from the examples of the current documentation (source \"documentation\"), none recorded against a server. A port runs the sections requestCases, streamCases, errorCases, networkCases and capabilityCases.",
+      "apiVersion": "docs.ollama.com / ollama repository docs of 2026-12-30 (api.md, openapi.yaml, capabilities, errors, context-length)",
+      "requestCases": [
+        {
+          "name": "text only: the system prompt is the first message, the text is a string, the context size and the output limit go in options",
+          "source": "documentation",
+          "request": {
+            "model": "llama3.2",
+            "system": "You are a helpful assistant.",
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "why is the sky blue?"
+                  }
+                ]
+              }
+            ],
+            "tools": [],
+            "maxOutputTokens": 1024
+          },
+          "options": {
+            "numCtx": 32768
+          },
+          "body": {
+            "model": "llama3.2",
+            "stream": true,
+            "options": {
+              "num_ctx": 32768,
+              "num_predict": 1024
+            },
+            "messages": [
+              {
+                "role": "system",
+                "content": "You are a helpful assistant."
+              },
+              {
+                "role": "user",
+                "content": "why is the sky blue?"
+              }
+            ]
+          }
+        },
+        {
+          "name": "no system prompt: no system message; blank text parts are dropped; a message left empty is dropped; several text parts of a message are joined by a blank line; the context size given is the one sent",
+          "source": "documentation",
+          "request": {
+            "model": "llama3.2",
+            "system": "",
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "  "
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "first"
+                  },
+                  {
+                    "kind": "text",
+                    "text": ""
+                  },
+                  {
+                    "kind": "text",
+                    "text": "second"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": ""
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "ok"
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "and now?"
+                  }
+                ]
+              }
+            ],
+            "tools": [],
+            "maxOutputTokens": 300
+          },
+          "options": {
+            "numCtx": 8192
+          },
+          "body": {
+            "model": "llama3.2",
+            "stream": true,
+            "options": {
+              "num_ctx": 8192,
+              "num_predict": 300
+            },
+            "messages": [
+              {
+                "role": "user",
+                "content": "first\n\nsecond"
+              },
+              {
+                "role": "assistant",
+                "content": "ok"
+              },
+              {
+                "role": "user",
+                "content": "and now?"
+              }
+            ]
+          }
+        },
+        {
+          "name": "one tool call and its result sent back: tools are function tools, the arguments stay an object, the result is a tool message that names the tool (Ollama has no call ids)",
+          "source": "documentation",
+          "request": {
+            "model": "llama3.2",
+            "system": "",
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "what is the weather in Toronto?"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_0",
+                    "name": "get_weather",
+                    "args": {
+                      "city": "Toronto"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "callId": "call_0",
+                "text": "11 degrees celsius",
+                "isError": false
+              }
+            ],
+            "tools": [
+              {
+                "name": "get_weather",
+                "description": "Get the weather in a given city",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string",
+                      "description": "The city to get the weather for"
+                    }
+                  },
+                  "required": [
+                    "city"
+                  ]
+                }
+              }
+            ],
+            "maxOutputTokens": 1024
+          },
+          "options": {
+            "numCtx": 32768
+          },
+          "body": {
+            "model": "llama3.2",
+            "stream": true,
+            "options": {
+              "num_ctx": 32768,
+              "num_predict": 1024
+            },
+            "tools": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "get_weather",
+                  "description": "Get the weather in a given city",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "city": {
+                        "type": "string",
+                        "description": "The city to get the weather for"
+                      }
+                    },
+                    "required": [
+                      "city"
+                    ]
+                  }
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "what is the weather in Toronto?"
+              },
+              {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                  {
+                    "type": "function",
+                    "function": {
+                      "index": 0,
+                      "name": "get_weather",
+                      "arguments": {
+                        "city": "Toronto"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "tool_name": "get_weather",
+                "content": "11 degrees celsius"
+              }
+            ]
+          }
+        },
+        {
+          "name": "four parallel calls, two of them to the same tool: the results are matched by call id and sent in the order of the calls, each with its tool name, whatever order they arrived in; an error result is marked in its text and an empty one is never empty",
+          "source": "documentation",
+          "request": {
+            "model": "llama3.2",
+            "system": "",
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "What are the current weather conditions and temperature in New York and London?"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_0",
+                    "name": "get_temperature",
+                    "args": {
+                      "city": "New York"
+                    }
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_1",
+                    "name": "get_conditions",
+                    "args": {
+                      "city": "New York"
+                    }
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_2",
+                    "name": "get_temperature",
+                    "args": {
+                      "city": "London"
+                    }
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_3",
+                    "name": "get_conditions",
+                    "args": {
+                      "city": "London"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "callId": "call_2",
+                "text": "15°C",
+                "isError": false
+              },
+              {
+                "role": "tool",
+                "callId": "call_3",
+                "text": "service down",
+                "isError": true
+              },
+              {
+                "role": "tool",
+                "callId": "call_0",
+                "text": "22°C",
+                "isError": false
+              },
+              {
+                "role": "tool",
+                "callId": "call_1",
+                "text": "",
+                "isError": false
+              }
+            ],
+            "tools": [
+              {
+                "name": "get_temperature",
+                "description": "Get the current temperature for a city",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string",
+                      "description": "The name of the city"
+                    }
+                  },
+                  "required": [
+                    "city"
+                  ]
+                }
+              },
+              {
+                "name": "get_conditions",
+                "description": "Get the current weather conditions for a city",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string",
+                      "description": "The name of the city"
+                    }
+                  },
+                  "required": [
+                    "city"
+                  ]
+                }
+              }
+            ],
+            "maxOutputTokens": 1024
+          },
+          "options": {
+            "numCtx": 32768
+          },
+          "body": {
+            "model": "llama3.2",
+            "stream": true,
+            "options": {
+              "num_ctx": 32768,
+              "num_predict": 1024
+            },
+            "tools": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "get_temperature",
+                  "description": "Get the current temperature for a city",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "city": {
+                        "type": "string",
+                        "description": "The name of the city"
+                      }
+                    },
+                    "required": [
+                      "city"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "function",
+                "function": {
+                  "name": "get_conditions",
+                  "description": "Get the current weather conditions for a city",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "city": {
+                        "type": "string",
+                        "description": "The name of the city"
+                      }
+                    },
+                    "required": [
+                      "city"
+                    ]
+                  }
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "What are the current weather conditions and temperature in New York and London?"
+              },
+              {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                  {
+                    "type": "function",
+                    "function": {
+                      "index": 0,
+                      "name": "get_temperature",
+                      "arguments": {
+                        "city": "New York"
+                      }
+                    }
+                  },
+                  {
+                    "type": "function",
+                    "function": {
+                      "index": 1,
+                      "name": "get_conditions",
+                      "arguments": {
+                        "city": "New York"
+                      }
+                    }
+                  },
+                  {
+                    "type": "function",
+                    "function": {
+                      "index": 2,
+                      "name": "get_temperature",
+                      "arguments": {
+                        "city": "London"
+                      }
+                    }
+                  },
+                  {
+                    "type": "function",
+                    "function": {
+                      "index": 3,
+                      "name": "get_conditions",
+                      "arguments": {
+                        "city": "London"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "tool_name": "get_temperature",
+                "content": "22°C"
+              },
+              {
+                "role": "tool",
+                "tool_name": "get_conditions",
+                "content": "(no output)"
+              },
+              {
+                "role": "tool",
+                "tool_name": "get_temperature",
+                "content": "15°C"
+              },
+              {
+                "role": "tool",
+                "tool_name": "get_conditions",
+                "content": "Error: service down"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ids the core renamed (call_0~2) and two calls to the same tool in two turns: the ids never reach Ollama, the pairing follows the ids of the request",
+          "source": "documentation",
+          "request": {
+            "model": "llama3.2",
+            "system": "",
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Weather in New York and London?"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_0",
+                    "name": "get_temperature",
+                    "args": {
+                      "city": "New York"
+                    }
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_1",
+                    "name": "get_temperature",
+                    "args": {
+                      "city": "London"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "callId": "call_0",
+                "text": "22°C",
+                "isError": false
+              },
+              {
+                "role": "tool",
+                "callId": "call_1",
+                "text": "15°C",
+                "isError": false
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Now Tokyo."
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_0~2",
+                    "name": "get_temperature",
+                    "args": {
+                      "city": "Tokyo"
+                    }
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_1~2",
+                    "name": "get_temperature",
+                    "args": {
+                      "city": "Paris"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "callId": "call_1~2",
+                "text": "17°C",
+                "isError": false
+              },
+              {
+                "role": "tool",
+                "callId": "call_0~2",
+                "text": "18°C",
+                "isError": false
+              }
+            ],
+            "tools": [
+              {
+                "name": "get_temperature",
+                "description": "Get the current temperature for a city",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string",
+                      "description": "The name of the city"
+                    }
+                  },
+                  "required": [
+                    "city"
+                  ]
+                }
+              }
+            ],
+            "maxOutputTokens": 1024
+          },
+          "options": {
+            "numCtx": 32768
+          },
+          "body": {
+            "model": "llama3.2",
+            "stream": true,
+            "options": {
+              "num_ctx": 32768,
+              "num_predict": 1024
+            },
+            "tools": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "get_temperature",
+                  "description": "Get the current temperature for a city",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "city": {
+                        "type": "string",
+                        "description": "The name of the city"
+                      }
+                    },
+                    "required": [
+                      "city"
+                    ]
+                  }
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Weather in New York and London?"
+              },
+              {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                  {
+                    "type": "function",
+                    "function": {
+                      "index": 0,
+                      "name": "get_temperature",
+                      "arguments": {
+                        "city": "New York"
+                      }
+                    }
+                  },
+                  {
+                    "type": "function",
+                    "function": {
+                      "index": 1,
+                      "name": "get_temperature",
+                      "arguments": {
+                        "city": "London"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "tool_name": "get_temperature",
+                "content": "22°C"
+              },
+              {
+                "role": "tool",
+                "tool_name": "get_temperature",
+                "content": "15°C"
+              },
+              {
+                "role": "assistant",
+                "content": "Now Tokyo.",
+                "tool_calls": [
+                  {
+                    "type": "function",
+                    "function": {
+                      "index": 0,
+                      "name": "get_temperature",
+                      "arguments": {
+                        "city": "Tokyo"
+                      }
+                    }
+                  },
+                  {
+                    "type": "function",
+                    "function": {
+                      "index": 1,
+                      "name": "get_temperature",
+                      "arguments": {
+                        "city": "Paris"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "tool_name": "get_temperature",
+                "content": "18°C"
+              },
+              {
+                "role": "tool",
+                "tool_name": "get_temperature",
+                "content": "17°C"
+              }
+            ]
+          }
+        },
+        {
+          "name": "think is sent as the options give it (a level here); reasoning parts and the provider data of another provider (anthropic) are not sent",
+          "source": "documentation",
+          "request": {
+            "model": "gpt-oss",
+            "system": "",
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "How many letter r are in strawberry?"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "reasoning",
+                    "text": "count them"
+                  },
+                  {
+                    "kind": "text",
+                    "text": "Three."
+                  }
+                ],
+                "providerData": {
+                  "type": "anthropic",
+                  "data": [
+                    {
+                      "type": "thinking",
+                      "thinking": "count them",
+                      "signature": "EqQB"
+                    }
+                  ]
+                }
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "and in raspberry?"
+                  }
+                ]
+              }
+            ],
+            "tools": [],
+            "maxOutputTokens": 1024,
+            "effort": "high"
+          },
+          "options": {
+            "numCtx": 32768,
+            "think": "high"
+          },
+          "body": {
+            "model": "gpt-oss",
+            "stream": true,
+            "think": "high",
+            "options": {
+              "num_ctx": 32768,
+              "num_predict": 1024
+            },
+            "messages": [
+              {
+                "role": "user",
+                "content": "How many letter r are in strawberry?"
+              },
+              {
+                "role": "assistant",
+                "content": "Three."
+              },
+              {
+                "role": "user",
+                "content": "and in raspberry?"
+              }
+            ]
+          }
+        },
+        {
+          "name": "think true for a model with an on/off control; the thinking of a previous answer of this provider (provider data of type ollama) goes back in the thinking field of its assistant message",
+          "source": "documentation",
+          "request": {
+            "model": "qwen3",
+            "system": "",
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "What is the temperature in New York?"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "reasoning",
+                    "text": "I need the tool"
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_0",
+                    "name": "get_temperature",
+                    "args": {
+                      "city": "New York"
+                    }
+                  }
+                ],
+                "providerData": {
+                  "type": "ollama",
+                  "data": {
+                    "thinking": "I need the tool"
+                  }
+                }
+              },
+              {
+                "role": "tool",
+                "callId": "call_0",
+                "text": "22°C",
+                "isError": false
+              }
+            ],
+            "tools": [
+              {
+                "name": "get_temperature",
+                "description": "Get the current temperature for a city",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string",
+                      "description": "The name of the city"
+                    }
+                  },
+                  "required": [
+                    "city"
+                  ]
+                }
+              }
+            ],
+            "maxOutputTokens": 1024,
+            "effort": "low"
+          },
+          "options": {
+            "numCtx": 32768,
+            "think": true
+          },
+          "body": {
+            "model": "qwen3",
+            "stream": true,
+            "think": true,
+            "options": {
+              "num_ctx": 32768,
+              "num_predict": 1024
+            },
+            "tools": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "get_temperature",
+                  "description": "Get the current temperature for a city",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "city": {
+                        "type": "string",
+                        "description": "The name of the city"
+                      }
+                    },
+                    "required": [
+                      "city"
+                    ]
+                  }
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the temperature in New York?"
+              },
+              {
+                "role": "assistant",
+                "content": "",
+                "thinking": "I need the tool",
+                "tool_calls": [
+                  {
+                    "type": "function",
+                    "function": {
+                      "index": 0,
+                      "name": "get_temperature",
+                      "arguments": {
+                        "city": "New York"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "tool_name": "get_temperature",
+                "content": "22°C"
+              }
+            ]
+          }
+        },
+        {
+          "name": "an image goes in the images list of its user message as base64; a text file becomes text; an image alone leaves the content empty",
+          "source": "documentation",
+          "request": {
+            "model": "gemma4",
+            "system": "",
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "What is in this image?"
+                  },
+                  {
+                    "kind": "image",
+                    "mediaType": "image/png",
+                    "data": "iVBORw0KGgo="
+                  },
+                  {
+                    "kind": "file",
+                    "name": "notes.txt",
+                    "mediaType": "text/plain",
+                    "data": "aGVsbG8="
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "image",
+                    "mediaType": "image/jpeg",
+                    "data": "/9j/4AAQ"
+                  }
+                ]
+              }
+            ],
+            "tools": [],
+            "maxOutputTokens": 1024
+          },
+          "options": {
+            "numCtx": 32768
+          },
+          "body": {
+            "model": "gemma4",
+            "stream": true,
+            "options": {
+              "num_ctx": 32768,
+              "num_predict": 1024
+            },
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is in this image?\n\nFile notes.txt:\nhello",
+                "images": [
+                  "iVBORw0KGgo="
+                ]
+              },
+              {
+                "role": "user",
+                "content": "",
+                "images": [
+                  "/9j/4AAQ"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "responseSchema is the format: the JSON schema itself",
+          "source": "documentation",
+          "request": {
+            "model": "llama3.1:8b",
+            "system": "",
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "Ollama is 22 years old and is busy saving the world. Respond using JSON"
+                  }
+                ]
+              }
+            ],
+            "tools": [],
+            "maxOutputTokens": 1024,
+            "responseSchema": {
+              "type": "object",
+              "properties": {
+                "age": {
+                  "type": "integer"
+                },
+                "available": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "age",
+                "available"
+              ]
+            }
+          },
+          "options": {
+            "numCtx": 32768
+          },
+          "body": {
+            "model": "llama3.1:8b",
+            "stream": true,
+            "format": {
+              "type": "object",
+              "properties": {
+                "age": {
+                  "type": "integer"
+                },
+                "available": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "age",
+                "available"
+              ]
+            },
+            "options": {
+              "num_ctx": 32768,
+              "num_predict": 1024
+            },
+            "messages": [
+              {
+                "role": "user",
+                "content": "Ollama is 22 years old and is busy saving the world. Respond using JSON"
+              }
+            ]
+          }
+        },
+        {
+          "name": "cacheBreakpoints are ignored: Ollama keeps the prompt cache by itself",
+          "source": "documentation",
+          "request": {
+            "model": "llama3.2",
+            "system": "",
+            "messages": [
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "hi"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "hello"
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "again"
+                  }
+                ]
+              }
+            ],
+            "tools": [],
+            "maxOutputTokens": 1024,
+            "cacheBreakpoints": [
+              1
+            ]
+          },
+          "options": {
+            "numCtx": 32768
+          },
+          "body": {
+            "model": "llama3.2",
+            "stream": true,
+            "options": {
+              "num_ctx": 32768,
+              "num_predict": 1024
+            },
+            "messages": [
+              {
+                "role": "user",
+                "content": "hi"
+              },
+              {
+                "role": "assistant",
+                "content": "hello"
+              },
+              {
+                "role": "user",
+                "content": "again"
+              }
+            ]
+          }
+        },
+        {
+          "name": "a request is always valid: a tool message without its assistant call is dropped, a call without a result is dropped (with its message when nothing else is left), a result is moved up to its call, a repeated call id counts once",
+          "source": "documentation",
+          "request": {
+            "model": "llama3.2",
+            "system": "",
+            "messages": [
+              {
+                "role": "tool",
+                "callId": "call_9",
+                "text": "orphan",
+                "isError": false
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "weather?"
+                  }
+                ]
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_0",
+                    "name": "get_weather",
+                    "args": {
+                      "city": "Oslo"
+                    }
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_0",
+                    "name": "get_weather",
+                    "args": {
+                      "city": "Oslo"
+                    }
+                  },
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_1",
+                    "name": "get_weather",
+                    "args": {
+                      "city": "Rome"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "well?"
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "callId": "call_0",
+                "text": "3 degrees",
+                "isError": false
+              },
+              {
+                "role": "assistant",
+                "parts": [
+                  {
+                    "kind": "tool-call",
+                    "callId": "call_2",
+                    "name": "get_weather",
+                    "args": {
+                      "city": "Bern"
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "user",
+                "parts": [
+                  {
+                    "kind": "text",
+                    "text": "anyone there?"
+                  }
+                ]
+              }
+            ],
+            "tools": [
+              {
+                "name": "get_weather",
+                "description": "Get the weather in a given city",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string",
+                      "description": "The city to get the weather for"
+                    }
+                  },
+                  "required": [
+                    "city"
+                  ]
+                }
+              }
+            ],
+            "maxOutputTokens": 1024
+          },
+          "options": {
+            "numCtx": 32768
+          },
+          "body": {
+            "model": "llama3.2",
+            "stream": true,
+            "options": {
+              "num_ctx": 32768,
+              "num_predict": 1024
+            },
+            "tools": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "get_weather",
+                  "description": "Get the weather in a given city",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "city": {
+                        "type": "string",
+                        "description": "The city to get the weather for"
+                      }
+                    },
+                    "required": [
+                      "city"
+                    ]
+                  }
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "weather?"
+              },
+              {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                  {
+                    "type": "function",
+                    "function": {
+                      "index": 0,
+                      "name": "get_weather",
+                      "arguments": {
+                        "city": "Oslo"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "role": "tool",
+                "tool_name": "get_weather",
+                "content": "3 degrees"
+              },
+              {
+                "role": "user",
+                "content": "well?"
+              },
+              {
+                "role": "user",
+                "content": "anyone there?"
+              }
+            ]
+          }
+        }
+      ],
+      "streamCases": [
+        {
+          "name": "text only: each line of the stream is one JSON object; the final line has done, done_reason and the token counts",
+          "source": "documentation",
+          "lines": [
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"The\"},\"done\":false}",
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\" sky\"},\"done\":false}",
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\" is blue\"},\"done\":false}",
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.19314Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done_reason\":\"stop\",\"done\":true,\"total_duration\":182242375,\"load_duration\":41295167,\"prompt_eval_count\":26,\"prompt_eval_duration\":342546000,\"eval_count\":282,\"eval_duration\":4535599000}"
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "The"
+            },
+            {
+              "type": "text",
+              "delta": " sky"
+            },
+            {
+              "type": "text",
+              "delta": " is blue"
+            },
+            {
+              "type": "usage",
+              "input": 26,
+              "output": 282
+            },
+            {
+              "type": "end",
+              "reason": "stop"
+            }
+          ]
+        },
+        {
+          "name": "thinking: message.thinking becomes reasoning events before the answer, and the whole thinking comes back as the provider data of the end",
+          "source": "documentation",
+          "lines": [
+            "{\"model\":\"qwen3\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"thinking\":\"Let me \"},\"done\":false}",
+            "{\"model\":\"qwen3\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"thinking\":\"count.\"},\"done\":false}",
+            "{\"model\":\"qwen3\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"There are three.\"},\"done\":false}",
+            "{\"model\":\"qwen3\",\"created_at\":\"2025-07-07T20:22:19.19314Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done_reason\":\"stop\",\"done\":true,\"total_duration\":182242375,\"load_duration\":41295167,\"prompt_eval_count\":20,\"eval_count\":40}"
+          ],
+          "events": [
+            {
+              "type": "reasoning",
+              "delta": "Let me "
+            },
+            {
+              "type": "reasoning",
+              "delta": "count."
+            },
+            {
+              "type": "text",
+              "delta": "There are three."
+            },
+            {
+              "type": "usage",
+              "input": 20,
+              "output": 40
+            },
+            {
+              "type": "end",
+              "reason": "stop",
+              "providerData": {
+                "thinking": "Let me count."
+              }
+            }
+          ]
+        },
+        {
+          "name": "one tool call: it arrives whole in one line with its arguments as an object; Ollama gives no id, so the call gets call_0; the end says tool-calls whatever done_reason is",
+          "source": "documentation",
+          "lines": [
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"get_weather\",\"arguments\":{\"city\":\"Tokyo\"}}}]},\"done\":false}",
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.19314Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done_reason\":\"stop\",\"done\":true,\"total_duration\":182242375,\"load_duration\":41295167,\"prompt_eval_count\":169,\"eval_count\":15}"
+          ],
+          "events": [
+            {
+              "type": "tool-call",
+              "callId": "call_0",
+              "name": "get_weather",
+              "args": {
+                "city": "Tokyo"
+              }
+            },
+            {
+              "type": "usage",
+              "input": 169,
+              "output": 15
+            },
+            {
+              "type": "end",
+              "reason": "tool-calls"
+            }
+          ]
+        },
+        {
+          "name": "two parallel calls to the same tool in one line, then a third call in a later line: ids call_0, call_1, call_2 in the order received, emitted whole after the last line",
+          "source": "documentation",
+          "lines": [
+            "{\"model\":\"qwen3\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"type\":\"function\",\"function\":{\"index\":0,\"name\":\"get_temperature\",\"arguments\":{\"city\":\"New York\"}}},{\"type\":\"function\",\"function\":{\"index\":1,\"name\":\"get_temperature\",\"arguments\":{\"city\":\"London\"}}}]},\"done\":false}",
+            "{\"model\":\"qwen3\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"type\":\"function\",\"function\":{\"index\":2,\"name\":\"get_conditions\",\"arguments\":{\"city\":\"London\"}}}]},\"done\":false}",
+            "{\"model\":\"qwen3\",\"created_at\":\"2025-07-07T20:22:19.19314Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done_reason\":\"stop\",\"done\":true,\"total_duration\":182242375,\"load_duration\":41295167,\"prompt_eval_count\":90,\"eval_count\":30}"
+          ],
+          "events": [
+            {
+              "type": "tool-call",
+              "callId": "call_0",
+              "name": "get_temperature",
+              "args": {
+                "city": "New York"
+              }
+            },
+            {
+              "type": "tool-call",
+              "callId": "call_1",
+              "name": "get_temperature",
+              "args": {
+                "city": "London"
+              }
+            },
+            {
+              "type": "tool-call",
+              "callId": "call_2",
+              "name": "get_conditions",
+              "args": {
+                "city": "London"
+              }
+            },
+            {
+              "type": "usage",
+              "input": 90,
+              "output": 30
+            },
+            {
+              "type": "end",
+              "reason": "tool-calls"
+            }
+          ]
+        },
+        {
+          "name": "text and thinking before a tool call: the text streams as it comes, the call comes after it; the thinking is in the provider data of the end",
+          "source": "documentation",
+          "lines": [
+            "{\"model\":\"qwen3\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"thinking\":\"I should check.\"},\"done\":false}",
+            "{\"model\":\"qwen3\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"Let me look.\"},\"done\":false}",
+            "{\"model\":\"qwen3\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"get_weather\",\"arguments\":{\"city\":\"Oslo\"}}}]},\"done\":false}",
+            "{\"model\":\"qwen3\",\"created_at\":\"2025-07-07T20:22:19.19314Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done_reason\":\"stop\",\"done\":true,\"total_duration\":182242375,\"load_duration\":41295167,\"prompt_eval_count\":50,\"eval_count\":12}"
+          ],
+          "events": [
+            {
+              "type": "reasoning",
+              "delta": "I should check."
+            },
+            {
+              "type": "text",
+              "delta": "Let me look."
+            },
+            {
+              "type": "tool-call",
+              "callId": "call_0",
+              "name": "get_weather",
+              "args": {
+                "city": "Oslo"
+              }
+            },
+            {
+              "type": "usage",
+              "input": 50,
+              "output": 12
+            },
+            {
+              "type": "end",
+              "reason": "tool-calls",
+              "providerData": {
+                "thinking": "I should check."
+              }
+            }
+          ]
+        },
+        {
+          "name": "prompt tokens read from the cache (prompt_eval_cached_count): input is the prompt without them, cacheRead is reported",
+          "source": "documentation",
+          "lines": [
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"Hi\"},\"done\":false}",
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.19314Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done_reason\":\"stop\",\"done\":true,\"total_duration\":182242375,\"load_duration\":41295167,\"prompt_eval_count\":1200,\"prompt_eval_cached_count\":1000,\"eval_count\":5}"
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "Hi"
+            },
+            {
+              "type": "usage",
+              "input": 200,
+              "output": 5,
+              "cacheRead": 1000
+            },
+            {
+              "type": "end",
+              "reason": "stop"
+            }
+          ]
+        },
+        {
+          "name": "cached tokens larger than the prompt count: input never goes below zero",
+          "source": "documentation",
+          "lines": [
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.19314Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done_reason\":\"stop\",\"done\":true,\"total_duration\":182242375,\"load_duration\":41295167,\"prompt_eval_count\":10,\"prompt_eval_cached_count\":30,\"eval_count\":2}"
+          ],
+          "events": [
+            {
+              "type": "usage",
+              "input": 0,
+              "output": 2,
+              "cacheRead": 30
+            },
+            {
+              "type": "end",
+              "reason": "stop"
+            }
+          ]
+        },
+        {
+          "name": "a final line without token counts (an older server): a usage event of zeros",
+          "source": "documentation",
+          "lines": [
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},\"done\":false}",
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.19314Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done_reason\":\"stop\",\"done\":true,\"total_duration\":182242375,\"load_duration\":41295167}"
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "ok"
+            },
+            {
+              "type": "usage",
+              "input": 0,
+              "output": 0
+            },
+            {
+              "type": "end",
+              "reason": "stop"
+            }
+          ]
+        },
+        {
+          "name": "done_reason length ends with length",
+          "source": "documentation",
+          "lines": [
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"The sky is\"},\"done\":false}",
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.19314Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done_reason\":\"length\",\"done\":true,\"total_duration\":182242375,\"load_duration\":41295167,\"prompt_eval_count\":12,\"eval_count\":100}"
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "The sky is"
+            },
+            {
+              "type": "usage",
+              "input": 12,
+              "output": 100
+            },
+            {
+              "type": "end",
+              "reason": "length"
+            }
+          ]
+        },
+        {
+          "name": "arguments sent as a JSON string (a proxy or an older server) are parsed; a call without arguments has empty args",
+          "source": "documentation",
+          "lines": [
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\":\\\"Rome\\\"}\"}},{\"function\":{\"name\":\"list_cities\"}}]},\"done\":false}",
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.19314Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done_reason\":\"stop\",\"done\":true,\"total_duration\":182242375,\"load_duration\":41295167,\"prompt_eval_count\":8,\"eval_count\":9}"
+          ],
+          "events": [
+            {
+              "type": "tool-call",
+              "callId": "call_0",
+              "name": "get_weather",
+              "args": {
+                "city": "Rome"
+              }
+            },
+            {
+              "type": "tool-call",
+              "callId": "call_1",
+              "name": "list_cities",
+              "args": {}
+            },
+            {
+              "type": "usage",
+              "input": 8,
+              "output": 9
+            },
+            {
+              "type": "end",
+              "reason": "tool-calls"
+            }
+          ]
+        },
+        {
+          "name": "arguments that are not a JSON object: the call has empty args and the turn ends with error",
+          "source": "documentation",
+          "lines": [
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"get_weather\",\"arguments\":\"{\\\"city\\\": \"}}]},\"done\":false}",
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.19314Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done_reason\":\"stop\",\"done\":true,\"total_duration\":182242375,\"load_duration\":41295167,\"prompt_eval_count\":8,\"eval_count\":9}"
+          ],
+          "events": [
+            {
+              "type": "tool-call",
+              "callId": "call_0",
+              "name": "get_weather",
+              "args": {}
+            },
+            {
+              "type": "usage",
+              "input": 8,
+              "output": 9
+            },
+            {
+              "type": "end",
+              "reason": "error",
+              "message": "the model sent tool arguments that are not a JSON object (get_weather)"
+            }
+          ]
+        },
+        {
+          "name": "blank lines, a line that is not JSON, unknown fields and a done_reason Ollama adds later are ignored or taken as stop",
+          "source": "documentation",
+          "lines": [
+            "",
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"a\",\"logprobs\":[],\"extra_field\":{\"x\":1}},\"done\":false}",
+            "not json at all",
+            "   ",
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"b\"},\"done\":false}",
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.19314Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done_reason\":\"load\",\"done\":true,\"total_duration\":182242375,\"load_duration\":41295167,\"prompt_eval_count\":3,\"eval_count\":2}"
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "a"
+            },
+            {
+              "type": "text",
+              "delta": "b"
+            },
+            {
+              "type": "usage",
+              "input": 3,
+              "output": 2
+            },
+            {
+              "type": "end",
+              "reason": "stop"
+            }
+          ]
+        },
+        {
+          "name": "an error object in the stream (the status is already 200) is thrown after the events before it",
+          "source": "documentation",
+          "lines": [
+            "{\"model\":\"gemma4\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"Yes\"},\"done\":false}",
+            "{\"model\":\"gemma4\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\".\"},\"done\":false}",
+            "{\"error\":\"an error was encountered while running the model\"}"
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "Yes"
+            },
+            {
+              "type": "text",
+              "delta": "."
+            }
+          ],
+          "error": {
+            "code": "unavailable"
+          }
+        },
+        {
+          "name": "an error object whose text says the prompt is too long is context_too_long",
+          "source": "documentation",
+          "lines": [
+            "{\"error\":\"the input is too long: 40000 tokens exceed the context length\"}"
+          ],
+          "events": [],
+          "error": {
+            "code": "context_too_long"
+          }
+        },
+        {
+          "name": "a stream that ends without a done line is incomplete: the end says error (the text sent stays, calls received are dropped)",
+          "source": "documentation",
+          "lines": [
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"The sky\"},\"done\":false}",
+            "{\"model\":\"llama3.2\",\"created_at\":\"2025-07-07T20:22:19.184789Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"get_weather\",\"arguments\":{\"city\":\"Oslo\"}}}]},\"done\":false}"
+          ],
+          "events": [
+            {
+              "type": "text",
+              "delta": "The sky"
+            },
+            {
+              "type": "usage",
+              "input": 0,
+              "output": 0
+            },
+            {
+              "type": "end",
+              "reason": "error",
+              "message": "the stream of Ollama ended before the answer was complete"
+            }
+          ]
+        }
+      ],
+      "errorCases": [
+        {
+          "name": "400 bad request (missing parameters, invalid JSON)",
+          "source": "documentation",
+          "status": 400,
+          "headers": {},
+          "body": "{\"error\":\"invalid options: num_ctx must be a number\"}",
+          "code": "bad_request"
+        },
+        {
+          "name": "400 the prompt is longer than the model takes",
+          "source": "documentation",
+          "status": 400,
+          "headers": {},
+          "body": "{\"error\":\"prompt too long: the input is larger than the context length\"}",
+          "code": "context_too_long"
+        },
+        {
+          "name": "401 missing or invalid credentials (a hosted endpoint)",
+          "source": "documentation",
+          "status": 401,
+          "headers": {},
+          "body": "{\"error\":\"unauthorized\"}",
+          "code": "auth"
+        },
+        {
+          "name": "402 payment required (usage credits depleted)",
+          "source": "documentation",
+          "status": 402,
+          "headers": {},
+          "body": "{\"error\":\"payment required: usage credits are depleted\"}",
+          "code": "auth"
+        },
+        {
+          "name": "403 forbidden",
+          "source": "documentation",
+          "status": 403,
+          "headers": {},
+          "body": "{\"error\":\"forbidden: cloud is disabled\"}",
+          "code": "auth"
+        },
+        {
+          "name": "404 the model does not exist",
+          "source": "documentation",
+          "status": 404,
+          "headers": {},
+          "body": "{\"error\":\"model 'nope' not found\"}",
+          "code": "bad_request"
+        },
+        {
+          "name": "404 as a structured error of a compatible proxy",
+          "source": "documentation",
+          "status": 404,
+          "headers": {},
+          "body": "{\"error\":{\"message\":\"model 'nope' not found\",\"type\":\"not_found_error\"}}",
+          "code": "bad_request"
+        },
+        {
+          "name": "413 request too large",
+          "source": "documentation",
+          "status": 413,
+          "headers": {},
+          "body": "{\"error\":\"request entity too large\"}",
+          "code": "context_too_long"
+        },
+        {
+          "name": "429 rate limit with retry-after",
+          "source": "documentation",
+          "status": 429,
+          "headers": {
+            "retry-after": "2"
+          },
+          "body": "{\"error\":\"too many requests\"}",
+          "code": "rate_limited",
+          "retryAfterMs": 2000
+        },
+        {
+          "name": "429 without a retry header",
+          "source": "documentation",
+          "status": 429,
+          "headers": {},
+          "body": "{\"error\":\"usage limit exceeded\"}",
+          "code": "rate_limited"
+        },
+        {
+          "name": "499 canceled before generation began",
+          "source": "documentation",
+          "status": 499,
+          "headers": {},
+          "body": "{\"error\":\"request canceled\"}",
+          "code": "unavailable"
+        },
+        {
+          "name": "500 the model failed to generate",
+          "source": "documentation",
+          "status": 500,
+          "headers": {},
+          "body": "{\"error\":\"the model failed to generate a response\"}",
+          "code": "unavailable"
+        },
+        {
+          "name": "502 a gateway page (not JSON)",
+          "source": "documentation",
+          "status": 502,
+          "headers": {},
+          "body": "<html><body>Bad Gateway</body></html>",
+          "code": "unavailable"
+        },
+        {
+          "name": "503 the request queue is full",
+          "source": "documentation",
+          "status": 503,
+          "headers": {
+            "retry-after": "1"
+          },
+          "body": "{\"error\":\"server busy, please try again. maximum pending requests exceeded\"}",
+          "code": "overloaded",
+          "retryAfterMs": 1000
+        }
+      ],
+      "networkCases": [
+        {
+          "name": "the connection is refused: unavailable, and the message names the base URL (not a path, not a key)",
+          "source": "documentation",
+          "failure": "network",
+          "baseUrl": "http://192.168.1.50:11434",
+          "code": "unavailable"
+        }
+      ],
+      "capabilityCases": [
+        {
+          "name": "the example of the documentation (llava): vision, no tools, a context of 8192 is what the model has and what is asked: 2048 of it is kept for the answer",
+          "source": "documentation",
+          "tag": {
+            "name": "llava:latest",
+            "model": "llava:latest"
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "llama",
+              "llama.context_length": 8192,
+              "llama.block_count": 32
+            },
+            "capabilities": [
+              "completion",
+              "vision"
+            ]
+          },
+          "chat": true,
+          "numCtx": 8192,
+          "capabilities": {
+            "tools": false,
+            "parallelTools": false,
+            "streaming": true,
+            "images": true,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 6144,
+            "maxOutput": 2048
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "tools reported: tools and parallel tools; a model that takes more than 32768 tokens is asked for 32768 (the server default depends on the machine, so the number reported is the one sent)",
+          "source": "documentation",
+          "tag": {
+            "name": "llama3.1:8b",
+            "model": "llama3.1:8b"
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "llama",
+              "llama.context_length": 131072
+            },
+            "capabilities": [
+              "completion",
+              "tools"
+            ]
+          },
+          "chat": true,
+          "numCtx": 32768,
+          "capabilities": {
+            "tools": true,
+            "parallelTools": true,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 24576,
+            "maxOutput": 8192
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "a model that reports no tools is listed with tools false",
+          "source": "documentation",
+          "tag": {
+            "name": "gemma3:4b",
+            "model": "gemma3:4b"
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "gemma3",
+              "gemma3.context_length": 131072
+            },
+            "capabilities": [
+              "completion",
+              "vision"
+            ]
+          },
+          "chat": true,
+          "numCtx": 32768,
+          "capabilities": {
+            "tools": false,
+            "parallelTools": false,
+            "streaming": true,
+            "images": true,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 24576,
+            "maxOutput": 8192
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "thinking with an on/off control (values true and false): effort means think true",
+          "source": "documentation",
+          "tag": {
+            "name": "qwen3:8b",
+            "model": "qwen3:8b"
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "qwen3",
+              "qwen3.context_length": 40960
+            },
+            "capabilities": [
+              "completion",
+              "tools",
+              "thinking"
+            ],
+            "thinking": {
+              "values": [
+                true,
+                false
+              ],
+              "default": true
+            }
+          },
+          "chat": true,
+          "numCtx": 32768,
+          "capabilities": {
+            "tools": true,
+            "parallelTools": true,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": true,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 24576,
+            "maxOutput": 8192
+          },
+          "thinking": {
+            "values": [
+              true,
+              false
+            ],
+            "default": true
+          },
+          "think": {
+            "low": true,
+            "medium": true,
+            "high": true
+          }
+        },
+        {
+          "name": "thinking with named levels (gpt-oss): the effort is the level, by its exact name",
+          "source": "documentation",
+          "tag": {
+            "name": "gpt-oss:20b",
+            "model": "gpt-oss:20b"
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "gptoss",
+              "gptoss.context_length": 131072
+            },
+            "capabilities": [
+              "completion",
+              "tools",
+              "thinking"
+            ],
+            "thinking": {
+              "values": [
+                "low",
+                "medium",
+                "high"
+              ],
+              "default": "medium"
+            }
+          },
+          "chat": true,
+          "numCtx": 32768,
+          "capabilities": {
+            "tools": true,
+            "parallelTools": true,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": true,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 24576,
+            "maxOutput": 8192
+          },
+          "thinking": {
+            "values": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "default": "medium"
+          },
+          "think": {
+            "low": "low",
+            "medium": "medium",
+            "high": "high"
+          }
+        },
+        {
+          "name": "named levels that do not include the effort asked: the effort is not sent as a name (levels low and high only: medium falls back to true only when the model also takes a boolean, here it is left out)",
+          "source": "documentation",
+          "tag": {
+            "name": "custom-think:1b",
+            "model": "custom-think:1b"
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "custom",
+              "custom.context_length": 16384
+            },
+            "capabilities": [
+              "completion",
+              "thinking"
+            ],
+            "thinking": {
+              "values": [
+                "low",
+                "high"
+              ],
+              "default": "low"
+            }
+          },
+          "chat": true,
+          "numCtx": 16384,
+          "capabilities": {
+            "tools": false,
+            "parallelTools": false,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": true,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 12288,
+            "maxOutput": 4096
+          },
+          "thinking": {
+            "values": [
+              "low",
+              "high"
+            ],
+            "default": "low"
+          },
+          "think": {
+            "low": "low",
+            "medium": null,
+            "high": "high"
+          }
+        },
+        {
+          "name": "thinking reported in capabilities without thinking metadata: effort means true",
+          "source": "documentation",
+          "tag": {
+            "name": "deepseek-r1:7b",
+            "model": "deepseek-r1:7b"
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "qwen2",
+              "qwen2.context_length": 131072
+            },
+            "capabilities": [
+              "completion",
+              "thinking"
+            ]
+          },
+          "chat": true,
+          "numCtx": 32768,
+          "capabilities": {
+            "tools": false,
+            "parallelTools": false,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": true,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 24576,
+            "maxOutput": 8192
+          },
+          "thinking": null,
+          "think": {
+            "low": true,
+            "medium": true,
+            "high": true
+          }
+        },
+        {
+          "name": "thinking values [false]: the model does not think and think is never sent",
+          "source": "documentation",
+          "tag": {
+            "name": "plain:1b",
+            "model": "plain:1b"
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "llama",
+              "llama.context_length": 8192
+            },
+            "capabilities": [
+              "completion"
+            ],
+            "thinking": {
+              "values": [
+                false
+              ],
+              "default": false
+            }
+          },
+          "chat": true,
+          "numCtx": 8192,
+          "capabilities": {
+            "tools": false,
+            "parallelTools": false,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 6144,
+            "maxOutput": 2048
+          },
+          "thinking": {
+            "values": [
+              false
+            ],
+            "default": false
+          },
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "an embedding model is not a chat model: it is left out of the list",
+          "source": "documentation",
+          "tag": {
+            "name": "nomic-embed-text:latest",
+            "model": "nomic-embed-text:latest"
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "nomic-bert",
+              "nomic-bert.context_length": 2048
+            },
+            "capabilities": [
+              "embedding"
+            ]
+          },
+          "chat": false,
+          "numCtx": 2048,
+          "capabilities": {
+            "tools": false,
+            "parallelTools": false,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 1536,
+            "maxOutput": 512
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "a small context: 2048 tokens, a quarter of it kept for the answer",
+          "source": "documentation",
+          "tag": {
+            "name": "tiny:latest",
+            "model": "tiny:latest"
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "tiny",
+              "tiny.context_length": 2048
+            },
+            "capabilities": [
+              "completion"
+            ]
+          },
+          "chat": true,
+          "numCtx": 2048,
+          "capabilities": {
+            "tools": false,
+            "parallelTools": false,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 1536,
+            "maxOutput": 512
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "an older server whose show has no capabilities list: the model is listed, tools false, the context from model_info",
+          "source": "documentation",
+          "tag": {
+            "name": "mistral:7b",
+            "model": "mistral:7b"
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "llama",
+              "llama.context_length": 32768
+            }
+          },
+          "chat": true,
+          "numCtx": 32768,
+          "capabilities": {
+            "tools": false,
+            "parallelTools": false,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 24576,
+            "maxOutput": 8192
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "model_info without a context length: the conservative 8192",
+          "source": "documentation",
+          "tag": {
+            "name": "odd:latest",
+            "model": "odd:latest"
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "odd"
+            },
+            "capabilities": [
+              "completion",
+              "tools"
+            ]
+          },
+          "chat": true,
+          "numCtx": 8192,
+          "capabilities": {
+            "tools": true,
+            "parallelTools": true,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 6144,
+            "maxOutput": 2048
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "show unreadable (an error or an answer that is not understood): a working model with conservative capabilities and the context of 8192",
+          "source": "documentation",
+          "tag": {
+            "name": "broken:latest",
+            "model": "broken:latest"
+          },
+          "show": null,
+          "chat": true,
+          "numCtx": 8192,
+          "capabilities": {
+            "tools": false,
+            "parallelTools": false,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": false,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 6144,
+            "maxOutput": 2048
+          },
+          "thinking": null,
+          "think": {
+            "low": null,
+            "medium": null,
+            "high": null
+          }
+        },
+        {
+          "name": "a cloud model (remote_host in the list): structured outputs are not supported by the cloud, the context is the one show says",
+          "source": "documentation",
+          "tag": {
+            "name": "gpt-oss:120b-cloud",
+            "model": "gpt-oss:120b-cloud",
+            "remote_model": "gpt-oss:120b",
+            "remote_host": "https://ollama.com:443"
+          },
+          "show": {
+            "parameters": "num_keep 24\nstop \"<|eot_id|>\"",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "llama",
+              "families": [
+                "llama"
+              ],
+              "parameter_size": "8.0B",
+              "quantization_level": "Q4_0"
+            },
+            "model_info": {
+              "general.architecture": "gptoss",
+              "gptoss.context_length": 131072
+            },
+            "capabilities": [
+              "completion",
+              "tools",
+              "thinking"
+            ],
+            "thinking": {
+              "values": [
+                "low",
+                "medium",
+                "high"
+              ],
+              "default": "medium"
+            }
+          },
+          "chat": true,
+          "numCtx": 32768,
+          "capabilities": {
+            "tools": true,
+            "parallelTools": true,
+            "streaming": true,
+            "images": false,
+            "files": false,
+            "reasoning": true,
+            "structuredOutput": false,
+            "promptCaching": false,
+            "contextWindow": 24576,
+            "maxOutput": 8192
+          },
+          "thinking": {
+            "values": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "default": "medium"
+          },
+          "think": {
+            "low": "low",
+            "medium": "medium",
+            "high": "high"
+          }
+        }
+      ]
     }
   }
 }
