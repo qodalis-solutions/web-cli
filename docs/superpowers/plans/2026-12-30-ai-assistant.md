@@ -245,7 +245,7 @@
   - `t_secret` → the secret is absent from the provider's recorded requests, the stored message and the events (the mask is there instead).
   - `tools_search` for a word in a tool's description returns it and adds it to `loadedTools`; the next provider request lists that tool.
   - with `shell: false` no `shell_*` tool is in any provider request; `exclude: ['t_*']` removes the fakes.
-- [ ] **Step 4:** run → FAIL. Implement `turn.ts` and `builtin-tools.ts` (`tools_search`; `docs_search` and `docs_read` over `assistant-guide.json`, an empty array until A8). Run `npx vitest run src/__tests__/ai-turn.test.ts src/__tests__/ai-rules.test.ts` → PASS; `npm run build`.
+- [ ] **Step 4:** run → FAIL. Implement `turn.ts` and `builtin-tools.ts` (`tools_search`; `guide_search` and `guide_read` over `assistant-guide.json`, an empty array until A8). Run `npx vitest run src/__tests__/ai-turn.test.ts src/__tests__/ai-rules.test.ts` → PASS; `npm run build`.
 - [ ] **Step 5:** Commit `AI plugin: the turn, approvals and tool calls`.
 
 ### Task A6: Who a turn runs as, ownership, restart
@@ -320,7 +320,7 @@
 - [ ] **Step 1:** Write each topic (40 to 120 lines): what the person usually asks, the tools to use in order (real names from `toolClasses`), what to check before asking for approval, what to avoid. The flows topic says: read `flows_schema` and `flows_steps`, write YAML, `flows_check_yaml`, `flows_save_draft`, never publish without being asked. The overview repeats: a flow or a job for anything recurring; create things unpublished.
 - [ ] **Step 2:** Failing test for the build tool: the output has one entry per file in file order; a file without a first-level heading fails the build with its name; a tool name in backticks that is not a key of `toolClasses` fails the build with the name and the file.
 - [ ] **Step 3:** Implement, run `node --test tools/build-assistant-guide.test.js` → PASS. Generate the JSON and copy it and the vectors file into server-node. `ai-fixtures-fresh.test.ts` compares both copies with `../web-cli` when that folder exists and skips otherwise.
-- [ ] **Step 4:** In server-node: `docs_search` for `publish` returns the flows topic first; `docs_read` of an unknown topic is an error result listing the topics. `npx vitest run src/__tests__/ai-turn.test.ts src/__tests__/ai-fixtures-fresh.test.ts` → PASS.
+- [ ] **Step 4:** In server-node: `guide_search` for `publish` returns the flows topic first; `guide_read` of an unknown topic is an error result listing the topics. `npx vitest run src/__tests__/ai-turn.test.ts src/__tests__/ai-fixtures-fresh.test.ts` → PASS.
 - [ ] **Step 5:** Commit in both repos: `AI assistant: operator guide and shared vectors`.
 
 ### Task A9: `ai-anthropic`
