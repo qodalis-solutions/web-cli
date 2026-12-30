@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-system",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Processes and information about this terminal",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",

@@ -3,6 +3,50 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v3.1.1
+
+A fix and polish release of 3.1. Every package of this repository, `qodalis` (`qd`) included, is 3.1.1, and it is released together with the servers (`server-node`, `server-python`, `server-dotnet`) and the Console at 3.1.1. The Node server fixes a crash in the secrets routes. There are no changes that need action.
+
+### Fixes
+
+- **Two terminals on one page.** A sub-command that two engines share now points at the shared parent, so one engine's boot no longer changes what the other one sees. A stub's copy stays the parent of an extension's sub-commands until its chunk loads, and only a view points at the shared command.
+- **Package installs with two terminals.** A bundle names the engine that injected it with a per-script token. A queued package install is cancelled when its command is aborted or its engine is destroyed, and the wait for it ends with an abort. A script that never loads is abandoned after 30 seconds.
+- **`--version` reports what the command has.** A command that inherits `--version` reports the inherited version and never an invented `1.0.0`. A command without a version prints the notice that it has none. The language packs and the electron module report `LIBRARY_VERSION`.
+- **Server commands.** A server command that a local command hides is no longer announced at start. `server ls` counts such commands and `server commands` marks them.
+- **Language packs.** The 3.0 strings are checked in every pack, and `command_missing` is reworded in German, Italian and Portuguese.
+- **Electron.** `open` now replaces the built-in command (it is sealed, not an extension) and accepts a bare host. The demo app uses the Qodalis icon.
+- **Tab completion.** A free-text flag that a stub declares no longer loads the command's code.
+
+### History redaction of secrets
+
+- The engine masks parameters that a command declares secret, in every form the parser accepts. An unclosed quote masks to the end of the command. The name-based rule moved from `cli-system` into the engine.
+- `server add` and `server edit` declare their token as secret.
+- After boot, every saved history is run through the redactors once, and a version marker per history key records it, so entries saved by an older version are cleaned up. The rules for declared secrets and this clean-up load after boot as a lazy chunk, and nothing is kept or emitted before they are ready.
+
+### Boot size and speed
+
+- The code that restores packages loads only when a package is saved. The core is back within its size budget.
+- The side panel's plugins load as a lazy chunk, which cuts the docs site's initial bundle from 2.06 MB to 1.28 MB.
+- `@qodalis/cli-text` imports lodash by method, which cuts its standalone bundle from 340 KB to 144 KB.
+- The boot benchmark baseline is the median of eight CI runs instead of one taken on a Mac.
+
+### Publishing
+
+- A peer dependency on a workspace package keeps its range (`^3.0.0`) and no longer becomes the exact version.
+
+### Docs
+
+- Every language of the docs site has the keys of `en.json`: 261 missing keys are translated in the ten languages and nine stale keys are removed. The docs build now fails when a language misses a key or a page uses a key that does not exist.
+- The home page gets the plugin count, `help <command>` is escaped, and `--accent-glow`, `--hover` and `--hover-strong` are real colours in the dark theme.
+- A wrapper host installs `@qodalis/cli-panel`: the migration page, the changelog, the READMEs and the AI guide say so, and "Migrating to 2.0" is translated into the ten languages.
+- The AI guide says that a command's version has no default.
+
+### Build and CI
+
+- CI builds the TypeDoc output, runs a workspace dependency test and runs host smoke tests for the Angular, React and Vue demos.
+- `sync:tsconfig-paths` rewrites the repeated path aliases from the base `tsconfig`.
+- `minimatch` is 11 everywhere except TypeDoc, which stays on 10.
+
 ## v3.1.0
 
 3.1 names the server for what it is: **the Qodalis server**. Every package of this repository, `qodalis` (`qd`) included, is 3.1.0 from now on, and the servers (`server-node`, `server-python`, `server-dotnet`), the Console, the games and `@qodalis/mcp-cli` share that version.
