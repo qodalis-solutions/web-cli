@@ -21,7 +21,7 @@ A password does not go into a connection as plain text if the field accepts a va
 
 1. `secrets_status` says whether the vault is set up and unlocked. `secrets_folders` and `secrets_list` show folders and the names of secrets. They never show values.
 2. `secrets_versions` shows the versions of a secret, `secrets_activity` who read or changed it, `secrets_access` and `secrets_rules` who may use it.
-3. `secrets_set` stores a value; `secrets_generate` creates a random one and stores it, so nobody has to see it. `secrets_rotate` replaces a value.
+3. `secrets_generate` creates a random value and stores it, so nobody has to see it: use it when a new secret is needed. `secrets_set` and `secrets_rotate` take a value; do not use them for a value the person typed in the chat. The person enters those in the Console, and you refer to the secret by its name.
 4. `secrets_mounts` and `secrets_mount-backends` list external stores the vault reads from; `secrets_mount-test` checks one.
 
 ## The rule about values

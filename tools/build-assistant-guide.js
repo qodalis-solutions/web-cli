@@ -2,7 +2,7 @@
 /**
  * Builds the operator guide of the AI assistant: docs/assistant/NN-<topic>.md -> JSON
  * `[{ topic, title, text }]` (spec 2026-12-30-ai-assistant-design.md, section 4.5). The servers bundle the result as
- * `plugins/ai/assistant-guide.json` and the assistant reads it with its `docs_search` and `docs_read` tools.
+ * `plugins/ai/assistant-guide.json` and the assistant reads it with its `guide_search` and `guide_read` tools.
  *
  *   node tools/build-assistant-guide.js [--out <file>] [--dir <guide folder>] [--vectors <vectors file>]
  *
@@ -10,23 +10,32 @@
  *   - a topic file has no first-level heading ("# Title") as its first non-blank line: the title is that heading;
  *   - a backticked tool name is not a key of `toolClasses` in the vectors file (the real tool list).
  *
- * What counts as a tool name: the whole text of an inline `code` span (outside fenced blocks) that is lowercase
- * snake_case with at least one underscore (`flows_save_draft`, `reports_run-status`) and whose first part (before the
- * first underscore) is the first part of some tool in `toolClasses` or of an assistant tool (`tools_`, `docs_`).
- * Everything else is not checked: YAML keys (`on_error`), camelCase, file names, commands, spans with arguments
- * (`flows_run { name }`) and fenced code. The assistant's own tools are not in `toolClasses`, so they are listed here
- * (OWN_TOOLS); `docs_read` and `server_info` are in both.
+ * What counts as a tool name: the whole text of an inline `code` span (outside fenced blocks) that is lowercase snake_case
+ * with at least one underscore (`flows_save_draft`, `reports_run-status`). Every such span must be a key of `toolClasses`
+ * or one of the assistant's own tools (OWN_TOOLS), unless it is listed in NOT_TOOLS (words that are snake_case but no
+ * tool, such as a YAML key like `on_error`; empty today). A span that ends in `_*` (`config_*`) names a family: it must be
+ * the prefix of at least one tool. Not checked: camelCase, file names, spans with arguments (`flows_run { name }`) and
+ * fenced code.
  */
 const fs = require("fs");
 const path = require("path");
 
 const root = path.resolve(__dirname, "..");
-const OWN_TOOLS = ["tools_search", "docs_search", "docs_read", "server_info"];
+const OWN_TOOLS = ["tools_search", "guide_search", "guide_read", "server_info"];
+/** snake_case words in the guide that are not tools (YAML keys and the like). */
+const NOT_TOOLS = [];
 const NAME_SHAPE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+(?:-[a-z0-9]+)*)+$/;
+const FAMILY_SHAPE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+(?:-[a-z0-9]+)*)*_\*$/;
 
-/** True when `token` looks like a tool name of a known family (see the header). */
-function isToolName(token, prefixes) {
-  return NAME_SHAPE.test(token) && prefixes.has(token.split("_")[0]);
+/** Why `token` is not acceptable in the guide, or "" when it is fine (see the header for the rule). */
+function toolProblem(token, known) {
+  if (NOT_TOOLS.includes(token)) return "";
+  if (FAMILY_SHAPE.test(token)) {
+    const prefix = token.slice(0, -1);
+    return [...known].some((n) => n.startsWith(prefix)) ? "" : "matches no tool";
+  }
+  if (NAME_SHAPE.test(token) && !known.has(token)) return "is not a tool of this server (not in toolClasses)";
+  return "";
 }
 
 /** The inline code spans of a Markdown text, fenced blocks skipped. */
@@ -49,7 +58,6 @@ function buildGuide(dir, vectorsFile) {
   const toolClasses = JSON.parse(fs.readFileSync(vectorsFile, "utf8")).toolClasses;
   if (!toolClasses || typeof toolClasses !== "object") throw new Error(`${vectorsFile} has no toolClasses`);
   const known = new Set([...Object.keys(toolClasses), ...OWN_TOOLS]);
-  const prefixes = new Set([...known].map((n) => n.split("_")[0]));
   const files = fs.readdirSync(dir).filter((f) => /^\d+-.+\.md$/.test(f)).sort();
   if (files.length === 0) throw new Error(`no topic files (NN-name.md) in ${dir}`);
   return files.map((file) => {
@@ -58,7 +66,8 @@ function buildGuide(dir, vectorsFile) {
     const heading = first && /^# (\S.*)$/.exec(first);
     if (!heading) throw new Error(`${file}: the first line must be a first-level heading ("# Title")`);
     for (const span of inlineSpans(text)) {
-      if (isToolName(span, prefixes) && !known.has(span)) throw new Error(`${file}: \`${span}\` is not a tool of this server (not in toolClasses)`);
+      const problem = toolProblem(span, known);
+      if (problem) throw new Error(`${file}: \`${span}\` ${problem}`);
     }
     return { topic: file.replace(/^\d+-/, "").replace(/\.md$/, ""), title: heading[1].trim(), text };
   });
@@ -76,7 +85,7 @@ function main(argv) {
   else process.stdout.write(json);
 }
 
-module.exports = { buildGuide, isToolName, OWN_TOOLS };
+module.exports = { buildGuide, toolProblem, OWN_TOOLS, NOT_TOOLS };
 
 if (require.main === module) {
   try {

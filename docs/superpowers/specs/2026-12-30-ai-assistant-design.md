@@ -400,7 +400,7 @@ Built-in tools of the plugin (all `read`):
 | Tool | Does |
 |---|---|
 | `tools_search { query, limit?=8 }` | names, descriptions and schemas of visible tools matching the words (name, description, provider) |
-| `docs_search { query }`, `docs_read { topic }` | the operator guide bundled with the plugin |
+| `guide_search { query }`, `guide_read { topic }` | the operator guide bundled with the plugin (not the docs plugin's `docs_list` and `docs_read`, which stay server tools) |
 | `server_info` | already a server tool; always in the list |
 
 The list is sorted by name so the prompt prefix stays stable for caching.
@@ -675,7 +675,7 @@ Console), then mcp-cli's guide snapshot.
 
 - SDK or plain HTTP per provider and language, within the rule of section 2.
 - The token estimate used for the 70% rule (a characters-per-token ratio is enough).
-- The search used by `tools_search` and `docs_search` (word matching is enough; no embeddings).
+- The search used by `tools_search` and `guide_search` (word matching is enough; no embeddings).
 - How another copy of the server hands a stop or an approval to the copy that owns the turn (the event bus is
   suggested).
 - The exact form generated from a tool's schema in the approval card.

@@ -11,7 +11,7 @@ const os = require("os");
 const path = require("path");
 const { execFileSync, spawnSync } = require("child_process");
 
-const { buildGuide, isToolName } = require("./build-assistant-guide.js");
+const { buildGuide, toolProblem } = require("./build-assistant-guide.js");
 
 let dir;
 let vectors;
@@ -50,17 +50,31 @@ test("a backticked tool name that is not in toolClasses fails with the name and 
 test("known tools, the plugin's own tools, hyphenated names, YAML keys and fenced code pass", () => {
   write(
     "01-a.md",
-    "# A\n\n`flows_list`, `tools_search`, `docs_search`, `docs_read`, `reports_run-status`, `on_error`, `expectedRevision`, `qd.yaml`, `flows_save_draft { name }`.\n\n```yaml\nuse: flows_nope\n```\n",
+    "# A\n\n`flows_list`, `tools_search`, `guide_search`, `guide_read`, `reports_run-status`, `flows_*`, `expectedRevision`, `qd.yaml`, `flows_save_draft { name }`.\n\n```yaml\nuse: flows_nope\n```\n",
   );
   assert.equal(buildGuide(dir, vectors).length, 1);
 });
 
-test("isToolName: a snake_case word whose first part is a prefix of a known tool", () => {
-  const prefixes = new Set(["flows", "tools"]);
-  assert.equal(isToolName("flows_nope", prefixes), true);
-  assert.equal(isToolName("on_error", prefixes), false);
-  assert.equal(isToolName("flows", prefixes), false);
-  assert.equal(isToolName("Flows_list", prefixes), false);
+for (const [name, text, pattern] of [
+  ["a typo in the first part of a name", "`flow_save_draft`", /flow_save_draft/],
+  ["a family that does not exist yet", "`plugins_install`", /plugins_install/],
+  ["a wildcard that matches no tool", "`nothing_*`", /nothing_\*.*no tool/],
+  ["a snake_case word that is no tool (a YAML key)", "`on_error`", /on_error/],
+  ["the old built-in names", "`docs_search`", /docs_search/],
+]) {
+  test(`${name} fails with the word and the file`, () => {
+    write("04-x.md", `# X\n\n${text}\n`);
+    assert.throws(() => buildGuide(dir, vectors), (e) => pattern.test(e.message) && /04-x\.md/.test(e.message));
+  });
+}
+
+test("toolProblem: names, families and NOT_TOOLS", () => {
+  const known = new Set(["flows_list", "flows_runs"]);
+  assert.equal(toolProblem("flows_list", known), "");
+  assert.equal(toolProblem("flows_*", known), "");
+  assert.equal(toolProblem("flows_run_x", known) === "", false);
+  assert.equal(toolProblem("flows", known), "");
+  assert.equal(toolProblem("expectedRevision", known), "");
 });
 
 test("an empty folder fails", () => {
