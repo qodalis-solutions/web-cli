@@ -765,6 +765,18 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/plugins/ai:
+    dependencies:
+      '@qodalis/cli-core':
+        specifier: workspace:*
+        version: link:../../core
+      '@qodalis/cli-markdown':
+        specifier: workspace:^
+        version: link:../markdown
+      '@qodalis/cli-server':
+        specifier: workspace:^
+        version: link:../server
+
   packages/plugins/browser:
     dependencies:
       '@qodalis/cli-core':

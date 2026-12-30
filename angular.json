@@ -837,6 +837,23 @@
           }
         }
       }
+    },
+    "ai": {
+      "projectType": "library",
+      "root": "packages/plugins/ai",
+      "sourceRoot": "packages/plugins/ai/src",
+      "architect": {
+        "test": {
+          "builder": "@angular-devkit/build-angular:karma",
+          "options": {
+            "tsConfig": "packages/plugins/ai/tsconfig.spec.json",
+            "polyfills": [
+              "zone.js",
+              "zone.js/testing"
+            ]
+          }
+        }
+      }
     }
   },
   "cli": {
