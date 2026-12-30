@@ -1,0 +1,321 @@
+import {
+    CliCommandCategory,
+    CliProcessCommand,
+    CliProcessorMetadata,
+    DefaultLibraryAuthor,
+    ICliCommandParameterDescriptor,
+    ICliCommandProcessor,
+    ICliExecutionContext,
+} from '@qodalis/cli-core';
+import { renderMarkdown } from '@qodalis/cli-markdown';
+import { AiApiError, AiClient, AiClientError, AiConversationView } from '../services/ai-client';
+import { errorText, runTurn, tr } from '../services/turn';
+import { cleanLine, cleanText, dim, toolCallLine, withoutModelFields } from '../render';
+import { LIBRARY_VERSION } from '../version';
+
+const SERVER_PARAMETER: ICliCommandParameterDescriptor = {
+    name: 'server',
+    aliases: ['s'],
+    description: 'The server to ask (default: the default server)',
+    required: false,
+    type: 'string',
+};
+
+const JSON_PARAMETER: ICliCommandParameterDescriptor = {
+    name: 'json',
+    description: 'Write the result as JSON',
+    required: false,
+    type: 'boolean',
+};
+
+const PAGE_PARAMETERS: ICliCommandParameterDescriptor[] = [
+    { name: 'page', description: 'The page of the list (from 1)', required: false, type: 'number' },
+    { name: 'size', description: 'How many entries a page has', required: false, type: 'number' },
+];
+
+/** The text after the command words, as one string. */
+function textOf(command: CliProcessCommand): string {
+    const words = command.positionals?.length ? command.positionals.join(' ') : (command.value ?? '');
+    return words.trim();
+}
+
+/**
+ * Runs `work` with a client for the server the command names; a failure becomes a message and exit code 1, never a stack.
+ */
+async function withClient(
+    context: ICliExecutionContext,
+    command: CliProcessCommand,
+    work: (client: AiClient) => Promise<void>,
+): Promise<void> {
+    const fail = (message: string) => {
+        context.writer.writeError(message);
+        context.process?.exit(1);
+    };
+    try {
+        await work(new AiClient(context, command.args['server'] as string | undefined));
+    } catch (error) {
+        if (context.signal?.aborted) return;
+        if (error instanceof AiClientError) {
+            if (error.code === 'no_server') {
+                fail(tr(context, 'cli.ai.no_server', 'No server is connected. Connect one with `server add`, then try again.'));
+            } else {
+                const linked = error.known.length ? error.known.join(', ') : tr(context, 'cli.ai.none', 'none');
+                fail(tr(context, 'cli.ai.unknown_server', `${error.message} Linked servers: {servers}`, { servers: linked }));
+            }
+        } else if (error instanceof AiApiError) {
+            fail(errorText(context, error.code, error.message, error.status));
+        } else {
+            fail(tr(context, 'cli.ai.unreachable', 'Cannot reach the server.'));
+        }
+    }
+}
+
+function paging(command: CliProcessCommand): { page?: number; size?: number } {
+    const page = Number(command.args['page']);
+    const size = Number(command.args['size']);
+    return { ...(page >= 1 ? { page: Math.floor(page) } : {}), ...(size >= 1 ? { size: Math.floor(size) } : {}) };
+}
+
+/** Asks one question in a new conversation. */
+async function ask(context: ICliExecutionContext, client: AiClient, text: string): Promise<string> {
+    const conversation = await client.create();
+    await runTurn(context, client, conversation.id, async () => client.send(conversation.id, text));
+    return conversation.id;
+}
+
+function writeConversationId(context: ICliExecutionContext, id: string): void {
+    context.writer.writeln();
+    context.writer.writeln(dim(tr(context, 'cli.ai.conversation', 'Conversation {id}. Continue it with: ai chat --continue {id}', { id: cleanLine(id, 80) })));
+}
+
+class CliAiChatProcessor implements ICliCommandProcessor {
+    command = 'chat';
+    description = 'Talk with the assistant: one line per turn, an empty line ends';
+    metadata: CliProcessorMetadata = { icon: '💬' };
+    processors: ICliCommandProcessor[] = [];
+    parameters: ICliCommandParameterDescriptor[] = [
+        { name: 'continue', description: 'The id of a conversation to go on with', required: false, type: 'string' },
+        SERVER_PARAMETER,
+    ];
+
+    async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
+        await withClient(context, command, async (client) => {
+            let id = command.args['continue'] as string | undefined;
+            let pending: AiConversationView | undefined;
+            if (id) {
+                pending = await client.get(id);
+                if (pending.status === 'interrupted' || pending.status === 'waiting_approval') {
+                    const conversation = pending;
+                    await runTurn(context, client, conversation.id, async () =>
+                        conversation.status === 'interrupted'
+                            ? client.resume(conversation.id)
+                            : { seq: conversation.lastSeq, waiting: true },
+                    );
+                }
+            }
+            context.writer.writeln(dim(tr(context, 'cli.ai.chat_hint', 'An empty line ends the conversation.')));
+            for (;;) {
+                if (context.signal?.aborted) break;
+                const line = await context.reader.readLine(tr(context, 'cli.ai.prompt', 'You> '));
+                if (line === null || !line.trim()) break;
+                if (!id) id = (await client.create()).id;
+                const conversationId = id;
+                await runTurn(context, client, conversationId, () => client.send(conversationId, line.trim()));
+            }
+            if (id) writeConversationId(context, id);
+        });
+    }
+}
+
+class CliAiHistoryProcessor implements ICliCommandProcessor {
+    command = 'history';
+    description = 'List your conversations with the assistant';
+    metadata: CliProcessorMetadata = { icon: '🕘' };
+    processors: ICliCommandProcessor[] = [];
+    parameters: ICliCommandParameterDescriptor[] = [JSON_PARAMETER, ...PAGE_PARAMETERS, SERVER_PARAMETER];
+
+    async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
+        await withClient(context, command, async (client) => {
+            const result = await client.list(paging(command));
+            if (command.args['json']) {
+                context.writer.writeJson(withoutModelFields(result));
+                return;
+            }
+            if (!result.items.length) {
+                context.writer.writeln(tr(context, 'cli.ai.no_conversations', 'No conversations yet. Start one with: ai <request>'));
+                return;
+            }
+            context.writer.writeTable(
+                [tr(context, 'cli.ai.col_id', 'Id'), tr(context, 'cli.ai.col_title', 'Title'), tr(context, 'cli.ai.col_status', 'Status'), tr(context, 'cli.ai.col_updated', 'Updated')],
+                result.items.map((c) => [cleanLine(c.id, 40), cleanLine(c.title || '-', 60), cleanLine(c.status, 20), cleanLine(c.updatedAt ?? '', 30)]),
+            );
+            context.writer.writeln(dim(tr(context, 'cli.ai.total', '{total} conversations', { total: result.total })));
+        });
+    }
+}
+
+class CliAiShowProcessor implements ICliCommandProcessor {
+    command = 'show';
+    description = 'Show the messages of a conversation';
+    metadata: CliProcessorMetadata = { icon: '📜' };
+    processors: ICliCommandProcessor[] = [];
+    acceptsRawInput = true;
+    valueRequired = true;
+    parameters: ICliCommandParameterDescriptor[] = [JSON_PARAMETER, SERVER_PARAMETER];
+
+    async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
+        const id = textOf(command);
+        if (!id) {
+            context.writer.writeError(tr(context, 'cli.ai.show_usage', 'Usage: ai show <conversation id>'));
+            context.process?.exit(1);
+            return;
+        }
+        await withClient(context, command, async (client) => {
+            const items: Record<string, any>[] = [];
+            for (let page = 1; page <= 50; page++) {
+                const result = await client.messages(id, { page, size: 100 });
+                items.push(...result.items);
+                if (!result.items.length || items.length >= result.total) break;
+            }
+            if (command.args['json']) {
+                context.writer.writeJson(withoutModelFields(items));
+                return;
+            }
+            const cols = context.terminal?.cols || 80;
+            for (const message of items) {
+                const parts: Record<string, any>[] = Array.isArray(message['parts']) ? message['parts'] : [];
+                if (message['role'] === 'user') {
+                    context.writer.writeln(`\x1b[1m${tr(context, 'cli.ai.you', 'You')}:\x1b[0m ${cleanText(parts.filter((p) => p['kind'] === 'text').map((p) => p['text']).join('\n'))}`);
+                } else if (message['role'] === 'assistant') {
+                    for (const part of parts) {
+                        if (part['kind'] === 'text') renderMarkdown(cleanText(part['text'])).forEach((l) => context.writer.writeln(l));
+                        else if (part['kind'] === 'tool-call') context.writer.writeln(toolCallLine({ name: part['name'], args: part['args'] }, cols));
+                    }
+                } else if (message['result']?.isError) {
+                    context.writer.writeln(dim(`  ✗ ${cleanLine(message['result'].text, cols - 6)}`));
+                }
+                context.writer.writeln();
+            }
+        });
+    }
+}
+
+class CliAiUsageProcessor implements ICliCommandProcessor {
+    command = 'usage';
+    description = 'Show how many tokens you used, by day';
+    metadata: CliProcessorMetadata = { icon: '📊' };
+    processors: ICliCommandProcessor[] = [];
+    parameters: ICliCommandParameterDescriptor[] = [JSON_PARAMETER, SERVER_PARAMETER];
+
+    async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
+        await withClient(context, command, async (client) => {
+            const rows: Record<string, any>[] = [];
+            for (let page = 1; page <= 10; page++) {
+                const result = await client.usage({ page, size: 100 });
+                rows.push(...result.items);
+                if (!result.items.length || rows.length >= result.total) break;
+            }
+            // A person with a wider permission gets a row per model: the days are one row each here
+            const byDay = new Map<string, { day: string; input: number; output: number; billable: number }>();
+            for (const row of rows) {
+                const day = String(row['day'] ?? '');
+                const entry = byDay.get(day) ?? { day, input: 0, output: 0, billable: 0 };
+                entry.input += Number(row['input']) || 0;
+                entry.output += Number(row['output']) || 0;
+                entry.billable += Number(row['billable']) || 0;
+                byDay.set(day, entry);
+            }
+            const days = [...byDay.values()];
+            if (command.args['json']) {
+                context.writer.writeJson({ items: days, total: days.length });
+                return;
+            }
+            if (!days.length) {
+                context.writer.writeln(tr(context, 'cli.ai.no_usage', 'No usage in this period.'));
+                return;
+            }
+            context.writer.writeTable(
+                [tr(context, 'cli.ai.col_day', 'Day'), tr(context, 'cli.ai.col_input', 'Input'), tr(context, 'cli.ai.col_output', 'Output'), tr(context, 'cli.ai.col_billable', 'Billable')],
+                days.map((d) => [cleanLine(d.day, 20), String(d.input), String(d.output), String(d.billable)]),
+            );
+        });
+    }
+}
+
+/**
+ * `ai`. The engine finds a command by its words and answers "Command not found" for a word that is no registered
+ * sub-command, so a command that takes free text (`ai what jobs run?`) cannot register `chat`, `history`, `show` and `usage`
+ * as nested processors: it keeps them as its own handlers and reads the first word itself.
+ */
+export class CliAiCommandProcessor implements ICliCommandProcessor {
+    command = 'ai';
+
+    description = "Ask the server's assistant";
+
+    author = DefaultLibraryAuthor;
+
+    version = LIBRARY_VERSION;
+
+    acceptsRawInput = true;
+
+    /** The options of the command and of its sub-commands: the engine then reads their values as options, not as text. */
+    parameters: ICliCommandParameterDescriptor[] = [
+        SERVER_PARAMETER,
+        JSON_PARAMETER,
+        ...PAGE_PARAMETERS,
+        { name: 'continue', description: 'ai chat: the id of a conversation to go on with', required: false, type: 'string' },
+    ];
+
+    processors?: ICliCommandProcessor[] | undefined = [];
+
+    /** chat, history, show and usage. */
+    readonly subCommands: ICliCommandProcessor[] = [
+        new CliAiChatProcessor(),
+        new CliAiHistoryProcessor(),
+        new CliAiShowProcessor(),
+        new CliAiUsageProcessor(),
+    ];
+
+    metadata: CliProcessorMetadata = {
+        module: 'productivity' satisfies CliCommandCategory,
+        icon: '✨',
+    };
+
+    async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
+        const words = command.positionals?.length ? command.positionals : (command.value ?? '').split(/\s+/).filter(Boolean);
+        const sub = this.subCommands.find((s) => s.command === words[0]?.toLowerCase());
+        if (sub) {
+            const rest = words.slice(1);
+            await sub.processCommand(
+                { ...command, command: `ai ${sub.command}`, value: rest.join(' '), positionals: rest },
+                context,
+            );
+            return;
+        }
+        const text = textOf(command);
+        if (!text) {
+            this.writeHelp(context);
+            return;
+        }
+        await withClient(context, command, async (client) => {
+            const id = await ask(context, client, text);
+            writeConversationId(context, id);
+        });
+    }
+
+    private writeHelp(context: ICliExecutionContext): void {
+        const writer = context.writer;
+        writer.writeln(this.description);
+        writer.writeln();
+        writer.writeln(`  ai <request>               ${tr(context, 'cli.ai.help_ask', 'ask once, in a new conversation')}`);
+        for (const sub of this.subCommands) {
+            writer.writeln(`  ai ${(sub.command + (sub.command === 'show' ? ' <id>' : '')).padEnd(23)}${tr(context, `cli.ai.help_${sub.command}`, sub.description ?? '')}`);
+        }
+        writer.writeln();
+        writer.writeln(dim('  --server <name>   --json (history, show, usage)   --continue <id> (chat)'));
+    }
+
+    writeDescription(context: ICliExecutionContext): void {
+        context.writer.writeln(this.description!);
+    }
+}

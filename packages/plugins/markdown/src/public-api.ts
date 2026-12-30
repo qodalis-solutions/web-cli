@@ -4,6 +4,7 @@
 
 export * from './lib/processors/cli-markdown-command-processor';
 export * from './lib/version';
+export { renderMarkdown } from './lib/markdown-renderer';
 
 import { ICliModule } from '@qodalis/cli-core';
 import { CliMarkdownCommandProcessor } from './lib/processors/cli-markdown-command-processor';

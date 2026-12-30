@@ -1,0 +1,334 @@
+import { AiRig, sse } from './rig';
+import { retryPolicy } from '../lib/services/turn';
+
+const CONV = { id: 'c1', title: '', status: 'idle', lastSeq: 0 };
+
+/** A rig whose server creates conversation c1 and answers a message with the given stream. */
+function rigWith(stream: string[], extra: { hold?: boolean } = {}): AiRig {
+    const rig = new AiRig();
+    rig.on('POST /conversations', { status: 201, json: CONV });
+    rig.on('POST /conversations/:id/messages', { status: 202, json: { turnId: 't1', seq: 1 } });
+    rig.on('GET /conversations/:id/events', { sse: stream, hold: extra.hold });
+    return rig;
+}
+
+const TURN = sse('turn', 1, { turnId: 't1' });
+const DONE = sse('done', 9, { status: 'completed' });
+
+describe('ai <request>', () => {
+    beforeEach(() => (retryPolicy.delayMs = 0));
+
+    it('creates a conversation, posts the message, writes the text and ends with the conversation id', async () => {
+        const rig = rigWith([TURN, sse('text', 2, { messageId: 'm', delta: 'Hello ' }), sse('text', 3, { messageId: 'm', delta: 'there' }), DONE]);
+        await rig.run([], { value: 'hello' });
+
+        expect(rig.called('POST /conversations').length).toBe(1);
+        expect(rig.called('POST /conversations/c1/messages')[0].body).toEqual({ text: 'hello' });
+        const events = rig.called('GET /conversations/c1/events');
+        expect(events.length).toBe(1);
+        expect(events[0].query.get('after')).toBe('1');
+        expect(rig.text).toContain('Hello there');
+        expect(rig.out[rig.out.length - 1]).toContain('c1');
+    });
+
+    it('sends the X-Qd-Language header with the terminal language on every request', async () => {
+        const rig = rigWith([TURN, DONE]);
+        await rig.run([], { value: 'hi' });
+        expect(rig.requests.length).toBeGreaterThanOrEqual(3);
+        for (const request of rig.requests) expect(request.headers['x-qd-language']).toBe('de');
+    });
+
+    it('never shows an event twice (a stream that repeats a seq)', async () => {
+        const rig = rigWith([TURN, sse('text', 2, { messageId: 'm', delta: 'once' }), sse('text', 2, { messageId: 'm', delta: 'once' }), DONE]);
+        await rig.run([], { value: 'hi' });
+        expect(rig.text.split('once').length - 1).toBe(1);
+    });
+
+    it('shows a tool call as a line, and its result blocks with the server renderer', async () => {
+        const rig = rigWith([
+            TURN,
+            sse('tool-call', 2, { callId: 'k1', name: 'jobs_list', title: 'List the jobs', args: { a: 1 }, class: 'read' }),
+            sse('tool-result', 3, { callId: 'k1', isError: false, text: 'x', truncated: false, blocks: [{ type: 'heading', text: 'Jobs', level: 2 }] }),
+            DONE,
+        ]);
+        await rig.run([], { value: 'jobs' });
+        expect(rig.text).toContain('List the jobs');
+        expect(rig.text).toContain('Jobs');
+    });
+
+    it('does not let text, tool arguments and results from the server write control sequences', async () => {
+        const evil = '\x1b]0;pwned\x07\x1b[2Jboom\x1b[31m';
+        const rig = rigWith([
+            TURN,
+            sse('text', 2, { messageId: 'm', delta: `before ${evil} after\n` }),
+            sse('tool-call', 3, { callId: 'k1', name: 't', title: `title ${evil}`, args: { path: evil }, class: 'read' }),
+            sse('tool-result', 4, { callId: 'k1', isError: true, text: `failed ${evil}`, truncated: false }),
+            DONE,
+        ]);
+        await rig.run([], { value: 'x' });
+        const text = rig.text;
+        expect(text).not.toContain('\x1b]');
+        expect(text).not.toContain('\x07');
+        expect(text).not.toContain('\x1b[2J');
+        expect(text).toContain('boom');
+    });
+
+    it('prints a message for each end status that is not completed', async () => {
+        const rig = rigWith([TURN, sse('done', 2, { status: 'stopped' })]);
+        await rig.run([], { value: 'x' });
+        expect(rig.text.toLowerCase()).toContain('stopped');
+
+        const limit = rigWith([TURN, sse('done', 2, { status: 'limit', code: 'budget_user', message: 'You used your daily limit.' })]);
+        await limit.run([], { value: 'x' });
+        expect(limit.text.toLowerCase()).toContain('limit');
+    });
+});
+
+describe('approvals in the terminal', () => {
+    beforeEach(() => (retryPolicy.delayMs = 0));
+
+    const approval = (canGrant: boolean, preview?: unknown[]) => ({
+        id: 'a1',
+        callId: 'k1',
+        tool: 'jobs_trigger',
+        args: { id: 'j1' },
+        class: 'change',
+        canGrant,
+        status: 'pending',
+        ...(preview ? { preview } : {}),
+    });
+
+    function approvalRig(canGrant: boolean, preview?: unknown[]): AiRig {
+        const rig = new AiRig();
+        rig.on('POST /conversations', { status: 201, json: CONV });
+        rig.on('POST /conversations/:id/messages', { status: 202, json: { turnId: 't1', seq: 1 } });
+        rig.on(
+            'GET /conversations/:id/events',
+            { sse: [TURN, sse('approval', 2, approval(canGrant, preview)), sse('done', 3, { status: 'waiting_approval' })] },
+            { sse: [sse('text', 4, { messageId: 'm', delta: 'Triggered.' }), sse('done', 5, { status: 'completed' })] },
+        );
+        rig.on('POST /conversations/:id/approvals/:aid', { status: 202, json: {} });
+        return rig;
+    }
+
+    it('shows the preview and offers Run, Run (don\'t ask again) and No, then posts the choice and goes on', async () => {
+        const rig = approvalRig(true, [{ type: 'diff', value: '--- a\n+++ b\n-old\n+new', title: 'Change' }]);
+        rig.selectAnswers = ['conversation'];
+        await rig.run([], { value: 'run it' });
+
+        expect(rig.selects.length).toBe(1);
+        expect(rig.selects[0].options.map((o) => o.label)).toEqual(['Run', "Run, don't ask again", 'No']);
+        expect(rig.text).toContain('+new');
+        expect(rig.text).toContain('jobs_trigger');
+        expect(rig.called('POST /conversations/c1/approvals/a1')[0].body).toEqual({ decision: 'approve', scope: 'conversation' });
+        const streams = rig.called('GET /conversations/c1/events');
+        expect(streams.length).toBe(2);
+        expect(streams[1].query.get('after')).toBe('3');
+        expect(rig.text).toContain('Triggered.');
+    });
+
+    it('leaves out "don\'t ask again" when the approval cannot be granted', async () => {
+        const rig = approvalRig(false);
+        rig.selectAnswers = ['once'];
+        await rig.run([], { value: 'run it' });
+        expect(rig.selects[0].options.map((o) => o.label)).toEqual(['Run', 'No']);
+        expect(rig.called('POST /conversations/c1/approvals/a1')[0].body).toEqual({ decision: 'approve', scope: 'once' });
+    });
+
+    it('posts deny for No', async () => {
+        const rig = approvalRig(true);
+        rig.selectAnswers = ['deny'];
+        await rig.run([], { value: 'run it' });
+        expect(rig.called('POST /conversations/c1/approvals/a1')[0].body).toEqual({ decision: 'deny' });
+    });
+
+    it('posts deny when the reader returns null (aborted)', async () => {
+        const rig = approvalRig(true);
+        rig.selectAnswers = [null];
+        await rig.run([], { value: 'run it' });
+        expect(rig.called('POST /conversations/c1/approvals/a1')[0].body).toEqual({ decision: 'deny' });
+    });
+
+    it('reloads the conversation on approval_stale and goes on without asking again', async () => {
+        const rig = approvalRig(true);
+        rig.on('POST /conversations/:id/approvals/:aid', { status: 409, json: { error: 'approval_stale', message: 'decided already' } });
+        rig.on('GET /conversations/:id', { json: { ...CONV, status: 'running', approvals: [] } });
+        rig.selectAnswers = ['once'];
+        await rig.run([], { value: 'run it' });
+        expect(rig.selects.length).toBe(1);
+        expect(rig.called('GET /conversations/c1').length).toBe(1);
+        expect(rig.text).toContain('Triggered.');
+    });
+});
+
+describe('ai: stopping, errors and the server', () => {
+    beforeEach(() => (retryPolicy.delayMs = 0));
+
+    it('posts /stop on Ctrl+C (the command signal aborts)', async () => {
+        const rig = rigWith([TURN, sse('text', 2, { messageId: 'm', delta: 'thinking' })], { hold: true });
+        rig.on('POST /conversations/:id/stop', { status: 202, json: {} });
+        const running = rig.run([], { value: 'long task' });
+        await new Promise((r) => setTimeout(r, 50));
+        rig.abortController.abort();
+        await running;
+        expect(rig.called('POST /conversations/c1/stop').length).toBe(1);
+    });
+
+    it('attaches to the running turn when the conversation answers turn_running', async () => {
+        const rig = rigWith([sse('text', 8, { messageId: 'm', delta: 'still going' }), DONE]);
+        rig.on('POST /conversations/:id/messages', { status: 409, json: { error: 'turn_running', message: 'running' } });
+        rig.on('GET /conversations/:id', { json: { ...CONV, status: 'running', lastSeq: 7, approvals: [] } });
+        await rig.run([], { value: 'again' });
+        expect(rig.called('GET /conversations/c1/events')[0].query.get('after')).toBe('7');
+        expect(rig.text).toContain('still going');
+    });
+
+    it('retries the stream when the server is shutting down, and says it restarts', async () => {
+        const rig = rigWith([]);
+        rig.on(
+            'GET /conversations/:id/events',
+            { status: 503, json: { error: 'shutting_down', message: 'bye' } },
+            { sse: [TURN, sse('text', 2, { messageId: 'm', delta: 'back' }), DONE] },
+        );
+        await rig.run([], { value: 'x' });
+        expect(rig.called('GET /conversations/c1/events').length).toBe(2);
+        expect(rig.text.toLowerCase()).toContain('restart');
+        expect(rig.text).toContain('back');
+    });
+
+    it('says an administrator must set the assistant up on not_configured', async () => {
+        const rig = new AiRig();
+        rig.on('POST /conversations', { status: 503, json: { error: 'not_configured', message: 'no' } });
+        await rig.run([], { value: 'hi' });
+        expect(rig.text.toLowerCase()).toContain('administrator');
+        expect(rig.exits).toEqual([1]);
+    });
+
+    it('says to connect a server when none is connected', async () => {
+        const rig = new AiRig({ servers: [] });
+        await rig.run([], { value: 'hi' });
+        expect(rig.text.toLowerCase()).toContain('connect');
+        expect(rig.requests.length).toBe(0);
+    });
+
+    it('uses the server named by --server and names the linked servers when it is unknown', async () => {
+        const rig = new AiRig({ servers: [{ name: 'node', url: 'http://node.test' }, { name: 'py', url: 'http://py.test' }] });
+        rig.on('POST /conversations', { status: 201, json: CONV });
+        rig.on('POST /conversations/:id/messages', { status: 202, json: { turnId: 't', seq: 1 } });
+        rig.on('GET /conversations/:id/events', { sse: [DONE] });
+        await rig.run([], { value: 'hi', args: { server: 'py' } });
+        expect(rig.requests[0].url.startsWith('http://py.test/api/v1/qd/ai')).toBeTrue();
+
+        const unknown = new AiRig({ servers: [{ name: 'node', url: 'http://node.test' }, { name: 'py', url: 'http://py.test' }] });
+        await unknown.run([], { value: 'hi', args: { server: 'nope' } });
+        expect(unknown.text).toContain('nope');
+        expect(unknown.text).toContain('node');
+        expect(unknown.text).toContain('py');
+        expect(unknown.requests.length).toBe(0);
+    });
+
+    it('finds a server the manager has linked (not in the host options)', async () => {
+        const rig = new AiRig({ servers: [], connections: { team: { url: 'http://team.test' } } });
+        rig.on('POST /conversations', { status: 201, json: CONV });
+        rig.on('POST /conversations/:id/messages', { status: 202, json: { turnId: 't', seq: 1 } });
+        rig.on('GET /conversations/:id/events', { sse: [DONE] });
+        await rig.run([], { value: 'hi', args: { server: 'team' } });
+        expect(rig.requests[0].url.startsWith('http://team.test/api/v1/qd/ai')).toBeTrue();
+    });
+});
+
+describe('ai chat', () => {
+    beforeEach(() => (retryPolicy.delayMs = 0));
+
+    it('loops, one turn per line, until an empty line', async () => {
+        const rig = rigWith([TURN, sse('text', 2, { messageId: 'm', delta: 'ok' }), DONE]);
+        rig.lineAnswers = ['first', 'second', ''];
+        await rig.run(['chat']);
+        expect(rig.called('POST /conversations').length).toBe(1);
+        expect(rig.called('POST /conversations/c1/messages').map((r) => r.body.text)).toEqual(['first', 'second']);
+        expect(rig.out[rig.out.length - 1]).toContain('c1');
+    });
+
+    it('ends on Ctrl+D (null) and continues an existing conversation with --continue', async () => {
+        const rig = rigWith([TURN, DONE]);
+        rig.on('GET /conversations/:id', { json: { ...CONV, id: 'old', status: 'idle', approvals: [] } });
+        rig.on('POST /conversations/:id/messages', { status: 202, json: { turnId: 't', seq: 1 } });
+        rig.lineAnswers = ['more', null];
+        await rig.run(['chat'], { args: { continue: 'old' } });
+        expect(rig.called('POST /conversations').length).toBe(0);
+        expect(rig.called('POST /conversations/old/messages').length).toBe(1);
+    });
+});
+
+describe('ai history, show and usage', () => {
+    it('history --json writes JSON, without provider or model fields', async () => {
+        const rig = new AiRig();
+        rig.on('GET /conversations', { json: { items: [{ id: 'c1', title: 'T', status: 'idle', providerType: 'anthropic', model: 'claude-x', updatedAt: '2026-12-30T10:00:00Z' }], total: 1 } });
+        await rig.run(['history'], { args: { json: true } });
+        expect(rig.json.length).toBe(1);
+        expect(JSON.stringify(rig.json[0])).toContain('c1');
+        expect(rig.text).not.toMatch(/anthropic|claude/i);
+    });
+
+    it('history lists the conversations in a table with the paging asked for', async () => {
+        const rig = new AiRig();
+        rig.on('GET /conversations', { json: { items: [{ id: 'c1', title: 'First', status: 'idle', updatedAt: '2026-12-30T10:00:00Z' }], total: 1 } });
+        await rig.run(['history'], { args: { page: 2, size: 5 } });
+        const request = rig.called('GET /conversations')[0];
+        expect(request.query.get('page')).toBe('2');
+        expect(request.query.get('size')).toBe('5');
+        expect(rig.text).toContain('First');
+    });
+
+    it('show prints the messages of a conversation', async () => {
+        const rig = new AiRig();
+        rig.on('GET /conversations/:id/messages', {
+            json: {
+                items: [
+                    { id: 'm1', role: 'user', parts: [{ kind: 'text', text: 'What jobs run?' }], createdAt: 'x' },
+                    { id: 'm2', role: 'assistant', parts: [{ kind: 'text', text: 'Two **jobs**.' }], createdAt: 'x' },
+                ],
+                total: 2,
+            },
+        });
+        await rig.run(['show'], { value: 'c1' });
+        expect(rig.text).toContain('What jobs run?');
+        expect(rig.text).toContain('jobs');
+    });
+
+    it('usage prints the days and never a model', async () => {
+        const rig = new AiRig();
+        rig.on('GET /usage', {
+            json: {
+                items: [
+                    { day: '2026-12-29', model: 'claude-x', input: 10, output: 5, cacheRead: 0, cacheWrite: 0, billable: 15 },
+                    { day: '2026-12-29', model: 'claude-y', input: 1, output: 1, cacheRead: 0, cacheWrite: 0, billable: 2 },
+                ],
+                total: 2,
+            },
+        });
+        await rig.run(['usage']);
+        expect(rig.tables.length).toBe(1);
+        expect(rig.text).toContain('2026-12-29');
+        expect(rig.text).toContain('17');
+        expect(rig.text).not.toMatch(/claude/i);
+    });
+
+    it('usage --json writes JSON without model fields', async () => {
+        const rig = new AiRig();
+        rig.on('GET /usage', { json: { items: [{ day: '2026-12-29', model: 'claude-x', input: 1, output: 1, billable: 2 }], total: 1 } });
+        await rig.run(['usage'], { args: { json: true } });
+        expect(JSON.stringify(rig.json[0])).not.toMatch(/claude|model/);
+    });
+
+    it('works against a status without provider or model, and names none of them', async () => {
+        const rig = new AiRig();
+        rig.on('POST /conversations', { status: 201, json: { ...CONV, providerType: 'anthropic', model: 'claude-x' } });
+        rig.on('POST /conversations/:id/messages', { status: 202, json: { turnId: 't', seq: 1 } });
+        rig.on('GET /conversations/:id/events', {
+            sse: [TURN, sse('done', 2, { status: 'error', code: 'provider_unavailable', message: 'anthropic claude-x is overloaded' })],
+        });
+        await rig.run([], { value: 'hi' });
+        expect(rig.text).not.toMatch(/anthropic|claude/i);
+    });
+});
