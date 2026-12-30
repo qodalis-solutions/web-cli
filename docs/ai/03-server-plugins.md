@@ -1451,7 +1451,7 @@ The install, update and remove endpoints answer `409` with `code` `dependency-co
 
 ### Setup wizard for Plugin store plugins (all servers)
 
-After a server plugin is installed from the Plugin store, the Qodalis Console can open a wizard that asks for what the plugin needs. The server builds the wizard from the settings the plugin already declares, plus an optional `setup` block in its manifest. Spec: `docs/superpowers/specs/2026-12-30-plugin-setup-wizard-design.md`. Only server plugins get a wizard. Console plugins and plugins mounted from code do not.
+After a server plugin is installed from the Plugin store, Qodalis Console opens a wizard that asks for what the plugin needs. The server builds the wizard from the settings the plugin already declares, plus an optional `setup` block in its manifest. Spec: `docs/superpowers/specs/2026-12-30-plugin-setup-wizard-design.md`. Only server plugins get a wizard. Console plugins and plugins mounted from code do not.
 
 **When a plugin has a wizard.** It has one when at least one of these is true:
 
@@ -1504,8 +1504,8 @@ A finish page always closes the wizard. A setting is in exactly one step. The Co
 - Answers given before the plugin first loads are kept in `server-plugins/setup-answers.json` and applied when the plugin loads, inside its `context.settings(...)` call. The person restarts once, not twice.
 - A kept answer goes to whichever `context.settings(...)` call of that plugin declares its key. A key no call declares, or one two sections declare, is dropped and logged. An answer that no longer validates is dropped and logged.
 - A secret typed as a value goes to the vault at once as `setup:<plugin id>:<key>`, owned by the plugin. It moves into the setting when the plugin loads. A read-only vault answers 409 `vault-read-only`.
-- A plugin that loads at order 20 or lower (users, their stores, `config-redis`) takes no answers before its first load. The Python and .NET servers answer 409 `needs-load`.
-- Permissions are granted through the users plugin's groups as the caller. The caller needs `groups:update` and must hold each permission. They are added to a group, never removed, and never to `admin`. Without the users plugin, without `groups:update`, or when the host manages groups (`readOnlyGroups`), there is no permissions step.
+- A plugin that loads at order 20 or lower (users, their stores, `config-redis`) takes no answers before its first load: a `PUT` with values answers 409 `needs-load` until it has loaded once.
+- Permissions are granted through the users plugin's groups as the caller. The caller needs `groups:update` and must hold each permission. They are added to a group, never removed, and never to `admin`. Without the users plugin, without `groups:update`, or when the host manages groups (`readOnlyGroups`), there is no permissions step; a `PUT` that carries grants then answers 501.
 - Routes, under `/api/v1/qd/server/marketplace`, all need `plugins:install`: `GET /installed/{name}/setup` (404 `no-setup` for a plugin without setup), `PUT /installed/{name}/setup` (answers and grants of one step; `finish: true` marks it done, or answers 400 `setup-incomplete` with `missing`) and `POST /installed/{name}/setup/skip`.
 - Every save is audited as `server.plugin.setup` (the keys, never the values). Removing the plugin deletes its kept answers and `setup:` secrets.
 
