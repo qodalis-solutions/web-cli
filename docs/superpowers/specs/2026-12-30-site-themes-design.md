@@ -217,6 +217,36 @@ files }`, the same block format, template language and checks as a theme's own b
   sandbox for it: the person vouches for its scripts as they would for a plugin.
 - **Permissions.** Registering needs none (it is server code). Using a pack's block in a page is `site:edit`.
 
+## Site flows (optional)
+
+Asked by the user (2026-12-30): a site can have flows. The flows plugin stays an optional dependency of the site
+plugin: without it nothing below is shown and nothing fails.
+
+- **Events as triggers.** The site plugin declares its events in the event catalogue with their data, so the
+  flow editor offers them with fields to pick: `site:form-submitted` (`siteId`, `formId`, `formName`,
+  `submissionId`, `data`, `pagePath`), `site:published`, `site:page-saved`, `site:page-published`,
+  `site:theme-applied`, `site:address-changed`, and with managed data `site:data-changed` (`collection`, `rowId`,
+  `action`). Every event carries `siteId` and `siteName`, so a flow filters on its site.
+- **Steps.** Registered with the flows plugin's step registry when it is present: `site.publish` (a site, or
+  chosen pages), `site.page.unpublish`, `site.rebuild`, `site.submission.mark` (read, spam), and with managed
+  data `site.data.add`, `site.data.update`, `site.data.remove`, `site.data.find`. Each checks the permission of
+  the run's identity, as other plugin steps do.
+- **Flows of a site.** A flow belongs to a site through a generic `scope` on the flow definition
+  (`{ plugin: 'site', id: '<site id>' }`; added to the flows plugin for every plugin to use, listed and filtered
+  by `GET /flows?scope=site:<id>`). The site workspace gets a **Flows** entry under Publishing: the site's flows
+  with their state, last run and a link into the flow editor, and **New flow** from starters ("Email me every
+  form submission", "Save submissions to a collection", "Publish every night at 02:00", "Ask for approval before
+  publishing", "Tell the team channel when the site is published"). A starter creates a normal flow with the
+  trigger's filter set to this site; deleting a site disables its flows and says so.
+- **Forms.** The form editor shows "When someone submits this form" with the flows that react to it and
+  **Add a flow** (the first starter with `formId` filled in). The visitor's answer never waits for a flow.
+- **Actions for visitors (second step).** A site can name actions (`id`, a flow, an input schema, a success
+  message, a rate limit). `POST /api/qd/site/public/sites/{id}/actions/{actionId}` starts the flow with the
+  checked input, anonymously, under the site's run identity, and answers only "accepted". A button block and
+  plugin or theme scripts can call it. Nothing a flow returns is sent to the visitor in the first release.
+- **Approval before publishing (second step).** Site setting `publishMode: 'approval'` with a flow: Publish
+  starts the flow, which holds a task for a person (the flows plugin's tasks) and ends in `site.publish`.
+
 ## Server (Node is the reference; rules go into `plugins/site/CHOICES.md`)
 
 ### Data
@@ -360,7 +390,8 @@ On `feature/site` in every repo, after site media on Files, one builder at a tim
    `registerSiteBuilderExtension` and one example pack (the content plugin: latest articles carousel).
 5. The three themes, one after another, each with the browser review.
 6. Plugin store kind and site; `qd init` / `qd publish`.
-7. Python and .NET ports from `CHOICES.md` and the vectors.
+7. Site flows: events in the catalogue, steps, the `scope` on flows, the Flows entry and starters.
+8. Python and .NET ports from `CHOICES.md` and the vectors.
 
 ## Left to the builder
 
