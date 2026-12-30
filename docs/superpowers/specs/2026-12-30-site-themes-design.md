@@ -417,3 +417,48 @@ templates and CSS in the engine (no DOM dependency at runtime), how the Console 
 - Today's look becomes the built-in theme `base`; its presets become colour schemes.
 - Scripts of server plugins' block packs are trusted and run unsandboxed; scripts of uploaded themes are
   sandboxed unless an administrator marks the theme as trusted.
+
+## Rules after the security review of 2026-12-30
+
+The first engine build of themes was reviewed by code reading (`wt-site/_reviews/engine-themes-review-2026-12-30.md`). The findings showed that checking a template as a string is not enough: a branch of `{{#if}}` could open an element that the other branch closed, a value could land inside an attribute, and an SVG file could carry script. These rules replace the looser wording above wherever they differ. A package that breaks one is refused by `theme check`, by the upload and by the store, with the file and line.
+
+### Block templates
+
+- `{{#if}}`, `{{#each}}` and their closers stand only in element content, never inside a tag or an attribute value. The body of each block is balanced on its own: every element opened in a branch is closed in the same branch.
+- `{{children}}` and `{{md …}}` stand only in element content. `{{children}}` appears at most once in a template.
+- No `<svg>` and no `<math>` in a block template. An icon is a package file shown with `<img src="{{asset …}}">`.
+- An unbalanced element is an error, not a warning.
+- An absolute `http(s)` address is allowed only in `<a href>`. `target` is `_blank` or `_self`. No `form*` attributes and no `ping`.
+- Rendering has a work budget (nodes and expansions). A template that exceeds it fails the build with an error; it never hangs and never yields an empty page silently. A file over the size limit is an error too.
+
+### SVG files of a package
+
+Checked by an allow-list, not by looking for bad words:
+
+- No `<style>`, no `style` attribute, no `<a>`, `<image>`, `<foreignObject>`, `<script>` or animation elements.
+- No prefixed names except `xlink:href` and `xml:space`. `href` is only `#id`. `url()` is only `url(#id)`.
+- No event attributes.
+
+### Stylesheets
+
+- Each stylesheet is balanced on its own (braces, parentheses, strings, comments).
+- The processed CSS never contains `<`, so no value can close the `<style>` element it is placed in.
+- The CSS of a block pack is sent only on pages that use a block of that pack.
+
+### Built addresses and the script check
+
+- Built files of a theme are `/assets/theme.<hash16>.<ext>`, those of a block pack `/assets/pack.<id>.<hash>.<ext>`.
+- `checkBuiltScripts(html, allowedAddresses)` is one pass over the built page with ASCII case folding: every script element must load one of the allowed addresses, and no inline script, event attribute or `javascript:` address may exist. Its result does not depend on the order of the elements.
+- `renderPreview` returns the Content-Security-Policy for the preview frame together with the page; the Console uses that value and does not write its own.
+
+### How the servers send theme and pack files
+
+Every file of a theme or a block pack, published or in a preview, is sent with `Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'` and `X-Content-Type-Options: nosniff`. An SVG opened directly in a tab then runs nothing, even on the Console's origin.
+
+### Other files of a package
+
+A package may hold `README.md`, `LICENSE`, `LICENSE.md` and `licenses/*.txt` (text, at most 64 KB each), so font and picture licences travel with the theme. `theme pack` and `theme check` skip entries whose name starts with a dot, `node_modules` and `*.zip`.
+
+### For the ports
+
+Python and .NET do not run the engine, but they receive uploads. They implement the package checks (file list, sizes, manifest, the SVG allow-list, the template rules, the stylesheet balance) from the engine's vectors under `vectors/site-theme/`, and the headers above. The order of work comes from the engine fixer's report.
