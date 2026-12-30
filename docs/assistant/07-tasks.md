@@ -27,7 +27,7 @@ All of these need the member role in the project and ask the person for approval
 
 ## Before you ask for approval
 
-- Which project, which task (its `ref` and title) and what changes, in one sentence. For several tasks, list them once and ask once if the person agrees to all of them; do not make twenty approvals when the person asked for twenty tasks, unless the tool asks.
+- Which project, which task (its `ref` and title) and what changes, in one sentence. For several tasks, list them first and check that the person agrees with the list. Every call still asks for approval; the person may grant the tool for the conversation, which is their decision, not yours.
 - The names of the people: check that the user name exists as the assignee of other tasks or ask. A mention in a comment notifies the person at once.
 - For dates, the day in full ("Friday 8 January") and the time zone.
 

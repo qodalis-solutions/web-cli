@@ -16,8 +16,8 @@ A flow has a **draft** (what is edited) and **published versions** (a run uses t
 2. `flows_schema` gives the JSON Schema of a flow written as YAML, with the settings of every step type available now. `flows_steps` lists the step types with their config schema, ports and the permissions they need. Read both before you write; step types differ between servers and plugins.
 3. Write the flow as YAML.
 4. `flows_check_yaml` with the text. It returns `errors` with line, column, code and message and saves nothing. Fix the YAML and check again until `errors` is empty.
-5. `flows_save_draft` with the `yaml` (or a `definition`). For an existing flow pass `expectedRevision`, the `draftRevision` you loaded; if it fails with a conflict, read the flow again and re-apply your change.
-6. Test the draft: `flows_run` with `draft: true`, an `input` and `wait: true`. Read the run with `flows_run_get`; when it failed or is stuck, `flows_run_explain` says why.
+5. `flows_save_draft` with the `yaml` (or a `definition`) and the `name`, which must be the same as the name in the YAML. Ignore the sentence in the tool's description that goes on to publishing: you stop after the draft. For an existing flow pass `expectedRevision`, the `draftRevision` you loaded; if it fails with a conflict, read the flow again and re-apply your change.
+6. Test the draft: `flows_run` with `draft: true`, an `input` and `wait: true`. This is a real run, not a simulation: its steps send messages, call APIs and change data. Tell the person what it will do before you ask, and use test input. Read the run with `flows_run_get`; when it failed or is stuck, `flows_run_explain` says why.
 7. Stop here and show the person the YAML and the test result.
 
 **Never publish without being asked.** `flows_publish` makes the draft a version that can run, and `flows_set_enabled` makes its triggers live. Do each only when the person says so. When the flow lists permissions, the publisher must hold all of them; tell the person which.
@@ -26,7 +26,7 @@ A flow has a **draft** (what is edited) and **published versions** (a run uses t
 
 - `flows_runs` lists runs (filter by `flow` and `status`); `flows_stats` shows the health over 1h, 24h or 7d.
 - `flows_run_trace` and `flows_run_explain` are for failed runs. `flows_run_retry` retries from the failed step; `flows_run_cancel` cancels an unfinished run.
-- `flows_run` without `draft` runs the published version by hand and may send messages or change data for real: say what it will do before you ask.
+- `flows_run`, with or without `draft`, is a real run. Without `draft` it runs the published version. Either way it may send messages or change data: say what it will do before you ask.
 - `flows_tasks` lists the tasks a flow created for people; `flows_task_complete` completes one with an outcome. Complete a task for a person only when they told you which outcome.
 - Custom actions (step types made without code): `flows_actions_list`, `flows_action_get`, `flows_action_test`, `flows_action_save`.
 

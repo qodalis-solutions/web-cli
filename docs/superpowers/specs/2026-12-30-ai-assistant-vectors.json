@@ -890,8 +890,8 @@
     "description": "Section 4.5. Up to 40 visible tools: all of them plus the built-ins. More: the built-ins, server_info, the tools whose provider is pagePlugin and the loaded names that are still visible. A name is listed once. Sorted by name by code unit (ordinal, not locale). matches: a list entry equals the name ignoring case, or ends in * and is a prefix of it (ignoring case).",
     "builtin": [
       "tools_search",
-      "docs_search",
-      "docs_read"
+      "guide_search",
+      "guide_read"
     ],
     "selection": [
       {
@@ -1101,8 +1101,8 @@
           "b_13",
           "b_14",
           "b_15",
-          "docs_read",
-          "docs_search",
+          "guide_read",
+          "guide_search",
           "tools_search"
         ]
       },
@@ -1315,8 +1315,8 @@
           "b_13",
           "b_14",
           "b_15",
-          "docs_read",
-          "docs_search",
+          "guide_read",
+          "guide_search",
           "tools_search"
         ]
       },
@@ -1501,10 +1501,10 @@
         "expected": [
           "a_01",
           "b_05",
-          "docs_read",
-          "docs_search",
           "flows_get",
           "flows_list",
+          "guide_read",
+          "guide_search",
           "server_info",
           "tools_search"
         ]
@@ -1684,8 +1684,8 @@
         "pagePlugin": null,
         "loaded": [],
         "expected": [
-          "docs_read",
-          "docs_search",
+          "guide_read",
+          "guide_search",
           "server_info",
           "tools_search"
         ]
@@ -1694,15 +1694,32 @@
         "name": "a visible tool with a built-in name is listed once",
         "visible": [
           {
-            "name": "docs_read",
+            "name": "guide_read",
             "provider": "x"
           }
         ],
         "pagePlugin": null,
         "loaded": [],
         "expected": [
+          "guide_read",
+          "guide_search",
+          "tools_search"
+        ]
+      },
+      {
+        "name": "a visible server tool docs_read is listed next to the built-in guide_read",
+        "visible": [
+          {
+            "name": "docs_read",
+            "provider": "docs"
+          }
+        ],
+        "pagePlugin": null,
+        "loaded": [],
+        "expected": [
           "docs_read",
-          "docs_search",
+          "guide_read",
+          "guide_search",
           "tools_search"
         ]
       }

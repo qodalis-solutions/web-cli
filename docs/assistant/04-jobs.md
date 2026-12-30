@@ -27,7 +27,7 @@ Use a job for one thing that recurs. Use a flow (topic `flows`) when there are s
 ## Controlling jobs
 
 - `jobs_trigger` runs a job now as part of its normal history. `jobs_pause` and `jobs_resume` stop and restart its schedule.
-- `jobs_stop` stops a run in progress and `jobs_cancel` cancels a scheduled or running job; both are destructive.
+- `jobs_cancel` cancels the run in progress (or queued) and keeps the schedule: the next run still happens. `jobs_stop` stops the job itself: its schedule ends until it is resumed, and its runs are cancelled. Both are destructive; to stop a run that hangs, use `jobs_cancel`.
 - `jobs_definitions_delete` deletes a definition (the history stays); `jobs_delete_runs` deletes history. Both are destructive; do them only when asked.
 - `jobs_definitions_export` and `jobs_definitions_import` move definitions between servers; import replaces by name.
 

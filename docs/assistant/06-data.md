@@ -11,7 +11,7 @@ The data explorer reads and queries the databases the server has connections to 
 ## Looking, in order
 
 1. `data_sources` lists the sources the person may use. Take the name from here.
-2. `data_access` shows what the person may do on a source (browse, query, change).
+2. `data_access` shows which database account the source connects as and what that account may do. It does not show what the person may do; a tool the person may not use is missing from your list or refused.
 3. `data_schema` shows the objects of a source with their columns; `data_objects` lists objects and `data_describe` describes one (columns, indexes, keys); `data_relations` shows how tables relate.
 4. `data_browse` reads rows of an object with paging and filters, and `data_count` counts them. These only read; use them first.
 5. `data_explain` shows the query plan of a query without running it. Use it for "why is it slow".

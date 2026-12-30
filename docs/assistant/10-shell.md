@@ -18,7 +18,7 @@ The command is run by `sh -c`. There is no terminal, so programs that ask questi
 
 ## Before you ask for approval
 
-Every shell call asks, one by one. A conversation-wide grant never covers the shell. So:
+Every call of `shell_run`, `shell_start` and `shell_stop` asks, one by one (`shell_read` only reads output and does not ask). A conversation-wide grant never covers the shell. So:
 
 1. Write the command on one line a person can read. No obfuscated or encoded commands.
 2. Say what it does, what it reads and what it changes, in one sentence.
