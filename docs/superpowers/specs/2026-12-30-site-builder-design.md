@@ -1035,7 +1035,7 @@ A visitor never names a flow. The site owns **actions** (`site.actions`, at most
 | Field | Meaning |
 |---|---|
 | `id`, `name` | identity and label |
-| `flowId` | the flow to start (must have the trigger `site.action`, see below) |
+| `flowId` | the flow to start (its trigger is the event `site:action-pressed` of this action) |
 | `input` | fixed values handed to the flow |
 | `fields` | optional: names the visitor may send (from `data-*` of the button or the item of a data list it sits in, e.g. the product id), each with a type and a length limit |
 | `confirm` | optional question asked before it runs |
@@ -1049,8 +1049,8 @@ The button block, and every block field of type link, gets a third kind of targe
 ### How it runs
 
 - The engine writes such a button as a small `<form method="post" action="…/actions/<actionId>">` holding the button, the allowed values as hidden inputs, and the same honeypot and time check as site forms. It works without any script. With the engine's forms script present the post is sent in place and the message is shown beside the button; without it the server answers with a redirect back to the page (message in a short-lived cookie the page shows) or to the success page.
-- Public route `POST /api/qd/site/public/sites/{siteId}/actions/{actionId}` (anonymous): checks enabled, the limits, the honeypot, the origin (the site's own addresses only), and the fields; starts the flow with trigger `site.action` and the payload `{ siteId, actionId, actionName, pageId, input, fields, visitor: { addressHash, userAgent, language } }`; answers 303 (form post) or JSON `{ ok, message, redirect }`. It never waits for the flow to finish and never returns anything the flow produced.
-- Flows side: trigger type `site.action` (choose the site and the action, or "any action of this site"); the Console's flow editor offers it when the site plugin is present. Site flows starters gain "Button pressed → notify me" and "Button pressed → create a task".
+- Public route `POST /api/qd/site/public/sites/{siteId}/actions/{actionId}` (anonymous): checks enabled, the limits, the honeypot, the origin (the site's own addresses only), and the fields; publishes the event `site:action-pressed` (declared in the event catalogue like `site:form-submitted`, so the flow's trigger is an ordinary event trigger filtered to this site and action) with the payload `{ siteId, actionId, actionName, pageId, input, fields, visitor: { addressHash, userAgent, language } }`; answers 303 (form post) or JSON `{ ok, message, redirect }`. It never waits for the flow to finish and never returns anything the flow produced.
+- Flows side: the event `site:action-pressed` with its fields in the event catalogue; the flow editor offers it with the site and the action as pickers. Site flows starters gain "Button pressed → notify me" and "Button pressed → create a task".
 - Each press is counted on the action (total, last pressed, last refused and why), shown in the site's Flows tab; nothing personal is kept beyond the hashed address used for the limit.
 
 ### Rules
@@ -1064,3 +1064,22 @@ The button block, and every block field of type link, gets a third kind of targe
 ### Not in the first version
 
 Showing the flow's result to the visitor, signed-in visitors, payments, and actions on elements other than buttons and links.
+
+### How a person sets it up (the user asked for this to be easy, 2026-12-31)
+
+Nobody should have to know what an "action", a "trigger" or an "event" is to make a button do something. The model above stays, but a person meets it like this:
+
+- **In the builder, on the button itself.** The inspector of a button (and of any link field) has one control, "When clicked": *Go to a page*, *Open an address*, *Do something*. *Do something* opens a short list of plain choices, each a recipe that makes the action and its flow in one step and asks only what it needs:
+  - *Email me*: to whom (default: the signed-in person), subject.
+  - *Notify me in the Console*.
+  - *Create a task*: project, title.
+  - *Add a row*: to one of the site's content types (phase 5) or a database table.
+  - *Call a web address*: URL, method.
+  - *Run one of my flows*: a picker of existing flows, with "Create a new flow" that opens the flow editor in a side panel, already holding the trigger for this button, and returns to the builder on save.
+  Then two fields about the visitor: "Ask first?" and "Afterwards show" (a message, or a page).
+- **The same control for forms**: the form editor's "After someone submits" uses the same recipes (it replaces today's separate flows section), so both read alike.
+- **No separate bookkeeping.** The action is created, named after the button's text and the page, and removed when the last button using it is deleted (after a confirmation that names its flow). Site → Flows lists everything the site does in one table, written as sentences: "When *Request a callback* on *Pricing* is pressed → email sales@…", with an on/off switch, the count of the last 7 days, the last run with its state, and "Edit" (the recipe's own small form for recipe-made flows; the flow editor for others).
+- **Feedback where the person is.** A button with an action shows a small lightning mark in the canvas; its inspector shows the last press and, when the last run failed, the reason with a link to that run. "Try it" in the inspector runs the action as a test (marked as a test in the flow's payload, not counted, limits not applied).
+- **A flow made by a recipe stays an ordinary flow**: it can be opened in the flow editor at any time; once changed there beyond what the recipe's form can show, the recipe form steps aside ("Edited in the flow editor") and the sentence in the list falls back to the flow's title.
+- **When something is missing** the choice is still shown with what it needs: no flows plugin → the "install Flows" offer; no messaging provider → "Email needs a mail provider" with a link to set one up; no permission → who can grant it.
+- The server offers the recipes (`GET /site/action-recipes`: id, label, the fields each asks, what it needs installed) and one call that does it all (`POST /sites/{id}/actions/from-recipe`), so the commands (`site actions add --recipe email-me --to …`) and the Console use the same thing, on all three servers.
