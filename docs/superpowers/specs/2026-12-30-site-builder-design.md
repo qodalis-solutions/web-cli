@@ -1023,3 +1023,44 @@ Site → Settings → Scripts: a list (name, kind, where, pages, consent, on/off
 ### Not in the first version
 
 `<noscript>` fallbacks, inline HTML snippets that are not scripts (pasting a vendor's whole snippet is turned into `external` or `code` where the Console can recognise it, refused with an explanation otherwise), server-side tagging, and per-visitor conditions.
+
+## Buttons that start a flow (asked by the user 2026-12-31; design, not built)
+
+A button on a site can start a flow: "Request a callback", "Notify me", "Vote", "Start my trial". It needs the flows plugin; without it the option shows the "install Flows" offer and a published button of this kind is left out of the page.
+
+### Model
+
+A visitor never names a flow. The site owns **actions** (`site.actions`, at most 50, part of the site document):
+
+| Field | Meaning |
+|---|---|
+| `id`, `name` | identity and label |
+| `flowId` | the flow to start (must have the trigger `site.action`, see below) |
+| `input` | fixed values handed to the flow |
+| `fields` | optional: names the visitor may send (from `data-*` of the button or the item of a data list it sits in, e.g. the product id), each with a type and a length limit |
+| `confirm` | optional question asked before it runs |
+| `success` | what the visitor sees: a message, or a page of the site to go to |
+| `failure` | message when it could not be started |
+| `limit` | runs per visitor address per hour (default 10) and per site per hour (default 1,000) |
+| `enabled` | off answers 404 |
+
+The button block, and every block field of type link, gets a third kind of target beside "page" and "address": `{ type: 'action', actionId }`.
+
+### How it runs
+
+- The engine writes such a button as a small `<form method="post" action="…/actions/<actionId>">` holding the button, the allowed values as hidden inputs, and the same honeypot and time check as site forms. It works without any script. With the engine's forms script present the post is sent in place and the message is shown beside the button; without it the server answers with a redirect back to the page (message in a short-lived cookie the page shows) or to the success page.
+- Public route `POST /api/qd/site/public/sites/{siteId}/actions/{actionId}` (anonymous): checks enabled, the limits, the honeypot, the origin (the site's own addresses only), and the fields; starts the flow with trigger `site.action` and the payload `{ siteId, actionId, actionName, pageId, input, fields, visitor: { addressHash, userAgent, language } }`; answers 303 (form post) or JSON `{ ok, message, redirect }`. It never waits for the flow to finish and never returns anything the flow produced.
+- Flows side: trigger type `site.action` (choose the site and the action, or "any action of this site"); the Console's flow editor offers it when the site plugin is present. Site flows starters gain "Button pressed → notify me" and "Button pressed → create a task".
+- Each press is counted on the action (total, last pressed, last refused and why), shown in the site's Flows tab; nothing personal is kept beyond the hashed address used for the limit.
+
+### Rules
+
+- Permission to create or change actions: `site:edit` plus `flows:read` on the chosen flow; a person cannot attach a flow they may not see.
+- A flow started this way runs as the site's system caller with the flow's own grants, never with a person's permissions.
+- An action whose flow is deleted or disabled answers the `failure` message and shows a warning in the Console.
+- Commands `site actions list|add|set|enable|disable|remove|stats`; MCP `site_actions_list`.
+- Themes may ship buttons with an action placeholder (`action: "<name>"`); on apply they become plain disabled buttons until the owner binds an action. An exported theme carries no action.
+
+### Not in the first version
+
+Showing the flow's result to the visitor, signed-in visitors, payments, and actions on elements other than buttons and links.
