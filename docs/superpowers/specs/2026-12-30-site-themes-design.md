@@ -458,7 +458,7 @@ Checked by an allow-list, not by looking for bad words:
 
 ### Built addresses and the script check
 
-- Built files of a theme are `/assets/theme.<hash16>.<ext>`, those of a block pack `/assets/pack.<id>.<hash>.<ext>`.
+- Built files of a theme are `/assets/theme.<hash20>.<ext>`, those of a block pack `/assets/pack.<id>.<hash20>.<ext>` (20 hex characters of the SHA-256; two different files with one address fail the build).
 - `checkBuiltScripts(html, allowedAddresses)` is one pass over the built page with ASCII case folding: every script element must load one of the allowed addresses, and no inline script, event attribute or `javascript:` address may exist. Its result does not depend on the order of the elements.
 - `renderPreview` returns the Content-Security-Policy for the preview frame together with the page; the Console uses that value and does not write its own.
 
