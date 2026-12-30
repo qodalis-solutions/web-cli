@@ -165,7 +165,14 @@ storage or cookies, and a request to the API arrives without the person's sessio
 and anonymous public routes (they carry no credentials). Sites without theme scripts keep today's headers,
 `script-src 'none'` included. Origins are written out because `'self'` is unreliable in a sandboxed page.
 
-To be proven by a spike before the build (Chrome, Firefox, Safari): the sandboxed page loads its stylesheet, fonts
+Spike, 2026-12-30, Chromium (a local server with exactly these headers): the sandboxed page loaded its
+stylesheet, its font (with `Access-Control-Allow-Origin: *`) and its script; an inline script did not run; the
+script's origin was `null`; reading `localStorage` (where the Console keeps `qd_admin_token`) and
+`document.cookie` threw `SecurityError`; a request to a private route was blocked; a request to a public route
+with `Access-Control-Allow-Origin: *` worked; the builder-style form post and a link worked. Firefox and Safari
+are not tried yet and must be before release.
+
+Still to be proven in Firefox and Safari: the sandboxed page loads its stylesheet, fonts
 and script, submits a builder form, follows links, and cannot read `localStorage` of the Console.
 If a browser fails it, scripts are served only on a host that does not serve the Console, and the Address screen
 says so.
