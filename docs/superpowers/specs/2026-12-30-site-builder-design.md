@@ -863,3 +863,41 @@ driven by the visitor's choices, and changes that go live without a publish step
 Order of work: phase 4 engine (styles, theme, blocks, parts, preview markers), then Node (parts, fonts) and the
 Console editor in parallel, then the ports; phase 5 engine and Node, Console, ports. Each step ships with vectors
 and contract tests as before, and each is reviewed before it is ported.
+
+## Error pages (asked by the user 2026-12-30; design, not built)
+
+Found in the demo: an unknown address outside a site answers the web framework's bare page (`Cannot GET /nope`),
+also when a site is live at the root, because a root site without hosts hands unknown paths on to the host
+application. Two levels, both customizable from the Console.
+
+### The server's own pages (admin plugin, all three servers)
+
+- The servers answer every unmatched `GET`/`HEAD` that accepts `text/html` with an HTML page instead of the
+  framework's: status 404, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
+  `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none';
+  form-action 'none'` (no script, ever). Requests under `/api` and `/ws`, and requests that do not accept HTML,
+  keep their JSON answers.
+- Default: a clean page with the server's name, "Page not found", the address asked for (escaped) and a link to
+  the start address; light and dark by the visitor's setting; translated by `Accept-Language` into the Console's
+  languages.
+- Customizable in the Console under Settings → **Error pages** (section `errorPages` of the `console` settings,
+  permission `admin:settings`): one HTML document per kind, **404 Not found**, **403 No access**, **500 Something
+  went wrong** and **503 Maintenance**, edited in the kit's `CodeEditor` with a live preview (sandboxed frame)
+  and **Reset to default**. Tokens `{{path}}`, `{{status}}`, `{{serverName}}`, `{{homeUrl}}` are filled escaped.
+  At most 256 KB each; `<script`, `<iframe`, `<object>`, `<embed>`, `<base>`, `http-equiv` and `on*` attributes
+  are refused on save (the CSP forbids them anyway). Builders: `setErrorPage(status, html)` (Node),
+  `set_error_page` (Python), `ErrorPages` (.NET) for hosts that set them in code.
+- **Maintenance** is a switch next to its page: when on, every site and unmatched address answers 503 with
+  `Retry-After`, while `/qd`, `/api` and `/ws` keep working.
+- The Console itself (a single-page app) keeps its in-app "Page not found" screen for unknown Console routes.
+
+### A site's own page
+
+- Every site has a **Page not found** page in the Pages list (pinned at the bottom, cannot be deleted or moved,
+  never in menus or the sitemap), edited in the builder like any page; it replaces the engine's fixed `/404`
+  design. New sites and existing ones get the current design as its starting content. Themes may ship one among
+  their ready pages (`defaults.notFound`).
+- A live site at the root answers its own Page not found for every unmatched address that is not `/api`, `/ws`,
+  `/qd` or a route another plugin serves, instead of handing the request on. A site under a path or host already
+  does this.
+- Order for an unmatched HTML request: the site that owns the address (its page), else the server's 404 page.
