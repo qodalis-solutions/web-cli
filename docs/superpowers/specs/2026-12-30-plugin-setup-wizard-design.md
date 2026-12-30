@@ -374,3 +374,9 @@ this text (the owner chose only approach 1):
 10. `PUT` and skip answer with the fresh view; a refused finish is 400 `setup-incomplete` with `missing`.
 11. Python and .NET plugins declared their settings only in code, so the two ports had nothing to read before the
     first load. They get `qodalis.json` inside the package (section "Where the manifest is, per platform").
+12. Groups the host application manages (the users plugin's read-only groups mode): the wizard has no permissions
+    step, as without `groups:update`, and a `PUT` that carries grants answers 501 `Groups are managed by the host
+    application` before anything is saved. Found in the review of the Python port; Node wrote past the group
+    routes' own refusal.
+13. An unreadable `qodalis.json` in a Python or .NET package (corrupt entry, larger than 256 KiB counted on the
+    bytes read, malformed JSON) is logged and ignored: the install succeeds and the plugin has no wizard.
