@@ -103,23 +103,6 @@ Otherwise it has none: no wizard, no `setup` field anywhere, today's behaviour.
 The block lives only in the package manifest (not in the entry's `plugin` export): the server must read it before
 the plugin has ever loaded.
 
-### Where the manifest is, per platform
-
-The wizard needs the declared settings and the `setup` block **before the plugin has loaded**, so they must be in
-the package, not only in code:
-
-| Platform | Where | Notes |
-|---|---|---|
-| Node | `qodalis` in `package.json` | exists since the store; `scripts/sync-plugin-config.ts` writes `config` |
-| Python | `<import package>/qodalis.json` in the wheel (package data) | new |
-| .NET | `qodalis.json` at the root of the `.nupkg` | new |
-
-`qodalis.json` holds the same object as Node's `qodalis` block, limited to what the wizard reads (`order`,
-`config.entries`, `config.needsConfiguration`, `setup`), with the same JSON names. Each server reads it at install
-and from the installed package afterwards; a package without it has no setup, as today. It is generated from the
-settings the plugin declares in code (a script per repository, with a test that fails when a file is behind), and
-the Plugin store is not involved. At most 256 KiB; a malformed file is ignored and logged.
-
 ### The setup plan (derived on the server)
 
 The server, not the Console, turns the manifest into a plan, so the three servers agree and the Console stays a
@@ -279,11 +262,9 @@ shared form components (`useForm`, `SubmitButton`), so Next and Finish are disab
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-- **Connections**: `ConnectionSelect` per setting. A setting that is not required starts on the default (empty
-  value). A **required** one follows the product's rule for `needs-configuration` (`missingRequired()`: an empty
-  required value is missing for every type): the server's default of the kind is preselected **by name**, so it is
-  sent as an explicit answer; with no default the field is empty, Next is disabled, and "New connection…" opens the
-  shared `ConnectionDialog`. `none` is a value where the setting is `optional`.
+- **Connections**: `ConnectionSelect` per setting. The server's default of the kind is preselected (empty value),
+  which answers the issue's question. When no connection of the kind exists the field shows "New connection…" as
+  the primary action and opens the shared `ConnectionDialog`.
 - **Secrets**: `SecretInput` per setting: type a value, or use a saved secret. The picker gains "New secret…",
   which opens a small create dialog (name, value) in the kit, so a shared secret can be made without leaving the
   wizard. The full `SecretWizard` stays on the Secrets page.
@@ -369,14 +350,3 @@ this text (the owner chose only approach 1):
 6. Grants follow the users plugin's existing rules; the wizard offers only what the caller may grant.
 7. A kept secret is owned by the plugin, and a read-only vault is an error of the save.
 8. Corrected: a Console plugin install never rejected a missing required setting.
-9. `missing` in the view is the provider's own rule (`missingRequired()`), so a finished wizard never leaves a
-   plugin that loads as `needs-configuration`. The first build let an empty required connection through.
-10. `PUT` and skip answer with the fresh view; a refused finish is 400 `setup-incomplete` with `missing`.
-11. Python and .NET plugins declared their settings only in code, so the two ports had nothing to read before the
-    first load. They get `qodalis.json` inside the package (section "Where the manifest is, per platform").
-12. Groups the host application manages (the users plugin's read-only groups mode): the wizard has no permissions
-    step, as without `groups:update`, and a `PUT` that carries grants answers 501 `Groups are managed by the host
-    application` before anything is saved. Found in the review of the Python port; Node wrote past the group
-    routes' own refusal.
-13. An unreadable `qodalis.json` in a Python or .NET package (corrupt entry, larger than 256 KiB counted on the
-    bytes read, malformed JSON) is logged and ignored: the install succeeds and the plugin has no wizard.
