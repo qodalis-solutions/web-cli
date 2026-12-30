@@ -799,6 +799,81 @@
         "query": "db.c.updateOne({}, {$set: {a: 2}})",
         "class": "change",
         "why": "one document"
+      },
+      {
+        "language": "sql",
+        "dialect": "mssql",
+        "readOnly": false,
+        "query": "DELETE FROM t WHERE id = 1 DROP TABLE u",
+        "class": "destructive",
+        "why": "T-SQL runs a second statement with no separator (SQL Server)"
+      },
+      {
+        "language": "sql",
+        "dialect": "mssql",
+        "readOnly": false,
+        "query": "UPDATE t SET a = 1 WHERE id = 1 TRUNCATE TABLE u",
+        "class": "destructive",
+        "why": "a hidden TRUNCATE (SQL Server)"
+      },
+      {
+        "language": "sql",
+        "dialect": "mssql",
+        "readOnly": false,
+        "query": "SELECT 1 DELETE FROM t",
+        "class": "destructive",
+        "why": "a hidden DELETE behind a read (SQL Server)"
+      },
+      {
+        "language": "sql",
+        "dialect": "mssql",
+        "readOnly": false,
+        "query": "delete from t where id = 1\ndrop table u",
+        "class": "destructive",
+        "why": "lower case, a newline between two statements (SQL Server)"
+      },
+      {
+        "language": "sql",
+        "dialect": "mssql",
+        "readOnly": false,
+        "query": "DELETE FROM t WHERE name = 'drop table u'",
+        "class": "change",
+        "why": "the words are in a string literal (SQL Server)"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "DELETE FROM t WHERE id = 1 DROP TABLE u",
+        "class": "destructive",
+        "why": "T-SQL runs a second statement with no separator (no dialect)"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "UPDATE t SET a = 1 WHERE id = 1 TRUNCATE TABLE u",
+        "class": "destructive",
+        "why": "a hidden TRUNCATE (no dialect)"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "SELECT 1 DELETE FROM t",
+        "class": "destructive",
+        "why": "a hidden DELETE behind a read (no dialect)"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "delete from t where id = 1\ndrop table u",
+        "class": "destructive",
+        "why": "lower case, a newline between two statements (no dialect)"
+      },
+      {
+        "language": "sql",
+        "readOnly": false,
+        "query": "DELETE FROM t WHERE name = 'drop table u'",
+        "class": "change",
+        "why": "the words are in a string literal (no dialect)"
       }
     ]
   },
