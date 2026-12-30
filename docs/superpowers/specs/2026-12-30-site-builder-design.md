@@ -968,3 +968,13 @@ Commands (existing ones marked *):
 
 Each command has help text with one example. Tests: every command against the same cases as its route (success,
 validation error, permission refusal, not found), plus one round-trip test per document kind.
+
+## The canvas runs no script (decided 2026-12-30, built in the Console)
+
+The builder's canvas reads and changes the page's DOM from the Console, so its frame must share the Console's origin. It therefore never runs page script:
+
+- the frame is a `srcdoc` frame with `sandbox="allow-same-origin"` exactly;
+- the first element of its head is the policy `script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
+- before the HTML is written, and again on every in-place update, the Console removes `script`, `on*` attributes, `javascript:` addresses, `<base>`, refresh metas, `object`, `embed`, `iframe` and `target=_top`.
+
+A block whose pack has a script shows a hint, and "Preview with scripts" opens the page in a second frame with `sandbox="allow-scripts"` (opaque origin, the engine's policy) at desktop, tablet or phone width. The theme preview uses the same kind of frame. A frame never has both `allow-scripts` and `allow-same-origin`.

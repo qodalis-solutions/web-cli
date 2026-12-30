@@ -473,3 +473,46 @@ A package may hold `README.md`, `LICENSE`, `LICENSE.md` and `licenses/*.txt` (te
 ### For the ports
 
 Python and .NET do not run the engine, but they receive uploads. They implement the package checks (file list, sizes, manifest, the SVG allow-list, the template rules, the stylesheet balance) from the engine's vectors under `vectors/site-theme/`, and the headers above. The order of work comes from the engine fixer's report.
+
+## Rules after the reviews of 2026-12-30 (round 2) and 2026-12-31 (round 3)
+
+Two more reviews attacked the fixed engine (`wt-site/_reviews/engine-themes-rereview-2026-12-30.md`, `engine-review-3-2026-12-31.md`). Round 3 found nothing Critical or High. These rules add to the section above.
+
+### Block templates
+
+- A bare `<` in template text is refused (`bare_less_than`); the author writes `&lt;`. A raw `<` inside an attribute value is refused too, so `theme check` and the build agree (a `data:image/svg+xml` picture is percent-encoded).
+- Character references are decoded before an address is checked, so `&#47;&#47;host` is read as `//host`.
+- Attributes that carry an address are a closed list. An attribute the engine does not know as address-free is refused when its value can be an address (`attributionsrc`, `itemtype`, `itemid`, `ping`, and so on). `name` is refused on `img`, `form`, `embed`, `object` and `iframe`, and an `id` or `name` that is a property of `document` or `window` is refused, so markup cannot replace a DOM function that a pack's script calls.
+- Content model. HTML closes some elements by itself, so string balance is not enough. `li` stands only inside a `ul`, `ol` or `menu` opened in the same template; `dt` and `dd` only inside a `dl` of the same template (`root_needs_parent`). `{{children}}` stands only inside flow containers (`div`, `section`, `article`, `aside`, `main`, `header`, `footer`, `nav`, `figure`), never inside `p`, `a`, `button`, `select`, `option`, `datalist`, `li`, `dt`, `dd`, a heading or a table part (`children_in_restricted_element`). The build checks the tree of every block's output a second time (`block_output_unsafe`), and that check accepts the inline SVG the engine itself writes for icons.
+- `{{#if (eq field "value")}}` compares a text or choice field with a literal. Nothing else is callable.
+- Field type `anchorRef` renders `#` plus `[a-z0-9-]{1,64}`, or `#`.
+- A picture field has a sibling setting `<field>Alt`. An empty string means decorative; a missing one is the warning `missing_alt`. Hosts copy it to the media item when a theme is imported.
+
+### Work budget
+
+The budget is per page, with a total proportional to the number of pages, sized so the worst accepted theme costs under five seconds of CPU for a whole build. Hosts run `buildSite` off the request path.
+
+### Stylesheets
+
+- A stylesheet must end between rules (after a block's `}` or an at-rule's `;`); otherwise `css_unfinished`.
+- The preview writes each stylesheet in its own `<style>` element, so one package can never swallow a rule of another.
+
+### Preview
+
+`renderPreviewDocument` returns `{ html, csp, sandbox }`. With scripts `sandbox` is `allow-scripts` and never `allow-same-origin`; the policy lists the exact script addresses and holds `form-action 'none'` and `base-uri 'none'`. Without scripts `sandbox` is empty. The frame is always a `srcdoc` frame. The servers make the preview self-sufficient (fonts and pictures inline, the script at a public immutable address) and cap it at 8 MB. A theme's script can read whatever its preview shows and can navigate its own frame, so a preview carries only the draft page and sample rows, never a token or data of another site. Setting `themeScripts` (`allow`, `official`, `deny`) decides whether a preview and a published site run a theme's script at all.
+
+### Zip
+
+The engine reads and writes packages itself (`@qodalis/site-engine/zip`, Node only): `readThemeZip` never throws and refuses trailing or prepended bytes, duplicate names, upper-case names, `..`, absolute paths, backslashes, links, nested zips, wrong checksums and sizes that lie.
+
+### Addresses a theme may not take
+
+A page or link of a package under a reserved prefix of the server (`/api`, `/ws`, the Console's prefix, `/assets`, a plugin's own paths) is refused at install and at apply with `reserved_address`. The engine does not know the host's prefixes; each server checks.
+
+### Bundled themes
+
+The ten themes ship inside the engine package (`@qodalis/site-engine/themes`: `listBundledThemes()`, `bundledThemeDir(id)`), not as packages of their own. A server packs them at build time (`scripts/pack-themes.js`) into a git-ignored folder and installs them on start. A bundled theme cannot be deleted (409 `theme_builtin`); a newer upload with the same id supersedes it, an older one is refused.
+
+### Blocks that need another plugin
+
+The kit component `PluginRequired` shows what a missing plugin would add and, for someone who may install plugins, a button that installs it. The Flows tab of a site is always shown and uses it when the flows plugin is absent; the form editor shows a one-line version.
