@@ -75,7 +75,7 @@ interface BlockDefinition {
 }
 interface Field {
     name: string; label: string;
-    type: 'string' | 'text' | 'markdown' | 'number' | 'boolean' | 'select' | 'media' | 'link' | 'form' | 'list';
+    type: 'string' | 'text' | 'markdown' | 'number' | 'boolean' | 'select' | 'anchor' | 'media' | 'link' | 'form' | 'list';
     required?: boolean; maxLength?: number; min?: number; max?: number;
     options?: Array<{ value: string; label: string }>;   // select
     default?: unknown;
@@ -94,7 +94,7 @@ Blocks (18):
 
 | type | category | settings |
 |---|---|---|
-| `section` | layout, container | `background` (none, surface, primary), `width` (normal, wide, full), `padding` (none, small, medium, large), `anchor` (string, `[a-z0-9-]`) |
+| `section` | layout, container | `background` (none, surface, primary), `width` (normal, wide, full), `padding` (none, small, medium, large), `anchor` (anchor) |
 | `columns` | layout, container | `count` (2, 3, 4), `gap` (small, medium, large), `align` (top, center), `stackOn` (mobile, tablet) |
 | `spacer` | layout | `size` (small, medium, large), `divider` (boolean) |
 | `hero` | marketing | `eyebrow`, `title` (required), `text` (markdown), `image` (media), `layout` (centered, split, image-background), `primaryLabel`, `primaryLink`, `secondaryLabel`, `secondaryLink` |
@@ -120,7 +120,8 @@ Blocks (18):
 `validateDocument(doc, catalog, refs?) → ValidationError[]` with
 `ValidationError { path: string; blockId?: string; code: string; message: string }`. Codes: `invalid_document`,
 `unknown_block`, `duplicate_id`, `invalid_id`, `not_container`, `child_not_allowed`, `too_deep`, `too_many_blocks`,
-`required`, `invalid_type`, `too_long`, `out_of_range`, `invalid_option`, `invalid_link`, `too_many_items`,
+`required`, `invalid_type`, `too_long`, `out_of_range`, `invalid_option`, `invalid_link`, `invalid_anchor`,
+`duplicate_anchor`, `too_many_items`,
 `unknown_media`, `unknown_form`, `unknown_page`. `refs` (`{ mediaIds, formIds, pageIds }`) is optional; without it
 the `unknown_*` checks are skipped. `path` is like `blocks[2].children[0].settings.items[1].title`.
 
@@ -530,3 +531,22 @@ catalogue text as the fallback. Register the module in `modules/serverPlugins.te
   open it, submit the form, roll back.
 
 No version bumps and no publishing in the feature branches. Release order: engine, then Console, then servers.
+
+## Decisions made during the build (binding for the engine and the three servers)
+
+- Select values are always strings (`count: "2"`). Lengths are counted in Unicode code points. Every pattern is a
+  full match (no trailing newline: `\z` in .NET, `fullmatch` in Python).
+- Field type `anchor`: `[a-z0-9-]{1,64}`, not `main`, not ending in `-sent` or `-error` (`invalid_anchor`); unique
+  in the document (`duplicate_anchor` on the second and later ones). There is no `pattern` on fields.
+- Servers normalize a document (`normalizeDocument`: unknown settings keys and NUL characters dropped), then
+  validate it, and store the normalized form.
+- The 512 KB limit is measured by each server on its own stored JSON (`too_long` at path `''`); the exact byte
+  count near the limit may differ between servers.
+- `columns` may hold `columns`; the depth limit of 3 still applies.
+- The engine throws for an unusable bundle or a `basePath` outside `^(/[a-z0-9][a-z0-9-]{0,62}){0,3}$`; a missing
+  theme token falls back to the default theme. A form's `action` and every media URL in a bundle are
+  root-relative. A publish that makes the engine throw answers 400 `invalid_build`.
+- `renderPreview` gives every block an element with `data-block-id`; a block with nothing to show gets a
+  placeholder there (never in a build).
+- The page templates hold no form or image block (those need ids of the site).
+- `site-engine publish` takes `--publish` and `--unpublish` id lists, and reads `QD_URL` and `QD_TOKEN`.
