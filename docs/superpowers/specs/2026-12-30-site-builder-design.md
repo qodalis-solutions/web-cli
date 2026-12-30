@@ -550,3 +550,22 @@ No version bumps and no publishing in the feature branches. Release order: engin
   placeholder there (never in a build).
 - The page templates hold no form or image block (those need ids of the site).
 - `site-engine publish` takes `--publish` and `--unpublish` id lists, and reads `QD_URL` and `QD_TOKEN`.
+- Edge cases of a document, pinned by the vectors: `hideOn` or `children` set to `null` is `invalid_type`; a block
+  entry that is not an object is `invalid_document` and still counts toward the 300 blocks; NUL characters are
+  removed from a settings key first and the key is checked after that (so `__pro\u0000to__` is a forbidden key);
+  a `refs` argument without one kind (`media`, `forms`, `pages`) means that kind has no known ids.
+- Where this spec is silent on the HTTP API, the Node plugin decides and its `plugins/site/CHOICES.md` is binding
+  for the Python and .NET ports (root `parentId` is `null`; `baseUrl` includes the prefix; `PUT /pages/{id}` needs
+  `revision`; statuses 201/200/204; the extra error codes; usage is `{ pages: [{id,title,path}], siteFields }`;
+  a page `position` is 0-based). `site-contract.test.ts` is ported test for test.
+- A page is recorded as published at the revision the bundle was made from, never at a revision read later.
+- Redirect safety: a request path that starts with `//` or `/\` (also after one decode), or holds a backslash or a
+  control character, is never redirected; every internal `Location` starts with exactly one `/`. A redirect's
+  internal `toPath` follows the build-path rule.
+- What `site:publish` allows on a server that renders on the client: uploading the files of a build. The server
+  cannot rebuild them, so it checks only their form: the content type a path implies, no `<script`, `http-equiv`,
+  `<base`, `javascript:` or foreign frame in an HTML file, and the strict CSP on every response. Someone with
+  `site:publish` can therefore put any script-free HTML on a site's address; give the permission accordingly.
+  `POST /versions` checks the permission before it reads the body.
+- The form rate limit counts and saves under one lock per form and address hash. The submissions CSV has a
+  `_consent` column only for a form with a consent text.
