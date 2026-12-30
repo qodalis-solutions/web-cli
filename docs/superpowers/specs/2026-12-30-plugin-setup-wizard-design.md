@@ -103,6 +103,23 @@ Otherwise it has none: no wizard, no `setup` field anywhere, today's behaviour.
 The block lives only in the package manifest (not in the entry's `plugin` export): the server must read it before
 the plugin has ever loaded.
 
+### Where the manifest is, per platform
+
+The wizard needs the declared settings and the `setup` block **before the plugin has loaded**, so they must be in
+the package, not only in code:
+
+| Platform | Where | Notes |
+|---|---|---|
+| Node | `qodalis` in `package.json` | exists since the store; `scripts/sync-plugin-config.ts` writes `config` |
+| Python | `<import package>/qodalis.json` in the wheel (package data) | new |
+| .NET | `qodalis.json` at the root of the `.nupkg` | new |
+
+`qodalis.json` holds the same object as Node's `qodalis` block, limited to what the wizard reads (`order`,
+`config.entries`, `config.needsConfiguration`, `setup`), with the same JSON names. Each server reads it at install
+and from the installed package afterwards; a package without it has no setup, as today. It is generated from the
+settings the plugin declares in code (a script per repository, with a test that fails when a file is behind), and
+the Plugin store is not involved. At most 256 KiB; a malformed file is ignored and logged.
+
 ### The setup plan (derived on the server)
 
 The server, not the Console, turns the manifest into a plan, so the three servers agree and the Console stays a
@@ -355,3 +372,5 @@ this text (the owner chose only approach 1):
 9. `missing` in the view is the provider's own rule (`missingRequired()`), so a finished wizard never leaves a
    plugin that loads as `needs-configuration`. The first build let an empty required connection through.
 10. `PUT` and skip answer with the fresh view; a refused finish is 400 `setup-incomplete` with `missing`.
+11. Python and .NET plugins declared their settings only in code, so the two ports had nothing to read before the
+    first load. They get `qodalis.json` inside the package (section "Where the manifest is, per platform").
