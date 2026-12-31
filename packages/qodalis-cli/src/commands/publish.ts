@@ -8,6 +8,7 @@ import { claimPackage, sameCode, writeClaimCode } from '../publish/claim';
 import { ManifestReport, Problem, checkPackageDir, claimSnippet, errorsOf, readPackageJson, warningsOf } from '../publish/manifest';
 import { MeAnswer, StoreClient, SubmitAnswer } from '../store/client';
 import { ownerKeyOf } from '../store/names';
+import { enforceTheme, gateTheme } from '../site-theme/gate';
 
 /** Prints the warnings (stderr) and throws EMANIFEST listing every error. */
 export function enforceManifest(ctx: Context, report: ManifestReport): void {
@@ -160,10 +161,12 @@ export const publishCommand: CommandSpec = {
 
         if (dryRun) {
             if (!ctx.json && errorsOf(report).length) throw manifestError(ctx, errorsOf(report)); // errors end as "qd error EMANIFEST"; with --json they stay in the document
+            if (report.kind === 'site-theme') report.problems.push(...(await gateTheme(ctx, manifest, dir)).problems);
             return dryRunReport(ctx, client, report, dir, label, skipNpm, notes);
         }
 
         enforceManifest(ctx, report);
+        if (report.kind === 'site-theme') enforceTheme(ctx, await gateTheme(ctx, manifest, dir)); // before anything is claimed or published
         for (const note of notes) ctx.info(note);
         const claim = await claimState(ctx, client, report, false);
         const ownerKey = ownerKeyOf(report.name ?? '');
@@ -249,8 +252,8 @@ async function dryRunReport(ctx: Context, client: StoreClient, report: ManifestR
         wouldClaim,
         dryRun: true,
     };
-    const human: string[] = [`Checking ${label} (${report.kind} plugin)`];
-    for (const problem of problems.filter((p) => p.level === 'warn')) human.push(`  ${problem.level === 'error' ? ctx.c.red('error') : ctx.c.yellow('warn ')} ${problem.field}: ${problem.message}`);
+    const human: string[] = [`Checking ${label} (${report.kind === 'site-theme' ? 'site theme' : `${report.kind} plugin`})`];
+    for (const problem of problems) human.push(`  ${problem.level === 'error' ? ctx.c.red('error') : ctx.c.yellow('warn ')} ${problem.field}: ${problem.message}`);
     if (problems.length === 0) human.push('  ok: no problems found');
     if (report.entry && report.kind !== 'web') human.push(`  ${report.kind === 'console' ? 'extension' : 'runtime entry'}: ${report.entry}`);
     for (const note of notes) human.push(`  ${note}`);
