@@ -886,7 +886,7 @@
   "docs.migration-v3.r-classes": "Din <code>@qodalis/cli</code>: clasele comenzilor pkg, configure, theme, font-size și snippet, și șase clase de mod de intrare",
   "docs.migration-v3.r-classes-to": "Acum sunt interne. Folosește comenzile sau serviciile din cli-core.",
   "docs.migration-v3.r-script-to": "Acum intern.",
-  "docs.migration-v3.r-tickets": "Tichete WebSocket (pluginul users). Un server care are doar un token de shell și nu are pluginul users nu își poate deschide shell-ul dintr-un browser 3.0: are nevoie de tichetele WebSocket ale pluginului users.",
+  "docs.migration-v3.r-tickets": "Tickete WebSocket. Cu pluginul users sau, de la serverul 3.5.0, la un server cu doar un token de shell: terminalul cere singur un ticket de unică folosință. Un server 3.0–3.4 cu doar un token de shell nu își poate deschide shell-ul dintr-un browser 3.0.",
   "docs.migration-v3.r-angular": "Reexporturile de clase ale motorului din wrapperul Angular: <code>ScriptLoaderService</code>, <code>CdnSourceName</code>, <code>CliPackageManagerService</code>, <code>CliCommandHistory</code>, <code>CliCommandExecutor</code>, <code>CommandParser</code>, <code>openLink</code>, <code>getGreetingBasedOnTime</code>",
   "docs.migration-v3.r-angular-to": "Importă-le din <code>@qodalis/cli</code>.",
   "docs.migration-v3.r-guards-to": "Guard-urile din <code>@qodalis/cli-core</code>",

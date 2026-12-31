@@ -42,6 +42,17 @@ describe('WebSocket auth (tickets)', () => {
         expect(init.headers.Authorization).toBe('Bearer SECRET');
     });
 
+    it('token mode: a server entry with the shell token as bearer gets ?ticket= and the token stays out of the URL', async () => {
+        fetchSpy.and.resolveTo(ticketResponse('TS1'));
+        const url = await buildServerWebSocketUrl('ws://h/ws/v1/qd/shell', {
+            Authorization: 'Bearer SHELLTOKEN',
+        });
+
+        expect(url).toBe('ws://h/ws/v1/qd/shell?ticket=TS1');
+        expect(url).not.toContain('SHELLTOKEN');
+        expect(fetchSpy.calls.mostRecent().args[1].headers.Authorization).toBe('Bearer SHELLTOKEN');
+    });
+
     it('asks the ticket endpoint under the server base path, over https for wss', async () => {
         fetchSpy.and.resolveTo(ticketResponse('T2'));
         const url = await buildServerWebSocketUrl('wss://h/app/ws/v1/qd/logs?level=info', { 'X-Api-Key': 'k' });
@@ -61,6 +72,9 @@ describe('WebSocket auth (tickets)', () => {
             'ws://no-ticket/ws/v1/qd/shell',
         );
         expect(warnSpy).toHaveBeenCalledTimes(1);
+        expect(warnSpy.calls.mostRecent().args[0]).toContain('issued no WebSocket ticket');
+        expect(warnSpy.calls.mostRecent().args[0]).toContain('without credentials');
+        expect(warnSpy.calls.mostRecent().args[0]).toContain('token mode needs server 3.5.0');
         expect(warnSpy.calls.mostRecent().args[0]).not.toContain('unsafeHeadersInWebSocketUrl');
         expect(warnSpy.calls.mostRecent().args[0]).not.toContain('SECRET');
     });
