@@ -24,6 +24,8 @@ export const envChunks = {
     body: () => import('./cli-env-body').then((m) => m.envBody),
 };
 
+const env = lazyBody(envChunks, 'the environment commands');
+
 interface EnvironmentState {
     /** Each user's own variables ('' when signed out). */
     profiles: CliEnvironmentSnapshot;
@@ -50,8 +52,6 @@ const GLOBAL_PARAMETER: ICliCommandParameterDescriptor = {
  * restored on the next visit. `NAME=value` alone is for this terminal only.
  */
 export class CliExportCommandProcessor implements ICliCommandProcessor {
-    private body = lazyBody(() => envChunks.body(), 'the environment commands');
-
     command = 'export';
 
     version = LIBRARY_VERSION;
@@ -99,24 +99,17 @@ export class CliExportCommandProcessor implements ICliCommandProcessor {
         });
     }
 
-    async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
-        await (await this.body.get(context))?.exportCommand(command, context);
-    }
+    processCommand: ICliCommandProcessor['processCommand'] = env.run('exportCommand');
 
-    /** Sync by contract: written at once once the chunk is loaded, else when it arrives. */
-    writeDescription(context: ICliExecutionContext): void {
-        const loaded = this.body.peek();
-        if (loaded) loaded.writeExportDescription(context);
-        else void this.body.get(context).then((b) => b?.writeExportDescription(context));
-    }
+    loadBody: (context: ICliExecutionContext) => Promise<unknown> = env.loadBody;
+
+    writeDescription: ICliCommandProcessor['writeDescription'] = env.describe('writeExportDescription');
 }
 
 /**
  * `unset` — remove environment variables.
  */
 export class CliUnsetCommandProcessor implements ICliCommandProcessor {
-    private body = lazyBody(() => envChunks.body(), 'the environment commands');
-
     command = 'unset';
 
     version = LIBRARY_VERSION;
@@ -126,24 +119,17 @@ export class CliUnsetCommandProcessor implements ICliCommandProcessor {
     metadata = { icon: '🗑️', module: 'shell' };
     parameters = [{ ...GLOBAL_PARAMETER, description: `Remove the shared value (needs ${CLI_ENV_GLOBAL_PERMISSION} with the users plugin)` }];
 
-    async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
-        await (await this.body.get(context))?.unset(command, context);
-    }
+    processCommand: ICliCommandProcessor['processCommand'] = env.run('unset');
 
-    /** Sync by contract: written at once once the chunk is loaded, else when it arrives. */
-    writeDescription(context: ICliExecutionContext): void {
-        const loaded = this.body.peek();
-        if (loaded) loaded.writeUnsetDescription(context);
-        else void this.body.get(context).then((b) => b?.writeUnsetDescription(context));
-    }
+    loadBody: (context: ICliExecutionContext) => Promise<unknown> = env.loadBody;
+
+    writeDescription: ICliCommandProcessor['writeDescription'] = env.describe('writeUnsetDescription');
 }
 
 /**
  * `env` / `printenv` — display environment variables.
  */
 export class CliEnvCommandProcessor implements ICliCommandProcessor {
-    private body = lazyBody(() => envChunks.body(), 'the environment commands');
-
     command = 'env';
 
     version = LIBRARY_VERSION;
@@ -153,14 +139,9 @@ export class CliEnvCommandProcessor implements ICliCommandProcessor {
     acceptsRawInput = true;
     metadata = { icon: '🌍', module: 'shell' };
 
-    async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
-        await (await this.body.get(context))?.env(command, context);
-    }
+    processCommand: ICliCommandProcessor['processCommand'] = env.run('env');
 
-    /** Sync by contract: written at once once the chunk is loaded, else when it arrives. */
-    writeDescription(context: ICliExecutionContext): void {
-        const loaded = this.body.peek();
-        if (loaded) loaded.writeEnvDescription(context);
-        else void this.body.get(context).then((b) => b?.writeEnvDescription(context));
-    }
+    loadBody: (context: ICliExecutionContext) => Promise<unknown> = env.loadBody;
+
+    writeDescription: ICliCommandProcessor['writeDescription'] = env.describe('writeEnvDescription');
 }

@@ -161,7 +161,7 @@ export class CliHelpRenderer {
             const moved = !processor && commandsToHelp.length === 1 ? movedCommandLines(t, commandsToHelp[0]) : undefined;
 
             if (processor) {
-                this.writeProcessorDescription(
+                await this.writeProcessorDescription(
                     processor,
                     context,
                     this.commandPath(registry, commandsToHelp) || processor.command,
@@ -246,7 +246,7 @@ export class CliHelpRenderer {
         return path.join('.');
     }
 
-    private writeProcessorDescription(
+    private async writeProcessorDescription(
         processor: ICliCommandProcessor,
         context: ICliExecutionContext,
         keyPath: string,
@@ -304,8 +304,13 @@ export class CliHelpRenderer {
             writeWrapped(context, longDescription, 2);
         }
         if (processor.writeDescription) {
+            // An eager command whose help text is code in a chunk (`loadBody`): the chunk loads first, so the text is
+            // written here, in order. When it cannot load, the short description stands in
+            const loadBody = (processor as { loadBody?: (c: ICliExecutionContext) => Promise<unknown> }).loadBody;
+            const ready = loadBody ? await loadBody.call(processor, context) : true;
             writer.writeln();
-            processor.writeDescription(context);
+            if (ready) processor.writeDescription(context);
+            else if (processor.description) writer.writeln(`  ${processor.description}`);
         }
         if (processor.examples?.length) {
             writer.writeln();

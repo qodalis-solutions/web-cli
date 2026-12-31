@@ -1,7 +1,6 @@
 import {
-    ICliExecutionContext,
-    CliProcessCommand,
     ICliCommandProcessor,
+    ICliExecutionContext,
     ICliCommandAuthor,
     CliProcessorMetadata,
     CliIcon,
@@ -16,6 +15,8 @@ import { lazyBody } from '../lazy-body';
 export const historyChunks = {
     body: () => import('./cli-history-body').then((m) => m.historyBody),
 };
+
+const history = lazyBody(historyChunks, 'the history command');
 
 /** `history`: the metadata is eager, the code is one lazy chunk loaded on first use (see `lazyBody`). */
 export class CliHistoryCommandProcessor implements ICliCommandProcessor {
@@ -38,24 +39,24 @@ export class CliHistoryCommandProcessor implements ICliCommandProcessor {
         module: 'shell',
     };
 
-    private body = lazyBody(() => historyChunks.body(), 'the history command');
+    loadBody: (context: ICliExecutionContext) => Promise<unknown> = history.loadBody;
 
     constructor() {
         this.processors?.push({
             command: 'list',
             description: this.description,
-            processCommand: this.processCommand.bind(this),
-            writeDescription: this.writeDescription.bind(this),
-        });
+            processCommand: this.processCommand,
+            writeDescription: this.writeDescription,
+            loadBody: history.loadBody,
+        } as ICliCommandProcessor);
 
         this.processors?.push({
             command: 'clear',
             description: 'Clears the command history',
-            processCommand: async (cmd: CliProcessCommand, context: ICliExecutionContext) => {
-                await (await this.body.get(context))?.clear(cmd, context);
-            },
-            writeDescription: (context: ICliExecutionContext) => this.describe(context, (b) => b.writeClearDescription(context)),
-        });
+            processCommand: history.run('clear'),
+            writeDescription: history.describe('writeClearDescription'),
+            loadBody: history.loadBody,
+        } as ICliCommandProcessor);
 
         const searchParameters: ICliCommandParameterDescriptor[] = [
             {
@@ -70,25 +71,13 @@ export class CliHistoryCommandProcessor implements ICliCommandProcessor {
             command: 'search',
             description: 'Search command history for a pattern',
             parameters: searchParameters,
-            processCommand: async (cmd: CliProcessCommand, context: ICliExecutionContext) => {
-                await (await this.body.get(context))?.search(cmd, context);
-            },
-            writeDescription: (context: ICliExecutionContext) => this.describe(context, (b) => b.writeSearchDescription(context)),
-        });
+            processCommand: history.run('search'),
+            writeDescription: history.describe('writeSearchDescription'),
+            loadBody: history.loadBody,
+        } as ICliCommandProcessor);
     }
 
-    async processCommand(cmd: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
-        await (await this.body.get(context))?.list(cmd, context);
-    }
+    processCommand: ICliCommandProcessor['processCommand'] = history.run('list');
 
-    writeDescription(context: ICliExecutionContext): void {
-        this.describe(context, (b) => b.writeDescription(context));
-    }
-
-    /** Sync by contract: written at once once the chunk is loaded, else when it arrives. */
-    private describe(context: ICliExecutionContext, write: (body: Awaited<ReturnType<typeof historyChunks.body>>) => void): void {
-        const loaded = this.body.peek();
-        if (loaded) write(loaded);
-        else void this.body.get(context).then((b) => b && write(b));
-    }
+    writeDescription: ICliCommandProcessor['writeDescription'] = history.describe('writeDescription');
 }
