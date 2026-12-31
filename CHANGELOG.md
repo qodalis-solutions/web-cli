@@ -3,12 +3,16 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## v3.6.0
+
+Every package is released at 3.6.0 together with the servers (`server-node`, `server-python`, `server-dotnet`) and the Console. This release brings the AI assistant: the servers gain the `ai` plugin and its provider plugins (Anthropic, OpenAI, Ollama), the Console gains the assistant panel, and the terminal gains the `ai` command.
 
 - **Terminal plugin `@qodalis/cli-ai` (`pkg add ai`).** The command `ai` asks the server's AI assistant: `ai <request>`, `ai chat [--continue <id>]`, `ai history`, `ai show <id>`, `ai usage` (`--server <name>`, `--json` where it fits). Answers are rendered as Markdown, tool calls as one dim line, an approval shows its preview and asks Run, Run don't ask again or No (no editing of arguments, no `--yes`), and Ctrl+C stops the turn on the server. The plugin needs a server with the `ai` plugin and the permission `ai:use`. `@qodalis/cli-markdown` exports `renderMarkdown` and `@qodalis/cli-server` exports its block renderer for it.
 - **Docs site.** The page "AI assistant in the terminal" (`/docs/ai-assistant`, translated into the ten languages) and the entry `ai` in the plugin catalog and in the server plugin commands.
 - **AI guide.** `docs/ai` gains the sections "AI assistant" (what it is, turning it on, settings and budgets, what leaves the server, approvals, the shell, restarts, the HTTP API) and "Tools for the assistant" (marking commands `readOnly` / `destructive`, `classify`, `preview`, blocks, the Console panel slot and page context). The topic "Data explorer: the workbench routes and capabilities" says that data queries run by the assistant are classified per statement, and the topics "Node: permissions and MCP tools" and "Python: permissions and MCP tools" describe the class marks, `classify`, `preview`, `readOnly` and `shell`.
 - **Operator guide for the assistant.** `docs/assistant/*.md` (plugins, flows, jobs, reports, data, tasks, messaging, commands, the shell, connections and secrets) is built into `assistant-guide.json` for the server plugins by `tools/build-assistant-guide.js`.
+
+There are no changes that need action.
 
 ## v3.5.0
 
