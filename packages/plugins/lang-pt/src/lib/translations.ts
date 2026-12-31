@@ -77,6 +77,8 @@ export const ptTranslations: Record<string, string> = {
     'cli.configure.reset_confirm': 'Redefinir toda a configuração para os padrões?',
     'cli.configure.reset_cancelled': 'Redefinição cancelada',
     'cli.configure.all_reset': 'Toda a configuração redefinida para os padrões',
+    'cli.configure.look.reload': 'Recarregue a página para aplicar o visual.',
+    'cli.configure.look.unset': '(padrão do host)',
     'cli.configure.invalid_number': 'Número inválido: {value}',
     'cli.configure.invalid_options': 'Valor inválido. Opções válidas: {options}',
     'cli.configure.invalid_boolean': 'Valor booleano inválido: "{value}". Use true ou false.',

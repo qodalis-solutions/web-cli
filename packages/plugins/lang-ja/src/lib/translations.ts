@@ -68,6 +68,8 @@ export const jaTranslations: Record<string, string> = {
     'cli.configure.reset_confirm': 'すべての設定をデフォルトにリセットしますか？',
     'cli.configure.reset_cancelled': 'リセットがキャンセルされました',
     'cli.configure.all_reset': 'すべての設定をデフォルトにリセットしました',
+    'cli.configure.look.reload': '外観を適用するにはページを再読み込みしてください。',
+    'cli.configure.look.unset': '(ホストの既定値)',
     'cli.configure.invalid_number': '無効な数値: {value}',
     'cli.configure.invalid_options': '無効な値です。有効なオプション: {options}',
     'cli.configure.invalid_boolean': '無効なブール値: "{value}"。true または false を指定してください。',

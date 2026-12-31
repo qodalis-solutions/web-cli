@@ -71,7 +71,9 @@ function createStubWriter(): ICliTerminalWriter & { written: string[] } {
         writeColumns(_items: string[], _options?: any) {},
         writeLink(_text: string, _url: string) {},
         writeBox(_content: string | string[], _options?: any) {},
-        writeIndented(text: string, _level?: number) { written.push(text); },
+        writeIndented(text: string, _level?: number) {
+            written.push(text);
+        },
     };
 }
 
@@ -146,7 +148,9 @@ function createMockContext(
             }
             return undefined;
         },
-        getAll<T>(_token: any): T[] { return []; },
+        getAll<T>(_token: any): T[] {
+            return [];
+        },
         getRequired<T>(token: any): T {
             const result = this.get<T>(token);
             if (result === undefined) {
@@ -154,7 +158,9 @@ function createMockContext(
             }
             return result;
         },
-        has(_token: any): boolean { return false; },
+        has(_token: any): boolean {
+            return false;
+        },
         set(_def: CliProvider | CliProvider[]): void {},
     };
 
@@ -177,7 +183,11 @@ function createMockContext(
             },
         } as any,
         translator: {
-            t: (_key: string, defaultValue: string, params?: Record<string, string>) => {
+            t: (
+                _key: string,
+                defaultValue: string,
+                params?: Record<string, string>,
+            ) => {
                 if (!params) return defaultValue;
                 let result = defaultValue;
                 for (const [k, v] of Object.entries(params)) {
@@ -335,6 +345,23 @@ describe('CliConfigureCommandProcessor', () => {
             expect(output).toContain('ERROR');
         });
 
+        it('should show an unset look as the host default', async () => {
+            await getProcessor.processCommand!(
+                {
+                    command: 'get',
+                    chainCommands: [],
+                    rawCommand: 'configure get system.look',
+                    value: 'system.look',
+                    args: {},
+                },
+                context,
+            );
+
+            const output = writer.written.join('\n');
+            expect(output).toContain('(host default)');
+            expect(output).not.toContain('undefined');
+        });
+
         it('should error on unknown key', async () => {
             const cmd: CliProcessCommand = {
                 command: 'get',
@@ -434,7 +461,9 @@ describe('CliConfigureCommandProcessor', () => {
             await setProcessor.processCommand!(set('de'), context);
             expect(writer.written.join('\n')).toContain('Invalid value');
 
-            translations.addTranslations('de', { 'cli.help.description': 'Hilfe' });
+            translations.addTranslations('de', {
+                'cli.help.description': 'Hilfe',
+            });
             writer.written.length = 0;
             await setProcessor.processCommand!(set('de'), context);
             expect(writer.written.join('\n')).toContain('[success]');
@@ -640,6 +669,23 @@ describe('CliConfigureCommandProcessor', () => {
             restoreSavedConfiguration(ctx, ctx.state);
 
             expect(ctx.logger.setCliLogLevel).toHaveBeenCalled();
+        });
+
+        it('should keep the look cache in step with the stored look on boot', async () => {
+            localStorage.removeItem('qodalis-cli:look');
+            try {
+                const stateStore = createStubStateStore({
+                    system: { logLevel: 'ERROR', look: 'legacy' },
+                    plugins: {},
+                });
+                const ctx = createMockContext(writer, registry, stateStore);
+
+                restoreSavedConfiguration(ctx, ctx.state);
+
+                expect(readLookCache()).toBe('legacy');
+            } finally {
+                localStorage.removeItem('qodalis-cli:look');
+            }
         });
 
         it('should apply terminal options on boot', async () => {

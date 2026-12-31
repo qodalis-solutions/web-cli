@@ -78,6 +78,8 @@ export const esTranslations: Record<string, string> = {
     'cli.configure.reset_confirm': '\u00bfRestablecer toda la configuraci\u00f3n a los valores predeterminados?',
     'cli.configure.reset_cancelled': 'Restablecimiento cancelado',
     'cli.configure.all_reset': 'Toda la configuraci\u00f3n restablecida a los valores predeterminados',
+    'cli.configure.look.reload': 'Recarga la página para aplicar el aspecto.',
+    'cli.configure.look.unset': '(predeterminado del host)',
     'cli.configure.invalid_number': 'N\u00famero no v\u00e1lido: {value}',
     'cli.configure.invalid_options': 'Valor no v\u00e1lido. Opciones v\u00e1lidas: {options}',
     'cli.configure.invalid_boolean': 'Valor booleano no válido: "{value}". Use true o false.',

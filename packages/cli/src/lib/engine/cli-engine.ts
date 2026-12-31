@@ -45,7 +45,13 @@ import {
 } from '../services/cli-environment';
 import { ICliStateStoreManager } from '../state/cli-state-store-manager';
 import { CliBoot } from '../services/cli-boot';
-import { cancelThemeRequests, isLatestThemeRequest, needsThemeChunk, savedThemeSource, startThemeRequest } from '../services/cli-theme-restore';
+import {
+    cancelThemeRequests,
+    isLatestThemeRequest,
+    needsThemeChunk,
+    savedThemeSource,
+    startThemeRequest,
+} from '../services/cli-theme-restore';
 import { CliBootLog } from '../services/cli-boot-log';
 import type { CliPackageRestorer } from '../services/cli-installed-packages-restore';
 import { LIBRARY_VERSION } from '../version';
@@ -224,7 +230,9 @@ export class CliEngine implements ICliBootMetricsProvider {
             // second copy of them nor removes them. Marked before booting,
             // since `pkg` loads its installed packages while it initializes.
             this.bootService!.getModuleRegistry().markBundled(
-                this.userModules.filter((m) => !isApiVersionRefused(m)).map((m) => m.name),
+                this.userModules
+                    .filter((m) => !isApiVersionRefused(m))
+                    .map((m) => m.name),
             );
             await this.bootService!.boot(
                 this.executionContext,
@@ -327,7 +335,12 @@ export class CliEngine implements ICliBootMetricsProvider {
         ) {
             // A built-in theme named by the host loads before the terminal's first paint (nothing loads for the default)
             const host = this.options.theme;
-            const named = typeof host === 'string' ? host : typeof host === 'object' ? host.terminal : undefined;
+            const named =
+                typeof host === 'string'
+                    ? host
+                    : typeof host === 'object'
+                      ? host.terminal
+                      : undefined;
             if (needsThemeChunk(named) && !savedThemeSource.isLoaded()) {
                 try {
                     await savedThemeSource.load();
@@ -403,7 +416,11 @@ export class CliEngine implements ICliBootMetricsProvider {
             { services, logger, commandHistory, stateStoreManager, translator },
             this.terminal,
             executor,
-            { ...(this.options ?? {}), look: this._look, terminalOptions: this.terminalOptions },
+            {
+                ...(this.options ?? {}),
+                look: this._look,
+                terminalOptions: this.terminalOptions,
+            },
         );
         this.executionContext.initializeTerminalListeners();
 
@@ -492,7 +509,10 @@ export class CliEngine implements ICliBootMetricsProvider {
      * Without it the configured servers are ignored: say so once, so a host
      * that upgraded does not silently lose its server commands.
      */
-    private warnWhenServersAreIgnored(core: EngineCore, bootLog: CliBootLog): void {
+    private warnWhenServersAreIgnored(
+        core: EngineCore,
+        bootLog: CliBootLog,
+    ): void {
         const servers = this.options?.servers;
         if (!servers || servers.length === 0) return;
         if (core.services.has(ICliServerManager_TOKEN)) return;
@@ -590,8 +610,11 @@ export class CliEngine implements ICliBootMetricsProvider {
         this.cancelWasmAccelerator?.();
         this.cancelWasmAccelerator = undefined;
         // A bundle still loading for this engine registers nowhere once the engine is gone
-        this.executionContext?.services.get<CliPackageRestorer>(CliPackageRestorer_TOKEN)?.dispose();
-        if (this.bootService) dropInjectionTargets(this.bootService.getModuleRegistry());
+        this.executionContext?.services
+            .get<CliPackageRestorer>(CliPackageRestorer_TOKEN)
+            ?.dispose();
+        if (this.bootService)
+            dropInjectionTargets(this.bootService.getModuleRegistry());
         // 1. Dispose execution context (stops background services, cleans up managed timers)
         this.executionContext?.dispose();
         (
@@ -672,7 +695,11 @@ export class CliEngine implements ICliBootMetricsProvider {
         const terminal = this.terminal;
         const request = terminal ? startThemeRequest(terminal) : -1;
         if (request < 0) return false;
-        if (typeof theme === 'string' && needsThemeChunk(theme) && !savedThemeSource.isLoaded()) {
+        if (
+            typeof theme === 'string' &&
+            needsThemeChunk(theme) &&
+            !savedThemeSource.isLoaded()
+        ) {
             try {
                 await savedThemeSource.load();
             } catch {
@@ -680,7 +707,10 @@ export class CliEngine implements ICliBootMetricsProvider {
             }
             if (!isLatestThemeRequest(terminal!, request)) return false;
         }
-        const colors = typeof theme === 'string' ? savedThemeSource.themes()[theme] : theme;
+        const colors =
+            typeof theme === 'string'
+                ? savedThemeSource.themes()[theme]
+                : theme;
         if (!colors) return false;
         applyUserTerminalTheme(terminal!, colors);
         writeThemeCache(typeof theme === 'string' ? theme : '', colors);
@@ -700,7 +730,11 @@ export class CliEngine implements ICliBootMetricsProvider {
      * again. Returns false when the terminal had no user theme.
      */
     clearUserTheme(): boolean {
-        if (!this.terminal || !hasUserTerminalTheme(this.terminal) || startThemeRequest(this.terminal) < 0) {
+        if (
+            !this.terminal ||
+            !hasUserTerminalTheme(this.terminal) ||
+            startThemeRequest(this.terminal) < 0
+        ) {
             return false;
         }
         resetTerminalTheme(this.terminal);

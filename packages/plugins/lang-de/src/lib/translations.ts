@@ -77,6 +77,8 @@ export const deTranslations: Record<string, string> = {
     'cli.configure.reset_confirm': 'Gesamte Konfiguration auf Standardwerte zurücksetzen?',
     'cli.configure.reset_cancelled': 'Zurücksetzen abgebrochen',
     'cli.configure.all_reset': 'Gesamte Konfiguration auf Standardwerte zurückgesetzt',
+    'cli.configure.look.reload': 'Laden Sie die Seite neu, um das Erscheinungsbild anzuwenden.',
+    'cli.configure.look.unset': '(Standard des Hosts)',
     'cli.configure.invalid_number': 'Ungültige Zahl: {value}',
     'cli.configure.invalid_options': 'Ungültiger Wert. Gültige Optionen: {options}',
     'cli.configure.invalid_boolean':

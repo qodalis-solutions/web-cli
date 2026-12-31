@@ -68,6 +68,8 @@ export const roTranslations: Record<string, string> = {
     'cli.configure.reset_confirm': 'Resetați toată configurația la valorile implicite?',
     'cli.configure.reset_cancelled': 'Resetare anulată',
     'cli.configure.all_reset': 'Toată configurația a fost resetată la valorile implicite',
+    'cli.configure.look.reload': 'Reîncarcă pagina pentru a aplica aspectul.',
+    'cli.configure.look.unset': '(implicit al gazdei)',
     'cli.configure.invalid_number': 'Număr invalid: {value}',
     'cli.configure.invalid_options': 'Valoare invalidă. Opțiuni valide: {options}',
     'cli.configure.invalid_boolean':

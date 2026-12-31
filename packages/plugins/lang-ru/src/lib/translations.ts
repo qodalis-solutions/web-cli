@@ -68,6 +68,8 @@ export const ruTranslations: Record<string, string> = {
     'cli.configure.reset_confirm': 'Сбросить всю конфигурацию к значениям по умолчанию?',
     'cli.configure.reset_cancelled': 'Сброс отменён',
     'cli.configure.all_reset': 'Вся конфигурация сброшена к значениям по умолчанию',
+    'cli.configure.look.reload': 'Перезагрузите страницу, чтобы применить внешний вид.',
+    'cli.configure.look.unset': '(по умолчанию хоста)',
     'cli.configure.invalid_number': 'Недопустимое число: {value}',
     'cli.configure.invalid_options': 'Недопустимое значение. Допустимые варианты: {options}',
     'cli.configure.invalid_boolean':

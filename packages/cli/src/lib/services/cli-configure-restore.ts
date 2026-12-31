@@ -6,6 +6,7 @@ import {
     ICliStateStore,
     ICliTranslationService,
     ICliTranslationService_TOKEN,
+    readLookCache,
     writeLookCache,
 } from '@qodalis/cli-core';
 import {
@@ -184,8 +185,8 @@ export function applySystemSettings(
         }
     }
 
-    // The look is read before the state store exists: keep its cache in step (not at boot, when the cache is what was read)
-    if (!onBoot) {
+    // The look is read before the state store exists: keep its cache in step with the stored setting
+    if (!onBoot || readLookCache() !== settings['look']) {
         writeLookCache(settings['look']);
     }
 
@@ -202,9 +203,7 @@ export function applySystemSettings(
         const terminal = onBoot
             ? Object.fromEntries(
                   Object.entries(settings).filter(([key, value]) => {
-                      const option = SYSTEM_OPTIONS.find(
-                          (o) => o.key === key,
-                      );
+                      const option = SYSTEM_OPTIONS.find((o) => o.key === key);
                       // 'monospace' was the stored default before the
                       // platform font stack; treat it as not set.
                       if (key === 'fontFamily' && value === 'monospace') {

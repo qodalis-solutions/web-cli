@@ -78,6 +78,8 @@ export const frTranslations: Record<string, string> = {
     'cli.configure.reset_confirm': 'Réinitialiser toute la configuration aux valeurs par défaut ?',
     'cli.configure.reset_cancelled': 'Réinitialisation annulée',
     'cli.configure.all_reset': 'Toute la configuration réinitialisée aux valeurs par défaut',
+    'cli.configure.look.reload': 'Rechargez la page pour appliquer l\'apparence.',
+    'cli.configure.look.unset': '(valeur par défaut de l\'hôte)',
     'cli.configure.invalid_number': 'Nombre non valide : {value}',
     'cli.configure.invalid_options': 'Valeur non valide. Options valides : {options}',
     'cli.configure.invalid_boolean':

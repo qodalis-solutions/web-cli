@@ -5,7 +5,10 @@ export const DEFAULT_LOOK: CliLook = 'modern';
 
 const KEY = 'qodalis-cli:look';
 
-/** The look the user chose with `configure`, kept in `localStorage` (the state store is not available before the terminal exists). */
+/**
+ * The look the user chose with `configure`, kept in `localStorage` (the state store is not available before the terminal exists).
+ * The key is shared by every terminal of the origin, as the theme cache is.
+ */
 export function readLookCache(): CliLook | undefined {
     try {
         const v = localStorage.getItem(KEY);
@@ -26,6 +29,9 @@ export function writeLookCache(look?: CliLook): void {
 }
 
 /** The look the user stored wins over the host's option; `'modern'` by default. */
-export function resolveLook(hostLook: CliLook | undefined, stored: CliLook | undefined): CliLook {
+export function resolveLook(
+    hostLook: CliLook | undefined,
+    stored: CliLook | undefined,
+): CliLook {
     return stored ?? hostLook ?? DEFAULT_LOOK;
 }

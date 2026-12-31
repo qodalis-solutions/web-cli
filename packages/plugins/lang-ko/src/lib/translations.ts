@@ -68,6 +68,8 @@ export const koTranslations: Record<string, string> = {
     'cli.configure.reset_confirm': '모든 설정을 기본값으로 초기화하시겠습니까?',
     'cli.configure.reset_cancelled': '초기화가 취소되었습니다',
     'cli.configure.all_reset': '모든 설정이 기본값으로 초기화되었습니다',
+    'cli.configure.look.reload': '모양을 적용하려면 페이지를 새로고침하세요.',
+    'cli.configure.look.unset': '(호스트 기본값)',
     'cli.configure.invalid_number': '잘못된 숫자: {value}',
     'cli.configure.invalid_options': '잘못된 값입니다. 유효한 옵션: {options}',
     'cli.configure.invalid_boolean': '잘못된 불리언 값: "{value}". true 또는 false를 사용하세요',

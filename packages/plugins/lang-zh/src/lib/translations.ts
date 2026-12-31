@@ -68,6 +68,8 @@ export const zhTranslations: Record<string, string> = {
     'cli.configure.reset_confirm': '是否将所有配置重置为默认值？',
     'cli.configure.reset_cancelled': '重置已取消',
     'cli.configure.all_reset': '所有配置已重置为默认值',
+    'cli.configure.look.reload': '重新加载页面以应用外观。',
+    'cli.configure.look.unset': '(主机默认值)',
     'cli.configure.invalid_number': '无效数字：{value}',
     'cli.configure.invalid_options': '无效值。有效选项：{options}',
     'cli.configure.invalid_boolean': '无效的布尔值："{value}"。请使用 true 或 false。',

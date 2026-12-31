@@ -192,7 +192,7 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                     opt.key,
                     opt.defaultValue,
                 );
-                const display = `${opt.label.padEnd(25)} [${currentValue}]`;
+                const display = `${opt.label.padEnd(25)} [${this.displayValue(context, stateKey, opt.key, currentValue)}]`;
                 menuOptions.push({ label: display, value: opt.key });
             }
 
@@ -234,7 +234,7 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
             `${context.writer.wrapInColor(option.label, CliForegroundColor.Cyan)}: ${option.description}`,
         );
         context.writer.writeln(
-            `  ${context.translator.t('cli.configure.current_value', 'Current value:')} ${context.writer.wrapInColor(String(currentValue), CliForegroundColor.Yellow)}`,
+            `  ${context.translator.t('cli.configure.current_value', 'Current value:')} ${context.writer.wrapInColor(this.displayValue(context, stateKey, option.key, currentValue), CliForegroundColor.Yellow)}`,
         );
         context.writer.writeln();
 
@@ -316,6 +316,18 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
             ),
         );
         this.noteReload(context, stateKey, option.key);
+    }
+
+    /** A value as shown to the user: an unset look reads as the host's default. */
+    private displayValue(
+        context: ICliExecutionContext,
+        stateKey: string,
+        key: string,
+        value: unknown,
+    ): string {
+        return value === undefined && stateKey === 'system' && key === 'look'
+            ? context.translator.t('cli.configure.look.unset', '(host default)')
+            : String(value);
     }
 
     /** The look is read once at start: say so after it changed. */
@@ -471,7 +483,7 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
 
                     const keyDisplay = `${stateKey}.${option.key}`.padEnd(30);
                     const valueDisplay = context.writer.wrapInColor(
-                        String(value),
+                        this.displayValue(context, stateKey, option.key, value),
                         CliForegroundColor.Yellow,
                     );
                     context.writer.writeln(`    ${keyDisplay} ${valueDisplay}`);
@@ -542,7 +554,7 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                 );
 
                 context.writer.writeln(
-                    `${context.writer.wrapInColor(path, CliForegroundColor.Cyan)} = ${context.writer.wrapInColor(String(value), CliForegroundColor.Yellow)}`,
+                    `${context.writer.wrapInColor(path, CliForegroundColor.Cyan)} = ${context.writer.wrapInColor(this.displayValue(context, category, key, value), CliForegroundColor.Yellow)}`,
                 );
                 context.process.output(value);
             },
@@ -664,10 +676,7 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                 if (category) {
                     // Reset a specific category
                     if (category === 'system') {
-                        const defaults =
-                            buildConfigureDefaults(
-                                SYSTEM_OPTIONS,
-                            );
+                        const defaults = buildConfigureDefaults(SYSTEM_OPTIONS);
                         const state = context.state.getState<ConfigureState>();
                         context.state.updateState({
                             system: defaults,
@@ -706,10 +715,7 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                             return;
                         }
 
-                        const defaults =
-                            buildConfigureDefaults(
-                                cat.options,
-                            );
+                        const defaults = buildConfigureDefaults(cat.options);
 
                         const state = context.state.getState<ConfigureState>();
                         const updatedPlugins = {
@@ -758,10 +764,7 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                     await context.state.persist();
 
                     // Re-apply system defaults
-                    const defaults =
-                        buildConfigureDefaults(
-                            SYSTEM_OPTIONS,
-                        );
+                    const defaults = buildConfigureDefaults(SYSTEM_OPTIONS);
                     applySystemSettings(defaults, context);
 
                     context.writer.writeSuccess(
