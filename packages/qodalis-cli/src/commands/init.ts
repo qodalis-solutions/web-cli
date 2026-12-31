@@ -3,6 +3,7 @@ import { QdError } from '../errors';
 import { PluginKind } from '../scaffold/names';
 import { PUBLISHING_GUIDE_URL, askScope, installDependencies, pickPackageManager, runScript } from './init-shared';
 import { initProject } from './init-project';
+import { initSiteTheme } from './init-site-theme';
 import { PluginAnswers, derivePackageName, detectMonorepo, normalizeScope, npmUserScope, promptForPluginInfo, scaffoldPlugin, toPascalCase, validateFullPackageName, validatePluginName, validateProcessorName } from '../scaffold';
 
 export { PUBLISHING_GUIDE_URL, CONSOLE_PLUGINS_URL, SERVER_PLUGINS_URL } from './init-shared';
@@ -11,6 +12,7 @@ const KIND_CHOICES: { value: PluginKind; name: string; description: string }[] =
     { value: 'web', name: 'Web terminal command', description: 'A command for the CLI in the browser: processor, module and a bundle for "pkg add"' },
     { value: 'console', name: 'Console page', description: 'A page for the Qodalis Console (the servers\' admin UI), built with @qodalis/console-kit' },
     { value: 'server', name: 'Server plugin', description: 'Commands that run on a CLI server: Node.js, and optionally Python and .NET' },
+    { value: 'site-theme', name: 'Site theme', description: 'A theme for the Qodalis site builder: tokens, own blocks, header, footer and ready pages, checked by the site engine' },
 ];
 
 export const initCommand: CommandSpec = {
@@ -18,17 +20,18 @@ export const initCommand: CommandSpec = {
     aliases: ['create'],
     group: 'Start',
     summary: 'Create a new plugin project (web command, Console page or server plugin)',
-    usage: 'init [name] [--kind web|console|server] [--scope <scope>] [--package <name>] [--platform <list>] [--template <name>] [--description <text>] [--no-install]',
+    usage: 'init [name] [--kind web|console|server|site-theme] [--scope <scope>] [--package <name>] [--platform <list>] [--template <name>] [--description <text>] [--author <name>] [--with-script] [--no-install]',
     description:
-        'Scaffolds a Qodalis plugin of one of three kinds (--kind): "web" (default), a CLI command with its module, a browser bundle for "pkg add" and the build setup;\n' +
+        'Scaffolds a Qodalis plugin of one of four kinds (--kind): "web" (default), a CLI command with its module, a browser bundle for "pkg add" and the build setup;\n' +
         '"console", a page for the Qodalis Console built with @qodalis/console-kit (dist/extension.js + extension.css); "server", a plugin for the CLI servers: a Node.js package (always, the plugin store lists a server plugin through it) and, with --platform, a Python and a .NET one in python/ and dotnet/ next to it.\n' +
         'A server plugin has a template (--template, server only): "command" (default) adds a command; "cache-store" provides the server\'s cache store, an in-memory store behind the real contract with the places for your backend marked BACKEND:, its settings, entry, tests and README, for Node.js and, with --platform, Python and .NET.\n' +
+        '"site-theme" is a theme for the Qodalis site builder: theme.json, one own block with its template, CSS, a header, a footer and a ready page, a cover placeholder and a README; it passes the site engine\'s "theme check" as generated (the package is @<scope>/site-theme-<name>, unscoped <name>-qodalis-site-theme; --with-script adds a small script; --author sets the author in theme.json).\n' +
         'Without --kind and without a name (in a terminal) it asks which kind first. Console pages are @<scope>/console-<name> (unscoped: <name>-qodalis-console), server plugins @<scope>/server-plugin-<name> (unscoped: <name>-qodalis-server-plugin), PyPI <scope>-qodalis-<name>, NuGet <Scope>.Qodalis.<Name>; reserved names (@qodalis/*, qodalis-server*, Qodalis.Server*) are never produced.\n' +
         'Inside the web-cli monorepo the plugin goes under packages/plugins as @qodalis/cli-<name>; anywhere else into ./qodalis-cli-<name>.\n' +
         'Outside the monorepo the package never uses the reserved @qodalis scope: it is @<scope>/cli-<name> with --scope (or the scope you give when asked), --package sets the whole name, and without either it is <name>-qodalis-plugin.\n' +
         'Without a name (and in a terminal) it asks for the name, description, processor class and npm scope (default: your npm user from "npm whoami"; "-" for none). Runs with a name, in CI or without a terminal never ask and never call npm.',
     flags: [
-        { name: 'kind', type: 'string', valueName: 'kind', description: 'web (a CLI command, the default), console (a Console page) or server (a server plugin)', default: 'web', choices: ['web', 'console', 'server'] },
+        { name: 'kind', type: 'string', valueName: 'kind', description: 'web (a CLI command, the default), console (a Console page), server (a server plugin) or site-theme (a theme for the site builder)', default: 'web', choices: ['web', 'console', 'server', 'site-theme'] },
         { name: 'name', short: 'n', type: 'string', valueName: 'name', description: 'Plugin name, lowercase (web: the command, package <scope>/cli-<name>; console: the page id; server: the plugin id)' },
         { name: 'scope', type: 'string', valueName: 'scope', description: 'npm scope of the package, with or without @ (not @qodalis, which is reserved); not valid inside the web-cli monorepo' },
         { name: 'package', type: 'string', valueName: 'name', description: 'The full npm package name (e.g. @acme/cli-weather); wins over --scope; not valid inside the web-cli monorepo' },
@@ -38,6 +41,8 @@ export const initCommand: CommandSpec = {
         { name: 'template', type: 'string', valueName: 'name', description: 'Server plugins: what the plugin is for, command (a command, the default) or cache-store (the server\'s cache store, in memory behind the real contract, with the places for your backend marked)', default: 'command', choices: ['command', 'cache-store'] },
         { name: 'title', type: 'string', valueName: 'text', description: 'Console pages and server plugins: the title shown in the Console and the store (default: the name)' },
         { name: 'icon', type: 'string', valueName: 'emoji', description: 'Console pages and server plugins: one emoji for the Console menu and the store' },
+        { name: 'author', type: 'string', valueName: 'name', description: 'Site themes: the author written to theme.json (default: the scope, else the theme name)' },
+        { name: 'with-script', type: 'boolean', description: 'Site themes: add a small script (js/theme.js); a theme with scripts is flagged in the Plugin store' },
         { name: 'no-install', type: 'boolean', description: 'Do not install dependencies after scaffolding (standalone projects)' },
     ],
     args: [{ name: 'name', description: 'Plugin name (same as --name)' }],
@@ -50,6 +55,7 @@ export const initCommand: CommandSpec = {
         '{prog} init kanban --kind console --scope acme',
         '{prog} init kanban --kind server --platform node,python,dotnet --scope acme',
         '{prog} init my-cache --kind server --template cache-store --platform node,python,dotnet --scope acme',
+        '{prog} init harbor --kind site-theme --scope acme --description "A calm theme for studios"',
     ],
     npmEquivalent: 'npm init',
     docs: 'qd/quick-start',
@@ -59,7 +65,11 @@ export const initCommand: CommandSpec = {
             // no kind and no name: ask which kind first (a terminal only; otherwise the default web plugin asks nothing and fails below as before)
             if (ctx.interactive) kind = await ctx.deps.prompt.select<PluginKind>({ message: 'What do you want to build?', choices: KIND_CHOICES });
         }
+        if (kind === 'site-theme') return initSiteTheme(ctx, flags, args);
         if (kind !== 'web') return initProject(ctx, kind, flags, args);
+        for (const flag of ['author', 'with-script'] as const) {
+            if (flags[flag] !== undefined) throw new QdError('EUSAGE', `--${flag} is only valid with --kind site-theme`, { hint: `Usage: ${ctx.prog} init [name] --kind site-theme` });
+        }
         for (const flag of ['platform', 'template', 'title', 'icon'] as const) {
             const serverOnly = flag === 'platform' || flag === 'template';
             if (flags[flag] !== undefined) throw new QdError('EUSAGE', `--${flag} is only valid with --kind ${serverOnly ? 'server' : 'console or server'}`, { hint: `Usage: ${ctx.prog} init [name] --kind ${serverOnly ? 'server' : 'console'}` });
