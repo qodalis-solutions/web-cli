@@ -9,6 +9,7 @@ import { ManifestReport, Problem, checkPackageDir, claimSnippet, errorsOf, readP
 import { MeAnswer, StoreClient, SubmitAnswer } from '../store/client';
 import { ownerKeyOf } from '../store/names';
 import { enforceTheme, gateTheme } from '../site-theme/gate';
+import { packAndGateTheme } from '../site-theme/pack';
 
 /** Prints the warnings (stderr) and throws EMANIFEST listing every error. */
 export function enforceManifest(ctx: Context, report: ManifestReport): void {
@@ -175,10 +176,19 @@ export const publishCommand: CommandSpec = {
 
         let npmPublished = false;
         if (!skipNpm) {
-            const npmArgs = ['publish', '--access', typeof flags.access === 'string' ? flags.access : 'public'];
-            if (typeof flags.tag === 'string') npmArgs.push('--tag', assertSafeNpmArg('tag', flags.tag));
-            if (typeof flags.otp === 'string') npmArgs.push('--otp', assertSafeNpmArg('otp', flags.otp));
-            const result = await ctx.deps.spawn('npm', npmArgs, { cwd: dir, inherit: !ctx.json });
+            // A theme is packed first (npm runs prepack/prepare then), the packed files are checked again and that same tarball is published:
+            // what is checked is what is published, whatever a lifecycle script did to the folder.
+            const packed = report.kind === 'site-theme' ? await packAndGateTheme(ctx, dir, { name: report.name, version: report.version }) : undefined;
+            let result: Awaited<ReturnType<typeof ctx.deps.spawn>>;
+            try {
+                if (packed) enforceTheme(ctx, packed.gate, { warnings: false }); // the folder's warnings were printed already
+                const npmArgs = ['publish', ...(packed ? [packed.tarball] : []), '--access', typeof flags.access === 'string' ? flags.access : 'public'];
+                if (typeof flags.tag === 'string') npmArgs.push('--tag', assertSafeNpmArg('tag', flags.tag));
+                if (typeof flags.otp === 'string') npmArgs.push('--otp', assertSafeNpmArg('otp', flags.otp));
+                result = await ctx.deps.spawn('npm', npmArgs, { cwd: dir, inherit: !ctx.json });
+            } finally {
+                packed?.cleanup();
+            }
             if (result.code !== 0) {
                 const tail = ctx.json ? result.stderr.trim().split('\n').slice(-5).join('\n') : '';
                 throw new QdError('ENPM', result.code === 127 ? 'npm was not found' : `npm publish failed (exit ${result.code})${tail ? `:\n${tail}` : ''}`, {
