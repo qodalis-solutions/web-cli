@@ -27,7 +27,7 @@ The issue reserved three items for 3.0 because they change what hosts and plugin
 
 ## Anti-goals
 
-- A larger eager core. The budget in `size-budget.json` (core 77,824 B gzip, core-full 102,400 B, wrappers 10,240 B) is not raised. Everything new loads through `import()`; where a stub needs bytes, existing eager code moves to a lazy chunk in the same commit to pay for it.
+- An eager core that grows freely. The owner raised the budget for this work on 2027-01-01, once: core from 77,824 B to 80,000 B gzip, and core-full by the same 2,176 B to 104,576 B (wrappers stay at 10,240 B). Everything new still loads through `import()`; only small stubs are eager.
 - Output that arrives out of order because a helper loaded late.
 - An overlay that steals a key people already use (Ctrl+K kills to the end of the line today), or that traps focus on a phone.
 - A default look that fails contrast, or glyphs that render as boxes in common monospace fonts.
@@ -38,6 +38,7 @@ The issue reserved three items for 3.0 because they change what hosts and plugin
 |---|---|
 | Scope | All eight items of the issue, built in the issue's order on one feature branch |
 | New look | The default from 3.6; the 3.5 look stays selectable |
+| Size budget | Raised once for this work: core 80,000 B gzip (was 77,824). Making exported command classes lazy freed only about 500 B, because everything `@qodalis/cli` exports counts as eager |
 
 Everything else below is my call unless marked otherwise.
 

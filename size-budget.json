@@ -8,7 +8,7 @@
         "rxjs",
         "rxjs/*"
       ],
-      "budgetGzip": 77824
+      "budgetGzip": 80000
     },
     {
       "name": "core-full",
@@ -18,7 +18,7 @@
         "rxjs",
         "rxjs/*"
       ],
-      "budgetGzip": 102400
+      "budgetGzip": 104576
     },
     {
       "name": "text-stub",
