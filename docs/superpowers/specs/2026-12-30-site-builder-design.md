@@ -1095,3 +1095,17 @@ All under `/api/v1/qd/site`. Lists are paged (`page`, `size`, `{ items, total }`
 - `POST /sites/{id}/actions/{actionId}/test` → `{ runId, status }` (a test run: payload `test: true`, not counted, limits not applied). `POST /sites/{id}/forms/{formId}/flows/{flowId}/test` does the same for a form with sample values.
 - `GET /sites/{id}/actions/{actionId}/usage` → where it is used; deleting the last button that uses an action asks the Console to offer removing the action and its recipe-made flow (`DELETE …/actions/{actionId}?flow=1`).
 - Public: `POST /api/qd/site/public/sites/{siteId}/actions/{actionId}` as described above.
+
+## A site and the Console on one address (found 2026-12-31, designer's call)
+
+Checked in a browser on the Node demo: a script of a site page (the owner's script, a trusted theme's, a plugin pack's, and whatever a tag manager loads) runs on the server's own origin when the site is served on the host that also serves the Console. It can read `localStorage` (`qd_admin_token`) and call the API (`connect-src 'self'`) as any administrator who visits the site while signed in. So on a shared host `site:scripts`, trusting a theme and installing a block pack are administrator-level acts, and a third-party vendor of a script is trusted with the Console. A path is no boundary: only another origin (or the sandbox) separates them. The sandbox is not an answer for owner scripts, because analytics need cookies.
+
+Rules:
+
+1. **Site-only host.** A site setting `isolateHost` (Address screen: "Keep the Console off this address"). When on, a request whose Host is one of the site's hosts is answered only with the site: its pages, built assets, the anonymous public routes (`/api/qd/site/public/...`, the public routes packs declare) and the site's 404 page for everything else, the Console, the private API and the sockets included. Needs at least one host on the site. It is refused (409 `would_lock_out`) when the request that sets it arrives on one of those hosts, so nobody removes the Console from under themselves; a server command can always turn it off.
+2. **The server says when the two share an address.** `GET /sites/{id}` reports `scriptsShareConsole: boolean`: true when live pages run a script without the sandbox and the site can be reached on a host that serves the Console (no hosts, or `isolateHost` off).
+3. **The Console says it in words** where the decision is made: the Scripts screen, the theme trust confirmation, the Plugin blocks screen, the Address screen, and the site's Overview (one line with a link to Address): "Scripts on this site run on the same address as the Console. Anyone who can add a script here, and the companies whose scripts you add, could act as an administrator who visits the site while signed in. Give the site its own address and keep the Console off it."
+4. **Docs** say that on a shared address `site:scripts`, theme trust and block packs are administrator-level.
+5. Demos run on one host (localhost), so they show the warning; that is correct.
+
+Not chosen: moving the Console's session to a cookie (a same-origin script still calls the API with it), sandboxing owner scripts (breaks analytics), a path-scoped anything.
