@@ -4869,7 +4869,10 @@ declare class ServerVersionNegotiator {
     static isOlderServer(baseUrl: string, fetchFn?: (url: string, init?: RequestInit) => Promise<Response>): Promise<boolean>;
 }
 
-/** Ticket endpoint of the users plugin, relative to the server root */
+/**
+ * Ticket endpoint, relative to the server root. Answered by the users plugin and,
+ * from server 3.5.0, by a server whose shell is in token mode (shell token as bearer).
+ */
 declare const CLI_WS_TICKET_PATH = "/api/v1/qd/sessions/ws-ticket";
 /**
  * Authenticates a WebSocket URL with headers without putting them in it:
@@ -5421,7 +5424,7 @@ declare function readThemeCache(): {
 /** Remember the applied theme (`name` is empty for custom colors); without `theme` the cache is cleared. */
 declare function writeThemeCache(name: string, theme?: CliTheme): void;
 
-declare const LIBRARY_VERSION = "3.4.0";
+declare const LIBRARY_VERSION = "3.5.0";
 declare const API_VERSION = 3;
 
 /**

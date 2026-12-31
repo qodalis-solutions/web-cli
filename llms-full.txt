@@ -4119,7 +4119,7 @@ await eventBus.publish('invoice:paid', { invoiceId: 'inv-42' });
 Sockets send the events a person may see, checked against their permissions now and again every 30 seconds.
 
 - **Paths:** `/ws/v2/qd/events` (v2) and `/ws/v1/qd/events` (deprecated: flat messages, subscribed to `*`).
-- **Connect:** with sign-in a socket needs `?ticket=` from `POST /api/v1/qd/sessions/ws-ticket` (single use, 30 seconds; 401 without). An `Origin` that is not the server's own or in `allowedOrigins` gets 403. A server without sign-in answers only `localhost`, IP addresses and `QD_ALLOWED_HOSTS` (`403 host_not_allowed`).
+- **Connect:** with sign-in a socket needs `?ticket=` from `POST /api/v1/qd/sessions/ws-ticket` (single use, 30 seconds; 401 without); from server 3.5.0 a server with only a shell token (no users plugin) answers it for that token, for the shell socket. An `Origin` that is not the server's own or in `allowedOrigins` gets 403. A server without sign-in answers only `localhost`, IP addresses and `QD_ALLOWED_HOSTS` (`403 host_not_allowed`).
 - **v2 frames:** server `{ op: 'hello', v: 2, instanceId, limits }`; client `{ op: 'subscribe', id, patterns }` → `{ op: 'subscribed', id }` (at most 32 subscriptions of 16 patterns), `unsubscribe`, `ping`/`pong`; events `{ op: 'event', subs: [ids], event: { id, type, time, source, correlationId?, causationId?, data } }`; `{ op: 'lagged', dropped }`; `{ op: 'error', code: 'bad_frame' | 'bad_pattern' | 'too_many_subscriptions' }`. Nothing arrives before `subscribe`.
 - **Limits:** 20 sockets per user, 1,000 in all (429), 1,000 queued events or 4 MB per socket (a full queue for 30 seconds closes with 4409), inbound frames 8 KB (1009) and 20 per 10 seconds (4408). A session that ends closes its socket with 4401.
 

@@ -886,7 +886,7 @@
   "docs.migration-v3.r-classes": "Da <code>@qodalis/cli</code>: le classi dei comandi pkg, configure, theme, font-size e snippet, e sei classi di modalità di input",
   "docs.migration-v3.r-classes-to": "Ora sono interne. Usa i comandi o i servizi di cli-core.",
   "docs.migration-v3.r-script-to": "Ora interno.",
-  "docs.migration-v3.r-tickets": "Ticket WebSocket (plugin users). Un server che ha solo un token di shell e non il plugin users non può aprire la sua shell da un browser 3.0: servono i ticket WebSocket del plugin users.",
+  "docs.migration-v3.r-tickets": "Ticket WebSocket. Con il plugin users, o dal server 3.5.0 per un server con solo un token della shell: il terminale richiede da solo un ticket monouso. Un server 3.0–3.4 con solo un token della shell non può aprire la sua shell da un browser 3.0.",
   "docs.migration-v3.r-angular": "Le riesportazioni di classi del motore nel wrapper Angular: <code>ScriptLoaderService</code>, <code>CdnSourceName</code>, <code>CliPackageManagerService</code>, <code>CliCommandHistory</code>, <code>CliCommandExecutor</code>, <code>CommandParser</code>, <code>openLink</code>, <code>getGreetingBasedOnTime</code>",
   "docs.migration-v3.r-angular-to": "Importale da <code>@qodalis/cli</code>.",
   "docs.migration-v3.r-guards-to": "Le guard in <code>@qodalis/cli-core</code>",
