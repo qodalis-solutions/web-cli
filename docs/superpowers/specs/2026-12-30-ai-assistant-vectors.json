@@ -3562,7 +3562,7 @@
     ]
   },
   "turns": {
-    "description": "Section 4.3 and 5 with the scripted provider. A case: `settings` (overrides of the defaults: tools [], exclude [], alwaysAsk [], shell false, maxSteps 25, dailyTokensPerUser 2000000, monthlyTokens 0), `script` (one step per model call: a list of provider events, or {throw: <AiProviderError code>}), `actions` in order ({send: text}; {approve|deny: callId, scope?, args?, reason?, expectError?: {code, status}}), then `events` (the stored event stream of the conversation, whole: type and a partial match of data; a key ending in Contains is a substring test of the key without it), `messages` (the stored messages, whole, partial match) and `providerCalls` (how many model calls were made). Ids that are generated (turnId, messageId, approval id) are not compared. Between actions the turn is awaited to its end. Fix round 1: a call id that was already used in an earlier step of the conversation gets the next free `<id>~n` too. Wave G: a model step that ends with reason stop, no call and no text (whitespace only) is asked once more per turn, with the user-role note `sentences.writeAnswer` appended to what is sent (never stored or shown); the extra step counts toward maxSteps; when that step is empty too the turn completes with the assistant text `sentences.noAnswer` (a text event and a stored message). Round I: the note `sentences.writeAnswer` is the new text. A tool call that returned an error is remembered for the rest of the turn (key: tool name and the canonical JSON of the arguments, keys sorted; the first 500 characters of the error); the identical call again in the same turn is not run and gets no approval: its result is an error (isError true, stored and streamed like any result, the call is announced with class read) with the text `sentences.repeatedCall` where {error} is the remembered text. A call that succeeded may be repeated. Built-in tools count. The memory is per turn (a new send starts empty). Round I fix: every tool result with isError true is remembered for the turn, whatever made it: the tool itself, the arguments check (`Invalid arguments for tool <name>: ...`), an unknown tool, the own-settings guard, a built-in, a call run after approval; not remembered: a duplicate call id, the repeatedCall answer itself, a denial by the person and anything after a stop. The repeat check comes right after the duplicate-id check, before the arguments check and the approval. Wave T: a call of a visible tool that was not in the list of the model call (the list of the step: the selection of the tool list, built-ins included; the provider passed the call through) is not run: the tool is added to the conversation's loaded tools (`mergeLoaded`) and the call is answered with the error result `toolLoaded` (`{name}` replaced); this result is NOT remembered by the repeated-call guard, so the same call in the next step runs. A name that is no visible tool keeps the unknown-tool answer. Cases with `extraTools` run on a server with that many filler read tools `f_01`... (so more than 40 are visible; `f_30` answers `f_30 ran`).",
+    "description": "Section 4.3 and 5 with the scripted provider. A case: `settings` (overrides of the defaults: tools [], exclude [], alwaysAsk [], shell false, maxSteps 25, dailyTokensPerUser 2000000, monthlyTokens 0), `script` (one step per model call: a list of provider events, or {throw: <AiProviderError code>}), `actions` in order ({send: text}; {approve|deny: callId, scope?, args?, reason?, expectError?: {code, status}}), then `events` (the stored event stream of the conversation, whole: type and a partial match of data; a key ending in Contains is a substring test of the key without it), `messages` (the stored messages, whole, partial match) and `providerCalls` (how many model calls were made). Ids that are generated (turnId, messageId, approval id) are not compared. Between actions the turn is awaited to its end. Fix round 1: a call id that was already used in an earlier step of the conversation gets the next free `<id>~n` too. Wave G: a model step that ends with reason stop, no call and no text (whitespace only) is asked once more per turn, with the user-role note `sentences.writeAnswer` appended to what is sent (never stored or shown); the extra step counts toward maxSteps; when that step is empty too the turn completes with the assistant text `sentences.noAnswer` (a text event and a stored message). Round I: the note `sentences.writeAnswer` is the new text. A tool call that returned an error is remembered for the rest of the turn (key: tool name and the canonical JSON of the arguments, keys sorted; the first 500 characters of the error); the identical call again in the same turn is not run and gets no approval: its result is an error (isError true, stored and streamed like any result, the call is announced with class read) with the text `sentences.repeatedCall` where {error} is the remembered text. A call that succeeded may be repeated. Wave V: the memory is cleared after any call of the turn that ran and succeeded (isError false) whose class is not read (a change or destructive call, run directly or after approval): the state changed, so the identical call that failed earlier runs again; a failed call followed only by read calls or by other failures stays remembered. Built-in tools count. The memory is per turn (a new send starts empty). Round I fix: every tool result with isError true is remembered for the turn, whatever made it: the tool itself, the arguments check (`Invalid arguments for tool <name>: ...`), an unknown tool, the own-settings guard, a built-in, a call run after approval; not remembered: a duplicate call id, the repeatedCall answer itself, a denial by the person and anything after a stop. The repeat check comes right after the duplicate-id check, before the arguments check and the approval. Wave T: a call of a visible tool that was not in the list of the model call (the list of the step: the selection of the tool list, built-ins included; the provider passed the call through) is not run: the tool is added to the conversation's loaded tools (`mergeLoaded`) and the call is answered with the error result `toolLoaded` (`{name}` replaced); this result is NOT remembered by the repeated-call guard, so the same call in the next step runs. A name that is no visible tool keeps the unknown-tool answer. Cases with `extraTools` run on a server with that many filler read tools `f_01`... (so more than 40 are visible; `f_30` answers `f_30 ran`).",
     "fakeTools": [
       {
         "name": "t_read",
@@ -6644,6 +6644,290 @@
           }
         ],
         "providerCalls": 3
+      },
+      {
+        "name": "a change that ran clears the failures of the turn: the identical call that failed before it runs again",
+        "script": [
+          [
+            {
+              "type": "tool-call",
+              "callId": "c1",
+              "name": "t_change",
+              "args": {
+                "v": "1"
+              }
+            },
+            {
+              "type": "end",
+              "reason": "tool-calls"
+            }
+          ],
+          [
+            {
+              "type": "text",
+              "delta": "A"
+            },
+            {
+              "type": "end",
+              "reason": "stop"
+            }
+          ],
+          [
+            {
+              "type": "tool-call",
+              "callId": "c2",
+              "name": "t_fail",
+              "args": {
+                "q": "x"
+              }
+            },
+            {
+              "type": "end",
+              "reason": "tool-calls"
+            }
+          ],
+          [
+            {
+              "type": "tool-call",
+              "callId": "c3",
+              "name": "t_change",
+              "args": {
+                "v": "2"
+              }
+            },
+            {
+              "type": "end",
+              "reason": "tool-calls"
+            }
+          ],
+          [
+            {
+              "type": "tool-call",
+              "callId": "c4",
+              "name": "t_fail",
+              "args": {
+                "q": "x"
+              }
+            },
+            {
+              "type": "end",
+              "reason": "tool-calls"
+            }
+          ],
+          [
+            {
+              "type": "text",
+              "delta": "Done."
+            },
+            {
+              "type": "end",
+              "reason": "stop"
+            }
+          ]
+        ],
+        "actions": [
+          {
+            "send": "one"
+          },
+          {
+            "approve": "c1",
+            "scope": "conversation"
+          },
+          {
+            "send": "two"
+          }
+        ],
+        "events": [
+          {
+            "type": "turn"
+          },
+          {
+            "type": "tool-call",
+            "data": {
+              "callId": "c1"
+            }
+          },
+          {
+            "type": "approval",
+            "data": {
+              "canGrant": true
+            }
+          },
+          {
+            "type": "done",
+            "data": {
+              "status": "waiting_approval"
+            }
+          },
+          {
+            "type": "approval-decided",
+            "data": {
+              "status": "approved"
+            }
+          },
+          {
+            "type": "tool-result",
+            "data": {
+              "callId": "c1",
+              "text": "changed:1"
+            }
+          },
+          {
+            "type": "text",
+            "data": {
+              "delta": "A"
+            }
+          },
+          {
+            "type": "done",
+            "data": {
+              "status": "completed"
+            }
+          },
+          {
+            "type": "turn"
+          },
+          {
+            "type": "tool-call",
+            "data": {
+              "callId": "c2",
+              "name": "t_fail"
+            }
+          },
+          {
+            "type": "tool-result",
+            "data": {
+              "callId": "c2",
+              "isError": true,
+              "text": "failed:x"
+            }
+          },
+          {
+            "type": "tool-call",
+            "data": {
+              "callId": "c3",
+              "class": "change"
+            }
+          },
+          {
+            "type": "tool-result",
+            "data": {
+              "callId": "c3",
+              "isError": false,
+              "text": "changed:2"
+            }
+          },
+          {
+            "type": "tool-call",
+            "data": {
+              "callId": "c4",
+              "name": "t_fail"
+            }
+          },
+          {
+            "type": "tool-result",
+            "data": {
+              "callId": "c4",
+              "isError": true,
+              "text": "failed:x"
+            }
+          },
+          {
+            "type": "text",
+            "data": {
+              "delta": "Done."
+            }
+          },
+          {
+            "type": "done",
+            "data": {
+              "status": "completed"
+            }
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "kind": "text",
+                "text": "one"
+              }
+            ]
+          },
+          {
+            "role": "assistant"
+          },
+          {
+            "role": "tool",
+            "result": {
+              "callId": "c1",
+              "text": "changed:1",
+              "isError": false
+            }
+          },
+          {
+            "role": "assistant",
+            "parts": [
+              {
+                "kind": "text",
+                "text": "A"
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "parts": [
+              {
+                "kind": "text",
+                "text": "two"
+              }
+            ]
+          },
+          {
+            "role": "assistant"
+          },
+          {
+            "role": "tool",
+            "result": {
+              "callId": "c2",
+              "text": "failed:x",
+              "isError": true
+            }
+          },
+          {
+            "role": "assistant"
+          },
+          {
+            "role": "tool",
+            "result": {
+              "callId": "c3",
+              "text": "changed:2",
+              "isError": false
+            }
+          },
+          {
+            "role": "assistant"
+          },
+          {
+            "role": "tool",
+            "result": {
+              "callId": "c4",
+              "text": "failed:x",
+              "isError": true
+            }
+          },
+          {
+            "role": "assistant",
+            "parts": [
+              {
+                "kind": "text",
+                "text": "Done."
+              }
+            ]
+          }
+        ],
+        "providerCalls": 6
       },
       {
         "name": "an arguments refusal is remembered too: the identical call again gets repeatedCall with the refusal text",
