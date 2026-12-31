@@ -9,6 +9,10 @@ import { SerializeAddon } from '@xterm/addon-serialize';
 import {
     CliOptions,
     readThemeCache,
+    readLookCache,
+    resolveLook,
+    DEFAULT_LOOK,
+    CliLook,
     writeThemeCache,
     ICliStateStore,
     CliProvider,
@@ -151,6 +155,13 @@ export class CliEngine implements ICliBootMetricsProvider {
     /** Boot timings; `undefined` until the first prompt is shown. */
     get bootMetrics(): CliBootMetrics | undefined {
         return this._bootMetrics;
+    }
+
+    private _look: CliLook = DEFAULT_LOOK;
+
+    /** The look in use: the user's `system.look` (from the cache), else the host's `look`, else `'modern'`. Resolved when the engine starts. */
+    get look(): CliLook {
+        return this._look;
     }
 
     constructor(
@@ -304,6 +315,7 @@ export class CliEngine implements ICliBootMetricsProvider {
 
     /** 1. Wait for the container to have a size, then create xterm.js. */
     private async setupTerminal(): Promise<void> {
+        this._look = resolveLook(this.options?.look, readLookCache());
         await waitForLayout(this.container);
         this.terminalOptions = getTerminalOptions(
             this.options?.terminalOptions,
@@ -391,7 +403,7 @@ export class CliEngine implements ICliBootMetricsProvider {
             { services, logger, commandHistory, stateStoreManager, translator },
             this.terminal,
             executor,
-            { ...(this.options ?? {}), terminalOptions: this.terminalOptions },
+            { ...(this.options ?? {}), look: this._look, terminalOptions: this.terminalOptions },
         );
         this.executionContext.initializeTerminalListeners();
 

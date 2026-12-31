@@ -6,6 +6,7 @@ import {
     ICliStateStore,
     ICliTranslationService,
     ICliTranslationService_TOKEN,
+    writeLookCache,
 } from '@qodalis/cli-core';
 import {
     defaultFontSize,
@@ -41,6 +42,19 @@ export const SYSTEM_OPTIONS: ICliConfigurationOption[] = [
             { label: 'Once', value: 'once' },
             { label: 'Daily', value: 'daily' },
             { label: 'Never', value: 'never' },
+        ],
+    },
+    {
+        key: 'look',
+        label: 'Look',
+        description:
+            'The look of the CLI (applies on reload); unset: the host decides',
+        type: 'select',
+        // No stored default: unset means the host's look option decides
+        defaultValue: undefined,
+        options: [
+            { label: 'Modern', value: 'modern' },
+            { label: 'Legacy', value: 'legacy' },
         ],
     },
     {
@@ -168,6 +182,11 @@ export function applySystemSettings(
         if (level !== undefined) {
             context.logger.setCliLogLevel(level);
         }
+    }
+
+    // The look is read before the state store exists: keep its cache in step (not at boot, when the cache is what was read)
+    if (!onBoot) {
+        writeLookCache(settings['look']);
     }
 
     // Apply language

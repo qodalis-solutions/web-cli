@@ -5,6 +5,7 @@ import {
 } from '@xterm/xterm';
 import { CliIcon } from './icons';
 import { CliServerConfig } from './server';
+import type { CliLook } from '../utils/look';
 
 /**
  * Represents a package source for the CLI package manager
@@ -113,6 +114,13 @@ export type CliOptions = Record<string, any> & {
      * `theme reset`. In a panel, this is the panel's `theme`.
      */
     theme?: CliPanelThemeInput;
+
+    /**
+     * The look of the CLI: `'modern'` (default) is the refreshed one, `'legacy'`
+     * is the 3.5 look. A look the user picked with `configure set system.look`
+     * wins over this option.
+     */
+    look?: CliLook;
 
     /**
      * Custom terminal options
@@ -487,6 +495,13 @@ export interface CliPanelConfig {
      * @default 'dark'
      */
     theme?: CliPanelThemeInput;
+
+    /**
+     * The look of the CLI: `'modern'` (default) is the refreshed one, `'legacy'`
+     * is the 3.5 look. The panel hands it to the engine of every pane. A look the user picked with `configure set system.look`
+     * wins over this option.
+     */
+    look?: CliLook;
 
     /**
      * Whether the panel offers a theme picker (a header button, and a Theme group

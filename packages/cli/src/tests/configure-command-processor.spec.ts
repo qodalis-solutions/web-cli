@@ -12,6 +12,8 @@ import {
     CliProvider,
     ICliConfigurationOption,
     ICliTranslationService_TOKEN,
+    readLookCache,
+    writeLookCache,
 } from '@qodalis/cli-core';
 import { CliCommandProcessorRegistry } from '../lib/registry';
 import { CliExecutionProcess } from '../lib/context/cli-execution-process';
@@ -391,6 +393,29 @@ describe('CliConfigureCommandProcessor', () => {
             expect(output).toContain('[success]');
         });
 
+        it('should cache the look and tell the user to reload', async () => {
+            localStorage.removeItem('qodalis-cli:look');
+            try {
+                await setProcessor.processCommand!(
+                    {
+                        command: 'set',
+                        chainCommands: [],
+                        rawCommand: 'configure set system.look legacy',
+                        value: 'system.look legacy',
+                        args: {},
+                    },
+                    context,
+                );
+
+                expect(readLookCache()).toBe('legacy');
+                expect(writer.written.join('\n')).toContain(
+                    'Reload the page to apply the look.',
+                );
+            } finally {
+                localStorage.removeItem('qodalis-cli:look');
+            }
+        });
+
         it('should accept a language added after boot (pkg add of a language pack)', async () => {
             const translations = new CliTranslationService();
             const get = context.services.get.bind(context.services);
@@ -492,6 +517,26 @@ describe('CliConfigureCommandProcessor', () => {
             resetProcessor = processor.processors!.find(
                 (p) => p.command === 'reset',
             )!;
+        });
+
+        it('should clear the cached look when system is reset', async () => {
+            writeLookCache('legacy');
+            try {
+                await resetProcessor.processCommand!(
+                    {
+                        command: 'reset',
+                        chainCommands: [],
+                        rawCommand: 'configure reset system',
+                        value: 'system',
+                        args: {},
+                    },
+                    context,
+                );
+
+                expect(readLookCache()).toBeUndefined();
+            } finally {
+                localStorage.removeItem('qodalis-cli:look');
+            }
         });
 
         it('should reset a specific category', async () => {

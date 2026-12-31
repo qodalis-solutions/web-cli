@@ -315,6 +315,23 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                 { label: option.label, value: String(newValue) },
             ),
         );
+        this.noteReload(context, stateKey, option.key);
+    }
+
+    /** The look is read once at start: say so after it changed. */
+    private noteReload(
+        context: ICliExecutionContext,
+        stateKey: string,
+        key: string,
+    ): void {
+        if (stateKey === 'system' && key === 'look') {
+            context.writer.writeInfo(
+                context.translator.t(
+                    'cli.configure.look.reload',
+                    'Reload the page to apply the look.',
+                ),
+            );
+        }
     }
 
     // ── State helpers ───────────────────────────────────────────────────
@@ -626,6 +643,7 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                         { path, value: String(coerced) },
                     ),
                 );
+                this.noteReload(context, category, key);
             },
         };
     }
