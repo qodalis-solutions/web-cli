@@ -416,7 +416,11 @@ call when the assistant does it.
   singular form): the visible tools of that area that are not command tools (provider `commands`), read-only first,
   then by name, at most 20 per area; (3) the ranked matches of the message (the scoring of `tools_search`, below):
   at most 8 with a score of 3 or more. Built-in tools are never preloaded. No event is written; a failure is only
-  logged.
+  logged. The preload runs **once per turn and only when a person's message starts the turn**: a turn that resumes
+  after an approval decision, after `continue` or after a takeover by another copy does not preload. Preloaded
+  names **never push a tool out**: they are added only while the conversation's loaded list is below its cap
+  (40); the tools the model loads itself (`tools_search`, `toolLoaded`) keep the rule above (newest last, oldest
+  dropped).
 - **Tool areas.** With more than 40 visible tools the instructions name the areas (4.8), so the model knows what
   it can search for.
 - **A failing call is not repeated.** Every call of a turn that ended in an error (a tool's error result, a
@@ -425,7 +429,10 @@ call when the assistant does it.
   the same turn, is not run and not asked for approval: it gets the result (`isError`) `You already made this
   exact call in this turn and it failed with: <error>. Change the arguments, use another tool, or tell the person
   what is missing.`, stored and streamed like any result. Not remembered: a duplicate call id, a denial by the
-  person, anything after the turn was stopped.
+  person, anything after the turn was stopped. **The memory is cleared when something changed:** after any call
+  of the turn that succeeded (ran and returned no error) and whose class is not `read` (a change or destructive
+  call), the remembered failures are forgotten, so `fs_read x` fails, the model writes `x`, and `fs_read x` runs
+  again. A failed call followed only by read calls or by other failures stays remembered.
 
 **`tools_search` scoring.** The query is lower-cased and split on anything that is not a letter or digit; words
 under 2 characters are dropped. Only whole words match, in their singular form (a word of more than 3 characters
@@ -708,6 +715,21 @@ are `read` and need `users:read`. They return only id, name, email, groups, disa
 account's data, credentials, sessions or tokens. `server_info` also lists `plugins` (the server plugins that are
 loaded, and the installed ones without a status), and `plugins_installed` lists only what was installed from the
 Plugin store, not the plugins built into the server.
+
+**Not-found messages of the site builder.** In the MCP tools and the `site ...` commands (never on public routes
+or the admin REST API, which keep `site not found`; code and status stay 404 `not_found`), a site given by id that
+does not exist is answered with the sites the caller may use, so the model can correct itself. Three cases:
+
+- the caller has `site:read` and at least one site exists: `site not found: <given>; sites: <name> (<id>), …`;
+- the caller has `site:read` and no site exists: `site not found: <given>; there are no sites`;
+- the caller lacks `site:read`: `site not found: <given>` and nothing more (no false "there are no sites").
+
+The `site forms ...` commands answer a missing form of a known site with at least one form the same way: `form not
+found: <name>; forms of <site name>: <name> (<id>), …`. Tools that take a page, part or form id keep their plain
+`page not found` text. **One sort order** for every list in a not-found message: by name with ordinal comparison
+(code unit or byte-wise, case-sensitive), ties by id, at most 10 entries and then `, …`; an entry without a name
+is printed as its id alone. The lists of valid providers and sources in the reports tools' unknown provider or
+source answers use the same sort. The vectors file holds the cases.
 
 **After the first release:** users and groups changes, connections (never a secret value), secrets (names and metadata
 only), filesystem previews (a diff for `fs_write`).
