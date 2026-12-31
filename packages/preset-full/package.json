@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-preset-full",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "Every command that used to be built into the Qodalis CLI, in one import: the standard preset and the server commands",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",

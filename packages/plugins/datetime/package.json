@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-datetime",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "Dates and times",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",

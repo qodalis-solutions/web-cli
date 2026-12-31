@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-preset-standard",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "The everyday commands of the Qodalis CLI in one import: nano, htop, text, datetime, convert, browser, system and debug",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",
