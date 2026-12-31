@@ -6,6 +6,8 @@ import { NODE_MINIMUM, nodeSupported } from '../node-guard';
 import { checkPackageDir, errorsOf, readPackageJson, warningsOf } from '../publish/manifest';
 import { MeAnswer, StoreClient } from '../store/client';
 import { ownerKeyOf } from '../store/names';
+import { ThemeCheck, where } from '../site-theme/engine';
+import { gateTheme } from '../site-theme/gate';
 
 type Status = 'ok' | 'warn' | 'fail';
 interface Check {
@@ -55,6 +57,7 @@ export const doctorCommand: CommandSpec = {
 
         const me = await storeSignIn(ctx, client, reachable, add);
         const dir = ctx.cwd;
+        let theme: ThemeReport | undefined;
         const read = readPackageJson(dir);
         if ('manifest' in read) {
             const report = checkPackageDir(read.manifest, dir);
@@ -63,6 +66,7 @@ export const doctorCommand: CommandSpec = {
             const where = `${report.name ?? path.basename(dir)}@${report.version ?? '?'} (${report.kind})`;
             if (errors.length) add('Package', 'fail', `${where}: ${errors.map((p) => `${p.field}: ${p.message}`).join('; ')}`);
             else add('Package', warns.length ? 'warn' : 'ok', warns.length ? `${where}: ${warns.map((p) => `${p.field}: ${p.message}`).join('; ')}` : where);
+            if (report.kind === 'site-theme') theme = await checkTheme(ctx, read.manifest, dir, add);
             if (me && report.name) {
                 const ownerKey = ownerKeyOf(report.name);
                 const claimed = me.claims.some((claim) => claim.ownerKey === ownerKey);
@@ -74,10 +78,29 @@ export const doctorCommand: CommandSpec = {
         const failed = checks.some((check) => check.status === 'fail');
         const mark = (status: Status) => (status === 'ok' ? ctx.c.green('ok  ') : status === 'warn' ? ctx.c.yellow('warn') : ctx.c.red('fail'));
         const width = Math.max(...checks.map((check) => check.name.length));
-        ctx.emit({ ok: !failed, checks }, checks.map((check) => `${mark(check.status)}  ${check.name.padEnd(width)}  ${check.detail}`));
+        const lines = checks.map((check) => `${mark(check.status)}  ${check.name.padEnd(width)}  ${check.detail}`);
+        // the engine's errors and warnings, one per line with file and line, as the engine prints them
+        for (const issue of theme?.issues ?? []) lines.push(`  ${issue.level === 'error' ? ctx.c.red('error  ') : ctx.c.yellow('warning')} ${where(issue)} ${issue.code}: ${issue.message}`);
+        ctx.emit({ ok: !failed, checks, ...(theme ? { theme: { errors: theme.errors, warnings: theme.warnings, engine: theme.engine, issues: theme.issues } } : {}) }, lines);
         return failed ? 1 : 0;
     },
 };
+
+type ThemeReport = Pick<ThemeCheck, 'issues' | 'errors' | 'warnings' | 'engine'>;
+
+/** In a site theme folder: the engine's theme check (errors fail, warnings warn) and the package's `files`. */
+async function checkTheme(ctx: Context, manifest: Record<string, unknown>, dir: string, add: (name: string, status: Status, detail: string) => void): Promise<ThemeReport | undefined> {
+    try {
+        const { check, problems } = await gateTheme(ctx, manifest, dir);
+        const fileErrors = problems.filter((p) => p.field === 'files');
+        add('Theme', check.errors ? 'fail' : check.warnings ? 'warn' : 'ok', `${check.summary} (site engine: ${check.engine})`);
+        if (fileErrors.length) add('Theme files', 'fail', fileErrors.map((p) => p.message).join('; '));
+        return check;
+    } catch (error) {
+        add('Theme', 'fail', describe(error).split('\n')[0]);
+        return undefined;
+    }
+}
 
 const describe = (error: unknown) => (error instanceof QdError ? error.message : String(error));
 
