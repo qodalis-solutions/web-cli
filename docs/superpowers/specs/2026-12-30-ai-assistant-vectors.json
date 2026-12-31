@@ -4889,7 +4889,7 @@
             "data": {
               "callId": "c1",
               "class": "read",
-              "canGrant": true
+              "canGrant": false
             }
           },
           {
