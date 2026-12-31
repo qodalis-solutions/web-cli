@@ -151,6 +151,8 @@ describe('CliExecutionContext handleTerminalResize', () => {
             deps,
             terminal as any,
             executor,
+            // These specs follow the 3.5 prompt string (`root:/home/user$ `); the modern prompt is in prompt-look.spec.ts
+            { look: 'legacy' },
         );
         context.initializeTerminalListeners();
     });
@@ -238,6 +240,8 @@ describe('CliExecutionContext resize with custom path', () => {
             deps,
             terminal as any,
             executor,
+            // These specs follow the 3.5 prompt string (`root:/home/user$ `); the modern prompt is in prompt-look.spec.ts
+            { look: 'legacy' },
         );
         context.userSession = { displayName: 'root' } as any;
         context.promptPathProvider = () => '/home/user';
@@ -475,6 +479,8 @@ describe('Real xterm.js Terminal resize', () => {
             deps,
             terminal as any,
             executor,
+            // These specs follow the 3.5 prompt string (`root:/home/user$ `); the modern prompt is in prompt-look.spec.ts
+            { look: 'legacy' },
         );
         context.userSession = { displayName: 'root' } as any;
         context.promptPathProvider = () => '/home/user';
@@ -513,6 +519,8 @@ describe('Real xterm.js Terminal resize', () => {
             deps,
             terminal as any,
             executor,
+            // These specs follow the 3.5 prompt string (`root:/home/user$ `); the modern prompt is in prompt-look.spec.ts
+            { look: 'legacy' },
         );
         context.userSession = { displayName: 'root' } as any;
         context.promptPathProvider = () => '/home/user';

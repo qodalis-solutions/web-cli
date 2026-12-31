@@ -1,6 +1,7 @@
 import { Terminal } from '@xterm/xterm';
 import {
     clearTerminalLine,
+    CliLook,
     CliForegroundColor,
     colorFirstWord,
     ICliTerminalWriter,
@@ -18,6 +19,10 @@ export interface PromptOptions {
     pathProvider?: () => string | null;
     /** The user's home directory, shown as `~` on a narrow terminal. */
     homeDir?: string;
+    /** The look; without it the legacy prompt (`user:path$ `), so direct callers keep the 3.5 string. */
+    look?: CliLook;
+    /** The last command failed: the modern prompt's `❯` is red. */
+    failed?: boolean;
 }
 
 /** Terminals narrower than this (phones) get a shortened user name. */
@@ -86,6 +91,7 @@ export class CliTerminalLineRenderer {
      * Builds the prompt string (user:path$ ) with ANSI color codes.
      */
     getPromptString(options: PromptOptions): string {
+        if (options.look === 'modern') return this.getModernPromptString(options);
         const name = shortenPromptUserName(
             options.userName ?? '',
             this.terminal.cols,
@@ -114,6 +120,24 @@ export class CliTerminalLineRenderer {
         const pathSegment =
             path !== null ? `\x1b[34m${path}\x1b[0m` : '\x1b[34m~\x1b[0m';
         return `${promptStart}${pathSegment}$ `;
+    }
+
+    /** `[name ]path ❯ `: muted user name, accent context name, blue path, green (red when failed) `❯`. */
+    private getModernPromptString(options: PromptOptions): string {
+        const cols = this.terminal.cols;
+        const narrow = cols < NARROW_PROMPT_COLS;
+        const user = options.userName || options.anonymousName;
+        const prefix = options.contextProcessor
+            ? `\x1b[36m${options.contextProcessor}\x1b[0m `
+            : options.hideUserName || narrow || !user
+              ? ''
+              : `\x1b[90m${user}\x1b[0m `;
+        const rawPath = options.pathProvider?.() ?? null;
+        const path =
+            rawPath !== null
+                ? shortenPromptPath(rawPath, options.homeDir, cols)
+                : '~';
+        return `${prefix}\x1b[34m${path}\x1b[0m \x1b[${options.failed ? 31 : 32}m❯\x1b[0m `;
     }
 
     /**

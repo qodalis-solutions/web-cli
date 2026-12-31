@@ -24,7 +24,7 @@ for (const host of HOSTS.filter((h) => h.name !== 'minimal')) {
             for (let i = 0; i < 14; i++) {
                 await page.waitForTimeout(800);
                 const last = await lastRow(page);
-                if (/\$\s*$/.test(last)) break;
+                if (/[$❯]\s*$/.test(last)) break;
                 const answer = answers.find(([re]) => re.test(last));
                 if (!answer) { await page.waitForTimeout(500); continue; }
                 await page.keyboard.type(answer[1], { delay: 10 });

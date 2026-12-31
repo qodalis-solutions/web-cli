@@ -27,10 +27,10 @@ export const lastRow = async (page: Page): Promise<string> => (await screen(page
 
 const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Rows rendered after the last prompt row that ends with `$ <command>` (any prompt: `~$`, `anonymous:/$`, ...). */
+/** Rows rendered after the last prompt row that ends with `$ <command>` or `❯ <command>` (any prompt: `~ ❯`, `anonymous:/$` of the legacy look, ...). */
 export async function outputOf(page: Page, command: string): Promise<string> {
     const all = await rows(page);
-    const at = all.map((r) => new RegExp(`\\$ ${escapeRe(command)}$`).test(r)).lastIndexOf(true);
+    const at = all.map((r) => new RegExp(`[$❯] ${escapeRe(command)}$`).test(r)).lastIndexOf(true);
     return at < 0 ? '' : all.slice(at + 1).join('\n');
 }
 
@@ -47,8 +47,8 @@ export async function run(page: Page, command: string, expectText: RegExp, timeo
     return outputOf(page, command);
 }
 
-/** Waits for an idle prompt (the last row ends with `$`). */
+/** Waits for an idle prompt (the last row ends with `❯`, or `$` in the legacy look). */
 export const waitForPrompt = (page: Page, timeout = 30_000) =>
-    expect.poll(() => lastRow(page), { timeout, message: 'idle prompt' }).toMatch(/\$\s*$/);
+    expect.poll(() => lastRow(page), { timeout, message: 'idle prompt' }).toMatch(/[$❯]\s*$/);
 
 export type { TestInfo };

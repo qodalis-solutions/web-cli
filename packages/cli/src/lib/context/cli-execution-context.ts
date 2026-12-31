@@ -134,6 +134,13 @@ export class CliExecutionContext
 
     public promptLength: number = 0;
 
+    /** Exit status of the last command run from the prompt (0 at boot; 130 when Ctrl+C aborted it): the modern prompt's `❯` is red when not 0. */
+    public lastExitCode = 0;
+
+    /** A command run from the prompt is executing; Ctrl+C then makes its status 130. */
+    private runningCommand = false;
+    private abortedRun = false;
+
     public readonly reader: ICliInputReader;
 
     /**
@@ -500,7 +507,16 @@ export class CliExecutionContext
         if (command.trim()) {
             await this.commandHistory.addCommand(command);
             const startedAt = Date.now();
-            await this.executor.executeCommand(command, this, { interactive: true });
+            this.runningCommand = true;
+            this.abortedRun = false;
+            try {
+                await this.executor.executeCommand(command, this, { interactive: true });
+            } finally {
+                this.runningCommand = false;
+            }
+            this.lastExitCode = this.abortedRun
+                ? 130
+                : ((this.executor as { exitStatus?: number }).exitStatus ?? 0);
             const redactors = this.services.get<ICliHistoryRedactors & { whenReady?(): Promise<void> }>(
                 ICliHistoryRedactors_TOKEN,
             );
@@ -648,6 +664,7 @@ export class CliExecutionContext
     }
 
     public abort(): void {
+        if (this.runningCommand) this.abortedRun = true;
         if (this.progressBar.isRunning) {
             this.progressBar.complete();
         }
@@ -686,6 +703,8 @@ export class CliExecutionContext
             contextProcessor: this.contextProcessor?.command,
             pathProvider: this.promptPathProvider,
             homeDir: this.userSession?.user?.homeDir,
+            look: this.options?.look ?? 'modern',
+            failed: this.lastExitCode !== 0,
         };
     }
 

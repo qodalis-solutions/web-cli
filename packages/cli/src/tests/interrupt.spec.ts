@@ -76,10 +76,10 @@ describe('CliExecutionContext.interrupt', () => {
         await until(
             () =>
                 /^Ctrl\+C$/m.test(bufferText(cli)) &&
-                /\$$/.test(bufferText(cli).trimEnd()),
+                /❯$/.test(bufferText(cli).trimEnd()),
             'the Ctrl+C line and the prompt',
         );
         expect(bufferText(cli)).toMatch(/^Ctrl\+C$/m);
-        expect(bufferText(cli).trimEnd()).toMatch(/\$$/);
+        expect(bufferText(cli).trimEnd()).toMatch(/❯$/);
     });
 });

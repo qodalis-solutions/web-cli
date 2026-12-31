@@ -61,7 +61,7 @@ describe('CliEngine boot', () => {
 
         const text = bufferText(engine);
         expect(text).not.toContain('Web CLI ' + LIBRARY_VERSION + ' · type help to start');
-        expect(text.trim()).toMatch(/\$$/);
+        expect(text.trim()).toMatch(/❯$/);
         expect(engine.getContext().isBooted).toBeTrue();
     });
 
@@ -100,7 +100,7 @@ describe('CliEngine boot', () => {
             await new Promise((r) => setTimeout(r, 50));
 
             const buffer = engine.getTerminal().buffer.active;
-            expect(buffer.getLine(0)?.translateToString(true)).toMatch(/\$ $/);
+            expect(buffer.getLine(0)?.translateToString(true)).toMatch(/❯ $/);
             expect(buffer.baseY + buffer.cursorY).toBe(0);
             expect(bufferText(engine)).not.toContain('Web CLI ' + LIBRARY_VERSION + ' · type help to start');
         });
@@ -160,9 +160,9 @@ describe('CliEngine boot', () => {
         await engine.start();
         await new Promise((r) => setTimeout(r, 300));
 
-        expect(bufferText(engine)).toContain('$ echo early');
+        expect(bufferText(engine)).toContain('❯ echo early');
         // replayed after the prompt: the echo output follows it
-        expect(bufferText(engine)).toMatch(/\$ echo early\s*\n\s*early/);
+        expect(bufferText(engine)).toMatch(/❯ echo early\s*\n\s*early/);
     });
 
     it('a restored snapshot shows exactly the original screen', async () => {
