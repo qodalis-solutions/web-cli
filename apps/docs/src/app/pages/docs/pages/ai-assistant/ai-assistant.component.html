@@ -4,6 +4,40 @@
 <h2>{{ 'docs.ai-assistant.what-title' | translate }}</h2>
 <p>{{ 'docs.ai-assistant.what-desc' | translate }}</p>
 
+<figure class="diagram" id="ai-how">
+    <div class="diagram-scroll" tabindex="0" role="group" aria-label="How a request to the assistant is carried out (scrolls sideways on a narrow screen)">
+        <svg viewBox="0 0 740 430" role="img" aria-labelledby="ai-how-t ai-how-d" style="min-width: 640px">
+            <title id="ai-how-t">How a request to the assistant is carried out</title>
+            <desc id="ai-how-d">A person writes a request in the Console panel or in the terminal. The ai plugin on the Qodalis server runs the turn: it sends the conversation and the list of tools the person may use to the model provider, and the model answers with text or with a tool call. The plugin runs a tool call with the server's own tools, as that person; a call that changes something waits for the person's approval first. The result goes back to the model, and the answer is streamed to the person.</desc>
+            <defs><marker id="ai-how-a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" class="dg-head"/></marker></defs>
+            <rect x="210" y="0" width="320" height="420" rx="6" class="dg-box dg-system"/>
+            <text x="226" y="22" text-anchor="start" class="dg-muted"><tspan x="226" dy="0" class="dg-b">Qodalis server: Node.js, .NET or Python</tspan></text>
+            <text x="75" y="44" text-anchor="middle" class="dg-muted"><tspan x="75" dy="0" class="dg-s">You</tspan></text>
+            <rect x="0" y="60" width="150" height="56" rx="6" class="dg-box "/>
+            <text x="75" y="84.5" text-anchor="middle"><tspan x="75" dy="0" class="dg-b">Console panel</tspan><tspan x="75" dy="16" class="dg-s">beside any page</tspan></text>
+            <rect x="0" y="136" width="150" height="56" rx="6" class="dg-box "/>
+            <text x="75" y="160.5" text-anchor="middle"><tspan x="75" dy="0" class="dg-b">Terminal</tspan><tspan x="75" dy="16" class="dg-s">ai, ai chat</tspan></text>
+            <rect x="230" y="40" width="280" height="136" rx="6" class="dg-box dg-key"/>
+            <text x="370" y="80.5" text-anchor="middle"><tspan x="370" dy="0" class="dg-b">ai plugin: runs the turn</tspan><tspan x="370" dy="16" class="dg-s">adds its instructions, the page you are on</tspan><tspan x="370" dy="16" class="dg-s">and the guide topic for your request</tspan><tspan x="370" dy="16" class="dg-s">offers only the tools you may use</tspan><tspan x="370" dy="16" class="dg-s">asks you before a change</tspan></text>
+            <rect x="230" y="260" width="280" height="120" rx="6" class="dg-box "/>
+            <text x="370" y="292.5" text-anchor="middle"><tspan x="370" dy="0" class="dg-b">The server's own tools</tspan><tspan x="370" dy="16" class="dg-s">plugins · flows · jobs · reports · data</tspan><tspan x="370" dy="16" class="dg-s">tasks · site · users · messaging</tspan><tspan x="370" dy="16" class="dg-s">commands · shell (when enabled)</tspan><tspan x="370" dy="16" class="dg-s">run as you, with your permissions</tspan></text>
+            <rect x="590" y="60" width="150" height="96" rx="6" class="dg-box "/>
+            <text x="665" y="96.5" text-anchor="middle"><tspan x="665" dy="0" class="dg-b">Model provider</tspan><tspan x="665" dy="16" class="dg-s">Anthropic, OpenAI</tspan><tspan x="665" dy="16" class="dg-s">or Ollama (local)</tspan></text>
+            <path d="M150,88 L228,88" class="dg-line " marker-end="url(#ai-how-a)"/>
+            <path d="M150,164 C192,164 186,124 228,124" class="dg-line " marker-end="url(#ai-how-a)"/>
+            <path d="M510,84 L588,84" class="dg-line " marker-end="url(#ai-how-a)"/>
+            <path d="M590,132 L512,132" class="dg-line " marker-end="url(#ai-how-a)"/>
+            <path d="M330,176 L330,258" class="dg-line " marker-end="url(#ai-how-a)"/>
+            <path d="M410,260 L410,178" class="dg-line " marker-end="url(#ai-how-a)"/>
+            <text x="322" y="222" text-anchor="end" class="dg-muted"><tspan x="322" dy="0" class="dg-s">tool call</tspan></text>
+            <text x="418" y="222" text-anchor="start" class="dg-muted"><tspan x="418" dy="0" class="dg-s">result</tspan></text>
+            <text x="665" y="180" text-anchor="middle" class="dg-muted"><tspan x="665" dy="0" class="dg-s">out: the conversation</tspan><tspan x="665" dy="16" class="dg-s">and the tool list</tspan><tspan x="665" dy="16" class="dg-s">back: text or a tool call</tspan><tspan x="665" dy="16" class="dg-s">through the provider plugin</tspan></text>
+            <text x="75" y="216" text-anchor="middle" class="dg-muted"><tspan x="75" dy="0" class="dg-s">The answer and every</tspan><tspan x="75" dy="16" class="dg-s">approval question come</tspan><tspan x="75" dy="16" class="dg-s">back as one stream</tspan></text>
+            <text x="370" y="397" text-anchor="middle" class="dg-muted"><tspan x="370" dy="0" class="dg-s">A tool that only reads runs at once.</tspan><tspan x="370" dy="15" class="dg-s">A change waits for your approval.</tspan></text>
+        </svg>
+    </div>
+    <figcaption>One turn of the assistant. The browser and the terminal talk only to the Qodalis server; only the server talks to the model provider.</figcaption>
+</figure>
 <h2>{{ 'docs.ai-assistant.need-title' | translate }}</h2>
 <ul>
     <li [innerHTML]="'docs.ai-assistant.need-server' | translate"></li>

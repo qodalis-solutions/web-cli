@@ -827,7 +827,7 @@
   "docs.ai-assistant.leaves-title": "Was den Server verlässt",
   "docs.ai-assistant.leaves-desc": "Die Unterhaltung und die Ergebnisse der Werkzeuge gehen vom Server an den Modellanbieter, den sein Administrator gewählt hat: Anthropic, OpenAI oder Ollama (lokale Modelle). Das Terminal spricht nur mit dem Qodalis-Server, und der Schlüssel des Anbieters bleibt auf dem Server. Fragen Sie Ihren Administrator, welchen Anbieter der Server nutzt.",
   "docs.ai-assistant.console-title": "Der Assistent in Qodalis Console",
-  "docs.ai-assistant.console-desc": "Qodalis Console hat denselben Assistenten als Panel, mit bearbeitbaren Genehmigungen. Siehe die <a href=\"https://console.qodalis.com/docs\" target=\"_blank\" rel=\"noopener\">Dokumentation von Qodalis Console</a>.",
+  "docs.ai-assistant.console-desc": "Qodalis Console hat denselben Assistenten als Panel, mit bearbeitbaren Genehmigungen. Siehe die <a href=\"https://console.qodalis.com/docs/assistant/overview\" target=\"_blank\" rel=\"noopener\">Dokumentation von Qodalis Console</a>.",
   "sidebar.android-app": "Android-App",
   "sidebar.connect-your-server": "Eigenen Server verbinden",
   "sidebar.publishing-plugins": "Ein Plugin veröffentlichen",
