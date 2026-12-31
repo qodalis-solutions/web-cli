@@ -439,7 +439,7 @@ The list is sorted by name so the prompt prefix stays stable for caching.
 
 **The operator guide** is new and written in this work: `web-cli/docs/assistant/*.md`, one short topic per area
 (plugins and their settings, flows, jobs, reports, data, tasks, messaging, commands, the shell, connections and
-secrets), each saying how to do the common requests with the tools and what to avoid. It is not the plugin
+secrets, and the site builder: topic id `site`), each saying how to do the common requests with the tools and what to avoid. It is not the plugin
 authors' AI guide (`docs/ai`), which would steer the model to writing code, and it does not wait for the Console
 guide (qodalis-console#125). `web-cli/tools/build-assistant-guide.js` writes `assistant-guide.json`
 (`[{ topic, title, text }]`), copied into the core plugin of each server like a vectors file and checked for
@@ -586,7 +586,7 @@ change its own settings, limits or lists.
 - **Page context.** The kit gets `usePageContext(value)` for a page to publish what it shows
   (`{ plugin, kind, id, title, data? }`, e.g. the flows module publishes `{ plugin: 'flows', kind: 'flow', id }`
   or `kind: 'run'`), and `context.page()` for a panel to read it together with the current route. Cleared when the
-  page unmounts. The modules flows, reports, jobs, tasks, data-explorer and the Plugins page publish theirs.
+  page unmounts. The modules flows, reports, jobs, tasks, data-explorer and the Plugins page publish theirs. The Site page reports `plugin: 'site'` with `kind: 'site'` (the site's id and title) or, with a page open in the editor, `kind: 'page'` (the page and the site it belongs to), so the `site_*` tools are listed up front.
 - **`streamEvents(context, path, { after?, signal, onEvent })`**: server-sent events over `fetch` with the
   Console's credentials, reconnecting with the last `seq`.
 - **`Markdown`** (one of the four copies moved into the kit) and **`OutputBlocks`** (renders output v2 blocks:
