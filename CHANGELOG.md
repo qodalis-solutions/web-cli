@@ -3,6 +3,19 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v3.4.0
+
+Every package is released at 3.4.0 together with the servers (`server-node`, `server-python`, `server-dotnet`) and the Console. The one code change in this repository is in `qodalis` (`qd`), which learns to work with site themes for the Site builder.
+
+- **`qd init --kind site-theme`** scaffolds a site theme that passes the site engine's theme check.
+- **`qd doctor`** in a theme folder runs the engine's theme check and lists its errors with file and line.
+- **`qd publish`** in a theme folder runs the theme check first, verifies the kind, the keyword and the files, and refuses on errors. It packs the theme, checks the packed tarball again and publishes that same file, so npm's lifecycle scripts cannot change what was checked. Without a local engine it runs the engine version the theme asks for (`engine` in `theme.json`, else `package.json`) with `npx` and says which.
+- **`qd search --kind site-theme`** and **`qd view`** find and show site themes in the Plugin store.
+- The package `@qodalis/site-engine` that `qd` runs for these checks has its own repository; this one ships only the `qd` side.
+- Docs: the design documents of the Site builder and of site themes (`docs/superpowers/specs`), and the AI guide topic "qd: site themes".
+
+There are no changes that need action.
+
 ## v3.3.0
 
 No code changes in this repository. Every package, `qodalis` (`qd`) included, is released at 3.3.0 together with the servers (`server-node`, `server-python`, `server-dotnet`) and the Console.
