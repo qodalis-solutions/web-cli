@@ -3,6 +3,16 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v3.5.0
+
+Every package is released at 3.5.0 together with the servers (`server-node`, `server-python`, `server-dotnet`) and the Console. The one code change in this repository is in the web terminal's shell connection.
+
+- **Shell in token mode:** the web terminal now opens the shell of a server that runs in token mode (a static shell token, no users plugin) once the server is 3.5.0. It already asked for a single-use WebSocket ticket, and servers 3.5.0 answer `POST /api/v1/qd/sessions/ws-ticket` for the shell token (#275).
+- The console warning for a server that issues no ticket now says what the server needs.
+- Docs: server integration, configuration, security and the 3.0 migration note corrected in 11 languages.
+
+There are no changes that need action.
+
 ## v3.4.0
 
 Every package is released at 3.4.0 together with the servers (`server-node`, `server-python`, `server-dotnet`) and the Console. The one code change in this repository is in `qodalis` (`qd`), which learns to work with site themes for the Site builder.
