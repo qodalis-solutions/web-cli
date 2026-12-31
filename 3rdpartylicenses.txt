@@ -207,6 +207,9 @@ MIT
 @qodalis/cli-2048
 MIT
 
+@qodalis/cli-ai
+MIT
+
 @qodalis/cli-browser
 MIT
 
