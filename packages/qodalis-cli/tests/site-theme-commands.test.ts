@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { SpawnOptions, SpawnResult, defaultSpawn } from '../src/deps';
 import { scaffoldSiteTheme } from '../src/scaffold/site-theme';
@@ -22,11 +23,28 @@ interface Call {
  * A spawn for the tests. `node` (the engine) runs for real when `real` is set, else answers `engineOutput` (stdout/stderr/code
  * of a fake engine); everything else is npm: `pack` lists nothing, `publish` succeeds.
  */
-function spawner(opts: { real?: boolean; engine?: Partial<SpawnResult> } = {}) {
+function spawner(opts: { real?: boolean; engine?: Partial<SpawnResult>; engines?: Array<Partial<SpawnResult>>; prepack?: (packageDir: string) => void } = {}) {
     const calls: Call[] = [];
+    let engineRun = 0;
     const spawn = async (command: string, args: string[], options?: SpawnOptions): Promise<SpawnResult> => {
         calls.push({ command, args, options });
-        if (command === 'node') return opts.real ? defaultSpawn(command, args, options) : { code: 0, stdout: '', stderr: '', ...opts.engine };
+        if (command === 'node') return opts.real ? defaultSpawn(command, args, options) : { code: 0, stdout: '', stderr: '', ...(opts.engines ? opts.engines[Math.min(engineRun++, opts.engines.length - 1)] : opts.engine) };
+        if (command === 'tar') return defaultSpawn(command, args, options);
+        if (args[0] === 'pack' && args.includes('--pack-destination')) {
+            // npm pack: a real tarball of the folder (what `files` lists is not applied here); prepack may change the files first
+            const dest = args[args.indexOf('--pack-destination') + 1];
+            const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'qd-test-pack-'));
+            try {
+                fs.cpSync(options?.cwd as string, path.join(stage, 'package'), { recursive: true, filter: (f) => !/node_modules/.test(f) });
+                opts.prepack?.(path.join(stage, 'package'));
+                const manifest = JSON.parse(fs.readFileSync(path.join(stage, 'package', 'package.json'), 'utf-8'));
+                const filename = `${String(manifest.name).replace(/^@/, '').replace('/', '-')}-${manifest.version}.tgz`;
+                const made = await defaultSpawn('tar', ['-czf', path.join(dest, filename), '-C', stage, 'package']);
+                return { code: made.code, stdout: JSON.stringify([{ name: manifest.name, version: manifest.version, filename, files: [] }]), stderr: made.stderr };
+            } finally {
+                fs.rmSync(stage, { recursive: true, force: true });
+            }
+        }
         if (args[0] === 'pack') return { code: 0, stdout: '[]', stderr: '' };
         return { code: 0, stdout: '', stderr: '' };
     };
@@ -192,7 +210,10 @@ test('publish: warnings are shown and allowed; the theme is published and submit
         const r = await env.run(['publish'], { spawn: sp.spawn, cwd: dir, env: { QODALIS_REGISTRY: env.store.url, QD_SITE_ENGINE: fakeEngine(env.h.root) } });
         assert.equal(r.code, 0, r.err);
         assert.match(r.err, /warn theme\.json \[tokens\.colors\.muted\]: low_contrast/);
-        assert.deepEqual(sp.publishes().map((c) => c.args), [['publish', '--access', 'public']]);
+        assert.equal(sp.publishes().length, 1);
+        assert.match(sp.publishes()[0].args[1], /ada-site-theme-harbor-1\.0\.0\.tgz$/, 'the packed tarball is published, not the folder');
+        assert.deepEqual([sp.publishes()[0].args[0], ...sp.publishes()[0].args.slice(2)], ['publish', '--access', 'public']);
+        assert.equal((r.err.match(/low_contrast/g) ?? []).length, 1, 'a warning is printed once');
         assert.equal(sp.publishes()[0].options?.cwd, dir);
         assert.deepEqual(env.store.requestsTo('POST', '/submissions')[0].body, { name: '@ada/site-theme-harbor' });
         assert.ok(sp.calls.findIndex((c) => c.command === 'node') < sp.calls.findIndex((c) => c.args[0] === 'publish'), 'the check runs before npm publish');
@@ -309,5 +330,55 @@ test('npx runs the engine range the theme asks for (theme.json engine, else pack
         // an unusable range (an option, shell characters) falls back to qd's own range, never to latest
         fs.writeFileSync(pkgFile, JSON.stringify({ ...pkg, devDependencies: { '@qodalis/site-engine': '--registry=http://evil; x' } }));
         assert.equal((await run()).spec, '@qodalis/site-engine@^3.1.0');
+    });
+});
+
+test('publish checks the packed tarball and publishes that same file: a prepack that adds a forbidden file is caught', async () => {
+    await withStore({}, async (env) => {
+        env.signIn({ claims: [claim('@ada')] });
+        const dir = theme(env.h.cwd);
+        const engineDir = fakeEngine(env.h.root);
+        const bin = path.join(engineDir, 'dist', 'bin.js');
+        const e = { QODALIS_REGISTRY: env.store.url, QD_SITE_ENGINE: engineDir };
+        // the folder is clean, the packed copy is not (a prepack script wrote into it): the engine's second answer is an error
+        const bad = spawner({
+            engines: [{ stdout: `${OK_LINE}\n` }, { code: 1, stderr: 'error js/injected.js unknown_file: This file is not part of a theme package.\n1 error, 0 warnings\n' }],
+            prepack: (pkg) => fs.writeFileSync(path.join(pkg, 'injected.js'), 'x'),
+        });
+        const refused = await env.run(['publish', '--yes'], { spawn: bad.spawn, cwd: dir, env: e });
+        assert.equal(refused.code, 1);
+        assert.match(refused.err + refused.out, /unknown_file/);
+        assert.equal(bad.publishes().length, 0);
+        assert.equal(bad.engineRuns().length, 2, 'the folder and the packed files are both checked');
+        // the second check runs on the unpacked tarball, with the engine of the theme folder
+        assert.notEqual(bad.engineRuns()[1].args[bad.engineRuns()[1].args.length - 1], dir);
+        assert.equal(bad.engineRuns()[1].args[0], bin, 'the engine of the theme is used on the unpacked copy');
+        // and a clean tarball is what npm publishes, by file name, not the folder
+        const good = spawner({ engines: [{ stdout: `${OK_LINE}\n` }] });
+        const ok = await env.run(['publish', '--yes'], { spawn: good.spawn, cwd: dir, env: e });
+        assert.equal(ok.code, 0, ok.err);
+        const publish = good.publishes()[0];
+        assert.match(publish.args[1], /ada-site-theme-harbor-1\.0\.0\.tgz$/);
+        assert.equal(publish.args.includes('--access'), true);
+        assert.equal(fs.existsSync(publish.args[1]), false, 'the temporary folder is removed afterwards');
+    });
+});
+
+test('publish refuses a tarball whose name or version differs from the folder (a script rewrote package.json)', async () => {
+    await withStore({}, async (env) => {
+        env.signIn({ claims: [claim('@ada')] });
+        const dir = theme(env.h.cwd);
+        const e = { QODALIS_REGISTRY: env.store.url, QD_SITE_ENGINE: fakeEngine(env.h.root) };
+        const sp = spawner({
+            engines: [{ stdout: `${OK_LINE}\n` }],
+            prepack: (pkg) => {
+                const file = path.join(pkg, 'package.json');
+                fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf-8')), version: '9.9.9' }));
+            },
+        });
+        const r = await env.run(['publish', '--yes'], { spawn: sp.spawn, cwd: dir, env: e });
+        assert.equal(r.code, 1);
+        assert.match(r.err + r.out, /changed package\.json/);
+        assert.equal(sp.publishes().length, 0);
     });
 });

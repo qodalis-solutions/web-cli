@@ -119,8 +119,9 @@ export const where = (issue: ThemeIssue): string => `${issue.file}${issue.line ?
  * Runs the engine's `theme check` on a folder. Throws EENGINE when the engine cannot run or says something qd cannot read;
  * errors in the theme are a result (`ok: false`), not an exception.
  */
-export async function runThemeCheck(ctx: Context, dir: string): Promise<ThemeCheck> {
-    const runner = resolveEngine(ctx, dir);
+export async function runThemeCheck(ctx: Context, dir: string, engineDir: string = dir): Promise<ThemeCheck> {
+    // engineDir: where the engine is looked up (the theme's own folder, when `dir` is a copy of its packed files)
+    const runner = resolveEngine(ctx, engineDir);
     const result = await ctx.deps.spawn(runner.command, [...runner.args, 'theme', 'check', dir], { cwd: dir, timeoutMs: 120_000 });
     const text = `${result.stdout}\n${result.stderr}`;
     const { issues, summary } = parseEngineOutput(text);
