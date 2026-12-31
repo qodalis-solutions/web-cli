@@ -6,6 +6,7 @@ import { withHarness } from './helpers';
 import { engineForTests } from './helpers/site-engine';
 import { runThemeCheck } from '../src/site-theme/engine';
 import { scaffoldSiteTheme } from '../src/scaffold/site-theme';
+import { defaultSpawn } from '../src/deps';
 import { checkPackageDir, errorsOf, warningsOf } from '../src/publish/manifest';
 
 const engine = engineForTests();
@@ -113,5 +114,24 @@ test('the scaffold passes the real engine check with 0 errors and 0 warnings', n
             assert.equal(check.ok, true, JSON.stringify(check));
             assert.deepEqual([errorsOf(checkPackageDir(JSON.parse(fs.readFileSync(path.join(made.dir, 'package.json'), 'utf-8')), made.dir)).length, warningsOf(checkPackageDir(JSON.parse(fs.readFileSync(path.join(made.dir, 'package.json'), 'utf-8')), made.dir)).length], [0, 0]);
         }
+    });
+});
+
+test('the scaffold\'s preview script works: the theme builds to a folder with its home page and the kitchen sink', needEngine, async () => {
+    await withHarness({}, async (h) => {
+        const made = scaffoldSiteTheme({ name: 'viewable', title: 'Viewable', description: 'd', author: 'a', packageName: 'viewable-qodalis-site-theme', withScript: true }, h.cwd);
+        const pkg = JSON.parse(fs.readFileSync(path.join(made.dir, 'package.json'), 'utf-8'));
+        // the script is `site-engine theme preview . --out .preview`: run the same arguments with the engine under test
+        const [bin, ...rest] = pkg.scripts.preview.split(' ');
+        assert.equal(bin, 'site-engine');
+        const run = await defaultSpawn('node', [path.join(engine as string, 'dist', 'bin.js'), ...rest], { cwd: made.dir });
+        assert.equal(run.code, 0, run.stderr);
+        const home = fs.readFileSync(path.join(made.dir, '.preview', 'index.html'), 'utf-8');
+        assert.match(home, /Welcome to Viewable/);
+        assert.match(home, /A note from the theme/);
+        assert.ok(fs.existsSync(path.join(made.dir, '.preview', 'kitchen-sink', 'index.html')));
+        // .preview is hidden: the theme check and the package ignore it
+        const check = await runThemeCheck({ env: { QD_SITE_ENGINE: engine }, cwd: h.cwd, deps: { spawn: defaultSpawn } } as never, made.dir);
+        assert.deepEqual(check.issues, []);
     });
 });
