@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - No breaking change: `API_VERSION` stays 3; every existing writer method keeps its behaviour and its exact output. Do not change `CliTerminalWriter`'s existing methods.
-- Size budget (`size-budget.json`) is not raised: core 77,824 B gzip, core-full 102,400 B, each plugin stub 3,072 B. Run `node tools/check-size.mjs` after each task that touches `packages/core` or `packages/cli`. The render code must be reachable only through `import()`.
+- Size budget (`size-budget.json`) is not raised: core 80,000 B gzip, core-full 104,576 B (raised once by the owner on 2027-01-01), each plugin stub 3,072 B. Run `node tools/check-size.mjs` after each task that touches `packages/core` or `packages/cli`. The render code must be reachable only through `import()`.
 - Output order: a view call writes all its lines before its promise resolves; commands must `await` every view call.
 - Captured output (`context.writer instanceof CapturingTerminalWriter`): no ANSI sequences, no truncation, no folding (width is unlimited).
 - Colours are SGR codes over the 16 theme slots only: strong `\x1b[1m…\x1b[22m`, muted `\x1b[90m…\x1b[39m`, accent `\x1b[36m…\x1b[39m`, success 32, running 34, warning 33, error 31 (each closed with `\x1b[39m`).
