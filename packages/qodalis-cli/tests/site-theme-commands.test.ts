@@ -263,7 +263,7 @@ test('publish: "files" must carry the whole theme and nothing outside the packag
 });
 
 test('checkThemeFiles: negations, hidden files and globs', () => {
-    const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'qd-files-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qd-files-'));
     try {
         const made = scaffoldSiteTheme({ name: 'glob', title: 'G', description: 'd', author: 'a', packageName: 'glob-qodalis-site-theme', withScript: false }, dir);
         fs.writeFileSync(path.join(made.dir, '.env'), 'SECRET=1');
