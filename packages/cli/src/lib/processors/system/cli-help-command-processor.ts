@@ -19,6 +19,9 @@ const help = lazyBody(
     'the help',
 );
 
+const runHelp = help.run('processCommand');
+const describeHelp = help.describe('writeDescription');
+
 /**
  * `help`: the metadata is eager, the rendering (long form, module listing, parameter tables) is one lazy chunk loaded
  * on first use. A chunk that cannot load ends the command with an error line and exit code 1; Ctrl+C drops it silently.
@@ -55,9 +58,13 @@ export class CliHelpCommandProcessor implements ICliCommandProcessor {
         module: 'shell',
     };
 
-    processCommand: ICliCommandProcessor['processCommand'] = help.run('processCommand');
+    processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
+        return runHelp(command, context);
+    }
 
     loadBody: (context: ICliExecutionContext) => Promise<unknown> = help.loadBody;
 
-    writeDescription: ICliCommandProcessor['writeDescription'] = help.describe('writeDescription');
+    writeDescription(context: ICliExecutionContext): void {
+        describeHelp(context);
+    }
 }

@@ -25,6 +25,12 @@ export const envChunks = {
 };
 
 const env = lazyBody(envChunks, 'the environment commands');
+const [runExport, runUnset, runEnv] = [env.run('exportCommand'), env.run('unset'), env.run('env')];
+const [describeExport, describeUnset, describeEnv] = [
+    env.describe('writeExportDescription'),
+    env.describe('writeUnsetDescription'),
+    env.describe('writeEnvDescription'),
+];
 
 interface EnvironmentState {
     /** Each user's own variables ('' when signed out). */
@@ -99,11 +105,15 @@ export class CliExportCommandProcessor implements ICliCommandProcessor {
         });
     }
 
-    processCommand: ICliCommandProcessor['processCommand'] = env.run('exportCommand');
+    processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
+        return runExport(command, context);
+    }
 
     loadBody: (context: ICliExecutionContext) => Promise<unknown> = env.loadBody;
 
-    writeDescription: ICliCommandProcessor['writeDescription'] = env.describe('writeExportDescription');
+    writeDescription(context: ICliExecutionContext): void {
+        describeExport(context);
+    }
 }
 
 /**
@@ -119,11 +129,15 @@ export class CliUnsetCommandProcessor implements ICliCommandProcessor {
     metadata = { icon: '🗑️', module: 'shell' };
     parameters = [{ ...GLOBAL_PARAMETER, description: `Remove the shared value (needs ${CLI_ENV_GLOBAL_PERMISSION} with the users plugin)` }];
 
-    processCommand: ICliCommandProcessor['processCommand'] = env.run('unset');
+    processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
+        return runUnset(command, context);
+    }
 
     loadBody: (context: ICliExecutionContext) => Promise<unknown> = env.loadBody;
 
-    writeDescription: ICliCommandProcessor['writeDescription'] = env.describe('writeUnsetDescription');
+    writeDescription(context: ICliExecutionContext): void {
+        describeUnset(context);
+    }
 }
 
 /**
@@ -139,9 +153,13 @@ export class CliEnvCommandProcessor implements ICliCommandProcessor {
     acceptsRawInput = true;
     metadata = { icon: '🌍', module: 'shell' };
 
-    processCommand: ICliCommandProcessor['processCommand'] = env.run('env');
+    processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
+        return runEnv(command, context);
+    }
 
     loadBody: (context: ICliExecutionContext) => Promise<unknown> = env.loadBody;
 
-    writeDescription: ICliCommandProcessor['writeDescription'] = env.describe('writeEnvDescription');
+    writeDescription(context: ICliExecutionContext): void {
+        describeEnv(context);
+    }
 }

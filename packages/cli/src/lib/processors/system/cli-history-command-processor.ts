@@ -1,6 +1,7 @@
 import {
     ICliCommandProcessor,
     ICliExecutionContext,
+    CliProcessCommand,
     ICliCommandAuthor,
     CliProcessorMetadata,
     CliIcon,
@@ -17,6 +18,8 @@ export const historyChunks = {
 };
 
 const history = lazyBody(historyChunks, 'the history command');
+const runList = history.run('list');
+const describeList = history.describe('writeDescription');
 
 /** `history`: the metadata is eager, the code is one lazy chunk loaded on first use (see `lazyBody`). */
 export class CliHistoryCommandProcessor implements ICliCommandProcessor {
@@ -45,8 +48,8 @@ export class CliHistoryCommandProcessor implements ICliCommandProcessor {
         this.processors?.push({
             command: 'list',
             description: this.description,
-            processCommand: this.processCommand,
-            writeDescription: this.writeDescription,
+            processCommand: (command, context) => this.processCommand(command, context),
+            writeDescription: (context) => this.writeDescription(context),
             loadBody: history.loadBody,
         } as ICliCommandProcessor);
 
@@ -77,7 +80,11 @@ export class CliHistoryCommandProcessor implements ICliCommandProcessor {
         } as ICliCommandProcessor);
     }
 
-    processCommand: ICliCommandProcessor['processCommand'] = history.run('list');
+    processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
+        return runList(command, context);
+    }
 
-    writeDescription: ICliCommandProcessor['writeDescription'] = history.describe('writeDescription');
+    writeDescription(context: ICliExecutionContext): void {
+        describeList(context);
+    }
 }

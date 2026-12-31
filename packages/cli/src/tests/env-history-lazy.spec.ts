@@ -211,3 +211,23 @@ describe('help of the commands whose text is in a chunk', () => {
         expect(out.join('\n')).toContain('B=2');
     });
 });
+
+describe('subclasses of the shells', () => {
+    it('a method override of processCommand is called, and super.processCommand reaches the lazy body', async () => {
+        const calls: string[] = [];
+        class Traced extends CliHistoryCommandProcessor {
+            override async processCommand(command: any, context: any): Promise<void> {
+                calls.push('override');
+                await super.processCommand(command, context);
+            }
+        }
+        const info: string[] = [];
+        const { context } = fakeContext({
+            services: { getRequired: () => ({ getHistory: () => [] }) },
+            writer: { writeInfo: (t: string) => info.push(t), writeln: () => {}, wrapInColor: (t: string) => t },
+        });
+        await new Traced().processCommand({ command: 'history' } as any, context);
+        expect(calls).toEqual(['override']);
+        expect(info).toEqual(['📜 No command history yet']);
+    });
+});
