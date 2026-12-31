@@ -2,6 +2,7 @@ import { LIBRARY_VERSION, API_VERSION } from '../version';
 import { resolveCliBranding } from '../constants';
 import {
     CliForegroundColor,
+    ICliExecutionContext,
     ICliModule,
     CLI_CONFIGURE_STORE_NAME,
 } from '@qodalis/cli-core';
@@ -60,25 +61,22 @@ export const welcomeModule: ICliWelcomeModule = {
         if (config.message) {
             context.terminal.writeln(config.message);
         } else {
-            const branding = resolveCliBranding(context.options?.branding);
-            const art = branding.art(context.terminal.cols);
-            const lines = [
-                `🚀 Welcome to ${branding.name} [Version ${context.writer.wrapInColor(LIBRARY_VERSION, CliForegroundColor.Green)}]`,
-                `(c) ${new Date().getFullYear()} Qodalis Solutions. All rights reserved.`,
-                art,
-                '',
-                `📖 ${context.writer.wrapInColor('Documentation:', CliForegroundColor.Green)} https://cli.qodalis.com/docs/`,
-                '',
-                `💡 Type ${context.writer.wrapInColor("'help'", CliForegroundColor.Cyan)} to see available commands`,
-                '',
-            ];
-
-            lines.forEach((line) => {
-                // The art is drawn for the width already; text wraps at words
+            const cols = context.terminal.cols;
+            let lines: string[] | undefined;
+            let artIndex = -1;
+            if (context.options?.look === 'legacy') {
+                try {
+                    const legacy = await welcomeChunks.legacy();
+                    lines = legacy.legacyWelcomeLines(context);
+                    artIndex = legacy.LEGACY_ART_INDEX;
+                } catch {
+                    // The modern banner stands in
+                }
+            }
+            lines ??= modernWelcomeLines(context);
+            lines.forEach((line, i) => {
                 const wrapped =
-                    line === art
-                        ? [line]
-                        : wrapWelcomeLine(line, context.terminal.cols);
+                    i === artIndex ? [line] : wrapWelcomeLine(line, cols);
                 wrapped.forEach((part) =>
                     context.terminal.write(part + '\r\n'),
                 );
@@ -90,6 +88,20 @@ export const welcomeModule: ICliWelcomeModule = {
         bannerShown.add(context);
     },
 };
+
+/** The lazy parts of the banner; specs replace them. */
+export const welcomeChunks = {
+    legacy: () => import('./cli-welcome-legacy'),
+};
+
+/** The banner of the modern look: the name and version with a hint, then an empty line. */
+function modernWelcomeLines(context: ICliExecutionContext): string[] {
+    const branding = resolveCliBranding(context.options?.branding);
+    return [
+        `\x1b[1m${branding.name}\x1b[22m ${LIBRARY_VERSION} · type ${context.writer.wrapInColor('help', CliForegroundColor.Cyan)} to start`,
+        '',
+    ];
+}
 
 /** Contexts that showed the welcome banner; the greeting follows only those. */
 const bannerShown = new WeakSet<object>();

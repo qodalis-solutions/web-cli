@@ -1,5 +1,6 @@
 import { CliEngine } from '../lib/engine/cli-engine';
 import { CliBootLog_TOKEN } from '../lib/tokens';
+import { LIBRARY_VERSION } from '../lib/version';
 
 /** Whole terminal buffer as text, including scrollback. */
 function bufferText(engine: CliEngine): string {
@@ -49,7 +50,7 @@ describe('CliEngine boot', () => {
         await new Promise((r) => setTimeout(r, 50));
 
         const text = bufferText(engine);
-        expect(text).toContain('Welcome to Web CLI');
+        expect(text).toContain('Web CLI ' + LIBRARY_VERSION + ' · type help to start');
         expect(text).not.toContain('Starting Web CLI');
     });
 
@@ -59,7 +60,7 @@ describe('CliEngine boot', () => {
         await new Promise((r) => setTimeout(r, 50));
 
         const text = bufferText(engine);
-        expect(text).not.toContain('Welcome to Web CLI');
+        expect(text).not.toContain('Web CLI ' + LIBRARY_VERSION + ' · type help to start');
         expect(text.trim()).toMatch(/\$$/);
         expect(engine.getContext().isBooted).toBeTrue();
     });
@@ -88,7 +89,7 @@ describe('CliEngine boot', () => {
         await new Promise((r) => setTimeout(r, 50));
 
         const buffer = engine.getTerminal().buffer.active;
-        expect(buffer.getLine(0)?.translateToString(true)).toContain('Welcome to Web CLI');
+        expect(buffer.getLine(0)?.translateToString(true)).toContain('Web CLI ' + LIBRARY_VERSION + ' · type help to start');
     });
 
     for (const show of ['once', 'daily', 'never'] as const) {
@@ -101,7 +102,7 @@ describe('CliEngine boot', () => {
             const buffer = engine.getTerminal().buffer.active;
             expect(buffer.getLine(0)?.translateToString(true)).toMatch(/\$ $/);
             expect(buffer.baseY + buffer.cursorY).toBe(0);
-            expect(bufferText(engine)).not.toContain('Welcome to Web CLI');
+            expect(bufferText(engine)).not.toContain('Web CLI ' + LIBRARY_VERSION + ' · type help to start');
         });
     }
 
@@ -112,7 +113,7 @@ describe('CliEngine boot', () => {
 
         const text = bufferText(engine);
         expect(text).toContain('Hello from the docs');
-        expect(text).not.toContain('Welcome to Web CLI');
+        expect(text).not.toContain('Web CLI ' + LIBRARY_VERSION + ' · type help to start');
     });
 
     it('can keep the boot report on screen', async () => {
@@ -123,7 +124,7 @@ describe('CliEngine boot', () => {
         const text = bufferText(engine);
         expect(text).toContain('Starting Web CLI');
         expect(text).toContain('Ready in');
-        expect(text).toContain('Welcome to Web CLI');
+        expect(text).toContain('Web CLI ' + LIBRARY_VERSION + ' · type help to start');
     });
 
     it('shows no boot report when disabled', async () => {
@@ -188,7 +189,7 @@ describe('CliEngine boot', () => {
         expect(restored.split('boot warning').length).toBe(
             original.split('boot warning').length,
         );
-        expect(restored).toContain('Welcome to Web CLI');
+        expect(restored).toContain('Web CLI ' + LIBRARY_VERSION + ' · type help to start');
     });
 });
 
