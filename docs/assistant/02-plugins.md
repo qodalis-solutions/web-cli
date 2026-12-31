@@ -17,7 +17,7 @@ To find and look at a plugin in the Plugin store:
 
 1. `plugins_search` searches the Plugin store by words. Each result says whether it can be installed on this server and why not when it cannot.
 2. `plugins_info` shows one plugin: its versions, what each version needs, who published it, whether it is installed.
-3. `plugins_installed` lists what is installed from the Plugin store: version, state (loaded, waiting for a restart, needs configuration, failed) and whether an update exists. `updates_list` lists every update, also of the server itself.
+3. `plugins_installed` lists only what is installed from the Plugin store (not the plugins built into the server; `server_info` names every loaded plugin): version, state (loaded, waiting for a restart, needs configuration, failed) and whether an update exists. `updates_list` lists every update, also of the server itself.
 
 To plan a change, before anything is asked of the person:
 
@@ -31,7 +31,7 @@ To change things (each asks for the person's approval, and the approval shows th
 
 A plugin installed, updated or removed this way takes effect after a restart. Say so. `admin_restart_status` tells whether a restart is allowed and pending; `admin_restart` restarts the server and ends every running request, so it is destructive.
 
-Other commands of the server shown as tools remain: `admin_plugins_deps` (the dependency graph), `admin_plugins_enable` and `admin_plugins_disable` (turn a plugin's commands on or off), `admin_status` and `server_info` (the server's version, platform and features). Read the arguments of each with `tools_search`.
+Other commands of the server shown as tools remain: `admin_plugins_deps` (the dependency graph), `admin_plugins_enable` and `admin_plugins_disable` (turn a plugin's commands on or off), `admin_status` and `server_info` (the server's version, platform, features and loaded plugins). Read the arguments of each with `tools_search`.
 
 ## Settings
 
