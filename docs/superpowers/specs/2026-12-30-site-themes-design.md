@@ -567,7 +567,7 @@ Nothing else gives trust: not a verified publisher, not an earlier version's tru
 
 ### One reader for a package
 
-The store and every server read an npm tarball through the same strict reader (`npm-tarball.ts`, copied byte for byte in Node, ported elsewhere) and must pass every case of `site-engine/vectors/npm-tarballs.json`. It accepts only what every tar reader reads the same way: POSIX `ustar` only, no GNU long names, an allow-list of pax keys, no links, NFC and valid UTF-8 names, no duplicates after case folding, nothing after the archive. No second reader may sit on any theme path.
+The store and every server read an npm tarball through the same strict reader (`npm-tarball.ts`, copied byte for byte in Node, ported elsewhere) and must pass every case of `site-engine/vectors/npm-tarballs.json`. It accepts only what every tar reader reads the same way: POSIX `ustar` only, no GNU long names, an allow-list of pax keys, no links, names of printable ASCII only (bytes 0x20 to 0x7e, no backslash; checked as bytes before any decoding), no duplicates after ASCII case folding, no path under a file (in either order), a gzip stream parsed by hand member by member, nothing after the archive but up to 1024 zero bytes. No second reader may sit on any theme path. The file's header lists the numbered rules a port must copy; the limits are in "Rules after the port reviews" below.
 
 ### The periodic re-check
 
@@ -595,3 +595,65 @@ A store card and the install confirmation say what this server would do (`willTr
 - Every scripted version needs a moderator, with no exception for the organisation's own themes (told to the user 2026-12-31; an exception can be added).
 - Seven days of unclear store answers before trust is withdrawn.
 - A store on plain http never gives trust, a local one included.
+
+## Rules after the port reviews (2026-12-31)
+
+Found while porting the store themes to Python and .NET and reviewing both ports. They bind all three servers and the store.
+
+### Limits of the package reader
+
+Besides the size limits (files, bytes per file, total bytes, name length, inflated bytes), the reader refuses a package with more than 1600 entries of any kind (`too_many_entries`), a path deeper than 32 folders (`too_deep`) or more than 4 gzip members (`too_many_members`). The reason: a 409 KB package of 80,000 folders took 1.57 GB and 4.8 s on the first reader. Every limit can be lowered through `options`, never raised above the default by a caller on a theme path. The shared corpus (`site-engine/vectors/npm-tarballs.json`, 234 cases, some with `options`) is the contract: a reader that passes it and has no second code path is conformant. A port that writes its own inflate must cross-check it against the platform's decoder on generated inputs.
+
+The engine's zip reader follows the same name rule (bytes checked before decoding) and refuses `duplicate_path` and `path_conflict`.
+
+### The trust record
+
+`theme.trust` carries only fields that are set, never `null`:
+
+| Case | Record |
+|---|---|
+| Installed, not trusted | `{publisher?, verified, storeReviewed}` |
+| Trusted through the store | the above plus `givenBy: "store"`, `at` |
+| The store withdrew | `givenBy: "store"`, `withdrawnAt`, `storeReviewed: false`, `at` |
+| An administrator decided | `givenBy: "admin"`, `by?`, `at` |
+
+Plus `scripts` (the hashes the decision is bound to) and `unconfirmedSince`. `storeReviewed` is what the store answered, never this server's decision; `givenBy` is absent until someone gave trust. `installedBy` and `installedAt` sit on the theme, not in the record. A store list item says `willTrustScripts`: what this server would do on install.
+
+A download has one deadline (60 s) across every redirect and the body, plus a timeout per read. One store install runs at a time.
+
+### Block packs and plugin services
+
+- A plugin registers blocks through a facade bound to it by the loader. A pack's id is the plugin's id or starts with `<id>-`, else `invalid_pack_id`; an id equal to a bundled theme's is refused (`pack_id_is_theme`), and those ids are reserved before any pack registers. The full `site` service is not handed to plugins.
+- A plugin cannot replace a service of the host or of another plugin unless that service was declared `replaceable`; a plugin that tries does not load. The host's own `set` always takes the service over.
+- A disabled pack's public route answers 404: the plugin that owns a pack applies `blocks.gate` to its public routes (to be said in the plugin kit docs).
+- What a pack can do (outside calls, public routes, visitor scripts) is recorded when the plugin is discovered, and the Console shows it with words, not icons alone.
+- Whether a block is used is decided by walking the block tree, never by searching the stored JSON for a substring.
+
+### Addresses and origins
+
+- The origin a page is built for comes from the request's Host only when it is one of the site's hosts (a plain host pattern, the port read from the header); otherwise from the site's `baseUrl`, else its first host. A raw Host header never reaches a header or the page.
+- A port in a script or preset address is `[1-9]` and up to four more digits, at most 65535 (`invalid_src`, `invalid_preset_value`).
+- The page policy (CSP) is sent on the 404 and 503 pages too.
+
+### Maintenance
+
+`site maintenance <site> [on|off] [--message] [--retry-after 1..86400]` (default 300). While on, pages answer the 503 page with `Retry-After`, and so do public form posts and action presses, before the body is read.
+
+### Actions and flows
+
+- A press is accepted only from an origin (scheme, host and port) of the site; https is always accepted for a site host. A press that finds no flow to run answers `flow_unavailable` and does not use the rate budget. The 303 after a press goes only to a live page of the site or its root.
+- Removing an action switches off every flow it triggers, all or nothing.
+- A flow step of the site plugin checks the caller's permission before any lookup, so an answer never tells whether something exists.
+- Without `flows:read` an account sees a site's automations masked: `recipe: {id, params: {}, masked: true}` and the sentence without its values, read-only, with no link into Flows.
+
+### Servers that cannot render
+
+.NET and Python do not build pages. A change that needs a build (a text, a setting, a script, a menu) answers `{rebuilt: false, live: false, reason: "render_on_client"}`; the Console builds in the browser and uploads. The Console then treats the change as waiting: "Publish now" opens the publish dialog with the rebuild already chosen and the reason, and "Everything is published" is never shown while visitors see the old content.
+
+### One migration step
+
+Every schema change of this branch lives in the one unreleased step 7 of the site plugin on all three servers (the flows plugin's recipe column is flows step 13). No step is added until the branch is released.
+
+### Parity
+
+Every site operation is a server command on all three servers. The MCP tool set is smaller on purpose (22 tools); the rest is open (told to the user).
