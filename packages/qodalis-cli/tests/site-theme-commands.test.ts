@@ -128,7 +128,7 @@ test('the engine is found in the folder\'s node_modules, else npx is used', asyn
             return command === 'npx' ? { code: 0, stdout: `${OK_LINE}\n`, stderr: '' } : { code: 0, stdout: '', stderr: '' };
         };
         assert.equal((await env.run(['doctor'], { spawn: viaNpx, cwd: dir, env: e })).code, 0);
-        assert.deepEqual(npxCalls.find((c) => c.command === 'npx')?.args, ['--yes', '@qodalis/site-engine', 'theme', 'check', dir]);
+        assert.deepEqual(npxCalls.find((c) => c.command === 'npx')?.args, ['--yes', '@qodalis/site-engine@^3.1.0', 'theme', 'check', dir]);
         // installed in the folder
         const bin = path.join(dir, 'node_modules', '@qodalis', 'site-engine', 'dist', 'bin.js');
         fs.mkdirSync(path.dirname(bin), { recursive: true });
@@ -277,5 +277,37 @@ test('publish with the real engine: a clean scaffold is published; a broken one 
         assert.equal(refused.code, 1);
         assert.match(refused.err, /ETHEME.*\n {2}- css\/theme\.css:1: /);
         assert.equal(bad.publishes().length, 0);
+    });
+});
+
+test('npx runs the engine range the theme asks for (theme.json engine, else package.json), and the doctor says which', async () => {
+    await withStore({}, async (env) => {
+        const dir = theme(env.h.cwd);
+        const e = { QODALIS_REGISTRY: env.store.url };
+        const run = async () => {
+            const calls: Call[] = [];
+            const spawn = async (command: string, args: string[], options?: SpawnOptions): Promise<SpawnResult> => {
+                calls.push({ command, args, options });
+                return command === 'npx' ? { code: 0, stdout: `${OK_LINE}\n`, stderr: '' } : { code: 0, stdout: '', stderr: '' };
+            };
+            const r = await env.run(['doctor'], { spawn, cwd: dir, env: e });
+            return { r, spec: calls.find((c) => c.command === 'npx')?.args[1] };
+        };
+        const manifest = path.join(dir, 'theme.json');
+        const original = JSON.parse(fs.readFileSync(manifest, 'utf-8'));
+        fs.writeFileSync(manifest, JSON.stringify({ ...original, engine: '~3.2.0' }));
+        const first = await run();
+        assert.equal(first.spec, '@qodalis/site-engine@~3.2.0');
+        assert.match(first.r.out, /npx @qodalis\/site-engine@~3\.2\.0/);
+        // without `engine` the package.json dependency is used
+        const { engine: _drop, ...rest } = original;
+        fs.writeFileSync(manifest, JSON.stringify(rest));
+        const pkgFile = path.join(dir, 'package.json');
+        const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf-8'));
+        fs.writeFileSync(pkgFile, JSON.stringify({ ...pkg, devDependencies: { '@qodalis/site-engine': '^3.4.0' } }));
+        assert.equal((await run()).spec, '@qodalis/site-engine@^3.4.0');
+        // an unusable range (an option, shell characters) falls back to qd's own range, never to latest
+        fs.writeFileSync(pkgFile, JSON.stringify({ ...pkg, devDependencies: { '@qodalis/site-engine': '--registry=http://evil; x' } }));
+        assert.equal((await run()).spec, '@qodalis/site-engine@^3.1.0');
     });
 });
