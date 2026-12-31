@@ -259,11 +259,11 @@ A runner next to the session manager, `QdShellRunner.run({ command, cwd?, timeou
 | `smallModel` | string with choices | same as `model` | titles, summaries, `complete` |
 | `effort` | enum low/medium/high | medium | shown only when the model has `reasoning` |
 | `models` | json, advanced | `[]` | manual models (section 2.1) |
-| `database` | connection, kind `sql`, optional | none (in memory) | group "Storage", as in tasks |
+| `database` | connection, kind `sql`, optional | the default SQL connection when the databases plugin is loaded, else none (in memory) | group "Storage", as in tasks. A named connection that is unknown, or whose databases plugin is not loaded, fails the plugin (it never falls back to memory silently) |
 | `instructions` | string (multi-line), advanced | empty | appended to the system instructions |
 | `tools` | string[], advanced | `[]` (all) | allow-list of tool names, trailing `*` allowed |
 | `exclude` | string[], advanced | `[]` | deny-list, applied after `tools` |
-| `alwaysAsk` | string[], advanced | `[]` | tools that ask even when classified `read` |
+| `alwaysAsk` | string[], advanced | `plugins_install`, `plugins_update` | tools that ask every time, even when classified `read` and even after a conversation grant (a grant never applies to them) |
 | `shell` | boolean | false | the assistant may use the shell tools |
 | `maxSteps` | number | 25 | model calls per turn |
 | `dailyTokensPerUser` | number | 2000000 | 0: no limit |
@@ -275,8 +275,10 @@ where `input` excludes cached tokens. `usedToday` is the sum over the person's u
 the server budget is per UTC calendar month. A budget is checked before each model call, so a call may pass it by
 one call's worth.
 
-Without a `connection` or `model` the plugin reports `needsConfiguration` and `GET /status` answers
-`configured: false`. The setup wizard (spec of 2026-12-30) derives its steps from these entries once it is built;
+Without a `connection` or `model` the plugin reports `needsConfiguration`: as for every plugin, it is not loaded (its
+routes answer 404), the Plugins page shows "needs configuration", and it loads after the settings are saved and the
+server is restarted. `GET /status` answers `configured: false` only from a loaded plugin whose connection later stops
+resolving (deleted, or its provider plugin gone). The setup wizard (spec of 2026-12-30) derives its steps from these entries once it is built;
 the plugin adds `qodalis.setup` with an intro that says the conversation and tool results are sent to the chosen
 provider, and the permission `ai:use` with no preselected group.
 
@@ -434,7 +436,7 @@ takes `page` and `size` and answers `{ items, total }`.
 | `POST /conversations/{id}/stop` | owner | 202 |
 | `POST /conversations/{id}/continue` | owner | an `interrupted` conversation runs again → 202 |
 | `GET /usage` | `ai:use` | the caller's usage by day and model; `from`, `to` |
-| `GET /usage/all` | `ai:audit` | by person, paged; totals by model and by day |
+| `GET /usage/all` | `ai:audit` | by person, paged (each row has `userName`, the name stored on the person's latest conversation, left out when unknown); totals by model and by day. Every answer that sums tokens also has `cost`: the sum of the stored cost, `null` when no row has one |
 
 Events (SSE `event:` is the type, `id:` the `seq`, `data:` JSON):
 
@@ -490,14 +492,17 @@ For a call, in this order:
 5. Class `change` and the tool is in the conversation's `grants`: **run**.
 6. Otherwise: **ask**.
 
-`canGrant` on an approval is true only in cases 3 and 6. `data_query` gets a `classify` that answers `read` when
+`canGrant` on an approval is true only in case 6: a grant never applies to a tool in `alwaysAsk` (case 3 comes before case 5), so it is not offered. `data_query` gets a `classify` that answers `read` when
 the source is read-only or the data explorer's guard says the statement only reads, and `change` otherwise.
 
 ### 5.2 An approval
 
 - Bound to the arguments by `argsHash`: SHA-256 of the canonical JSON of `args` (keys sorted, no whitespace).
   Approving with `args` (the person edited them) validates them against the schema, replaces `args` and
-  `argsHash`, and the call runs with the edited arguments; the model sees a note that they were changed.
+  `argsHash`, and the call runs with the edited arguments; the model sees a note that they were changed. The
+  approval view shows the arguments redacted, so the edited arguments are walked next to the stored ones: a value
+  that is exactly the redacted form of the original value at the same path goes back to the original (the mask never
+  runs); what the person really changed stays.
 - `approve` with `scope: 'conversation'` adds the tool to `grants` (refused, 400, when `canGrant` is false).
 - `deny` gives the model the tool result `isError: true` "The person declined" plus the reason.
 - The preview is made when the approval is created, by `QdTools.preview`; a failing preview is shown as its error
@@ -543,9 +548,9 @@ change its own settings, limits or lists.
   - a new conversation and the recent ones; the budget left when under 20%;
   - after a `tool-result` of a `change` or `destructive` call the panel asks the page to reload (the kit's live
     reload), and links in answers to Console pages open in the page behind the panel.
-- **Page `/x/ai`**: History (paged, search), Usage (the person's; with `ai:audit` everyone's, by person, model and
+- **Page `/x/ai`** (the server registers it as "Assistant activity", the heading of the page, translated into the ten other languages; vectors `consolePage`): History (paged, search), Usage (the person's; with `ai:audit` everyone's, by person, model and
   day, with cost when prices are known), and for `ai:admin` a link to the plugin's settings.
-- **Not configured**: the panel says so; with `ai:admin` it offers the plugin's setup.
+- **Not configured**: the plugin is not loaded, so the panel is hidden (the probe `/api/v1/qd/ai/status` answers 404) and the Plugins page says "needs configuration"; it says "not set up" (`configured: false`) only when a loaded plugin's connection stops resolving; with `ai:admin` it offers the plugin's setup.
 - The panel is hidden without `ai:use` and when the server plugin is not installed (`serverPlugin` probe
   `/api/v1/qd/ai/status`).
 - Translated into the 11 languages like every module.
