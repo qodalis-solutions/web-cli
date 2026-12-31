@@ -827,7 +827,7 @@
   "docs.ai-assistant.leaves-title": "哪些内容会离开服务器",
   "docs.ai-assistant.leaves-desc": "对话和工具的结果会从服务器发送到管理员选择的模型提供方：Anthropic、OpenAI 或 Ollama（本地模型）。终端只与 Qodalis 服务器通信，提供方的密钥留在服务器上。请向管理员确认服务器使用哪个提供方。",
   "docs.ai-assistant.console-title": "Qodalis Console 里的助手",
-  "docs.ai-assistant.console-desc": "Qodalis Console 以面板形式提供同一个助手，审批可以编辑。请参阅 <a href=\"https://console.qodalis.com/docs\" target=\"_blank\" rel=\"noopener\">Qodalis Console 文档</a>。",
+  "docs.ai-assistant.console-desc": "Qodalis Console 以面板形式提供同一个助手，审批可以编辑。请参阅 <a href=\"https://console.qodalis.com/docs/assistant/overview\" target=\"_blank\" rel=\"noopener\">Qodalis Console 文档</a>。",
   "sidebar.android-app": "Android 应用",
   "sidebar.connect-your-server": "连接自己的服务器",
   "sidebar.publishing-plugins": "发布插件",

@@ -827,7 +827,7 @@
   "docs.ai-assistant.leaves-title": "O que sai do servidor",
   "docs.ai-assistant.leaves-desc": "A conversa e os resultados das ferramentas vão do servidor para o provedor de modelos escolhido pelo administrador: Anthropic, OpenAI ou Ollama (modelos locais). O terminal fala só com o servidor Qodalis, e a chave do provedor fica no servidor. Pergunte ao seu administrador qual provedor o servidor usa.",
   "docs.ai-assistant.console-title": "O assistente no Qodalis Console",
-  "docs.ai-assistant.console-desc": "O Qodalis Console tem o mesmo assistente como painel, com aprovações editáveis. Veja a <a href=\"https://console.qodalis.com/docs\" target=\"_blank\" rel=\"noopener\">documentação do Qodalis Console</a>.",
+  "docs.ai-assistant.console-desc": "O Qodalis Console tem o mesmo assistente como painel, com aprovações editáveis. Veja a <a href=\"https://console.qodalis.com/docs/assistant/overview\" target=\"_blank\" rel=\"noopener\">documentação do Qodalis Console</a>.",
   "sidebar.android-app": "App Android",
   "sidebar.connect-your-server": "Conecte seu servidor",
   "sidebar.publishing-plugins": "Publicar um plugin",

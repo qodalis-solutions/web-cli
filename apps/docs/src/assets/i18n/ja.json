@@ -827,7 +827,7 @@
   "docs.ai-assistant.leaves-title": "サーバーから出ていくもの",
   "docs.ai-assistant.leaves-desc": "会話とツールの結果は、サーバーから、管理者が選んだモデルプロバイダー（Anthropic、OpenAI、または Ollama のローカルモデル）に送られます。ターミナルは Qodalis サーバーとだけ通信し、プロバイダーのキーはサーバーに残ります。サーバーがどのプロバイダーを使うかは、管理者に確認してください。",
   "docs.ai-assistant.console-title": "Qodalis Console のアシスタント",
-  "docs.ai-assistant.console-desc": "Qodalis Console には同じアシスタントがパネルとしてあり、承認を編集できます。<a href=\"https://console.qodalis.com/docs\" target=\"_blank\" rel=\"noopener\">Qodalis Console のドキュメント</a>を参照してください。",
+  "docs.ai-assistant.console-desc": "Qodalis Console には同じアシスタントがパネルとしてあり、承認を編集できます。<a href=\"https://console.qodalis.com/docs/assistant/overview\" target=\"_blank\" rel=\"noopener\">Qodalis Console のドキュメント</a>を参照してください。",
   "sidebar.android-app": "Android アプリ",
   "sidebar.connect-your-server": "自分のサーバーに接続",
   "sidebar.publishing-plugins": "プラグインの公開",

@@ -196,6 +196,9 @@
       ],
       "@qodalis/cli-preset-full": [
         "../../dist/preset-full"
+      ],
+      "@qodalis/cli-ai": [
+        "../../dist/ai"
       ]
     }
   },

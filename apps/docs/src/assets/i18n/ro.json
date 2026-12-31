@@ -827,7 +827,7 @@
   "docs.ai-assistant.leaves-title": "Ce iese de pe server",
   "docs.ai-assistant.leaves-desc": "Conversația și rezultatele uneltelor merg de la server la furnizorul de modele ales de administratorul lui: Anthropic, OpenAI sau Ollama (modele locale). Terminalul vorbește doar cu serverul Qodalis, iar cheia furnizorului rămâne pe server. Întreabă-ți administratorul ce furnizor folosește serverul.",
   "docs.ai-assistant.console-title": "Asistentul în Qodalis Console",
-  "docs.ai-assistant.console-desc": "Qodalis Console are același asistent ca panou, cu aprobări editabile. Vezi <a href=\"https://console.qodalis.com/docs\" target=\"_blank\" rel=\"noopener\">documentația Qodalis Console</a>.",
+  "docs.ai-assistant.console-desc": "Qodalis Console are același asistent ca panou, cu aprobări editabile. Vezi <a href=\"https://console.qodalis.com/docs/assistant/overview\" target=\"_blank\" rel=\"noopener\">documentația Qodalis Console</a>.",
   "sidebar.android-app": "Aplicația Android",
   "sidebar.connect-your-server": "Conectează-ți serverul",
   "sidebar.publishing-plugins": "Publicarea unui plugin",

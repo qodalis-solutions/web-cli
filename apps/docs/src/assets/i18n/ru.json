@@ -827,7 +827,7 @@
   "docs.ai-assistant.leaves-title": "Что уходит с сервера",
   "docs.ai-assistant.leaves-desc": "Беседа и результаты инструментов уходят с сервера к поставщику моделей, которого выбрал администратор: Anthropic, OpenAI или Ollama (локальные модели). Терминал общается только с сервером Qodalis, а ключ поставщика остаётся на сервере. Спросите администратора, какого поставщика использует сервер.",
   "docs.ai-assistant.console-title": "Ассистент в Qodalis Console",
-  "docs.ai-assistant.console-desc": "В Qodalis Console тот же ассистент есть как панель, с редактируемыми подтверждениями. См. <a href=\"https://console.qodalis.com/docs\" target=\"_blank\" rel=\"noopener\">документацию Qodalis Console</a>.",
+  "docs.ai-assistant.console-desc": "В Qodalis Console тот же ассистент есть как панель, с редактируемыми подтверждениями. См. <a href=\"https://console.qodalis.com/docs/assistant/overview\" target=\"_blank\" rel=\"noopener\">документацию Qodalis Console</a>.",
   "sidebar.android-app": "Приложение для Android",
   "sidebar.connect-your-server": "Подключение своего сервера",
   "sidebar.publishing-plugins": "Публикация плагина",
