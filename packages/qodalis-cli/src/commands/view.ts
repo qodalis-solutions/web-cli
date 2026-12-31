@@ -6,10 +6,23 @@ import { PluginView, StoreClient } from '../store/client';
 /** How to install a plugin of the store, by kind. */
 function installLines(plugin: PluginView, prog: string): string[] {
     if (plugin.kind === 'web') return [`In the Qodalis terminal: pkg add ${plugin.name}`, `In a project: npm install ${plugin.name}`];
+    if (plugin.kind === 'site-theme') return ['Qodalis Console → Site → Themes → Store, then Install'];
     if (plugin.kind === 'dashboard') return ['On a server: Console > Plugins > Store, then Install'];
     const lines = Object.values(plugin.platforms ?? {}).map((platform) => platform.install);
     if (lines.length === 0) for (const pkg of plugin.serverPackages ?? []) lines.push(pkg.install);
     return lines.length ? lines : [`See ${prog} view ${plugin.name} --json for the packages`];
+}
+
+/** A theme is not in `kind=all`: when the name is not found there, ask for it as a theme. */
+async function viewAnyKind(client: StoreClient, name: string): Promise<PluginView> {
+    try {
+        return await client.view(name);
+    } catch (error) {
+        if (!(error instanceof QdError) || error.code !== 'ENOTFOUND') throw error;
+        return client.view(name, 'site-theme').catch(() => {
+            throw error; // the first answer says it best
+        });
+    }
 }
 
 export const viewCommand: CommandSpec = {
@@ -29,15 +42,15 @@ export const viewCommand: CommandSpec = {
         let name = args[0];
         let plugin: PluginView;
         try {
-            plugin = await client.view(name);
+            plugin = await viewAnyKind(client, name);
         } catch (error) {
             if (!(error instanceof QdError) || error.code !== 'ENOTFOUND' || name.includes('/')) throw error;
             // a short name (`guid`): the store's resolver finds the full one
-            const found = await client.search(name, { pageSize: 5 });
-            const exact = found.items.find((p) => p.shortName === name.toLowerCase() || p.name === name.toLowerCase());
+            let exact = (await client.search(name, { pageSize: 5 })).items.find((p) => p.shortName === name.toLowerCase() || p.name === name.toLowerCase());
+            exact ??= (await client.search(name, { pageSize: 5, kind: 'site-theme' })).items.find((p) => p.shortName === name.toLowerCase() || p.name === name.toLowerCase());
             if (!exact) throw new QdError('ENOTFOUND', `no plugin named "${name}" in the store`, { hint: `Run: ${ctx.prog} search ${name}` });
             name = exact.name;
-            plugin = await client.view(name);
+            plugin = await viewAnyKind(client, name);
         }
         const kind = plugin.kind === 'dashboard' ? 'console' : plugin.kind;
         const c = ctx.c;
@@ -49,6 +62,17 @@ export const viewCommand: CommandSpec = {
             `${label('publisher')}${plugin.publisher?.name ?? ''}${plugin.publisher?.verified ? ' (verified)' : ''}`,
             `${label('downloads')}${plugin.downloads?.weekly ?? 0} per week`,
         ];
+        if (plugin.title && plugin.title !== plugin.name) lines.splice(1, 0, c.bold(plugin.title));
+        if (plugin.theme) {
+            const t = plugin.theme;
+            lines.push(
+                `${label('scripts')}${t.hasScripts ? 'yes (a theme with scripts: a site runs them only if its server allows)' : 'no'}`,
+                `${label('contents')}${t.counts.pages} pages, ${t.counts.sections} sections, ${t.counts.blocks} own blocks`,
+                `${label('engine')}${t.engine} (site theme API ${t.api})`,
+            );
+            if (t.schemes?.length) lines.push(`${label('schemes')}${t.schemes.map((x) => x.name).join(', ')}`);
+            if (t.demo) lines.push(`${label('demo')}${t.demo}`);
+        }
         if (plugin.category) lines.push(`${label('category')}${plugin.category}`);
         if (plugin.license) lines.push(`${label('license')}${plugin.license}`);
         if (plugin.author) lines.push(`${label('author')}${plugin.author}`);
