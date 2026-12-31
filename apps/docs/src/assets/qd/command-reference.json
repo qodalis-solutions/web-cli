@@ -89,6 +89,16 @@
       "whatToDo": "Read the message, fix package.json, run: qd publish --dry-run"
     },
     {
+      "code": "ETHEME",
+      "meaning": "A site theme fails the site engine's theme check, or its package.json \"files\" do not match the theme",
+      "whatToDo": "Fix the errors listed (file and line), run: qd doctor, then qd publish --dry-run"
+    },
+    {
+      "code": "EENGINE",
+      "meaning": "The site engine (@qodalis/site-engine) could not be run to check a theme",
+      "whatToDo": "Run: npm install --save-dev @qodalis/site-engine in the theme folder (or set QD_SITE_ENGINE to a built checkout)"
+    },
+    {
       "code": "ENOTFOUND",
       "meaning": "The plugin, package or token does not exist in the store",
       "whatToDo": "Check the name; run: qd search <text>"
@@ -162,19 +172,20 @@
       ],
       "group": "Start",
       "summary": "Create a new plugin project (web command, Console page or server plugin)",
-      "usage": "qd init [name] [--kind web|console|server] [--scope <scope>] [--package <name>] [--platform <list>] [--template <name>] [--description <text>] [--no-install]",
-      "description": "Scaffolds a Qodalis plugin of one of three kinds (--kind): \"web\" (default), a CLI command with its module, a browser bundle for \"pkg add\" and the build setup;\n\"console\", a page for the Qodalis Console built with @qodalis/console-kit (dist/extension.js + extension.css); \"server\", a plugin for the CLI servers: a Node.js package (always, the plugin store lists a server plugin through it) and, with --platform, a Python and a .NET one in python/ and dotnet/ next to it.\nA server plugin has a template (--template, server only): \"command\" (default) adds a command; \"cache-store\" provides the server's cache store, an in-memory store behind the real contract with the places for your backend marked BACKEND:, its settings, entry, tests and README, for Node.js and, with --platform, Python and .NET.\nWithout --kind and without a name (in a terminal) it asks which kind first. Console pages are @<scope>/console-<name> (unscoped: <name>-qodalis-console), server plugins @<scope>/server-plugin-<name> (unscoped: <name>-qodalis-server-plugin), PyPI <scope>-qodalis-<name>, NuGet <Scope>.Qodalis.<Name>; reserved names (@qodalis/*, qodalis-server*, Qodalis.Server*) are never produced.\nInside the web-cli monorepo the plugin goes under packages/plugins as @qodalis/cli-<name>; anywhere else into ./qodalis-cli-<name>.\nOutside the monorepo the package never uses the reserved @qodalis scope: it is @<scope>/cli-<name> with --scope (or the scope you give when asked), --package sets the whole name, and without either it is <name>-qodalis-plugin.\nWithout a name (and in a terminal) it asks for the name, description, processor class and npm scope (default: your npm user from \"npm whoami\"; \"-\" for none). Runs with a name, in CI or without a terminal never ask and never call npm.",
+      "usage": "qd init [name] [--kind web|console|server|site-theme] [--scope <scope>] [--package <name>] [--platform <list>] [--template <name>] [--description <text>] [--author <name>] [--with-script] [--no-install]",
+      "description": "Scaffolds a Qodalis plugin of one of four kinds (--kind): \"web\" (default), a CLI command with its module, a browser bundle for \"pkg add\" and the build setup;\n\"console\", a page for the Qodalis Console built with @qodalis/console-kit (dist/extension.js + extension.css); \"server\", a plugin for the CLI servers: a Node.js package (always, the plugin store lists a server plugin through it) and, with --platform, a Python and a .NET one in python/ and dotnet/ next to it.\nA server plugin has a template (--template, server only): \"command\" (default) adds a command; \"cache-store\" provides the server's cache store, an in-memory store behind the real contract with the places for your backend marked BACKEND:, its settings, entry, tests and README, for Node.js and, with --platform, Python and .NET.\n\"site-theme\" is a theme for the Qodalis site builder: theme.json, one own block with its template, CSS, a header, a footer and a ready page, a cover placeholder and a README; it passes the site engine's \"theme check\" as generated (the package is @<scope>/site-theme-<name>, unscoped <name>-qodalis-site-theme; --with-script adds a small script; --author sets the author in theme.json).\nWithout --kind and without a name (in a terminal) it asks which kind first. Console pages are @<scope>/console-<name> (unscoped: <name>-qodalis-console), server plugins @<scope>/server-plugin-<name> (unscoped: <name>-qodalis-server-plugin), PyPI <scope>-qodalis-<name>, NuGet <Scope>.Qodalis.<Name>; reserved names (@qodalis/*, qodalis-server*, Qodalis.Server*) are never produced.\nInside the web-cli monorepo the plugin goes under packages/plugins as @qodalis/cli-<name>; anywhere else into ./qodalis-cli-<name>.\nOutside the monorepo the package never uses the reserved @qodalis scope: it is @<scope>/cli-<name> with --scope (or the scope you give when asked), --package sets the whole name, and without either it is <name>-qodalis-plugin.\nWithout a name (and in a terminal) it asks for the name, description, processor class and npm scope (default: your npm user from \"npm whoami\"; \"-\" for none). Runs with a name, in CI or without a terminal never ask and never call npm.",
       "flags": [
         {
           "name": "kind",
           "type": "string",
           "valueName": "kind",
-          "description": "web (a CLI command, the default), console (a Console page) or server (a server plugin)",
+          "description": "web (a CLI command, the default), console (a Console page), server (a server plugin) or site-theme (a theme for the site builder)",
           "default": "web",
           "choices": [
             "web",
             "console",
-            "server"
+            "server",
+            "site-theme"
           ]
         },
         {
@@ -241,6 +252,17 @@
           "description": "Console pages and server plugins: one emoji for the Console menu and the store"
         },
         {
+          "name": "author",
+          "type": "string",
+          "valueName": "name",
+          "description": "Site themes: the author written to theme.json (default: the scope, else the theme name)"
+        },
+        {
+          "name": "with-script",
+          "type": "boolean",
+          "description": "Site themes: add a small script (js/theme.js); a theme with scripts is flagged in the Plugin store"
+        },
+        {
           "name": "no-install",
           "type": "boolean",
           "description": "Do not install dependencies after scaffolding (standalone projects)"
@@ -260,7 +282,8 @@
         "qd init weather --no-install --json",
         "qd init kanban --kind console --scope acme",
         "qd init kanban --kind server --platform node,python,dotnet --scope acme",
-        "qd init my-cache --kind server --template cache-store --platform node,python,dotnet --scope acme"
+        "qd init my-cache --kind server --template cache-store --platform node,python,dotnet --scope acme",
+        "qd init harbor --kind site-theme --scope acme --description \"A calm theme for studios\""
       ],
       "npmEquivalent": "npm init",
       "docs": "https://cli.qodalis.com/docs/qd/quick-start",

@@ -61,8 +61,11 @@ function defaultDescription(kind: 'console' | 'server', template: ServerTemplate
 const defaultIcon = (kind: 'console' | 'server', template: ServerTemplate): string => (kind === 'console' ? '📄' : SERVER_TEMPLATE_DEFS[template].icon);
 
 /** `qd init --kind console|server`: validates the flags, asks what is missing in a terminal, scaffolds, installs and prints the next steps. */
-export async function initProject(ctx: Context, kind: Exclude<PluginKind, 'web'>, flags: Flags, args: string[]): Promise<void> {
+export async function initProject(ctx: Context, kind: 'console' | 'server', flags: Flags, args: string[]): Promise<void> {
     const prog = ctx.prog;
+    for (const flag of ['author', 'with-script'] as const) {
+        if (flags[flag] !== undefined) fail(`--${flag} is only valid for site themes (--kind site-theme)`, `Usage: ${prog} init [name] --kind site-theme`);
+    }
     if (flags['processor-name'] !== undefined) fail('--processor-name is only valid for web plugins (--kind web)', `Usage: ${prog} init [name] --kind ${kind}`);
     for (const flag of ['platform', 'template'] as const) {
         if (kind === 'console' && flags[flag] !== undefined) fail(`--${flag} is only valid for server plugins (--kind server)`, `Usage: ${prog} init [name] --kind console`);

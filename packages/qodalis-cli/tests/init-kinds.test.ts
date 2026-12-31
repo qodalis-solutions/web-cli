@@ -140,7 +140,7 @@ test('interactive init asks the kind first, then the kind\'s questions', async (
                 select: async (o: { message: string; choices: { value: string; name?: string; description?: string }[] }) => {
                     asked.push(o.message);
                     if (o.message.startsWith('What do you want')) {
-                        assert.deepEqual(o.choices.map((c) => c.value), ['web', 'console', 'server']);
+                        assert.deepEqual(o.choices.map((c) => c.value), ['web', 'console', 'server', 'site-theme']);
                         assert.ok(o.choices.every((c) => c.description && c.name), 'one line explaining each');
                         return 'server';
                     }

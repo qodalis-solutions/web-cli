@@ -3,7 +3,7 @@ import { NUGET_FOREIGN_PREFIXES, NUGET_ID, PYPI_NAME, isReservedServerPackage } 
 import { validateFullPackageName } from './package-name';
 import { toPascalCase } from './prompts';
 
-export type PluginKind = 'web' | 'console' | 'server';
+export type PluginKind = 'web' | 'console' | 'server' | 'site-theme';
 export type ServerPlatform = 'node' | 'python' | 'dotnet';
 export const SERVER_PLATFORMS: ServerPlatform[] = ['node', 'python', 'dotnet'];
 
@@ -36,6 +36,13 @@ export function validateKindName(value: string): true | string {
     return true;
 }
 
+/** The name of a site theme: the id of `theme.json`, 2 to 40 characters (the engine's `[a-z][a-z0-9-]{1,39}`). */
+export function validateThemeName(value: string): true | string {
+    const ok = validateKindName(value);
+    if (ok !== true) return ok;
+    return value.length < 2 ? 'At least 2 characters' : true;
+}
+
 /** `acme` for `@acme`, or undefined. */
 const bare = (scope: string | undefined): string | undefined => (scope ? scope.replace(/^@/, '') : undefined);
 
@@ -45,6 +52,11 @@ export const scopeOfPackage = (packageName: string): string | undefined => (pack
 /** Console page: `@scope/console-<name>`, unscoped `<name>-qodalis-console`. */
 export function deriveConsolePackageName(prog: string, name: string, scope: string | undefined): string {
     return validateFullPackageName(prog, scope ? `${scope}/console-${name}` : `${name}-qodalis-console`);
+}
+
+/** Site theme: `@scope/site-theme-<name>`, unscoped `<name>-qodalis-site-theme`. */
+export function deriveSiteThemePackageName(prog: string, name: string, scope: string | undefined): string {
+    return validateFullPackageName(prog, scope ? `${scope}/site-theme-${name}` : `${name}-qodalis-site-theme`);
 }
 
 /** Server plugin, npm: `@scope/server-plugin-<name>`, unscoped `<name>-qodalis-server-plugin`. */
@@ -122,4 +134,18 @@ export interface ServerAnswers {
     pythonModule: string;
     /** NuGet id, when dotnet is selected. */
     dotnetPackage: string;
+}
+
+export interface SiteThemeAnswers {
+    /** The theme id (`theme.json` id), validated by `validateThemeName`. */
+    name: string;
+    /** The name shown in the Console and the Plugin store. */
+    title: string;
+    description: string;
+    /** `author` of theme.json. */
+    author: string;
+    /** The npm package name (`@scope/site-theme-<name>` or `<name>-qodalis-site-theme`); never reserved. */
+    packageName: string;
+    /** Adds js/theme.js, a small script, and the button it drives. */
+    withScript: boolean;
 }

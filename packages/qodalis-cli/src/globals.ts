@@ -31,6 +31,8 @@ export const errorCodes: ErrorCodeSpec[] = [
     { code: 'EOWNER', meaning: 'The package is not claimed by this account, or the name is reserved', whatToDo: 'Run: {prog} publish (it claims the package), or {prog} owner claim <package>' },
     { code: 'ECLAIM', meaning: 'The claim failed: the published package lacks your claim code, or another account holds the scope or name', whatToDo: 'Add the code shown by "{prog} owner code" to package.json, bump the version, run {prog} publish again; if another account holds the name, use another scope' },
     { code: 'EMANIFEST', meaning: 'package.json fails the store checks (keywords, qodalis block, bundle)', whatToDo: 'Read the message, fix package.json, run: {prog} publish --dry-run' },
+    { code: 'ETHEME', meaning: 'A site theme fails the site engine\'s theme check, or its package.json "files" do not match the theme', whatToDo: 'Fix the errors listed (file and line), run: {prog} doctor, then {prog} publish --dry-run' },
+    { code: 'EENGINE', meaning: 'The site engine (@qodalis/site-engine) could not be run to check a theme', whatToDo: 'Run: npm install --save-dev @qodalis/site-engine in the theme folder (or set QD_SITE_ENGINE to a built checkout)' },
     { code: 'ENOTFOUND', meaning: 'The plugin, package or token does not exist in the store', whatToDo: 'Check the name; run: {prog} search <text>' },
     { code: 'ERATE', meaning: 'Too many requests', whatToDo: 'Wait a little and retry' },
     { code: 'ENETWORK', meaning: 'The plugin store could not be reached', whatToDo: 'Check your connection and --registry; run: {prog} doctor' },

@@ -10,13 +10,14 @@ export const PLUGIN_KEYWORD = 'qodalis-cli-plugin';
 export const CONSOLE_KEYWORD = 'qodalis-console-plugin';
 export const DASHBOARD_KEYWORD = 'qodalis-dashboard-plugin';
 export const SERVER_KEYWORD = 'qodalis-server-plugin';
+export const SITE_THEME_KEYWORD = 'qodalis-site-theme';
 export const CORE_PACKAGE = '@qodalis/cli-core';
 export { WEB_API_VERSION };
 export const DEFAULT_EXTENSION_JS = 'dist/extension.js';
 export const DEFAULT_EXTENSION_CSS = 'dist/extension.css';
 const OFFICIAL_CONSOLE_PREFIXES = ['@qodalis/console-module-', '@qodalis/cli-dashboard-module-'];
 
-export type PluginKindLabel = 'web' | 'console' | 'server';
+export type PluginKindLabel = 'web' | 'console' | 'server' | 'site-theme';
 
 export interface Problem {
     level: 'error' | 'warn';
@@ -103,12 +104,14 @@ export function resolveExtensionPaths(manifest: Manifest): { js: string; css?: s
 /** The kind the manifest declares, as the store reads it (`console` is the wire kind `dashboard`). */
 export function detectKind(manifest: Manifest, name: string): PluginKindLabel {
     const block = blockOf(manifest);
+    if (block.kind === 'site-theme') return 'site-theme';
     if (block.kind === 'console' || block.kind === 'dashboard') return 'console';
     if (block.kind === 'web' || block.kind === 'server') return block.kind;
     if (block.extension !== undefined || block.consoleApi !== undefined || block.dashboardApi !== undefined) return 'console';
     const keywords = Array.isArray(manifest.keywords) ? manifest.keywords : [];
     if (keywords.includes(CONSOLE_KEYWORD) || keywords.includes(DASHBOARD_KEYWORD)) return 'console';
     if (keywords.includes(SERVER_KEYWORD)) return 'server';
+    if (keywords.includes(SITE_THEME_KEYWORD)) return 'site-theme';
     return OFFICIAL_CONSOLE_PREFIXES.some((prefix) => name.startsWith(prefix)) ? 'console' : 'web';
 }
 
@@ -266,14 +269,20 @@ export function checkManifest(manifest: Manifest, exists: FileExists): ManifestR
     }
     const kind = detectKind(manifest, name ?? '');
     const keywords = keywordsOf(manifest);
-    if (![PLUGIN_KEYWORD, CONSOLE_KEYWORD, DASHBOARD_KEYWORD, SERVER_KEYWORD].some((k) => keywords.includes(k))) {
+    if (kind === 'site-theme') {
+        // the Plugin store finds a theme by qodalis.kind or the keyword; qd asks for both so a theme is found either way
+        if (blockOf(manifest).kind !== 'site-theme') error('qodalis.kind', 'a site theme needs "qodalis": { "kind": "site-theme" }');
+        if (!keywords.includes(SITE_THEME_KEYWORD)) error('keywords', `keywords must include "${SITE_THEME_KEYWORD}" (the Plugin store lists a theme by it)`);
+    } else if (![PLUGIN_KEYWORD, CONSOLE_KEYWORD, DASHBOARD_KEYWORD, SERVER_KEYWORD].some((k) => keywords.includes(k))) {
         const wanted = kind === 'console' ? CONSOLE_KEYWORD : kind === 'server' ? SERVER_KEYWORD : PLUGIN_KEYWORD;
         error('keywords', `keywords must include "${wanted}" (the store lists only packages with a Qodalis plugin keyword)`);
     }
     if (typeof manifest.description !== 'string' || !manifest.description.trim()) warn('description', 'no description: the store shows it in search results');
 
     let entry: string | undefined;
-    if (kind === 'web') {
+    if (kind === 'site-theme') {
+        // no bundle: the package is the theme folder itself; the engine's theme check and checkThemeFiles read the rest
+    } else if (kind === 'web') {
         const bundle = resolveBundlePath(manifest);
         if (!bundle) {
             error('main', 'no browser bundle: set "unpkg", "umd" or "main" to a .js file inside the package (e.g. "umd/index.global.js")');
