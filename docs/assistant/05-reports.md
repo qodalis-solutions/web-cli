@@ -20,7 +20,7 @@ A report is a saved definition: parameters, datasets (queries against a data sou
 
 1. `reports_providers` shows the kinds of data a dataset can read; `reports_sources` shows the sources the person may use, with the query language and what each supports. Take the source from this list.
 2. `reports_schema` gives the tables and columns of a source. Use real table and column names from it.
-3. Write the definition: `id`, `title`, `parameters`, `datasets`, `blocks`. For a report from the visual builder model, `reports_compile` turns the model into the query it runs.
+3. Write the definition: `id`, `title`, `parameters`, `datasets`, `blocks`. For a report from the visual builder model, `reports_compile` turns the model into the query it runs (it only converts; nothing runs). An unknown data provider or source is answered with the valid names: use them.
 4. `reports_preview` runs the definition without saving it (at most 200 rows per dataset). Read the result and check it against what the person asked; fix and preview again.
 5. `reports_create` saves it as a UI report. To change one: `reports_get`, change the definition, `reports_update` with the full definition including the `version` you read. A stale version fails: read again and re-apply.
 6. Run the saved report once with `reports_run` and show the person the result.

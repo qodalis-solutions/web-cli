@@ -9,7 +9,7 @@ Everything the server can do from the terminal is a command: `flows run`, `jobs 
 
 ## Finding the right tool
 
-1. Think of the area and call `tools_search` with its name and a verb ("cache clear", "docker containers", "events"). It returns names, descriptions and argument schemas, and adds the tools to your list for the next step.
+1. Think of the area and call `tools_search` with its name and a verb ("cache clear", "docker containers", "events"). It returns names and descriptions (the arguments are in the tool once it is in your list), and adds the tools to your list for the next step.
 2. Read the description and the schema. Pass only arguments the schema lists, with the types it gives.
 3. Prefer a dedicated tool over a command when both exist: `flows_list` and `jobs_list` give structured results, and the plugin tools of an area (topics `flows`, `jobs`, `reports`, `data`, `tasks`, `messaging`) are written for you.
 
