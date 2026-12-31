@@ -12,7 +12,7 @@ Use a job for one thing that recurs. Use a flow (topic `flows`) when there are s
 
 ## Looking, in order
 
-1. `jobs_list` shows jobs with their state and next run; `jobs_get` shows one; `jobs_history` shows the runs of one job and their output; without a job it lists the runs of every job (each has `jobId` and `jobName`), and `status` (`failed`, `completed`, `running`, `cancelled`, `timed_out`) filters them. "What failed lately?" is one call: `jobs_history` with `status: failed`.
+1. `jobs_list` shows jobs with their state and next run; `jobs_get` shows one; `jobs_history` shows the runs of one job and their output; without a job it lists the runs of every job (each has `jobId` and `jobName`), and `status` (`failed`, `completed`, `running`, `cancelled`, or timed out) filters them. "What failed lately?" is one call: `jobs_history` with `status: failed`.
 2. `jobs_definitions_list` shows the jobs defined at runtime and `jobs_definitions_get` (with `yaml: true`) one definition and its revision. `jobs_definitions_versions` shows its earlier versions.
 
 ## Creating a job, in order
