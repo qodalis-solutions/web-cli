@@ -28,6 +28,7 @@ import { scpModule } from '@qodalis/cli-scp';
 import { stopwatchModule } from '@qodalis/cli-stopwatch';
 import { wgetModule } from '@qodalis/cli-wget';
 import { jobsModule } from '@qodalis/cli-server-jobs';
+import { aiModule } from '@qodalis/cli-ai';
 import { dataExplorerModule } from '@qodalis/cli-data-explorer';
 
 import {
@@ -87,6 +88,7 @@ export class HomeComponent {
         yesnoModule,
         serverLogsModule,
         jobsModule,
+        aiModule,
         dataExplorerModule,
         filesModule,
         snakeModule,

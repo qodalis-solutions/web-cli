@@ -8,6 +8,7 @@ Commands are registered through modules: a web plugin exports an `ICliModule` wh
 
 - [llms-full.txt](https://cli.qodalis.com/llms-full.txt): Complete plugin development reference in one Markdown file (web plugins, server plugins, recipes)
 - [Build plugins with AI](https://cli.qodalis.com/docs/ai-plugin-development): MCP developer tools, setup for Claude Code, example prompts
+- [AI assistant in the terminal](https://cli.qodalis.com/docs/ai-assistant): The `ai` command (`@qodalis/cli-ai`): what it needs, `ai`, `ai chat`, `ai history`, `ai show`, `ai usage`, approvals, stopping, continuing, `--json`, what leaves the server
 - [Create a plugin](https://cli.qodalis.com/docs/plugins/create-your-own): Scaffolding, structure, building and publishing a web plugin
 - [The qd command-line tool](https://cli.qodalis.com/docs/qd): Install, sign in, `qd init`, `qd publish`, claiming a package, tokens and CI, command reference, troubleshooting
 - [Publishing a plugin](https://cli.qodalis.com/docs/publishing-plugins): The plugin store: keyword, `qodalis` block, `pkg publish`, review, versions and integrity

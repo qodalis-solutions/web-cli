@@ -133,6 +133,13 @@ const routes: Routes = [
                     ),
             },
             {
+                path: 'ai-assistant',
+                loadChildren: () =>
+                    import('./pages/ai-assistant/ai-assistant.module').then(
+                        (m) => m.AiAssistantModule,
+                    ),
+            },
+            {
                 path: 'plugins/:pluginId',
                 loadChildren: () =>
                     import('./pages/plugin-detail/plugin-detail.module').then(
