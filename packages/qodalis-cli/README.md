@@ -40,7 +40,7 @@ Every command takes `--json` (one JSON document on stdout and nothing else) and 
 
 | Command | What it does | Example | npm equivalent |
 | --- | --- | --- | --- |
-| `qd init [name]` (alias `create`) | Scaffold a plugin outside the reserved `@qodalis` scope. `--kind web` (default): `--scope acme` gives `@acme/cli-weather`, `--package` the whole name, neither `weather-qodalis-plugin`. `--kind console`: a Console page (`@acme/console-kanban`, `dist/extension.js`). `--kind server`: a server plugin, Node.js always (`@acme/server-plugin-kanban`) and `--platform node,python,dotnet` for a Python (`acme-qodalis-kanban`) and a .NET (`Acme.Qodalis.Kanban`) package next to it; `--template command` (default) adds a command, `--template cache-store` provides the server's cache store (an in-memory store behind the real contract, with the places for your backend marked `BACKEND:`, its settings, entry and tests; `--template` is only valid with `--kind server`). Without a name and kind it asks | `qd init kanban --kind server --platform node,python --scope acme --no-install`, `qd init my-cache --kind server --template cache-store --platform node,python,dotnet` | `npm init` |
+| `qd init [name]` (alias `create`) | Scaffold a plugin outside the reserved `@qodalis` scope. `--kind web` (default): `--scope acme` gives `@acme/cli-weather`, `--package` the whole name, neither `weather-qodalis-plugin`. `--kind console`: a Console page (`@acme/console-kanban`, `dist/extension.js`). `--kind server`: a server plugin, Node.js always (`@acme/server-plugin-kanban`) and `--platform node,python,dotnet` for a Python (`acme-qodalis-kanban`) and a .NET (`Acme.Qodalis.Kanban`) package next to it; `--template command` (default) adds a command, `--template cache-store` provides the server's cache store (an in-memory store behind the real contract, with the places for your backend marked `BACKEND:`, its settings, entry and tests; `--template` is only valid with `--kind server`). `--kind site-theme`: a theme for the site builder, see [Site themes](#site-themes). Without a name and kind it asks | `qd init kanban --kind server --platform node,python --scope acme --no-install`, `qd init my-cache --kind server --template cache-store --platform node,python,dotnet` | `npm init` |
 | `qd search <text>` | Search the Plugin store (no account needed) | `qd search kanban --kind server` | `npm search` |
 | `qd view <name>` | Show a listed plugin | `qd view @qodalis/cli-guid` | `npm view` |
 | `qd publish [dir]` | Check `package.json`, `npm publish`, claim the scope or name when it is new, submit to the store | `qd publish --dry-run` | `npm publish` |
@@ -55,10 +55,27 @@ Every command takes `--json` (one JSON document on stdout and nothing else) and 
 | `qd token create\|ls\|revoke` | Point to the store's tokens page (no request is made) | `qd token create --name ci --open` | `npm token` |
 | `qd config get\|set\|ls` | Read and change settings in `~/.qodalisrc` | `qd config set registry https://plugins.example.com` | `npm config` |
 | `qd completion [bash\|zsh\|fish]` | Print a shell completion script | `source <(qd completion bash)` | `npm completion` |
-| `qd doctor` | Check Node, npm, the store and the package | `qd doctor` | `npm doctor` |
+| `qd doctor` | Check Node, npm, the store and the package; in a site theme folder also the site engine's theme check | `qd doctor` | `npm doctor` |
 | `qd help [command]` | Help | `qd help owner claim` | `npm help` |
 
 The full reference (every flag, with examples), generated from the tool's own command table: https://cli.qodalis.com/docs/qd/reference
+
+## Site themes
+
+A site theme is a folder (`theme.json`, CSS, own blocks, a header and a footer, ready pages, a cover) for the Qodalis site builder. The site engine (`@qodalis/site-engine`) defines what a valid theme is and checks it; `qd` scaffolds, checks and publishes.
+
+```bash
+qd init harbor --kind site-theme --scope acme   # ./qodalis-site-theme-harbor, package @acme/site-theme-harbor
+cd qodalis-site-theme-harbor && npm install     # the engine, as a devDependency
+npm run check                                   # the engine's "theme check": errors and warnings with file and line
+npm run pack                                    # harbor-1.0.0.zip, to upload in the Qodalis Console (Site > Themes)
+qd publish --dry-run && qd publish              # to the Plugin store
+```
+
+- `qd init --kind site-theme [name] [--scope s] [--package full-name] [--description t] [--title t] [--author a] [--with-script] [--no-install]` writes a theme that passes the check with no errors and no warnings: `package.json` (`qodalis.kind: "site-theme"`, keyword `qodalis-site-theme`, `files`, the scripts `check`, `pack` and `preview`), `theme.json` (one colour scheme, the system font stack, so no font files), one own block `<id>:note` with its template and CSS, a header, a footer, a home page, a placeholder `screenshots/cover.png` (1600x1000: replace it), a README and `.gitignore`. `--with-script` adds `js/theme.js` (themes with scripts are flagged in the Plugin store). `--platform`, `--template`, `--icon` and `--processor-name` are not valid for this kind.
+- `qd doctor` in a theme folder runs the check and prints the engine's errors and warnings as `file:line code: message`; it exits 1 on an error.
+- `qd publish` in a theme folder runs the check first and **refuses on any error** (warnings are shown and allowed), then verifies `qodalis.kind`, the keyword and `files` (it must carry the whole theme and nothing outside the package rules: no hidden files, no `src`, no `.zip`). Then it publishes as for any plugin. With `--dry-run` the same errors are listed and nothing is published. Raise `version` in `package.json` and `theme.json` together for every release.
+- Where the engine comes from: `QD_SITE_ENGINE` (a built checkout, or its `dist/bin.js`), else `@qodalis/site-engine` in the theme folder's (or a parent's) `node_modules`, else `npx --yes @qodalis/site-engine`. Without it `qd doctor` and `qd publish` fail with `EENGINE` and say to install it. A theme error is `ETHEME`.
 
 ## What needs the browser
 
