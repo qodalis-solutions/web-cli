@@ -1,6 +1,6 @@
 import { CliServerOutput, ICliExecutionContext } from '@qodalis/cli-core';
 import { renderMarkdown } from '@qodalis/cli-markdown';
-import { BlockRenderEnv, renderBlock } from '@qodalis/cli-server';
+import { BlockRenderEnv, renderBlock } from '@qodalis/cli-server/internals';
 
 const DIM = '\x1b[2m';
 const RESET = '\x1b[0m';
