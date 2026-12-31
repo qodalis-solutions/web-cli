@@ -878,7 +878,7 @@
     ]
   },
   "approvalDecisions": {
-    "description": "Section 5.1, rules in order: 1 the shell tools except shell_read ask and cannot be granted; 2 destructive asks, cannot be granted; 3 a tool in alwaysAsk asks (a trailing * matches a prefix, case ignored), can be granted; 4 read runs; 5 change in grants runs; 6 otherwise ask, can be granted.",
+    "description": "Section 5.1, rules in order: 1 the shell tools except shell_read ask and cannot be granted; 2 destructive asks, cannot be granted; 3 a tool in alwaysAsk asks (a trailing * matches a prefix, case ignored) and cannot be granted: a grant never applies to it (rule 3 comes before rule 5); 4 read runs; 5 change in grants runs; 6 otherwise ask, can be granted.",
     "cases": [
       {
         "name": "shell_read with class read runs",
@@ -968,7 +968,7 @@
         }
       },
       {
-        "name": "read in alwaysAsk asks, can be granted",
+        "name": "read in alwaysAsk asks, no grant",
         "tool": "flows_get",
         "class": "read",
         "alwaysAsk": [
@@ -977,11 +977,11 @@
         "grants": [],
         "expected": {
           "action": "ask",
-          "canGrant": true
+          "canGrant": false
         }
       },
       {
-        "name": "read matched by a prefix in alwaysAsk asks, can be granted",
+        "name": "read matched by a prefix in alwaysAsk asks, no grant",
         "tool": "flows_get",
         "class": "read",
         "alwaysAsk": [
@@ -990,7 +990,7 @@
         "grants": [],
         "expected": {
           "action": "ask",
-          "canGrant": true
+          "canGrant": false
         }
       },
       {
@@ -1042,7 +1042,7 @@
         ],
         "expected": {
           "action": "ask",
-          "canGrant": true
+          "canGrant": false
         }
       },
       {
@@ -13771,8 +13771,170 @@
             "medium": null,
             "high": null
           }
+        },
+        {
+          "name": "show unreadable and the family is in the table with tools, vision and thinking (gemma4): the table says tools, images, reasoning; effort means true",
+          "source": "documentation",
+          "tag": {
+            "name": "gemma4:7b",
+            "model": "gemma4:7b"
+          },
+          "settings": {},
+          "show": null,
+          "chat": true,
+          "listed": "table",
+          "numCtx": 8192,
+          "sendNumCtx": true,
+          "capabilities": {
+            "tools": true,
+            "parallelTools": true,
+            "streaming": true,
+            "images": true,
+            "files": false,
+            "reasoning": true,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 6144,
+            "maxOutput": 2048
+          },
+          "thinking": null,
+          "think": {
+            "low": true,
+            "medium": true,
+            "high": true
+          }
+        },
+        {
+          "name": "show unreadable and the family is in the table with tools, vision and thinking (qwen3.8-flash-next, a longer name than qwen3.8): the table says tools, images, reasoning",
+          "source": "documentation",
+          "tag": {
+            "name": "qwen3.8-flash-next:7b",
+            "model": "qwen3.8-flash-next:7b"
+          },
+          "settings": {},
+          "show": null,
+          "chat": true,
+          "listed": "table",
+          "numCtx": 8192,
+          "sendNumCtx": true,
+          "capabilities": {
+            "tools": true,
+            "parallelTools": true,
+            "streaming": true,
+            "images": true,
+            "files": false,
+            "reasoning": true,
+            "structuredOutput": true,
+            "promptCaching": false,
+            "contextWindow": 6144,
+            "maxOutput": 2048
+          },
+          "thinking": null,
+          "think": {
+            "low": true,
+            "medium": true,
+            "high": true
+          }
         }
       ]
+    }
+  },
+  "commandMarks": {
+    "description": "Section 9, the annotations of a command: its own readOnly/destructive mark, else its parent's. A mark set to false ends the inheritance of that mark: readOnly false under a readOnly parent, destructive false under a destructive parent, leave the sub-command without that mark (a sub-command that changes something is not read-only because its parent only reads). A readOnly: false sub-command under a destructive parent still inherits destructive. Each case is a parent with marks and one sub-command with marks; expected is the annotations of the sub-command's tool (null: none).",
+    "cases": [
+      {
+        "name": "no marks on the sub-command: inherits readOnly",
+        "parent": {
+          "readOnly": true
+        },
+        "child": {},
+        "expected": {
+          "readOnlyHint": true
+        }
+      },
+      {
+        "name": "no marks on the sub-command: inherits destructive",
+        "parent": {
+          "destructive": true
+        },
+        "child": {},
+        "expected": {
+          "destructiveHint": true
+        }
+      },
+      {
+        "name": "readOnly false ends the inheritance of a readOnly parent",
+        "parent": {
+          "readOnly": true
+        },
+        "child": {
+          "readOnly": false
+        },
+        "expected": null
+      },
+      {
+        "name": "destructive false ends the inheritance of a destructive parent",
+        "parent": {
+          "destructive": true
+        },
+        "child": {
+          "destructive": false
+        },
+        "expected": null
+      },
+      {
+        "name": "readOnly false does not end a destructive parent mark",
+        "parent": {
+          "destructive": true
+        },
+        "child": {
+          "readOnly": false
+        },
+        "expected": {
+          "destructiveHint": true
+        }
+      },
+      {
+        "name": "destructive false does not end a readOnly parent mark",
+        "parent": {
+          "readOnly": true
+        },
+        "child": {
+          "destructive": false
+        },
+        "expected": {
+          "readOnlyHint": true
+        }
+      },
+      {
+        "name": "its own true mark wins over a false of the other kind",
+        "parent": {
+          "readOnly": true
+        },
+        "child": {
+          "readOnly": false,
+          "destructive": true
+        },
+        "expected": {
+          "destructiveHint": true
+        }
+      }
+    ]
+  },
+  "consolePage": {
+    "description": "The page a server registers for the Console module `ai` (id ai, group operations, order 5, permission ai:use, widgets panel and palette): the title is the heading of the Console module's page (messages.<lang>.ts key title), so the sidebar matches the page.",
+    "title": "Assistant activity",
+    "titles": {
+      "es": "Actividad del asistente",
+      "fr": "Activité de l’assistant",
+      "de": "Assistent-Aktivität",
+      "pt": "Atividade do assistente",
+      "it": "Attività dell’assistente",
+      "ja": "アシスタントのアクティビティ",
+      "ko": "어시스턴트 활동",
+      "zh": "助手活动",
+      "ru": "Активность ассистента",
+      "ro": "Activitatea asistentului"
     }
   }
 }
