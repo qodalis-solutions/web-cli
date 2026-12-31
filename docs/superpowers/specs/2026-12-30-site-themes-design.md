@@ -503,7 +503,7 @@ The budget is per page, with a total proportional to the number of pages, sized 
 
 ### Zip
 
-The engine reads and writes packages itself (`@qodalis/site-engine/zip`, Node only): `readThemeZip` never throws and refuses trailing or prepended bytes, duplicate names, upper-case names, `..`, absolute paths, backslashes, links, nested zips, wrong checksums and sizes that lie.
+The engine reads and writes packages itself (`@qodalis/site-engine/zip`, Node only): `readThemeZip` never throws and refuses trailing or prepended bytes, `..`, absolute paths, backslashes, links, nested zips, wrong checksums and sizes that lie. Duplicate names and upper-case names are refused one level up, by the package reader (`readThemePackage`), not by the zip reader.
 
 ### Addresses a theme may not take
 
@@ -544,3 +544,54 @@ Events (in the catalogue with their fields, so the flow editor shows pickers): `
 Site texts: a small list of named values (`site.texts`, e.g. `announcement`, `opening_hours`) that any block field can show with a binding and a flow can change with `site.setting.set`; changing one republishes the pages that use it.
 
 Forms gain two settings used by these steps: **moderation** (public lists show only approved submissions) and **fields set by a flow**.
+
+## Themes from the Plugin store: rules after three reviews (2026-12-31)
+
+Reviews: `wt-site/_reviews/store-themes-review-2026-12-31.md`, `…-review-2-…`, `…-review-3-…`. This section replaces what the "Plugin store" section above says about trust.
+
+### The one trust rule
+
+A theme's own JavaScript runs unsandboxed on visitors' pages only when one of these holds for the installed bytes:
+
+1. **Store review.** The server reaches the store over https, the store answers `theme.scriptsReviewed === true` for the exact installed version, and the installed script files (every file the manifest names in `js` plus every file under `js/`) equal `theme.scripts` exactly, by path and sha256.
+2. **Administrator.** An account with `site:admin` granted trust for exactly those bytes: the call is `POST /themes/{id}/trust {trusted, version, integrity}` and is refused with 409 `theme_changed` when the record under the lock differs.
+
+Nothing else gives trust: not a verified publisher, not an earlier version's trust, not a client field. An administrator's "yes" follows equal script hashes across an update and is dropped (and audited) when they change; an administrator's "no" stays until an administrator changes it.
+
+### What "reviewed" means on the store
+
+- `scriptsReviewed` needs a moderator's approval of that version, for every publisher, the organisation's own included. A verified publisher's scripted version is listed at once with `scriptsReviewed: false`.
+- The approval is refused until that moderator opened every part of every script file (served whole, in parts), and carries the `{path, sha256}` list shown; it is refused when the list differs.
+- An approval is for bytes: it records the package integrity and the script hashes, is compared again whenever `scriptsReviewed` is read, and is cleared by flagging, unlisting, rejecting, unpublishing or other bytes under the same version.
+- It counts only when the engine's own check validated the package (`validatedBy: 'engine'`).
+
+### One reader for a package
+
+The store and every server read an npm tarball through the same strict reader (`npm-tarball.ts`, copied byte for byte in Node, ported elsewhere) and must pass every case of `site-engine/vectors/npm-tarballs.json`. It accepts only what every tar reader reads the same way: POSIX `ustar` only, no GNU long names, an allow-list of pax keys, no links, NFC and valid UTF-8 names, no duplicates after case folding, nothing after the archive. No second reader may sit on any theme path.
+
+### The periodic re-check
+
+Each server re-asks the store about its installed store themes at start and every ten minutes:
+
+| Answer | Effect |
+|---|---|
+| That version, listed, reviewed, same script hashes | trust kept; trust the store had withdrawn is given back |
+| That version with `listed: false`, or not reviewed, or other hashes | store trust withdrawn at once |
+| Not found, empty, unknown shape, another package | kept, `trust.unconfirmedSince` set; withdrawn after 7 days of only such answers |
+| Network failure, 5xx, 429 | nothing changes |
+
+Every transition is audited, and a write happens only if the record still has the version and integrity that were checked.
+
+### Downloads and pictures
+
+Downloads are https, follow at most three redirects each checked against the host allow-list, refuse IP literals and private ranges, connect to the address that was checked, and are refused when the process uses an environment proxy. Store pictures reach the Console through the server (`GET /themes/store/pictures`), which takes the address from the store's answer, applies the same guards and sends only PNG, JPEG, WebP or AVIF up to 2 MB.
+
+### What the Console says
+
+A store card and the install confirmation say what this server would do (`willTrustScripts`), not what the store says. A theme's details show one of: reviewed by the Plugin store, trusted by an administrator, an administrator said no, the store withdrew its review, sandboxed.
+
+### Calls made by the designer (not asked)
+
+- Every scripted version needs a moderator, with no exception for the organisation's own themes (told to the user 2026-12-31; an exception can be added).
+- Seven days of unclear store answers before trust is withdrawn.
+- A store on plain http never gives trust, a local one included.
