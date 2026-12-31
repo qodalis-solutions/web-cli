@@ -3,7 +3,7 @@
 <h2 id="signin">Run with sign-in</h2>
 <p>Mount the users plugin. It protects the whole server: every route and every socket needs a signed-in user or a token, and permissions decide what each may do. A person who signs in gets a session; scripts and tools use API tokens (<code ngNonBindable>qd_pat_...</code>) that carry only the permissions you give them. The plugin option <code ngNonBindable>serverAccessPermission</code> makes one permission the key to the server at all: an account without it gets <code ngNonBindable>403 server_access</code> everywhere except the self-service routes. With sign-in on:</p>
 <ul>
-    <li><strong>WebSockets need a ticket.</strong> <code ngNonBindable>POST /api/v1/qd/sessions/ws-ticket</code>, then <code ngNonBindable>?ticket=</code> on the socket. A ticket works once and lasts 30 seconds. An anonymous socket gets <code ngNonBindable>401</code>, even with <code ngNonBindable>protectServer: false</code>.</li>
+    <li><strong>WebSockets need a ticket.</strong> <code ngNonBindable>POST /api/v1/qd/sessions/ws-ticket</code>, then <code ngNonBindable>?ticket=</code> on the socket. A ticket works once and lasts 30 seconds. An anonymous socket gets <code ngNonBindable>401</code>, even with <code ngNonBindable>protectServer: false</code>. A server with only a shell token (no users plugin) issues tickets for that token from server 3.5.0.</li>
     <li><strong>Cross-site sockets are refused.</strong> An upgrade whose <code ngNonBindable>Origin</code> is not the server's own, and not in <code ngNonBindable>allowedOrigins</code>, gets <code ngNonBindable>403</code>. Add the web app that hosts your terminal to <code ngNonBindable>allowedOrigins</code>.</li>
     <li><strong><code ngNonBindable>/ws/clients</code></strong> (the list of connected sockets) needs <code ngNonBindable>events:admin</code>.</li>
 </ul>
@@ -50,7 +50,7 @@
         <tr><td><code ngNonBindable>PORT</code></td><td><code ngNonBindable>8047</code></td><td>Listening port</td></tr>
         <tr><td><code ngNonBindable>QD_ALLOWED_ORIGINS</code></td><td>none</td><td>Comma-separated origins allowed for CORS and WebSockets</td></tr>
         <tr><td><code ngNonBindable>QD_ALLOWED_HOSTS</code></td><td>none</td><td>Host names a server without sign-in answers besides <code ngNonBindable>localhost</code> and IP addresses (<code ngNonBindable>*.example.com</code>, <code ngNonBindable>*</code>)</td></tr>
-        <tr><td><code ngNonBindable>QD_SHELL_TOKEN</code></td><td>none</td><td>Enables the remote shell in token mode</td></tr>
+        <tr><td><code ngNonBindable>QD_SHELL_TOKEN</code></td><td>none</td><td>Enables the remote shell in token mode. From server 3.5.0 the server also issues WebSocket tickets for this token, so a 3.0+ browser terminal can open the shell</td></tr>
         <tr><td><code ngNonBindable>QD_INSTANCE_ID</code></td><td>a UUID made at start</td><td>This copy's id</td></tr>
         <tr><td><code ngNonBindable>QD_EVENTS_TRANSPORT</code></td><td>the mounted transport plugin, else <code ngNonBindable>memory</code></td><td><code ngNonBindable>memory</code>, <code ngNonBindable>database</code> or <code ngNonBindable>rabbitmq</code></td></tr>
         <tr><td><code ngNonBindable>QD_DEPLOYMENT_ID</code></td><td>none</td><td>This deployment's id (letters, digits, <code ngNonBindable>-</code>, <code ngNonBindable>_</code>, at most 32). Part of the Redis key prefix and the RabbitMQ exchange. <strong>Every deployment that shares a Redis or a broker needs its own</strong></td></tr>

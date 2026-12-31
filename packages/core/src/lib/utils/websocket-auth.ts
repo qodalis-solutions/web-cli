@@ -2,7 +2,10 @@ import { CliHeadersProvider, resolveHeaders, resolveServerHeaders } from '../mod
 import type { ICliServerAuthService, ICliServiceProvider } from '../interfaces/services';
 import { ICliServerAuthService_TOKEN } from '../interfaces/services';
 
-/** Ticket endpoint of the users plugin, relative to the server root */
+/**
+ * Ticket endpoint, relative to the server root. Answered by the users plugin and,
+ * from server 3.5.0, by a server whose shell is in token mode (shell token as bearer).
+ */
 export const CLI_WS_TICKET_PATH = '/api/v1/qd/sessions/ws-ticket';
 
 /** Servers already warned about, so each warns once per page */
@@ -35,7 +38,8 @@ export async function buildServerWebSocketUrl(
         console.warn(
             `[qodalis-cli] ${httpBase} issued no WebSocket ticket (${CLI_WS_TICKET_PATH}), ` +
                 'so its sockets connect without credentials. Configured headers are never copied ' +
-                'into WebSocket URLs; enable the users plugin on the server.',
+                'into WebSocket URLs. A server whose shell is in token mode needs server 3.5.0 or ' +
+                'later to issue tickets; otherwise enable the users plugin on the server.',
         );
     }
     return wsUrl;

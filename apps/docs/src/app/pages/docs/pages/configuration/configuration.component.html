@@ -278,8 +278,9 @@
         for rotating tokens (e.g. JWTs). WebSockets never carry them: the
         browser cannot set socket headers, so the client trades them for a
         single-use ticket (<code>POST /api/v1/qd/sessions/ws-ticket</code>,
-        users plugin) and connects with <code>?ticket=</code>. A server without
-        that endpoint gets unauthenticated sockets and a console warning. With
+        answered by the users plugin and, from server 3.5.0, by a server in
+        shell token mode) and connects with <code>?ticket=</code>. A server
+        without that endpoint gets unauthenticated sockets and a console warning. With
         the users module loaded for the server, leave <code>headers</code> out:
         the module signs requests and sockets itself.
       </td>

@@ -422,10 +422,12 @@ cli.EnableShell(o =&gt; &#123; o.Token = builder.Configuration["Shell:Token"]; o
     Client side, token mode needs the token as a header on the server entry (<code>headers: &#123; Authorization: 'Bearer ' + shellToken &#125;</code>).
     A browser cannot send headers on a WebSocket, and since 3.0 the terminal never copies them into the socket URL
     (<code>unsafeHeadersInWebSocketUrl</code> is gone): it asks the server for a single-use ticket
-    (<code>POST /api/v1/qd/sessions/ws-ticket</code>, an endpoint of the users plugin) and opens the socket with
-    <code>?ticket=</code>. A server in token mode has no users plugin and so no ticket endpoint: <strong>a 3.0 browser
-    terminal cannot open its shell</strong> (the socket connects without credentials and is refused, and the console warns once).
-    Use users mode for a shell that is opened from a browser.
+    (<code>POST /api/v1/qd/sessions/ws-ticket</code>) and opens the socket with <code>?ticket=</code>.
+    From server 3.5.0 a server in token mode answers that endpoint for the shell token, so a 3.0+ browser terminal opens its
+    shell when the token is in the server entry's <code>headers</code>; the token itself never goes into a URL.
+    A server 3.0 to 3.4 in token mode has no ticket endpoint without the users plugin, so a browser terminal cannot open its shell
+    (the socket connects without credentials and is refused, and the console warns once): use users mode or the
+    <code>getWebSocketParams</code> workaround.
 </p>
 <p>In every mode:</p>
 <ul>

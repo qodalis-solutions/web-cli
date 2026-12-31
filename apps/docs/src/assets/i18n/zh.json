@@ -886,7 +886,7 @@
   "docs.migration-v3.r-classes": "来自 <code>@qodalis/cli</code>：pkg、configure、theme、font-size 和 snippet 命令的类，以及六个输入模式类",
   "docs.migration-v3.r-classes-to": "它们现在是内部的。请使用这些命令，或 cli-core 中的服务。",
   "docs.migration-v3.r-script-to": "现在是内部的。",
-  "docs.migration-v3.r-tickets": "WebSocket 票据（users 插件）。只有 shell 令牌、没有 users 插件的服务器，无法从 3.0 浏览器打开其 shell：它需要 users 插件的 WebSocket 票据。",
+  "docs.migration-v3.r-tickets": "WebSocket 票据。使用 users 插件时,或从服务器 3.5.0 起仅有 shell 令牌的服务器:终端会自行请求一次性票据。仅有 shell 令牌的 3.0 至 3.4 服务器无法从 3.0 浏览器打开其 shell。",
   "docs.migration-v3.r-angular": "Angular 包装器重新导出的引擎类：<code>ScriptLoaderService</code>、<code>CdnSourceName</code>、<code>CliPackageManagerService</code>、<code>CliCommandHistory</code>、<code>CliCommandExecutor</code>、<code>CommandParser</code>、<code>openLink</code>、<code>getGreetingBasedOnTime</code>",
   "docs.migration-v3.r-angular-to": "请从 <code>@qodalis/cli</code> 导入。",
   "docs.migration-v3.r-guards-to": "<code>@qodalis/cli-core</code> 中的守卫",

@@ -886,7 +886,7 @@
   "docs.migration-v3.r-classes": "Из <code>@qodalis/cli</code>: классы команд pkg, configure, theme, font-size и snippet и шесть классов режимов ввода",
   "docs.migration-v3.r-classes-to": "Теперь они внутренние. Используйте команды или службы cli-core.",
   "docs.migration-v3.r-script-to": "Теперь внутреннее.",
-  "docs.migration-v3.r-tickets": "Тикеты WebSocket (плагин users). Сервер, у которого есть только токен оболочки и нет плагина users, не может открыть свою оболочку из браузера 3.0: ему нужны тикеты WebSocket плагина users.",
+  "docs.migration-v3.r-tickets": "WebSocket-тикеты. С плагином users или, начиная с сервера 3.5.0, на сервере только с токеном оболочки: терминал сам запрашивает одноразовый тикет. Сервер 3.0–3.4 только с токеном оболочки не может открыть свою оболочку из браузера 3.0.",
   "docs.migration-v3.r-angular": "Реэкспорты классов движка в обёртке Angular: <code>ScriptLoaderService</code>, <code>CdnSourceName</code>, <code>CliPackageManagerService</code>, <code>CliCommandHistory</code>, <code>CliCommandExecutor</code>, <code>CommandParser</code>, <code>openLink</code>, <code>getGreetingBasedOnTime</code>",
   "docs.migration-v3.r-angular-to": "Импортируйте их из <code>@qodalis/cli</code>.",
   "docs.migration-v3.r-guards-to": "Guard-ы в <code>@qodalis/cli-core</code>",
