@@ -212,3 +212,33 @@ test('network failure is ENETWORK with a hint; a timeout too; --verbose logs req
         assert.match(down.err, /qd config get registry/);
     });
 });
+
+const harbor = () =>
+    samplePlugin('@acme/site-theme-harbor', {
+        kind: 'site-theme',
+        title: 'Harbor',
+        description: 'A calm theme',
+        theme: { id: 'harbor', name: 'Harbor', api: 1, engine: '^3.1.0', hasScripts: true, schemes: [{ id: 'sand', name: 'Sand' }], demo: 'https://harbor.example', counts: { pages: 6, sections: 4, blocks: 1 } },
+    });
+
+test('search --kind site-theme lists themes (kind=all never does); view finds a theme and says what it holds and how to install it', async () => {
+    await withStore(N, async ({ store, run }) => {
+        store.plugins.push(harbor(), samplePlugin('@acme/cli-kanban'));
+        const all = await run(['search', 'a']);
+        assert.doesNotMatch(all.out, /harbor/);
+        const themes = await run(['search', 'harbor', '--kind', 'site-theme']);
+        assert.equal(themes.code, 0, themes.err);
+        assert.match(themes.out, /@acme\/site-theme-harbor\s+1\.2\.0\s+site-theme/);
+        assert.equal(store.requestsTo('GET', '/plugins').at(-1)?.query.kind, 'site-theme');
+        const view = await run(['view', '@acme/site-theme-harbor']);
+        assert.equal(view.code, 0, view.err);
+        assert.match(view.out, /@acme\/site-theme-harbor@1\.2\.0 {2}\[site-theme\]\nHarbor\n/);
+        assert.match(view.out, /scripts +yes/);
+        assert.match(view.out, /contents +6 pages, 4 sections, 1 own blocks/);
+        assert.match(view.out, /engine +\^3\.1\.0/);
+        assert.match(view.out, /schemes +Sand/);
+        assert.match(view.out, /demo +https:\/\/harbor\.example/);
+        assert.match(view.out, /Qodalis Console → Site → Themes → Store/);
+        assert.match((await run(['view', 'site-theme-harbor'])).out, /@acme\/site-theme-harbor/);
+    });
+});

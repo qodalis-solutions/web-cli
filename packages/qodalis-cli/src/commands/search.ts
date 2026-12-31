@@ -22,12 +22,12 @@ export const searchCommand: CommandSpec = {
     description: 'Lists the store\'s plugins matching the text (web, Console and server plugins). No account needed.',
     flags: [
         { name: 'category', type: 'string', valueName: 'category', description: `Only this category (${CATEGORIES.join(', ')})`, choices: CATEGORIES },
-        { name: 'kind', type: 'string', valueName: 'kind', description: 'Only this kind of plugin (default: all kinds)', choices: ['web', 'console', 'server'] },
+        { name: 'kind', type: 'string', valueName: 'kind', description: 'Only this kind of plugin (default: web, console and server; site themes only with --kind site-theme)', choices: ['web', 'console', 'server', 'site-theme'] },
         { name: 'page', type: 'string', valueName: 'n', description: 'Page of the results (default 1)' },
         { name: 'limit', type: 'string', valueName: 'n', description: 'Results per page, 1 to 100 (default 20)' },
     ],
     args: [{ name: 'text', required: true, variadic: true, description: 'Words to search for' }],
-    examples: ['{prog} search kanban', '{prog} search weather --kind server --json'],
+    examples: ['{prog} search kanban', '{prog} search weather --kind server --json', '{prog} search harbor --kind site-theme'],
     npmEquivalent: 'npm search <text>',
     docs: 'qd/reference',
     async run(ctx, { args, flags }) {

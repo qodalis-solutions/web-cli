@@ -8,7 +8,23 @@ export const API_PATH = '/api/v1/qd/marketplace';
 // ---------------------------------------------------------------- shapes (store contract, sections 3 and 9)
 
 export type PluginStatus = 'listed' | 'pending' | 'rejected' | 'unlisted' | 'flagged';
-export type StoreKind = 'web' | 'dashboard' | 'server';
+export type StoreKind = 'web' | 'dashboard' | 'server' | 'site-theme';
+
+/** What the store records of a site theme (plugins-store `SiteThemeInfo`). */
+export interface SiteThemeInfo {
+    id: string;
+    name: string;
+    description?: string;
+    api: number;
+    engine: string;
+    hasScripts: boolean;
+    schemes?: { id: string; name: string }[];
+    cover?: string;
+    screenshots?: string[];
+    demo?: string;
+    counts: { pages: number; sections: number; blocks: number };
+    license?: string;
+}
 
 export interface Page<T> {
     items: T[];
@@ -66,6 +82,9 @@ export interface PluginView extends PublicSummary {
     platforms?: Record<string, { package: string; registry: string; latest: string | null; install: string }>;
     versions: VersionView[];
     createdAt?: string;
+    /** Site themes only. */
+    theme?: SiteThemeInfo;
+    siteThemeApi?: number;
 }
 
 export interface MyPlugin {
@@ -213,8 +232,9 @@ export class StoreClient {
         });
     }
 
-    view(name: string): Promise<PluginView> {
-        return this.request<PluginView>('GET', `/plugins/${pluginPath(name)}`, { auth: 'none', query: { kind: 'all' } });
+    /** `kind` `all` is the plugins of the first three kinds: a site theme is asked for by its kind. */
+    view(name: string, kind = 'all'): Promise<PluginView> {
+        return this.request<PluginView>('GET', `/plugins/${pluginPath(name)}`, { auth: 'none', query: { kind } });
     }
 
     stats(): Promise<{ plugins: number; publishers?: number; [key: string]: unknown }> {

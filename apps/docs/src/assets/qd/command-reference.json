@@ -316,11 +316,12 @@
           "name": "kind",
           "type": "string",
           "valueName": "kind",
-          "description": "Only this kind of plugin (default: all kinds)",
+          "description": "Only this kind of plugin (default: web, console and server; site themes only with --kind site-theme)",
           "choices": [
             "web",
             "console",
-            "server"
+            "server",
+            "site-theme"
           ]
         },
         {
@@ -346,7 +347,8 @@
       ],
       "examples": [
         "qd search kanban",
-        "qd search weather --kind server --json"
+        "qd search weather --kind server --json",
+        "qd search harbor --kind site-theme"
       ],
       "npmEquivalent": "npm search <text>",
       "docs": "https://cli.qodalis.com/docs/qd/reference",

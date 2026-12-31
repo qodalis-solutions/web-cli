@@ -192,7 +192,7 @@ export class FakeStore {
     }
 
     private kindOk(plugin: Record<string, unknown>, kind?: string): boolean {
-        if (kind === 'all') return true;
+        if (kind === 'all') return plugin.kind !== 'site-theme'; // like the store: a theme is asked for by its kind
         const wanted = kind === 'console' ? 'dashboard' : kind || 'web';
         return plugin.kind === wanted;
     }
