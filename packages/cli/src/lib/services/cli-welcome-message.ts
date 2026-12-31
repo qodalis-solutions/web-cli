@@ -63,24 +63,17 @@ export const welcomeModule: ICliWelcomeModule = {
         } else {
             const cols = context.terminal.cols;
             let lines: string[] | undefined;
-            let artIndex = -1;
             if (context.options?.look === 'legacy') {
-                try {
-                    const legacy = await welcomeChunks.legacy();
-                    lines = legacy.legacyWelcomeLines(context);
-                    artIndex = legacy.LEGACY_ART_INDEX;
-                } catch {
-                    // The modern banner stands in
-                }
+                // Only the load of the chunk falls back to the modern banner
+                const chunk = await welcomeChunks
+                    .legacy()
+                    .catch(() => undefined);
+                lines = chunk?.legacyWelcome(context, wrapWelcomeLine);
             }
-            lines ??= modernWelcomeLines(context);
-            lines.forEach((line, i) => {
-                const wrapped =
-                    i === artIndex ? [line] : wrapWelcomeLine(line, cols);
-                wrapped.forEach((part) =>
-                    context.terminal.write(part + '\r\n'),
-                );
-            });
+            lines ??= modernWelcomeLines(context).flatMap((line) =>
+                wrapWelcomeLine(line, cols),
+            );
+            lines.forEach((line) => context.terminal.write(line + '\r\n'));
         }
 
         recordWelcomeMessageDisplay();

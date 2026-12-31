@@ -1,6 +1,7 @@
 import {
     welcomeModule,
     welcomeChunks,
+    wrapWelcomeLine,
 } from '../lib/services/cli-welcome-message';
 import { getCliNameArt } from '../lib/constants';
 import { LIBRARY_VERSION } from '../lib/version';
@@ -101,6 +102,15 @@ describe('welcome banner', () => {
         it('writes exactly the lines of 3.5.0', async () => {
             const { written } = await boot({ look: 'legacy' });
             expect(written).toEqual(legacyLines(80).map((l) => l + '\r\n'));
+        });
+
+        it('wraps every line but the art on a narrow terminal (30 columns)', async () => {
+            const { written } = await boot({ look: 'legacy' }, 30);
+            const expected = legacyLines(30).flatMap((line) =>
+                line === getCliNameArt(30) ? [line] : wrapWelcomeLine(line, 30),
+            );
+            expect(expected.length).toBeGreaterThan(8);
+            expect(written).toEqual(expected.map((l) => l + '\r\n'));
         });
 
         it('keeps the host name in the first line and as the art', async () => {
