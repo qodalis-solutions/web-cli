@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { Context } from '../context';
 import { QdError } from '../errors';
+import { ENGINE_RANGE } from '../scaffold/site-theme/templates';
 
 export const ENGINE_PACKAGE = '@qodalis/site-engine';
 /** Points qd at an engine checkout (the folder with dist/bin.js, or the bin.js itself) instead of looking for the package. */
@@ -46,7 +47,35 @@ const binOf = (candidate: string): string | undefined => {
     return undefined;
 };
 
-/** The engine to run: `QD_SITE_ENGINE`, else the package in the folder's (or a parent's) node_modules, else `npx`. */
+const SAFE_RANGE = /^[A-Za-z0-9^~<>=*|. +-]{1,40}$/;
+
+/**
+ * The version range of the engine the theme asks for: `engine` in its theme.json, else the `@qodalis/site-engine` entry of its
+ * package.json (dependencies, devDependencies, peerDependencies), else the range qd's scaffold writes. A range that is not plain
+ * semver characters is ignored.
+ */
+export function engineRangeOf(dir: string): string {
+    const read = (file: string): Record<string, unknown> => {
+        try {
+            const parsed = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf-8')) as unknown;
+            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+        } catch {
+            return {};
+        }
+    };
+    const usable = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '' && !v.trim().startsWith('-') && SAFE_RANGE.test(v.trim());
+    const fromTheme = read('theme.json').engine;
+    if (usable(fromTheme)) return fromTheme.trim();
+    const pkg = read('package.json');
+    for (const field of ['devDependencies', 'dependencies', 'peerDependencies']) {
+        const block = pkg[field];
+        const v = block && typeof block === 'object' ? (block as Record<string, unknown>)[ENGINE_PACKAGE] : undefined;
+        if (usable(v)) return v.trim();
+    }
+    return ENGINE_RANGE;
+}
+
+/** The engine to run: `QD_SITE_ENGINE`, else the package in the folder's (or a parent's) node_modules, else `npx` with the range the theme asks for (`engineRangeOf`); the range that ran is in `engine`. */
 export function resolveEngine(ctx: Context, dir: string): Runner {
     const fromEnv = ctx.env[ENGINE_ENV]?.trim();
     if (fromEnv) {
@@ -59,7 +88,9 @@ export function resolveEngine(ctx: Context, dir: string): Runner {
         if (bin) return { command: 'node', args: [bin], engine: `${path.relative(ctx.cwd, bin) || bin}` };
         if (path.dirname(at) === at) break;
     }
-    return { command: 'npx', args: ['--yes', ENGINE_PACKAGE], engine: `npx ${ENGINE_PACKAGE}` };
+    // no local engine: the version the theme asks for, never whatever is latest on npm
+    const spec = `${ENGINE_PACKAGE}@${engineRangeOf(dir)}`;
+    return { command: 'npx', args: ['--yes', spec], engine: `npx ${spec}` };
 }
 
 const ISSUE = /^(error|warning) (\S+?)(?::(\d+))?(?: \[(.+?)\])? ([A-Za-z0-9_.-]+): (.*)$/;
