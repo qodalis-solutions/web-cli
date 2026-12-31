@@ -205,13 +205,13 @@ The panel follows the look: `CliPanelConfig` gets the same `look` option and han
 
 ### 2.2 Welcome banner
 
-Modern, one line (wrapped to two under 60 columns), no art, no emoji, no copyright line:
+Modern, one line (wrapped at words when the terminal is narrower than the line), no art, no emoji, no copyright line:
 
 ```
 Qodalis CLI 3.6.0 · type help to start
 ```
 
-`branding.name` replaces "Qodalis CLI"; `help` is the accent colour. The docs link is dropped on purpose (`help` shows it). A host's custom `message` and the `show` setting work as before. The ASCII art and the old text move to a lazy chunk loaded only for `look: 'legacy'`, which is what pays for the new stubs in the core. The time-of-day greeting is unchanged.
+`branding.name` replaces "Qodalis CLI"; `help` is the accent colour. The docs link is dropped on purpose (`help` shows it). A host's custom `message` and the `show` setting work as before. The old text lines move to a lazy chunk loaded only for `look: 'legacy'`. The ASCII art stays eager: `getCliNameArt` and `branding.art` are synchronous public exports. Room for the new stubs comes instead from keeping exported command classes (`history`, `env`, `export`, `unset`) as thin shells whose bodies load on first use, as `help` does. The time-of-day greeting is unchanged.
 
 ### 2.3 Prompt
 
@@ -353,7 +353,7 @@ Installing 3 packages
 
 ## Constraints for the builder
 
-- Budget first: the first task installs, builds and records `pnpm size` for this branch. Each later task that touches the eager core reruns it. Known payers: the legacy banner art, the candidate column printer, and the eager `OverlayAddon` load (the class stays exported and deprecated; it is no longer instantiated).
+- Budget first: the first task installs, builds and records `pnpm size` for this branch. Each later task that touches the eager core reruns it. Known payers: the bodies of `history` and the env commands, the candidate column printer, and the eager `OverlayAddon` load (the class stays exported and deprecated; it is no longer instantiated).
 - New context members (`view`, `tasks`) and `writeImage` are implemented in the engine context, the capturing writer and `@qodalis/cli-testing`.
 - Tests are Jasmine on Karma ChromeHeadless; one spec file at a time (`--include`), never the full suite in parallel with another builder. Kill Karma and Chrome afterwards.
 - Lint and the PR workflow's steps (`build.yml`: manifest check, plugin API check, sizes, Playwright time-to-prompt) run in a clean clone on Linux settings before the first push.
