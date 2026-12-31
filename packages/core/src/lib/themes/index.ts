@@ -6,6 +6,7 @@ export {
     BuiltInThemeAliases,
     loadBuiltInThemes,
     getBuiltInThemes,
+    themeForName,
     builtInThemesLoaded,
     readThemeCache,
     writeThemeCache,

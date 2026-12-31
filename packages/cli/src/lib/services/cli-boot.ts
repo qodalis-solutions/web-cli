@@ -402,7 +402,7 @@ export class CliBoot {
         };
         const steps: [string, (state: ICliStateStore) => void | Promise<unknown>][] = [
             ['pkg', (state) => this.restorePackages(context, state)],
-            ['theme', (state) => restoreSavedTheme(context.terminal, state, (m) => this.warn(context, m))],
+            ['theme', (state) => restoreSavedTheme(context.terminal, state, (m) => this.warn(context, m), context.options?.look)],
             ['configure', (state) => restoreSavedConfiguration(context, state)],
             ['font-size', (state) => restoreSavedFontSize(context.terminal, state)],
         ];

@@ -6,8 +6,10 @@ import {
     ICliCommandAuthor,
     ICliCommandProcessor,
     ICliExecutionContext,
+    CliLook,
     CliThemeInfo,
     joinShellWords,
+    themeForName,
 } from '@qodalis/cli-core';
 
 import { DefaultLibraryAuthor } from '@qodalis/cli-core';
@@ -21,6 +23,9 @@ import {
     resetTerminalTheme,
 } from './terminal-theme';
 import { LIBRARY_VERSION } from '../../version';
+
+/** The look of the engine running the command (`default` and `light` mean the 3.5 palettes under `'legacy'`). */
+const look = (context: ICliExecutionContext): CliLook => context.options?.look ?? 'modern';
 
 /** Convert a hex color string (#RRGGBB) to {r, g, b}. Returns null on invalid input. */
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
@@ -255,7 +260,7 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                     context: ICliExecutionContext,
                 ) => {
                     const name = joinShellWords(command.value ?? '');
-                    const t = themes[name];
+                    const t = themeForName(name, look(context), themes);
                     if (!t) {
                         context.writer.writeError(
                             `Theme not found: ${name}. Use ${context.writer.wrapInColor('theme list', CliForegroundColor.Cyan)} to see available themes.`,
@@ -293,10 +298,11 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                             {
                                 onChange: (value) => {
                                     // Live preview: apply theme as user navigates
-                                    if (themes[value]) {
+                                    const preview = themeForName(value, look(context), themes);
+                                    if (preview) {
                                         previewTerminalTheme(
                                             context.terminal,
-                                            themes[value],
+                                            preview,
                                         );
                                     }
                                 },
@@ -317,14 +323,15 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                         themeName = selected;
                     }
 
-                    if (!themes[themeName]) {
+                    const chosen = themeForName(themeName, look(context), themes);
+                    if (!chosen) {
                         context.writer.writeError(
                             `Theme not found: ${themeName}. Use ${context.writer.wrapInColor('theme list', CliForegroundColor.Cyan)} to see available themes.`,
                         );
                         return;
                     }
 
-                    applyUserTerminalTheme(context.terminal, themes[themeName]);
+                    applyUserTerminalTheme(context.terminal, chosen);
 
                     context.state.updateState({
                         selectedTheme: themeName,

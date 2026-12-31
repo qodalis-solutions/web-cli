@@ -1,5 +1,5 @@
 import {
-    CliPanelPalettes,
+    CliPanelModernPalettes,
     CliPanelThemeChange,
     loadBuiltInThemes, customPanelTheme,
     loadPanelCustomColors,
@@ -151,7 +151,7 @@ describe('panel theme picker', () => {
             const s = c.getSnapshot();
             expect(s.scheme).toBe('light');
             expect(s.themeChoice).toBe('light');
-            expect(s.themeStyles['--cli-panel-bg']).toBe(CliPanelPalettes.light.background);
+            expect(s.themeStyles['--cli-panel-bg']).toBe(CliPanelModernPalettes.light.background);
             expect(a.setTheme).toHaveBeenCalledWith(DefaultThemes.light);
             expect(b.setTheme).toHaveBeenCalledWith(DefaultThemes.light);
             expect(changes).toEqual([{ theme: 'light', scheme: 'light' }]);
@@ -318,7 +318,7 @@ describe('panel theme picker', () => {
             expect(engine.clearUserTheme).toHaveBeenCalledTimes(1);
             expect(engine.applyUserTheme).not.toHaveBeenCalled();
             expect(c.getSnapshot().themeChoice).toBe('light');
-            expect(c.getSnapshot().themeStyles['--cli-panel-bg']).toBe(CliPanelPalettes.light.background);
+            expect(c.getSnapshot().themeStyles['--cli-panel-bg']).toBe(CliPanelModernPalettes.light.background);
             c.destroy();
         });
     });
@@ -357,7 +357,7 @@ describe('panel theme picker', () => {
             engine.clearUserTheme();
             container.dispatchEvent(new CustomEvent(CLI_TERMINAL_THEME_RESET_EVENT, { bubbles: true }));
             expect(c.getSnapshot().themeChoice).toBe('light');
-            expect(c.getSnapshot().themeStyles['--cli-panel-bg']).toBe(CliPanelPalettes.light.background);
+            expect(c.getSnapshot().themeStyles['--cli-panel-bg']).toBe(CliPanelModernPalettes.light.background);
             expect(engine.setTheme).toHaveBeenCalledWith(DefaultThemes.light);
             expect(loadPanelTheme()).toBeNull();
             expect(changes[changes.length - 1]).toEqual({ theme: 'light', scheme: 'light' });
@@ -390,7 +390,7 @@ describe('panel theme picker', () => {
             expect(colorRows(c)).toEqual([
                 ['Background', 'background', DefaultThemes.light.background!.toLowerCase()],
                 ['Text', 'foreground', DefaultThemes.light.foreground!.toLowerCase()],
-                ['Accent', 'accent', CliPanelPalettes.light.accent],
+                ['Accent', 'accent', CliPanelModernPalettes.light.accent],
             ]);
             expect(s.scheme).toBe('light');
             expect(changes).toEqual([{ theme: 'custom', scheme: 'light', colors: s.customColors }]);

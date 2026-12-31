@@ -5,7 +5,8 @@
  */
 import type { ITheme } from '@xterm/xterm';
 import type { CliPanelColorScheme, CliPanelColors, CliPanelThemeInput } from '../models/options';
-import { DefaultTheme, LightTheme, getBuiltInThemes } from '../themes/built-in-themes';
+import { DefaultTheme, LightTheme, getBuiltInThemes, themeForName } from '../themes/built-in-themes';
+import type { CliLook } from './look';
 
 interface ThemeLike {
     background?: string;
@@ -54,7 +55,7 @@ export function colorSchemeOf(color: string | undefined): CliPanelColorScheme {
     return luminance > 0.4 ? 'light' : 'dark';
 }
 
-/** The built-in panel palettes, matching the `default` and `light` terminal themes. */
+/** The panel palettes of the legacy look (3.5), matching the `legacy` and `legacyLight` terminal themes. They never change. */
 export const CliPanelPalettes: Readonly<Record<CliPanelColorScheme, Readonly<CliPanelColors>>> = Object.freeze({
     dark: Object.freeze({
         background: '#070b14',
@@ -83,16 +84,19 @@ export const CliPanelPalettes: Readonly<Record<CliPanelColorScheme, Readonly<Cli
     }),
 });
 
-/** The terminal theme of each built-in palette. */
-const PALETTE_TERMINALS: Record<CliPanelColorScheme, ITheme> = {
-    dark: DefaultTheme,
-    light: LightTheme,
-};
+/** The terminal theme of a built-in palette: under the legacy look the 3.5 one (modern while the theme chunk is not loaded). */
+function paletteTerminal(scheme: CliPanelColorScheme, themes: Record<string, ITheme>, look: CliLook): ITheme {
+    const name = scheme === 'dark' ? 'default' : 'light';
+    return themeForName(name, look, themes) ?? (scheme === 'dark' ? DefaultTheme : LightTheme);
+}
 
 /** Panel colors that match a terminal theme. */
-export function derivePanelColors(theme: ThemeLike): CliPanelColors {
+export function derivePanelColors(
+    theme: ThemeLike,
+    palettes: Readonly<Record<CliPanelColorScheme, Readonly<CliPanelColors>>> = CliPanelPalettes,
+): CliPanelColors {
     const scheme = colorSchemeOf(theme.background);
-    const palette = CliPanelPalettes[scheme];
+    const palette = palettes[scheme];
     const bg = theme.background || palette.background;
     const fg = theme.foreground || palette.text;
     const accent = theme.cyan || theme.blue || theme.magenta || palette.accent;
@@ -110,6 +114,12 @@ export function derivePanelColors(theme: ThemeLike): CliPanelColors {
         shadow: palette.shadow,
     };
 }
+
+/** The panel palettes of the modern look, derived from the new `default` and `light` terminal themes. */
+export const CliPanelModernPalettes: Readonly<Record<CliPanelColorScheme, Readonly<CliPanelColors>>> = Object.freeze({
+    dark: Object.freeze(derivePanelColors(DefaultTheme)),
+    light: Object.freeze(derivePanelColors(LightTheme)),
+});
 
 /** CSS custom properties of the panel for a set of colors. */
 export function panelColorStyles(colors: CliPanelColors): Record<string, string> {
@@ -150,16 +160,21 @@ export interface CliResolvedPanelTheme {
 /**
  * Resolve `CliPanelConfig.theme`. `prefersDark` decides `'auto'`;
  * `themes` are the terminal themes a name can refer to (default: the built-in ones loaded so far; `await
- * loadBuiltInThemes()` first to resolve any built-in name).
+ * loadBuiltInThemes()` first to resolve any built-in name). `look` (default `'modern'`) picks the palettes and what
+ * `default` and `light` mean; it may be given in place of `themes`.
  */
 export function resolvePanelTheme(
     input: CliPanelThemeInput | undefined,
     prefersDark: boolean,
-    themes: Record<string, ITheme> = getBuiltInThemes(),
+    themesOrLook: Record<string, ITheme> | CliLook = getBuiltInThemes(),
+    lookArg?: CliLook,
 ): CliResolvedPanelTheme {
+    const themes = typeof themesOrLook === 'string' ? getBuiltInThemes() : themesOrLook;
+    const look = typeof themesOrLook === 'string' ? themesOrLook : (lookArg ?? 'modern');
+    const palettes = look === 'legacy' ? CliPanelPalettes : CliPanelModernPalettes;
     const pick = (scheme: CliPanelColorScheme | 'auto'): CliPanelColorScheme =>
         scheme === 'auto' ? (prefersDark ? 'dark' : 'light') : scheme;
-    const lookup = (name: string): ITheme | undefined => themes[name];
+    const lookup = (name: string): ITheme | undefined => themeForName(name, look, themes);
 
     let scheme: CliPanelColorScheme;
     let terminal: ITheme;
@@ -169,18 +184,18 @@ export function resolvePanelTheme(
 
     if (input === undefined || input === 'dark' || input === 'light' || input === 'auto') {
         scheme = pick((input as CliPanelColorScheme | 'auto' | undefined) ?? 'dark');
-        terminal = PALETTE_TERMINALS[scheme];
-        colors = { ...CliPanelPalettes[scheme] };
+        terminal = paletteTerminal(scheme, themes, look);
+        colors = { ...palettes[scheme] };
     } else if (typeof input === 'string') {
         const named = lookup(input);
-        terminal = named ?? PALETTE_TERMINALS.dark;
+        terminal = named ?? paletteTerminal('dark', themes, look);
         scheme = colorSchemeOf(terminal.background);
-        colors = named ? derivePanelColors(named) : { ...CliPanelPalettes.dark };
+        colors = named ? derivePanelColors(named, palettes) : { ...palettes.dark };
     } else {
         const custom = typeof input.terminal === 'string' ? lookup(input.terminal) : input.terminal;
         scheme = input.base ? pick(input.base) : custom ? colorSchemeOf(custom.background) : 'dark';
-        terminal = custom ?? PALETTE_TERMINALS[scheme];
-        colors = custom ? derivePanelColors(custom) : { ...CliPanelPalettes[scheme] };
+        terminal = custom ?? paletteTerminal(scheme, themes, look);
+        colors = custom ? derivePanelColors(custom, palettes) : { ...palettes[scheme] };
         if (input.colors) colors = { ...colors, ...stripUndefined(input.colors) };
         font = input.fontFamily;
         radius = input.radius;

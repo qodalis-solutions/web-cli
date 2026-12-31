@@ -63,7 +63,7 @@ describe('CliEngine themes: first paint, host names, races', () => {
     });
 
     it('a corrupt cache is ignored', async () => {
-        localStorage.setItem('qodalis-cli:theme-cache:store-state-theme', '{oops');
+        localStorage.setItem('qodalis-cli:theme-cache:modern', '{oops');
         engine = new CliEngine(container, { welcome: false });
         await engine.start();
         expect(engine.getTerminal().options.theme!.background).toBe(DefaultTheme.background);
@@ -161,7 +161,7 @@ describe('CliEngine themes: first paint, host names, races', () => {
     });
 
     describe('the theme cache is validated before it is used', () => {
-        const key = 'qodalis-cli:theme-cache:store-state-theme';
+        const key = 'qodalis-cli:theme-cache:modern';
         const read = (theme: unknown) => {
             localStorage.setItem(key, JSON.stringify({ name: 'x', theme }));
             return readThemeCache();

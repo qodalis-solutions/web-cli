@@ -4,7 +4,9 @@ import {
     builtInThemesLoaded,
     getBuiltInThemes,
     loadBuiltInThemes,
+    themeForName,
     writeThemeCache,
+    type CliLook,
     type ICliStateStore,
 } from '@qodalis/cli-core';
 import { skip } from 'rxjs/operators';
@@ -24,8 +26,13 @@ export const savedThemeSource = {
     themes: getBuiltInThemes,
 };
 
-/** Whether the colors of the built-in theme `name` come from the themes chunk (`default`, `light`, modes and unknown names do not). */
-export function needsThemeChunk(name: unknown): name is string {
+/**
+ * Whether the colors of the built-in theme `name` come from the themes chunk (`default`, `light`, modes and unknown names
+ * do not). Under the `'legacy'` look `default` and `light` are the 3.5 palettes, which are in the chunk, and so is the
+ * theme of no name at all (the look's own default).
+ */
+export function needsThemeChunk(name: unknown, look: CliLook = 'modern'): boolean {
+    if (look === 'legacy' && (name === undefined || name === 'default' || name === 'light')) return true;
     return typeof name === 'string' && name !== 'default' && name !== 'light' && BuiltInThemeNames.includes(name);
 }
 
@@ -57,6 +64,7 @@ export async function applySavedTheme(
     state: ICliStateStore,
     reset: boolean,
     warn?: (message: string) => void,
+    look: CliLook = 'modern',
 ): Promise<void> {
     const request = startThemeRequest(terminal);
     if (request < 0) return;
@@ -65,7 +73,7 @@ export async function applySavedTheme(
     let theme: ITheme | undefined;
     let failed = false;
     if (saved.selectedTheme && saved.selectedTheme !== 'default') {
-        if (!savedThemeSource.isLoaded() && needsThemeChunk(saved.selectedTheme)) {
+        if (!savedThemeSource.isLoaded() && needsThemeChunk(saved.selectedTheme, look)) {
             try {
                 await savedThemeSource.load();
                 // A newer request (or a newer saved theme, which has its own) decides now; the terminal may be gone
@@ -78,14 +86,14 @@ export async function applySavedTheme(
                 );
             }
         }
-        theme = savedThemeSource.themes()[saved.selectedTheme];
+        theme = failed ? undefined : themeForName(saved.selectedTheme, look, savedThemeSource.themes());
     } else {
         theme = saved.customOptions;
     }
 
     // Cached for the next page load, which paints it before the saved state is read
-    if (theme) writeThemeCache(saved.selectedTheme && saved.selectedTheme !== 'default' ? saved.selectedTheme : '', theme);
-    else if (!failed) writeThemeCache('');
+    if (theme) writeThemeCache(saved.selectedTheme && saved.selectedTheme !== 'default' ? saved.selectedTheme : '', theme, look);
+    else if (!failed) writeThemeCache('', undefined, look);
     if (theme) {
         applyUserTerminalTheme(terminal, theme);
     } else if (reset) {
@@ -105,12 +113,13 @@ export async function restoreSavedTheme(
     terminal: Terminal,
     state: ICliStateStore,
     warn?: (message: string) => void,
+    look: CliLook = 'modern',
 ): Promise<void> {
     // The theme the terminal starts with (the host's, if it set one) is the base
     initTerminalTheme(terminal);
     // A theme the user saved wins over the host's until `theme reset`
     // (a terminal that was painted from the theme cache returns to its base when the saved state names no theme)
-    await applySavedTheme(terminal, state, terminal.options.theme !== baseTerminalTheme(terminal), warn);
+    await applySavedTheme(terminal, state, terminal.options.theme !== baseTerminalTheme(terminal), warn, look);
 
     state
         .select((s) =>
@@ -118,6 +127,6 @@ export async function restoreSavedTheme(
         )
         .pipe(skip(1))
         .subscribe(() => {
-            applySavedTheme(terminal, state, true, warn).catch(() => {});
+            applySavedTheme(terminal, state, true, warn, look).catch(() => {});
         });
 }

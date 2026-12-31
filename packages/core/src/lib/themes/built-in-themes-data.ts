@@ -2,10 +2,63 @@ import type { CliTheme } from './cli-theme';
 import type { CliThemeInfo } from './theme-info';
 import { DefaultTheme, LightTheme } from './built-in-themes';
 
+/** The 3.5 dark palette: what `default` is under `look: 'legacy'`. */
+export const LegacyTheme: CliTheme = {
+    background: '#070b14',
+    foreground: '#dee2ea',
+    cursor: '#818cf8',
+    selectionBackground: '#334155',
+    selectionForeground: '#ffffff',
+    black: '#0d1117',
+    red: '#f87171',
+    green: '#4ade80',
+    yellow: '#fbbf24',
+    blue: '#818cf8',
+    magenta: '#c084fc',
+    cyan: '#67e8f9',
+    white: '#dee2ea',
+    brightBlack: '#475569',
+    brightRed: '#fca5a5',
+    brightGreen: '#86efac',
+    brightYellow: '#fde68a',
+    brightBlue: '#a5b4fc',
+    brightMagenta: '#d8b4fe',
+    brightCyan: '#a5f3fc',
+    brightWhite: '#f1f5f9',
+};
+
+/** The 3.5 light palette: what `light` is under `look: 'legacy'`. */
+export const LegacyLightTheme: CliTheme = {
+    background: '#f7f8fa',
+    foreground: '#334155',
+    cursor: '#4f46e5',
+    cursorAccent: '#f7f8fa',
+    selectionBackground: '#d9def7',
+    selectionForeground: '#1e293b',
+    black: '#334155',
+    red: '#c93c37',
+    green: '#2c7a4b',
+    yellow: '#946200',
+    blue: '#3d5bd9',
+    magenta: '#8b3fc7',
+    cyan: '#0e7586',
+    white: '#5b6577',
+    brightBlack: '#667085',
+    brightRed: '#b42a25',
+    brightGreen: '#1f6a3d',
+    brightYellow: '#7a5100',
+    brightBlue: '#2f47bd',
+    brightMagenta: '#7431ad',
+    brightCyan: '#0a6170',
+    brightWhite: '#1e293b',
+};
+
 /** Every built-in theme: the chunk `loadBuiltInThemes()` imports. `default` and `light` are the eager ones. */
 export const themes: Record<string, CliTheme> = {
     default: DefaultTheme,
     light: LightTheme,
+    legacy: LegacyTheme,
+    legacyLight: LegacyLightTheme,
     classic: {
         background: '#0c0c0c',
         foreground: '#cccccc',
@@ -624,13 +677,25 @@ export const infos: Record<string, CliThemeInfo> = {
         theme: themes['default'],
         category: 'dark',
         tags: ['built-in'],
-        description: 'Dark indigo theme with soft pastels',
+        description: 'Dark theme with soft, readable colors',
     },
     light: {
         theme: themes['light'],
         category: 'light',
         tags: ['built-in'],
         description: 'Light counterpart of the default theme',
+    },
+    legacy: {
+        theme: themes['legacy'],
+        category: 'dark',
+        tags: ['built-in'],
+        description: 'The dark default theme of version 3.5',
+    },
+    legacyLight: {
+        theme: themes['legacyLight'],
+        category: 'light',
+        tags: ['built-in'],
+        description: 'The light theme of version 3.5',
     },
     classic: {
         theme: themes['classic'],

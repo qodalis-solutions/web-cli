@@ -1,59 +1,60 @@
 import type { CliTheme } from './cli-theme';
 import type { CliThemeInfo } from './theme-info';
+import type { CliLook } from '../utils/look';
 
-/** The theme a fresh install shows. */
+/** The theme a fresh install shows (the 3.5 palette is `legacy`, in the theme chunk). */
 export const DefaultTheme: CliTheme = {
-        background: '#070b14',
-        foreground: '#dee2ea',
-        cursor: '#818cf8',
-        selectionBackground: '#334155',
-        selectionForeground: '#ffffff',
-        black: '#0d1117',
-        red: '#f87171',
-        green: '#4ade80',
-        yellow: '#fbbf24',
-        blue: '#818cf8',
-        magenta: '#c084fc',
-        cyan: '#67e8f9',
-        white: '#dee2ea',
-        brightBlack: '#475569',
-        brightRed: '#fca5a5',
-        brightGreen: '#86efac',
-        brightYellow: '#fde68a',
-        brightBlue: '#a5b4fc',
-        brightMagenta: '#d8b4fe',
-        brightCyan: '#a5f3fc',
-        brightWhite: '#f1f5f9',
+        background: '#0d1117',
+        foreground: '#d7dde6',
+        cursor: '#7aa2f7',
+        selectionBackground: '#28344a',
+        selectionForeground: '#d7dde6',
+        black: '#1b2230',
+        red: '#f47067',
+        green: '#57c785',
+        yellow: '#e3b341',
+        blue: '#6cb6ff',
+        magenta: '#c297ff',
+        cyan: '#56d4dd',
+        white: '#c9d1d9',
+        brightBlack: '#7d8799',
+        brightRed: '#ff938a',
+        brightGreen: '#7ee2a4',
+        brightYellow: '#f2cc60',
+        brightBlue: '#96d0ff',
+        brightMagenta: '#dbb7ff',
+        brightCyan: '#8ae6ee',
+        brightWhite: '#f0f3f6',
     };
 
-/** The light counterpart of {@link DefaultTheme}; the panel's light palette uses it. */
+/** The light counterpart of {@link DefaultTheme}; the panel's light palette uses it (the 3.5 palette is `legacyLight`). */
 export const LightTheme: CliTheme = {
-        background: '#f7f8fa',
-        foreground: '#334155',
-        cursor: '#4f46e5',
-        cursorAccent: '#f7f8fa',
-        selectionBackground: '#d9def7',
-        selectionForeground: '#1e293b',
-        black: '#334155',
-        red: '#c93c37',
-        green: '#2c7a4b',
-        yellow: '#946200',
-        blue: '#3d5bd9',
-        magenta: '#8b3fc7',
-        cyan: '#0e7586',
-        white: '#5b6577',
-        brightBlack: '#667085',
-        brightRed: '#b42a25',
-        brightGreen: '#1f6a3d',
-        brightYellow: '#7a5100',
-        brightBlue: '#2f47bd',
-        brightMagenta: '#7431ad',
-        brightCyan: '#0a6170',
-        brightWhite: '#1e293b',
+        background: '#fbfbfd',
+        foreground: '#1f2733',
+        cursor: '#2a68e0',
+        cursorAccent: '#fbfbfd',
+        selectionBackground: '#d5e3fb',
+        selectionForeground: '#1f2733',
+        black: '#1f2733',
+        red: '#c4302b',
+        green: '#1a7f43',
+        yellow: '#8a6100',
+        blue: '#0b5cd6',
+        magenta: '#7a3fd1',
+        cyan: '#0f7b85',
+        white: '#57606e',
+        brightBlack: '#65707f',
+        brightRed: '#a3211d',
+        brightGreen: '#146535',
+        brightYellow: '#6f4e00',
+        brightBlue: '#0848a8',
+        brightMagenta: '#5f2fa8',
+        brightCyan: '#0b6169',
+        brightWhite: '#1f2733',
     };
 
 /** Names of every built-in theme (aliases included), in listing order. Their colors load with {@link loadBuiltInThemes}. */
-export const BuiltInThemeNames: readonly string[] = ['default', 'light', 'classic', 'dracula', 'monokai', 'solarizedDark', 'solarizedLight', 'gruvboxDark', 'gruvboxLight', 'nord', 'oneDark', 'material', 'highContrastLight', 'tokyoNight', 'catppuccinMocha', 'catppuccinFrappe', 'rosePine', 'kanagawa', 'everforestDark', 'ayuDark', 'catppuccinLatte', 'rosePineDawn', 'everforestLight', 'githubLight', 'cyberpunk', 'retroGreen', 'retroAmber', 'matrix', 'synthwave', 'highContrastDark', 'yellow'];
+export const BuiltInThemeNames: readonly string[] = ['default', 'light', 'classic', 'dracula', 'monokai', 'solarizedDark', 'solarizedLight', 'gruvboxDark', 'gruvboxLight', 'nord', 'oneDark', 'material', 'highContrastLight', 'tokyoNight', 'catppuccinMocha', 'catppuccinFrappe', 'rosePine', 'kanagawa', 'everforestDark', 'ayuDark', 'catppuccinLatte', 'rosePineDawn', 'everforestLight', 'githubLight', 'cyberpunk', 'retroGreen', 'retroAmber', 'matrix', 'synthwave', 'highContrastDark', 'yellow', 'legacy', 'legacyLight'];
 
 /** Names that point at another built-in theme. */
 export const BuiltInThemeAliases: Readonly<Record<string, string>> = { yellow: 'highContrastLight' };
@@ -91,12 +92,26 @@ export function getBuiltInThemes(): Record<string, CliTheme> {
     return loaded?.themes ?? { default: DefaultTheme, light: LightTheme };
 }
 
+/**
+ * The colors of the built-in theme `name` under `look`: under `'legacy'` the names `default` and `light` give the 3.5
+ * palettes (`legacy`, `legacyLight`), which are in the theme chunk, so the modern ones stand in until it has loaded.
+ */
+export function themeForName(name: string, look: CliLook, themes: Record<string, CliTheme>): CliTheme | undefined {
+    if (look === 'legacy') {
+        const legacy = name === 'default' ? themes['legacy'] : name === 'light' ? themes['legacyLight'] : undefined;
+        if (legacy) return legacy;
+    }
+    return themes[name];
+}
+
 /** Whether `loadBuiltInThemes()` has finished. */
 export function builtInThemesLoaded(): boolean {
     return !!loaded;
 }
 
-const THEME_CACHE_KEY = 'qodalis-cli:theme-cache:store-state-theme';
+/** The 3.5 key keeps the legacy look's cache; the modern look has its own, so a 3.5 entry is never painted under it. */
+const themeCacheKey = (look: CliLook): string =>
+    look === 'legacy' ? 'qodalis-cli:theme-cache:store-state-theme' : 'qodalis-cli:theme-cache:modern';
 
 const COLOR = /^(#[\da-f]{3,8}|(rgb|hsl)a?\([\d\s.,%/-]*\)|[a-z]+)$/i;
 const isColor = (v: unknown) => typeof v === 'string' && COLOR.test(v);
@@ -105,9 +120,9 @@ const isColor = (v: unknown) => typeof v === 'string' && COLOR.test(v);
  * The theme last applied, kept in `localStorage` so the next page load can paint it before anything loads (the saved
  * state itself is read asynchronously). `undefined` when nothing is cached, the cache is corrupt or storage is unavailable.
  */
-export function readThemeCache(): { name: string; theme: CliTheme } | undefined {
+export function readThemeCache(look: CliLook = 'modern'): { name: string; theme: CliTheme } | undefined {
     try {
-        const cached = JSON.parse(localStorage.getItem(THEME_CACHE_KEY) ?? 'null');
+        const cached = JSON.parse(localStorage.getItem(themeCacheKey(look)) ?? 'null');
         if (cached && typeof cached.name === 'string' && cached.theme && typeof cached.theme === 'object' &&
             // Only colors reach xterm and the page: nothing like `url(...)`, and a bounded `extendedAnsi`
             Object.entries(cached.theme).every(([k, v]) =>
@@ -121,10 +136,10 @@ export function readThemeCache(): { name: string; theme: CliTheme } | undefined 
 }
 
 /** Remember the applied theme (`name` is empty for custom colors); without `theme` the cache is cleared. */
-export function writeThemeCache(name: string, theme?: CliTheme): void {
+export function writeThemeCache(name: string, theme?: CliTheme, look: CliLook = 'modern'): void {
     try {
-        if (theme) localStorage.setItem(THEME_CACHE_KEY, JSON.stringify({ name, theme }));
-        else localStorage.removeItem(THEME_CACHE_KEY);
+        if (theme) localStorage.setItem(themeCacheKey(look), JSON.stringify({ name, theme }));
+        else localStorage.removeItem(themeCacheKey(look));
     } catch {
         // localStorage unavailable
     }

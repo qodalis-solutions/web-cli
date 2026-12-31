@@ -1,5 +1,5 @@
 import {
-    CliPanelPalettes,
+    CliPanelModernPalettes,
     loadBuiltInThemes, colorSchemeOf,
     resolvePanelTheme,
 } from '@qodalis/cli-core';
@@ -51,7 +51,7 @@ describe('resolvePanelTheme', () => {
         expect(r.scheme).toBe('dark');
         expect(r.terminal).toBe(DefaultThemes.default);
         expect(r.styles['--cli-panel-bg']).toBe(
-            CliPanelPalettes.dark.background,
+            CliPanelModernPalettes.dark.background,
         );
         expect(r.styles['color-scheme']).toBe('dark');
     });
@@ -60,7 +60,7 @@ describe('resolvePanelTheme', () => {
         const r = resolvePanelTheme('light', true);
         expect(r.scheme).toBe('light');
         expect(r.terminal).toBe(DefaultThemes.light);
-        expect(r.styles['--cli-panel-text']).toBe(CliPanelPalettes.light.text);
+        expect(r.styles['--cli-panel-text']).toBe(CliPanelModernPalettes.light.text);
     });
 
     it("follows the system with 'auto'", () => {
@@ -98,7 +98,7 @@ describe('resolvePanelTheme', () => {
         expect(r.terminal).toBe(DefaultThemes.light);
         expect(r.styles['--cli-panel-accent']).toBe('#0f766e');
         expect(r.styles['--cli-panel-bg']).toBe(
-            CliPanelPalettes.light.background,
+            CliPanelModernPalettes.light.background,
         );
         expect(r.styles['--cli-panel-font']).toBe('Inter');
         expect(r.styles['--cli-panel-radius']).toBe('0');
@@ -162,7 +162,7 @@ describe('panel theme', () => {
         expect(first.setTheme).toHaveBeenCalledWith(DefaultThemes.default);
         expect(second.setTheme).toHaveBeenCalledWith(DefaultThemes.default);
         expect(c.getSnapshot().themeStyles['--cli-panel-bg']).toBe(
-            CliPanelPalettes.dark.background,
+            CliPanelModernPalettes.dark.background,
         );
 
         // The same theme again (a re-render with a new object) changes nothing
@@ -236,7 +236,7 @@ describe('panel theme', () => {
         container.dispatchEvent(
             new CustomEvent(CLI_TERMINAL_THEME_EVENT, { bubbles: true, detail: DefaultThemes.light }),
         );
-        expect(c.getSnapshot().themeStyles['--cli-panel-bg']).toBe(CliPanelPalettes.light.background);
+        expect(c.getSnapshot().themeStyles['--cli-panel-bg']).toBe(CliPanelModernPalettes.light.background);
         c.destroy();
     });
 
@@ -244,7 +244,7 @@ describe('panel theme', () => {
         const c = panel({ theme: 'light' });
         const s = c.getSnapshot();
         expect(contextMenuStyle(s)['--cli-panel-bg']).toBe(
-            CliPanelPalettes.light.background,
+            CliPanelModernPalettes.light.background,
         );
         c.toggleServicesDropdown();
         const withServices = {
@@ -255,7 +255,7 @@ describe('panel theme', () => {
             },
         };
         expect(openStatusDropdown(withServices)!.style['--cli-panel-bg']).toBe(
-            CliPanelPalettes.light.background,
+            CliPanelModernPalettes.light.background,
         );
         c.destroy();
     });

@@ -8,7 +8,9 @@ import { FitAddon } from '@xterm/addon-fit';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import {
     CliOptions,
+    getBuiltInThemes,
     readThemeCache,
+    themeForName,
     readLookCache,
     resolveLook,
     DEFAULT_LOOK,
@@ -313,6 +315,16 @@ export class CliEngine implements ICliBootMetricsProvider {
 
     // ── Start phases ──
 
+    /** Loads the themes chunk before the terminal's first paint; when it cannot load, the modern palettes stand in and one warning is logged. */
+    private async loadThemeChunkForBoot(): Promise<void> {
+        if (savedThemeSource.isLoaded()) return;
+        try {
+            await savedThemeSource.load();
+        } catch (e) {
+            console.warn(`Could not load the built-in themes (${e instanceof Error ? e.message : String(e)}): the modern palette is shown.`);
+        }
+    }
+
     /** 1. Wait for the container to have a size, then create xterm.js. */
     private async setupTerminal(): Promise<void> {
         this._look = resolveLook(this.options?.look, readLookCache());
@@ -328,20 +340,20 @@ export class CliEngine implements ICliBootMetricsProvider {
             // A built-in theme named by the host loads before the terminal's first paint (nothing loads for the default)
             const host = this.options.theme;
             const named = typeof host === 'string' ? host : typeof host === 'object' ? host.terminal : undefined;
-            if (needsThemeChunk(named) && !savedThemeSource.isLoaded()) {
-                try {
-                    await savedThemeSource.load();
-                } catch {
-                    // The palette's own terminal theme stands in
-                }
-            }
+            if (needsThemeChunk(named, this._look)) await this.loadThemeChunkForBoot();
             this.terminalOptions.theme = resolvePanelTheme(
                 this.options.theme,
                 prefersDarkScheme(),
+                getBuiltInThemes(),
+                this._look,
             ).terminal;
+        } else if (this._look === 'legacy' && !this.options?.terminalOptions?.theme) {
+            // The 3.5 palette is in the theme chunk: it loads before the first paint
+            await this.loadThemeChunkForBoot();
+            this.terminalOptions.theme = themeForName('default', this._look, savedThemeSource.themes()) ?? this.terminalOptions.theme;
         }
         // The theme applied last time paints first (read synchronously); the restore step corrects it if the saved state differs
-        const cached = readThemeCache();
+        const cached = readThemeCache(this._look);
         const baseTheme = this.terminalOptions.theme ?? {};
         if (cached) this.terminalOptions.theme = cached.theme;
         const setup = initializeTerminal(
@@ -672,7 +684,7 @@ export class CliEngine implements ICliBootMetricsProvider {
         const terminal = this.terminal;
         const request = terminal ? startThemeRequest(terminal) : -1;
         if (request < 0) return false;
-        if (typeof theme === 'string' && needsThemeChunk(theme) && !savedThemeSource.isLoaded()) {
+        if (typeof theme === 'string' && needsThemeChunk(theme, this._look) && !savedThemeSource.isLoaded()) {
             try {
                 await savedThemeSource.load();
             } catch {
@@ -680,10 +692,10 @@ export class CliEngine implements ICliBootMetricsProvider {
             }
             if (!isLatestThemeRequest(terminal!, request)) return false;
         }
-        const colors = typeof theme === 'string' ? savedThemeSource.themes()[theme] : theme;
+        const colors = typeof theme === 'string' ? themeForName(theme, this._look, savedThemeSource.themes()) : theme;
         if (!colors) return false;
         applyUserTerminalTheme(terminal!, colors);
-        writeThemeCache(typeof theme === 'string' ? theme : '', colors);
+        writeThemeCache(typeof theme === 'string' ? theme : '', colors, this._look);
         this.saveThemeState((store) =>
             store.updateState(
                 typeof theme === 'string'
@@ -704,7 +716,7 @@ export class CliEngine implements ICliBootMetricsProvider {
             return false;
         }
         resetTerminalTheme(this.terminal);
-        writeThemeCache('');
+        writeThemeCache('', undefined, this._look);
         this.saveThemeState((store) => store.reset());
         return true;
     }

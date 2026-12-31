@@ -1,4 +1,5 @@
 import {
+    CliLook,
     CliPanelConfig,
     CliPanelCustomColors,
     CliPanelPosition,
@@ -6,7 +7,9 @@ import {
     CliPanelThemeInput,
     CliResolvedPanelTheme,
     BuiltInThemeNames,
+    readLookCache,
     readThemeCache,
+    resolveLook,
     writeThemeCache,
     getBuiltInThemes,
     ICliPanelRef,
@@ -139,9 +142,11 @@ function sameTerminalTheme(a: ITheme | undefined, b: ITheme | undefined): boolea
     return !!a && !!b && a.background === b.background && a.foreground === b.foreground && a.cursor === b.cursor;
 }
 
-/** Whether the colors of the built-in terminal theme `name` are not loaded yet (`default` and `light` always are). */
-function needsBuiltInThemes(name: unknown): boolean {
-    return typeof name === 'string' && !panelThemeSource.isLoaded() && name !== 'default' && name !== 'light' && BuiltInThemeNames.includes(name);
+/** Whether the colors of the built-in terminal theme `name` are not loaded yet (`default` and `light` always are, but not under the legacy look, whose palettes are in the chunk). */
+function needsBuiltInThemes(name: unknown, look: CliLook): boolean {
+    if (panelThemeSource.isLoaded()) return false;
+    if (look === 'legacy' && (name === undefined || name === 'default' || name === 'light')) return true;
+    return typeof name === 'string' && name !== 'default' && name !== 'light' && BuiltInThemeNames.includes(name);
 }
 
 /** The theme picker's choice for a theme input; empty for a custom theme it does not list. */
@@ -213,6 +218,9 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     private themeObserver?: MutationObserver;
     /** `config.theme` as the host last gave it. */
     private hostTheme?: CliPanelThemeInput;
+
+    /** The look the panel's engines resolve (the user's stored one wins over `config.look`); `default` and `light` mean the 3.5 palettes under `'legacy'`. */
+    private readonly look: CliLook;
     /**
      * The theme in effect: the host's, or the one picked in the theme picker.
      * Undefined leaves the terminals' own theme alone.
@@ -247,6 +255,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.persistPosition = options.persistPosition ?? true;
         this.persistTheme = options.persistTheme ?? true;
         this.hostTheme = config.theme;
+        this.look = resolveLook(config.look, readLookCache());
         // The theme picked on an earlier visit wins over the host's default
         const picked = this.persistTheme && (config.themePicker ?? true) ? loadPanelTheme() : null;
         this.themeInput = picked ?? config.theme;
@@ -264,7 +273,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.watchVisualViewport();
         // A built-in theme named by the host or picked earlier: the palette stands in until its colors arrive
         const named = typeof this.themeInput === 'string' ? this.themeInput : typeof this.themeInput === 'object' ? this.themeInput.terminal : undefined;
-        if (needsBuiltInThemes(named)) {
+        if (needsBuiltInThemes(named, this.look)) {
             const request = this.themeRequest;
             panelThemeSource.load().then(
                 () => request === this.themeRequest && this.applyTheme(),
@@ -407,7 +416,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         // A built-in terminal theme's colors load first (one chunk, once); the pick follows when they are there
         // Only the latest pick counts: one that finishes loading after a newer pick (or destroy) is dropped
         const request = ++this.themeRequest;
-        if (needsBuiltInThemes(theme)) {
+        if (needsBuiltInThemes(theme, this.look)) {
             panelThemeSource.load().then(
                 () => request === this.themeRequest && this.pickTheme(theme, colors),
                 (e) => console.warn(`Could not load the "${theme}" theme:`, e),
@@ -450,8 +459,8 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             this.pickingTheme = false;
         }
         // Cached for the next visit: the terminal paints it before the theme chunk loads
-        if (!custom && !mode) writeThemeCache(theme, this.resolvedTheme.terminal);
-        else if (mode) writeThemeCache('');
+        if (!custom && !mode) writeThemeCache(theme, this.resolvedTheme.terminal, this.look);
+        else if (mode) writeThemeCache('', undefined, this.look);
         this.startThemeSync();
         anchor?.focus();
         const scheme = this.resolvedTheme.scheme;
@@ -1356,11 +1365,11 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
 
     /** The theme input resolved; a built-in theme whose chunk is still loading shows the colors cached from the last visit. */
     private resolveTheme(input: CliPanelThemeInput | undefined): CliResolvedPanelTheme {
-        const cached = readThemeCache();
+        const cached = readThemeCache(this.look);
         const themes: Record<string, ITheme> = getBuiltInThemes();
         const named = typeof input === 'string' ? input : typeof input === 'object' ? input.terminal : undefined;
-        const overlay = cached && cached.name === named && needsBuiltInThemes(named) ? { ...themes, [named as string]: cached.theme } : themes;
-        return resolvePanelTheme(input, prefersDarkScheme(), overlay);
+        const overlay = cached && cached.name === named && needsBuiltInThemes(named, this.look) ? { ...themes, [named as string]: cached.theme } : themes;
+        return resolvePanelTheme(input, prefersDarkScheme(), overlay, this.look);
     }
 
     private applyTheme(): void {
