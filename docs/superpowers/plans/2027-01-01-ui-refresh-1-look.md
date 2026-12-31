@@ -15,7 +15,7 @@
 - No breaking change: `API_VERSION` stays 3; with `look: 'legacy'` the themes, banner and prompt are byte-for-byte what 3.5.0 writes.
 - Size budget (`size-budget.json`) is not raised: core 77,824 B gzip, core-full 102,400 B. Run `node tools/check-size.mjs` after each task that touches `packages/core` or `packages/cli`; a task that goes over moves eager code into a lazy chunk in the same commit. Baseline for this branch is recorded at the top of Task 1 by the controller.
 - TypeScript: 4 spaces, single quotes, semicolons. No new dependencies.
-- Tests: Jasmine specs in `packages/<pkg>/src/tests/*.spec.ts`. Build what the specs import first (`pnpm exec nx build core`, then `cli`), then run one spec file at a time: `pnpm exec nx test cli --include=src/tests/<file>.spec.ts` (same for `core`, `panel`). Never run the whole suite. After every test run: `pkill -f "karma|ChromeHeadless"`.
+- Tests: Jasmine specs in `packages/<pkg>/src/tests/*.spec.ts`. Build what the specs import first (`pnpm exec nx build core`, then `cli`), then run one spec file at a time: `pnpm exec nx test cli --include="**/<file>.spec.ts"` (a glob is required: a plain path matches no spec and still reports success; same for `core`, `panel`). Never run the whole suite. After every test run: `pkill -f "karma|ChromeHeadless"`.
 - Never start a dev server. Never leave a process running.
 - Work only in `/Users/nicolaelupei/Documents/Personal/wt-ui-refresh/web-cli`, branch `feature/ui-refresh`. Commit after each task; do not push.
 - Commit messages: plain sentence, subject first (e.g. `Look option: modern and legacy, cached for the first paint (#272)`), no attribution lines.
