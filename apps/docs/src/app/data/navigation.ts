@@ -84,6 +84,7 @@ export const DOCS_NAV: NavItem[] = [
         ],
     },
     { label: 'sidebar.ai-plugin-development', path: '/docs/ai-plugin-development' },
+    { label: 'sidebar.ai-assistant', path: '/docs/ai-assistant' },
     {
         label: 'sidebar.language-packs',
         path: '/docs/language-packs',

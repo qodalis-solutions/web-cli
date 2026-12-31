@@ -27,6 +27,7 @@ import { scpModule } from '@qodalis/cli-scp';
 import { stopwatchModule } from '@qodalis/cli-stopwatch';
 import { wgetModule } from '@qodalis/cli-wget';
 import { jobsModule } from '@qodalis/cli-server-jobs';
+import { aiModule } from '@qodalis/cli-ai';
 
 /**
  * The plugin modules of the site's panel, in one lazy chunk: the panel is
@@ -47,6 +48,7 @@ export const pluginModules: ICliModule[] = [
     yesnoModule,
     serverLogsModule,
     jobsModule,
+    aiModule,
     filesModule,
     snakeModule,
     tetrisModule,

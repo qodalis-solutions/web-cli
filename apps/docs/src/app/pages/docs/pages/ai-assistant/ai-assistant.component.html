@@ -1,0 +1,76 @@
+<h1>{{ 'docs.ai-assistant.title' | translate }}</h1>
+<p [innerHTML]="'docs.ai-assistant.intro' | translate"></p>
+
+<h2>{{ 'docs.ai-assistant.what-title' | translate }}</h2>
+<p>{{ 'docs.ai-assistant.what-desc' | translate }}</p>
+
+<h2>{{ 'docs.ai-assistant.need-title' | translate }}</h2>
+<ul>
+    <li [innerHTML]="'docs.ai-assistant.need-server' | translate"></li>
+    <li [innerHTML]="'docs.ai-assistant.need-perm' | translate"></li>
+    <li [innerHTML]="'docs.ai-assistant.need-install' | translate"></li>
+</ul>
+
+<h2>{{ 'docs.ai-assistant.commands-title' | translate }}</h2>
+<table>
+    <thead>
+        <tr>
+            <th>{{ 'docs.ai-assistant.th-command' | translate }}</th>
+            <th>{{ 'docs.ai-assistant.th-does' | translate }}</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td><code>ai &lt;request&gt;</code></td>
+            <td>{{ 'docs.ai-assistant.cmd-ask' | translate }}</td>
+        </tr>
+        <tr>
+            <td><code>ai chat [--continue &lt;id&gt;]</code></td>
+            <td [innerHTML]="'docs.ai-assistant.cmd-chat' | translate"></td>
+        </tr>
+        <tr>
+            <td><code>ai history [--json]</code></td>
+            <td [innerHTML]="'docs.ai-assistant.cmd-history' | translate"></td>
+        </tr>
+        <tr>
+            <td><code>ai show &lt;id&gt; [--json]</code></td>
+            <td>{{ 'docs.ai-assistant.cmd-show' | translate }}</td>
+        </tr>
+        <tr>
+            <td><code>ai usage [--json]</code></td>
+            <td>{{ 'docs.ai-assistant.cmd-usage' | translate }}</td>
+        </tr>
+    </tbody>
+</table>
+<div class="code-block">
+    <span class="code-label">terminal</span>
+    <pre><code>ai why did the nightly job fail
+ai chat
+ai chat --continue 7f3c...
+ai history --json</code></pre>
+</div>
+<p>{{ 'docs.ai-assistant.commands-note' | translate }}</p>
+
+<h2>{{ 'docs.ai-assistant.approvals-title' | translate }}</h2>
+<p>{{ 'docs.ai-assistant.approvals-desc' | translate }}</p>
+<ul>
+    <li [innerHTML]="'docs.ai-assistant.approvals-run' | translate"></li>
+    <li [innerHTML]="'docs.ai-assistant.approvals-always' | translate"></li>
+    <li [innerHTML]="'docs.ai-assistant.approvals-no' | translate"></li>
+</ul>
+<p [innerHTML]="'docs.ai-assistant.approvals-noyes' | translate"></p>
+
+<h2>{{ 'docs.ai-assistant.stop-title' | translate }}</h2>
+<p>{{ 'docs.ai-assistant.stop-desc' | translate }}</p>
+
+<h2>{{ 'docs.ai-assistant.continue-title' | translate }}</h2>
+<p [innerHTML]="'docs.ai-assistant.continue-desc' | translate"></p>
+
+<h2>{{ 'docs.ai-assistant.json-title' | translate }}</h2>
+<p [innerHTML]="'docs.ai-assistant.json-desc' | translate"></p>
+
+<h2>{{ 'docs.ai-assistant.leaves-title' | translate }}</h2>
+<p>{{ 'docs.ai-assistant.leaves-desc' | translate }}</p>
+
+<h2>{{ 'docs.ai-assistant.console-title' | translate }}</h2>
+<p [innerHTML]="'docs.ai-assistant.console-desc' | translate"></p>

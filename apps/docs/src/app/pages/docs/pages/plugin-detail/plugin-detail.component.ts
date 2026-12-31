@@ -31,6 +31,7 @@ import { scpModule } from '@qodalis/cli-scp';
 import { stopwatchModule } from '@qodalis/cli-stopwatch';
 import { wgetModule } from '@qodalis/cli-wget';
 import { jobsModule } from '@qodalis/cli-server-jobs';
+import { aiModule } from '@qodalis/cli-ai';
 import { dataExplorerModule } from '@qodalis/cli-data-explorer';
 import { nanoModule } from '@qodalis/cli-nano';
 import { htopModule } from '@qodalis/cli-htop';
@@ -79,6 +80,7 @@ export const MODULE_MAP: Record<string, ICliModule> = {
     stopwatchModule,
     wgetModule,
     jobsModule,
+    aiModule,
 };
 
 /** The modules the Try It terminal of a plugin boots: its own and its `tryItDeps`. */

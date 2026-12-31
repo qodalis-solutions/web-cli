@@ -28,6 +28,7 @@ export interface ServerPluginCommands {
 const SERVER = 'server';
 const JOBS = '@qodalis/cli-server-jobs';
 const USERS = '@qodalis/cli-users';
+const AI = '@qodalis/cli-ai';
 
 const awsRead = (syntax: string, description: string): PluginCommand => ({
     syntax,
@@ -80,6 +81,20 @@ export const SERVER_PLUGIN_COMMANDS: ServerPluginCommands[] = [
             { syntax: 'admin clients [--json]', description: 'Connected WebSocket clients: id, type, connected since, address', permission: 'admin:access', source: SERVER },
             { syntax: 'admin logs [--level warn,error] [--search <text>] [--service <source>] [--since 5m|1h|7d|<ISO date>] [-n 1-1000] [--json]', description: 'The newest matching log entries (default 50), oldest first, from the log history', permission: 'admin:access, logs:read', source: SERVER },
             { syntax: 'server logs [--level <lvl>] [--pattern <regex>] [--server <name>] [--file]', description: 'Stream the server\'s log lines live until Ctrl+C', permission: 'logs:read', source: '@qodalis/cli-server-logs' },
+        ],
+    },
+    {
+        id: 'ai',
+        name: 'AI assistant',
+        serverPackage: '@qodalis/server-plugin-ai',
+        intro:
+            'The server\'s AI assistant. The commands come with the web-cli package @qodalis/cli-ai and call the plugin\'s REST API at /api/v1/qd/ai as you. Every command needs ai:use. A turn can ask for your approval before it changes anything; Ctrl+C stops it on the server. See AI assistant in the terminal.',
+        commands: [
+            { syntax: 'ai <request> [--server <name>]', description: 'One turn in a new conversation; prints the conversation id at the end', permission: 'ai:use', source: AI },
+            { syntax: 'ai chat [--continue <id>] [--server <name>]', description: 'A conversation, one line per turn; an empty line ends it. --continue goes on with an earlier one', permission: 'ai:use', source: AI },
+            { syntax: 'ai history [--page n] [--size n] [--json]', description: 'Your conversations', permission: 'ai:use', source: AI },
+            { syntax: 'ai show <id> [--json]', description: 'The messages of a conversation', permission: 'ai:use', source: AI },
+            { syntax: 'ai usage [--json]', description: 'Your token usage by day', permission: 'ai:use', source: AI },
         ],
     },
     {

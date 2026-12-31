@@ -6,6 +6,7 @@
   "prefix": "app",
   "implicitDependencies": [
     "server",
+    "ai",
     "angular-cli",
     "browser-storage",
     "chart",
