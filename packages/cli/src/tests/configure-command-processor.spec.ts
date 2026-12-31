@@ -71,9 +71,7 @@ function createStubWriter(): ICliTerminalWriter & { written: string[] } {
         writeColumns(_items: string[], _options?: any) {},
         writeLink(_text: string, _url: string) {},
         writeBox(_content: string | string[], _options?: any) {},
-        writeIndented(text: string, _level?: number) {
-            written.push(text);
-        },
+        writeIndented(text: string, _level?: number) { written.push(text); },
     };
 }
 
@@ -148,9 +146,7 @@ function createMockContext(
             }
             return undefined;
         },
-        getAll<T>(_token: any): T[] {
-            return [];
-        },
+        getAll<T>(_token: any): T[] { return []; },
         getRequired<T>(token: any): T {
             const result = this.get<T>(token);
             if (result === undefined) {
@@ -158,9 +154,7 @@ function createMockContext(
             }
             return result;
         },
-        has(_token: any): boolean {
-            return false;
-        },
+        has(_token: any): boolean { return false; },
         set(_def: CliProvider | CliProvider[]): void {},
     };
 
@@ -183,11 +177,7 @@ function createMockContext(
             },
         } as any,
         translator: {
-            t: (
-                _key: string,
-                defaultValue: string,
-                params?: Record<string, string>,
-            ) => {
+            t: (_key: string, defaultValue: string, params?: Record<string, string>) => {
                 if (!params) return defaultValue;
                 let result = defaultValue;
                 for (const [k, v] of Object.entries(params)) {
@@ -461,9 +451,7 @@ describe('CliConfigureCommandProcessor', () => {
             await setProcessor.processCommand!(set('de'), context);
             expect(writer.written.join('\n')).toContain('Invalid value');
 
-            translations.addTranslations('de', {
-                'cli.help.description': 'Hilfe',
-            });
+            translations.addTranslations('de', { 'cli.help.description': 'Hilfe' });
             writer.written.length = 0;
             await setProcessor.processCommand!(set('de'), context);
             expect(writer.written.join('\n')).toContain('[success]');

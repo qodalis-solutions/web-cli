@@ -676,7 +676,10 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                 if (category) {
                     // Reset a specific category
                     if (category === 'system') {
-                        const defaults = buildConfigureDefaults(SYSTEM_OPTIONS);
+                        const defaults =
+                            buildConfigureDefaults(
+                                SYSTEM_OPTIONS,
+                            );
                         const state = context.state.getState<ConfigureState>();
                         context.state.updateState({
                             system: defaults,
@@ -715,7 +718,10 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                             return;
                         }
 
-                        const defaults = buildConfigureDefaults(cat.options);
+                        const defaults =
+                            buildConfigureDefaults(
+                                cat.options,
+                            );
 
                         const state = context.state.getState<ConfigureState>();
                         const updatedPlugins = {
@@ -764,7 +770,10 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                     await context.state.persist();
 
                     // Re-apply system defaults
-                    const defaults = buildConfigureDefaults(SYSTEM_OPTIONS);
+                    const defaults =
+                        buildConfigureDefaults(
+                            SYSTEM_OPTIONS,
+                        );
                     applySystemSettings(defaults, context);
 
                     context.writer.writeSuccess(

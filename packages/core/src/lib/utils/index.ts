@@ -50,10 +50,10 @@ export const formatJson = (json: any): string => {
  */
 export const colorizeJson = (jsonString: string): string => {
     const RST = '\x1b[0m';
-    const CYN = '\x1b[36m'; // cyan — keys
-    const GRN = '\x1b[32m'; // green — string values
-    const YLW = '\x1b[33m'; // yellow — numbers, booleans, null
-    const GRY = '\x1b[90m'; // gray — brackets, punctuation
+    const CYN = '\x1b[36m';     // cyan — keys
+    const GRN = '\x1b[32m';     // green — string values
+    const YLW = '\x1b[33m';     // yellow — numbers, booleans, null
+    const GRY = '\x1b[90m';     // gray — brackets, punctuation
 
     const tokenRe =
         /("(?:[^"\\]|\\.)*"?)(\s*:)?|(\btrue\b|\bfalse\b|\bnull\b)|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|([{}[\],])/g;
@@ -69,16 +69,16 @@ export const colorizeJson = (jsonString: string): string => {
 
         if (m[1] !== undefined) {
             if (m[2] !== undefined) {
-                result += CYN + m[1] + RST + m[2]; // key: cyan
+                result += CYN + m[1] + RST + m[2];   // key: cyan
             } else {
-                result += GRN + m[1] + RST; // string value: green
+                result += GRN + m[1] + RST;           // string value: green
             }
         } else if (m[3] !== undefined) {
-            result += YLW + m[3] + RST; // boolean/null: yellow
+            result += YLW + m[3] + RST;               // boolean/null: yellow
         } else if (m[4] !== undefined) {
-            result += YLW + m[4] + RST; // number: yellow
+            result += YLW + m[4] + RST;               // number: yellow
         } else if (m[5] !== undefined) {
-            result += GRY + m[5] + RST; // brackets/punctuation: gray
+            result += GRY + m[5] + RST;               // brackets/punctuation: gray
         }
 
         lastIndex = m.index + m[0].length;
@@ -183,13 +183,7 @@ export * from './delay';
 
 export * from './terminal-utils';
 
-export {
-    compareVersions,
-    satisfiesMinVersion,
-    satisfiesVersionRange,
-    minVersionOfRange,
-    satisfiesRangeOffline,
-} from './version-utils';
+export { compareVersions, satisfiesMinVersion, satisfiesVersionRange, minVersionOfRange, satisfiesRangeOffline } from './version-utils';
 
 export * from './config-utils';
 

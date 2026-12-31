@@ -203,7 +203,9 @@ export function applySystemSettings(
         const terminal = onBoot
             ? Object.fromEntries(
                   Object.entries(settings).filter(([key, value]) => {
-                      const option = SYSTEM_OPTIONS.find((o) => o.key === key);
+                      const option = SYSTEM_OPTIONS.find(
+                          (o) => o.key === key,
+                      );
                       // 'monospace' was the stored default before the
                       // platform font stack; treat it as not set.
                       if (key === 'fontFamily' && value === 'monospace') {
