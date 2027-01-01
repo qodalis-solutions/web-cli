@@ -223,7 +223,7 @@ async function writeServerTable(
         ],
         rows,
         {
-            title: `🖥  Servers (${manager.connections.size}):`,
+            title: `Servers (${manager.connections.size})`,
             footer: manager.defaultServer ? '* default server' : undefined,
         },
     );
@@ -346,7 +346,7 @@ class ServerStatusProcessor implements ICliCommandChildProcessor {
                       Streaming: yesNo(caps?.streaming),
                   }
                 : {}),
-        }, { title: `🖥  ${name}${manager.defaultServer === name ? ' (default)' : ''}` });
+        }, { title: `${name}${manager.defaultServer === name ? ' (default)' : ''}` });
 
         const hidden = manager.hiddenCommands.filter((h) => h.server === name);
         if (connection.connected && hidden.length) {
@@ -476,7 +476,7 @@ class ServerCommandsProcessor implements ICliCommandChildProcessor {
         connection: CliServerConnection,
     ): Promise<{ shared: boolean; local: boolean }> {
         const { writer } = context;
-        const title = `🖥  ${writer.wrapInColor(name, CliForegroundColor.Cyan)}${defaultMarker(context, manager, name)}`;
+        const title = `${writer.wrapInColor(name, CliForegroundColor.Cyan)}${defaultMarker(context, manager, name)}`;
         if (!connection.connected) {
             writer.writeln(
                 `${title}  ${writer.wrapInColor('unreachable: its commands are not available', CliForegroundColor.Red)}`,
@@ -514,7 +514,7 @@ class ServerCommandsProcessor implements ICliCommandChildProcessor {
         await context.view.table(
             ['', 'Command', { header: 'Description', truncate: 'end' }, { header: 'Sub-commands', truncate: 'end', optional: true }],
             rows,
-            { title: `🖥  ${name}${manager.defaultServer === name ? ' (default)' : ''}  ${commands.length} commands` },
+            { title: `${name}${manager.defaultServer === name ? ' (default)' : ''}  ${commands.length} commands` },
         );
         return { shared, local };
     }

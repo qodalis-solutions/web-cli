@@ -56,6 +56,7 @@ describe('server command', () => {
             expect(table.headers).toEqual([
                 'Name', 'Status', 'URL', 'Version', 'API', 'Commands', 'Shell', 'Source',
             ]);
+            expect(table.options.title).withContext(line).toBe('Servers (2)');
             expect(table.rows.map((r) => r[0])).toEqual(['node', 'dotnet']);
             expect(table.rows[0][3]).toBe('2.0.0');
             expect(table.rows[1][5]).toBe('-');
@@ -103,7 +104,7 @@ describe('server command', () => {
         expect(result.exitCode ?? 0).toBe(0);
         const kv = harness.views.find((v) => v.kind === 'keyValue')!;
         expect((kv.args[0] as any).Status).toEqual({ text: 'connected', status: 'success' });
-        expect((kv.args[1] as any).title).toBe('🖥  node');
+        expect((kv.args[1] as any).title).toBe('node');
     });
 
     it('explains what to check for an unreachable server', async () => {
