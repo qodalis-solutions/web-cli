@@ -1,6 +1,6 @@
 {
   "name": "qodalis-cli-workspace",
-  "version": "3.6.0",
+  "version": "3.6.1",
   "description": "Qodalis CLI, the terminal of the Qodalis platform: the engine, the Angular, React and Vue components, the plugins and the docs site.",
   "scripts": {
     "build": "nx run-many -t build",

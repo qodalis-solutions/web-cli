@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-server",
-  "version": "3.6.0",
+  "version": "3.6.1",
   "description": "The server client: connect to Qodalis servers, run their commands, link and shell into them",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",

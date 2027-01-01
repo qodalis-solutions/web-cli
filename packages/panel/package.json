@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-panel",
-  "version": "3.6.0",
+  "version": "3.6.1",
   "description": "The collapsible, tabbed, resizable terminal panel for @qodalis CLI hosts (used by the Angular, React and Vue wrappers).",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",

@@ -3,6 +3,14 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v3.6.1
+
+Every package is released at 3.6.1 together with the servers (`server-node`, `server-python`, `server-dotnet`) and the Console. The one code change in this repository is in the terminal plugin `@qodalis/cli-ai`.
+
+- **`@qodalis/cli-ai`.** The plugin takes the block renderer from `@qodalis/cli-server/internals`, so the eager entry of the server plugin (`@qodalis/cli-server`) keeps its size. The `ai` command behaves as before.
+
+There are no changes that need action.
+
 ## v3.6.0
 
 Every package is released at 3.6.0 together with the servers (`server-node`, `server-python`, `server-dotnet`) and the Console. This release brings the AI assistant: the servers gain the `ai` plugin and its provider plugins (Anthropic, OpenAI, Ollama), the Console gains the assistant panel, and the terminal gains the `ai` command.
