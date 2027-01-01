@@ -225,3 +225,36 @@ describe('writeImage', () => {
         expect(seen[0].drop!()).toBeTrue();
     });
 });
+
+describe('writeLink (X6)', () => {
+    const open = () => {
+        const host = document.createElement('div');
+        document.body.appendChild(host);
+        const t = new Terminal({ cols: 80, rows: 10, allowProposedApi: true });
+        t.open(host);
+        return { t, done: () => (t.dispose(), host.remove()) };
+    };
+
+    it('writes a hyperlink only for http, https and mailto addresses without control characters', async () => {
+        const { t, done } = open();
+        const writes: string[] = [];
+        const real = t.write.bind(t);
+        const realLn = t.writeln.bind(t);
+        t.write = ((d: string, cb?: () => void) => (writes.push(String(d)), real(d, cb))) as typeof t.write;
+        t.writeln = ((d: string, cb?: () => void) => (writes.push(String(d)), realLn(d, cb))) as typeof t.writeln;
+        const w = new CliTerminalWriter(t);
+        w.writeLink('docs', 'https://x.test');
+        w.writeLink('mail', 'mailto:a@b.test');
+        w.writeLink('evil', 'https://x.test\x07\x1b[2Jz');
+        w.writeLink('script', 'javascript:alert(1)');
+        await flush(t);
+        const all = writes.join('');
+        expect(all).toContain('\x1b]8;;https://x.test\x07docs');
+        expect(all).toContain('\x1b]8;;mailto:a@b.test\x07mail');
+        expect(all).not.toContain('\x1b[2J');
+        expect(all).not.toContain('\x1b]8;;javascript');
+        expect(lines(t).filter((l) => l.startsWith('evil'))).toEqual(['evil (https://x.test[2Jz)']);
+        expect(lines(t).filter((l) => l.startsWith('script'))).toEqual(['script (javascript:alert(1))']);
+        done();
+    });
+});

@@ -184,8 +184,12 @@ export class CliTerminalWriter implements ICliTerminalWriter {
     }
 
     public writeLink(text: string, url: string): void {
-        // OSC 8 hyperlink: \x1b]8;;URL\x07TEXT\x1b]8;;\x07
-        this.writeln(`\x1b]8;;${url}\x07${text}\x1b]8;;\x07`);
+        // OSC 8 hyperlink: \x1b]8;;URL\x07TEXT\x1b]8;;\x07, for an address that is safe to put into one
+        this.writeln(
+            /^(?:https?|mailto):/i.test(url) && !/\p{Cc}/u.test(url)
+                ? `\x1b]8;;${url}\x07${text}\x1b]8;;\x07`
+                : `${text} (${url.replace(/\p{Cc}/gu, '')})`,
+        );
     }
 
     public writeBox(
