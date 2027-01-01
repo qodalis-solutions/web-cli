@@ -710,10 +710,13 @@ A module may provide an `ICliCompletionProvider` (`priority`, `getCompletions(co
 const provider: ICliCompletionProvider = {
     priority: 50,
     getCompletions: (c) => ['prod', 'stage'].filter((v) => v.startsWith(c.token)),
-    getCompletionItems: (c) => [
-        { value: 'prod', description: 'Production', kind: 'value' },
-        { value: 'stage', description: 'Staging', kind: 'value' },
-    ].filter((i) => i.value.startsWith(c.token)),
+    getCompletionItems: (c) => {
+        const items: CliCompletionItem[] = [
+            { value: 'prod', description: 'Production', kind: 'value' },
+            { value: 'stage', description: 'Staging', kind: 'value' },
+        ];
+        return items.filter((i) => i.value.startsWith(c.token));
+    },
 };
 ```
 
@@ -892,7 +895,7 @@ describe('notes', () => {
 });
 ```
 
-- `harness.views` lists every `context.view` call in order as `{ kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint', args }`, with `args` the arguments as the command passed them: `expect(harness.views[0]).toEqual({ kind: 'table', args: [['A'], [['1']], undefined] })`. The harness also writes the view's data as plain text, in the shapes a pipe gets (table: header line and one line per row, cells joined by two spaces; `key: value`; list items; no hints), so `result.output` assertions see it. `view.error` goes to `result.stderr` (`[error] ...` for the message, detail and hint), like `writeError`.
+- `harness.views` lists every `context.view` call in order as `{ kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint' | 'tasks', args }`, with `args` the arguments as the command passed them: `expect(harness.views[0]).toEqual({ kind: 'table', args: [['A'], [['1']], undefined] })`. The harness also writes the view's data as plain text, in the shapes a pipe gets (table: header line and one line per row, cells joined by two spaces; `key: value`; list items; no hints), so `result.output` assertions see it. `view.error` goes to `result.stderr` (`[error] ...` for the message, detail and hint), like `writeError`.
 - Result (`CliTestResult`): `stdout: string[]`, `stderr: string[]` (writeError/writeWarning), `output` (stdout joined by `\n`), `exitCode`, `data` (from `process.output`), `tables: { headers, rows }[]`, `lists: string[][]`.
 - Harness API: `registerProcessor(p)`, `registerProcessors([...])`, `registerService(token, value)`, `initializeProcessors()`, `setReaderResponses(...values)`, `setUserSession(session)`, `setUserSessionProvider(fn)`, `execute(line)`, plus `registry`, `executor`, `services`, `translator`.
 - Pipes work: `harness.execute('echo hello | grep hello')`. State is in memory per harness.

@@ -56,7 +56,7 @@ Since 3.0 the engine is small and everything else is a plugin. The engine `@qoda
 
 ### The look
 
-`look` (on `CliOptions`, and on `CliPanelOptions` for every pane) is `'modern'` (default) or `'legacy'`, the 3.6 look. Hosts pass it like any option: `options={{ look: 'legacy' }}`.
+`look` (on `CliOptions`, and on `CliPanelConfig`, the wrappers' `CliPanelOptions`, for every pane) is `'modern'` (default) or `'legacy'`, the 3.6 look. Hosts pass it like any option: `options={{ look: 'legacy' }}`.
 
 - **Themes:** `default` and `light` have new palettes. The 3.6 ones are the themes `legacy` and `legacyLight` (listed under the modern look); under `look: 'legacy'`, `default` and `light` are the 3.6 palettes. `DefaultTheme` and `LightTheme` (cli-core) hold the new values. The themes `legacy` and `legacyLight` come from `loadBuiltInThemes()` (they are not package exports); `themeForName(name, look, themes)` gives the colors of a built-in name under a look. `CliPanelModernPalettes` sits beside `CliPanelPalettes` (unchanged, the legacy chrome), and `resolvePanelTheme(theme, prefersDark, look)` takes the look; under the legacy look it needs `await loadBuiltInThemes()` first for `default`, `light`, `dark` and `auto` too. The cached first-paint theme is kept per look: a cache from 3.6 is not used under the modern look.
 - **Welcome banner:** one line, `Qodalis CLI <version> · type help to start` (the host's `branding.name` replaces "Qodalis CLI"). `look: 'legacy'` writes the 3.6 banner. `welcome.message` and `show` are unchanged.
