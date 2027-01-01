@@ -1,6 +1,13 @@
 import { renderMarkdown } from '../lib/markdown-renderer';
 
 describe('renderMarkdown', () => {
+    it('draws the language label of a code block without a background, so it reads on light and dark themes', () => {
+        const lines = renderMarkdown('```sh\necho hi\n```');
+        expect(lines[0]).toContain(' sh ');
+        expect(lines[0]).not.toMatch(/\x1b\[(4[0-9]|10[0-7]|[0-9;]*48;)/);
+        expect(lines[0]).toContain('\x1b[2m');
+    });
+
     it('returns empty array for empty input', () => {
         expect(renderMarkdown('')).toEqual([]);
         expect(renderMarkdown('   ')).toEqual([]);

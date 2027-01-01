@@ -26,7 +26,7 @@ export function renderMarkdown(input: string): string[] {
             if (!inCodeBlock) {
                 inCodeBlock = true;
                 const lang = line.slice(3).trim();
-                output.push(wrap(` ${lang || 'code'} `, DIM, BG_DARK));
+                output.push(wrap(` ${lang || 'code'} `, DIM));
             } else {
                 inCodeBlock = false;
                 output.push(wrap('\u2500'.repeat(40), DIM));
