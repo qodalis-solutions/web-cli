@@ -41,6 +41,7 @@ export class AppComponent {
     panelOptions: CliPanelOptions = {
         position: 'right',
         isHidden: true,
+        persistTabs: true,
         syncTheme: true,
         servers: [
             { name: 'dotnet', url: 'http://localhost:8046' },

@@ -437,7 +437,15 @@ const { succeeded, failed, skipped } = await list.done(); // final block; tasks 
 
 await context.view.ready();                              // loads the renderer; afterwards badge() answers synchronously
 context.view.badge('warning', 'slow');                   // "▲ slow" text for use inside a line or a cell
+
+// Tabs: several views, one shown at a time (←/→ or Tab switch, 1–9 jump, ↑/↓ scroll, q closes)
+const shown = await context.view.tabs([
+    { title: 'Overview', render: (view) => view.keyValue({ Status: 'running', Mode: 'worker' }) },
+    { title: 'Logs', badge: '12', render: (view, writer) => lines.forEach((l) => writer.writeln(l)) },
+], { title: 'services · ticker', initial: 0, onChange: (index) => {} });   // number (the tab shown when it closed) | null (Ctrl+C)
 ```
+
+- **Tabs** (`context.view.tabs`): a tab is `{ title, badge?, render(view, writer) }`; `render` draws with the same `view` methods (and the writer's `write`, `writeln`, `writeSuccess`, `writeInfo`, `writeWarning`, `writeError`) and runs once, the first time the tab is shown and again at the new width after a resize. While it runs the tab shows `◐ Loading…` and the other tabs stay usable; a `render` that throws shows `✕ <message>` in that tab only. Prompts, progress and `tasks()` are not available inside a tab. Closing with `q`, Enter or Esc leaves the tab that was showing in the scrollback as if it had been printed. Captured output (a pipe, a file, `$(...)`) and a single tab print every tab under `view.section(title)` with no frame and resolve `0`; no tabs resolves `null`. Always `await` it.
 
 - A cell object can carry `plain`, what programs receive when the output is captured (default: `text`): `{ text: 'NULL', style: 'muted', plain: '' }` draws a muted `NULL` on a terminal and an empty field in a pipe.
 - Statuses: `success`, `running`, `pending`, `warning`, `error`, `off`. The label is always written, so colour is never the only signal.
@@ -510,6 +518,8 @@ const user = await context.reader.readSearch('User:', async (query, signal) => {
 // kinds: text, password, number, confirm, select, multiselect, date, textarea. A field has required, default, placeholder,
 // help (a dim line while current), options (select kinds), min / max (a number, or YYYY-MM-DD for date),
 // validate(value, values) => string | null, when(values) => boolean (a hidden field is not returned).
+// section: 'Account' groups fields as tabs (Ctrl+← / Ctrl+→ or PageUp / PageDown switch; Tab past the last field goes to the next
+// section; submit validates every section and marks those with an error with "!"); fields without one belong to options.generalLabel ('General').
 // Values: string (text, password, textarea, date, select), number or null (number), boolean (confirm), string[] (multiselect)
 const user = await context.reader.readForm('New user', [
     { name: 'name', label: 'Name', kind: 'text', required: true, help: 'The sign-in name' },
@@ -940,7 +950,7 @@ describe('notes', () => {
 });
 ```
 
-- `harness.views` lists every `context.view` call in order as `{ kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint' | 'tasks', args }`, with `args` the arguments as the command passed them: `expect(harness.views[0]).toEqual({ kind: 'table', args: [['A'], [['1']], undefined] })`. The harness also writes the view's data as plain text, in the shapes a pipe gets (table: header line and one line per row, cells joined by two spaces; `key: value`; list items; no hints), so `result.output` assertions see it. `view.error` goes to `result.stderr` (`[error] ...` for the message, detail and hint), like `writeError`.
+- `harness.views` lists every `context.view` call in order as `{ kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint' | 'tasks' | 'tabs', args }`, with `args` the arguments as the command passed them: `expect(harness.views[0]).toEqual({ kind: 'table', args: [['A'], [['1']], undefined] })`. The harness also writes the view's data as plain text, in the shapes a pipe gets (table: header line and one line per row, cells joined by two spaces; `key: value`; list items; no hints), so `result.output` assertions see it. `view.error` goes to `result.stderr` (`[error] ...` for the message, detail and hint), like `writeError`.
 - Result (`CliTestResult`): `stdout: string[]`, `stderr: string[]` (writeError/writeWarning), `output` (stdout joined by `\n`), `exitCode`, `data` (from `process.output`), `tables: { headers, rows }[]`, `lists: string[][]`.
 - Harness API: `registerProcessor(p)`, `registerProcessors([...])`, `registerService(token, value)`, `initializeProcessors()`, `setReaderResponses(...values)`, `setUserSession(session)`, `setUserSessionProvider(fn)`, `execute(line)`, plus `registry`, `executor`, `services`, `translator`.
 - Pipes work: `harness.execute('echo hello | grep hello')`. State is in memory per harness.

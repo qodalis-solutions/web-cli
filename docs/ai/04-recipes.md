@@ -270,3 +270,42 @@ if (values === null) return writer.writeWarning('Cancelled');
 
 - In tests `CliTestHarness.setReaderResponses` queues the answer for every reader method, `readText`, `readSearch`, `readForm` (queue the record) and `readSteps` included.
 - `readConfirm` resolves `boolean | null`; `!confirmed` treats abort as "no".
+
+### Recipe: a command that shows details and a log as tabs
+
+`context.view.tabs` shows several views, one at a time. A tab draws with the same `context.view` methods a command uses; its `render` runs the first time the tab is shown, so a slow tab does not delay the others. Always `await` it. Captured output (a pipe) gets every tab under its title.
+
+```typescript
+import {
+    CliProcessCommand,
+    ICliCommandProcessor,
+    ICliExecutionContext,
+} from '@qodalis/cli-core';
+
+export class CliStatusCommandProcessor implements ICliCommandProcessor {
+    command = 'status';
+    description = 'Show a service as tabs';
+
+    async processCommand(_: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
+        const logs = ['12:00:01 started', '12:00:05 ready'];
+        // ←/→ or Tab switch, 1–9 jump, ↑/↓ scroll, q closes and leaves the shown tab in the scrollback
+        const shown = await context.view.tabs(
+            [
+                {
+                    title: 'Overview',
+                    render: (view) => view.keyValue({ Status: { text: 'running', status: 'running' }, Mode: 'worker' }),
+                },
+                {
+                    title: 'Logs',
+                    badge: String(logs.length),
+                    render: (_view, writer) => logs.forEach((line) => writer.writeln(line)),
+                },
+            ],
+            { title: 'status' },
+        );
+        if (shown === null) context.writer.writeWarning('Cancelled');
+    }
+}
+```
+
+A form groups its fields as tabs with `section` (`{ name: 'email', section: 'Account', label: 'Email', kind: 'text' }`): Ctrl+← / Ctrl+→ switch section, submit checks every section and marks the ones with an error with `!`.

@@ -1471,6 +1471,15 @@ const user = await reader.readForm('New user', [
 ], &#123; submitLabel: 'Create' &#125;);
 // user: &#123; name, role, password?, active &#125; or null</code></pre>
     </div>
+    <div class="code-block">
+      <span class="code-label">readForm sections</span>
+      <pre><code>await reader.readForm('New user', [
+    &#123; name: 'name', section: 'Account', label: 'Name', kind: 'text' &#125;,
+    &#123; name: 'role', section: 'Access', label: 'Role', kind: 'select', options &#125;,
+    &#123; name: 'notes', section: 'Notes', label: 'Notes', kind: 'textarea' &#125;,
+]);</code></pre>
+    </div>
+    <p [innerHTML]="'docs.core-concepts.input-reader.form-sections' | translate"></p>
     <h3>{{ "docs.core-concepts.input-reader.reading-steps" | translate }}</h3>
     <div class="code-block">
       <span class="code-label">readSteps</span>
@@ -1830,6 +1839,14 @@ task.succeed('3.7.0');
 await list.done();</code></pre>
     </div>
     <p [innerHTML]="'docs.core-concepts.view.tasks' | translate"></p>
+    <div class="code-block">
+      <pre><code>const shown = await context.view.tabs([
+    &#123; title: 'Overview', render: (view) =&gt; view.keyValue(&#123; Status: 'running', Mode: 'worker' &#125;) &#125;,
+    &#123; title: 'Logs', badge: '12', render: (view, writer) =&gt; lines.forEach((l) =&gt; writer.writeln(l)) &#125;,
+], &#123; title: 'services · ticker' &#125;);
+// shown: the index of the tab showing when it closed, or null after Ctrl+C</code></pre>
+    </div>
+    <p [innerHTML]="'docs.core-concepts.view.tabs' | translate"></p>
     <p [innerHTML]="'docs.core-concepts.view.compat' | translate"></p>
     <h2>Try It</h2>
     <p>

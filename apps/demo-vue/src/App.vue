@@ -169,6 +169,7 @@ onMounted(() => mountUsersModeSwitcher());
 const panelOptions: CliPanelOptions = {
   position: "right",
   isHidden: true,
+  persistTabs: true,
 };
 </script>
 

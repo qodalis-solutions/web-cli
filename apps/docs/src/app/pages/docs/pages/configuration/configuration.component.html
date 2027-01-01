@@ -420,6 +420,24 @@
       <td>Auto-sync panel chrome colors with the active terminal theme</td>
     </tr>
     <tr>
+      <td><code>persistTabs</code></td>
+      <td><code>boolean</code></td>
+      <td><code>false</code></td>
+      <td>Restore the tabs (renamed titles, order, active tab, pane layout) after a reload; kept in <code>localStorage</code> under <code>qodalis-cli-panel:tabs:&lt;panelId&gt;</code>. Running commands and scrollback are not kept</td>
+    </tr>
+    <tr>
+      <td><code>panelId</code></td>
+      <td><code>string</code></td>
+      <td><code>'default'</code></td>
+      <td>Names the panel in storage keys, so several panels on one page keep their own tabs</td>
+    </tr>
+    <tr>
+      <td><code>tabShortcuts</code></td>
+      <td><code>boolean</code></td>
+      <td><code>true</code></td>
+      <td>Keyboard shortcuts while focus is inside the panel: Alt+1…8 activate a tab, Alt+9 the last one, Alt+T opens a tab, Alt+W closes the active one, Alt+Shift+T reopens the last closed tab (the last 10 are kept), Alt+Shift+←/→ move the active tab. Tabs also drag to reorder, the tab menu has Move Left, Move Right and Reopen Closed Tab, and when the tabs do not fit the strip scrolls and a <code>⌄</code> button lists them all</td>
+    </tr>
+    <tr>
       <td><code>theme</code></td>
       <td><code>'dark' | 'light' | 'auto' | string | CliPanelTheme</code></td>
       <td><code>'dark'</code></td>

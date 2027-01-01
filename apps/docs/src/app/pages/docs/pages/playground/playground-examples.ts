@@ -142,16 +142,17 @@ export class OrderProcessor implements ICliCommandProcessor {
     ICliExecutionContext,
 } from '@qodalis/cli-core';
 
-// Run "signup": one form asks for everything, Tab moves, Ctrl+S submits
+// Run "signup": one form asks for everything in two sections, Tab moves, Ctrl+→ switches section, Ctrl+S submits
 export class SignupProcessor implements ICliCommandProcessor {
     command = 'signup';
     description = 'Create an account';
 
     async processCommand(_command: CliProcessCommand, context: ICliExecutionContext) {
         const values = await context.reader.readForm('New account', [
-            { name: 'name', label: 'Name', kind: 'text', required: true },
+            { name: 'name', section: 'Account', label: 'Name', kind: 'text', required: true },
             {
                 name: 'email',
+                section: 'Account',
                 label: 'Email',
                 kind: 'text',
                 required: true,
@@ -159,6 +160,7 @@ export class SignupProcessor implements ICliCommandProcessor {
             },
             {
                 name: 'plan',
+                section: 'Plan',
                 label: 'Plan',
                 kind: 'select',
                 default: 'free',
@@ -167,12 +169,57 @@ export class SignupProcessor implements ICliCommandProcessor {
                     { label: 'Pro', value: 'pro' },
                 ],
             },
-            { name: 'card', label: 'Card note', kind: 'text', when: (v) => v['plan'] === 'pro' },
-            { name: 'news', label: 'Newsletter', kind: 'confirm', default: true },
+            { name: 'card', section: 'Plan', label: 'Card note', kind: 'text', when: (v) => v['plan'] === 'pro' },
+            { name: 'news', section: 'Plan', label: 'Newsletter', kind: 'confirm', default: true },
         ], { submitLabel: 'Create' });
         if (values === null) return; // Esc
 
         context.writer.writeSuccess(\`Created \${values['name']} (\${values['plan']}).\`);
+    }
+}
+`,
+    },
+    {
+        id: 'tabs',
+        title: 'Tabs',
+        commands: 'status',
+        code: `import {
+    CliProcessCommand,
+    ICliCommandProcessor,
+    ICliExecutionContext,
+} from '@qodalis/cli-core';
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Run "status": ←/→ switch tabs, ↑/↓ scroll, q closes and leaves the tab in the scrollback
+export class StatusProcessor implements ICliCommandProcessor {
+    command = 'status';
+    description = 'Show a service as tabs';
+
+    async processCommand(_command: CliProcessCommand, context: ICliExecutionContext) {
+        await context.view.tabs(
+            [
+                {
+                    title: 'Overview',
+                    render: (view) => view.keyValue({ Status: 'running', Mode: 'worker' }),
+                },
+                {
+                    title: 'Logs',
+                    badge: '30',
+                    render: (_view, writer) => {
+                        for (let i = 1; i <= 30; i++) writer.writeln(\`entry \${i}\`);
+                    },
+                },
+                {
+                    title: 'Slow',
+                    render: async (view) => {
+                        await sleep(600); // the other tabs stay usable meanwhile
+                        await view.list(['Loaded']);
+                    },
+                },
+            ],
+            { title: 'status' },
+        );
     }
 }
 `,

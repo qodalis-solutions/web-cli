@@ -216,15 +216,15 @@ const DEMOS: { name: string; description: string; run: DemoRun }[] = [
             const value = await context.reader.readForm(
                 'New user',
                 [
-                    { name: 'name', label: 'Name', kind: 'text', required: true, help: 'The sign-in name', placeholder: 'ada' },
-                    { name: 'email', label: 'Email', kind: 'text', required: true, validate: (v) => (String(v).includes('@') ? null : 'Must be a valid email') },
-                    { name: 'role', label: 'Role', kind: 'select', default: 'user', options: [{ label: 'User', value: 'user' }, { label: 'Admin', value: 'admin' }] },
-                    { name: 'age', label: 'Age', kind: 'number', min: 18, max: 120 },
-                    { name: 'since', label: 'Since', kind: 'date', min: '2020-01-01' },
-                    { name: 'groups', label: 'Groups', kind: 'multiselect', options: [{ label: 'Finance', value: 'finance' }, { label: 'IT', value: 'it' }, { label: 'HR', value: 'hr' }] },
-                    { name: 'password', label: 'Password', kind: 'password', when: (values) => values['role'] === 'admin', required: true },
-                    { name: 'notes', label: 'Notes', kind: 'textarea' },
-                    { name: 'active', label: 'Active', kind: 'confirm', default: true },
+                    { name: 'name', section: 'Account', label: 'Name', kind: 'text', required: true, help: 'The sign-in name', placeholder: 'ada' },
+                    { name: 'email', section: 'Account', label: 'Email', kind: 'text', required: true, validate: (v) => (String(v).includes('@') ? null : 'Must be a valid email') },
+                    { name: 'role', section: 'Access', label: 'Role', kind: 'select', default: 'user', options: [{ label: 'User', value: 'user' }, { label: 'Admin', value: 'admin' }] },
+                    { name: 'age', section: 'Account', label: 'Age', kind: 'number', min: 18, max: 120 },
+                    { name: 'since', section: 'Account', label: 'Since', kind: 'date', min: '2020-01-01' },
+                    { name: 'groups', section: 'Access', label: 'Groups', kind: 'multiselect', options: [{ label: 'Finance', value: 'finance' }, { label: 'IT', value: 'it' }, { label: 'HR', value: 'hr' }] },
+                    { name: 'password', section: 'Access', label: 'Password', kind: 'password', when: (values) => values['role'] === 'admin', required: true },
+                    { name: 'notes', section: 'Notes', label: 'Notes', kind: 'textarea' },
+                    { name: 'active', section: 'Notes', label: 'Active', kind: 'confirm', default: true },
                 ],
                 { submitLabel: 'Create' },
             );
@@ -233,6 +233,44 @@ const DEMOS: { name: string; description: string; run: DemoRun }[] = [
                 Object.entries(value).map(([k, v]): [string, string] => [k, k === 'password' ? '••••' : JSON.stringify(v)]),
                 { title: 'Form' },
             );
+            return true;
+        },
+    },
+    {
+        name: 'tabs',
+        description: 'context.view.tabs: key/values, a 40-row table and a tab that loads for 600 ms',
+        run: async (context) => {
+            const shown = await context.view.tabs(
+                [
+                    {
+                        title: 'Overview',
+                        render: (view) =>
+                            view.keyValue([
+                                ['Status', { text: 'running', status: 'running' }],
+                                ['Mode', 'worker'],
+                                ['Uptime', '3h 12m'],
+                            ]),
+                    },
+                    {
+                        title: 'Rows',
+                        badge: '40',
+                        render: (view) =>
+                            view.table(
+                                ['#', 'Name', 'State'],
+                                Array.from({ length: 40 }, (_, i): (string | number)[] => [i + 1, `Item ${i + 1}`, i % 3 === 0 ? 'idle' : 'busy']),
+                            ),
+                    },
+                    {
+                        title: 'Slow',
+                        render: async (view) => {
+                            await new Promise((resolve) => setTimeout(resolve, 600));
+                            await view.list(['Loaded after 600 ms', 'The other tabs stayed usable']);
+                        },
+                    },
+                ],
+                { title: 'input-demo · tabs' },
+            );
+            if (shown === null) return cancelled(context);
             return true;
         },
     },
@@ -313,7 +351,7 @@ export class CliInputDemoCommandProcessor implements ICliCommandProcessor {
 
     writeDescription(context: ICliExecutionContext): void {
         context.writer.writeln(
-            'Interactive demo showcasing every input control, one sub-command each: line, password, confirm, select, inline, multi, number, slider, date, file, text, search, form, steps; "all" runs them one after the other.',
+            'Interactive demo showcasing every input control, one sub-command each: line, password, confirm, select, inline, multi, number, slider, date, file, text, search, form, tabs, steps; "all" runs them one after the other.',
         );
     }
 }

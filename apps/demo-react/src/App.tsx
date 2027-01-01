@@ -185,6 +185,7 @@ function App() {
   const panelOptions: CliPanelOptions = {
     position: (params.get("position") as CliPanelOptions["position"]) ?? "right",
     isHidden: true,
+    persistTabs: true,
     theme: theme === "custom" ? customTheme : theme,
   };
   return (
