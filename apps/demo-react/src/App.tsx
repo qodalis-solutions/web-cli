@@ -33,6 +33,7 @@ import { jobsModule } from "@qodalis/cli-server-jobs";
 import { encodeModule } from "@qodalis/cli-encode";
 import { markdownModule } from "@qodalis/cli-markdown";
 import { dataExplorerModule } from "@qodalis/cli-data-explorer";
+import { aiModule } from "@qodalis/cli-ai";
 import {
   CliLogLevel,
   type CliOptions,
@@ -134,6 +135,7 @@ const modules: ICliModule[] = [
   encodeModule,
   markdownModule,
   dataExplorerModule,
+  aiModule,
   // Users/auth wiring chosen from the URL: ?users=none|local|server&server=node
   ...demoUsersModules(),
   accessDemoModule,

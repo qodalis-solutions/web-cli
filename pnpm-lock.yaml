@@ -371,6 +371,9 @@ importers:
       '@qodalis/cli-2048':
         specifier: ^3.0.0
         version: 3.0.0(@qodalis/cli-core@packages+core)
+      '@qodalis/cli-ai':
+        specifier: workspace:*
+        version: link:../../packages/plugins/ai
       '@qodalis/cli-browser-storage':
         specifier: workspace:*
         version: link:../../packages/plugins/browser-storage

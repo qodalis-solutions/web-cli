@@ -22,7 +22,11 @@ export const PRESET_PACKAGES = [
 /** `@qodalis/cli-<name>` -> `<workspace>/dist/<name>/public-api.mjs` for the preset packages. */
 export function presetAliases(appDir: string): Record<string, string> {
     const dist = path.resolve(appDir, '../../dist');
-    return Object.fromEntries(
-        PRESET_PACKAGES.map((name) => [`@qodalis/cli-${name}`, path.join(dist, name, 'public-api.mjs')]),
-    );
+    return {
+        // A sub-path comes first: Vite tries the aliases in order, and `@qodalis/cli-server` alone would swallow it
+        '@qodalis/cli-server/internals': path.join(dist, 'server', 'internals.mjs'),
+        ...Object.fromEntries(
+            PRESET_PACKAGES.map((name) => [`@qodalis/cli-${name}`, path.join(dist, name, 'public-api.mjs')]),
+        ),
+    };
 }

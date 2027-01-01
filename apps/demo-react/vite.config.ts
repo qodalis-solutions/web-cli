@@ -165,6 +165,10 @@ export default defineConfig({
                 import.meta.dirname,
                 '../../dist/data-explorer/public-api.mjs',
             ),
+            '@qodalis/cli-ai': path.resolve(
+                import.meta.dirname,
+                '../../dist/ai/public-api.mjs',
+            ),
         },
     },
 });

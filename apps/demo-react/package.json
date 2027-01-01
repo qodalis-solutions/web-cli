@@ -11,6 +11,7 @@
   "dependencies": {
     "@qodalis/cli": "workspace:*",
     "@qodalis/cli-2048": "^3.0.0",
+    "@qodalis/cli-ai": "workspace:*",
     "@qodalis/cli-browser-storage": "workspace:*",
     "@qodalis/cli-core": "workspace:*",
     "@qodalis/cli-curl": "workspace:*",
