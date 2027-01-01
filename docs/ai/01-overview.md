@@ -50,9 +50,18 @@ Since 3.0 the engine is small and everything else is a plugin. The engine `@qoda
 <CliPanel options={{ branding: { name: 'RateBell CLI', icon: '/favicon.svg' }, servers: [...] }} />
 ```
 
-- `name` replaces "Web CLI" and the Qodalis CLI art in the welcome banner and the startup log, and "CLI" in the panel's header and hide tab (React, Vue, Angular).
+- `name` replaces "Web CLI" in the welcome banner and the startup log (under `look: 'legacy'` also the Qodalis CLI art), and "CLI" in the panel's header and hide tab (React, Vue, Angular).
 - `icon` (an image URL: http(s), a path, or a `data:image` URL) replaces the panel's terminal glyph.
-- The copyright line, the documentation link and `version` stay Qodalis CLI's; `version` adds the name as an `App` row.
+- The copyright line and the documentation link of the legacy banner, and `version`, stay Qodalis CLI's; `version` adds the name as an `App` row.
+
+### The look
+
+`look` (on `CliOptions`, and on `CliPanelOptions` for every pane) is `'modern'` (default) or `'legacy'`, the 3.5 look. Hosts pass it like any option: `options={{ look: 'legacy' }}`.
+
+- **Themes:** `default` and `light` have new palettes. The 3.5 ones are the themes `legacy` and `legacyLight` (listed under the modern look); under `look: 'legacy'`, `default` and `light` are the 3.5 palettes. `DefaultTheme` and `LightTheme` (cli-core) hold the new values; `LegacyTheme` and `LegacyLightTheme` load lazily with the other themes. `CliPanelModernPalettes` sits beside `CliPanelPalettes` (unchanged, the legacy chrome), and `resolvePanelTheme(theme, prefersDark, look)` takes the look. The cached first-paint theme is kept per look: a cache from 3.5 is not used under the modern look.
+- **Welcome banner:** one line, `Qodalis CLI <version> · type help to start`. `look: 'legacy'` writes the 3.5 banner. `welcome.message` and `show` are unchanged.
+- **Prompt:** `path ❯`. The user name is muted and dropped under 60 columns, a context processor is shown in the accent colour, and `❯` is red after a failed command (130 after Ctrl+C or Esc). `look: 'legacy'` keeps `user:path$ `. A test or script that waits for `$ ` must wait for `❯`, or set `look: 'legacy'`.
+- **User setting:** `configure set system.look modern|legacy` wins over the host's option and applies on reload. Unset shows `(host default)`. The resolved look is `engine.look` and `context.options.look`.
 
 ### Panel and terminal themes
 
@@ -83,7 +92,7 @@ const { dark } = useAppSettings();
 - **Theme picker**: the panel's header has a theme button (a Theme group in the ⋮ menu of a narrow panel) with Auto, Light, Dark, Custom and, under "More themes", the terminal themes. A pick restyles the panel and all its terminals, is remembered in `localStorage` and wins over the host's `theme` on the next load; the host's next `theme` change (or `setTheme()`) applies again and forgets it. **Custom** shows color pickers for background, text and accent (starting from the current look, kept for the next time). The picker and the `theme` command share the command's saved state: a terminal theme is saved as `theme apply <name>`, Custom as custom colors, Auto/Light/Dark clear it as `theme reset` does; `theme apply` checks that theme in the picker, `theme set` shows its colors under Custom, `theme reset` returns the panel to the host's theme. The panel reports a pick as `{ theme, scheme, colors? }`: `(themeChange)` in Angular, `onThemeChange` in React, `@theme-change` in Vue, `callbacks.onThemeChange` on `CliPanelController` (`controller.pickTheme(name, colors?)` and `setCustomThemeColor(key, '#rrggbb')` pick from code). The host's own theme changes do not fire it. `themePicker: false` hides the picker.
 - **Send key** (phones): the panel's keyboard button (Send key in the ⋮ menu of a narrow panel) lists the keys phone keyboards lack: Ctrl+C, Ctrl+L, Ctrl+A/E/U/K/W/Y/D, Esc, Tab, Shift+Tab, ↑/↓ (history), and "Ctrl + key" (the next letter typed gets Ctrl; the button shows it). The keys of the full-screen command running (its `controls.keys`, e.g. nano's Save and Exit) come first. Keys are sent as real keydowns to the active terminal, which keeps the focus. `sendKeys: false` hides it. The same helpers are exported for hosts with their own key bars: `sendTerminalKey`, `sendTerminalKeyPress`, `CLI_SEND_KEYS`, `CLI_KEY_PRESSES`, `ctrlLetterPress`, `CliStickyModifier`, `applyStickyCtrlToKeyboard`.
 - The dropdowns and the context menu use the theme too. Stylesheets can override the CSS variables (`--cli-panel-bg`, `--cli-panel-accent`, `--cli-panel-font`, `--cli-panel-radius`, ... listed at the top of `@qodalis/cli-panel/assets/cli-panel.css`).
-- `resolvePanelTheme(theme, prefersDark)` and `CliPanelPalettes` (from `@qodalis/cli-core`) give the resolved CSS variables and terminal theme, for hosts that style other parts of the page to match. Only the default and light themes ship in the first download: `await loadBuiltInThemes()` (cli-core) before `resolvePanelTheme` resolves any other built-in name, and `getBuiltInThemes()`, `BuiltInThemeNames` and `DefaultTheme`/`LightTheme` replace the removed `DefaultThemes`/`DefaultThemeInfos`. The last applied theme's colours are cached in `localStorage`, so a saved theme shows from the first paint.
+- `resolvePanelTheme(theme, prefersDark, look?)` and `CliPanelModernPalettes` / `CliPanelPalettes` (modern and legacy look; from `@qodalis/cli-core`) give the resolved CSS variables and terminal theme, for hosts that style other parts of the page to match. Only the default and light themes ship in the first download: `await loadBuiltInThemes()` (cli-core) before `resolvePanelTheme` resolves any other built-in name, and `getBuiltInThemes()`, `BuiltInThemeNames` and `DefaultTheme`/`LightTheme` replace the removed `DefaultThemes`/`DefaultThemeInfos`. The last applied theme's colours are cached in `localStorage`, so a saved theme shows from the first paint.
 
 ### Phones
 

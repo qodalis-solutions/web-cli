@@ -1,6 +1,7 @@
 /**
  * Sizes quoted in the docs, gzipped, in KB. One place to update: the engine is under its budget (size-budget.json;
- * `node tools/check-size.mjs` prints the bytes: 77040 of 77824 on 2026-12-28). The same numbers are written by hand
+ * raised to 80000 B for the UI refresh of #272; `node tools/check-size.mjs` prints the bytes: 77040 on 2026-12-28, measured
+ * again at release). The same numbers are written by hand
  * in the first paragraph of the `## v3.0.0` section of CHANGELOG.md: change both.
  */
 export const SIZES = {
@@ -10,6 +11,6 @@ export const SIZES = {
     engineGzipKb: '77.0',
     /** The same, in KiB (the unit of the budget) */
     engineGzipKib: '75.2',
-    /** The budget, KiB (size-budget.json: 77824 bytes) */
-    budgetKib: '76',
+    /** The budget, KiB (size-budget.json: 80000 bytes) */
+    budgetKib: '78',
 };

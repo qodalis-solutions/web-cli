@@ -34,6 +34,12 @@
       <td>{{ "docs.configuration.theme-desc" | translate }}</td>
     </tr>
     <tr>
+      <td><code>look</code></td>
+      <td><code>'modern' | 'legacy'</code></td>
+      <td><code>'modern'</code></td>
+      <td>{{ "docs.configuration.look-desc" | translate }}</td>
+    </tr>
+    <tr>
       <td><code>serverUrl</code></td>
       <td><code>string</code></td>
       <td><code>null</code></td>
@@ -408,6 +414,12 @@
       <td>Look of the panel and its terminals; see <a routerLink="/docs/configuration" fragment="panel-themes">Panel themes</a></td>
     </tr>
     <tr>
+      <td><code>look</code></td>
+      <td><code>'modern' | 'legacy'</code></td>
+      <td><code>'modern'</code></td>
+      <td>The look of every terminal in the panel; see <a routerLink="/docs/configuration" fragment="look">The look</a></td>
+    </tr>
+    <tr>
       <td><code>sendKeys</code></td>
       <td><code>boolean</code></td>
       <td><code>true</code></td>
@@ -432,6 +444,40 @@
     hideAlignment: 'end',
 &#125;;</code></pre>
 </div>
+
+<h2 id="look">The look</h2>
+<p>
+  <code>look</code> is <code>'modern'</code> (default) or <code>'legacy'</code>,
+  the look of Qodalis CLI 3.5. It works on <code>CliOptions</code> and on the
+  panel, which hands it to every terminal.
+</p>
+<ul>
+  <li>
+    <strong>Themes:</strong> <code>default</code> and <code>light</code> have new
+    palettes. The 3.5 palettes are the themes <code>legacy</code> and
+    <code>legacyLight</code>; under <code>look: 'legacy'</code>,
+    <code>default</code> and <code>light</code> are those. The panel has
+    matching palettes: <code>CliPanelModernPalettes</code> and
+    <code>CliPanelPalettes</code> (unchanged).
+  </li>
+  <li>
+    <strong>Welcome banner:</strong> one line under the modern look. The 3.5
+    banner is written under <code>'legacy'</code>. The welcome
+    <code>message</code> and <code>show</code> work as before.
+  </li>
+  <li>
+    <strong>Prompt:</strong> <code>path ❯</code>, with a muted user name, and a
+    red <code>❯</code> after a failed command. The legacy look keeps
+    <code>user:path$ </code>. A test or script that waits for
+    <code>$ </code> must wait for <code>❯</code> or set
+    <code>look: 'legacy'</code>.
+  </li>
+  <li>
+    <strong>Users:</strong> <code>configure set system.look modern|legacy</code>
+    wins over the host's option and applies on reload. Unset shows
+    <code>(host default)</code>.
+  </li>
+</ul>
 
 <h2 id="panel-themes">Panel themes</h2>
 <p>
