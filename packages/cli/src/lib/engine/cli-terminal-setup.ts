@@ -8,10 +8,8 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import { DefaultTheme } from '@qodalis/cli-core';
+import { overlayChunks } from '../overlay-chunks';
 import { CliDragDropService } from '../services/cli-drag-drop.service';
-
-/** Where the link tooltip loads from (replaceable for specs). */
-export const linkChunks = { overlays: () => import('../overlays') };
 
 /** Opens http, https and mailto links in a new tab; ignores every other scheme. */
 export function openTerminalLink(_event: MouseEvent, uri: string): void {
@@ -80,9 +78,10 @@ export function initializeTerminal(
     terminal.loadAddon(fitAddon);
     // The tooltip shows where a link really goes; without its chunk there is none
     const tip = (on: boolean) => (e: MouseEvent, uri: string) =>
-        void linkChunks
-            .overlays()
-            .then((m) => m.linkTip(terminal, on, e, uri), () => 0);
+        void overlayChunks
+            .suggestions()
+            .then((m) => m.linkTip(terminal, on, e, uri))
+            .catch(() => 0);
     terminal.options.linkHandler = {
         activate: openTerminalLink,
         hover: tip(true),

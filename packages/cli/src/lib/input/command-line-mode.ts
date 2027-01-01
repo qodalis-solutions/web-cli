@@ -13,6 +13,7 @@ import { CliCompletionEngine } from '../completion/cli-completion-engine';
 import { CliCommandHistory } from '../services/cli-command-history';
 import { Terminal } from '@xterm/xterm';
 import type { Suggestions } from '../overlays/suggestions';
+import { overlayChunks } from '../overlay-chunks';
 import {
     ICliCommandExecutorService,
     ICliExecutionContext,
@@ -42,8 +43,7 @@ export interface CommandLineModeHost {
     }): void;
 }
 
-/** Where the suggestion overlay loads from (replaceable for specs). */
-export const overlayChunks = { suggestions: () => import('../overlays') };
+export { overlayChunks };
 
 export class CommandLineMode implements IInputMode {
     private suggest?: Suggestions;
