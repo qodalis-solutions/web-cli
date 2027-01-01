@@ -302,16 +302,16 @@ describe('Server output v2: tables', () => {
     it('aligns typed columns (numbers right) and numbers rows with commands', () => {
         const numbered: string[] = [];
         expect(render(jobs, env({ numbered }))).toEqual([
-            '  Name   | State     |   Size | On',
-            '  --------------------------------',
-            '1 backup | ● running | 1.0 MB | ✓ ',
-            '2 prune  | ● failed  |        | ✗ ',
+            '  Name    State        Size  On',
+            '  ─────────────────────────────',
+            '1 backup  ● running  1.0 MB  ✓ ',
+            '2 prune   ● failed           ✗ ',
         ]);
         expect(numbered).toEqual(['jobs show backup', 'jobs show prune']);
     });
 
     it('does not number rows when nobody can type a number or there are more than 20', () => {
-        expect(render(jobs, env({ numbered: undefined }))[2]).toBe('backup | ● running | 1.0 MB | ✓ ');
+        expect(render(jobs, env({ numbered: undefined }))[2]).toBe('backup  ● running  1.0 MB  ✓ ');
         const many = { ...jobs, rows: Array.from({ length: 21 }, () => ['x', 'running', 1, true]), rowCommands: Array(21).fill('a') };
         const numbered: string[] = [];
         render(many as CliServerOutput, env({ numbered }));
@@ -321,13 +321,13 @@ describe('Server output v2: tables', () => {
     it('prints cards on a narrow terminal', () => {
         expect(render(jobs, env({ cols: 50, numbered: undefined }))).toEqual([
             'backup',
-            '  State : ● running',
-            '  Size  : 1.0 MB',
-            '  On    : ✓',
+            '  State  ● running',
+            '  Size   1.0 MB',
+            '  On     ✓',
             '',
             'prune',
-            '  State : ● failed',
-            '  On    : ✗',
+            '  State  ● failed',
+            '  On     ✗',
         ]);
     });
 
@@ -335,12 +335,12 @@ describe('Server output v2: tables', () => {
         const lines = render(jobs, env({ numbered: [] }));
         const widths = lines.map((l) => [...l].length);
         expect(new Set(widths).size).withContext(lines.join('\n')).toBe(1);
-        expect(lines[1].indexOf('-')).toBe(lines[0].indexOf('N'));
+        expect(lines[1].indexOf('─')).toBe(lines[0].indexOf('N'));
         const withEmptyLast = render(
             { type: 'table', headers: ['A', 'B'], columns: [{ title: 'A', type: 'text' }, { title: 'B', type: 'text' }], rows: [['x', null]] },
             env(),
         );
-        expect(withEmptyLast).toEqual(['A | B', '-----', 'x |  ']);
+        expect(withEmptyLast).toEqual(['A  B', '────', 'x   ']);
     });
 
     const config: CliServerOutput = {
@@ -378,13 +378,13 @@ describe('Server output v2: tables', () => {
         const cut = render(wide, env({ cols: 60 }));
         expect(cut.length).toBe(3);
         expect([...cut[2]].length).toBeLessThanOrEqual(60);
-        expect(cut[2]).toMatch(/^x+… \| y+… \| 1\.5 s$/);
+        expect(cut[2]).toMatch(/^x+… {2}y+… {2}1\.5 s$/);
         const tooWide: CliServerOutput = {
             ...wide,
             columns: [{ title: 'A', type: 'text' }, { title: 'B', type: 'text' }, { title: 'C', type: 'status' }],
             rows: [['x'.repeat(40), 'y'.repeat(40), 'z'.repeat(40)]],
         };
-        expect(render(tooWide, env({ cols: 60 }))).toEqual(['x'.repeat(40), `  B : ${'y'.repeat(40)}`, `  C : ${'z'.repeat(40)}`]);
+        expect(render(tooWide, env({ cols: 60 }))).toEqual(['x'.repeat(40), `  B  ${'y'.repeat(40)}`, `  C  ${'z'.repeat(40)}`]);
     });
 
     it('keeps cards under 60 columns even when a cut would fit', () => {
@@ -399,7 +399,7 @@ describe('Server output v2: tables', () => {
             rows: [{ name: 'a' } as any],
             page: { skip: 0, take: 1, total: 3, hasMore: true },
         };
-        expect(render(table, env({ rawCommand: 'jobs list' }))).toEqual(['Name', '----', 'a   ', 'Rows 1–1 of 3 · next: jobs list --skip 1']);
+        expect(render(table, env({ rawCommand: 'jobs list' }))).toEqual(['Name', '────', 'a   ', 'Rows 1–1 of 3 · next: jobs list --skip 1']);
     });
 
     it('filters and sorts the pager view', () => {
@@ -687,7 +687,7 @@ describe('Server output v2: spacing', () => {
                 table,
                 { type: 'text', value: 'bye', spans: [{ text: 'bye' }] },
             ]),
-        ).toEqual(['Server', 'one', 'two', '', 'A', '-', '1', '', '  K : 1', '', 'Jobs', 'A', '-', '1', '', 'bye']);
+        ).toEqual(['Server', 'one', 'two', '', 'A', '─', '1', '', '  K : 1', '', 'Jobs', 'A', '─', '1', '', 'bye']);
     });
 
     it('spaces plain v1 blocks the same way', () => {
@@ -707,7 +707,7 @@ describe('Server output v2: spacing', () => {
         const screen = show([table, { type: 'heading', text: 'H' }, { type: 'actions', items: [{ label: 'X', command: 'x' }] }]);
         expect(screen[0]).toBe('A');
         expect(screen.join('\n')).not.toContain('\n\n\n');
-        expect(screen).toEqual(['A', '-', '1', '', 'H', '  • X: x']);
+        expect(screen).toEqual(['A', '─', '1', '', 'H', '  • X: x']);
     });
 
     it('keeps the blank line when a block is redrawn in place', () => {
@@ -719,7 +719,7 @@ describe('Server output v2: spacing', () => {
             ],
             true,
         );
-        expect(screen).toEqual(['start', '', 'A', '-', '2']);
+        expect(screen).toEqual(['start', '', 'A', '─', '2']);
     });
 });
 
@@ -753,7 +753,7 @@ describe('Server output v2: truncation and numbering', () => {
         await executeOnServer(connection, 'node', { command: 'x' }, { command: 'x', args: {} } as any, context);
         expect(screen).toEqual([
             '  Name',
-            '  ----',
+            '  ────',
             '1 a   ',
             '2 b   ',
             '',

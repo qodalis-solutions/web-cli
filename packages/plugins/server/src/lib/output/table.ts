@@ -146,7 +146,7 @@ export function renderTable(table: TableBlock, options: TableRenderOptions): str
     const natural = titles.map((title, i) =>
         Math.max(displayWidth(title), ...rows.map((r) => displayWidth(r.cells[i] ?? ''))),
     );
-    const overhead = Math.max(0, natural.length - 1) * 3 + (hasNumbers ? numberWidth + 1 : 0);
+    const overhead = Math.max(0, natural.length - 1) * 2 + (hasNumbers ? numberWidth + 1 : 0);
     const widths =
         options.cols < CARDS_BELOW_COLUMNS ? null : fitColumnWidths(natural, columns, options.cols - overhead);
 
@@ -170,16 +170,16 @@ function renderGrid(
 ): string[] {
     const prefix = (n: string) => (numberWidth ? `${pad(numberLabel(n), numberWidth, 'right')} ` : '');
     const fit = (cell: string, i: number) => pad(truncateRendered(cell, widths[i]), widths[i], columnAlign(columns[i]));
-    const tableWidth = widths.reduce((s, w) => s + w + 3, -3);
+    const tableWidth = widths.reduce((s, w) => s + w + 2, -2);
     const lines = [
         prefix('') +
             titles
-                .map((title, i) => `${CliForegroundColor.Yellow}${fit(title, i)}${CliForegroundColor.Reset}`)
-                .join(' | '),
-        prefix('') + '-'.repeat(tableWidth),
+                .map((title, i) => bold(fit(title, i)))
+                .join('  '),
+        prefix('') + dim('─'.repeat(tableWidth)),
     ];
     for (const row of rows) {
-        lines.push(prefix(row.number) + row.cells.map((cell, i) => fit(cell, i)).join(' | '));
+        lines.push(prefix(row.number) + row.cells.map((cell, i) => fit(cell, i)).join('  '));
     }
     return lines;
 }
@@ -195,7 +195,7 @@ function renderCards(titles: string[], rows: { number: string; cells: string[] }
         for (let i = 1; i < columns.length; i++) {
             const value = row.cells[i] ?? '';
             if (!value) continue;
-            lines.push(`  ${CliForegroundColor.Yellow}${pad(titles[i], keyWidth)}${CliForegroundColor.Reset} : ${value}`);
+            lines.push(`  ${dim(pad(titles[i], keyWidth))}  ${value}`);
         }
     });
     return lines;
