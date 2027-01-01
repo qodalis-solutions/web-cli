@@ -82,6 +82,8 @@ export class ListOverlay {
     setItems(items: OverlayItem[]): void {
         const keep = this._items[this.selectedIndex]?.id;
         this._items = items;
+        // Without a description the label takes the whole row
+        this.element.toggleAttribute('data-plain', !items.some((i) => i.description));
         this.rows.forEach((r) => r.remove());
         this.rows = items.map((item, i) => {
             const row = this.doc.createElement('div');

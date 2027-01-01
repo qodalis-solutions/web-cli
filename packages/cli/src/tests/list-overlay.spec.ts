@@ -336,4 +336,18 @@ describe('ListOverlay', () => {
         ) as HTMLElement;
         expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(181);
     });
+
+    it('lets a label take the whole row when no item has a description', () => {
+        const o = make();
+        const long = 'x'.repeat(70);
+        o.setItems([{ id: 'a', label: long }]);
+        o.show();
+        o.placeAt({ left: 0, top: 0, maxWidth: 600, width: 600 });
+        const label = o.element.querySelector('.qd-overlay-label') as HTMLElement;
+        expect(label.getBoundingClientRect().width).toBeGreaterThan(600 * 0.45 + 20);
+        o.setItems([{ id: 'a', label: long, description: 'd' }]);
+        expect(label.isConnected).toBeFalse();
+        const capped = o.element.querySelector('.qd-overlay-label') as HTMLElement;
+        expect(capped.getBoundingClientRect().width).toBeLessThanOrEqual(600 * 0.45 + 1);
+    });
 });
