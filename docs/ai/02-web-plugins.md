@@ -480,6 +480,36 @@ const date = await context.reader.readDate('Due date:', { format: 'YYYY-MM-DD', 
 const files = await context.reader.readFile('Pick a file', { multiple: false });  // CliFileResult[] | null
 ```
 
+More options and two more controls (all optional, old calls keep working; the list below is the whole reader):
+
+```typescript
+// readLine: suggestions (Tab or → takes the ghost text), errors while typing, a length limit ("12/12")
+const fw = await context.reader.readLine('Framework: ', {
+    suggestions: ['Angular', 'React', 'Vue'],      // or (value) => string[] | Promise<string[]>
+    validateOnType: true,
+    maxLength: 12,
+});
+// readPassword: Ctrl+R shows or hides the text; validate runs on Enter
+const secret = await context.reader.readPassword('Secret: ', { reveal: true, validate: (v) => (v.length < 6 ? 'At least 6 characters' : null) });
+// readSelect / readMultiSelect: pageSize (window), Home/End/PageUp/PageDown, "8–14 of 42";
+// multi-select: min / max, `a` toggles all, `i` inverts (Ctrl+A / Ctrl+I while searchable)
+const tools = await context.reader.readMultiSelect('Tools:', options, { min: 2, max: 4, pageSize: 7 });
+// readNumber: step for ↑/↓, slider: true draws a track (needs min and max)
+const volume = await context.reader.readNumber('Volume:', { min: 0, max: 100, default: 40, slider: true });
+// readDate shows a month grid (←/→ day, ↑/↓ week, PageUp/PageDown month, `t` today); min and max dim the days outside
+// readText: several lines. submit 'enter' (default): Enter sends, Shift+Enter / Alt+Enter / Ctrl+J add a line;
+// 'ctrl-enter': Enter adds a line, Ctrl+Enter or Ctrl+D sends. maxLines (default 10) scrolls the rest
+const notes = await context.reader.readText('Notes:', { placeholder: 'What happened?', maxLines: 6, submit: 'enter' });
+// readSearch: the options come from a function called as the person types (debounced, default 150 ms).
+// A newer query aborts the older signal; a late answer is dropped; a rejection shows as the error row
+const user = await context.reader.readSearch('User:', async (query, signal) => {
+    const users = await context.http.get<{ id: string; name: string }[]>(`https://api.example.com/users?q=${encodeURIComponent(query)}`);
+    return signal.aborted ? [] : users.map((u) => ({ label: u.name, value: u.id }));
+}, { minChars: 2, allowCustom: false });                // string | null (the typed text with allowCustom)
+```
+
+Every prompt shows the same way: `? Question` with a hint line while open, `✔ Question  answer` when answered and `✕ Question  cancelled` when Esc or Ctrl+C cancelled it, and a prompt never wraps a line it redraws.
+
 ### State store and persistence
 
 Each root processor gets its own state store (`context.state`) configured by `stateConfiguration`; sub-commands share their root's store.

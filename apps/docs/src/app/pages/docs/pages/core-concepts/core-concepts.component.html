@@ -598,6 +598,7 @@ if [ -f notes.md ]; then cat notes.md; else echo "no notes"; fi</code></pre>
             <code>readPassword</code>, <code>readConfirm</code>,
             <code>readSelect</code>, <code>readMultiSelect</code>,
             <code>readNumber</code>, <code>readDate</code>,
+            <code>readText</code>, <code>readSearch</code>,
             <code>readFile</code>. See
             <a routerLink="/docs/core-concepts/input-reader">Input Reader</a>.
           </td>
@@ -1311,6 +1312,18 @@ theme current</code></pre>
           </td>
         </tr>
         <tr>
+          <td><code>readText(prompt, options?)</code></td>
+          <td>
+            {{ "docs.core-concepts.input-reader.readtext-desc" | translate }}
+          </td>
+        </tr>
+        <tr>
+          <td><code>readSearch(prompt, source, options?)</code></td>
+          <td>
+            {{ "docs.core-concepts.input-reader.readsearch-desc" | translate }}
+          </td>
+        </tr>
+        <tr>
           <td><code>readFile(prompt, options?)</code></td>
           <td>
             {{ "docs.core-concepts.input-reader.readfile-desc" | translate }}
@@ -1330,6 +1343,9 @@ const email = await reader.readLine('Email:', &#123;
     placeholder: 'user&#64;example.com',
     default: 'admin&#64;example.com',
     validate: (v) =&gt; !v.includes('&#64;') ? 'Must be a valid email' : null,
+    validateOnType: true,
+    suggestions: ['admin&#64;example.com', 'root&#64;example.com'],
+    maxLength: 60,
 &#125;);</code></pre>
     </div>
     <h3>
@@ -1337,8 +1353,8 @@ const email = await reader.readLine('Email:', &#123;
     </h3>
     <div class="code-block">
       <span class="code-label">readPassword</span>
-      <pre><code>const password = await reader.readPassword('Enter password:');
-// Input is masked with asterisks</code></pre>
+      <pre><code>const password = await reader.readPassword('Enter password:', &#123; reveal: true &#125;);
+// Input is masked; Ctrl+R shows or hides it</code></pre>
     </div>
     <h3>{{ "docs.core-concepts.input-reader.confirmation" | translate }}</h3>
     <div class="code-block">
@@ -1358,6 +1374,17 @@ if (confirmed) &#123;
     default: 10,
 &#125;);</code></pre>
     </div>
+    <h3>
+      {{ "docs.core-concepts.input-reader.reading-number-slider" | translate }}
+    </h3>
+    <div class="code-block">
+      <span class="code-label">readNumber</span>
+      <pre><code>// &#8593;/&#8595; change the value by 5
+const step = await reader.readNumber('Quantity:', &#123; min: 0, max: 100, step: 5 &#125;);
+
+// A slider track (needs min and max): &#8592;/&#8594; one step, PageUp/PageDown ten
+const volume = await reader.readNumber('Volume:', &#123; min: 0, max: 100, default: 40, slider: true &#125;);</code></pre>
+    </div>
     <h3>{{ "docs.core-concepts.input-reader.selection" | translate }}</h3>
     <div class="code-block">
       <span class="code-label">readSelect</span>
@@ -1367,7 +1394,7 @@ const framework = await reader.readSelect('Pick a framework:', [
     &#123; label: 'Vue', value: 'vue', description: 'Progressive framework', group: 'Frontend' &#125;,
     &#123; label: 'Express', value: 'express', description: 'Node.js framework', group: 'Backend' &#125;,
     &#123; label: 'Legacy', value: 'legacy', description: 'Deprecated', disabled: true &#125;,
-], &#123; searchable: true, default: 'react' &#125;);</code></pre>
+], &#123; searchable: true, default: 'react', pageSize: 7 &#125;);</code></pre>
     </div>
     <h3>{{ "docs.core-concepts.input-reader.inline-select" | translate }}</h3>
     <div class="code-block">
@@ -1382,12 +1409,12 @@ const size = await reader.readSelectInline('Size:', [
     <h3>{{ "docs.core-concepts.input-reader.multi-select" | translate }}</h3>
     <div class="code-block">
       <span class="code-label">readMultiSelect</span>
-      <pre><code>// With pre-checked items, search, and select-all (press 'a')
+      <pre><code>// With pre-checked items, a 1 to 2 limit, and toggle-all ('a') and invert ('i')
 const toppings = await reader.readMultiSelect('Choose toppings:', [
     &#123; label: 'Cheese', value: 'cheese', checked: true &#125;,
     &#123; label: 'Pepperoni', value: 'pepperoni' &#125;,
     &#123; label: 'Pineapple', value: 'pineapple', description: 'Controversial!' &#125;,
-], &#123; searchable: true &#125;);</code></pre>
+], &#123; min: 1, max: 2 &#125;);</code></pre>
     </div>
     <h3>{{ "docs.core-concepts.input-reader.reading-date" | translate }}</h3>
     <div class="code-block">
@@ -1397,6 +1424,25 @@ const toppings = await reader.readMultiSelect('Choose toppings:', [
     min: '2024-01-01',
     max: '2030-12-31',
 &#125;);</code></pre>
+    </div>
+    <h3>{{ "docs.core-concepts.input-reader.reading-text" | translate }}</h3>
+    <div class="code-block">
+      <span class="code-label">readText</span>
+      <pre><code>// Enter submits, Shift+Enter adds a line; long text scrolls
+const message = await reader.readText('Message:', &#123;
+    placeholder: 'Say something',
+    maxLines: 6,
+    submit: 'enter',
+&#125;);</code></pre>
+    </div>
+    <h3>{{ "docs.core-concepts.input-reader.reading-search" | translate }}</h3>
+    <div class="code-block">
+      <span class="code-label">readSearch</span>
+      <pre><code>// The source runs as the person types; a newer query aborts the older signal
+const id = await reader.readSearch('User:', async (query, signal) =&gt; &#123;
+    const res = await fetch(`/api/users?q=$&#123;encodeURIComponent(query)&#125;`, &#123; signal &#125;);
+    return (await res.json()).map((u) =&gt; (&#123; label: u.name, value: u.id &#125;));
+&#125;, &#123; minChars: 2, debounceMs: 200 &#125;);</code></pre>
     </div>
     <h3>{{ "docs.core-concepts.input-reader.reading-file" | translate }}</h3>
     <div class="code-block">

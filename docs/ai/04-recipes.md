@@ -244,4 +244,18 @@ expect(result.stderr.join('\n')).toContain('Not created');      // writeWarning 
 ```
 
 - Every `reader` method resolves `null` on Ctrl+C/Escape: check it before using the value.
+- Pick the control by the shape of the answer: a short value `readLine` (`suggestions`, `validateOnType`, `maxLength`), a secret `readPassword` (`reveal`), a choice `readSelect` / `readSelectInline` / `readConfirm`, several choices `readMultiSelect` (`min`, `max`), a quantity `readNumber` (`step`, or `slider: true` with `min` and `max`), a day `readDate` (month grid), a message or description `readText` (several lines; `submit: 'enter'` for a chat line, `'ctrl-enter'` when Enter should add a line), a choice from a list that is long or lives elsewhere `readSearch`.
+- A search select: give `readSearch` a function `(query, signal) => options`. Return `[]` for a query you stopped caring about when `signal.aborted`; a rejection shows its message under the input and keeps the previous results. `minChars` holds the first call back, `allowCustom: true` accepts the typed text when nothing matches.
+
+```typescript
+const city = await reader.readSearch('City:', async (query) => {
+    const hits = await context.http.get<{ id: string; name: string }[]>(`https://api.example.com/cities?q=${encodeURIComponent(query)}`);
+    return hits.map((c) => ({ label: c.name, value: c.id }));
+}, { minChars: 2, placeholder: 'start typing' });
+if (city === null) return writer.writeWarning('Cancelled');
+
+const notes = await reader.readText('Notes:', { maxLines: 6, validate: (v) => (v.trim() ? null : 'Write something') });
+```
+
+- In tests `CliTestHarness.setReaderResponses` queues the answer for every reader method, `readText` and `readSearch` included.
 - `readConfirm` resolves `boolean | null`; `!confirmed` treats abort as "no".
