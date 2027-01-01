@@ -5,7 +5,15 @@ import {
     ICliExecutionContext,
 } from '@qodalis/cli-core';
 import { CliEnvironmentScope, ICliEnvironment, ICliEnvironment_TOKEN } from '../services/cli-environment';
-import { CLI_ENV_GLOBAL_PERMISSION, parseAssignments } from './cli-env-parse';
+import type { CLI_ENV_GLOBAL_PERMISSION as Permission, parseAssignments as Parse } from './cli-env-parse';
+
+/** Given by the eager caller: a lazy chunk does not import eager modules as values. */
+let parseAssignments: typeof Parse;
+let CLI_ENV_GLOBAL_PERMISSION: typeof Permission;
+export const share = (parse: typeof Parse, permission: typeof Permission): void => {
+    parseAssignments = parse;
+    CLI_ENV_GLOBAL_PERMISSION = permission;
+};
 
 /** The scope `--global` selects, or undefined (and an error) when not allowed. */
 function savedScope(

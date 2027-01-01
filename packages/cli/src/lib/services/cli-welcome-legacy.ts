@@ -1,6 +1,5 @@
 import { CliForegroundColor, ICliExecutionContext } from '@qodalis/cli-core';
-import { LIBRARY_VERSION } from '../version';
-import { resolveCliBranding } from '../constants';
+import type { resolveCliBranding } from '../constants';
 
 /**
  * The welcome banner of 3.6.0 (`look: 'legacy'`), finished: every line but the art is wrapped at words with `wrap`;
@@ -9,12 +8,14 @@ import { resolveCliBranding } from '../constants';
 export function legacyWelcome(
     context: ICliExecutionContext,
     wrap: (line: string, cols: number) => string[],
+    /** From the eager caller: a lazy chunk does not import eager modules as values. */
+    branding: ReturnType<typeof resolveCliBranding>,
+    version: string,
 ): string[] {
     const cols = context.terminal.cols;
-    const branding = resolveCliBranding(context.options?.branding);
     const art = branding.art(cols);
     return [
-        `🚀 Welcome to ${branding.name} [Version ${context.writer.wrapInColor(LIBRARY_VERSION, CliForegroundColor.Green)}]`,
+        `🚀 Welcome to ${branding.name} [Version ${context.writer.wrapInColor(version, CliForegroundColor.Green)}]`,
         `(c) ${new Date().getFullYear()} Qodalis Solutions. All rights reserved.`,
         art,
         '',

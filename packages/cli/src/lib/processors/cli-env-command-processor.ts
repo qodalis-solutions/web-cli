@@ -15,13 +15,13 @@ import {
 } from '../services/cli-environment';
 import { LIBRARY_VERSION } from '../version';
 import { lazyBody } from './lazy-body';
-import { CLI_ENV_GLOBAL_PERMISSION } from './cli-env-parse';
+import { CLI_ENV_GLOBAL_PERMISSION, parseAssignments } from './cli-env-parse';
 
 export { CLI_ENV_GLOBAL_PERMISSION, parseAssignments } from './cli-env-parse';
 
 /** Where the code of `export`, `unset` and `env` loads from (replaceable for specs). */
 export const envChunks = {
-    body: () => import('./cli-env-body').then((m) => m.envBody),
+    body: () => import('./cli-env-body').then((m) => (m.share(parseAssignments, CLI_ENV_GLOBAL_PERMISSION), m.envBody)),
 };
 
 const env = lazyBody(envChunks, 'the environment commands');

@@ -68,7 +68,7 @@ export const welcomeModule: ICliWelcomeModule = {
                 const chunk = await welcomeChunks
                     .legacy()
                     .catch(() => undefined);
-                lines = chunk?.legacyWelcome(context, wrapWelcomeLine);
+                lines = chunk?.legacyWelcome(context, wrapWelcomeLine, resolveCliBranding(context.options?.branding), LIBRARY_VERSION);
             }
             lines ??= modernWelcomeLines(context).flatMap((line) =>
                 wrapWelcomeLine(line, cols),
