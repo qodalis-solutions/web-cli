@@ -63,7 +63,7 @@ A job is picked by name (any case) or ID and looked up on every connected server
 | `server jobs runs` | | List the latest runs of every job, newest first (`--job`, `--status`, `-n`) |
 | `server jobs stats` | | Run statistics of the last 24 hours: runs, outcomes, success rate, average and p95 duration, in total and per job |
 | `server jobs logs <name\|id>` | | Print the log entries of the latest run, or of one run |
-| `server jobs edit <name\|id>` | | Interactively edit description, group, tags (comma-separated, `-` clears them), cron schedule or interval, max retries, timeout and overlap policy (`skip`, `queue`, `cancel`) |
+| `server jobs edit <name\|id>` | | Edit in a form: description, group, tags (comma-separated, `-` clears them), cron schedule or interval, max retries, timeout and overlap policy (`skip`, `queue`, `cancel`) |
 | `server jobs watch` | | Follow job events live; Ctrl+C stops |
 
 | Flag | Applies to | Default | Description |
@@ -81,7 +81,7 @@ A job is picked by name (any case) or ID and looked up on every connected server
 
 `history clear` and `history rm` ask before deleting unless `--yes` is given; running runs are never deleted, and deleting needs `jobs:manage` on a protected server (servers 1.0.0-beta.21). `runs` and `stats` need `jobs:read`. A job named `clear` or `rm` still shows its history with `server jobs history clear`.
 
-`edit` asks for each setting; press Enter to keep a value and Ctrl+C or Escape to cancel. Nothing is sent until you confirm. A job that exists on several servers needs `--server`.
+`edit` opens one form that starts from the job's current values: Tab moves between fields, Ctrl+S submits, Escape cancels. Nothing is sent until you confirm the change. A job that exists on several servers needs `--server`.
 
 ```bash
 server jobs

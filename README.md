@@ -176,6 +176,34 @@ export const greetModule: ICliModule = {
 
 Register it like any plugin: the `modules` input/prop, `resolveCliModuleProvider(greetModule)` in Angular, or `engine.registerModule(greetModule)`. To publish a reusable plugin, scaffold it with [`qd init`](https://cli.qodalis.com/docs/qd) (`npm i -g qodalis`; `qd` is also `qodalis`) and publish it with `qd publish`. See [Core concepts](https://cli.qodalis.com/docs/core-concepts) and [Create a plugin](https://cli.qodalis.com/docs/create-plugin).
 
+## Output and input
+
+Since 3.7 the terminal has a refreshed look (`look: 'legacy'` keeps the 3.6 one). A command draws its output through `context.view`: tables, key/value blocks, trees, lists, sections, errors with a hint, badges, live task lists and tabs. Captured output (a pipe, a file, `$(...)`) gets the same data as plain text, so scripts keep working. Always `await` a call.
+
+```typescript
+async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
+    await context.view.table(
+        ['Name', { header: 'Size', align: 'right' }],
+        [['core', 12], ['cli', { text: '80 KB', status: 'success' }]],
+        { title: 'Packages' },
+    );
+    await context.view.keyValue({ Version: '3.7.0', Look: 'modern' }, { title: 'Engine' });
+}
+```
+
+`context.reader` asks for input: `readLine` (with `validate`, `validateOnType`, `suggestions`, `maxLength`), `readPassword` (`reveal`, `validate`), `readConfirm`, `readSelect` and `readMultiSelect` (paging, `min`/`max`), `readNumber` (`step`, `slider`), `readDate`, `readFile`, `readText` (several lines), `readSearch` (results from a source as you type), `readSteps` (Esc goes back a step) and `readForm`, which asks for several values on one screen and shows fields with a `section` as tabs:
+
+```typescript
+const values = await context.reader.readForm('New server', [
+    { name: 'name', label: 'Name', kind: 'text', required: true },
+    { name: 'url', label: 'URL', kind: 'text', placeholder: 'http://localhost:8047' },
+    { name: 'secure', label: 'Require sign-in', kind: 'confirm', default: true },
+]);
+if (values === null) return; // cancelled
+```
+
+See [Core concepts](https://cli.qodalis.com/docs/core-concepts) for every view method and control.
+
 ## Configuration
 
 Options go to the `options` input/prop or the `CliEngine` constructor:
@@ -197,9 +225,10 @@ All options are listed in [Configuration](https://cli.qodalis.com/docs/configura
 - **Shell-like command line**: `&&`, `||`, `;`, pipes, `>`/`>>` redirects, aliases, history search, tab completion and readline shortcuts (`hotkeys` lists them).
 - **Built-in commands**: `help`, `theme`, `pkg`, `history`, `alias` in the engine; `json`, `diff`, `random`, `timestamp`, `convert`, `color`, `clipboard`, `ps`/`kill`, `htop` and more in the packages of the presets, loaded on first use. See [Built-in commands](https://cli.qodalis.com/docs/built-in-commands).
 - **Runtime packages**: `pkg add guid` installs a plugin from npm (unpkg or jsdelivr) without rebuilding the app. `pkg browse`, `pkg search` and `pkg info` read the [plugin store](https://plugins.qodalis.com), which checks that a version fits the CLI and pins the hash of its bundle; [publish yours](https://cli.qodalis.com/docs/publishing-plugins) with `pkg publish`.
-- **Interactive input**: line, password, confirm, select, multi-select and number prompts, progress bars, spinners and a full-screen mode for editors and games.
+- **Output view**: `context.view` draws tables, key/value blocks, trees, lists, errors with a hint, task lists and tabs in one style.
+- **Interactive input**: line, password, confirm, select, multi-select, number, date, file, multi-line text and search prompts, multi-field forms (with sections as tabs) and step-by-step questions, progress bars, spinners and a full-screen mode for editors and games.
 - **Themes**: 29 built-in themes, custom colors and fonts.
-- **Panel**: a dockable panel with tabs, split panes, resizing and maximize.
+- **Panel**: a dockable panel with tabs, split panes, resizing and maximize. Tabs drag to reorder, reopen after closing, have keyboard shortcuts (Alt+T, Alt+W, Alt+1…9) and a list of all tabs, and can be restored after a reload (`persistTabs`).
 - **Users and permissions** (users plugin): login, `su`, groups, permissions and per-user history.
 - **Server integration**: run commands on a backend, stream output, open a remote shell, browse the server filesystem, query databases with the data explorer.
 - **i18n**: 10 language packs.

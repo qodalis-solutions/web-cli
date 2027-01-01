@@ -28,7 +28,7 @@ A host that builds its own terminal adds `aiModule` (exported by `@qodalis/cli-a
 | Command | Does |
 |---|---|
 | `ai <request>` | One turn in a new conversation; prints the conversation id at the end |
-| `ai chat [--continue <id>]` | A conversation: reads a line, runs the turn, repeats. An empty line, Ctrl+C or Escape at the prompt ends it. `--continue` goes on with a conversation (an interrupted one runs again) |
+| `ai chat [--continue <id>]` | A conversation: reads a message (several lines: Shift+Enter adds one), runs the turn, repeats. An empty line, Ctrl+C or Escape at the prompt ends it. `--continue` goes on with a conversation (an interrupted one runs again) |
 | `ai history [--json]` | Your conversations (`--page`, `--size`) |
 | `ai show <id> [--json]` | The messages of a conversation |
 | `ai usage [--json]` | Your token usage by day |

@@ -67,7 +67,7 @@ All modes expose the same commands, services and rules: they share one contract 
 
 | Mode | Initial account |
 |---|---|
-| Local | None. On first boot the terminal asks you to create the administrator (name, email, password, home directory). |
+| Local | None. On first boot the terminal asks you to create the administrator in one form (name, email, password, home directory). |
 | Local with `seedUsers` | The seeded accounts, with `defaultPassword` (`root` when unset, and then they must choose a new password at first sign-in). |
 | Server | `root` (group `admin`). Without the server's `defaultAdminPassword`, the server generates a random password, prints it once in its log and requires a change at first sign-in. |
 
@@ -91,7 +91,7 @@ usersModule.configure({
 | `logout` | `exit` | | Sign out; after `su`, return to the previous user |
 | `su <user>`, `su - <user>` | | | Switch user on top of the current session |
 | `passwd [user]` | | login (`users:update` for others) | Change your password, or reset another user's |
-| `adduser [name]` | `useradd` | `users:create` | Create a user; asks for missing fields |
+| `adduser [name]` | `useradd` | `users:create` | Create a user; asks for missing fields in one form |
 | `usermod <user>` | | `users:update` | Change a user |
 | `userdel <user>` | `deluser` | `users:delete` | Delete a user, their password and sessions (asks first) |
 | `listusers` | `users` | `users:read` | List users |

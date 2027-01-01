@@ -40,6 +40,22 @@ export const greetModule: ICliModule = {
 };
 ```
 
+A command draws through `context.view` and asks through `context.reader`:
+
+```typescript
+async processCommand(command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
+    const values = await context.reader.readForm('Deploy', [
+        { name: 'target', label: 'Target', kind: 'select', required: true, options: [
+            { label: 'Staging', value: 'staging' },
+            { label: 'Production', value: 'production' },
+        ] },
+        { name: 'replicas', label: 'Replicas', kind: 'number', min: 1, max: 10, default: 2 },
+    ]);
+    if (values === null) return; // cancelled
+    await context.view.keyValue(values as Record<string, string | number>, { title: 'Deploying' });
+}
+```
+
 Hosts register the module through the `modules` input/prop, `resolveCliModuleProvider()` (Angular) or `engine.registerModule()`.
 
 ## Main types
@@ -50,7 +66,8 @@ Hosts register the module through the `modules` input/prop, `resolveCliModulePro
 | `ICliCommandProcessor` | A command: `command`, `description`, `parameters`, sub-command `processors`, `processCommand()` |
 | `ICliExecutionContext` | Passed to every command: `writer`, `reader`, `state`, `http`, `clipboard`, `spinner`, `progressBar`, `services`, full-screen mode, abort signal |
 | `ICliTerminalWriter` | Output: `writeln`, `writeSuccess`, `writeError`, `writeTable`, `writeJson`, `writeBox`, `wrapInColor`, ... |
-| `ICliInputReader` | Prompts: `readLine`, `readPassword`, `readConfirm`, `readSelect`, `readMultiSelect`, `readNumber`, `readDate`, `readFile` |
+| `ICliInputReader` | Prompts: `readLine` (`validate`, `validateOnType`, `suggestions`, `maxLength`), `readPassword` (`reveal`, `validate`), `readConfirm`, `readSelect`, `readSelectInline`, `readMultiSelect` (paging, `min`/`max`), `readNumber` (`step`, `slider`), `readDate`, `readFile`, `readText` (several lines), `readSearch`, `readForm` (several fields on one screen; a `section` becomes a tab) and `readSteps` |
+| `ICliOutputView` | `context.view`: `table`, `keyValue`, `tree`, `list`, `section`, `error` (with a `hint`), `hint`, `badge`, `tasks` and `tabs`. Captured output (pipes, `$(...)`) gets plain text. Always `await` a call |
 | `CliProcessCommand` | The parsed command: `command`, `value`, `positionals`, `args` (typed by the parameter descriptors), `rawArgs` (every option value as typed), `rawCommand` |
 | `CliRunOptions`, `CliCommandResult`, `runCommand` | Calling a command from code: `context.run(command, { signal, timeoutMs, capture, interactive, inContext, input })` gives `{ exitCode, data, output, error }`; `runCommand(context, command, options)` is `context.run` with a fallback for hosts that predate it |
 | `CliCommandDescription` | What `registry.describe()` and `help --json` list: every command, sub-command and parameter, as JSON |

@@ -52,7 +52,7 @@ The processor classes are in the entry point `@qodalis/cli-system/processors`; i
 |---|---|---|---|
 | `ps` |  | List running and recent processes | nothing |
 | `kill` |  | Stop a running process by its PID | nothing |
-| `services` |  | List, start, stop and restart background services (permission `system:services`) | nothing |
+| `services` |  | List, start, stop and restart background services; `services info <name>` shows the details, and `--tabs` (`-t`) browses them and the log as tabs (permission `system:services`) | nothing |
 | `uname` | `sysinfo` | Print system and browser information | nothing |
 | `uptime` |  | How long the terminal has been up | the module starts the `uptime-tracker` daemon (`onInit`) |
 | `screen` |  | Screen, viewport and terminal dimensions | nothing |

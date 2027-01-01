@@ -61,6 +61,22 @@ The panel's theme picker (Auto, Light, Dark, Custom colors and the terminal them
 
 See [Panel themes](https://cli.qodalis.com/docs/configuration#panel-themes).
 
+### Tabs
+
+`persistTabs`, `panelId` and `tabShortcuts` are props of `CliPanel`, next to `options`:
+
+| Input | Default | What it does |
+| --- | --- | --- |
+| `persistTabs` | `false` | Restores the tabs (renamed titles, order, active tab, pane layout) after a reload, from `localStorage` under `qodalis-cli-panel:tabs:<panelId>`. Running commands and the scrollback are not kept. |
+| `panelId` | `'default'` | Names the panel in storage keys, so several panels on one page keep their own tabs. Give each panel an id when there is more than one. |
+| `tabShortcuts` | `true` | Keyboard shortcuts while focus is inside the panel. |
+
+Shortcuts: `Alt+1`…`Alt+8` activate a tab, `Alt+9` the last one, `Alt+T` opens a tab, `Alt+W` closes the active one, `Alt+Shift+T` reopens the last closed tab (the last 10 are kept), `Alt+Shift+←`/`→` move the active tab. Tabs also drag to reorder, and when they do not fit the strip scrolls and a `⌄` button lists them all. The three options are read once, at mount.
+
+```vue
+<CliPanel persist-tabs panel-id="main" :options="{ position: 'bottom' }" />
+```
+
 ## Exports
 
 | Export | Purpose |
