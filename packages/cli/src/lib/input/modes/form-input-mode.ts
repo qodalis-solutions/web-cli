@@ -7,6 +7,7 @@ import {
 } from '@qodalis/cli-core';
 import { IInputMode, InputModeHost } from '../input-mode';
 import { InputModeBase } from './input-mode-base';
+import { oneLine } from '../one-line';
 import { applyEditingKey, CliKillRing, CliLineBuffer } from '../cli-line-buffer';
 
 const codePoints = (text: string): string[] => Array.from(text);
@@ -17,6 +18,7 @@ const RIGHT = ['\x1b[C', '\x1bOC'];
 const SHIFT_TAB = '\x1b[Z';
 const CTRL_S = '\x13';
 const TEXT_KINDS = ['text', 'password', 'number', 'date'];
+const SUBMIT = '\u0000submit';
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** The state of one field: text kinds edit `text` at `cursor`, the others hold `value`. */
@@ -35,6 +37,8 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
     private readonly state = new Map<string, FieldState>();
     private readonly killRing: CliKillRing = { text: '' };
     private current = 0;
+    /** The current field by name (or SUBMIT): a `when` that hides a field above it must not move the focus. */
+    private currentKey = '';
     private scroll = 0;
     private formError: string | null = null;
     private sub: IInputMode | 'loading' | null = null;
@@ -51,9 +55,12 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
         for (const field of fields) {
             this.state.set(field.name, this.initial(field));
         }
+        this.currentKey = this.shown()[0]?.name ?? SUBMIT;
     }
 
     activate(): void {
+        // The host activates the form again when a child control pops: the form is redrawn by `done`
+        if (this.sub) return;
         this.host.terminal.write('\x1b[?25l');
         this.hint(['tab next', 'shift+tab back', 'enter next', 'ctrl+s submit', 'esc cancel']);
         this.renderAll();
@@ -65,16 +72,30 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
         this.cancel();
     }
 
+    override handleKeyEvent(event: KeyboardEvent): boolean {
+        // Esc or Ctrl+C while a child control's code loads: nothing opens afterwards
+        if (this.sub === 'loading' && (event.code === 'Escape' || (event.code === 'KeyC' && event.ctrlKey))) {
+            this.sub = null;
+        }
+        return super.handleKeyEvent(event);
+    }
+
     onResize(): void {
         if (this.sub) return;
+        this.clearFromFirstRow();
         this.renderAll();
     }
 
     async handleInput(data: string): Promise<void> {
         if (this.sub) return;
-        if (this.formError) {
-            this.formError = null;
-        }
+        const hadError = this.formError !== null;
+        this.formError = null;
+        await this.handle(data);
+        // An error a key cleared is no longer drawn, even when the key changed nothing
+        if (hadError && !this.isResolved && !this.sub) this.renderAll();
+    }
+
+    private async handle(data: string): Promise<void> {
         if (data === CTRL_S) {
             this.submit();
             return;
@@ -87,7 +108,7 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
             if (data === '\r' || data === ' ') this.submit();
             else this.renderAll();
         } else {
-            await this.handleField(this.shown()[this.current], data);
+            await this.handleField(this.sync()[this.current], data);
         }
     }
 
@@ -110,7 +131,7 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
                 return { text, cursor: 0, value: text };
             }
             default: {
-                const text = d == null ? '' : String(d);
+                const text = d == null ? '' : oneLine(String(d));
                 return { text, cursor: text.length, value: null };
             }
         }
@@ -146,13 +167,28 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
         return this.fields.filter((f) => !f.when || f.when({ ...all }));
     }
 
+    /** The shown fields, with the current index found again from the current field's name. */
+    private sync(): CliFormField[] {
+        const fields = this.shown();
+        let index = this.currentKey === SUBMIT ? fields.length : fields.findIndex((f) => f.name === this.currentKey);
+        if (index < 0) index = Math.min(this.current, fields.length);
+        this.setCurrent(index, fields);
+        return fields;
+    }
+
+    private setCurrent(index: number, fields: CliFormField[]): void {
+        this.current = index;
+        this.currentKey = index >= fields.length ? SUBMIT : fields[index].name;
+    }
+
     private onSubmitRow(): boolean {
-        return this.current >= this.shown().length;
+        return this.sync().length === this.current;
     }
 
     private go(direction: 1 | -1): void {
-        const count = this.shown().length + 1;
-        this.current = (this.current + direction + count) % count;
+        const fields = this.sync();
+        const count = fields.length + 1;
+        this.setCurrent((this.current + direction + count) % count, fields);
         this.renderAll();
     }
 
@@ -221,7 +257,7 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
             if (s.cursor > 0) s.cursor -= codePoints(s.text.slice(0, s.cursor)).pop()!.length;
         } else if (RIGHT.includes(data)) {
             if (s.cursor < s.text.length) s.cursor += codePoints(s.text.slice(s.cursor))[0].length;
-        } else if (this.editingKey(s, data)) {
+        } else if (this.editingKey(field, s, data)) {
             // Home/End, Ctrl+A/E/U/K/W/Y
         } else if (data.startsWith('\x1b')) {
             return;
@@ -236,11 +272,13 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
         this.renderAll();
     }
 
-    private editingKey(s: FieldState, data: string): boolean {
+    private editingKey(field: CliFormField, s: FieldState, data: string): boolean {
         const buffer = new CliLineBuffer();
         buffer.setText(s.text);
         buffer.cursorPosition = s.cursor;
-        if (!applyEditingKey(buffer, data, this.killRing)) return false;
+        // A password's cut text never enters the ring the visible fields share
+        const ring = field.kind === 'password' ? { text: '' } : this.killRing;
+        if (!applyEditingKey(buffer, data, ring)) return false;
         s.text = buffer.text;
         s.cursor = buffer.cursorPosition;
         return true;
@@ -251,9 +289,6 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
     private async open(field: CliFormField): Promise<void> {
         const s = this.state.get(field.name)!;
         this.sub = 'loading';
-        const below = this.rows;
-        // Under the form's last row: the control starts on a fresh row there
-        this.host.terminal.write(`${below > 0 ? `\x1b[${below}B` : ''}\r\n`);
         const done = (answer: unknown): void => {
             if (answer != null) {
                 if (field.kind === 'multiselect') s.value = answer;
@@ -263,25 +298,33 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
                 }
             }
             this.sub = null;
-            // The control left its answered line on the fresh row: erase it, go back to the form's first row
-            this.host.terminal.write(`\x1b[A\x1b[2K\r${below + 1 > 0 ? `\x1b[${below + 1}A` : ''}`);
+            // The control left its answered line where the form began: erase it and draw the form there again
+            this.host.terminal.write('\x1b[A\r\x1b[J');
             this.renderAll();
         };
+        // Load first: nothing is drawn or pushed for a form that was cancelled in the meantime
+        const loaded =
+            field.kind === 'multiselect'
+                ? (await import('./multi-select-input-mode')).MultiSelectInputMode
+                : (await import('./text-input-mode')).TextInputMode;
+        if (this.isResolved || this.sub !== 'loading') return;
         let mode: IInputMode;
         if (field.kind === 'multiselect') {
-            const { MultiSelectInputMode } = await import('./multi-select-input-mode');
             const chosen = new Set(s.value as string[]);
-            const options = (field.options ?? []).map((o) => ({ ...o, checked: chosen.has(o.value) }));
-            mode = new MultiSelectInputMode(this.host, (v) => done(v), field.label, options, { searchable: options.length > 12 });
+            const options = (field.options ?? []).map((o) => ({ ...o, label: oneLine(o.label), checked: chosen.has(o.value) }));
+            mode = new (loaded as typeof import('./multi-select-input-mode').MultiSelectInputMode)(
+                this.host, (v) => done(v), oneLine(field.label), options, { searchable: options.length > 12 });
         } else {
-            const { TextInputMode } = await import('./text-input-mode');
-            mode = new TextInputMode(this.host, (v) => done(v), field.label, {
-                default: s.text,
-                placeholder: field.placeholder,
-                submit: 'enter',
-            });
+            mode = new (loaded as typeof import('./text-input-mode').TextInputMode)(
+                this.host, (v) => done(v), oneLine(field.label), {
+                    default: s.text,
+                    placeholder: field.placeholder,
+                    submit: 'enter',
+                });
         }
-        if (this.sub !== 'loading') return; // cancelled while loading
+        // The form gives its rows to the control, which starts on the form's first row
+        this.clearExtraLines();
+        this.host.terminal.write('\r\x1b[2K');
         this.sub = mode;
         this.host.pushMode(mode);
     }
@@ -332,14 +375,14 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
     }
 
     private submit(): void {
-        const fields = this.shown();
+        const fields = this.sync();
         const values: Record<string, unknown> = {};
         for (const field of fields) values[field.name] = this.result(field, this.read(field));
         for (let i = 0; i < fields.length; i++) {
             const message = this.problem(fields[i], values);
             if (message) {
-                this.current = i;
-                this.formError = message;
+                this.setCurrent(i, fields);
+                this.formError = oneLine(message);
                 this.renderAll();
                 return;
             }
@@ -385,16 +428,15 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
     }
 
     private renderAll(): void {
-        const fields = this.shown();
+        const fields = this.sync();
         const slots = fields.length + 1;
-        this.current = Math.min(this.current, slots - 1);
         const size = this.windowSize();
         if (this.current < this.scroll) this.scroll = this.current;
         if (this.current >= this.scroll + size) this.scroll = this.current - size + 1;
         this.scroll = Math.max(0, Math.min(this.scroll, slots - size));
 
         const cols = this.host.getTerminalCols();
-        const widest = Math.max(1, ...fields.map((f) => visibleLength(f.label)));
+        const widest = Math.max(1, ...fields.map((f) => visibleLength(oneLine(f.label))));
         const labelCol = Math.max(3, Math.min(widest + 4, Math.floor(cols / 3)));
 
         this.clearExtraLines();
@@ -413,7 +455,7 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
             }
         }
         if (end < slots) this.rowOf(`\x1b[2m  \u2193 ${slots - end} more\x1b[0m`);
-        const help = fields[this.current]?.help;
+        const help = oneLine(fields[this.current]?.help);
         if (help) this.rowOf(`\x1b[2m  ${help}\x1b[0m`);
         if (this.formError && this.current >= fields.length) this.rowOf(`  \x1b[31m\u2715 ${this.formError}\x1b[0m`);
         this.writeFooterRows();
@@ -427,7 +469,7 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
 
     private fieldRow(field: CliFormField, current: boolean, labelCol: number, cols: number): string {
         const lead = current ? '  \x1b[36m\u276F\x1b[0m ' : '    ';
-        const name = truncateToWidth(field.label, labelCol - 2);
+        const name = truncateToWidth(oneLine(field.label), labelCol - 2);
         const padded = name + ' '.repeat(Math.max(0, labelCol - visibleLength(name)));
         const label = current ? `\x1b[1m${padded}\x1b[0m` : `\x1b[2m${padded}\x1b[0m`;
         const room = Math.max(1, cols - 1 - 4 - labelCol);
@@ -436,9 +478,9 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
 
     private valueCell(field: CliFormField, current: boolean, room: number): string {
         const s = this.state.get(field.name)!;
-        const shown = this.display(field);
+        const shown = oneLine(this.display(field));
         if (!shown) {
-            const hint = field.placeholder ? truncateToWidth(field.placeholder, Math.max(0, room - 1), '') : '';
+            const hint = field.placeholder ? truncateToWidth(oneLine(field.placeholder), Math.max(0, room - 1), '') : '';
             const none = field.kind === 'multiselect' ? 'none' : '';
             if (current && TEXT_KINDS.includes(field.kind)) return `\x1b[7m \x1b[0m\x1b[2m${hint}\x1b[0m`;
             return `\x1b[2m${hint || none}\x1b[0m`;
@@ -449,7 +491,7 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
             const at = codePoints(s.text.slice(0, s.cursor)).length;
             let start = 0;
             let used = visibleLength(chars.slice(0, at).join(''));
-            while (used > room - 1 && start < at) {
+            while (used + visibleLength(chars[at] ?? ' ') > room && start < at) {
                 used -= visibleLength(chars[start]);
                 start++;
             }

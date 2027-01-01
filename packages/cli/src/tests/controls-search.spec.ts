@@ -31,6 +31,8 @@ class ScreenHost implements InputModeHost {
     }
     popMode(): void {
         this.stack.pop();
+        // the real host activates the mode that becomes current again
+        this.top?.activate?.();
     }
     get ready(): boolean {
         return typeof this.top?.activate === 'function';
@@ -47,7 +49,7 @@ class ScreenHost implements InputModeHost {
     async type(text: string): Promise<void> {
         for (const ch of text) await this.key(ch);
     }
-    pressed(init: { key?: string; code?: string }): boolean {
+    pressed(init: { key?: string; code?: string; ctrlKey?: boolean }): boolean {
         return this.top.handleKeyEvent(init as KeyboardEvent);
     }
     async screen(): Promise<string[]> {
@@ -284,5 +286,51 @@ describe('readSearch (search select)', () => {
         expect(screen.every((l) => l.length <= 40)).toBeTrue();
         host.pressed({ code: 'Escape' });
         await result;
+    });
+    it('Ctrl+C with a query clears it first, like Esc', async () => {
+        const { result } = await open(() => opts('Paris'));
+        await host.type('pa');
+        expect(host.pressed({ code: 'KeyC', ctrlKey: true } as any)).toBeFalse();
+        expect(host.prompts).toBe(1);
+        expect(host.pressed({ code: 'KeyC', ctrlKey: true } as any)).toBeFalse();
+        expect(await result).toBeNull();
+    });
+
+    it('a newline in a label or in the rejected message stays on one row', async () => {
+        let fail = false;
+        const { result } = await open(() => (fail ? Promise.reject(new Error('Request failed\n502 Bad Gateway')) : [{ label: 'Pa\nris', value: 'p', description: 'd\r\ne' }]));
+        await advance(0);
+        fail = true;
+        await host.type('x');
+        await advance(160);
+        const screen = await host.screen();
+        expect(screen.some((l) => l.includes('✕ Request failed 502 Bad Gateway'))).toBeTrue();
+        expect(screen.some((l) => l.includes('Pa ris'))).toBeTrue();
+        host.pressed({ code: 'Escape' });
+        host.pressed({ code: 'Escape' });
+        await result;
+        expect(await host.screen()).toEqual(['✕ City  cancelled']);
+    });
+
+    it('a long query scrolls so its end stays visible', async () => {
+        const { result } = await open(() => [], undefined, 40, 12);
+        await host.type('a'.repeat(45) + 'END');
+        const row = (await host.screen()).find((l) => l.includes('/')) ?? '';
+        expect(row).toContain('END');
+        expect(row.length).toBeLessThanOrEqual(39);
+        host.pressed({ code: 'Escape' });
+        host.pressed({ code: 'Escape' });
+        await result;
+    });
+
+    it('a resize then Esc leaves one cancelled line', async () => {
+        const { result } = await open(() => opts(...Array.from({ length: 30 }, (_, i) => `A fairly long city name number ${i + 1} in the list`)));
+        await advance(0);
+        (host as any).cols = 40;
+        host.terminal.resize(40, 24);
+        host.top.onResize?.(40, 24);
+        host.pressed({ code: 'Escape' });
+        await result;
+        expect(await host.screen()).toEqual(['✕ City  cancelled']);
     });
 });

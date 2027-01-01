@@ -1,6 +1,7 @@
-import { CliSearchOptions, CliSearchSource, CliSelectOption, truncateToWidth } from '@qodalis/cli-core';
+import { CliSearchOptions, CliSearchSource, CliSelectOption, truncateToWidth, visibleLength } from '@qodalis/cli-core';
 import { InputModeHost } from '../input-mode';
 import { InputModeBase } from './input-mode-base';
+import { oneLine } from '../one-line';
 
 const codePoints = (text: string): string[] => Array.from(text);
 
@@ -42,7 +43,8 @@ export class SearchInputMode extends InputModeBase<string> {
     }
 
     override handleKeyEvent(event: KeyboardEvent): boolean {
-        if (event.code === 'Escape' && this.query.length > 0) {
+        const interrupt = event.code === 'Escape' || (event.code === 'KeyC' && event.ctrlKey);
+        if (interrupt && this.query.length > 0) {
             this.setQuery('');
             return false;
         }
@@ -78,8 +80,8 @@ export class SearchInputMode extends InputModeBase<string> {
     }
 
     onResize(): void {
+        this.clearFromFirstRow();
         this.renderAll();
-        this.refit();
     }
 
     protected override cancel(): void {
@@ -154,13 +156,15 @@ export class SearchInputMode extends InputModeBase<string> {
         try {
             const found = await this.source(this.query, controller.signal);
             if (seq !== this.seq || this.isResolved) return;
-            this.results = (found ?? []).filter((o) => !o.disabled);
+            this.results = (found ?? [])
+                .filter((o) => !o.disabled)
+                .map((o) => ({ ...o, label: oneLine(o.label), description: o.description ? oneLine(o.description) : o.description }));
             this.selected = 0;
             this.scroll = 0;
             this.error(null);
         } catch (e) {
             if (seq !== this.seq || this.isResolved) return;
-            this.error(e instanceof Error ? e.message : String(e));
+            this.error(oneLine(e instanceof Error ? e.message : String(e)));
         }
         this.busy = false;
         this.answered = true;
@@ -218,10 +222,24 @@ export class SearchInputMode extends InputModeBase<string> {
         this.clearExtraLines();
         this.host.terminal.write('\x1b[2K\r' + this.question(this.label(this.promptText)));
 
-        const placeholder = this.options?.placeholder;
-        const input = this.query
-            ? `  \x1b[2m/\x1b[0m ${this.query}\x1b[7m \x1b[0m`
-            : `  \x1b[2m/\x1b[0m \x1b[7m \x1b[0m${placeholder ? `\x1b[2m${truncateToWidth(placeholder, 40, '')}\x1b[0m` : ''}`;
+        const cols = this.host.getTerminalCols();
+        const room = Math.max(1, cols - 1 - 4);
+        const placeholder = oneLine(this.options?.placeholder);
+        let input: string;
+        if (this.query) {
+            // Keep the end of a long query and the cursor cell in view; a dim ellipsis marks the cut start
+            const chars = Array.from(oneLine(this.query));
+            let used = 1;
+            let start = chars.length;
+            while (start > 0 && used + visibleLength(chars[start - 1]) <= room - (start > 1 ? 1 : 0)) {
+                start--;
+                used += visibleLength(chars[start]);
+            }
+            const lead = start > 0 ? '\x1b[2m\u2026\x1b[0m' : '';
+            input = `  \x1b[2m/\x1b[0m ${lead}${chars.slice(start).join('')}\x1b[7m \x1b[0m`;
+        } else {
+            input = `  \x1b[2m/\x1b[0m \x1b[7m \x1b[0m${placeholder ? `\x1b[2m${truncateToWidth(placeholder, Math.min(40, Math.max(0, room - 1)), '')}\x1b[0m` : ''}`;
+        }
         this.rowOf(input);
 
         const missing = this.missing();

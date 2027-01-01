@@ -29,6 +29,8 @@ class ScreenHost implements InputModeHost {
     }
     popMode(): void {
         this.stack.pop();
+        // the real host activates the mode that becomes current again
+        this.top?.activate?.();
     }
     get ready(): boolean {
         return typeof this.top?.activate === 'function';
@@ -275,6 +277,46 @@ describe('readText (multi-line text)', () => {
         expect(screen.length).toBeLessThanOrEqual(10);
         expect(screen.every((l) => l.length <= 40)).toBeTrue();
         expect(screen[0].startsWith('? Note')).toBeTrue();
+        host.pressed({ code: 'Escape' });
+        await result;
+    });
+    it('a resize then Esc leaves one cancelled line', async () => {
+        const { result } = await open();
+        await host.key('x'.repeat(60) + '\n' + 'y'.repeat(60));
+        await host.screen();
+        host.resize(40, 12);
+        const during = await host.screen();
+        host.pressed({ code: 'Escape' });
+        await result;
+        expect(await host.screen()).withContext(JSON.stringify(during)).toEqual(['✕ Note  cancelled']);
+    });
+
+    it('a newline in the validate message stays on one row', async () => {
+        const { result } = await open({ validate: () => 'bad\nworse' });
+        await host.type('a');
+        await host.key('\r');
+        expect((await host.screen()).some((l) => l.includes('✕ bad worse'))).toBeTrue();
+        host.pressed({ code: 'Escape' });
+        await result;
+        expect(await host.screen()).toEqual(['✕ Note  cancelled']);
+    });
+
+    it('a paste is cut to 10,000 lines with an error row', async () => {
+        const { result } = await open();
+        await host.key('x\n'.repeat(12000));
+        expect((await host.screen()).some((l) => l.includes('Pasted text was cut to 10,000 lines'))).toBeTrue();
+        await host.key('\r');
+        const value = (await result) as string;
+        expect(value.split('\n').length).toBe(10000);
+    });
+
+    it('a wide character under the cursor at the right edge keeps the row inside the width', async () => {
+        const { result } = await open(undefined, 30);
+        await host.key('a'.repeat(27) + '漢字');
+        await host.key(LEFT);
+        const row = (await host.viewport()).find((l) => l.startsWith('  ❯ ')) ?? '';
+        expect(row.length).toBeLessThanOrEqual(29);
+        expect(row).not.toContain('…');
         host.pressed({ code: 'Escape' });
         await result;
     });

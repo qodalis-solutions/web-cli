@@ -31,6 +31,8 @@ class ScreenHost implements InputModeHost {
     }
     popMode(): void {
         this.stack.pop();
+        // the real host activates the mode that becomes current again
+        this.top?.activate?.();
     }
     get ready(): boolean {
         return typeof this.top?.activate === 'function';

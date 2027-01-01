@@ -70,7 +70,7 @@ class LoadingMode implements IInputMode {
     async replayInto(mode: IInputMode): Promise<string[]> {
         const queue = this.typed.splice(0);
         for (let i = 0; i < queue.length; i++) {
-            if ((mode as unknown as { isResolved?: boolean }).isResolved) return queue.slice(i);
+            if (mode.isResolved) return queue.slice(i);
             await mode.handleInput(queue[i]);
         }
         return [];
@@ -206,7 +206,7 @@ export class CliInputReader implements ICliInputReader {
             });
             // Subscribed before the mode is pushed: a mode may answer inside its own `activate`
             watch.abort = this.host.onAbort?.subscribe(() =>
-                (mode as { cancelPrompt?: () => void }).cancelPrompt?.());
+                mode.cancelPrompt?.());
             this.host.pushMode(mode);
             replayed = keys.replayInto(mode).then((rest) => {
                 this.keepAhead(rest);
@@ -294,8 +294,19 @@ export class CliInputReader implements ICliInputReader {
     }
 
     async readSteps(steps: CliStep[], _options?: CliStepsOptions): Promise<Record<string, unknown> | null> {
-        const { runSteps } = await loadMode('steps', this.loaders.steps);
-        return runSteps(this, this.host, steps);
+        // An abort while the chunk loads: no step is asked for a command that has ended
+        let aborted = false;
+        const watch = this.host.onAbort?.subscribe(() => {
+            aborted = true;
+        });
+        let module: Awaited<ReturnType<typeof this.loaders.steps>>;
+        try {
+            module = await loadMode('steps', this.loaders.steps);
+        } finally {
+            watch?.unsubscribe();
+        }
+        if (aborted) return null;
+        return module.runSteps(this, this.host, steps);
     }
 
     readFile(prompt: string, options?: CliFilePickerOptions): Promise<CliFileResult[] | null> {

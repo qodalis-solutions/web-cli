@@ -29,6 +29,8 @@ class ScreenHost implements InputModeHost {
     }
     popMode(): void {
         this.stack.pop();
+        // the real host activates the mode that becomes current again
+        this.top?.activate?.();
     }
     get ready(): boolean {
         return typeof this.top?.activate === 'function';
@@ -186,5 +188,46 @@ describe('readSteps', () => {
         host.onAbort.next();
         expect(await result).toBeNull();
         expect(asked).toEqual(['a']);
+    });
+    it('an answer of a step that is hidden after going back is removed from the result and from values', async () => {
+        const seen: any[] = [];
+        const steps = [
+            line('a', 'A'),
+            { ...line('b', 'B'), when: (v: any) => v['a'] === 'x' },
+            { ...line('c', 'C'), ask: (r: any, values: any) => (seen.push({ ...values }), r.readLine('C: ')) },
+        ];
+        const { result } = await start(steps);
+        await waitPrompt();
+        await host.type('x');
+        await host.key('\r');
+        await new Promise((r) => setTimeout(r, 30));
+        await waitPrompt();
+        await host.type('b1');
+        await host.key('\r');
+        await new Promise((r) => setTimeout(r, 30));
+        await waitPrompt();
+        host.pressed({ code: 'Escape' });
+        await new Promise((r) => setTimeout(r, 30));
+        await waitPrompt();
+        host.pressed({ code: 'Escape' });
+        await new Promise((r) => setTimeout(r, 30));
+        await waitPrompt();
+        await host.key('\x15');
+        await host.type('y');
+        await host.key('\r');
+        await new Promise((r) => setTimeout(r, 30));
+        await waitPrompt();
+        await host.type('c1');
+        await host.key('\r');
+        expect(await result).toEqual({ a: 'y', c: 'c1' });
+        expect(seen[seen.length - 1]).toEqual({ a: 'y' });
+    });
+
+    it('the abort erases the "Step n of m" line', async () => {
+        const { result } = await start([line('a', 'Name'), line('b', 'Email')]);
+        await waitPrompt();
+        host.onAbort.next();
+        expect(await result).toBeNull();
+        expect(await host.screen()).toEqual(['✕ Name  cancelled']);
     });
 });

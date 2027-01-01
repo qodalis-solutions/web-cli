@@ -1,6 +1,7 @@
 import { CliTextOptions, truncateToWidth, visibleLength } from '@qodalis/cli-core';
 import { InputModeHost } from '../input-mode';
 import { InputModeBase } from './input-mode-base';
+import { oneLine } from '../one-line';
 import { applyEditingKey, CliKillRing, CliLineBuffer } from '../cli-line-buffer';
 
 const codePoints = (text: string): string[] => Array.from(text);
@@ -11,6 +12,8 @@ const RIGHT = ['\x1b[C', '\x1bOC'];
 const DELETE = '\x1b[3~';
 const NEWLINE_KEYS = ['\x1b\r', '\n'];
 const PREFIX_WIDTH = 4;
+const MAX_PASTE_LINES = 10000;
+const MAX_PASTE_CHARS = 1024 * 1024;
 
 /**
  * Input mode for multi-line text. The text is drawn as rows under the question
@@ -104,8 +107,8 @@ export class TextInputMode extends InputModeBase<string> {
     }
 
     onResize(): void {
+        this.clearFromFirstRow();
         this.renderAll();
-        this.refit();
     }
 
     // ── Editing ──────────────────────────────────────────────────────
@@ -127,7 +130,7 @@ export class TextInputMode extends InputModeBase<string> {
         const error = this.options?.validate?.(text) ?? null;
         if (error) {
             this.hasError = true;
-            this.error(error);
+            this.error(oneLine(error));
             this.renderAll();
             return;
         }
@@ -228,14 +231,23 @@ export class TextInputMode extends InputModeBase<string> {
 
     /** Typed or pasted text: newlines kept, other control characters and key sequences dropped. */
     private insert(data: string): void {
-        const text = data
+        let text = data
             .replace(/\x1b\[20[01]~/g, '')
             .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
             .replace(/\r\n?/g, '\n')
             .replace(/\t/g, '    ')
             .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '');
         if (!text) return;
-        const parts = text.split('\n');
+        let cut: string | null = null;
+        if (text.length > MAX_PASTE_CHARS) {
+            text = text.slice(0, MAX_PASTE_CHARS);
+            cut = 'Pasted text was cut to 1 MB';
+        }
+        let parts = text.split('\n');
+        if (parts.length > MAX_PASTE_LINES) {
+            parts = parts.slice(0, MAX_PASTE_LINES);
+            cut = 'Pasted text was cut to 10,000 lines';
+        }
         const after = this.current.slice(this.col);
         const before = this.current.slice(0, this.col);
         if (parts.length === 1) {
@@ -243,9 +255,20 @@ export class TextInputMode extends InputModeBase<string> {
             this.col += parts[0].length;
         } else {
             const last = parts[parts.length - 1];
-            this.lines.splice(this.line, 1, before + parts[0], ...parts.slice(1, -1), last + after);
+            // Array spread, not call arguments: a long paste must not overflow the argument limit
+            this.lines = [
+                ...this.lines.slice(0, this.line),
+                before + parts[0],
+                ...parts.slice(1, -1),
+                last + after,
+                ...this.lines.slice(this.line + 1),
+            ];
             this.line += parts.length - 1;
             this.col = last.length;
+        }
+        if (cut) {
+            this.hasError = true;
+            this.error(cut);
         }
         this.goal = this.cellsBefore();
         this.renderAll();
@@ -293,7 +316,7 @@ export class TextInputMode extends InputModeBase<string> {
             return lead + truncateToWidth(line, room);
         }
         if (this.value() === '' && this.options?.placeholder) {
-            const hint = truncateToWidth(this.options.placeholder, Math.max(0, room - 1), '');
+            const hint = truncateToWidth(oneLine(this.options.placeholder), Math.max(0, room - 1), '');
             return `${lead}\x1b[7m \x1b[0m\x1b[2m${hint}\x1b[0m`;
         }
         // Slide the window along the line so the cursor cell stays inside it
@@ -301,7 +324,7 @@ export class TextInputMode extends InputModeBase<string> {
         const index0 = codePoints(line.slice(0, this.col)).length;
         let start = 0;
         let used = visibleLength(chars.slice(0, index0).join(''));
-        while (used > room - 1 && start < index0) {
+        while (used + visibleLength(chars[index0] ?? ' ') > room && start < index0) {
             used -= visibleLength(chars[start]);
             start++;
         }

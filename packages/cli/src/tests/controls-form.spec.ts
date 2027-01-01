@@ -29,6 +29,8 @@ class ScreenHost implements InputModeHost {
     }
     popMode(): void {
         this.stack.pop();
+        // the real host activates the mode that becomes current again
+        this.top?.activate?.();
     }
     get ready(): boolean {
         return typeof this.top?.activate === 'function';
@@ -211,6 +213,8 @@ describe('readForm', () => {
         const screen = await rowsOf();
         expect(screen.some((l) => l.includes('Groups    finance, it, sales (3)'))).toBeTrue();
         expect(screen.filter((l) => l.startsWith('✔')).length).toBe(0);
+        expect(screen.filter((l) => l.startsWith('? New user')).length).toBe(1);
+        expect(screen.filter((l) => l.includes('Groups')).length).toBe(1);
         await host.key(CTRL_S);
         expect((await result)?.['groups']).toEqual(['finance', 'it', 'sales']);
     });
@@ -359,5 +363,96 @@ describe('readForm', () => {
         expect(view.every((l) => l.length <= 30)).toBeTrue();
         await host.key(CTRL_S);
         expect(await result).toEqual({ n: '漢字'.repeat(20) });
+    });
+    it('a child control on a 40x10 terminal leaves one form after it returns', async () => {
+        const fields = [
+            ...Array.from({ length: 6 }, (_, i) => ({ name: `f${i}`, label: `Fld ${i}`, kind: 'text', default: `v${i}` })),
+            { name: 'g', label: 'Groups', kind: 'multiselect', default: ['a'], options: [{ label: 'a', value: 'a' }, { label: 'b', value: 'b' }] },
+        ];
+        const { result } = await open(fields, undefined, 40, 10);
+        for (let i = 0; i < 6; i++) await host.key(DOWN);
+        await host.key(' ');
+        await until(() => host.depth === 3 && host.ready);
+        await host.key(DOWN);
+        await host.key(' ');
+        await host.key('\r');
+        await until(() => host.depth === 2);
+        const screen = await host.screen();
+        expect(screen.filter((l) => l.startsWith('? New user')).length).toBe(1);
+        expect(screen.some((l) => l.startsWith('  ❯ Groups'))).toBeTrue();
+        await host.key(CTRL_S);
+        expect((await result)?.['g']).toEqual(['a', 'b']);
+    });
+
+    it('Esc while the child control loads cancels cleanly and no child opens afterwards', async () => {
+        const { result } = await open(userFields());
+        for (let i = 0; i < 4; i++) await host.key('\t');
+        const opening = host.top.handleInput(' ');
+        host.pressed({ code: 'Escape' });
+        await opening;
+        expect(await result).toBeNull();
+        await new Promise((r) => setTimeout(r, 30));
+        expect(host.depth).toBe(1);
+        expect(await host.screen()).toEqual(['✕ New user  cancelled']);
+    });
+
+    it('a resize then Esc leaves one cancelled line', async () => {
+        const fields = [{ name: 'a', label: 'A', kind: 'text', default: 'x'.repeat(60) }];
+        const { result } = await open(fields);
+        host.resize(40, 12);
+        host.pressed({ code: 'Escape' });
+        await result;
+        expect(await host.screen()).toEqual(['✕ New user  cancelled']);
+    });
+
+    it('a newline in help or in an error message stays on one row', async () => {
+        const fields = [{ name: 'a', label: 'A', kind: 'text', help: 'line1\nline2', validate: () => 'bad\nworse' }];
+        const { result } = await open(fields);
+        await host.key(CTRL_S);
+        const screen = await host.screen();
+        expect(screen.some((l) => l.includes('✕ bad worse'))).toBeTrue();
+        host.pressed({ code: 'Escape' });
+        await result;
+        expect(await host.screen()).toEqual(['✕ New user  cancelled']);
+    });
+
+    it('the focus follows the field when a when() above it hides the field', async () => {
+        const fields = [
+            { name: 'note', label: 'Note', kind: 'text', when: (v: any) => v['name'] === '' },
+            { name: 'name', label: 'Name', kind: 'text' },
+        ];
+        const { result } = await open(fields);
+        await host.key('\t');
+        await host.type('ab');
+        expect((await rowsOf('  ❯ Name'))[0]).toBe('  ❯ Name    ab');
+        await host.key('\r');
+        expect(host.prompts).toBe(1);
+        await host.key(CTRL_S);
+        expect(await result).toEqual({ name: 'ab' });
+    });
+
+    it('a password cut never reaches the kill ring of a visible field', async () => {
+        const fields = [
+            { name: 'name', label: 'Name', kind: 'text' },
+            { name: 'pw', label: 'Password', kind: 'password', default: 'secret' },
+        ];
+        const { result } = await open(fields);
+        await host.key('\t');
+        await host.key('\x15');
+        await host.key(SHIFT_TAB);
+        await host.key('\x19');
+        await host.key(CTRL_S);
+        expect(await result).toEqual({ name: '', pw: '' });
+    });
+
+    it('an error that a key cleared is no longer drawn', async () => {
+        const fields = [{ name: 'a', label: 'A', kind: 'text', required: true }, { name: 'c', label: 'C', kind: 'confirm' }];
+        const { result } = await open(fields);
+        await host.key(CTRL_S);
+        expect((await rowsOf()).some((l) => l.includes('A is required'))).toBeTrue();
+        await host.key('\x1b[5~');
+        expect((await rowsOf()).some((l) => l.includes('is required'))).toBeFalse();
+        host.pressed({ code: 'Escape' });
+        await result;
     });
 });
