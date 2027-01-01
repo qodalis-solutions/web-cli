@@ -739,6 +739,8 @@ function createQueuedReader(queue: any[]): ICliInputReader {
         readDate: async () => next() ?? null,
         readText: async () => next() ?? '',
         readSearch: async () => next() ?? null,
+        readForm: async () => next() ?? null,
+        readSteps: async () => next() ?? null,
         readFile: async () => next() ?? null,
     };
 }

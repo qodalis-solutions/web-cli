@@ -10,6 +10,10 @@ import {
     CliTextOptions,
     CliSearchOptions,
     CliSearchSource,
+    CliFormField,
+    CliFormOptions,
+    CliStep,
+    CliStepsOptions,
     CliPasswordOptions,
     CliFilePickerOptions,
     CliFileResult,
@@ -85,6 +89,8 @@ export class CliInputReader implements ICliInputReader {
         date: () => import('../input/modes/date-input-mode'),
         text: () => import('../input/modes/text-input-mode'),
         search: () => import('../input/modes/search-input-mode'),
+        form: () => import('../input/modes/form-input-mode'),
+        steps: () => import('../input/steps'),
         file: () => import('../input/modes/file-input-mode'),
     };
 
@@ -206,6 +212,16 @@ export class CliInputReader implements ICliInputReader {
     readSearch(prompt: string, source: CliSearchSource, options?: CliSearchOptions): Promise<string | null> {
         return this.readLazy('search', this.loaders.search, (m, resolve: (v: string | null) => void) =>
             new m.SearchInputMode(this.host, resolve, prompt, source, options));
+    }
+
+    readForm(title: string, fields: CliFormField[], options?: CliFormOptions): Promise<Record<string, unknown> | null> {
+        return this.readLazy('form', this.loaders.form, (m, resolve: (v: Record<string, unknown> | null) => void) =>
+            new m.FormInputMode(this.host, resolve, title, fields, options));
+    }
+
+    async readSteps(steps: CliStep[], _options?: CliStepsOptions): Promise<Record<string, unknown> | null> {
+        const { runSteps } = await loadMode('steps', this.loaders.steps);
+        return runSteps(this, this.host, steps);
     }
 
     readFile(prompt: string, options?: CliFilePickerOptions): Promise<CliFileResult[] | null> {

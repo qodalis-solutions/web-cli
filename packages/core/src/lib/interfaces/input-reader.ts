@@ -173,6 +173,77 @@ export interface CliSearchOptions {
     pageSize?: number;
 }
 
+/** The kind of a form field: how it is edited and what value it gives. */
+export type CliFormFieldKind =
+    | 'text'
+    | 'password'
+    | 'number'
+    | 'confirm'
+    | 'select'
+    | 'multiselect'
+    | 'date'
+    | 'textarea';
+
+/**
+ * A field of readForm. The value is a string for `text`, `password`, `textarea`, `date` (`YYYY-MM-DD`)
+ * and `select`, a number (or `null` when left empty) for `number`, a boolean for `confirm`,
+ * and a string array for `multiselect`.
+ */
+export interface CliFormField {
+    /** The key of the value in the result */
+    name: string;
+    /** The label shown in the aligned column */
+    label: string;
+    kind: CliFormFieldKind;
+    /** The field must not be empty (an empty text, no selected option, an empty number or date) */
+    required?: boolean;
+    /** The starting value (of the kind's value type) */
+    default?: unknown;
+    /** Dim text shown while a text-like field is empty */
+    placeholder?: string;
+    /** A dim line shown under the form while this field is current */
+    help?: string;
+    /** The options of a `select` or `multiselect` field */
+    options?: CliSelectOption[];
+    /** Lowest number (`number`) or earliest date `YYYY-MM-DD` (`date`) */
+    min?: number | string;
+    /** Highest number (`number`) or latest date `YYYY-MM-DD` (`date`) */
+    max?: number | string;
+    /** Reserved for numbers: the step of the value (kept for the answer's shape; typing is free) */
+    step?: number;
+    /** Called on submit with the field's value and every shown field's value: an error message, or null */
+    validate?: (value: unknown, values: Record<string, unknown>) => string | null;
+    /** The field is shown (and returned) only while this is true for the current values */
+    when?: (values: Record<string, unknown>) => boolean;
+}
+
+/**
+ * Options for readForm.
+ */
+export interface CliFormOptions {
+    /** The text of the submit row (default `Submit`) */
+    submitLabel?: string;
+}
+
+/**
+ * A step of readSteps.
+ */
+export interface CliStep {
+    /** The key of the answer in the result */
+    name: string;
+    /** Shown in the dim line `Step 2 of 4 · <title>` */
+    title: string;
+    /** Asks the step; `null` (Esc) goes back to the previous step. `values` holds the answers so far (also this step's old one). */
+    ask: (reader: ICliInputReader, values: Record<string, unknown>) => Promise<unknown | null>;
+    /** The step is asked (and counted) only while this is true for the answers so far */
+    when?: (values: Record<string, unknown>) => boolean;
+}
+
+/**
+ * Options for readSteps (none yet).
+ */
+export type CliStepsOptions = Record<string, never>;
+
 /**
  * Provides interactive input reading from the terminal.
  * All methods resolve with `null` when the user aborts (Ctrl+C or Escape).
@@ -261,6 +332,23 @@ export interface ICliInputReader {
      * @returns The chosen option's value (or the typed text with `allowCustom`), or null if aborted
      */
     readSearch(prompt: string, source: CliSearchSource, options?: CliSearchOptions): Promise<string | null>;
+
+    /**
+     * Read several values in one form.
+     * @param title - The title of the form
+     * @param fields - The fields, in order
+     * @param options - Optional submit label
+     * @returns The value of every shown field by name, or null if aborted
+     */
+    readForm(title: string, fields: CliFormField[], options?: CliFormOptions): Promise<Record<string, unknown> | null>;
+
+    /**
+     * Ask a short series of steps; Esc goes back one step.
+     * @param steps - The steps, in order
+     * @param options - Reserved
+     * @returns The answer of every asked step by name, or null if the first step was cancelled or the command aborted
+     */
+    readSteps(steps: CliStep[], options?: CliStepsOptions): Promise<Record<string, unknown> | null>;
 
     /**
      * Read file(s) via the environment's file picker dialog.
