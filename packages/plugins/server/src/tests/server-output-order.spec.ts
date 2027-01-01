@@ -3,7 +3,7 @@ import { CliTestHarness } from '@qodalis/cli-testing';
 import { executeOnServer, CliServerProxyProcessor } from '../lib/cli-server-proxy-processor';
 
 /** A context whose view draws after a short delay, as a real view does while its renderer loads: order is then a property of the sink. */
-function fakeContext(signal?: AbortSignal) {
+function fakeContext(signal?: AbortSignal, gate: Promise<void> = Promise.resolve()) {
     const screen: string[] = [];
     const plain = (t: string) => t.replace(/\x1b\[[0-9;]*m/g, '');
     const cell = (c: any): string => (c === null || c === undefined ? '' : typeof c === 'object' ? c.text : String(c));
@@ -20,6 +20,7 @@ function fakeContext(signal?: AbortSignal) {
         wrapInColor: (t: string) => t,
     };
     const view: any = {
+        ready: () => gate,
         table: async (columns: any[], rows: any[][]) => {
             await wait();
             screen.push(`TABLE ${columns.map(cell).join(' | ')}`);
@@ -107,6 +108,20 @@ describe('server response blocks keep the order the server sent them', () => {
         expect(screen.length).toBe(after);
         expect(screen).not.toContain('last');
         expect(screen).not.toContain('KV k=v');
+    });
+
+    it('a legacy block still waiting for the view when Ctrl+C comes draws nothing', async () => {
+        const controller = new AbortController();
+        let open!: () => void;
+        const gate = new Promise<void>((resolve) => (open = resolve));
+        const { context, screen } = fakeContext(controller.signal, gate);
+        const running = run([blocks[0]], context, false);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        controller.abort();
+        await running;
+        open();
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        expect(screen).toEqual([]);
     });
 
     it('a table piped to another command arrives as plain text', async () => {

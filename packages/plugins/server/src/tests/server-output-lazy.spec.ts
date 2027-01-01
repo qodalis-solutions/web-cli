@@ -23,6 +23,7 @@ function fakeContext(interactive = false) {
     // The view: the data as lines, after a tick (a real view loads its renderer first), so the order is a test
     const cell = (c: any): string => (c === null || c === undefined ? '' : typeof c === 'object' ? c.text : String(c));
     const view: any = {
+        ready: async () => undefined,
         table: async (columns: any[], rows: any[][]) => {
             await new Promise((resolve) => setTimeout(resolve, 5));
             screen.push(`TABLE ${columns.map(cell).join(' | ')}`);

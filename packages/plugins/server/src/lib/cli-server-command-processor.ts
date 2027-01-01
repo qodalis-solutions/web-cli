@@ -509,7 +509,7 @@ class ServerCommandsProcessor implements ICliCommandChildProcessor {
                 local = true;
             }
             const subs = descriptor.processors?.map((p) => p.command).join(', ') ?? '';
-            rows.push([marker ? { text: marker, style: 'accent' } : '', typed, descriptor.description ?? '', subs]);
+            rows.push([{ text: marker, style: marker ? 'accent' : 'default' }, typed, descriptor.description ?? '', subs]);
         }
         await context.view.table(
             ['', 'Command', { header: 'Description', truncate: 'end' }, { header: 'Sub-commands', truncate: 'end', optional: true }],

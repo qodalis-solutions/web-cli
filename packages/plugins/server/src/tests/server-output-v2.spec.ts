@@ -53,6 +53,7 @@ function fakeContext(options: { cols?: number; interactive?: boolean; ascii?: bo
         wrapInColor: (t: string) => t,
     };
     const view: any = {
+        ready: async () => undefined,
         table: async (h: any[], rows: any[][]) => void tables.push({ h, rows }),
         keyValue: async (entries: [string, string][]) => entries.forEach(([k, v]) => screen.push(`${k}=${v}`)),
     };
@@ -416,6 +417,36 @@ describe('Server output v2: tables', () => {
 });
 
 describe('Server output v2: live updates', () => {
+    it('keeps the progress area away while a legacy block is still being drawn, then draws it once', async () => {
+        const { context, screen, raw } = fakeContext({ interactive: true });
+        let finish!: () => void;
+        const gate = new Promise<void>((resolve) => (finish = resolve));
+        const renderer = new ServerOutputRenderer(context, {
+            live: true,
+            interactive: true,
+            isLegacy: (b) => b.type === 'table',
+            // the view chunk is still loading: the table appears when the gate opens
+            renderLegacy: async () => {
+                await gate;
+                context.writer.writeln('TABLE');
+                context.writer.writeln('ROW');
+            },
+        });
+        renderer.write({ type: 'progress', id: 'g', label: 'Working' } as any);
+        renderer.write({ type: 'table', headers: ['A'], rows: [['1']] });
+        renderer.write({ type: 'table', headers: ['B'], rows: [['2']] });
+        const erasesBefore = raw.filter((t) => /^\x1b\[\d+A\r\x1b\[J$/.test(t)).length;
+        // the spinner ticks (120 ms) while the tables are pending: it must not draw or erase
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(raw.filter((t) => /^\x1b\[\d+A\r\x1b\[J$/.test(t)).length).toBe(erasesBefore);
+        expect(screen.filter((l) => l.includes('Working')).length).toBe(0);
+        finish();
+        await renderer.settled();
+        expect(screen.filter((l) => l !== '').slice(0, 4)).toEqual(['TABLE', 'ROW', 'TABLE', 'ROW']);
+        expect(screen.filter((l) => l.includes('Working')).length).toBe(1);
+        renderer.finish();
+    });
+
     it('redraws a block in place when its id comes again and it is the last thing', () => {
         const { context, screen } = fakeContext({ interactive: true });
         const renderer = new ServerOutputRenderer(context, { live: true, interactive: true });

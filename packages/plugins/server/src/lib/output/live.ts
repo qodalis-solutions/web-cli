@@ -69,6 +69,8 @@ export class ServerOutputRenderer {
     private frame = 0;
     private spinner: ReturnType<typeof setInterval> | null = null;
     private paused = false;
+    /** Legacy blocks whose drawing is still going on (the view may be loading): the progress area waits, as when paused */
+    private legacyDrawing = 0;
     /** Ids already shown in this response */
     private readonly seen = new Set<string>();
     /** Kind of the last block printed (spacing) */
@@ -132,7 +134,7 @@ export class ServerOutputRenderer {
     }
 
     private drawProgress(): void {
-        if (!this.options.live || this.paused || !this.progress.size) return;
+        if (!this.options.live || this.paused || this.legacyDrawing > 0 || !this.progress.size) return;
         const env = this.env();
         const lines = [...this.progress.values()].flatMap((p) => progressLines(p, env));
         this.writeLines(lines);
@@ -147,7 +149,7 @@ export class ServerOutputRenderer {
             [...this.progress.values()].some((p) => typeof p.value !== 'number' || typeof p.total !== 'number');
         if (spinning && !this.spinner) {
             this.spinner = setInterval(() => {
-                if (this.paused) return;
+                if (this.paused || this.legacyDrawing > 0) return;
                 this.frame++;
                 this.clearProgress();
                 this.drawProgress();
@@ -164,7 +166,15 @@ export class ServerOutputRenderer {
     /** Resolves when the last legacy block is on the screen (a legacy block is drawn through `context.view`, which is asynchronous). */
     async settled(): Promise<void> {
         await this.legacyPending;
+        if (this.legacyError !== undefined) {
+            const error = this.legacyError;
+            this.legacyError = undefined;
+            throw error;
+        }
     }
+
+    /** The first failure of a legacy block's drawing, reported once by `settled()` */
+    private legacyError?: unknown;
 
     /** Render one block of the response. */
     write(block: CliServerOutput): void {
@@ -216,10 +226,35 @@ export class ServerOutputRenderer {
             this.space(kind);
             // A legacy block may be drawn asynchronously (the view): `settled()` waits for it, and the progress line
             // comes back only after it
-            this.legacyPending = Promise.resolve(this.options.renderLegacy(block)).then(() => this.drawProgress());
+            // A plain synchronous render is done at once; a drawing that takes time (the view) holds the progress area back
+            // and the next legacy block queues behind it, so several `write()` calls without `settled()` keep their order
+            const render = this.options.renderLegacy;
+            const track = (drawing: Promise<void>): void => {
+                this.legacyDrawing++;
+                this.legacyPending = drawing
+                    .catch((e) => {
+                        this.legacyError ??= e;
+                    })
+                    .finally(() => {
+                        this.legacyDrawing--;
+                        // Once, when the last one is on the screen
+                        this.drawProgress();
+                    });
+            };
+            if (this.legacyDrawing > 0) {
+                track((this.legacyPending ?? Promise.resolve()).then(() => render(block)));
+            } else {
+                try {
+                    const drawing = render(block) as Promise<void> | undefined;
+                    if (typeof drawing?.then === 'function') track(drawing);
+                } catch (e) {
+                    this.legacyError ??= e;
+                }
+            }
             this.last = null;
             this.previous = kind;
             if (this.numbered.length > numberedBefore) this.rowNumbers = true;
+            if (this.legacyDrawing === 0) this.drawProgress();
             return;
         } else {
             const lines = renderBlock(block, this.env());

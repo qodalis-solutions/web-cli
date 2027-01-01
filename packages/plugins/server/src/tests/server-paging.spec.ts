@@ -6,7 +6,7 @@ describe('Paged server tables', () => {
         const warnings: string[] = [];
         const tables: string[][][] = [];
         const context: any = {
-            view: { table: async (_h: string[], rows: string[][]) => void tables.push(rows) },
+            view: { ready: async () => undefined, table: async (_h: string[], rows: string[][]) => void tables.push(rows) },
             writer: {
                 writeln: (text = '') => lines.push(text.replace(/\x1b\[[0-9;]*m/g, '')),
                 writeWarning: (text: string) => warnings.push(text),

@@ -56,6 +56,7 @@ export async function renderSingleOutput(
             break;
         }
         case 'table':
+            if (!(await viewReady(context))) return;
             await context.view.table(output.headers, output.rows);
             if (output.page) writePageFooter(output.page, output.rows.length, context, rawCommand);
             break;
@@ -68,10 +69,17 @@ export async function renderSingleOutput(
             context.writer.writeJson(output.value);
             break;
         case 'key-value': {
+            if (!(await viewReady(context))) return;
             await context.view.keyValue(output.entries.map((e): [string, string] => [e.key, e.value]));
             break;
         }
     }
+}
+
+/** Loads the view's renderer, then tells whether the command is still running: after Ctrl+C nothing is drawn. */
+async function viewReady(context: ICliExecutionContext): Promise<boolean> {
+    await context.view.ready();
+    return !context.signal?.aborted;
 }
 
 export { nextRowsCommand } from './output/paging';
