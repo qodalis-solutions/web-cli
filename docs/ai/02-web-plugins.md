@@ -944,6 +944,7 @@ describe('notes', () => {
     it('answers prompts', async () => {
         harness.registerProcessor(new CliGreetCommandProcessor());   // calls readLine then readConfirm
         harness.setReaderResponses('Ada', true);     // consumed in order by readLine, readConfirm, ...
+        // harness.setReaderValidation();             // optional: a `validate` option refuses an answer like the real control (its message goes to stderr, the next answer is tried)
         const result = await harness.execute('greet');
         expect(result.output).toContain('Ada');
     });

@@ -76,7 +76,6 @@ export async function runFirstRunWizard(
             { submitLabel: 'Create' },
         );
         if (answers === null) return cancelled();
-        previous = answers;
         const username = String(answers['username']).trim();
         const email = String(answers['email']).trim();
         const fullName = String(answers['fullName'] ?? '').trim();
