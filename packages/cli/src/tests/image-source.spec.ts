@@ -186,11 +186,18 @@ describe('loadImage', () => {
         });
 
         it('keeps a noisy photo as a picture: JPEG stays JPEG, and retries smaller (N2)', async () => {
-            const jpeg = await new Promise<Blob>((r) => noisy(4100, 4000).toBlob((b) => r(b!), 'image/jpeg', 0.02));
+            const jpeg = await new Promise<Blob>((r) => noisy(4200, 4000).toBlob((b) => r(b!), 'image/jpeg', 0.02));
             const img = await loadImage(jpeg);
             expect(img.bytes[0]).toBe(0xff);
             expect(img.bytes[1]).toBe(0xd8);
             expect(img.bytes.length).toBeLessThanOrEqual(MAX_IMAGE_BYTES);
+        });
+
+        it('scales a JPEG with a side over 4096 instead of passing it through (R3)', async () => {
+            const jpeg = await new Promise<Blob>((r) => canvas(5000, 100).toBlob((b) => r(b!), 'image/jpeg', 0.5));
+            const img = await loadImage(jpeg);
+            expect(img.width).toBeLessThanOrEqual(4096);
+            expect([img.bytes[0], img.bytes[1]]).toEqual([0xff, 0xd8]);
         });
 
         it('halves the scale of a noisy canvas that encodes over the limit (N2)', async () => {
@@ -207,7 +214,7 @@ describe('loadImage', () => {
             expect(toBlob).toHaveBeenCalledTimes(5);
         });
 
-        const jpegWith = (orientation: number | undefined, w: number, h: number) => {
+        const jpegWith = (orientation: number | undefined, w: number, h: number, xmpAfter = false) => {
             const exif =
                 orientation === undefined
                     ? []
@@ -217,8 +224,9 @@ describe('loadImage', () => {
                           0x00, 0x01, 0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, orientation, 0x00, 0x00,
                           0x00, 0x00, 0x00, 0x00,
                       ];
+            const xmp = xmpAfter ? [0xff, 0xe1, 0x00, 0x0c, 0x68, 0x74, 0x74, 0x70, 0x3a, 0x2f, 0x2f, 0x6e, 0x73, 0x2f] : [];
             const sof = [0xff, 0xc0, 0x00, 0x0b, 0x08, h >> 8, h & 255, w >> 8, w & 255, 0x01, 0x01, 0x11, 0x00];
-            return new Blob([new Uint8Array([0xff, 0xd8, ...exif, ...sof, 0xff, 0xd9, 0, 0, 0, 0])], { type: 'image/jpeg' });
+            return new Blob([new Uint8Array([0xff, 0xd8, ...exif, ...xmp, ...sof, 0xff, 0xd9, 0, 0, 0, 0])], { type: 'image/jpeg' });
         };
 
         it('swaps the size of a JPEG that is turned by its Exif orientation (N3)', async () => {
@@ -230,6 +238,16 @@ describe('loadImage', () => {
                 const img = await loadImage(jpegWith(o, 40, 20));
                 expect([img.width, img.height]).toEqual([40, 20]);
             }
+        });
+
+        it('keeps the Exif orientation when an XMP block follows it (R1)', async () => {
+            const img = await loadImage(jpegWith(6, 40, 20, true));
+            expect([img.width, img.height]).toEqual([20, 40]);
+        });
+
+        it('ignores an orientation outside 1-8 (R2)', async () => {
+            const img = await loadImage(jpegWith(9, 40, 20));
+            expect([img.width, img.height]).toEqual([40, 20]);
         });
 
         const webp = (kind: string, w: number, h: number) => {

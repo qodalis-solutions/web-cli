@@ -3,8 +3,9 @@ import { ensureOverlayStyles, themeVariables } from './overlay-style';
 
 const tips = new WeakMap<HTMLElement, HTMLElement>();
 
-// Control characters and the bidi overrides and isolates: they reorder or hide text
-const UNSAFE = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
+// Control and format characters (zero-width, direction marks, bidi overrides and isolates): they reorder or hide text
+const UNSAFE = /[\p{Cc}\p{Cf}]/gu;
+const safe = (text: string) => text.replace(UNSAFE, '');
 
 /**
  * What the tooltip says: the real host first (punycode for an IDN, the text after any `user@` of the URL), then the
@@ -14,7 +15,11 @@ export function describeLink(uri: string): { host: string; rest: string } {
     try {
         const u = new URL(uri);
         if (u.protocol === 'mailto:') {
-            return { host: decodeURIComponent(u.pathname).replace(UNSAFE, ''), rest: '' };
+            // A recipient in the query (`?to=`, `?cc=`, `?bcc=`) or no address at all: show the whole link
+            const address = safe(decodeURIComponent(u.pathname));
+            return u.search || !address
+                ? { host: '', rest: safe(u.href) }
+                : { host: address, rest: '' };
         }
         return { host: (u.host || u.protocol).replace(UNSAFE, ''), rest: u.href.replace(UNSAFE, '') };
     } catch {

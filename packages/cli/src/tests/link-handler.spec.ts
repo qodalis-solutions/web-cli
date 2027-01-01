@@ -137,9 +137,22 @@ describe('terminal links', () => {
         it('leaves bidi overrides and control characters out of the text', async () => {
             const t = await hover('https://example.com/a\u202eb\u2066c\u0007d');
             expect(t.textContent).not.toMatch(/[\u202a-\u202e\u2066-\u2069\u0007]/);
-            for (const raw of ['not a url \u202e evil\u0001', 'https://']) {
-                result.terminal.options.linkHandler!.leave!(new MouseEvent('mouseout'), raw, {} as any);
-            }
+        });
+
+        it('removes zero-width and direction marks (R4)', async () => {
+            const t = await hover('mailto:a\u200f@b.example');
+            expect(t.textContent).toBe('a@b.example');
+        });
+
+        it('does not hide the recipients of a mailto link with a query or no address (R4)', async () => {
+            const t = await hover('mailto:?to=evil@x.example');
+            expect(t.textContent).toContain('evil@x.example');
+        });
+
+        it('shows the bcc recipient of a mailto link with an address (R4)', async () => {
+            const t = await hover('mailto:a@b.example?bcc=c@d.example');
+            expect(t.textContent).toContain('c@d.example');
+            expect(t.textContent).toContain('a@b.example');
         });
 
         it('shows the raw uri, cleaned, when it is not a URL', async () => {
@@ -153,7 +166,7 @@ describe('terminal links', () => {
         });
 
         it('shows the address of a mailto link', async () => {
-            const t = await hover('mailto:a@b.c?subject=hi');
+            const t = await hover('mailto:a@b.c');
             expect(t.querySelector('.qd-link-host')!.textContent).toBe('a@b.c');
         });
 

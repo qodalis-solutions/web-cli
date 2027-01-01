@@ -26,7 +26,7 @@ const sized = (width: number, height: number, drawn: boolean): Header | undefine
     width > 0 && height > 0 ? { width, height, drawn } : undefined;
 
 /**
- * The orientation (1-8) of a JPEG's Exif block: `start` is the first byte after the segment's length, `end` its end.
+ * The orientation (1-8) of a JPEG's Exif block (0 for a segment that is not one, or has none): `start` is the first byte after the segment's length, `end` its end.
  * Browsers turn the picture by it when they decode it, and so does the addon.
  */
 function exifOrientation(b: Uint8Array, start: number, end: number): number {
@@ -34,7 +34,7 @@ function exifOrientation(b: Uint8Array, start: number, end: number): number {
     end = Math.min(end, b.length);
     // "Exif\0\0", then a TIFF header
     if (end - start < 22 || v.getUint32(start) !== 0x45786966 || v.getUint16(start + 4) !== 0) {
-        return 1;
+        return 0;
     }
     const tiff = start + 6;
     const little = v.getUint16(tiff) === 0x4949;
@@ -88,7 +88,7 @@ function readHeader(b: Uint8Array): Header | undefined {
         return undefined;
     }
     if (at(0) === 0xff && at(1) === 0xd8) {
-        let orientation = 1;
+        let orientation = 0;
         // Walk the segments to the first start-of-frame marker
         for (let i = 2; i + 9 < b.length; ) {
             if (at(i) !== 0xff) {
@@ -107,11 +107,12 @@ function readHeader(b: Uint8Array): Header | undefined {
             ) {
                 const w = v.getUint16(i + 7);
                 const h = v.getUint16(i + 5);
-                return orientation >= 5 ? sized(h, w, true) : sized(w, h, true);
+                return orientation >= 5 && orientation <= 8 ? sized(h, w, true) : sized(w, h, true);
             } else {
                 const length = v.getUint16(i + 2);
                 if (marker === 0xe1) {
-                    orientation = exifOrientation(b, i + 4, i + 2 + length);
+                    // The first Exif block counts; an XMP block after it is not one
+                    orientation = orientation || exifOrientation(b, i + 4, i + 2 + length);
                 }
                 i += 2 + length;
             }
@@ -140,7 +141,11 @@ async function fromBlob(blob: Blob): Promise<LoadedImage> {
     if (header && header.width * header.height > REFUSE_PIXELS) {
         throw new Error('image has too many pixels');
     }
-    if (header?.drawn && header.width * header.height < MAX_PIXELS) {
+    if (
+        header?.drawn &&
+        header.width * header.height < MAX_PIXELS &&
+        Math.max(header.width, header.height) <= MAX_SIDE
+    ) {
         return { bytes, width: header.width, height: header.height };
     }
     // Another format, or too many pixels: draw it (scaled) and encode it again (JPEG stays JPEG)
