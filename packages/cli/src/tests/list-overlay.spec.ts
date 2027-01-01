@@ -17,6 +17,8 @@ describe('ListOverlay', () => {
     let accepted: OverlayItem[];
     let dismissed: number;
 
+    let terminalOptions: any;
+
     const make = (maxRows = 8): ListOverlay => {
         const container = document.createElement('div');
         container.style.cssText = 'position:relative;width:600px;height:400px';
@@ -24,7 +26,7 @@ describe('ListOverlay', () => {
         containers.push(container);
         const o = new ListOverlay({
             container,
-            terminal: { options: { theme: {} }, focus: () => {} } as any,
+            terminal: { options: terminalOptions, focus: () => {} } as any,
             maxRows,
             label: 'Suggestions',
             onAccept: (i) => accepted.push(i),
@@ -55,6 +57,7 @@ describe('ListOverlay', () => {
         Array.from(o.element.querySelectorAll('[role=option]'));
 
     beforeEach(() => {
+        terminalOptions = { theme: {} };
         containers = [];
         overlays = [];
         accepted = [];
@@ -279,5 +282,58 @@ describe('ListOverlay', () => {
                 '--_cli-overlay-text'
             ],
         ).toBe('#ffff');
+    });
+
+    it('takes its font from the terminal and sizes the rows from it', () => {
+        terminalOptions = { theme: {}, fontSize: 20, fontFamily: 'Foo Mono' };
+        const o = make(8);
+        o.setItems(items(20));
+        o.show();
+        // 0.85 of 20, rounded; the row is 1.5 times that
+        expect(o.element.style.fontSize).toBe('17px');
+        expect(o.element.style.fontFamily).toContain('Foo Mono');
+        expect(rows(o)[0].getBoundingClientRect().height).toBe(26);
+        expect(o.element.getBoundingClientRect().height).toBe(8 * 26);
+    });
+
+    it('uses at least 12 px and follows a font size change while open', () => {
+        terminalOptions = { theme: {}, fontSize: 14 };
+        const o = make(8);
+        o.setItems(items(20));
+        o.show();
+        expect(o.element.style.fontSize).toBe('12px');
+        expect(o.natural().height).toBe(8 * 18);
+        terminalOptions.fontSize = 20;
+        expect(o.natural().height).toBe(8 * 26);
+        expect(o.element.style.fontSize).toBe('17px');
+    });
+
+    it('starts every description at the same column', () => {
+        const o = make();
+        o.setItems([
+            { id: 'a', label: 'pkg', description: 'Packages' },
+            { id: 'b', label: 'pkill-long-name', description: 'Stop' },
+        ]);
+        o.show();
+        const lefts = Array.from(
+            o.element.querySelectorAll('.qd-overlay-desc'),
+        ).map((d) => d.getBoundingClientRect().left);
+        expect(lefts.length).toBe(2);
+        expect(lefts[0]).toBe(lefts[1]);
+        const labels = Array.from(
+            o.element.querySelectorAll('.qd-overlay-label'),
+        ).map((d) => d.getBoundingClientRect().left);
+        expect(lefts[0]).toBeGreaterThan(labels[0] + 40);
+    });
+
+    it('truncates a label that is wider than 45% of the list', () => {
+        const o = make();
+        o.setItems([{ id: 'a', label: 'x'.repeat(200), description: 'd' }]);
+        o.show();
+        o.placeAt({ left: 0, top: 0, maxWidth: 400 });
+        const label = o.element.querySelector(
+            '.qd-overlay-label',
+        ) as HTMLElement;
+        expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(181);
     });
 });

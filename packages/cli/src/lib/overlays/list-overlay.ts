@@ -18,7 +18,6 @@ export interface ListOverlayOptions {
     label: string;
 }
 
-const ROW_HEIGHT = 18;
 /** A touch that moves farther than this is a scroll, not a tap */
 const TAP_SLOP = 8;
 /** What is shown of provider text: no control characters or escape sequences */
@@ -36,7 +35,9 @@ export class ListOverlay {
     private readonly live: HTMLElement;
     private readonly prefix = `qd-ov${++counter}-`;
     private readonly doc: Document;
-    private readonly cap: number;
+    /** Row height and the height of `maxRows` rows: they follow the terminal's font size */
+    private rowHeight = 18;
+    private cap = 0;
     private tap?: { index: number; x: number; y: number };
     private readonly onDocDown = (e: Event) => {
         if (this.visible && !this.element.contains(e.target as Node)) {
@@ -51,8 +52,7 @@ export class ListOverlay {
         el.className = 'qd-overlay';
         el.setAttribute('role', 'listbox');
         el.setAttribute('aria-label', options.label);
-        this.cap = options.maxRows * ROW_HEIGHT;
-        el.style.maxHeight = `${this.cap}px`;
+        this.applyFont();
         this.live = doc.createElement('div');
         this.live.className = 'qd-overlay-live';
         this.live.setAttribute('aria-live', 'polite');
@@ -110,9 +110,28 @@ export class ListOverlay {
         }
     }
 
+    /**
+     * Takes the font of the terminal (0.85 of its size, at least 12 px; the row is 1.5 times that) so the list
+     * belongs to it, and the height of `maxRows` rows from it.
+     */
+    private applyFont(): void {
+        const { fontSize, fontFamily } = this.options.terminal.options ?? {};
+        const size = Math.max(12, Math.round((fontSize ?? 14) * 0.85));
+        this.rowHeight = Math.round(size * 1.5);
+        this.cap = this.options.maxRows * this.rowHeight;
+        const s = this.element.style;
+        s.fontSize = `${size}px`;
+        s.lineHeight = `${this.rowHeight}px`;
+        if (fontFamily) {
+            s.fontFamily = fontFamily;
+        }
+        s.setProperty('--_cli-overlay-row', `${this.rowHeight}px`);
+        s.maxHeight = `${this.cap}px`;
+    }
+
     /** The size the list would have at its full height (before `placeAt` limited it). */
     natural(): { width: number; height: number } {
-        this.element.style.maxHeight = `${this.cap}px`;
+        this.applyFont();
         return {
             width: this.element.offsetWidth,
             height: this.element.offsetHeight,
@@ -148,11 +167,17 @@ export class ListOverlay {
         s.left = `${box.left}px`;
         s.top = `${box.top}px`;
         s.maxWidth = box.maxWidth === undefined ? '' : `${box.maxWidth}px`;
+        // Labels take the room they need, up to 45% of the list
+        s.setProperty(
+            '--_cli-overlay-label-max',
+            `${Math.round((box.maxWidth ?? 600) * 0.45)}px`,
+        );
         s.maxHeight = `${Math.min(this.cap, box.maxHeight ?? this.cap)}px`;
         s.width = box.width === undefined ? '' : `${box.width}px`;
     }
 
     show(): void {
+        this.applyFont();
         this.element.setAttribute('data-visible', '');
         const row = this.rows[this.selectedIndex];
         if (row) {
@@ -204,8 +229,8 @@ export class ListOverlay {
         const top = row.offsetTop;
         if (top < el.scrollTop) {
             el.scrollTop = top;
-        } else if (top + ROW_HEIGHT > el.scrollTop + el.clientHeight) {
-            el.scrollTop = top + ROW_HEIGHT - el.clientHeight;
+        } else if (top + this.rowHeight > el.scrollTop + el.clientHeight) {
+            el.scrollTop = top + this.rowHeight - el.clientHeight;
         }
     }
 
