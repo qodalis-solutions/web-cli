@@ -219,4 +219,14 @@ describe('pkg with several packages shows a task list', () => {
         expect(result.output).toContain('✓ a  1.0.0');
         expect(result.output).not.toContain('\x1b');
     });
+
+    it('a built-in package in a multi-package add fails its task like it exits alone: code 1 (pkg part 9)', async () => {
+        spyOn(installer(), 'bundledName').and.callFake((n: string) => (n === 'guid' ? '@qodalis/cli-guid' : undefined));
+        const alone = await harness.execute('pkg add guid');
+        const many = await harness.execute('pkg add a guid');
+        expect(alone.exitCode).toBe(1);
+        expect(many.exitCode).toBe(alone.exitCode);
+        expect(harness.tasks[0].items[1]).toEqual({ label: 'guid', state: 'failed', note: 'built in' });
+        expect(harness.tasks[0].items[0].state).toBe('done');
+    });
 });
