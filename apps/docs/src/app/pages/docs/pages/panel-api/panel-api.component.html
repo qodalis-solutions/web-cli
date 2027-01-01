@@ -94,7 +94,8 @@
     renameTab(tabId: number, title: string): void;
 
     // Panes
-    splitPane(tabId?: number): number;
+    splitPane(tabId?: number, direction?: 'row' | 'column'): number;
+    rotatePanes(tabId?: number): void;
     closePane(paneId: number): void;
 
     // Engine access

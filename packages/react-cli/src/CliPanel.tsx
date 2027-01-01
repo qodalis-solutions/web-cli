@@ -46,6 +46,7 @@ import {
     panelWrapperClass,
     panelWrapperStyle,
     panesContainerClass,
+    panesContainerHeight,
     panesContainerWidth,
     positionIcon,
     positionOptions,
@@ -283,7 +284,7 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
                         <div className="cli-panel-instances">
                             {s.tabs.map((tab) => (
                                 <div key={tab.id} className="cli-panel-instance" style={{ display: tab.id === s.activeTabId ? undefined : 'none' }}>
-                                    <div className={panesContainerClass(s)}>
+                                    <div className={panesContainerClass(s, tab)}>
                                         {tab.panes.map((pane, i) => (
                                             <React.Fragment key={pane.id}>
                                                 {i > 0 && (
@@ -291,7 +292,7 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
                                                         className="cli-panel-pane-divider"
                                                         onPointerDown={(e) => {
                                                             e.preventDefault();
-                                                            controller.startPaneResize(tab.id, i - 1, e.clientX, panesContainerWidth(e.target));
+                                                            controller.startPaneResize(tab.id, i - 1, e.clientX, panesContainerWidth(e.target), e.clientY, panesContainerHeight(e.target));
                                                         }}
                                                     >
                                                         <div className="cli-panel-pane-divider-grip" />
@@ -299,7 +300,7 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
                                                 )}
                                                 <div
                                                     className={paneClass(s, tab.id, pane.id)}
-                                                    style={paneStyle(pane.widthPercent)}
+                                                    style={paneStyle(pane, tab.direction)}
                                                     onClick={() => controller.activatePane(tab.id, pane.id)}
                                                 >
                                                     {tab.panes.length > 1 && (

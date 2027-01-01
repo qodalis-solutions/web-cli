@@ -22,6 +22,7 @@ import {
     CliPanelConfig,
     CliPanelPosition,
     CliPanelState,
+    CliPanelPaneDirection,
     CliPanelThemeChange,
     CliPanelThemeInput,
     ICliModule,
@@ -75,7 +76,9 @@ import {
     showFloatingGrip,
     panelWrapperClass,
     panelWrapperStyle,
+    paneStyle,
     panesContainerClass,
+    panesContainerHeight,
     panesContainerWidth,
     openStatusDropdown,
     positionIcon,
@@ -295,7 +298,14 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
 
     onPaneResizeStart(event: MouseEvent, tabId: number, dividerIndex: number): void {
         event.preventDefault();
-        this.controller.startPaneResize(tabId, dividerIndex, event.clientX, panesContainerWidth(event.target));
+        this.controller.startPaneResize(
+            tabId,
+            dividerIndex,
+            event.clientX,
+            panesContainerWidth(event.target),
+            event.clientY,
+            panesContainerHeight(event.target),
+        );
     }
 
     /** The Stop button of a service in the dropdown: the dropdown stays open. */
@@ -376,6 +386,14 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
         return panelTabDotClass(this.s, tab);
     }
 
+    panesContainerClassFor(tab: CliPanelTab): string {
+        return panesContainerClass(this.s, tab);
+    }
+
+    paneFlex(pane: CliPanelPane, tab: CliPanelTab): string {
+        return paneStyle(pane, tab.direction)['flex'];
+    }
+
     paneClass(tabId: number, paneId: number): string {
         return paneClass(this.s, tabId, paneId);
     }
@@ -446,8 +464,11 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
     renameTab(tabId: number, title: string): void {
         this.controller.renameTab(tabId, title);
     }
-    splitPane(tabId?: number): number {
-        return this.controller.splitPane(tabId);
+    splitPane(tabId?: number, direction?: CliPanelPaneDirection): number {
+        return this.controller.splitPane(tabId, direction);
+    }
+    rotatePanes(tabId?: number): void {
+        this.controller.rotatePanes(tabId);
     }
     closePane(paneId: number): void {
         this.controller.closePane(paneId);

@@ -653,6 +653,14 @@
   cursor: ew-resize;
 }
 
+.cli-panel-panes-container.column {
+  flex-direction: column;
+}
+
+.cli-panel-panes-container.column.resizing {
+  cursor: ns-resize;
+}
+
 .cli-panel-pane {
   position: relative;
   height: 100%;
@@ -735,6 +743,24 @@
 
 .cli-panel-pane-divider:hover .cli-panel-pane-divider-grip {
   background-color: var(--cli-panel-text, #e2e8f0);
+}
+
+/* Stacked panes: the divider lies across the container */
+.cli-panel-panes-container.column > .cli-panel-pane {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+}
+
+.cli-panel-panes-container.column > .cli-panel-pane-divider {
+  width: 100%;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.cli-panel-panes-container.column > .cli-panel-pane-divider .cli-panel-pane-divider-grip {
+  width: 24px;
+  height: 2px;
 }
 
 /* ─── Position: top ─────────────────────────────────────── */
@@ -2006,6 +2032,10 @@ body.cli-pane-resizing {
   cursor: ew-resize;
 }
 
+body.cli-pane-resizing.cli-pane-resizing-column {
+  cursor: ns-resize;
+}
+
 /* ─── Touch ──────────────────────────────────────────────── */
 
 /* Drags on the handles resize the panel instead of scrolling the page */
@@ -2051,5 +2081,10 @@ body.cli-pane-resizing {
 
   .cli-panel-pane-divider {
     width: 14px;
+  }
+
+  .cli-panel-panes-container.column > .cli-panel-pane-divider {
+    width: 100%;
+    height: 14px;
   }
 }

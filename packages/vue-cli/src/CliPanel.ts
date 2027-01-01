@@ -46,6 +46,7 @@ import {
     panelWrapperClass,
     panelWrapperStyle,
     panesContainerClass,
+    panesContainerHeight,
     panesContainerWidth,
     positionIcon,
     positionOptions,
@@ -69,7 +70,7 @@ export interface CliPanelOptions extends CliEngineOptions, CliPanelConfig {}
 const PANEL_REF_METHODS: Array<keyof ICliPanelRef<CliEngine>> = [
     'open', 'collapse', 'toggleCollapse', 'hide', 'unhide', 'toggleHide', 'close',
     'maximize', 'restore', 'toggleMaximize', 'resize', 'setPosition', 'setTheme',
-    'addTab', 'closeTab', 'selectTab', 'renameTab', 'splitPane', 'closePane', 'getEngine', 'getState',
+    'addTab', 'closeTab', 'selectTab', 'renameTab', 'splitPane', 'rotatePanes', 'closePane', 'getEngine', 'getState',
 ];
 
 function icon(svg: SvgIcon, className?: string): VNode {
@@ -535,7 +536,7 @@ export const CliPanel = defineComponent({
                     h('div', { key: tab.id, class: 'cli-panel-instance', style: { display: tab.id === s.activeTabId ? undefined : 'none' } }, [
                         h(
                             'div',
-                            { class: panesContainerClass(s) },
+                            { class: panesContainerClass(s, tab) },
                             tab.panes.flatMap((pane, i) => [
                                 i > 0
                                     ? h(
@@ -545,7 +546,7 @@ export const CliPanel = defineComponent({
                                               class: 'cli-panel-pane-divider',
                                               onPointerdown: (e: PointerEvent) => {
                                                   e.preventDefault();
-                                                  controller.startPaneResize(tab.id, i - 1, e.clientX, panesContainerWidth(e.target));
+                                                  controller.startPaneResize(tab.id, i - 1, e.clientX, panesContainerWidth(e.target), e.clientY, panesContainerHeight(e.target));
                                               },
                                           },
                                           [h('div', { class: 'cli-panel-pane-divider-grip' })],
@@ -556,7 +557,7 @@ export const CliPanel = defineComponent({
                                     {
                                         key: pane.id,
                                         class: paneClass(s, tab.id, pane.id),
-                                        style: paneStyle(pane.widthPercent),
+                                        style: paneStyle(pane, tab.direction),
                                         onClick: () => controller.activatePane(tab.id, pane.id),
                                     },
                                     [

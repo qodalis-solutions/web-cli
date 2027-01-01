@@ -341,7 +341,7 @@
               class="cli-panel-instance"
               [style.display]="tab.id === s.activeTabId ? null : 'none'"
             >
-              <div [class]="view.panesContainerClass">
+              <div [class]="panesContainerClassFor(tab)">
                 @for (
                   pane of tab.panes;
                   track trackByPaneId(i, pane);
@@ -357,7 +357,7 @@
                   }
                   <div
                     [class]="paneClass(tab.id, pane.id)"
-                    [style.flex]="pane.widthPercent + ' 1 0'"
+                    [style.flex]="paneFlex(pane, tab)"
                     (click)="controller.activatePane(tab.id, pane.id)"
                   >
                     @if (tab.panes.length > 1) {
