@@ -1,4 +1,5 @@
 import {
+    CliCompletionItem,
     ICliCompletionProvider,
     ICliCompletionContext,
 } from '@qodalis/cli-core';
@@ -82,6 +83,15 @@ export class FilePathCompletionProvider implements ICliCompletionProvider {
         const q = quote || '"';
         // Directories stay open so the completion can go on inside them
         return paths.map((p) => (p.endsWith('/') ? `${q}${p}` : `${q}${p}${q}`));
+    }
+
+    /** The same names as items: folders (a trailing `/`) are described as `folder`. */
+    getCompletionItems(context: ICliCompletionContext): CliCompletionItem[] {
+        return this.getCompletions(context).map((value) => ({
+            value,
+            kind: 'file',
+            description: value.endsWith('/') ? 'folder' : undefined,
+        }));
     }
 
     private completePath(partial: string): string[] {

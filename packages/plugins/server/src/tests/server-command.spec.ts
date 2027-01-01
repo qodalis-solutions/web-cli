@@ -264,6 +264,17 @@ describe('server name completion', () => {
         expect(complete('server ls n')).toEqual([]);
     });
 
+    it('describes the names by the URL of the server', () => {
+        const items = provider.getCompletionItems({
+            tokens: ['server', 'status', 'n'],
+            tokenIndex: 2,
+            token: 'n',
+        } as any);
+        expect(items.map((i) => i.value)).toEqual(['node']);
+        expect(items[0].kind).toBe('value');
+        expect(items[0].description).toBe(manager.connections.get('node')!.config.url);
+    });
+
     it('completes shell servers after ssh and shell', () => {
         expect(complete('ssh ')).toEqual(['node']);
         expect(complete('shell n')).toEqual(['node']);

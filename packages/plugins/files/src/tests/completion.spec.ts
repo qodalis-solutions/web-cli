@@ -44,4 +44,18 @@ describe('FilePathCompletionProvider', () => {
         expect(complete('sort mai')).toEqual(['main.ts']);
         expect(complete('du mai')).toEqual(['main.ts']);
     });
+
+    it('offers items: folders described as folder, files without a description', () => {
+        const items = provider.getCompletionItems({
+            input: 'cat m',
+            cursor: 5,
+            token: 'm',
+            tokenStart: 4,
+            tokenIndex: 1,
+            tokens: ['cat', 'm'],
+        });
+        expect(items.every((i) => i.kind === 'file')).toBeTrue();
+        expect(items.find((i) => i.value === '"My Docs/')!.description).toBe('folder');
+        expect(items.find((i) => i.value === '"main.ts"')!.description).toBeUndefined();
+    });
 });

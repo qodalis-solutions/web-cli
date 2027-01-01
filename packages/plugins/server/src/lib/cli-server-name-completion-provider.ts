@@ -1,4 +1,5 @@
 import {
+    CliCompletionItem,
     ICliCompletionProvider,
     ICliCompletionContext,
 } from '@qodalis/cli-core';
@@ -62,6 +63,15 @@ export class CliServerNameCompletionProvider
         }
 
         return [];
+    }
+
+    /** The same names as items, described by the server's URL. */
+    getCompletionItems(context: ICliCompletionContext): CliCompletionItem[] {
+        return this.getCompletions(context).map((value) => ({
+            value,
+            kind: 'value',
+            description: this.serverManager.connections.get(value)?.config?.url,
+        }));
     }
 
     private matchServerNames(
