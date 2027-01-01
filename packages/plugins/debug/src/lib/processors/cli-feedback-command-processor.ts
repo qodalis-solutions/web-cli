@@ -162,26 +162,30 @@ async function runInteractiveFlow(
 
     // Step 4: Show summary and confirm
     writer.writeln();
-    writer.writeln(
-        `${writer.wrapInColor('── Summary ──', CliForegroundColor.Cyan)}`,
+    await context.view.keyValue(
+        [
+            ['Type', `${type.icon} ${type.command}`],
+            ['Title', title],
+            ...(description ? [['Desc', description] as [string, string]] : []),
+        ],
+        { title: 'Summary' },
     );
-    writer.writeln(`  Type:  ${type.icon} ${type.command}`);
-    writer.writeln(`  Title: ${writer.wrapInColor(title, CliForegroundColor.White)}`);
-    if (description) {
-        writer.writeln(`  Desc:  ${description}`);
-    }
     writer.writeln();
-    writer.writeln(
-        `${writer.wrapInColor('── System Info (auto-attached) ──', CliForegroundColor.Cyan)}`,
+    await context.view.keyValue(
+        [
+            ['CLI', engineVersion(context)],
+            ['Core', coreVersion(context)],
+            ['Framework', context.services.get<string>('cli-framework') ?? 'vanilla'],
+            ['Terminal', `${context.terminal.cols}x${context.terminal.rows}`],
+            ...(typeof navigator !== 'undefined'
+                ? ([
+                      ['Platform', navigator.platform],
+                      ['Language', navigator.language],
+                  ] as [string, string][])
+                : []),
+        ],
+        { title: 'System Info (auto-attached)' },
     );
-    writer.writeln(`  CLI: ${engineVersion(context)}  Core: ${coreVersion(context)}`);
-
-    const previewFramework = context.services.get<string>('cli-framework') ?? 'vanilla';
-    writer.writeln(`  Framework: ${previewFramework}  Terminal: ${context.terminal.cols}x${context.terminal.rows}`);
-
-    if (typeof navigator !== 'undefined') {
-        writer.writeln(`  Platform: ${navigator.platform}  Language: ${navigator.language}`);
-    }
     writer.writeln();
 
     const confirmed = await reader.readConfirm(

@@ -117,7 +117,7 @@ describe('users commands (local mode)', () => {
         expect(r.out).toContain(other.session.id);
         expect(r.out).toContain('(current)');
         const [scolumns] = h.views[h.views.length - 1].args as any[];
-        expect(scolumns.map(col).find((c: any) => c.header === 'ID')).toEqual({ header: 'ID', truncate: 'middle' });
+        expect(scolumns.map(col).find((c: any) => c.header === 'ID')).toEqual({ header: 'ID' });
         r = await run(`session-kick ${other.session.id}`);
         expect(r.out).toContain('terminated');
         r = await run('audit --event=session_revoked');

@@ -23,10 +23,9 @@ describe('cookies list through context.view', () => {
     });
 
     it('says so when there are no cookies', async () => {
+        spyOnProperty(document, 'cookie', 'get').and.returnValue('');
         const harness = new CliTestHarness();
         harness.registerProcessor(new CliCookiesCommandProcessor());
-        const cookies = document.cookie;
-        if (cookies) return; // other cookies of the test page: nothing to assert
         const result = await harness.execute('cookies list');
         expect(harness.views.length).toBe(0);
         expect(result.output).toContain('No cookies');

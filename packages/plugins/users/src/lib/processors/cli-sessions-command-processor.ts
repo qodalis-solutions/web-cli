@@ -16,7 +16,7 @@ export class CliSessionsCommandProcessor extends CliUsersCommand {
         }
         await context.view.table(
             [
-                { header: 'ID', truncate: 'middle' },
+                'ID',
                 'User',
                 { header: 'Login time', optional: true },
                 'Last activity',

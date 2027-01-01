@@ -294,6 +294,11 @@ describe('debugModule', () => {
             expect(result.stderr).toEqual([]);
             expect(result.output).toContain('CLI: 9.8.7');
             expect(result.output).toContain('Core: 8.8.8');
+            const [summary, info] = harness.views.filter((v) => v.kind === 'keyValue');
+            expect(summary.args[1]).toEqual({ title: 'Summary' });
+            expect(summary.args[0]).toContain(['Title', 'Crash'] as any);
+            expect(info.args[1]).toEqual({ title: 'System Info (auto-attached)' });
+            expect(info.args[0]).toContain(['CLI', '9.8.7'] as any);
             const url = new URL(open.calls.mostRecent().args[0] as string);
             expect(url.searchParams.get('title')).toBe('Crash');
             expect(url.searchParams.get('labels')).toBe('bug');
