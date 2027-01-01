@@ -8,6 +8,9 @@ import { Suggestions } from './suggestions';
 
 export { Suggestions } from './suggestions';
 export type { SuggestionsHost } from './suggestions';
+export { Picker } from './picker';
+export type { PickerOptions } from './picker';
+export { fuzzyFilter, fuzzyScore } from './fuzzy';
 
 // The service names and the store name are literals: importing their constants would share modules with the eager
 // code, and every module shared with a lazy chunk is split out of the entry (more bytes on the critical path).
