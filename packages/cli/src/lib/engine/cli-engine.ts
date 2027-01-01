@@ -49,6 +49,7 @@ import { ICliStateStoreManager } from '../state/cli-state-store-manager';
 import { CliBoot } from '../services/cli-boot';
 import { cancelThemeRequests, isLatestThemeRequest, needsThemeChunk, savedThemeSource, startThemeRequest } from '../services/cli-theme-restore';
 import { CliBootLog } from '../services/cli-boot-log';
+import { CliOutputView } from '../view/cli-output-view';
 import type { CliPackageRestorer } from '../services/cli-installed-packages-restore';
 import { LIBRARY_VERSION } from '../version';
 import { resolveCliBranding } from '../constants';
@@ -290,6 +291,7 @@ export class CliEngine implements ICliBootMetricsProvider {
             steps: (this.bootLog?.steps ?? []).map((s) => ({ ...s })),
         };
         this.scheduleWasmAccelerator();
+        this.scheduleViewPrefetch();
     }
 
     /**
@@ -313,6 +315,23 @@ export class CliEngine implements ICliBootMetricsProvider {
 
     /** Stops the scheduled accelerator load (the engine was destroyed first). */
     private cancelWasmAccelerator?: () => void;
+
+    /** Fetches the chunk of `context.view` when the browser is idle after the first prompt; a failure is ignored (the view falls back). */
+    private scheduleViewPrefetch(): void {
+        const load = () => {
+            this.cancelViewPrefetch = undefined;
+            CliOutputView.prefetch().catch(() => {});
+        };
+        if (typeof requestIdleCallback === 'function') {
+            const id = requestIdleCallback(load, { timeout: 5000 });
+            this.cancelViewPrefetch = () => cancelIdleCallback(id);
+        } else {
+            const id = setTimeout(load, 2000);
+            this.cancelViewPrefetch = () => clearTimeout(id);
+        }
+    }
+
+    private cancelViewPrefetch?: () => void;
 
     // ── Start phases ──
 
@@ -602,6 +621,8 @@ export class CliEngine implements ICliBootMetricsProvider {
         performance.clearMarks('qcli:boot:prompt');
         this.cancelWasmAccelerator?.();
         this.cancelWasmAccelerator = undefined;
+        this.cancelViewPrefetch?.();
+        this.cancelViewPrefetch = undefined;
         // A bundle still loading for this engine registers nowhere once the engine is gone
         this.executionContext?.services.get<CliPackageRestorer>(CliPackageRestorer_TOKEN)?.dispose();
         if (this.bootService) dropInjectionTargets(this.bootService.getModuleRegistry());

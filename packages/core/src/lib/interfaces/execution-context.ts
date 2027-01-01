@@ -17,6 +17,7 @@ import {
     ICliNotifier,
 } from '.';
 import { ICliInputReader } from './input-reader';
+import { ICliOutputView } from './output-view';
 import { ICliBackgroundServiceRegistry } from './background-service';
 import { ICliEventBus } from './event-bus';
 import { CliOptions, ICliUserSession } from '../models';
@@ -129,6 +130,11 @@ export interface ICliExecutionContext {
      * The reader to use for interactive input prompts (text, password, confirm, select)
      */
     reader: ICliInputReader;
+
+    /**
+     * Output helpers in the CLI's one style (tables, key/value blocks, trees, lists, errors). `await` every call.
+     */
+    readonly view: ICliOutputView;
 
     /**
      * The command executor to use for executing commands

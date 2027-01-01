@@ -15,6 +15,9 @@ import {
     ICliLogger,
     ICliStateStore,
     ICliInputReader,
+    ICliOutputView,
+    CliViewCell,
+    CliViewStatus,
     ICliTextAnimator,
     ICliManagedInterval,
     ICliManagedTimer,
@@ -99,6 +102,12 @@ export class CliTestHarness {
     private readonly stateStoreManager: CliStateStoreManager;
     private readonly initialized = new Set<ICliCommandProcessor>();
     private readonly processRegistry: CliProcessRegistry;
+
+    /**
+     * What the commands showed through `context.view`, in order: the kind of call and its arguments. The data is also
+     * written as plain text lines, so `output`-based assertions see it.
+     */
+    readonly views: HarnessViewCall[] = [];
 
     /** Current user session — set via setUserSession() */
     userSession?: ICliUserSession;
@@ -338,6 +347,7 @@ export class CliTestHarness {
         const process = new CliExecutionProcess(null as any);
         const reader = createQueuedReader(this.readerResponses);
         const provider = this.userSessionProvider;
+        const views = this.views;
         const fallback = this.userSession;
         const assigned: { set: boolean; value?: ICliUserSession } = { set: false };
 
@@ -365,6 +375,10 @@ export class CliTestHarness {
             set userSession(value: ICliUserSession | undefined) {
                 assigned.set = true;
                 assigned.value = value;
+            },
+            // Read through `this`: a run scope (its own writer) gets its own view
+            get view() {
+                return harnessViewFor(this, views);
             },
             state: this.stateStoreManager.getStateStore('shared'),
             backgroundServices: this.realBackgroundServices ?? createNoopBackgroundServices(),
@@ -406,6 +420,80 @@ export class CliTestHarness {
 
         return context;
     }
+}
+
+// ---------------------------------------------------------------------------
+// Test view — records the calls of `context.view` and writes the data as plain lines
+// ---------------------------------------------------------------------------
+
+/** One call of `context.view`: `args` are the arguments as the command passed them. */
+export interface HarnessViewCall {
+    kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint';
+    args: unknown[];
+}
+
+const cellText = (cell: CliViewCell): string =>
+    cell === null || cell === undefined || cell === '' ? '–' : typeof cell === 'object' ? cell.text : String(cell);
+
+function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall[]): ICliOutputView {
+    const record = (kind: HarnessViewCall['kind'], ...args: unknown[]) => views.push({ kind, args });
+    const out = (...lines: string[]) => lines.forEach((l) => context.writer.writeln(l));
+    const walk = (nodes: { label: CliViewCell; detail?: string; children?: any[] }[], depth: number) => {
+        for (const n of nodes) {
+            out(`${'  '.repeat(depth)}${cellText(n.label)}${n.detail ? `  ${n.detail}` : ''}`);
+            if (n.children) walk(n.children, depth + 1);
+        }
+    };
+    return {
+        async table(columns, rows, options) {
+            record('table', columns, rows, options);
+            if (options?.title) out(options.title);
+            if (rows.length === 0) return out(options?.empty ?? 'Nothing to show');
+            out(columns.map((c) => (typeof c === 'string' ? c : c.header)).join('\t'));
+            for (const row of rows) out(columns.map((_c, i) => cellText(row[i])).join('\t'));
+            if (options?.footer) out(options.footer);
+        },
+        async keyValue(entries, options) {
+            record('keyValue', entries, options);
+            if (options?.title) out(options.title);
+            for (const [k, v] of Array.isArray(entries) ? entries : Object.entries(entries)) out(`${k}: ${cellText(v)}`);
+        },
+        async tree(nodes, options) {
+            record('tree', nodes, options);
+            if (options?.title) out(options.title);
+            walk(nodes, 0);
+        },
+        async list(items, options) {
+            record('list', items, options);
+            if (options?.title) out(options.title);
+            items.forEach((item, i) => out(options?.ordered ? `${i + 1}. ${cellText(item)}` : `- ${cellText(item)}`));
+        },
+        async section(title) {
+            record('section', title);
+            out(title);
+        },
+        async error(message, options) {
+            record('error', message, options);
+            context.writer.writeError(message);
+            const detail = options?.detail === undefined ? [] : Array.isArray(options.detail) ? options.detail : [options.detail];
+            out(...detail);
+            if (options?.hint) out(options.hint);
+        },
+        async hint(text) {
+            record('hint', text);
+            out(text);
+        },
+        badge: (status: CliViewStatus, label?: string) => label ?? status,
+        ready: async () => {},
+    };
+}
+
+const harnessViews = new WeakMap<object, ICliOutputView>();
+
+function harnessViewFor(context: ICliExecutionContext, views: HarnessViewCall[]): ICliOutputView {
+    let view = harnessViews.get(context);
+    if (!view) harnessViews.set(context, (view = createHarnessView(context, views)));
+    return view;
 }
 
 // ---------------------------------------------------------------------------

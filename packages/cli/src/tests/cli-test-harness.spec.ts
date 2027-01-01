@@ -271,3 +271,20 @@ describe('CliTestHarness', () => {
         expect(result.output).toContain('hello world');
     });
 });
+
+describe('CliTestHarness: context.view', () => {
+    it('records the calls and writes the data as plain lines', async () => {
+        const harness = new CliTestHarness();
+        harness.registerProcessor({
+            command: 'show',
+            description: 'Shows a table',
+            author: DefaultLibraryAuthor,
+            async processCommand(_command, context) {
+                await context.view.table(['A'], [['1']]);
+            },
+        });
+        const result = await harness.execute('show');
+        expect(harness.views[0]).toEqual({ kind: 'table', args: [['A'], [['1']], undefined] });
+        expect(result.output).toContain('1');
+    });
+});

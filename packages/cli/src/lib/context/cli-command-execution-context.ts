@@ -9,6 +9,7 @@ import {
     ICliExecutionProcess,
     ICliLogger,
     ICliInputReader,
+    ICliOutputView,
     ICliManagedInterval,
     ICliManagedTimer,
     ICliPercentageProgressBar,
@@ -114,6 +115,11 @@ export class CliCommandExecutionContext implements ICliExecutionContext {
 
     get isBooted(): boolean {
         return this.context.isBooted;
+    }
+
+    /** Output helpers: the wrapped context's own view (a run scope's reads the scope's writer; the test harness's records). */
+    get view(): ICliOutputView {
+        return this.context.view;
     }
 
     constructor(

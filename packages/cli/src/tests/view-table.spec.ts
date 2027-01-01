@@ -1,0 +1,122 @@
+import { stripAnsi as strip, visibleLength } from '@qodalis/cli-core';
+import { renderBadge, renderTable, ViewEnv } from '../lib/view/view-renderer';
+
+const env: ViewEnv = { cols: 80, color: true, t: (_k, f) => f };
+const plainEnv: ViewEnv = { ...env, color: false };
+const rows = [
+    ['cli-guid', '3.7.0'],
+    ['cli-files', '3.7.0'],
+];
+
+describe('view table', () => {
+    it('lays out header, rule and rows', () => {
+        const lines = renderTable(['Name', 'Version'], rows, undefined, env);
+        expect(lines.map(strip)).toEqual([
+            'Name       Version',
+            '──────────────────',
+            'cli-guid   3.7.0',
+            'cli-files  3.7.0',
+        ]);
+        expect(lines[0]).toContain('\x1b[1mName');
+        expect(lines[1].startsWith('\x1b[90m')).toBeTrue();
+    });
+
+    it('writes no escape codes without colour', () => {
+        const lines = renderTable(['Name', 'Version'], [['a', { text: 'ok', status: 'success' }]], { title: 'T', footer: 'F' }, plainEnv);
+        expect(lines.some((l) => l.includes('\x1b'))).toBeFalse();
+    });
+
+    it('right-aligns a column', () => {
+        const lines = renderTable([{ header: 'Size', align: 'right' }], [[5], [120]], undefined, env).map(strip);
+        expect(lines[2]).toBe('   5');
+        expect(lines[3]).toBe(' 120');
+    });
+
+    it('draws empty and missing cells as a muted dash', () => {
+        const lines = renderTable(['A', 'B'], [['a', null], ['b']], undefined, env);
+        expect(strip(lines[2])).toBe('a  –');
+        expect(strip(lines[3])).toBe('b  –');
+        expect(lines[3]).toContain('\x1b[90m–');
+        const all = renderTable(['A', 'B'], [[undefined, '']], undefined, env).map(strip).join('\n');
+        expect(all).not.toContain('undefined');
+    });
+
+    it('draws status cells as badges and badges by status', () => {
+        const lines = renderTable(['S'], [[{ text: 'loaded', status: 'success' }]], undefined, env);
+        expect(strip(lines[2])).toBe('● loaded');
+        expect(lines[2]).toContain('\x1b[32m●');
+        expect(strip(renderBadge('error', undefined, env))).toBe('✕ failed');
+        expect(renderBadge('warning', undefined, plainEnv)).toBe('▲ warning');
+        expect(renderBadge('off', undefined, env)).toContain('\x1b[90m○');
+    });
+
+    it('draws links as OSC 8, or with the address without colour', () => {
+        const cell = { text: 'docs', link: 'https://x.test' };
+        expect(renderTable(['L'], [[cell]], undefined, env)[2]).toContain('\x1b]8;;https://x.test\x07docs\x1b]8;;\x07');
+        expect(renderTable(['L'], [[cell]], undefined, plainEnv)[2]).toBe('docs (https://x.test)');
+    });
+
+    it('keeps columns aligned with wide characters and ANSI', () => {
+        const wide = renderTable(['A', 'B'], [['日本', 'x'], ['ab', 'y']], undefined, env).map(strip);
+        const before = (l: string, c: string) => visibleLength(l.slice(0, l.indexOf(c)));
+        expect(before(wide[2], 'x')).toBe(before(wide[3], 'y'));
+        const ansi = renderTable(['A', 'B'], [['\x1b[31mred\x1b[0m', 'x'], ['green', 'y']], undefined, env).map(strip);
+        expect(before(ansi[2], 'x')).toBe(before(ansi[3], 'y'));
+    });
+
+    it('truncates a column at its end to fit', () => {
+        const cell = 'x'.repeat(59) + 'z';
+        const lines = renderTable(['Name', { header: 'Description', truncate: 'end' }], [['a', cell]], undefined, { ...env, cols: 30 }).map(strip);
+        expect(lines.every((l) => visibleLength(l) <= 30)).toBeTrue();
+        expect(lines[2].endsWith('…')).toBeTrue();
+    });
+
+    it('truncates in the middle', () => {
+        const lines = renderTable([{ header: 'Name', truncate: 'middle', minWidth: 7 }], [['abcdefghijklmnop']], undefined, { ...env, cols: 7 }).map(strip);
+        expect(lines[2]).toBe('abc…nop');
+    });
+
+    it('drops the right-most optional column when it does not fit', () => {
+        const cols = ['A', 'B', { header: 'C', optional: true }];
+        const data = [['aaaaaaaa', 'bbbbbbbb', 'cccccccc']];
+        const natural = 8 * 3 + 4;
+        const lines = renderTable(cols, data, undefined, { ...env, cols: natural - 1 }).map(strip);
+        expect(lines[0]).toBe('A         B');
+        expect(lines.join('\n')).not.toContain('cccccccc');
+    });
+
+    it('folds into records on a narrow terminal', () => {
+        const cols = ['Name', 'Kind', 'State', 'Owner', 'Place'];
+        const data = [
+            ['aaaaaaaaaa', 'bbbbbbbbbb', 'cccccccccc', 'dddddddddd', 'eeeeeeeeee'],
+            ['ffffffffff', 'gggggggggg', 'hhhhhhhhhh', 'iiiiiiiiii', 'jjjjjjjjjj'],
+        ];
+        const lines = renderTable(cols, data, undefined, { ...env, cols: 24 }).map(strip);
+        expect(lines.every((l) => visibleLength(l) <= 24)).toBeTrue();
+        for (const h of cols) expect(lines.filter((l) => l.startsWith(h)).length).toBe(2);
+        expect(lines.filter((l) => l === '').length).toBe(1);
+        expect(lines[0]).toBe('Name   aaaaaaaaaa');
+    });
+
+    it('wraps a long value in a record under its own column', () => {
+        const lines = renderTable(['Name', 'Note'], [['a', 'one two three four five six seven eight']], undefined, { ...env, cols: 16 }).map(strip);
+        expect(lines.every((l) => visibleLength(l) <= 16)).toBeTrue();
+        expect(lines.slice(2).every((l) => l.startsWith('      '))).toBeTrue();
+    });
+
+    it('never truncates or folds at infinite width', () => {
+        const cell = 'x'.repeat(200);
+        const lines = renderTable(['A', { header: 'B', truncate: 'end' }], [['a', cell]], undefined, { ...env, cols: Infinity }).map(strip);
+        expect(lines[2]).toBe('a  ' + cell);
+    });
+
+    it('writes title, footer and the empty line', () => {
+        const lines = renderTable(['A'], [['x']], { title: 'Title', footer: '1 item' }, env);
+        expect(lines.map(strip)).toEqual(['', 'Title', 'A', '─', 'x', '1 item']);
+        expect(lines[1]).toContain('\x1b[1mTitle');
+        expect(lines[5]).toContain('\x1b[90m');
+        expect(renderTable(['A'], [], { empty: 'No packages' }, env).map(strip)).toEqual(['No packages']);
+        expect(renderTable(['A'], [], undefined, env).map(strip)).toEqual(['Nothing to show']);
+        expect(renderTable(['A'], [], { title: 'T' }, env).map(strip)).toEqual(['', 'T', 'Nothing to show']);
+    });
+});

@@ -1,7 +1,9 @@
 import { Terminal } from '@xterm/xterm';
 import { Subject } from 'rxjs';
+import { viewFor } from '../view/cli-output-view';
 import {
     ICliExecutionContext,
+    ICliOutputView,
     ICliManagedInterval,
     ICliManagedTimer,
     ICliTerminalWriter,
@@ -321,6 +323,11 @@ export class CliExecutionContext
     /** `true` once boot has completed and the terminal is ready. */
     get isBooted(): boolean {
         return this._isBooted;
+    }
+
+    /** Output helpers; one view per context object (a run scope has its own), reading that object's current writer. */
+    get view(): ICliOutputView {
+        return viewFor(this);
     }
 
     /** Runs once, when the next prompt has been drawn (set by the engine for the first one). */
