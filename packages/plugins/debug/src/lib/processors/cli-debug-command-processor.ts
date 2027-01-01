@@ -1,6 +1,7 @@
 import {
     CliDiagnosticsSnapshot,
     CliForegroundColor,
+    CliViewCell,
     CliIcon,
     CliProcessCommand,
     CliProcessorMetadata,
@@ -62,14 +63,6 @@ export class CliDebugCommandProcessor implements ICliCommandProcessor {
                         ICliCommandProcessorRegistry_TOKEN,
                     );
 
-                writer.writeln(
-                    writer.wrapInColor(
-                        'Registered Processors:',
-                        CliForegroundColor.Yellow,
-                    ),
-                );
-                writer.writeln();
-
                 const rows: string[][] = [];
                 for (const p of registry.processors) {
                     // Arrow function captures `this` from class instance for countProcessors()
@@ -87,24 +80,23 @@ export class CliDebugCommandProcessor implements ICliCommandProcessor {
                     ]);
                 }
 
-                writer.writeTable(
+                await context.view.table(
                     [
                         'Command',
-                        'Aliases',
-                        'Version',
+                        { header: 'Aliases', optional: true },
+                        { header: 'Version', optional: true },
                         'Module',
-                        'Sealed',
-                        'Hidden',
-                        'Children',
-                        'Extends',
-                        'Author',
+                        { header: 'Sealed', optional: true },
+                        { header: 'Hidden', optional: true },
+                        { header: 'Children', align: 'right' },
+                        { header: 'Extends', optional: true },
+                        { header: 'Author', optional: true },
                     ],
                     rows,
-                );
-
-                writer.writeln();
-                writer.writeln(
-                    `Total: ${writer.wrapInColor(String(registry.processors.length), CliForegroundColor.Cyan)} root processors`,
+                    {
+                        title: 'Registered Processors:',
+                        footer: `Total: ${registry.processors.length} root processors`,
+                    },
                 );
             },
         } as ICliCommandProcessor,
@@ -128,14 +120,6 @@ export class CliDebugCommandProcessor implements ICliCommandProcessor {
 
                 const modules = moduleRegistry.getAll();
 
-                writer.writeln(
-                    writer.wrapInColor(
-                        'Loaded Modules:',
-                        CliForegroundColor.Yellow,
-                    ),
-                );
-                writer.writeln();
-
                 const rows: string[][] = modules.map((m: ICliModule) => [
                     m.name,
                     m.version || '-',
@@ -144,20 +128,19 @@ export class CliDebugCommandProcessor implements ICliCommandProcessor {
                     m.dependencies?.join(', ') || '-',
                 ]);
 
-                writer.writeTable(
+                await context.view.table(
                     [
-                        'Name',
+                        { header: 'Name', truncate: 'middle' },
                         'Version',
-                        'Description',
-                        'Processors',
-                        'Dependencies',
+                        { header: 'Description', truncate: 'end', optional: true },
+                        { header: 'Processors', align: 'right' },
+                        { header: 'Dependencies', truncate: 'end', optional: true },
                     ],
                     rows,
-                );
-
-                writer.writeln();
-                writer.writeln(
-                    `Total: ${writer.wrapInColor(String(modules.length), CliForegroundColor.Cyan)} modules`,
+                    {
+                        title: 'Loaded Modules:',
+                        footer: `Total: ${modules.length} modules`,
+                    },
                 );
             },
         } as ICliCommandProcessor,
@@ -214,26 +197,17 @@ export class CliDebugCommandProcessor implements ICliCommandProcessor {
                 if (!snapshot) return;
                 const details = snapshot.services;
 
-                writer.writeln(
-                    writer.wrapInColor(
-                        'Registered Services:',
-                        CliForegroundColor.Yellow,
-                    ),
-                );
-                writer.writeln();
-
-                writer.writeTable(
-                    ['Token', 'Type', 'Multi'],
+                await context.view.table(
+                    [{ header: 'Token', truncate: 'middle' }, 'Type', 'Multi'],
                     details.map((d) => [
                         d.token,
                         d.type,
                         d.multi ? 'yes' : 'no',
                     ]),
-                );
-
-                writer.writeln();
-                writer.writeln(
-                    `Total: ${writer.wrapInColor(String(details.length), CliForegroundColor.Cyan)} services`,
+                    {
+                        title: 'Registered Services:',
+                        footer: `Total: ${details.length} services`,
+                    },
                 );
             },
         } as ICliCommandProcessor,
@@ -248,58 +222,28 @@ export class CliDebugCommandProcessor implements ICliCommandProcessor {
                 const { writer } = context;
                 const snapshot = context.services.get(ICliDiagnostics_TOKEN)?.collect();
 
-                writer.writeln(
-                    writer.wrapInColor(
-                        'Environment:',
-                        CliForegroundColor.Yellow,
-                    ),
-                );
-                writer.writeln();
-
-                writer.writeln(
-                    `  ${writer.wrapInColor('Core Version:', CliForegroundColor.Cyan)} ${coreVersionOf(snapshot)}`,
-                );
-                if (snapshot) {
-                    writer.writeln(
-                        `  ${writer.wrapInColor('CLI Version:', CliForegroundColor.Cyan)} ${snapshot.cliVersion}`,
-                    );
-                }
-
-                const framework = context.services.get<string>('cli-framework') ?? 'vanilla';
-                writer.writeln(
-                    `  ${writer.wrapInColor('Framework:', CliForegroundColor.Cyan)} ${framework}`,
+                await context.view.keyValue(
+                    [
+                        ['Core Version', coreVersionOf(snapshot)],
+                        ...(snapshot ? [['CLI Version', snapshot.cliVersion] as [string, string]] : []),
+                        ['Framework', context.services.get<string>('cli-framework') ?? 'vanilla'],
+                        ['Terminal Cols', context.terminal.cols],
+                        ['Terminal Rows', context.terminal.rows],
+                        ['Log Level', context.options?.logLevel ?? 'default'],
+                    ],
+                    { title: 'Environment:' },
                 );
 
-                writer.writeln(
-                    `  ${writer.wrapInColor('Terminal Cols:', CliForegroundColor.Cyan)} ${context.terminal.cols}`,
-                );
-                writer.writeln(
-                    `  ${writer.wrapInColor('Terminal Rows:', CliForegroundColor.Cyan)} ${context.terminal.rows}`,
-                );
-
-                writer.writeln(
-                    `  ${writer.wrapInColor('Log Level:', CliForegroundColor.Cyan)} ${context.options?.logLevel ?? 'default'}`,
-                );
-
-                writer.writeln();
                 if (typeof navigator !== 'undefined') {
-                    writer.writeln(
-                        `  ${writer.wrapInColor('User Agent:', CliForegroundColor.Cyan)} ${navigator.userAgent}`,
-                    );
-                    writer.writeln(
-                        `  ${writer.wrapInColor('Language:', CliForegroundColor.Cyan)} ${navigator.language}`,
-                    );
-                    writer.writeln(
-                        `  ${writer.wrapInColor('Platform:', CliForegroundColor.Cyan)} ${navigator.platform}`,
-                    );
-                    writer.writeln(
-                        `  ${writer.wrapInColor('Online:', CliForegroundColor.Cyan)} ${navigator.onLine}`,
-                    );
-                    writer.writeln(
-                        `  ${writer.wrapInColor('Cookies Enabled:', CliForegroundColor.Cyan)} ${navigator.cookieEnabled}`,
-                    );
+                    await context.view.keyValue([
+                        ['User Agent', navigator.userAgent],
+                        ['Language', navigator.language],
+                        ['Platform', navigator.platform],
+                        ['Online', String(navigator.onLine)],
+                        ['Cookies Enabled', String(navigator.cookieEnabled)],
+                    ]);
                 } else {
-                    writer.writeln('  Browser information not available.');
+                    writer.writeln('Browser information not available.');
                 }
                 if (!snapshot) {
                     writer.writeln();
@@ -322,60 +266,33 @@ export class CliDebugCommandProcessor implements ICliCommandProcessor {
                 const commands = snapshot.history;
                 const total = commands.length;
 
-                writer.writeln(
-                    writer.wrapInColor(
-                        'Command History Stats:',
-                        CliForegroundColor.Yellow,
-                    ),
-                );
-                writer.writeln();
-                writer.writeln(
-                    `  ${writer.wrapInColor('Total Commands:', CliForegroundColor.Cyan)} ${total}`,
-                );
+                const stats: [string, string | number][] = [['Total Commands', total]];
+                if (total > 0) {
+                    stats.push(['Unique Commands', new Set(commands.map((c) => c.split(' ')[0])).size]);
+                }
+                await context.view.keyValue(stats, { title: 'Command History Stats:' });
 
                 if (total > 0) {
-                    const unique = new Set(
-                        commands.map((c) => c.split(' ')[0]),
-                    );
-                    writer.writeln(
-                        `  ${writer.wrapInColor('Unique Commands:', CliForegroundColor.Cyan)} ${unique.size}`,
-                    );
-
                     const freq = new Map<string, number>();
                     for (const cmd of commands) {
                         const root = cmd.split(' ')[0];
                         freq.set(root, (freq.get(root) || 0) + 1);
                     }
-                    const sorted = Array.from(freq.entries()).sort(
-                        (a, b) => b[1] - a[1],
-                    );
-                    const top = sorted.slice(0, 10);
-
-                    writer.writeln();
-                    writer.writeln(
-                        writer.wrapInColor(
-                            '  Most Used:',
-                            CliForegroundColor.Yellow,
-                        ),
-                    );
-                    writer.writeTable(
-                        ['Command', 'Count'],
-                        top.map(([cmd, count]) => [cmd, String(count)]),
+                    const top = Array.from(freq.entries())
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 10);
+                    await context.view.table(
+                        ['Command', { header: 'Count', align: 'right' }],
+                        top.map(([cmd, count]) => [cmd, count]),
+                        { title: 'Most Used:' },
                     );
 
-                    writer.writeln();
-                    writer.writeln(
-                        writer.wrapInColor(
-                            '  Recent Commands:',
-                            CliForegroundColor.Yellow,
-                        ),
-                    );
                     const recent = commands.slice(-10);
-                    for (let i = recent.length - 1; i >= 0; i--) {
-                        writer.writeln(
-                            `    ${writer.wrapInColor(String(commands.length - (recent.length - 1 - i)), CliForegroundColor.Green)} ${recent[i]}`,
-                        );
-                    }
+                    await context.view.table(
+                        [{ header: '#', align: 'right' }, { header: 'Command', truncate: 'end' }],
+                        recent.map((command, i) => [commands.length - (recent.length - 1 - i), command]).reverse(),
+                        { title: 'Recent Commands:' },
+                    );
                 }
             },
         } as ICliCommandProcessor,
@@ -390,18 +307,12 @@ export class CliDebugCommandProcessor implements ICliCommandProcessor {
             ) => {
                 const { writer } = context;
 
-                writer.writeln(
-                    writer.wrapInColor(
-                        'Health Check:',
-                        CliForegroundColor.Yellow,
-                    ),
-                );
-                writer.writeln();
+                const ok = (text: string): CliViewCell => ({ text, status: 'success' });
+                const check = (good: boolean, yes: string, no: string): CliViewCell =>
+                    good ? ok(yes) : { text: no, status: 'error' };
+                const checks: [string, CliViewCell][] = [];
 
-                const indexedDBAvailable = typeof indexedDB !== 'undefined';
-                writer.writeln(
-                    `  ${indexedDBAvailable ? CliIcon.CheckIcon : CliIcon.CrossIcon} IndexedDB: ${indexedDBAvailable ? 'available' : 'unavailable'}`,
-                );
+                checks.push(['IndexedDB', check(typeof indexedDB !== 'undefined', 'available', 'unavailable')]);
 
                 let localStorageAvailable = false;
                 try {
@@ -411,53 +322,41 @@ export class CliDebugCommandProcessor implements ICliCommandProcessor {
                 } catch {
                     // not available
                 }
-                writer.writeln(
-                    `  ${localStorageAvailable ? CliIcon.CheckIcon : CliIcon.CrossIcon} localStorage: ${localStorageAvailable ? 'available' : 'unavailable'}`,
-                );
+                checks.push(['localStorage', check(localStorageAvailable, 'available', 'unavailable')]);
 
                 const online =
                     typeof navigator !== 'undefined' ? navigator.onLine : false;
-                writer.writeln(
-                    `  ${online ? CliIcon.CheckIcon : CliIcon.CrossIcon} Network: ${online ? 'online' : 'offline'}`,
-                );
+                checks.push(['Network', check(online, 'online', 'offline')]);
 
                 const registry =
                     context.services.getRequired(
                         ICliCommandProcessorRegistry_TOKEN,
                     );
-                writer.writeln(
-                    `  ${CliIcon.CheckIcon} Processors: ${registry.processors.length} loaded`,
-                );
+                checks.push(['Processors', ok(`${registry.processors.length} loaded`)]);
 
                 try {
                     const moduleRegistry =
                         context.services.getRequired(
                             ICliModuleRegistry_TOKEN,
                         );
-                    const modules = moduleRegistry.getAll();
-                    writer.writeln(
-                        `  ${CliIcon.CheckIcon} Modules: ${modules.length} loaded`,
-                    );
+                    checks.push(['Modules', ok(`${moduleRegistry.getAll().length} loaded`)]);
                 } catch {
-                    writer.writeln(
-                        `  ${CliIcon.WarningIcon} Modules: registry not available`,
-                    );
+                    checks.push(['Modules', { text: 'registry not available', status: 'warning' }]);
                 }
 
                 const snapshot = context.services.get(ICliDiagnostics_TOKEN)?.collect();
-                if (!snapshot) {
-                    writer.writeInfo(DIAGNOSTICS_MISSING);
-                    return;
+                if (snapshot) {
+                    checks.push([
+                        'WASM Accelerator',
+                        snapshot.wasmAccelerated ? ok('loaded') : { text: 'using JS fallback', status: 'warning' },
+                    ]);
+                    checks.push(['History', ok(`${snapshot.history.length} commands stored`)]);
                 }
 
-                const wasmActive = snapshot.wasmAccelerated;
-                writer.writeln(
-                    `  ${wasmActive ? CliIcon.CheckIcon : CliIcon.WarningIcon} WASM Accelerator: ${wasmActive ? 'loaded' : 'using JS fallback'}`,
-                );
-
-                writer.writeln(
-                    `  ${CliIcon.CheckIcon} History: ${snapshot.history.length} commands stored`,
-                );
+                await context.view.keyValue(checks, { title: 'Health Check:' });
+                if (!snapshot) {
+                    writer.writeInfo(DIAGNOSTICS_MISSING);
+                }
             },
         } as ICliCommandProcessor,
         {
@@ -584,20 +483,14 @@ export class CliDebugCommandProcessor implements ICliCommandProcessor {
                     return;
                 }
 
-                writer.writeln(
-                    writer.wrapInColor(
-                        'Configured Servers:',
-                        CliForegroundColor.Yellow,
-                    ),
-                );
-                writer.writeln();
-
-                const rows: string[][] = [];
+                const rows: CliViewCell[][] = [];
                 for (const [name, connection] of manager.connections) {
                     rows.push([
                         name,
                         connection.config.url,
-                        connection.connected ? 'Connected' : 'Disconnected',
+                        connection.connected
+                            ? { text: 'Connected', status: 'success' }
+                            : { text: 'Disconnected', status: 'error' },
                         connection.connected
                             ? String(connection.commands.length)
                             : '-',
@@ -607,19 +500,23 @@ export class CliDebugCommandProcessor implements ICliCommandProcessor {
                     ]);
                 }
 
-                writer.writeTable(
-                    ['Name', 'URL', 'Status', 'Commands', 'Timeout'],
-                    rows,
-                );
-
-                writer.writeln();
-
                 const connected = Array.from(
                     manager.connections.values(),
                 ).filter((c) => c.connected).length;
                 const total = manager.connections.size;
-                writer.writeln(
-                    `Total: ${writer.wrapInColor(String(total), CliForegroundColor.Cyan)} servers (${writer.wrapInColor(String(connected), CliForegroundColor.Green)} connected)`,
+                await context.view.table(
+                    [
+                        'Name',
+                        { header: 'URL', truncate: 'middle' },
+                        'Status',
+                        { header: 'Commands', align: 'right' },
+                        { header: 'Timeout', optional: true },
+                    ],
+                    rows,
+                    {
+                        title: 'Configured Servers:',
+                        footer: `Total: ${total} servers (${connected} connected)`,
+                    },
                 );
             },
         } as ICliCommandProcessor,
@@ -645,52 +542,40 @@ export class CliDebugCommandProcessor implements ICliCommandProcessor {
         if (!snapshot) return;
         const wasmStatus = snapshot.wasmAccelerated ? 'active' : 'inactive (JS fallback)';
 
-        const lines: string[] = [
-            `${writer.wrapInColor('Core Version:', CliForegroundColor.Cyan)}      ${coreVersionOf(snapshot)}`,
-            `${writer.wrapInColor('CLI Version:', CliForegroundColor.Cyan)}       ${snapshot.cliVersion}`,
-            `${writer.wrapInColor('Framework:', CliForegroundColor.Cyan)}         ${summaryFramework}`,
-            `${writer.wrapInColor('Terminal:', CliForegroundColor.Cyan)}          ${context.terminal.cols}x${context.terminal.rows}`,
-            `${writer.wrapInColor('Processors:', CliForegroundColor.Cyan)}        ${registry.processors.length}`,
+        const lines: [string, string | number][] = [
+            ['Core Version', coreVersionOf(snapshot)],
+            ['CLI Version', snapshot.cliVersion],
+            ['Framework', summaryFramework],
+            ['Terminal', `${context.terminal.cols}x${context.terminal.rows}`],
+            ['Processors', registry.processors.length],
         ];
 
         if (summaryModuleRegistry) {
-            lines.push(
-                `${writer.wrapInColor('Modules:', CliForegroundColor.Cyan)}           ${summaryModuleRegistry.getAll().length}`,
-            );
+            lines.push(['Modules', summaryModuleRegistry.getAll().length]);
         }
 
         if (summaryServerManager && summaryServerManager.connections.size > 0) {
             const connected = Array.from(
                 summaryServerManager.connections.values(),
             ).filter((c) => c.connected).length;
-            lines.push(
-                `${writer.wrapInColor('Servers:', CliForegroundColor.Cyan)}           ${connected}/${summaryServerManager.connections.size} connected`,
-            );
+            lines.push(['Servers', `${connected}/${summaryServerManager.connections.size} connected`]);
         }
 
         const timeToPromptMs = snapshot.timeToPromptMs;
         if (timeToPromptMs !== undefined) {
-            lines.push(
-                `${writer.wrapInColor('Time to prompt:', CliForegroundColor.Cyan)}    ${Math.round(timeToPromptMs)} ms`,
-            );
+            lines.push(['Time to prompt', `${Math.round(timeToPromptMs)} ms`]);
         }
 
         lines.push(
-            `${writer.wrapInColor('History:', CliForegroundColor.Cyan)}           ${snapshot.history.length} commands`,
-            `${writer.wrapInColor('WASM Accelerator:', CliForegroundColor.Cyan)}  ${wasmStatus}`,
+            ['History', `${snapshot.history.length} commands`],
+            ['WASM Accelerator', wasmStatus],
         );
 
-        writer.writeBox(lines, {
-            title: 'CLI Debug Info',
-            borderColor: CliForegroundColor.Yellow,
-        });
-        writer.writeln();
-        writer.writeln(`${CliIcon.Light} Subcommands:`);
-        for (const sub of this.processors || []) {
-            writer.writeln(
-                `  ${writer.wrapInColor(`debug ${sub.command}`, CliForegroundColor.Cyan)}  ${sub.description}`,
-            );
-        }
+        await context.view.keyValue(lines, { title: 'CLI Debug Info' });
+        await context.view.keyValue(
+            (this.processors || []).map((sub) => [`debug ${sub.command}`, sub.description] as [string, string]),
+            { title: `${CliIcon.Light} Subcommands:` },
+        );
     }
 
     writeDescription(context: ICliExecutionContext): void {

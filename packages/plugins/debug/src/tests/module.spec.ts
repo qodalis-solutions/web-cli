@@ -97,6 +97,11 @@ describe('debugModule', () => {
             expect(result.output).toContain('Time to prompt');
             expect(result.output).toContain('123 ms');
             expect(result.output).toContain('debug processors');
+            const [kv, subs] = harness.views.filter((v) => v.kind === 'keyValue');
+            expect(kv.args[1]).toEqual({ title: 'CLI Debug Info' });
+            expect(kv.args[0]).toContain(['CLI Version', '9.8.7'] as any);
+            expect(kv.args[0]).toContain(['WASM Accelerator', 'inactive (JS fallback)'] as any);
+            expect((subs.args[0] as any[]).map((e) => e[0])).toContain('debug processors');
         });
 
         it('leaves the time to prompt out until the first prompt is shown', async () => {
@@ -115,6 +120,14 @@ describe('debugModule', () => {
             expect(result.stderr).toEqual([]);
             expect(result.output).toContain('Registered Processors:');
             expect(result.output).toContain('debug');
+            const [columns, rows, options] = harness.views[0].args as any[];
+            expect(harness.views[0].kind).toBe('table');
+            expect(columns.map((c: any) => (typeof c === 'string' ? c : c.header))).toEqual(['Command', 'Aliases', 'Version', 'Module', 'Sealed', 'Hidden', 'Children', 'Extends', 'Author']);
+            expect(columns[6]).toEqual({ header: 'Children', align: 'right' });
+            expect(columns[8]).toEqual({ header: 'Author', optional: true });
+            expect(rows.some((row: any[]) => row[0] === 'debug')).toBeTrue();
+            expect(options.title).toBe('Registered Processors:');
+            expect(options.footer).toContain('root processors');
         });
 
         it('debug modules lists the modules of the module registry', async () => {
@@ -126,6 +139,10 @@ describe('debugModule', () => {
             expect(result.output).toContain('@demo/mod');
             expect(result.output).toContain('1.2.3');
             expect(result.output).toContain('1 modules');
+            const [columns, rows, options] = harness.views[0].args as any[];
+            expect(rows).toEqual([['@demo/mod', '1.2.3', 'Demo', '2', '-']]);
+            expect(columns[2]).toEqual({ header: 'Description', truncate: 'end', optional: true });
+            expect(options.footer).toBe('Total: 1 modules');
         });
 
         it('debug modules says so without a module registry', async () => {
@@ -147,6 +164,10 @@ describe('debugModule', () => {
             expect(result.stderr).toEqual([]);
             expect(result.output).toContain('demo-service');
             expect(result.output).toContain('1 services');
+            const [columns, rows, options] = harness.views[0].args as any[];
+            expect(columns).toEqual([{ header: 'Token', truncate: 'middle' }, 'Type', 'Multi']);
+            expect(rows).toEqual([['demo-service', 'value', 'no']]);
+            expect(options.footer).toBe('Total: 1 services');
         });
 
         it('debug environment prints both versions, from the snapshot for the CLI', async () => {
@@ -156,6 +177,8 @@ describe('debugModule', () => {
             expect(result.output).toContain('Core Version: 8.8.8');
             expect(result.output).toContain('CLI Version: 9.8.7');
             expect(result.output).toContain('Framework: vanilla');
+            expect(harness.views.map((v) => v.kind)).toEqual(['keyValue', 'keyValue']);
+            expect(harness.views[0].args[0]).toContain(['Framework', 'vanilla'] as any);
         });
 
         it('debug environment without the diagnostics service prints the rest and one line, no refusal', async () => {
@@ -184,6 +207,10 @@ describe('debugModule', () => {
             expect(result.stderr).toEqual([]);
             expect(result.output).toContain('Total Commands: 3');
             expect(result.output).toContain('Unique Commands: 2');
+            expect(harness.views.map((v) => v.kind)).toEqual(['keyValue', 'table', 'table']);
+            const [, most, recent] = harness.views;
+            expect(most.args[1]).toEqual([['echo', 2], ['ls', 1]]);
+            expect((recent.args[1] as any[])[0]).toEqual([3, 'ls']);
         });
 
         it('debug health reports the wasm accelerator and the history', async () => {
@@ -192,6 +219,9 @@ describe('debugModule', () => {
             expect(result.stderr).toEqual([]);
             expect(result.output).toContain('WASM Accelerator: loaded');
             expect(result.output).toContain('History: 3 commands stored');
+            const kv = harness.views.find((v) => v.kind === 'keyValue')!;
+            expect(kv.args[0]).toContain(['WASM Accelerator', { text: 'loaded', status: 'success' }] as any);
+            expect(kv.args[0]).toContain(['History', { text: '3 commands stored', status: 'success' }] as any);
         });
 
         it('debug export writes the snapshot into the JSON report', async () => {
@@ -230,6 +260,11 @@ describe('debugModule', () => {
                 expect(result.output).toContain('http://localhost:8047');
                 expect(result.output).toContain('Connected');
                 expect(result.output).toContain('1 servers');
+                const [columns, rows, options] = harness.views[0].args as any[];
+                expect(rows).toEqual([['main', 'http://localhost:8047', { text: 'Connected', status: 'success' }, '2', 'default']]);
+                expect(columns[1]).toEqual({ header: 'URL', truncate: 'middle' });
+                expect(columns[3]).toEqual({ header: 'Commands', align: 'right' });
+                expect(options.footer).toContain('1 servers');
             });
 
             it('the summary shows the connected servers only when there are some', async () => {
