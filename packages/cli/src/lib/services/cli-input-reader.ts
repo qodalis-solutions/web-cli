@@ -61,12 +61,19 @@ class LoadingMode implements IInputMode {
         // nothing is drawn yet
     }
 
-    /** Hand what was typed while loading to the prompt, in order, until it has answered. */
-    async replayInto(mode: IInputMode): Promise<void> {
-        for (const data of this.typed.splice(0)) {
-            if ((mode as unknown as { isResolved?: boolean }).isResolved) return;
-            await mode.handleInput(data);
+    /** Keys typed during the load already: they belong to the next prompt (type-ahead). */
+    constructor(ahead: string[] = []) {
+        this.typed.push(...ahead);
+    }
+
+    /** Hand what was typed while loading to the prompt, in order; the keys left once it has answered come back. */
+    async replayInto(mode: IInputMode): Promise<string[]> {
+        const queue = this.typed.splice(0);
+        for (let i = 0; i < queue.length; i++) {
+            if ((mode as unknown as { isResolved?: boolean }).isResolved) return queue.slice(i);
+            await mode.handleInput(queue[i]);
         }
+        return [];
     }
 }
 
@@ -101,58 +108,125 @@ export class CliInputReader implements ICliInputReader {
      * typed password as a command), and Esc / Ctrl+C give up at once. A Ctrl+C
      * (the command's abort) while the code loads resolves `null` too.
      */
+    /** Prompts open one at a time: the next waits until the one before has answered. */
+    private queue: Promise<unknown> = Promise.resolve();
+    private waiting = 0;
+    /** Keys typed ahead for the next prompt (left over when a prompt answered in the middle of a replay). */
+    private pendingKeys: string[] = [];
+    private aheadAbort?: { unsubscribe(): void };
+    /** Chunks already loaded, by loader: a later prompt of the same kind needs no placeholder. */
+    private readonly loaded = new WeakMap<object, unknown>();
+
     private async readLazy<M, T>(
         what: string,
         load: () => Promise<M>,
         create: (module: M, resolve: (value: T | null) => void) => IInputMode,
     ): Promise<T | null> {
-        const holder = new LoadingMode();
-        this.host.pushMode(holder);
-        let left = false;
-        const leave = () => {
-            if (!left) {
-                left = true;
-                this.host.popMode();
-            }
-        };
-        let gaveUp = false;
-        let subscription: { unsubscribe(): void } | undefined;
-        const giveUp = new Promise<typeof GAVE_UP>((resolve) => {
-            const stop = () => {
-                gaveUp = true;
-                leave();
-                resolve(GAVE_UP);
-            };
-            holder.onCancel = stop;
-            subscription = this.host.onAbort?.subscribe(stop);
-        });
-        let module: M;
-        try {
-            const loaded = await Promise.race([loadMode(what, load), giveUp]);
-            if (loaded === GAVE_UP) return null;
-            module = loaded;
-        } catch (e) {
-            leave();
-            // A prompt that was given up on does not report its failure into a command that has ended
-            if (gaveUp) return null;
-            throw e;
-        } finally {
-            subscription?.unsubscribe();
+        // Nothing is open or waiting: open now, so the placeholder already holds the keyboard when this returns
+        if (this.waiting === 0) {
+            return this.track(this.open(what, load, create));
         }
-        leave();
-        return new Promise<T | null>((resolve) => {
-            // The command's abort cancels the open prompt too, as Esc does
-            const abortSubscriptions: { unsubscribe(): void }[] = [];
-            const mode = create(module, (value) => {
-                abortSubscriptions.forEach((sub) => sub.unsubscribe());
-                resolve(value);
-            });
-            this.host.pushMode(mode);
-            const onAbort = this.host.onAbort?.subscribe(() =>
-                (mode as { cancelPrompt?: () => void }).cancelPrompt?.());
-            if (onAbort) abortSubscriptions.push(onAbort);
-            void holder.replayInto(mode);
+        // A command abort while this prompt is still waiting for its turn answers it with null
+        let aborted = false;
+        const abortWatch = this.host.onAbort?.subscribe(() => {
+            aborted = true;
         });
+        const run = this.queue.then(() => {
+            abortWatch?.unsubscribe();
+            return aborted ? null : this.open(what, load, create);
+        });
+        return this.track(run);
+    }
+
+    /** Count the prompts that are open or waiting; the next one starts when this one has settled. */
+    private track<T>(run: Promise<T>): Promise<T> {
+        this.waiting++;
+        this.queue = run.then(() => undefined, () => undefined).then(() => {
+            this.waiting--;
+        });
+        return run;
+    }
+
+    private async open<M, T>(
+        what: string,
+        load: () => Promise<M>,
+        create: (module: M, resolve: (value: T | null) => void) => IInputMode,
+    ): Promise<T | null> {
+        const ahead = this.pendingKeys.splice(0);
+        this.aheadAbort?.unsubscribe();
+        let module: M;
+        let holder: LoadingMode | null = null;
+        if (this.loaded.has(load)) {
+            module = this.loaded.get(load) as M;
+        } else {
+            holder = new LoadingMode(ahead.splice(0));
+            const loadingHolder = holder;
+            this.host.pushMode(loadingHolder);
+            let left = false;
+            const leave = () => {
+                if (!left) {
+                    left = true;
+                    this.host.popMode();
+                }
+            };
+            let gaveUp = false;
+            let subscription: { unsubscribe(): void } | undefined;
+            const giveUp = new Promise<typeof GAVE_UP>((resolve) => {
+                const stop = () => {
+                    gaveUp = true;
+                    leave();
+                    resolve(GAVE_UP);
+                };
+                loadingHolder.onCancel = stop;
+                subscription = this.host.onAbort?.subscribe(stop);
+            });
+            try {
+                const loaded = await Promise.race([loadMode(what, load), giveUp]);
+                if (loaded === GAVE_UP) return null;
+                module = loaded;
+                this.loaded.set(load, module);
+            } catch (e) {
+                leave();
+                // A prompt that was given up on does not report its failure into a command that has ended
+                if (gaveUp) return null;
+                throw e;
+            } finally {
+                subscription?.unsubscribe();
+            }
+            leave();
+        }
+        const keys = holder ?? new LoadingMode(ahead);
+        let replayed: Promise<unknown> = Promise.resolve();
+        const value = await new Promise<T | null>((resolve) => {
+            // The command's abort cancels the open prompt too, as Esc does
+            const watch: { abort?: { unsubscribe(): void } } = {};
+            const mode = create(module, (answer) => {
+                watch.abort?.unsubscribe();
+                resolve(answer);
+            });
+            // Subscribed before the mode is pushed: a mode may answer inside its own `activate`
+            watch.abort = this.host.onAbort?.subscribe(() =>
+                (mode as { cancelPrompt?: () => void }).cancelPrompt?.());
+            this.host.pushMode(mode);
+            replayed = keys.replayInto(mode).then((rest) => {
+                this.keepAhead(rest);
+            });
+        });
+        await replayed;
+        return value;
+    }
+
+    /** Keys left after a prompt answered belong to the next prompt of this command, if it opens at once. */
+    private keepAhead(keys: string[]): void {
+        if (!keys.length) return;
+        this.pendingKeys = keys;
+        const drop = () => {
+            if (this.pendingKeys === keys) this.pendingKeys = [];
+            this.aheadAbort?.unsubscribe();
+        };
+        // Thrown away when the command aborts or does not open another prompt at once
+        this.aheadAbort = this.host.onAbort?.subscribe(drop);
+        setTimeout(drop, 0);
     }
 
     readLine(prompt: string, options?: CliLineOptions): Promise<string | null> {
