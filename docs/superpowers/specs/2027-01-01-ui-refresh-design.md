@@ -111,7 +111,7 @@ Where the members must exist: `CliExecutionContext`, `CliCommandExecutionContext
 
 `view`, `tasks` and `writeImage` are required members of their interfaces, because the engine always provides them and plugin code should not have to guard every call. Code outside this repository that implements the whole interface by hand (a test double without a cast) must add them; the changelog says so. This is the one type-level change, together with `'floating'` joining `CliPanelPosition`.
 
-The harness records what a command showed: `harness.views` holds `{ kind, title, columns, rows, ... }` for every view call, next to the existing `tables` and `lists`. Specs of moved commands assert on `views`.
+The harness records what a command showed: `harness.views` holds `{ kind, args }` for every view call (`kind` is the method name, `args` its arguments), next to the existing `tables` and `lists`. Specs of moved commands assert on `views`.
 
 The helpers' own words ("Try:", "waiting", "cancelled", the image placeholder, the overlay labels) are translation keys `cli.view.*`, `cli.tasks.*` and `cli.overlay.*` with English defaults, added to the ten language plugins.
 
