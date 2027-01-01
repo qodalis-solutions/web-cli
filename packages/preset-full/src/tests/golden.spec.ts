@@ -95,19 +95,23 @@ describe('fullPreset against the 2.16 command list', () => {
 
     /**
      * Where a command differs from the 2.16 list on purpose. `history search` takes its word as a value since 3.7:
-     * without that the registry answered "Command not found" for `history search <word>`.
+     * without that the registry answered "Command not found" for `history search <word>`. Since 3.7 `ps` also has
+     * `--all` and `--running`, and `services logs` has `--limit` (`-n`) and `--follow` (`-f`).
      */
+    const sub = (c: any, name: string, change: (s: any) => any): any => ({
+        ...c,
+        commands: (c.commands ?? []).map((s: any) => (s.name === name ? change(s) : s)),
+    });
+    const flag = (name: string, alias: string, type = 'boolean') => ({ name, aliases: [alias], type, required: false });
     const sinceThen = (commands: any[]): any[] =>
-        commands.map((c) =>
-            c.name !== 'history'
-                ? c
-                : {
-                      ...c,
-                      commands: (c.commands ?? []).map((s: any) =>
-                          s.name === 'search' ? { ...s, acceptsValue: true } : s,
-                      ),
-                  },
-        );
+        commands.map((c) => {
+            if (c.name === 'history') return sub(c, 'search', (s) => ({ ...s, acceptsValue: true }));
+            if (c.name === 'ps') return { ...c, parameters: [flag('all', 'a'), flag('running', 'r')] };
+            if (c.name === 'services') {
+                return sub(c, 'logs', (s) => ({ ...s, parameters: [flag('follow', 'f'), flag('limit', 'n', 'number')] }));
+            }
+            return c;
+        });
 
     const expected = sinceThen(fixture as any[]);
 
