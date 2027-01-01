@@ -1,4 +1,4 @@
-export { CliTestHarness, CliTestResult, HarnessViewCall } from './cli-test-harness';
+export { CliTestHarness, CliTestResult, HarnessViewCall, HarnessTaskList } from './cli-test-harness';
 export {
     runCliFileSystemContract,
     CliFileSystemContractRunner,

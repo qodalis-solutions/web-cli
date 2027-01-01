@@ -5,6 +5,7 @@ import { renderError, renderHint, renderKeyValue, renderList, renderSection, ren
 
 export { renderBadge, cellText, strong, muted, accent } from './view-style';
 export type { ViewEnv } from './view-style';
+export { taskList } from './view-tasks';
 export { renderTable } from './view-table';
 export { renderKeyValue, renderTree, renderList, renderSection, renderError, renderHint } from './view-blocks';
 

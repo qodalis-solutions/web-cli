@@ -43,6 +43,25 @@ export interface CliViewTreeNode {
     children?: CliViewTreeNode[];
 }
 
+/** One task of a task list. Calls after the task finished, or after the list did, are ignored. */
+export interface CliViewTask {
+    /** Running, with a spinner; `note` is shown after the label. */
+    start(note?: string): void;
+    /** Running, with a bar; `value` from 0 to 1. */
+    progress(value: number, note?: string): void;
+    succeed(note?: string): void;
+    fail(note?: string): void;
+    skip(note?: string): void;
+}
+
+/** A live list of tasks (`context.view.tasks`). */
+export interface CliViewTaskList {
+    /** Adds a task, pending. */
+    add(label: string): CliViewTask;
+    /** Finalises the block (tasks still pending or running become skipped) and resolves with the counts. Safe to call twice. */
+    done(): Promise<{ succeeded: number; failed: number; skipped: number }>;
+}
+
 /**
  * The output helpers of `context.view`: one style for tables, key/value blocks, trees, lists, sections, errors and hints.
  * A call writes all its lines before its promise resolves, so `await` every call.
@@ -56,6 +75,8 @@ export interface ICliOutputView {
     section(title: string): Promise<void>;
     error(message: string, options?: { detail?: string | string[]; hint?: string }): Promise<void>;
     hint(text: string): Promise<void>;
+    /** A live list of tasks, each pending, running (spinner or bar), done, failed or skipped. One live list per context: a second call returns it. */
+    tasks(options?: { title?: string }): Promise<CliViewTaskList>;
     /** Text of a badge, for use inside a cell or a line. Synchronous once the view is loaded; see `ready()`. */
     badge(status: CliViewStatus, label?: string): string;
     /** Loads the renderer; afterwards `badge()` answers with the drawn badge. */

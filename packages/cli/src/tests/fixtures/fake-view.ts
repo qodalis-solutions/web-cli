@@ -2,7 +2,7 @@ import { CliViewCell, ICliOutputView } from '@qodalis/cli-core';
 
 /** One recorded call of a fake view, as in the harness: `args` are the arguments the command passed. */
 export interface FakeViewCall {
-    kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint';
+    kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint' | 'tasks';
     args: unknown[];
 }
 
@@ -59,6 +59,23 @@ export function createFakeView(writeln: (line: string) => void, views: FakeViewC
         async hint(t) {
             record('hint', t);
             writeln(t);
+        },
+        async tasks(options) {
+            record('tasks', options);
+            if (options?.title) writeln(options.title);
+            const mark = { done: '✓', failed: '✕', skipped: '–' };
+            const list: Record<string, string>[] = [];
+            const end = (label: string, state: keyof typeof mark, note?: string) => writeln(`${mark[state]} ${label}${note ? `  ${note}` : ''}`);
+            return {
+                add: (label) => ({
+                    start() {},
+                    progress() {},
+                    succeed: (note) => end(label, 'done', note),
+                    fail: (note) => end(label, 'failed', note),
+                    skip: (note) => end(label, 'skipped', note),
+                }),
+                done: async () => (list.length, { succeeded: 0, failed: 0, skipped: 0 }),
+            };
         },
         badge: (status, label) => label ?? status,
         ready: async () => {},

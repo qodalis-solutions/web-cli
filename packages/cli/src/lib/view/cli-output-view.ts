@@ -2,6 +2,7 @@ import {
     CliViewCell,
     CliViewColumn,
     CliViewStatus,
+    CliViewTaskList,
     CliViewTableOptions,
     CliViewTreeNode,
     ICliExecutionContext,
@@ -130,6 +131,13 @@ export class CliOutputView implements ICliOutputView {
 
     hint(text: string): Promise<void> {
         return this.show('hint', [text]);
+    }
+
+    tasks(options?: { title?: string }): Promise<CliViewTaskList> {
+        return loadRenderer().then((r) => {
+            if (!r) throw new Error('Could not load the output helpers. Run the command again.');
+            return r.taskList(this.context, this.env(), options);
+        });
     }
 
     badge(status: CliViewStatus, label?: string): string {

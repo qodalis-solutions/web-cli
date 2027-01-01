@@ -111,6 +111,9 @@ export class CliTestHarness {
      */
     readonly views: HarnessViewCall[] = [];
 
+    /** The task lists the commands showed through `context.view.tasks`, with the final state of each task. */
+    readonly tasks: HarnessTaskList[] = [];
+
     /** Current user session — set via setUserSession() */
     userSession?: ICliUserSession;
 
@@ -351,6 +354,7 @@ export class CliTestHarness {
         const reader = createQueuedReader(this.readerResponses);
         const provider = this.userSessionProvider;
         const views = this.views;
+        const tasks = this.tasks;
         const fallback = this.userSession;
         const assigned: { set: boolean; value?: ICliUserSession } = { set: false };
 
@@ -381,7 +385,7 @@ export class CliTestHarness {
             },
             // Read through `this`: a run scope (its own writer) gets its own view
             get view() {
-                return harnessViewFor(this, views);
+                return harnessViewFor(this, views, tasks);
             },
             state: this.stateStoreManager.getStateStore('shared'),
             backgroundServices: this.realBackgroundServices ?? createNoopBackgroundServices(),
@@ -431,8 +435,14 @@ export class CliTestHarness {
 
 /** One call of `context.view`: `args` are the arguments as the command passed them. */
 export interface HarnessViewCall {
-    kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint';
+    kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint' | 'tasks';
     args: unknown[];
+}
+
+/** A task list of `context.view.tasks`: the title and each task with the state it ended in. */
+export interface HarnessTaskList {
+    title?: string;
+    items: { label: string; state: 'pending' | 'running' | 'done' | 'failed' | 'skipped'; note?: string }[];
 }
 
 /**
@@ -467,7 +477,7 @@ const cellText = (cell: CliViewCell): string => oneLine(cellString(cell));
 /** The lines of a value, its own line breaks kept. */
 const cellLines = (cell: CliViewCell): string[] => cellString(cell).split('\n');
 
-function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall[]): ICliOutputView & { withContext(context: ICliExecutionContext): ICliOutputView } {
+function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall[], taskLists: HarnessTaskList[]): ICliOutputView & { withContext(context: ICliExecutionContext): ICliOutputView } {
     const record = (kind: HarnessViewCall['kind'], ...args: unknown[]) => views.push({ kind, args });
     const out = (...lines: string[]) => lines.forEach((l) => context.writer.writeln(l));
     const flatten = (nodes: { label: CliViewCell; detail?: string; children?: any[] }[], indent: string, top: boolean, lines: { text: string; width: number; detail?: string }[]) =>
@@ -519,18 +529,49 @@ function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall
         async hint(text) {
             record('hint', text);
         },
+        async tasks(options) {
+            record('tasks', options);
+            const entry: HarnessTaskList = { title: options?.title, items: [] };
+            taskLists.push(entry);
+            if (options?.title) out(strip(options.title));
+            // Like the captured output of the real list: one line per task when it finishes
+            const finish = (item: HarnessTaskList['items'][number], state: 'done' | 'failed' | 'skipped', note?: string) => {
+                if (item.state === 'done' || item.state === 'failed' || item.state === 'skipped') return;
+                item.state = state;
+                item.note = note;
+                out(`${{ done: '✓', failed: '✕', skipped: '–' }[state]} ${strip(item.label)}${note ? `  ${strip(note)}` : ''}`);
+            };
+            return {
+                add: (label) => {
+                    const item: HarnessTaskList['items'][number] = { label, state: 'pending' };
+                    entry.items.push(item);
+                    return {
+                        start: (note) => void (item.state === 'pending' && ((item.state = 'running'), (item.note = note))),
+                        progress: (_value, note) => void (item.state === 'pending' && (item.state = 'running'), note !== undefined && (item.note = note)),
+                        succeed: (note) => finish(item, 'done', note),
+                        fail: (note) => finish(item, 'failed', note),
+                        skip: (note) => finish(item, 'skipped', note),
+                    };
+                },
+                done: async () => {
+                    entry.items.forEach((item) => finish(item, 'skipped'));
+                    const count = (state: string) => entry.items.filter((i) => i.state === state).length;
+                    return { succeeded: count('done'), failed: count('failed'), skipped: count('skipped') };
+                },
+            };
+        },
         badge: (status: CliViewStatus, label?: string) => label ?? status,
         ready: async () => {},
         /** The same view over another context (the command's own, whose writer captures for pipes): the engine's command wrapper calls this. */
-        withContext: (other) => harnessViewFor(other, views),
+        withContext: (other) => harnessViewFor(other, views, taskLists),
     };
 }
 
 const harnessViews = new WeakMap<object, ICliOutputView>();
 
-function harnessViewFor(context: ICliExecutionContext, views: HarnessViewCall[]): ICliOutputView {
+function harnessViewFor(context: ICliExecutionContext, views: HarnessViewCall[], taskLists: HarnessTaskList[]): ICliOutputView {
     let view = harnessViews.get(context);
-    if (!view) harnessViews.set(context, (view = createHarnessView(context, views)));
+    if (!view) harnessViews.set(context, (view = createHarnessView(context, views, taskLists)));
     return view;
 }
 
