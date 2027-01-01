@@ -128,6 +128,52 @@ export interface CliDateOptions {
 }
 
 /**
+ * Options for readText (multi-line text).
+ */
+export interface CliTextOptions {
+    /** Pre-filled text (may have several lines); the cursor starts at its end. */
+    default?: string;
+    /** Placeholder shown dimmed while the text is empty */
+    placeholder?: string;
+    /** Called on submit: return an error message to refuse the text, or null to accept it. */
+    validate?: (value: string) => string | null;
+    /** How many rows of text show at once (default 10); more lines scroll with `↑ n more` / `↓ n more`. */
+    maxLines?: number;
+    /**
+     * `'enter'` (default): Enter submits, Shift+Enter, Alt+Enter or Ctrl+J add a line.
+     * `'ctrl-enter'`: Enter adds a line, Ctrl+Enter or Ctrl+D submits.
+     */
+    submit?: 'enter' | 'ctrl-enter';
+}
+
+/**
+ * The source of readSearch: the options that match `query`. A newer query aborts the `signal`
+ * of the call for an older one, and its late answer is dropped.
+ */
+export type CliSearchSource = (
+    query: string,
+    signal: AbortSignal,
+) => CliSelectOption[] | Promise<CliSelectOption[]>;
+
+/**
+ * Options for readSearch (search select).
+ */
+export interface CliSearchOptions {
+    /** The initial query */
+    default?: string;
+    /** Placeholder shown dimmed while the query is empty */
+    placeholder?: string;
+    /** The fewest characters before the source is asked (default 0) */
+    minChars?: number;
+    /** Milliseconds to wait after the last key before asking the source (default 150) */
+    debounceMs?: number;
+    /** Enter on no match returns the typed text */
+    allowCustom?: boolean;
+    /** How many results show at once (default: what fits the terminal) */
+    pageSize?: number;
+}
+
+/**
  * Provides interactive input reading from the terminal.
  * All methods resolve with `null` when the user aborts (Ctrl+C or Escape).
  */
@@ -198,6 +244,23 @@ export interface ICliInputReader {
      * @returns The date string in the specified format, or null if aborted
      */
     readDate(prompt: string, options?: CliDateOptions): Promise<string | null>;
+
+    /**
+     * Read multi-line text.
+     * @param prompt - The prompt text displayed to the user
+     * @param options - Optional default, placeholder, validation, visible rows and submit key
+     * @returns The entered text (lines joined with `\n`), or null if aborted
+     */
+    readText(prompt: string, options?: CliTextOptions): Promise<string | null>;
+
+    /**
+     * Read a selection from options a source finds for the typed query.
+     * @param prompt - The prompt text displayed to the user
+     * @param source - Called (debounced) with the query; may be asynchronous
+     * @param options - Optional initial query, placeholder, minimum characters, debounce, custom values
+     * @returns The chosen option's value (or the typed text with `allowCustom`), or null if aborted
+     */
+    readSearch(prompt: string, source: CliSearchSource, options?: CliSearchOptions): Promise<string | null>;
 
     /**
      * Read file(s) via the environment's file picker dialog.

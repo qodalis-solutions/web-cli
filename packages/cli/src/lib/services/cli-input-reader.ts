@@ -7,6 +7,9 @@ import {
     CliMultiSelectOptions,
     CliNumberOptions,
     CliDateOptions,
+    CliTextOptions,
+    CliSearchOptions,
+    CliSearchSource,
     CliPasswordOptions,
     CliFilePickerOptions,
     CliFileResult,
@@ -80,6 +83,8 @@ export class CliInputReader implements ICliInputReader {
         multiSelect: () => import('../input/modes/multi-select-input-mode'),
         number: () => import('../input/modes/number-input-mode'),
         date: () => import('../input/modes/date-input-mode'),
+        text: () => import('../input/modes/text-input-mode'),
+        search: () => import('../input/modes/search-input-mode'),
         file: () => import('../input/modes/file-input-mode'),
     };
 
@@ -191,6 +196,16 @@ export class CliInputReader implements ICliInputReader {
     readDate(prompt: string, options?: CliDateOptions): Promise<string | null> {
         return this.readLazy('date', this.loaders.date, (m, resolve: (v: string | null) => void) =>
             new m.DateInputMode(this.host, resolve, prompt, options));
+    }
+
+    readText(prompt: string, options?: CliTextOptions): Promise<string | null> {
+        return this.readLazy('text', this.loaders.text, (m, resolve: (v: string | null) => void) =>
+            new m.TextInputMode(this.host, resolve, prompt, options));
+    }
+
+    readSearch(prompt: string, source: CliSearchSource, options?: CliSearchOptions): Promise<string | null> {
+        return this.readLazy('search', this.loaders.search, (m, resolve: (v: string | null) => void) =>
+            new m.SearchInputMode(this.host, resolve, prompt, source, options));
     }
 
     readFile(prompt: string, options?: CliFilePickerOptions): Promise<CliFileResult[] | null> {
