@@ -1,4 +1,4 @@
-import { CliServerOutput, ICliExecutionContext } from '@qodalis/cli-core';
+import { CliServerOutput, ICliExecutionContext, truncateToWidth, visibleLength } from '@qodalis/cli-core';
 import { renderMarkdown } from '@qodalis/cli-markdown';
 import { BlockRenderEnv, renderBlock } from '@qodalis/cli-server/internals';
 
@@ -110,10 +110,11 @@ const TOOL_GLYPHS: Record<ToolState, [string, string]> = {
 export function toolLine(state: ToolState, title: unknown, detail: unknown, cols: number): string {
     const [color, glyph] = TOOL_GLYPHS[state];
     const width = Math.max(20, cols - 1);
-    const name = cleanLine(title, Math.max(10, Math.min(80, width - 6)));
-    const room = width - (4 + name.length + 2);
+    // Measured in terminal cells (a CJK character takes two), so the line is one row and can be rewritten in place
+    const name = truncateToWidth(cleanLine(title), Math.max(10, Math.min(80, width - 6)));
+    const room = width - (4 + visibleLength(name) + 2);
     const text = cleanLine(detail);
-    const tail = text && room > 4 ? `  ${state === 'failed' ? RED : DIM}${text.length > room ? `${text.slice(0, room - 1)}…` : text}${RESET}` : '';
+    const tail = text && room > 4 ? `  ${state === 'failed' ? RED : DIM}${truncateToWidth(text, room)}${RESET}` : '';
     return `  ${color}${glyph}${RESET} ${name}${tail}`;
 }
 

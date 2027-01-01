@@ -225,11 +225,12 @@ class CliAiShowProcessor implements ICliCommandProcessor {
             const cols = context.terminal?.cols || 80;
             const writer = context.writer;
             // How each tool call ended, from the tool messages after it
-            const failedCalls = new Set<string>();
+            const failedCalls = new Map<string, string>();
             for (const message of items) {
                 if (message['role'] === 'tool' && message['result']?.isError) {
                     const parts: Record<string, any>[] = Array.isArray(message['parts']) ? message['parts'] : [];
-                    failedCalls.add(String(message['callId'] ?? parts[0]?.['callId'] ?? ''));
+                    const first = cleanText(message['result'].text).split('\n').map((l) => l.trim()).find(Boolean) ?? '';
+                    failedCalls.set(String(message['callId'] ?? parts[0]?.['callId'] ?? ''), cleanLine(first, 200));
                 }
             }
             const indent = (line: string) => `  ${line}`;
@@ -244,7 +245,7 @@ class CliAiShowProcessor implements ICliCommandProcessor {
                         if (part['kind'] === 'text') renderMarkdown(cleanText(part['text'])).forEach((l) => writer.writeln(indent(l)));
                         else if (part['kind'] === 'tool-call') {
                             const failed = failedCalls.has(String(part['callId']));
-                            writer.writeln(toolLine(failed ? 'failed' : 'done', part['title'] || part['name'], failed ? '' : argsText(part['args']), cols));
+                            writer.writeln(toolLine(failed ? 'failed' : 'done', part['title'] || part['name'], failed ? failedCalls.get(String(part['callId'])) : argsText(part['args']), cols));
                         }
                     }
                 } else {

@@ -49,6 +49,11 @@ export class AiRig {
     readonly views: { kind: string; args: unknown[] }[] = [];
     readonly selects: { prompt: string; options: { label: string; value: string }[] }[] = [];
     readonly exits: number[] = [];
+    /** Ctrl+C as the engine does it: the command's abort first, then its own `Ctrl+C` line written to the terminal. */
+    ctrlC(): void {
+        this.abortController.abort();
+        this.out.push('Ctrl+C\r\n');
+    }
     /** What readSelect answers, in order; `null` is an aborted prompt. */
     selectAnswers: (string | null)[] = [];
     /** What readLine answers, in order. */
@@ -58,6 +63,7 @@ export class AiRig {
     locale = 'de';
     /** Output goes into a pipe, a file or `$(...)`: the writer says so as the engine's capturing writer does. */
     muted = false;
+    readonly terminal = { cols: 100, rows: 30 };
     /** The prompts `readLine` was asked with. */
     readonly prompts: string[] = [];
     private routes = new Map<string, Handler[]>();
@@ -85,7 +91,7 @@ export class AiRig {
                 },
                 getRequired: () => undefined,
             },
-            terminal: { cols: 100, rows: 30 },
+            terminal: this.terminal,
             signal: this.abortController.signal,
             translator: {
                 t: (_key: string, def: string, params?: Record<string, string | number>) =>

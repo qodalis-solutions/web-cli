@@ -123,6 +123,8 @@ export async function runTurn(
     let stopped = false;
     const stopOnServer = () => {
         stopped = true;
+        // Before the engine writes its Ctrl+C echo: the waiting line goes and the running calls are finished now
+        screen.abort();
         client.stop(conversationId).catch(() => undefined);
     };
     // Before the start: a message the server took while Ctrl+C was pressed would run with nobody watching
@@ -131,17 +133,22 @@ export async function runTurn(
     const markdown = new MarkdownStream();
     const flush = () => screen.answer(markdown.flush());
     let failed = false;
+    let clean = false;
     screen.wait();
     try {
         let begin: TurnStart;
         try {
-            begin = await retrying(context, start, shuttingDown, (text) => screen.line(text));
+            begin = await retrying(context, start, shuttingDown, (text) => {
+                screen.notice(text);
+                screen.wait();
+            });
         } catch (error) {
             if (stopped) return { failed: false };
             if (!(error instanceof AiApiError) || error.code !== 'turn_running') throw error;
             // a turn is already running (another terminal, the Console): watch it; the line was not sent
             const current = await client.get(conversationId);
-            screen.line(dim(tr(context, 'cli.ai.attached', 'A turn is already running in this conversation, so your message was not sent. Showing the running turn.')));
+            screen.notice(dim(tr(context, 'cli.ai.attached', 'A turn is already running in this conversation, so your message was not sent. Showing the running turn.')));
+            screen.wait();
             begin = { seq: current.lastSeq };
         }
 
@@ -195,7 +202,8 @@ export async function runTurn(
             } catch (error) {
                 if (stopped || signal?.aborted) break;
                 if (retryable(error) && retries < retryPolicy.attempts) {
-                    if (retries === 0) screen.line(dim(tr(context, 'cli.ai.reconnecting', 'The server is restarting. Reconnecting…')));
+                    if (retries === 0) screen.notice(dim(tr(context, 'cli.ai.reconnecting', 'The server is restarting. Reconnecting…')));
+                    screen.wait();
                     await sleep(backoff(retries));
                     retries++;
                     continue;
@@ -211,16 +219,19 @@ export async function runTurn(
             flush();
             screen.stopRunning();
             failed = report(context, end, screen);
+            clean = true;
             break;
         }
     } finally {
         signal?.removeEventListener('abort', stopOnServer);
         screen.idle();
         flush();
+        // An error thrown mid-turn: no call stays shown as running above it
+        if (!clean && !stopped && !signal?.aborted) screen.stopRunning();
     }
     if (stopped || signal?.aborted) {
         screen.stopRunning();
-        screen.line(dim(tr(context, 'cli.ai.stopped', 'Stopped.')));
+        screen.notice(dim(tr(context, 'cli.ai.stopped', 'Stopped.')));
     }
     screen.footer();
     return { failed };
@@ -233,7 +244,7 @@ async function settle(context: ICliExecutionContext, client: AiClient, conversat
         const approval = queue.shift()!;
         const answer = await ask(context, screen, approval);
         try {
-            await retrying(context, () => client.decide(conversationId, approval.id, answer), retryable, (text) => screen.line(text));
+            await retrying(context, () => client.decide(conversationId, approval.id, answer), retryable, (text) => screen.notice(text));
         } catch (error) {
             if (!(error instanceof AiApiError) || error.code !== 'approval_stale') throw error;
             // decided elsewhere or expired: take the state of the conversation and go on with what is still open
@@ -251,10 +262,10 @@ function report(context: ICliExecutionContext, end: { status?: string; code?: st
     screen.idle();
     switch (end?.status) {
         case 'stopped':
-            screen.line(dim(tr(context, 'cli.ai.stopped', 'Stopped.')));
+            screen.notice(dim(tr(context, 'cli.ai.stopped', 'Stopped.')));
             return false;
         case 'limit':
-            screen.line(end.code && MESSAGES[end.code] ? errorText(context, end.code, end.message) : tr(context, 'cli.ai.limit', 'The turn reached its limit.'));
+            screen.notice(end.code && MESSAGES[end.code] ? errorText(context, end.code, end.message) : tr(context, 'cli.ai.limit', 'The turn reached its limit.'));
             return false;
         case 'error':
             writer.writeError(errorText(context, end.code, end.message));

@@ -1,4 +1,4 @@
-import { ICliExecutionContext } from '@qodalis/cli-core';
+import { ICliExecutionContext, truncateToWidth } from '@qodalis/cli-core';
 import { approvalLines, argsText, blockEnv, cleanLine, cleanText, dim, formatElapsed, renderBlocks, toolLine, ToolState } from '../render';
 
 const FRAMES = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
@@ -16,6 +16,8 @@ interface Call {
     title: string;
     start: number;
     running: boolean;
+    /** The terminal width when the line was written: a line is rewritten in place only at the same width. */
+    cols: number;
 }
 
 /** What the turn wrote last: decides where a blank line goes. */
@@ -40,6 +42,8 @@ export class TurnScreen {
     private timer: ReturnType<typeof setInterval> | undefined;
     private frame = 0;
     private spinning = false;
+    /** Ctrl+C came: the engine writes its own echo now, so nothing is rewritten in place any more. */
+    private aborted = false;
     private tools = 0;
     private approvals = 0;
 
@@ -56,7 +60,7 @@ export class TurnScreen {
 
     /** Shows "Thinking…" until something else is written. */
     wait(): void {
-        if (this.captured || this.spinning) return;
+        if (this.captured || this.spinning || this.aborted) return;
         this.spinning = true;
         this.frame = 0;
         this.drawSpinner();
@@ -65,7 +69,8 @@ export class TurnScreen {
 
     private drawSpinner(): void {
         const frame = FRAMES[this.frame++ % FRAMES.length];
-        this.writer.write(`${ERASE_LINE}${BLUE}${frame}${RESET} ${dim(this.tr('cli.ai.thinking', 'Thinking…'))}`);
+        const text = truncateToWidth(this.tr('cli.ai.thinking', 'Thinking…'), Math.max(1, this.cols - 4));
+        this.writer.write(`${ERASE_LINE}${BLUE}${frame}${RESET} ${dim(text)}`);
     }
 
     /** Erases the waiting line, when it is shown. */
@@ -80,11 +85,19 @@ export class TurnScreen {
     // ── lines ──────────────────────────────────────────────────────────────────
 
     /** Writes one line of the turn (anything but a tool call's line), after erasing the waiting line. */
-    line(text: string, kind: Last = 'other'): void {
+    line(text: string, kind: Last = 'other', force = false): void {
+        // Captured output is the answer text only
+        if (this.captured && kind !== 'text' && !force) return;
         this.idle();
         this.lastCall = undefined;
         this.writer.writeln(text);
         this.last = text === '' ? 'blank' : kind;
+    }
+
+    /** A message about the turn (stopped, reconnecting...): a line in the terminal, and on the error channel when output is captured. */
+    notice(text: string): void {
+        if (this.captured) this.writer.writeError(text);
+        else this.line(text);
     }
 
     private gap(): void {
@@ -106,10 +119,17 @@ export class TurnScreen {
         this.idle();
         if (this.last !== 'tool') this.gap();
         const title = cleanLine(data['title'] || data['name'], 80);
-        this.writer.writeln(toolLine('running', title, argsText(data['args']), this.cols));
-        this.calls.set(String(data['callId']), { title, start: Date.now(), running: true });
+        const cols = this.cols;
+        this.writer.writeln(toolLine('running', title, argsText(data['args']), cols));
+        this.calls.set(String(data['callId']), { title, start: Date.now(), running: true, cols });
         this.last = 'tool';
         this.lastCall = String(data['callId']);
+    }
+
+    /** The call's line is the last line written, still one row at this width, and nothing else writes after it. */
+    private rewritable(id: string): boolean {
+        const call = this.calls.get(id);
+        return !this.aborted && !!call && this.lastCall === id && call.cols === this.cols;
     }
 
     /** Finishes the line of a call: in place when it is the last line written, else as a new line below. */
@@ -117,7 +137,7 @@ export class TurnScreen {
         const call = this.calls.get(id)!;
         call.running = false;
         const text = toolLine(state, call.title, detail, this.cols);
-        if (this.lastCall === id) {
+        if (this.rewritable(id)) {
             this.writer.writeln(`${CURSOR_UP}${ERASE_LINE}${text}`);
             this.lastCall = undefined;
         } else {
@@ -157,6 +177,15 @@ export class TurnScreen {
         this.wait();
     }
 
+    /**
+     * Ctrl+C: called from the abort listener, which runs before the engine writes its `Ctrl+C` echo. The waiting line is
+     * erased and the calls still running are finished now (in place is safe at this moment); after it nothing is rewritten.
+     */
+    abort(): void {
+        this.stopRunning();
+        this.aborted = true;
+    }
+
     /** The calls still shown as running are finished as stopped (Ctrl+C). */
     stopRunning(): void {
         this.idle();
@@ -171,14 +200,20 @@ export class TurnScreen {
     approval(approval: { callId?: string; tool?: string; class?: unknown; args?: unknown; preview?: unknown }): void {
         this.idle();
         this.approvals++;
+        const id = String(approval.callId);
+        const call = this.calls.get(id);
+        if (call?.running && this.rewritable(id) && !this.captured) {
+            this.writer.writeln(`${CURSOR_UP}${ERASE_LINE}${toolLine('stopped', call.title, this.tr('cli.ai.waiting_approval', 'waiting for approval'), this.cols)}`);
+            this.lastCall = undefined;
+        }
         this.gap();
-        const title = this.calls.get(String(approval.callId))?.title ?? (approval as { title?: string }).title ?? approval.tool;
+        const title = call?.title ?? (approval as { title?: string }).title ?? approval.tool;
         const labels = {
             heading: this.tr('cli.ai.approval_needed', 'Approval needed'),
             more: (n: number) => this.tr('cli.ai.more', '… {n} more', { n }),
         };
-        for (const l of approvalLines(approval as { class?: unknown; args?: unknown }, title, this.cols, labels)) this.line(l, 'other');
-        for (const l of renderBlocks(approval.preview, blockEnv(this.context))) this.line(`  ${l}`, 'other');
+        for (const l of approvalLines(approval as { class?: unknown; args?: unknown }, title, this.cols, labels)) this.line(l, 'other', true);
+        for (const l of renderBlocks(approval.preview, blockEnv(this.context))) this.line(`  ${l}`, 'other', true);
     }
 
     /** `┄ 2 tools · 4.1s`, after a turn that used tools or took a while. */

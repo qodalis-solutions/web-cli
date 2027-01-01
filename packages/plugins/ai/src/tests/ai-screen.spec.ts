@@ -405,3 +405,164 @@ describe('ai: errors with a next step', () => {
         expect(rig.views.some((v) => v.kind === 'error')).toBeFalse();
     });
 });
+
+describe('ai: the screen after the fix round', () => {
+    beforeEach(() => (retryPolicy.delayMs = 0));
+    const after = (rig: AiRig) => rig.out.slice(rig.out.findIndex((l) => l === 'Ctrl+C\r\n') + 1);
+    const settle = () => new Promise((r) => setTimeout(r, 60));
+
+    it('A1: Ctrl+C with a call running finishes its line before the engine echo, and writes no cursor-up after it', async () => {
+        const rig = rigWith([TURN, call(2, 'k1', 'Slow job')], { hold: true });
+        rig.on('POST /conversations/:id/stop', { status: 202, json: {} });
+        const running = rig.run([], { value: 'x' });
+        await settle();
+        rig.ctrlC();
+        await running;
+        const echo = rig.out.indexOf('Ctrl+C\r\n');
+        const finished = rig.out.findIndex((l) => l.includes('○') && l.includes('Slow job') && l.includes('stopped'));
+        expect(finished).toBeGreaterThanOrEqual(0);
+        expect(finished).toBeLessThan(echo);
+        expect(after(rig).some((l) => l.includes(UP))).toBeFalse();
+    });
+
+    it('A1: Ctrl+C with the spinner shown erases it before the engine echo', async () => {
+        const rig = rigWith([TURN], { hold: true });
+        rig.on('POST /conversations/:id/stop', { status: 202, json: {} });
+        const running = rig.run([], { value: 'x' });
+        await settle();
+        rig.ctrlC();
+        await running;
+        const echo = rig.out.indexOf('Ctrl+C\r\n');
+        const erased = rig.out.findIndex((l, i) => i < echo && l === ERASE && rig.out.slice(0, i).some((x) => x.includes('Thinking')));
+        expect(erased).toBeGreaterThanOrEqual(0);
+        // nothing draws the spinner again after the echo
+        expect(after(rig).some((l) => l.includes('Thinking'))).toBeFalse();
+    });
+
+    it('A2: a CJK title is measured in cells, so the call line stays one row on a 40-column terminal', async () => {
+        const rig = rigWith([TURN, call(2, 'k1', '日本語のとても長いタイトルがここにあります', { 引数: '値'.repeat(50) }), result(3, 'k1'), DONE]);
+        rig.terminal.cols = 40;
+        await rig.run([], { value: 'x' });
+        const running = rig.out.find((l) => l.includes('◐'))!;
+        // wide characters count two cells
+        const cells = [...plain(running)].reduce((n, ch) => n + (ch.codePointAt(0)! >= 0x1100 && /[぀-ヿ一-鿿]/.test(ch) ? 2 : 1), 0);
+        expect(cells).toBeLessThan(40);
+    });
+
+    it('A2: the result is a new line when the width changed between the call and the result', async () => {
+        const rig = new AiRig();
+        rig.on('POST /conversations', { status: 201, json: CONV });
+        rig.on('POST /conversations/:id/messages', { status: 202, json: { turnId: 't1', seq: 1 } });
+        rig.on('GET /conversations/:id/events', (req) => {
+            void req;
+            return { sse: [TURN, call(2, 'k1', 'List jobs'), result(3, 'k1'), DONE] };
+        });
+        // the width changes when the call line has been written
+        let changed = false;
+        const writeln = rig.context.writer.writeln;
+        rig.context.writer.writeln = (t: string) => {
+            writeln.call(rig.context.writer, t);
+            if (!changed && t.includes('◐')) {
+                changed = true;
+                rig.terminal.cols = 60;
+            }
+        };
+        await rig.run([], { value: 'x' });
+        expect(rig.out.some((l) => l.includes(UP))).toBeFalse();
+        expect(rig.out.some((l) => l.includes('✓') && l.includes('List jobs'))).toBeTrue();
+    });
+
+    it('A3: a call waiting for an approval is rewritten as ○ waiting for approval when its line is the last', async () => {
+        const rig = new AiRig();
+        rig.on('POST /conversations', { status: 201, json: CONV });
+        rig.on('POST /conversations/:id/messages', { status: 202, json: { turnId: 't', seq: 1 } });
+        rig.on(
+            'GET /conversations/:id/events',
+            { sse: [TURN, call(2, 'k1', 'Delete file'), sse('approval', 3, { id: 'a1', callId: 'k1', tool: 'fs_rm', args: {}, class: 'destructive', canGrant: false, status: 'pending' }), sse('done', 4, { status: 'waiting_approval' })] },
+            { sse: [result(5, 'k1'), sse('done', 6, { status: 'completed' })] },
+        );
+        rig.on('POST /conversations/:id/approvals/:aid', { status: 202, json: {} });
+        rig.selectAnswers = ['once'];
+        await rig.run([], { value: 'x' });
+        const line = rig.out.find((l) => l.includes(UP) && l.includes('Delete file'))!;
+        expect(line).toContain('○');
+        expect(line).toContain('waiting for approval');
+        // its result is a new line
+        expect(rig.out.filter((l) => l.includes(UP)).length).toBe(1);
+        expect(rig.out.some((l) => l.includes('✓') && l.includes('Delete file'))).toBeTrue();
+    });
+
+    it('A4: an error thrown mid-turn finishes the running calls before it propagates', async () => {
+        const rig = new AiRig();
+        rig.on('POST /conversations', { status: 201, json: CONV });
+        rig.on('POST /conversations/:id/messages', { status: 202, json: { turnId: 't', seq: 1 } });
+        rig.on('GET /conversations/:id/events', { sse: [TURN, call(2, 'k1', 'Slow job')] }, { status: 500, json: { error: 'boom', message: 'x' } });
+        await rig.run([], { value: 'x' });
+        expect(rig.out.some((l) => l.includes('Slow job') && l.includes('○') && l.includes('stopped'))).toBeTrue();
+        expect(rig.views.some((v) => v.kind === 'error')).toBeTrue();
+    });
+
+    it('A5: captured output has no Stopped line, no reconnect line and no limit line on stdout', async () => {
+        const rig = rigWith([TURN, text(2, 'Answer'), sse('done', 3, { status: 'limit' })]);
+        rig.muted = true;
+        await rig.run([], { value: 'x' });
+        const all = rig.out.join('\n');
+        expect(all).toContain('Answer');
+        expect(all).not.toContain('limit');
+        expect(all).not.toContain('Stopped.');
+        expect(rig.errors.join('\n')).toContain('limit');
+    });
+
+    it('A5: captured output still asks for an approval', async () => {
+        const rig = new AiRig();
+        rig.muted = true;
+        rig.on('POST /conversations', { status: 201, json: CONV });
+        rig.on('POST /conversations/:id/messages', { status: 202, json: { turnId: 't', seq: 1 } });
+        rig.on(
+            'GET /conversations/:id/events',
+            { sse: [TURN, sse('approval', 2, { id: 'a1', callId: 'k', tool: 'fs_rm', args: { path: '/x' }, class: 'change', canGrant: false, status: 'pending' }), sse('done', 3, { status: 'waiting_approval' })] },
+            { sse: [sse('done', 4, { status: 'completed' })] },
+        );
+        rig.on('POST /conversations/:id/approvals/:aid', { status: 202, json: {} });
+        rig.selectAnswers = ['deny'];
+        await rig.run([], { value: 'x' });
+        expect(rig.out.some((l) => l.includes('Approval needed'))).toBeTrue();
+        expect(rig.selects.length).toBe(1);
+    });
+
+    it('A6: ai show gives a failed call its error line', async () => {
+        const rig = new AiRig();
+        rig.on('GET /conversations/:id/messages', {
+            json: {
+                items: [
+                    { id: 'm2', role: 'assistant', parts: [{ kind: 'tool-call', callId: 'k2', name: 'log_read', args: {} }] },
+                    { id: 'm3', role: 'tool', callId: 'k2', result: { isError: true, text: 'not found: a.log\nmore' }, parts: [] },
+                ],
+                total: 2,
+            },
+        });
+        await rig.run(['show'], { value: 'c1' });
+        const line = rig.out.find((l) => l.includes('✕') && l.includes('log_read'))!;
+        expect(line).toContain('not found: a.log');
+        expect(line).not.toContain('more');
+    });
+
+    it('A7: the Thinking line is shown again after a reconnect', async () => {
+        const rig = new AiRig();
+        rig.on('POST /conversations', { status: 201, json: CONV });
+        rig.on('POST /conversations/:id/messages', { status: 202, json: { turnId: 't', seq: 1 } });
+        rig.on('GET /conversations/:id/events', { network: true }, { sse: [text(2, 'Back'), DONE] });
+        await rig.run([], { value: 'x' });
+        const reconnect = rig.out.findIndex((l) => l.toLowerCase().includes('reconnecting'));
+        expect(reconnect).toBeGreaterThanOrEqual(0);
+        expect(rig.out.slice(reconnect + 1).some((l) => l.includes('Thinking…'))).toBeTrue();
+    });
+
+    it('A8: the Thinking text is cut to the width', async () => {
+        const rig = rigWith([TURN, text(2, 'x'), DONE]);
+        rig.terminal.cols = 8;
+        await rig.run([], { value: 'x' });
+        const frame = rig.out.find((l) => l.includes('⠋'))!;
+        expect(plain(frame).replace(ERASE, '').length).toBeLessThanOrEqual(8 - 1);
+    });
+});
