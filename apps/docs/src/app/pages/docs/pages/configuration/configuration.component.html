@@ -381,13 +381,13 @@
       <td><code>position</code></td>
       <td><code>'bottom' | 'top' | 'left' | 'right' | 'floating'</code></td>
       <td><code>'bottom'</code></td>
-      <td>Panel position relative to the viewport; <code>'floating'</code> is a window you drag by its header and resize from its bottom-right grip</td>
+      <td>{{ "docs.configuration.panel-position-desc" | translate }}</td>
     </tr>
     <tr>
       <td><code>floating</code></td>
       <td><code>&#123; width?: number; height?: number &#125;</code></td>
       <td><code>&#123; width: 720, height: 420 &#125;</code></td>
-      <td>Initial size of a floating panel, at the bottom right with a 24px margin. The rectangle the user drags or resizes is saved in <code>localStorage</code> next to the position and wins over this size. It stays inside the viewport, also when the window is resized. Below 640px of viewport width it is docked at the bottom (<code>data-position</code> reads <code>bottom</code>) and floats again when the window is wide enough. A collapsed one is its header only, where it is; maximize covers the viewport.</td>
+      <td [innerHTML]="'docs.configuration.panel-floating-desc' | translate"></td>
     </tr>
     <tr>
       <td><code>closable</code></td>
@@ -429,7 +429,7 @@
       <td><code>look</code></td>
       <td><code>'modern' | 'legacy'</code></td>
       <td><code>'modern'</code></td>
-      <td>The look of every terminal in the panel; see <a routerLink="/docs/configuration" fragment="look">The look</a></td>
+      <td>{{ "docs.configuration.panel-look-desc" | translate }} <a routerLink="/docs/configuration" fragment="look">{{ "docs.configuration.look.title" | translate }}</a></td>
     </tr>
     <tr>
       <td><code>sendKeys</code></td>
@@ -457,98 +457,25 @@
 &#125;;</code></pre>
 </div>
 
-<h2 id="look">The look</h2>
-<p>
-  <code>look</code> is <code>'modern'</code> (default) or <code>'legacy'</code>,
-  the look of Qodalis CLI 3.6. It works on <code>CliOptions</code> and on the
-  panel, which hands it to every terminal.
-</p>
+<h2 id="look">{{ "docs.configuration.look.title" | translate }}</h2>
+<p [innerHTML]="'docs.configuration.look.intro' | translate"></p>
 <ul>
-  <li>
-    <strong>Themes:</strong> <code>default</code> and <code>light</code> have new
-    palettes. The 3.6 palettes are the themes <code>legacy</code> and
-    <code>legacyLight</code>; under <code>look: 'legacy'</code>,
-    <code>default</code> and <code>light</code> are those. The panel has
-    matching palettes: <code>CliPanelModernPalettes</code> and
-    <code>CliPanelPalettes</code> (unchanged).
-  </li>
-  <li>
-    <strong>Welcome banner:</strong> one line under the modern look. The 3.6
-    banner is written under <code>'legacy'</code>. The welcome
-    <code>message</code> and <code>show</code> work as before.
-  </li>
-  <li>
-    <strong>Prompt:</strong> <code>path ❯</code>, with a muted user name, and a
-    red <code>❯</code> after a failed command. The legacy look keeps
-    <code>user:path$ </code>. A test or script that waits for
-    <code>$ </code> must wait for <code>❯</code> or set
-    <code>look: 'legacy'</code>.
-  </li>
-  <li>
-    <strong>Users:</strong> <code>configure set system.look modern|legacy</code>
-    wins over the host's option and applies on reload. Unset shows
-    <code>(host default)</code>.
-  </li>
+  <li [innerHTML]="'docs.configuration.look.themes' | translate"></li>
+  <li [innerHTML]="'docs.configuration.look.banner' | translate"></li>
+  <li [innerHTML]="'docs.configuration.look.prompt' | translate"></li>
+  <li [innerHTML]="'docs.configuration.look.users' | translate"></li>
 </ul>
 
-<h2 id="command-palette">Command palette and history search</h2>
-<p>
-  <strong>Ctrl+R</strong> opens a fuzzy search over the command history, newest
-  first. <strong>Ctrl+K</strong> (<strong>Cmd+K</strong> on macOS) on an empty
-  line opens a palette of every command and sub-command with its description;
-  with text on the line Ctrl+K still deletes to the end of the line. Type to
-  filter, Down and Up move (Ctrl+R again moves to the next entry), Enter puts
-  the choice on the line without running it (a command is followed by a space),
-  Esc or a click outside closes it and the line stays as it was. The keys act
-  only at an idle prompt: not while a command runs (also one started from code) or an input prompt is open, and not with Shift held. An entry with newlines or tabs is put on the line with each one as a space. Server commands that a local command of the same name hides are listed as <code>server:command</code>. With the on-screen keyboard up the picker sits at the top of the visible part of the terminal. The <code>hotkeys</code> command lists both keys.
-  On a phone, Ctrl+K and Ctrl+R are in the Send key menu. The picker is drawn by
-  the same lazy chunk as the suggestion list, takes the terminal's font and
-  colours, and honours the <code>--cli-overlay-*</code> variables.
-</p>
+<h2 id="command-palette">{{ "docs.configuration.palette.title" | translate }}</h2>
+<p [innerHTML]="'docs.configuration.palette.body' | translate"></p>
 
-<h2 id="suggestions">Suggestions</h2>
-<p>
-  While you type a command, a sub-command or an option, a small list with
-  descriptions opens at the cursor (after 120 ms, once at least one character of
-  the word is typed). Tab opens it for anything with more than one candidate,
-  values and file names included: it first completes the common prefix. When
-  there is no single completion, the dim ghost text offers the rest of the most
-  recent history entry that starts with what you typed; Right arrow or End
-  accepts it.
-</p>
+<h2 id="suggestions">{{ "docs.configuration.suggestions.title" | translate }}</h2>
+<p [innerHTML]="'docs.configuration.suggestions.intro' | translate"></p>
 <ul>
-  <li>
-    <strong>Keys:</strong> Down and Up move the selection; Tab accepts the
-    selected item (the first when none is selected); Enter accepts only after
-    you moved the selection, otherwise it runs the line as typed; Esc closes the
-    list. Up with nothing selected still walks the history. A tap or a click
-    accepts a row.
-  </li>
-  <li>
-    <strong>Setting:</strong> <code>CliOptions.suggestions</code> is
-    <code>'popover'</code> (default) or <code>'list'</code>, the 3.6 behaviour
-    (Tab completes, a second Tab prints the candidates in columns).
-    <code>configure set system.suggestions popover|list</code> wins over the
-    host's option and applies at once. Unset shows <code>(host default)</code>.
-  </li>
-  <li>
-    <strong>Descriptions:</strong> a completion provider may implement
-    <code>getCompletionItems(context)</code> and return
-    <code>CliCompletionItem</code> objects (<code>value</code>, optional
-    <code>description</code>, optional <code>kind</code>:
-    <code>'command' | 'option' | 'value' | 'file' | 'history'</code>).
-    <code>getCompletions</code> stays required and is used when the new method
-    is absent or throws. Descriptions of commands and options come from the
-    command registry.
-  </li>
-  <li>
-    <strong>Look:</strong> the list takes its font from the terminal and its
-    colours from the terminal theme. A host restyles it with the variables
-    <code>--cli-overlay-bg</code>, <code>--cli-overlay-text</code>,
-    <code>--cli-overlay-muted</code>, <code>--cli-overlay-accent</code>,
-    <code>--cli-overlay-border</code> and <code>--cli-overlay-selected-bg</code>.
-    It needs no extra CSS.
-  </li>
+  <li [innerHTML]="'docs.configuration.suggestions.keys' | translate"></li>
+  <li [innerHTML]="'docs.configuration.suggestions.setting' | translate"></li>
+  <li [innerHTML]="'docs.configuration.suggestions.descriptions' | translate"></li>
+  <li [innerHTML]="'docs.configuration.suggestions.look' | translate"></li>
 </ul>
 
 <h2 id="panel-themes">Panel themes</h2>

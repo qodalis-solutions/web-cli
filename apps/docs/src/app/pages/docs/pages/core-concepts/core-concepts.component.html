@@ -1729,8 +1729,8 @@ writer.writeColumns(
     <p [innerHTML]="'docs.core-concepts.view.intro' | translate"></p>
     <div class="code-block">
       <pre><code>await context.view.table(
-    [&#123; header: 'Name', truncate: 'end' &#125;, &#123; header: 'Size', align: 'right' &#125;, &#123; header: 'Note', optional: true &#125;],
-    [['a.txt', 12, &#123; text: 'loaded', status: 'success' &#125;]],
+    [&#123; header: 'Name', truncate: 'end' &#125;, &#123; header: 'Size', align: 'right' &#125;, 'Status', &#123; header: 'Note', optional: true &#125;],
+    [['a.txt', 12, &#123; text: 'loaded', status: 'success' &#125;, 'core']],
     &#123; title: 'Files' &#125;,
 );
 await context.view.keyValue(&#123; Server: 'local', Status: &#123; text: 'up', status: 'success' &#125; &#125;);
