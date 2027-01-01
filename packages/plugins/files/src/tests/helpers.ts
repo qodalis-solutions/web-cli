@@ -57,8 +57,36 @@ export function createMockContext(
         set() {},
     };
 
+    // records the calls of context.view like the test harness does and writes the data as plain lines
+    const cellText = (c: any): string => (c === null || c === undefined ? '' : typeof c === 'object' ? c.text : String(c));
+    const walk = (nodes: any[], depth: number) => {
+        for (const n of nodes) {
+            writer.writeln(`${'  '.repeat(depth)}${cellText(n.label)}`);
+            if (n.children) walk(n.children, depth + 1);
+        }
+    };
+    const views: { kind: string; args: unknown[] }[] = [];
+    const view = {
+        views,
+        table: async (columns: any[], rows: any[][], options?: any) => {
+            views.push({ kind: 'table', args: [columns, rows, options] });
+            writer.writeln(columns.map((c) => (typeof c === 'string' ? c : c.header)).join('\t'));
+            for (const row of rows) writer.writeln(row.map(cellText).join('\t'));
+            if (options?.footer) writer.writeln(options.footer);
+        },
+        keyValue: async (entries: any, options?: any) => {
+            views.push({ kind: 'keyValue', args: [entries, options] });
+            for (const [k, v] of Array.isArray(entries) ? entries : Object.entries(entries)) writer.writeln(`${k}: ${cellText(v)}`);
+        },
+        tree: async (nodes: any[], options?: any) => {
+            views.push({ kind: 'tree', args: [nodes, options] });
+            walk(nodes, 0);
+        },
+    };
+
     return {
         writer,
+        view,
         services,
         spinner: { show() {}, hide() {} },
         progressBar: { show() {}, update() {}, hide() {} },

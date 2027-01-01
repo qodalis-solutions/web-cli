@@ -410,6 +410,10 @@ describe('Files plugin integration: single commands', () => {
         expect(result.output).toContain('readme.md');
         expect(result.output).toContain('notes.txt');
         expect(result.output).toMatch(/\d+ directories, \d+ files/);
+        const tree = harness.views.find((v) => v.kind === 'tree')!;
+        const [root] = tree.args[0] as any[];
+        expect(root.label).toEqual({ text: '/home/user/docs', style: 'accent' });
+        expect(root.children.map((c: any) => (typeof c.label === 'string' ? c.label : c.label.text))).toContain('readme.md');
     });
 
     it('tree should error on nonexistent path', async () => {
@@ -959,6 +963,14 @@ describe('Files plugin integration: Unix compatibility', () => {
                 expect(result.output).toContain('-rw-r--r--');
                 expect(result.output).toContain('hello.txt');
             }
+            // the long listing is a table: size right-aligned, modified time optional, the name never cut
+            const [table] = harness.views.filter((v) => v.kind === 'table');
+            const columns = (table.args[0] as any[]).map((c) => (typeof c === 'string' ? { header: c } : c));
+            expect(columns.map((c) => c.header)).toEqual(['Mode', 'Owner', 'Group', 'Size', 'Modified', 'Name']);
+            expect(columns.find((c) => c.header === 'Size').align).toBe('right');
+            expect(columns.find((c) => c.header === 'Modified').optional).toBeTrue();
+            expect(columns.find((c) => c.header === 'Name').optional).toBeFalsy();
+            expect(columns.find((c) => c.header === 'Name').truncate).toBeUndefined();
         });
 
         it('grep -in ignores case and numbers lines', async () => {

@@ -4,6 +4,7 @@ import {
     CliProcessCommand,
     DefaultLibraryAuthor,
     ICliCommandProcessor,
+    CliViewTreeNode,
     ICliExecutionContext,
     writeExamples,
     writeUsage,
@@ -85,16 +86,10 @@ export class CliTreeCommandProcessor implements ICliCommandProcessor {
             }
 
             const resolvedPath = fs.resolvePath(targetPath);
-            context.writer.writeln(
-                context.writer.wrapInColor(
-                    resolvedPath,
-                    CliForegroundColor.Cyan,
-                ),
-            );
-
             const counts = { dirs: 0, files: 0 };
             this.fs = fs;
-            this.printTree(node, '', true, 0, maxDepth, context, counts, resolvedPath);
+            const children = this.buildTree(node, 0, maxDepth, counts, resolvedPath);
+            await context.view.tree([{ label: { text: resolvedPath, style: 'accent' }, children }]);
 
             context.writer.writeln();
             context.writer.writeln(
@@ -108,22 +103,19 @@ export class CliTreeCommandProcessor implements ICliCommandProcessor {
     /** File system of the running command (listing goes through access checks) */
     private fs?: IFileSystemService;
 
-    private printTree(
+    private buildTree(
         node: IFileNode,
-        prefix: string,
-        isRoot: boolean,
         depth: number,
         maxDepth: number,
-        context: ICliExecutionContext,
         counts: { dirs: number; files: number },
         path = '/',
-    ): void {
+    ): CliViewTreeNode[] {
         if (depth >= maxDepth) {
-            return;
+            return [];
         }
         const visible = this.fs ? readableChildren(this.fs, path) : node.children;
         if (!visible) {
-            return;
+            return [];
         }
 
         const children = [...visible].sort((a, b) => {
@@ -133,37 +125,22 @@ export class CliTreeCommandProcessor implements ICliCommandProcessor {
             return a.name.localeCompare(b.name);
         });
 
-        for (let i = 0; i < children.length; i++) {
-            const child = children[i];
-            const isLast = i === children.length - 1;
-            const connector = isLast ? '└── ' : '├── ';
-            const childPrefix = isLast ? '    ' : '│   ';
-
-            const displayName =
-                child.type === 'directory'
-                    ? context.writer.wrapInColor(
-                          child.name,
-                          CliForegroundColor.Cyan,
-                      )
-                    : child.name;
-
-            context.writer.writeln(`${prefix}${connector}${displayName}`);
-
-            if (child.type === 'directory') {
-                counts.dirs++;
-                this.printTree(
+        return children.map((child): CliViewTreeNode => {
+            if (child.type !== 'directory') {
+                counts.files++;
+                return { label: child.name };
+            }
+            counts.dirs++;
+            return {
+                label: { text: child.name, style: 'accent' },
+                children: this.buildTree(
                     child,
-                    prefix + childPrefix,
-                    false,
                     depth + 1,
                     maxDepth,
-                    context,
                     counts,
                     path === '/' ? `/${child.name}` : `${path}/${child.name}`,
-                );
-            } else {
-                counts.files++;
-            }
-        }
+                ),
+            };
+        });
     }
 }

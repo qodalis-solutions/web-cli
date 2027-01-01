@@ -3,6 +3,7 @@ import {
     CliProcessCommand,
     DefaultLibraryAuthor,
     ICliCommandProcessor,
+    CliViewCell,
     ICliExecutionContext,
 } from '@qodalis/cli-core';
 import {
@@ -60,7 +61,7 @@ export class CliLsCommandProcessor implements ICliCommandProcessor {
         // Down a pipe or into `$(...)`: one name per line, as a shell's ls
         const piped: string[] = [];
 
-        targets.forEach((targetPath, index) => {
+        for (const [index, targetPath] of targets.entries()) {
             try {
                 const node = fs.getNode(targetPath);
                 const entries =
@@ -77,7 +78,7 @@ export class CliLsCommandProcessor implements ICliCommandProcessor {
                 }
 
                 if (filtered.length === 0) {
-                    return;
+                    continue;
                 }
 
                 filtered.sort((a, b) => {
@@ -88,7 +89,7 @@ export class CliLsCommandProcessor implements ICliCommandProcessor {
                 });
 
                 if (longFormat) {
-                    this.writeLongFormat(filtered, context);
+                    await this.writeLongFormat(filtered, context);
                 } else {
                     this.writeShortFormat(filtered, context);
                     piped.push(...filtered.map((e) => e.name));
@@ -96,7 +97,7 @@ export class CliLsCommandProcessor implements ICliCommandProcessor {
             } catch (e: any) {
                 context.writer.writeError(e.message);
             }
-        });
+        }
 
         if (!longFormat && piped.length > 0) {
             context.process.output(piped.join('\n'));
@@ -109,40 +110,46 @@ export class CliLsCommandProcessor implements ICliCommandProcessor {
         context.writer.writeln('Usage: ls [path...] [-a|--all] [-l|--long] [-h|--human-readable]');
     }
 
-    private writeLongFormat(
+    private async writeLongFormat(
         entries: IFileNode[],
         context: ICliExecutionContext,
-    ): void {
-        const { writer } = context;
-        for (const entry of entries) {
-            const typeChar = entry.type === 'directory' ? 'd' : '-';
-            const perms =
-                entry.permissions ||
-                (entry.type === 'directory' ? 'rwxr-xr-x' : 'rw-r--r--');
-            const owner = entry.ownership?.uid || '-';
-            const group = entry.ownership?.gid || '-';
-            const size =
-                entry.type !== 'file'
-                    ? '-'
-                    : this.humanReadable
-                      ? this.formatSize(entry.size)
-                      : entry.size.toString();
-            const date = new Date(entry.modifiedAt);
-            const dateStr = date.toLocaleDateString('en-US', {
-                month: 'short',
-                day: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit',
-            });
-            const name =
-                entry.type === 'directory'
-                    ? writer.wrapInColor(entry.name, CliForegroundColor.Cyan)
-                    : entry.name;
-
-            writer.writeln(
-                `${typeChar}${perms}  ${owner.padEnd(8)} ${group.padEnd(8)} ${size.padStart(6)}  ${dateStr}  ${name}`,
-            );
-        }
+    ): Promise<void> {
+        await context.view.table(
+            [
+                'Mode',
+                { header: 'Owner', optional: true },
+                { header: 'Group', optional: true },
+                { header: 'Size', align: 'right' },
+                { header: 'Modified', optional: true },
+                'Name',
+            ],
+            entries.map((entry): CliViewCell[] => {
+                const typeChar = entry.type === 'directory' ? 'd' : '-';
+                const perms =
+                    entry.permissions ||
+                    (entry.type === 'directory' ? 'rwxr-xr-x' : 'rw-r--r--');
+                const size =
+                    entry.type !== 'file'
+                        ? '-'
+                        : this.humanReadable
+                          ? this.formatSize(entry.size)
+                          : entry.size.toString();
+                const dateStr = new Date(entry.modifiedAt).toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                });
+                return [
+                    `${typeChar}${perms}`,
+                    entry.ownership?.uid || '-',
+                    entry.ownership?.gid || '-',
+                    size,
+                    dateStr,
+                    entry.type === 'directory' ? { text: entry.name, style: 'accent' } : entry.name,
+                ];
+            }),
+        );
     }
 
     private humanReadable = false;

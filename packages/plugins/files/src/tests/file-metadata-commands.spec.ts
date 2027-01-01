@@ -74,8 +74,21 @@ function createMockContext(
         set() {},
     };
 
+    // the view of the context: records the calls and keeps the key/value entries as the writer's stub did
+    const views: { kind: string; args: unknown[] }[] = [];
+    const view = {
+        views,
+        keyValue: async (entries: any, options?: any) => {
+            views.push({ kind: 'keyValue', args: [entries, options] });
+            const record = Array.isArray(entries) ? Object.fromEntries(entries) : entries;
+            (writer as any).keyValues.push(record);
+            for (const [k, v] of Object.entries(record)) writer.writeln(`${k}: ${v}`);
+        },
+    };
+
     return {
         writer,
+        view,
         services,
         spinner: { show() {}, hide() {} },
         progressBar: { show() {}, update() {}, hide() {} },
@@ -179,6 +192,11 @@ describe('CliStatCommandProcessor', () => {
         expect(output).toContain('file');
         expect(writer.keyValues.length).toBe(1);
         expect(writer.keyValues[0]['Type']).toBe('file');
+        const view = (ctx as any).view;
+        expect(view.views[0].kind).toBe('keyValue');
+        expect((view.views[0].args[0] as [string, string][]).map((e) => e[0])).toEqual([
+            'File', 'Size', 'Type', 'Permissions', 'Owner', 'Group', 'Created', 'Modified',
+        ]);
     });
 
     it('should show directory metadata', async () => {
