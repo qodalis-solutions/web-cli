@@ -82,11 +82,11 @@ test('writes the project: file list, package.json block, scripts and referenced 
         ]);
         assert.match(
             pkg.devDependencies['@qodalis/console-kit'],
-            /^\^3\.1\.0$/,
+            /^\^3\.7\.0$/,
         );
         assert.deepEqual(pkg.qodalis, {
             kind: 'console',
-            consoleApi: 1,
+            consoleApi: 2,
             title: 'Kanban',
             icon: '📋',
             extension: { js: 'dist/extension.js', css: 'dist/extension.css' },
@@ -117,6 +117,14 @@ test('writes the project: file list, package.json block, scripts and referenced 
             fs.readFileSync(path.join(r.dir, 'vite.config.ts'), 'utf-8'),
             /extension\.css/,
         );
+
+        // built for the shared runtime: the plugin with the page id, no bundled React or kit defines
+        const vite = fs.readFileSync(path.join(r.dir, 'vite.config.ts'), 'utf-8');
+        assert.match(vite, /from '@qodalis\/console-kit\/vite'/);
+        assert.match(vite, /qodalisConsoleRuntime\(\{ ids: \['kanban'\] \}\)/);
+        assert.doesNotMatch(vite, /__QD_EXTENSION_IDS__|__QD_HOSTED_EDITOR__/);
+        const tailwind = fs.readFileSync(path.join(r.dir, 'tailwind.config.js'), 'utf-8');
+        assert.match(tailwind, /important: extensionScope\('kanban'\)/);
 
         assertParses(r.dir, r.files);
         const readme = fs.readFileSync(path.join(r.dir, 'README.md'), 'utf-8');

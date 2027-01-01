@@ -44,8 +44,8 @@ export function scaffoldConsolePlugin(
 
     write('package.json', packageJsonTemplate(answers));
     write('pnpm-workspace.yaml', pnpmWorkspaceTemplate());
-    write('vite.config.ts', viteConfigTemplate());
-    write('tailwind.config.js', tailwindConfigTemplate());
+    write('vite.config.ts', viteConfigTemplate(answers));
+    write('tailwind.config.js', tailwindConfigTemplate(answers));
     write('postcss.config.js', postcssConfigTemplate());
     write('tsconfig.json', tsconfigTemplate());
     write('.gitignore', gitignoreTemplate());
