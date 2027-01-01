@@ -23,11 +23,12 @@ interface FakeContext {
     emit(source: string, type: string, data: any): void;
 }
 
-function fakeContext(kv: MemoryKv, options: { http?: ICliHttpClient; answers?: any[] } = {}): FakeContext {
+function fakeContext(kv: MemoryKv, options: { http?: ICliHttpClient; answers?: any[]; forms?: Array<Record<string, unknown> | null> } = {}): FakeContext {
     const services = new CliServiceContainer();
     services.set({ provide: ICliKeyValueStore_TOKEN, useValue: kv });
     const handlers: Array<{ handler: (e: any) => void; filter: any }> = [];
     const answers = [...(options.answers ?? [])];
+    const forms = [...(options.forms ?? [])];
     const result: FakeContext = {
         out: [],
         warnings: [],
@@ -53,8 +54,32 @@ function fakeContext(kv: MemoryKv, options: { http?: ICliHttpClient; answers?: a
         },
         reader: {
             readLine: async () => answers.shift() ?? null,
-            readPassword: async () => answers.shift() ?? null,
+            readPassword: async (_p: string, o?: { validate?: (v: string) => string | null }) => {
+                // The control keeps the person on the prompt until the validator accepts.
+                for (;;) {
+                    const v = answers.shift();
+                    if (v === undefined || v === null) return null;
+                    const err = o?.validate?.(v);
+                    if (!err) return v;
+                    result.errors.push(err);
+                }
+            },
             readConfirm: async () => true,
+            // Models the form control: a value a field's validator refuses is not submitted; the
+            // next scripted attempt replaces it. A null entry is Esc.
+            readForm: async (_t: string, fields: any[]) => {
+                const attempt = forms.shift();
+                if (attempt === undefined || attempt === null) return null;
+                const values: Record<string, unknown> = {};
+                for (const f of fields) values[f.name] = attempt[f.name] ?? f.default ?? (f.kind === 'confirm' ? false : '');
+                for (const f of fields) {
+                    const v = values[f.name];
+                    if (f.required && (v === '' || v === undefined)) { result.errors.push(`${f.label} is required.`); return result.ctx.reader.readForm(_t, fields); }
+                    const err = f.validate?.(v, values);
+                    if (err) { result.errors.push(err); return result.ctx.reader.readForm(_t, fields); }
+                }
+                return values;
+            },
         },
         showPrompt: () => result.prompts++,
         backgroundServices: {
@@ -137,9 +162,15 @@ describe('usersModule lifecycle', () => {
         });
 
         it('runs the first-run wizard when there are no accounts', async () => {
-            // Each invalid answer is asked again on its own: name, email, password, then the confirmation.
+            // One form: a refused submit keeps the person in it (the next scripted attempt replaces it).
             const f = fakeContext(new MemoryKv(), {
-                answers: ['', 'alice', 'Alice L', 'alice@x.io', 'Alice Liddell', 'short', 'secret123', 'other123', 'secret123', 'secret123', ''],
+                forms: [
+                    { username: '', email: 'alice@x.io', password: 'secret123', confirm: 'secret123' },
+                    { username: 'alice', email: 'nope', password: 'secret123', confirm: 'secret123' },
+                    { username: 'alice', email: 'alice@x.io', fullName: 'Alice Liddell', password: 'short', confirm: 'short' },
+                    { username: 'alice', email: 'alice@x.io', fullName: 'Alice Liddell', password: 'secret123', confirm: 'other123' },
+                    { username: 'alice', email: 'alice@x.io', fullName: 'Alice Liddell', password: 'secret123', confirm: 'secret123', home: '' },
+                ],
             });
             const m = track(await boot({ passwordHashIterations: 1000 }, f));
             expect(f.ctx.userSession).toBeUndefined();
@@ -156,6 +187,40 @@ describe('usersModule lifecycle', () => {
             expect(f.ctx.userSession.user.groups).toEqual(['admin']);
             expect(f.ctx.userSession.user.homeDir).toBe('/home/alice');
             expect(m._runtime.local.findUserPublic('root')).toBeUndefined(); // no well-known account
+        });
+
+        it('first-run: Esc in the form creates nothing and says so once', async () => {
+            const f = fakeContext(new MemoryKv(), { forms: [null] });
+            const m = track(await boot({ passwordHashIterations: 1000 }, f));
+            await m.onSetup(f.ctx);
+            expect(f.warnings).toEqual(["Setup cancelled. Run 'login' once an administrator account exists."]);
+            expect(f.ctx.userSession).toBeUndefined();
+            expect(m._runtime.local.findUserPublic('alice')).toBeUndefined();
+        });
+
+        it('first-run: a failed creation prints the error and opens a fresh form', async () => {
+            const f = fakeContext(new MemoryKv());
+            const m = track(await boot({ passwordHashIterations: 1000 }, f));
+            const local = m._runtime.local;
+            const real = local.createUserInternal.bind(local);
+            let calls = 0;
+            local.createUserInternal = async (u: any) => {
+                if (calls++ === 0) throw new Error('User already exists: alice');
+                return real(u);
+            };
+            const ok = { username: 'alice', email: 'alice@x.io', password: 'secret123', confirm: 'secret123' };
+            (f.ctx.reader as any).readForm = ((orig) => {
+                const queue = [ok, { ...ok, username: 'alice2' }];
+                return (t: string, fields: any[]) => {
+                    const a = queue.shift()!;
+                    const values: any = {};
+                    for (const fl of fields) values[fl.name] = (a as any)[fl.name] ?? fl.default ?? '';
+                    return Promise.resolve(values);
+                };
+            })(null);
+            await m.onSetup(f.ctx);
+            expect(f.errors).toEqual(['User already exists: alice']);
+            expect(f.ctx.userSession.user.name).toBe('alice2');
         });
 
         it('an expired session never turns into an automatic admin sign-in', async () => {

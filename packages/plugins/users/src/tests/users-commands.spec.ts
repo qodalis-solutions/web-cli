@@ -10,6 +10,7 @@ const col = (c: any) => (typeof c === 'string' ? { header: c } : c);
 
 async function setup(): Promise<{ h: CliTestHarness; rt: CliUsersRuntime; run: (cmd: string, ...answers: any[]) => Promise<{ out: string; err: string; code?: number }> }> {
     const h = new CliTestHarness();
+    h.setReaderValidation();
     const ctx: any = {
         services: h.services,
         writer: { writeln() {}, writeWarning() {}, writeError() {}, writeInfo() {} },
@@ -58,6 +59,7 @@ describe('users commands (local mode)', () => {
 
     it('rejects passwords that do not match, without creating the user', async () => {
         const { run } = await setup();
+        // The retype prompt refuses 'password2' in place; with nothing more to type the person cancels.
         const r = await run('adduser bob --email=b@x.io', 'password1', 'password2');
         expect(r.err).toContain('passwords do not match');
         expect((await run('listusers')).out).not.toContain('bob');
@@ -238,7 +240,7 @@ describe('users commands (local mode)', () => {
 
     it('adduser re-asks for a password that breaks the policy or does not match', async () => {
         const { run } = await setup();
-        const r = await run('adduser erin --email=e@x.io', 'abc', 'password1', 'password2', 'password1', 'password1');
+        const r = await run('adduser erin --email=e@x.io', 'abc', 'password1', 'password2', 'password1');
         expect(r.err).toContain('at least 8 characters');
         expect(r.err).toContain('passwords do not match');
         expect(r.out).toContain("User 'erin' created");

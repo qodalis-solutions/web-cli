@@ -120,6 +120,7 @@ export class CliTestHarness {
 
     /** Reader responses — set via setReaderResponses() for interactive commands */
     private readerResponses: any[] = [];
+    private readerValidates = false;
     private eventBus?: CliEventBus;
     private realBackgroundServices?: CliBackgroundServiceRegistry;
 
@@ -307,6 +308,15 @@ export class CliTestHarness {
     }
 
     /**
+     * Make the queued reader model the real controls' `validate` option: an answer the validator
+     * refuses is not returned; its message is written as an error (the control shows it in place)
+     * and the next queued answer is tried. An empty queue then answers `null` (cancel).
+     */
+    setReaderValidation(enabled = true): void {
+        this.readerValidates = enabled;
+    }
+
+    /**
      * Queue reader responses for interactive prompts (readLine, readPassword, etc.).
      * Responses are consumed in order.
      */
@@ -352,7 +362,7 @@ export class CliTestHarness {
         writer: TestWriter,
     ): ICliExecutionHost {
         const process = new CliExecutionProcess(null as any);
-        const reader = createQueuedReader(this.readerResponses);
+        const reader = createQueuedReader(this.readerResponses, this.readerValidates ? writer : undefined);
         const provider = this.userSessionProvider;
         const views = this.views;
         const tasks = this.tasks;
@@ -735,19 +745,29 @@ function createNoopClipboard(): ICliClipboard {
     };
 }
 
-function createQueuedReader(queue: any[]): ICliInputReader {
+function createQueuedReader(queue: any[], validating?: TestWriter): ICliInputReader {
     let index = 0;
     const next = () => queue[index++];
+    const validated = async (options?: { validate?: (v: string) => string | null }): Promise<string | null> => {
+        if (!validating || !options?.validate) return next() ?? '';
+        for (;;) {
+            if (index >= queue.length) return null;
+            const value = next() ?? '';
+            const error = options.validate(value);
+            if (!error) return value;
+            validating.writeError(error);
+        }
+    };
     return {
-        readLine: async () => next() ?? '',
-        readPassword: async () => next() ?? '',
+        readLine: (_p, options) => validated(options),
+        readPassword: (_p, options) => validated(options),
         readConfirm: async () => next() ?? false,
         readSelect: async () => next() ?? '',
         readSelectInline: async () => next() ?? '',
         readMultiSelect: async () => next() ?? [],
         readNumber: async () => next() ?? 0,
         readDate: async () => next() ?? null,
-        readText: async () => next() ?? '',
+        readText: (_p, options) => validated(options),
         readSearch: async () => next() ?? null,
         readForm: async () => next() ?? null,
         readSteps: async () => next() ?? null,

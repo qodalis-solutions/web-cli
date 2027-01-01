@@ -123,40 +123,41 @@ export async function readValidated(
     context: ICliExecutionContext,
     prompt: string,
     check: (value: string) => string | null | Promise<string | null>,
+    syncCheck?: (value: string) => string | null,
 ): Promise<string | null> {
+    // The control keeps the person on the prompt for the synchronous part (`syncCheck`); `check`
+    // (which may be async, e.g. a lookup) is asked again here on the accepted value.
+    let asyncError: string | null = null;
     for (let attempt = 1; attempt <= MAX_PROMPT_ATTEMPTS; attempt++) {
-        const value = await context.reader.readLine(prompt);
+        if (asyncError) context.writer.writeError(asyncError);
+        const value = await context.reader.readLine(prompt, {
+            ...(syncCheck ? { validate: (v: string) => syncCheck(v.trim()) } : {}),
+        });
         if (value === null) {
             context.writer.writeError('Aborted');
             return null;
         }
-        const error = await check(value.trim());
-        if (!error) return value.trim();
-        context.writer.writeError(error);
+        asyncError = await check(value.trim());
+        if (!asyncError) return value.trim();
     }
+    if (asyncError) context.writer.writeError(asyncError);
     return null;
 }
 
 export async function readNewPassword(context: ICliExecutionContext, auth: ICliAuthService): Promise<string | null> {
-    for (let attempt = 1; attempt <= MAX_PROMPT_ATTEMPTS; attempt++) {
-        const password = await context.reader.readPassword('New password: ');
-        if (password === null) {
-            context.writer.writeError('Aborted');
-            return null;
-        }
-        const policyError = auth.validatePassword?.(password);
-        if (policyError) {
-            context.writer.writeError(policyError);
-            continue;
-        }
-        const confirm = await context.reader.readPassword('Retype new password: ');
-        if (confirm === null) {
-            context.writer.writeError('Aborted');
-            return null;
-        }
-        if (confirm === password) return password;
-        context.writer.writeError('Sorry, passwords do not match.');
+    const password = await context.reader.readPassword('New password: ', {
+        validate: (v) => auth.validatePassword?.(v) ?? null,
+    });
+    if (password === null) {
+        context.writer.writeError('Aborted');
+        return null;
     }
-    context.writer.writeError('Password unchanged: too many failed attempts.');
-    return null;
+    const confirm = await context.reader.readPassword('Retype new password: ', {
+        validate: (v) => (v === password ? null : 'Sorry, passwords do not match.'),
+    });
+    if (confirm === null) {
+        context.writer.writeError('Aborted');
+        return null;
+    }
+    return password;
 }

@@ -62,7 +62,7 @@ export class CliAddUserCommandProcessor extends CliUsersCommand {
         if (email) {
             // Taken emails fail at once: no question is asked about a command that cannot work
             if (!name) {
-                name = await readValidated(context, 'Username: ', checkNewName) ?? undefined;
+                name = await readValidated(context, 'Username: ', checkNewName, checkName) ?? undefined;
                 if (!name) return;
             }
             const emailError = await taken('a user with email')(email);

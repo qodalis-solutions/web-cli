@@ -22,24 +22,67 @@ export async function runFirstRunWizard(
         return undefined;
     };
 
+    let previous: Record<string, unknown> = {};
     for (;;) {
-        // Each answer is checked as soon as it is entered and only that one is asked again.
-        const username = await askUntilValid(context, 'Username: ', (v) =>
-            !v ? 'Username is required.' : NAME_PATTERN.test(v) ? null : 'Invalid user name (letters, digits, ".", "_", "@", "-"; up to 64 characters).',
+        // One form; a refused value keeps the person in it. Passwords are never carried over to a reopened form.
+        const answers = await context.reader.readForm(
+            'Create the first account',
+            [
+                {
+                    name: 'username',
+                    label: 'Username',
+                    kind: 'text',
+                    required: true,
+                    default: previous['username'],
+                    validate: (v) => {
+                        const value = String(v ?? '').trim();
+                        return !value ? 'Username is required.' : NAME_PATTERN.test(value) ? null : 'Invalid user name (letters, digits, ".", "_", "@", "-"; up to 64 characters).';
+                    },
+                },
+                {
+                    name: 'email',
+                    label: 'Email',
+                    kind: 'text',
+                    required: true,
+                    default: previous['email'],
+                    validate: (v) => {
+                        const value = String(v ?? '').trim();
+                        return !value ? 'Email is required.' : EMAIL_PATTERN.test(value) ? null : 'Invalid email format.';
+                    },
+                },
+                { name: 'fullName', label: 'Full name', kind: 'text', placeholder: 'optional', default: previous['fullName'] },
+                {
+                    name: 'password',
+                    label: 'Password',
+                    kind: 'password',
+                    required: true,
+                    validate: (v) => runtime.auth.validatePassword(String(v ?? '')),
+                },
+                {
+                    name: 'confirm',
+                    label: 'Confirm password',
+                    kind: 'password',
+                    required: true,
+                    validate: (v, values) => (v === values['password'] ? null : 'Passwords do not match.'),
+                },
+                {
+                    name: 'home',
+                    label: 'Home directory',
+                    kind: 'text',
+                    placeholder: 'defaults to /home/<username>',
+                    default: previous['home'],
+                },
+            ],
+            { submitLabel: 'Create' },
         );
-        if (username === null) return cancelled();
-        const email = await askUntilValid(context, 'Email: ', (v) =>
-            !v ? 'Email is required.' : EMAIL_PATTERN.test(v) ? null : 'Invalid email format.',
-        );
-        if (email === null) return cancelled();
-        const fullName = await context.reader.readLine('Full name (optional): ');
-        if (fullName === null) return cancelled();
-        const password = await askNewPassword(context, runtime);
-        if (password === null) return cancelled();
-        const defaultHome = `/home/${username}`;
-        const home = await context.reader.readLine(`Home directory (${defaultHome}): `);
-        if (home === null) return cancelled();
-        const homeDir = home.trim() || defaultHome;
+        if (answers === null) return cancelled();
+        previous = answers;
+        const username = String(answers['username']).trim();
+        const email = String(answers['email']).trim();
+        const fullName = String(answers['fullName'] ?? '').trim();
+        const password = String(answers['password']);
+        const homeDir = String(answers['home'] ?? '').trim() || `/home/${username}`;
+        previous = { username, email, fullName, home: answers['home'] };
 
         try {
             const user = await local.createUserInternal({
@@ -48,7 +91,7 @@ export async function runFirstRunWizard(
                 groups: ['admin'],
                 homeDir,
                 password,
-                ...(fullName.trim() ? { data: { fullName: fullName.trim() } } : {}),
+                ...(fullName ? { data: { fullName } } : {}),
             });
             await runtime.session.start(await local.startTrustedSession(user.id, 'initial setup'));
             runtime.events.emit({ type: 'user_created', user, timestamp: Date.now(), details: 'Created during initial setup' });
@@ -56,35 +99,5 @@ export async function runFirstRunWizard(
         } catch (e: any) {
             context.writer.writeError(e?.message ?? 'Failed to create user.');
         }
-    }
-}
-
-async function askUntilValid(
-    context: ICliExecutionContext,
-    prompt: string,
-    check: (value: string) => string | null,
-): Promise<string | null> {
-    for (;;) {
-        const entered = await context.reader.readLine(prompt);
-        if (entered === null) return null;
-        const error = check(entered.trim());
-        if (!error) return entered.trim();
-        context.writer.writeError(error);
-    }
-}
-
-async function askNewPassword(context: ICliExecutionContext, runtime: CliUsersRuntime): Promise<string | null> {
-    for (;;) {
-        const password = await context.reader.readPassword('Password: ');
-        if (password === null) return null;
-        const policyError = runtime.auth.validatePassword(password);
-        if (policyError) {
-            context.writer.writeError(policyError);
-            continue;
-        }
-        const confirm = await context.reader.readPassword('Confirm password: ');
-        if (confirm === null) return null;
-        if (confirm === password) return password;
-        context.writer.writeError('Passwords do not match.');
     }
 }

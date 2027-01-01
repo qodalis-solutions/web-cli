@@ -33,22 +33,15 @@ export async function promptRequiredPasswordChange(
     currentPassword: string | undefined,
 ): Promise<boolean> {
     context.writer.writeWarning('Your password must be changed before you continue.');
-    for (let attempt = 0; attempt < 3; attempt++) {
-        const password = await context.reader.readPassword('New password: ');
-        if (password === null) return false;
-        const policyError = auth.validatePassword?.(password);
-        if (policyError) {
-            context.writer.writeError(policyError);
-            continue;
-        }
-        const confirm = await context.reader.readPassword('Retype new password: ');
-        if (confirm !== password) {
-            context.writer.writeError('Passwords do not match.');
-            continue;
-        }
-        await auth.setPassword(userId, password, currentPassword);
-        context.writer.writeSuccess('Password changed.');
-        return true;
-    }
-    return false;
+    const password = await context.reader.readPassword('New password: ', {
+        validate: (v) => auth.validatePassword?.(v) ?? null,
+    });
+    if (password === null) return false;
+    const confirm = await context.reader.readPassword('Retype new password: ', {
+        validate: (v) => (v === password ? null : 'Passwords do not match.'),
+    });
+    if (confirm === null) return false;
+    await auth.setPassword(userId, password, currentPassword);
+    context.writer.writeSuccess('Password changed.');
+    return true;
 }
