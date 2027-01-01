@@ -59,7 +59,7 @@ export class CliQrCommandProcessor implements ICliCommandProcessor {
             {
                 command: 'generate',
                 description:
-                    'Generate a QR code and download it as PNG. Usage: qr generate --text "https://example.com"',
+                    'Show a QR code in the terminal, and save it as a PNG with --download. Usage: qr generate --text "https://example.com"',
                 parameters: [
                     {
                         name: 'text',
@@ -71,6 +71,12 @@ export class CliQrCommandProcessor implements ICliCommandProcessor {
                         name: 'fileName',
                         description: 'the file name',
                         type: 'string',
+                        required: false,
+                    },
+                    {
+                        name: 'download',
+                        description: 'Save the QR code as a PNG file (it is only shown in the terminal otherwise)',
+                        type: 'boolean',
                         required: false,
                     },
                 ],
@@ -97,14 +103,31 @@ export class CliQrCommandProcessor implements ICliCommandProcessor {
                             type: 'svg',
                         });
 
-                        await qrCode.download({
-                            name: fileName,
-                            extension: 'png',
-                        });
+                        const download = !!command.args['download'];
 
-                        context.writer.writeSuccess(
-                            `QR Code for "${text}" downloaded as ${fileName}.png`,
-                        );
+                        // Shown in the terminal, about 12 rows high (a cell is about twice as high as it is wide)
+                        const blob = await qrCode.getRawData('png');
+                        if (blob) {
+                            await context.writer.writeImage(blob as Blob, {
+                                alt: `QR code for ${text}`,
+                                width: 24,
+                                height: 12,
+                            });
+                        }
+
+                        if (download) {
+                            await qrCode.download({
+                                name: fileName,
+                                extension: 'png',
+                            });
+                            context.writer.writeSuccess(
+                                `QR Code for "${text}" downloaded as ${fileName}.png`,
+                            );
+                        } else {
+                            context.writer.writeSuccess(
+                                `QR Code for "${text}". Save it with --download`,
+                            );
+                        }
                     } catch (err) {
                         context.writer.writeError(
                             `Failed to generate QR code: ${err}`,
@@ -125,7 +148,7 @@ export class CliQrCommandProcessor implements ICliCommandProcessor {
     writeDescription(context: ICliExecutionContext): void {
         const { writer } = context;
         writer.writeln(
-            'Generate QR codes from text or URLs and download as PNG',
+            'Show QR codes of text or URLs in the terminal, and save them as PNG',
         );
         writer.writeln();
         writer.writeln('📋 Usage:');
@@ -140,6 +163,9 @@ export class CliQrCommandProcessor implements ICliCommandProcessor {
         writer.writeln(
             `  ${writer.wrapInColor('--fileName', CliForegroundColor.Yellow)}      Output filename (default: qr-code)`,
         );
+        writer.writeln(
+            `  ${writer.wrapInColor('--download', CliForegroundColor.Yellow)}      Save the PNG file (by default the code is only shown)`,
+        );
         writer.writeln();
         writer.writeln('📝 Examples:');
         writer.writeln(
@@ -147,6 +173,9 @@ export class CliQrCommandProcessor implements ICliCommandProcessor {
         );
         writer.writeln(
             `  qr generate --text="Hello!" --fileName="my-qr"          ${writer.wrapInColor('# Custom filename', CliForegroundColor.Green)}`,
+        );
+        writer.writeln(
+            `  qr generate --text="Hello!" --download                  ${writer.wrapInColor('# Save qr-code.png', CliForegroundColor.Green)}`,
         );
     }
 }
