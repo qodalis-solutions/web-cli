@@ -174,6 +174,7 @@ export class CliTerminalWriter implements ICliTerminalWriter {
                 (m) => m.writeImage(this.terminal, source, options),
                 () => {
                     try {
+                        if ((options as { drop?: () => boolean } | undefined)?.drop?.()) return;
                         this.writeln(imageFallback(options));
                     } catch {
                         // The terminal is gone: nothing to write, and the promise still resolves

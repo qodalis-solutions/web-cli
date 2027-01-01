@@ -200,4 +200,28 @@ describe('writeImage', () => {
         await flush(t);
         expect(addonOf(t)!.storageUsage).toBeGreaterThan(0);
     });
+
+    it('a command that ended gets no fallback text either when the image code cannot load (X4)', async () => {
+        const t = open();
+        imageChunks.writer = () => Promise.reject(new Error('offline'));
+        const w = new CapturingTerminalWriter(new CliTerminalWriter(t));
+        w.ended = true;
+        await w.writeImage(canvas(), { alt: 'chart' });
+        await flush(t);
+        expect(lines(t).join('').trim()).toBe('');
+    });
+
+    it('a drop check the caller passed is kept next to the writer\'s own (X4)', async () => {
+        const seen: { drop?: () => boolean }[] = [];
+        const inner: any = { writeImage: async (_s: unknown, o: { drop?: () => boolean }) => void seen.push(o) };
+        const w = new CapturingTerminalWriter(inner);
+        let caller = false;
+        await w.writeImage('x', { drop: () => caller } as any);
+        expect(seen[0].drop!()).toBeFalse();
+        caller = true;
+        expect(seen[0].drop!()).toBeTrue();
+        caller = false;
+        w.ended = true;
+        expect(seen[0].drop!()).toBeTrue();
+    });
 });

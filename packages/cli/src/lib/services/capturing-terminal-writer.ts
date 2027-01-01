@@ -185,7 +185,7 @@ export class CapturingTerminalWriter implements ICliTerminalWriter {
         this._lines.push(imageFallback(options));
         return this.hidden
             ? Promise.resolve()
-            : this.inner.writeImage(source, { ...options, drop: () => this.ended } as CliImageOptions);
+            : this.inner.writeImage(source, { ...options, drop: () => this.ended || !!(options as { drop?: () => boolean } | undefined)?.drop?.() } as CliImageOptions);
     }
 
     writeLink(text: string, url: string): void {
