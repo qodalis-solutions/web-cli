@@ -54,12 +54,10 @@ export class CliUptimeCommandProcessor implements ICliCommandProcessor {
         const uptimeStr = parts.join(' ');
         const startDate = new Date(startTime).toLocaleString();
 
-        writer.writeln(
-            `⏱️  Uptime: ${writer.wrapInColor(uptimeStr, CliForegroundColor.Cyan)}`,
-        );
-        writer.writeln(
-            `📅 Started: ${writer.wrapInColor(startDate, CliForegroundColor.Green)}`,
-        );
+        await context.view.keyValue([
+            ['Uptime', uptimeStr],
+            ['Started', startDate],
+        ]);
     }
 
     writeDescription(context: ICliExecutionContext): void {

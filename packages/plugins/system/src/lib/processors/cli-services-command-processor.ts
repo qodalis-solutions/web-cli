@@ -1,6 +1,8 @@
 import {
     CliForegroundColor,
     CliProcessCommand,
+    CliViewCell,
+    CliViewStatus,
     CliProcessorMetadata,
     DefaultLibraryAuthor,
     ICliBackgroundServiceInfo,
@@ -29,29 +31,17 @@ function formatUptime(ms: number): string {
     return parts.join(' ');
 }
 
-/**
- * Return a color-coded status string.
- * running = Green, stopped = White, failed = Red, done = Cyan, pending = Yellow.
- */
-function colorStatus(
-    status: string,
-    wrapInColor: (text: string, color: CliForegroundColor) => string,
-): string {
-    switch (status) {
-        case 'running':
-            return wrapInColor(status, CliForegroundColor.Green);
-        case 'stopped':
-            return wrapInColor(status, CliForegroundColor.White);
-        case 'failed':
-            return wrapInColor(status, CliForegroundColor.Red);
-        case 'done':
-            return wrapInColor(status, CliForegroundColor.Cyan);
-        case 'pending':
-            return wrapInColor(status, CliForegroundColor.Yellow);
-        default:
-            return status;
-    }
-}
+/** The badge of a service status: running, stopped (off), failed (error), done (success), pending. */
+const STATUS_BADGE: Record<string, CliViewStatus> = {
+    running: 'running',
+    stopped: 'off',
+    failed: 'error',
+    done: 'success',
+    pending: 'pending',
+};
+
+const statusCell = (status: string): CliViewCell =>
+    STATUS_BADGE[status] ? { text: status, status: STATUS_BADGE[status] } : status;
 
 export class CliServicesCommandProcessor implements ICliCommandProcessor {
     command = 'services';
@@ -94,13 +84,10 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                     }
 
                     const rows = services.map(
-                        (svc: ICliBackgroundServiceInfo) => [
+                        (svc: ICliBackgroundServiceInfo): CliViewCell[] => [
                             svc.name,
                             svc.type,
-                            colorStatus(
-                                svc.status,
-                                writer.wrapInColor.bind(writer),
-                            ),
+                            statusCell(svc.status),
                             svc.executionMode,
                             svc.status === 'running' && svc.uptime != null
                                 ? formatUptime(svc.uptime)
@@ -108,8 +95,14 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                         ],
                     );
 
-                    writer.writeTable(
-                        ['Name', 'Type', 'Status', 'Mode', 'Uptime'],
+                    await context.view.table(
+                        [
+                            'Name',
+                            { header: 'Type', optional: true },
+                            'Status',
+                            { header: 'Mode', optional: true },
+                            { header: 'Uptime', align: 'right' },
+                        ],
                         rows,
                     );
                 },
@@ -311,44 +304,25 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                         return;
                     }
 
-                    writer.writeln(
-                        writer.wrapInColor(
-                            `Service: ${info.name}`,
-                            CliForegroundColor.Cyan,
-                        ),
-                    );
-                    writer.writeln(
-                        `  Description : ${info.description || '-'}`,
-                    );
-                    writer.writeln(`  Type        : ${info.type}`);
-                    writer.writeln(
-                        `  Status      : ${colorStatus(info.status, writer.wrapInColor.bind(writer))}`,
-                    );
-                    writer.writeln(`  Mode        : ${info.executionMode}`);
-
+                    const entries: [string, CliViewCell][] = [
+                        ['Description', info.description || '-'],
+                        ['Type', info.type],
+                        ['Status', statusCell(info.status)],
+                        ['Mode', info.executionMode],
+                    ];
                     if (info.startedAt) {
-                        writer.writeln(
-                            `  Started at  : ${new Date(info.startedAt).toLocaleString()}`,
-                        );
+                        entries.push(['Started at', new Date(info.startedAt).toLocaleString()]);
                     }
                     if (info.stoppedAt) {
-                        writer.writeln(
-                            `  Stopped at  : ${new Date(info.stoppedAt).toLocaleString()}`,
-                        );
+                        entries.push(['Stopped at', new Date(info.stoppedAt).toLocaleString()]);
                     }
-                    if (
-                        info.status === 'running' &&
-                        info.uptime != null
-                    ) {
-                        writer.writeln(
-                            `  Uptime      : ${writer.wrapInColor(formatUptime(info.uptime), CliForegroundColor.Green)}`,
-                        );
+                    if (info.status === 'running' && info.uptime != null) {
+                        entries.push(['Uptime', formatUptime(info.uptime)]);
                     }
                     if (info.error) {
-                        writer.writeln(
-                            `  Error       : ${writer.wrapInColor(info.error, CliForegroundColor.Red)}`,
-                        );
+                        entries.push(['Error', { text: info.error, status: 'error' }]);
                     }
+                    await context.view.keyValue(entries, { title: `Service: ${info.name}` });
                 },
                 writeDescription: (context: ICliExecutionContext) => {
                     const { writer } = context;

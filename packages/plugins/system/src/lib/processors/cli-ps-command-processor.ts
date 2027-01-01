@@ -1,5 +1,7 @@
 import {
     CliProcessCommand,
+    CliViewCell,
+    CliViewStatus,
     DefaultLibraryAuthor,
     ICliCommandProcessor,
     ICliExecutionContext,
@@ -39,21 +41,37 @@ export class CliPsCommandProcessor implements ICliCommandProcessor {
             return;
         }
 
-        const headers = ['PID', 'NAME', 'TYPE', 'STATUS', 'EXIT', 'TIME', 'COMMAND'];
-        const rows = processes.map((p) => {
+        const statusOf: Record<string, CliViewStatus> = {
+            running: 'running',
+            completed: 'success',
+            failed: 'error',
+            killed: 'off',
+        };
+        const rows = processes.map((p): CliViewCell[] => {
             const elapsed = `${Math.round((Date.now() - p.startTime) / 1000)}s`;
             return [
                 String(p.pid),
                 p.name,
                 p.type,
-                p.status,
+                { text: p.status, status: statusOf[p.status] },
                 p.exitCode !== undefined ? String(p.exitCode) : '-',
                 elapsed,
                 p.command,
             ];
         });
 
-        context.writer.writeTable(headers, rows);
+        await context.view.table(
+            [
+                { header: 'PID', align: 'right' },
+                { header: 'Name', truncate: 'end' },
+                { header: 'Type', optional: true },
+                'Status',
+                { header: 'Exit', optional: true },
+                { header: 'Time', align: 'right', optional: true },
+                { header: 'Command', truncate: 'end' },
+            ],
+            rows,
+        );
     }
 
     writeDescription(context: ICliExecutionContext): void {

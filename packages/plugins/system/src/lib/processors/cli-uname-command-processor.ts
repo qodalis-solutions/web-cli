@@ -51,32 +51,30 @@ export class CliUnameCommandProcessor implements ICliCommandProcessor {
     ): Promise<void> {
         const { writer } = context;
 
-        function writeItem(key: string, value: string): void {
-            writer.writeln(
-                `- ${writer.wrapInColor(key, CliForegroundColor.Cyan)}: ${value}`,
-            );
-        }
-
-        writer.writeInfo('CLI:');
         // The versions of the engine, not of this package (which may carry its own copy of cli-core)
         const diagnostics = context.services.get(ICliDiagnostics_TOKEN)?.collect();
-        writeItem('Core version', diagnostics?.coreVersion ?? Core_Version);
-        writeItem('Cli version', diagnostics?.cliVersion ?? 'unknown');
-
-        writer.writeln();
+        await context.view.keyValue(
+            [
+                ['Core version', diagnostics?.coreVersion ?? Core_Version],
+                ['Cli version', diagnostics?.cliVersion ?? 'unknown'],
+            ],
+            { title: 'CLI:' },
+        );
 
         if (typeof navigator !== 'undefined') {
-            writer.writeInfo('Browser Information:');
-
-            writeItem('User Agent', navigator.userAgent);
-            writeItem('Language', navigator.language);
-            writeItem('Platform', navigator.platform);
-
             // Extracting more detailed information from userAgent
             const browserDetails = this.parseUserAgent(navigator.userAgent);
-            writeItem('Browser', browserDetails.browserName);
-            writeItem('Version', browserDetails.version);
-            writeItem('OS', browserDetails.os);
+            await context.view.keyValue(
+                [
+                    ['User Agent', navigator.userAgent],
+                    ['Language', navigator.language],
+                    ['Platform', navigator.platform],
+                    ['Browser', browserDetails.browserName],
+                    ['Version', browserDetails.version],
+                    ['OS', browserDetails.os],
+                ],
+                { title: 'Browser Information:' },
+            );
         } else {
             writer.writeError(
                 'Browser information is not available in this environment.',

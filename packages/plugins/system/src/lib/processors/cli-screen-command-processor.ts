@@ -28,42 +28,32 @@ export class CliScreenCommandProcessor implements ICliCommandProcessor {
         _: CliProcessCommand,
         context: ICliExecutionContext,
     ): Promise<void> {
-        const { writer } = context;
+        const { view } = context;
 
-        function writeItem(key: string, value: string): void {
-            writer.writeln(
-                `  ${writer.wrapInColor(key.padEnd(22), CliForegroundColor.Cyan)} ${value}`,
-            );
-        }
-
-        writer.writeln(
-            writer.wrapInColor('🖥️  Screen:', CliForegroundColor.Yellow),
+        await view.keyValue(
+            [
+                ['Resolution', `${screen.width} x ${screen.height}`],
+                ['Available', `${screen.availWidth} x ${screen.availHeight}`],
+                ['Color Depth', `${screen.colorDepth}-bit`],
+                ['Pixel Ratio', `${window.devicePixelRatio}x`],
+                ['Orientation', screen.orientation?.type || 'unknown'],
+            ],
+            { title: '🖥️  Screen:' },
         );
-        writeItem('Resolution:', `${screen.width} x ${screen.height}`);
-        writeItem('Available:', `${screen.availWidth} x ${screen.availHeight}`);
-        writeItem('Color Depth:', `${screen.colorDepth}-bit`);
-        writeItem('Pixel Ratio:', `${window.devicePixelRatio}x`);
-        writeItem('Orientation:', screen.orientation?.type || 'unknown');
-        writer.writeln();
-
-        writer.writeln(
-            writer.wrapInColor('🪟 Viewport:', CliForegroundColor.Yellow),
+        await view.keyValue(
+            [
+                ['Inner Size', `${window.innerWidth} x ${window.innerHeight}`],
+                ['Outer Size', `${window.outerWidth} x ${window.outerHeight}`],
+            ],
+            { title: '🪟 Viewport:' },
         );
-        writeItem(
-            'Inner Size:',
-            `${window.innerWidth} x ${window.innerHeight}`,
+        await view.keyValue(
+            [
+                ['Columns', context.terminal.cols],
+                ['Rows', context.terminal.rows],
+            ],
+            { title: '📟 Terminal:' },
         );
-        writeItem(
-            'Outer Size:',
-            `${window.outerWidth} x ${window.outerHeight}`,
-        );
-        writer.writeln();
-
-        writer.writeln(
-            writer.wrapInColor('📟 Terminal:', CliForegroundColor.Yellow),
-        );
-        writeItem('Columns:', `${context.terminal.cols}`);
-        writeItem('Rows:', `${context.terminal.rows}`);
     }
 
     writeDescription(context: ICliExecutionContext): void {
