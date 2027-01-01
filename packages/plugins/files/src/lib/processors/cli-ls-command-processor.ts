@@ -58,7 +58,7 @@ export class CliLsCommandProcessor implements ICliCommandProcessor {
         const longFormat = command.args['long'] || command.args['l'];
         this.humanReadable = !!(command.args['human-readable'] || command.args['h']);
         const targets = paths.length > 0 ? paths : [fs.getCurrentDirectory()];
-        // Down a pipe or into `$(...)`: one name per line, as a shell's ls
+        // Down a pipe or into `$(...)`: one name per line, as a shell's ls (`-l`: one line per entry, for scripts)
         const piped: string[] = [];
 
         for (const [index, targetPath] of targets.entries()) {
@@ -90,6 +90,7 @@ export class CliLsCommandProcessor implements ICliCommandProcessor {
 
                 if (longFormat) {
                     await this.writeLongFormat(filtered, context);
+                    piped.push(...filtered.map((e) => this.longLine(e)));
                 } else {
                     this.writeShortFormat(filtered, context);
                     piped.push(...filtered.map((e) => e.name));
@@ -99,7 +100,7 @@ export class CliLsCommandProcessor implements ICliCommandProcessor {
             }
         }
 
-        if (!longFormat && piped.length > 0) {
+        if (piped.length > 0) {
             context.process.output(piped.join('\n'));
         }
     }
@@ -108,6 +109,29 @@ export class CliLsCommandProcessor implements ICliCommandProcessor {
         context.writer.writeln(this.description!);
         context.writer.writeln();
         context.writer.writeln('Usage: ls [path...] [-a|--all] [-l|--long] [-h|--human-readable]');
+    }
+
+    /** The line of an entry in the long listing as a pipe gets it (one line per entry, no header). */
+    private longLine(entry: IFileNode): string {
+        const typeChar = entry.type === 'directory' ? 'd' : '-';
+        const perms =
+            entry.permissions ||
+            (entry.type === 'directory' ? 'rwxr-xr-x' : 'rw-r--r--');
+        const owner = entry.ownership?.uid || '-';
+        const group = entry.ownership?.gid || '-';
+        const size =
+            entry.type !== 'file'
+                ? '-'
+                : this.humanReadable
+                  ? this.formatSize(entry.size)
+                  : entry.size.toString();
+        const dateStr = new Date(entry.modifiedAt).toLocaleDateString('en-US', {
+            month: 'short',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+        });
+        return `${typeChar}${perms}  ${owner.padEnd(8)} ${group.padEnd(8)} ${size.padStart(6)}  ${dateStr}  ${entry.name}`;
     }
 
     private async writeLongFormat(

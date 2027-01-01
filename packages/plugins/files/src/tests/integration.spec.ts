@@ -214,6 +214,21 @@ describe('Files plugin integration: single commands', () => {
         expect(fs.exists('/home/user/b.txt')).toBe(false);
     });
 
+    it('ls -l passes one line per entry, without a header, down a pipe', async () => {
+        const count = (await harness.execute('ls /home/user/docs | wc -l')).output.trim();
+        const long = await harness.execute('ls -l /home/user/docs | wc -l');
+        expect(long.output.trim()).toBe(count);
+        const lines = (await harness.execute('ls -l /home/user/docs | cat')).output.split('\n').filter(Boolean);
+        expect(lines.length).toBe(Number(count));
+        expect(lines[0]).toMatch(/^[d-][rwx-]{9} {2}/);
+        expect(lines.some((l) => l.endsWith('  readme.md'))).toBeTrue();
+    });
+
+    it('stat passes Key: value lines down a pipe', async () => {
+        const result = await harness.execute('stat /home/user/hello.txt | grep Size:');
+        expect(result.output).toMatch(/^Size: \d+/m);
+    });
+
     it('ls passes one name per line down a pipe', async () => {
         const result = await harness.execute('ls /home/user/docs | wc -l');
         expect(String(result.data ?? result.output).trim()).toBe('2');

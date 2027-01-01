@@ -1,6 +1,5 @@
 import { readableChildren } from '../utils/readable-children';
 import {
-    CliForegroundColor,
     CliProcessCommand,
     DefaultLibraryAuthor,
     ICliCommandProcessor,
