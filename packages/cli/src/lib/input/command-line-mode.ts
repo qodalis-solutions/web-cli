@@ -300,10 +300,11 @@ export class CommandLineMode implements IInputMode {
         if (!buffer.text || buffer.cursorPosition < buffer.text.length) return;
 
         try {
-            const result = await this.host.completionEngine.completeSingle(
-                buffer.text,
-                buffer.cursorPosition,
-            );
+            const result =
+                (await this.host.completionEngine.completeSingle(
+                    buffer.text,
+                    buffer.cursorPosition,
+                )) ?? this.historyGhost(buffer.text);
             if (result && result.startsWith(buffer.text)) {
                 this.ghostText = result.slice(buffer.text.length);
                 this.renderGhostText();
@@ -311,6 +312,16 @@ export class CommandLineMode implements IInputMode {
         } catch {
             // silently ignore completion errors
         }
+    }
+
+    /** The newest history entry that starts with `text` and is longer than it. */
+    private historyGhost(text: string): string | null {
+        const h = this.host.commandHistory;
+        for (let i = h.getLastIndex(); (i = h.searchBackward(text, i)) >= 0; ) {
+            const entry = h.getCommand(i);
+            if (entry && entry.length > text.length) return entry;
+        }
+        return null;
     }
 
     private applyEditingKey(data: string): boolean {
