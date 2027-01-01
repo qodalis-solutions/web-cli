@@ -39,7 +39,9 @@ import {
     paneStyle,
     panelTabClass,
     panelTabDotClass,
+    floatingHeaderPointerDown,
     panelRootAttributes,
+    showFloatingGrip,
     panelWrapperClass,
     panelWrapperStyle,
     panesContainerClass,
@@ -201,7 +203,7 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
             {s.hidden && (
                 <button
                     className="cli-panel-hide-tab"
-                    data-position={s.position}
+                    data-position={s.effectivePosition}
                     data-hide-align={s.hideAlignment}
                     style={asStyle(s.themeStyles)}
                     title={PANEL_LABELS.showCli}
@@ -213,7 +215,7 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
                         <Icon icon={HIDE_TAB_TERMINAL_ICON} className="cli-panel-hide-tab-icon" />
                     )}
                     <span className="cli-panel-hide-tab-label">{brand.title}</span>
-                    <Icon icon={hideTabChevronIcon(s.position)} className="cli-panel-hide-tab-arrow" />
+                    <Icon icon={hideTabChevronIcon(s.effectivePosition)} className="cli-panel-hide-tab-arrow" />
                 </button>
             )}
             <div
@@ -328,6 +330,15 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
                             ))}
                         </div>
                     </div>
+                )}
+                {showFloatingGrip(s) && (
+                    <div
+                        className="cli-panel-floating-grip"
+                        onPointerDown={(e) => {
+                            e.preventDefault();
+                            controller.startFloatingResize(e);
+                        }}
+                    />
                 )}
             </div>
 
@@ -531,7 +542,7 @@ function PanelHeader({
     };
 
     return (
-        <div className="cli-panel-header">
+        <div className="cli-panel-header" onPointerDown={(e) => floatingHeaderPointerDown(controller, s, e)}>
             <div
                 className="cli-panel-resize-bar"
                 onPointerDown={(e) => {
@@ -718,7 +729,7 @@ function CollapseButton({ controller, s }: { controller: CliPanelController; s: 
     const label = s.collapsed ? PANEL_LABELS.expand : PANEL_LABELS.collapse;
     return (
         <button type="button" className="cli-panel-btn" title={label} aria-label={label} onClick={() => controller.toggle()}>
-            <Icon icon={collapseChevronIcon(s.position, s.collapsed)} />
+            <Icon icon={collapseChevronIcon(s.effectivePosition, s.collapsed)} />
         </button>
     );
 }

@@ -1,11 +1,92 @@
-import { CliPanelPosition } from '@qodalis/cli-core';
+import { CliPanelPosition, CliPanelRect } from '@qodalis/cli-core';
 import { CliPanelPane, CliPanelViewport } from './panel-types';
 
 export const MIN_PANE_WIDTH_PERCENT = 10;
 export const MIN_PANEL_SIZE = 100;
 export const DEFAULT_PANEL_HEIGHT = 600;
 export const DEFAULT_PANEL_WIDTH = 400;
-export const PANEL_POSITIONS: readonly CliPanelPosition[] = ['bottom', 'top', 'left', 'right'];
+export const PANEL_POSITIONS: readonly CliPanelPosition[] = ['bottom', 'top', 'left', 'right', 'floating'];
+
+/* ─── Floating window ──────────────────────────────────────── */
+
+export const FLOATING_DEFAULT_WIDTH = 720;
+export const FLOATING_DEFAULT_HEIGHT = 420;
+export const FLOATING_MARGIN = 24;
+export const FLOATING_MIN_WIDTH = 320;
+export const FLOATING_MIN_HEIGHT = 200;
+/** Below this viewport width (px) a floating panel is docked at the bottom. */
+export const FLOATING_BREAKPOINT = 640;
+
+export type PanelRect = CliPanelRect;
+
+export interface ViewportSize {
+    width: number;
+    height: number;
+}
+
+function finiteOr(value: number | undefined, fallback: number): number {
+    return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+/** Bottom right, FLOATING_MARGIN from the edges; size clamped to the viewport minus two margins. */
+export function defaultFloatingRect(
+    viewport: ViewportSize,
+    size?: { width?: number; height?: number },
+): PanelRect {
+    const room = (available: number) => Math.max(available - 2 * FLOATING_MARGIN, 0);
+    const width = Math.min(finiteOr(size?.width, FLOATING_DEFAULT_WIDTH), room(viewport.width));
+    const height = Math.min(finiteOr(size?.height, FLOATING_DEFAULT_HEIGHT), room(viewport.height));
+    return {
+        left: Math.max(viewport.width - FLOATING_MARGIN - width, 0),
+        top: Math.max(viewport.height - FLOATING_MARGIN - height, 0),
+        width,
+        height,
+    };
+}
+
+/**
+ * Size within [minimum, viewport]; then position so the whole rectangle is
+ * inside the viewport. Non-finite numbers give the default rectangle.
+ */
+export function clampFloatingRect(rect: PanelRect, viewport: ViewportSize): PanelRect {
+    if (![rect.left, rect.top, rect.width, rect.height].every((n) => Number.isFinite(n))) {
+        return defaultFloatingRect(viewport);
+    }
+    const width = Math.min(Math.max(rect.width, FLOATING_MIN_WIDTH), Math.max(viewport.width, 0));
+    const height = Math.min(Math.max(rect.height, FLOATING_MIN_HEIGHT), Math.max(viewport.height, 0));
+    return {
+        left: Math.min(Math.max(rect.left, 0), Math.max(viewport.width - width, 0)),
+        top: Math.min(Math.max(rect.top, 0), Math.max(viewport.height - height, 0)),
+        width,
+        height,
+    };
+}
+
+/** The rectangle of a drag that started at `start`, moved by (`deltaX`, `deltaY`), kept inside the viewport. */
+export function movedFloatingRect(start: PanelRect, deltaX: number, deltaY: number, viewport: ViewportSize): PanelRect {
+    return clampFloatingRect(
+        { ...start, left: start.left + finiteOr(deltaX, 0), top: start.top + finiteOr(deltaY, 0) },
+        viewport,
+    );
+}
+
+/** Resize from the bottom-right grip: the top left corner stays, the size stays within [minimum, viewport edge]. */
+export function resizedFloatingRect(start: PanelRect, deltaX: number, deltaY: number, viewport: ViewportSize): PanelRect {
+    const width = Math.min(
+        Math.max(start.width + finiteOr(deltaX, 0), FLOATING_MIN_WIDTH),
+        Math.max(viewport.width - start.left, FLOATING_MIN_WIDTH),
+    );
+    const height = Math.min(
+        Math.max(start.height + finiteOr(deltaY, 0), FLOATING_MIN_HEIGHT),
+        Math.max(viewport.height - start.top, FLOATING_MIN_HEIGHT),
+    );
+    return clampFloatingRect({ ...start, width, height }, viewport);
+}
+
+/** Whether a viewport this wide has room for a floating panel. */
+export function isFloatingAllowed(viewport: ViewportSize): boolean {
+    return viewport.width >= FLOATING_BREAKPOINT;
+}
 
 /**
  * Below this panel width (px) the header's action buttons give way to a ⋮
@@ -115,6 +196,16 @@ export function dropdownAnchorStyle(
 ): Record<string, string> {
     const base = { position: 'fixed', zIndex: '1100' };
     switch (position) {
+        case 'floating': {
+            // Toward the side of the viewport with room, and inside it horizontally
+            const horizontal: Record<string, string> =
+                anchor.left > viewport.width / 2
+                    ? { right: `${Math.max(viewport.width - anchor.right, 0)}px` }
+                    : { left: `${Math.max(anchor.left, 0)}px` };
+            return anchor.top > viewport.height / 2
+                ? { ...base, ...horizontal, bottom: `${viewport.height - anchor.top + 4}px` }
+                : { ...base, ...horizontal, top: `${anchor.bottom + 4}px` };
+        }
         case 'top':
             return { ...base, top: `${anchor.bottom + 4}px`, left: `${anchor.left}px` };
         case 'left':

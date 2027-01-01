@@ -25,9 +25,11 @@ import {
     prefersDarkScheme,
     resolvePanelTheme,
     loadPanelCustomColors,
+    loadPanelFloatingRect,
     loadPanelPosition,
     loadPanelTheme,
     savePanelCustomColors,
+    savePanelFloatingRect,
     savePanelPosition,
     savePanelTheme,
 } from '@qodalis/cli-core';
@@ -52,6 +54,12 @@ import {
     headerMenuAnchorStyle,
     isCompactHeaderWidth,
     isHorizontalPosition,
+    clampFloatingRect,
+    defaultFloatingRect,
+    isFloatingAllowed,
+    movedFloatingRect,
+    resizedFloatingRect,
+    PanelRect,
     normalizePaneWidths,
     resizePaneWidths,
     resizedPanelSize,
@@ -80,6 +88,15 @@ interface InternalState {
     position: CliPanelPosition;
     height: number;
     width: number;
+    /** The rectangle the user gave the floating panel (dragged, resized or saved); unset: the default one. */
+    floatingRect?: PanelRect;
+}
+
+interface FloatingDrag {
+    mode: 'move' | 'resize';
+    startX: number;
+    startY: number;
+    startRect: PanelRect;
 }
 
 interface PanelResizeDrag {
@@ -98,6 +115,7 @@ interface PaneResizeDrag {
 }
 
 const PANE_RESIZING_BODY_CLASS = 'cli-pane-resizing';
+const FLOATING_DRAGGING_BODY_CLASS = 'cli-panel-floating-dragging';
 
 const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
 
@@ -221,6 +239,10 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     private previousWidth = DEFAULT_PANEL_WIDTH;
 
     private panelDrag?: PanelResizeDrag;
+    private floatingDrag?: FloatingDrag;
+    private floatingSize?: { width?: number; height?: number };
+    private maximizedFloating = false;
+    private windowWatched = false;
     private paneDrag?: PaneResizeDrag;
     private documentListenersAttached = false;
     private rootElement: ParentNode | null = null;
@@ -268,6 +290,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.viewport = options.viewport ?? defaultViewport;
         this.persistPosition = options.persistPosition ?? true;
         this.persistTheme = options.persistTheme ?? true;
+        this.floatingSize = config.floating;
         this.hostTheme = config.theme;
         this.look = resolveLook(config.look, readLookCache());
         // The theme picked on an earlier visit wins over the host's default
@@ -285,6 +308,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         }
         this.watchSystemScheme();
         this.watchVisualViewport();
+        this.watchWindow();
         // A built-in theme named by the host or picked earlier: the palette stands in until its colors arrive
         const named = typeof this.themeInput === 'string' ? this.themeInput : typeof this.themeInput === 'object' ? this.themeInput.terminal : undefined;
         if (needsBuiltInThemes(named, this.look) || (this.customPicked && this.look === 'legacy' && !panelThemeSource.isLoaded())) {
@@ -310,6 +334,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             position: (this.persistPosition ? loadPanelPosition() : null) ?? config.position ?? 'bottom',
             height: DEFAULT_PANEL_HEIGHT,
             width: DEFAULT_PANEL_WIDTH,
+            floatingRect: (this.persistPosition ? loadPanelFloatingRect() : null) ?? undefined,
         };
         this.preHideCollapsed = this.internal.collapsed;
 
@@ -325,6 +350,8 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             hidden: this.internal.hidden,
             maximized: false,
             position: this.internal.position,
+            effectivePosition: this.internal.position,
+            floatingDragging: false,
             height: this.internal.height,
             width: this.internal.width,
             isHorizontal: false,
@@ -374,6 +401,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         // A view remounted after destroy() reuses the controller: follow the viewport and system scheme again
         this.watchSystemScheme();
         this.watchVisualViewport();
+        this.watchWindow();
         this.onVisualViewportChange();
         if (this.rootElement) this.watchStickyCtrl();
         return () => {
@@ -386,6 +414,10 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     /** Apply a new panel configuration (chrome buttons, theme, theme sync). */
     setOptions(config: CliPanelConfig | undefined): void {
         if (themeKey(config?.theme) !== themeKey(this.hostTheme)) this.setTheme(config?.theme);
+        if (config?.floating?.width !== this.floatingSize?.width || config?.floating?.height !== this.floatingSize?.height) {
+            this.floatingSize = config?.floating;
+            this.commit({});
+        }
         const fields = this.configFields(config ?? {});
         const s = this.snapshot;
         if (
@@ -581,7 +613,9 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.schemeQuery?.removeEventListener('change', this.onSystemSchemeChange);
         this.schemeQuery = undefined;
         this.unwatchVisualViewport();
+        this.unwatchWindow();
         this.observePanelWidth(null);
+        this.endFloatingDrag();
         this.endPanelResize();
         this.endPaneResize();
         this.unwatchStickyCtrl();
@@ -648,7 +682,10 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     maximize(): void {
         if (this.snapshot.maximized) return;
         const vp = this.viewport();
-        if (this.snapshot.isHorizontal) {
+        this.maximizedFloating = this.snapshot.effectivePosition === 'floating';
+        if (this.maximizedFloating) {
+            // A floating panel covers the viewport without losing its rectangle
+        } else if (this.snapshot.isHorizontal) {
             this.previousWidth = this.snapshot.width;
             this.updateWidth(vp.width);
         } else {
@@ -660,7 +697,8 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
 
     restore(): void {
         if (!this.snapshot.maximized) return;
-        if (this.snapshot.isHorizontal) this.updateWidth(this.previousWidth);
+        if (this.maximizedFloating) this.maximizedFloating = false;
+        else if (this.snapshot.isHorizontal) this.updateWidth(this.previousWidth);
         else this.updateHeight(this.previousHeight);
         this.updateMaximized(false);
     }
@@ -913,7 +951,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.themeDropdownAnchor = anchor ?? null;
         this.commit({
             themeDropdownOpen: true,
-            themeDropdownStyle: anchor ? themeDropdownAnchorStyle(anchor.getBoundingClientRect(), this.snapshot.position, this.viewport()) : {},
+            themeDropdownStyle: anchor ? themeDropdownAnchorStyle(anchor.getBoundingClientRect(), this.snapshot.effectivePosition, this.viewport()) : {},
             themeListOpen: this.terminalThemeChosen,
             contextMenu: { ...this.snapshot.contextMenu, visible: false },
             positionDropdownOpen: false,
@@ -1002,7 +1040,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.headerMenuAnchor = anchor ?? null;
         this.commit({
             headerMenuOpen: true,
-            headerMenuStyle: anchor ? headerMenuAnchorStyle(anchor.getBoundingClientRect(), this.snapshot.position, this.viewport()) : {},
+            headerMenuStyle: anchor ? headerMenuAnchorStyle(anchor.getBoundingClientRect(), this.snapshot.effectivePosition, this.viewport()) : {},
             contextMenu: { ...this.snapshot.contextMenu, visible: false },
             positionDropdownOpen: false,
             themeDropdownOpen: false,
@@ -1110,7 +1148,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.headerMenuAnchor = null;
         this.commit({
             sendKeyMenuOpen: true,
-            sendKeyMenuStyle: anchor ? headerMenuAnchorStyle(anchor.getBoundingClientRect(), this.snapshot.position, this.viewport()) : {},
+            sendKeyMenuStyle: anchor ? headerMenuAnchorStyle(anchor.getBoundingClientRect(), this.snapshot.effectivePosition, this.viewport()) : {},
             commandKeys: processor?.controls?.keys ?? [],
             commandName: processor?.command ?? '',
             contextMenu: { ...this.snapshot.contextMenu, visible: false },
@@ -1190,6 +1228,8 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     /** Pointer (mouse, touch or pen) down on the panel's resize bar. */
     startPanelResize(clientX: number, clientY: number): void {
         if (!this.snapshot.resizable || typeof document === 'undefined') return;
+        // A floating panel has its own grip instead of an edge to pull
+        if (this.snapshot.effectivePosition === 'floating') return;
         if (this.snapshot.collapsed) this.toggle();
         this.panelDrag = {
             startX: clientX,
@@ -1201,6 +1241,52 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         document.addEventListener('pointermove', this.onPanelResizeMove);
         document.addEventListener('pointerup', this.onPanelResizeEnd);
         document.addEventListener('pointercancel', this.onPanelResizeEnd);
+    }
+
+    /** Pointer down on the bare header of a floating panel: move it. */
+    startFloatingMove(event: { clientX: number; clientY: number }): void {
+        this.beginFloatingDrag('move', event);
+    }
+
+    /** Pointer down on the floating panel's bottom-right grip: resize it. */
+    startFloatingResize(event: { clientX: number; clientY: number }): void {
+        if (!this.snapshot.resizable || this.snapshot.collapsed) return;
+        this.beginFloatingDrag('resize', event);
+    }
+
+    private beginFloatingDrag(mode: 'move' | 'resize', event: { clientX: number; clientY: number }): void {
+        const s = this.snapshot;
+        if (s.effectivePosition !== 'floating' || s.maximized || !s.floatingRect || typeof document === 'undefined') return;
+        this.endFloatingDrag();
+        this.floatingDrag = { mode, startX: event.clientX, startY: event.clientY, startRect: s.floatingRect };
+        document.body.classList.add(FLOATING_DRAGGING_BODY_CLASS);
+        this.commit({ floatingDragging: true });
+        document.addEventListener('pointermove', this.onFloatingMove);
+        document.addEventListener('pointerup', this.onFloatingEnd);
+        document.addEventListener('pointercancel', this.onFloatingEnd);
+    }
+
+    private readonly onFloatingMove = (event: PointerEvent | MouseEvent): void => {
+        const drag = this.floatingDrag;
+        if (!drag) return;
+        const dx = event.clientX - drag.startX;
+        const dy = event.clientY - drag.startY;
+        const fn = drag.mode === 'move' ? movedFloatingRect : resizedFloatingRect;
+        this.internal.floatingRect = fn(drag.startRect, dx, dy, this.viewport());
+        this.commit({});
+    };
+
+    private readonly onFloatingEnd = (): void => this.endFloatingDrag();
+
+    private endFloatingDrag(): void {
+        if (!this.floatingDrag) return;
+        this.floatingDrag = undefined;
+        document.body.classList.remove(FLOATING_DRAGGING_BODY_CLASS);
+        document.removeEventListener('pointermove', this.onFloatingMove);
+        document.removeEventListener('pointerup', this.onFloatingEnd);
+        document.removeEventListener('pointercancel', this.onFloatingEnd);
+        if (this.persistPosition && this.internal.floatingRect) savePanelFloatingRect(this.internal.floatingRect);
+        this.commit({ floatingDragging: false });
     }
 
     /** Pointer down on the divider before pane `dividerIndex + 1` of a tab. */
@@ -1225,7 +1311,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         const drag = this.panelDrag;
         if (!drag) return;
         const size = resizedPanelSize(
-            this.snapshot.position,
+            this.snapshot.effectivePosition,
             { width: drag.startWidth, height: drag.startHeight },
             event.clientX - drag.startX,
             event.clientY - drag.startY,
@@ -1524,6 +1610,24 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.visualViewport = undefined;
     }
 
+    /** The window's size decides whether a floating panel fits and where its rectangle may be. */
+    private watchWindow(): void {
+        if (this.windowWatched || typeof window === 'undefined') return;
+        this.windowWatched = true;
+        window.addEventListener('resize', this.onWindowResize);
+    }
+
+    private unwatchWindow(): void {
+        if (!this.windowWatched) return;
+        this.windowWatched = false;
+        window.removeEventListener('resize', this.onWindowResize);
+    }
+
+    private readonly onWindowResize = (): void => {
+        // The stored rectangle stays as the user left it: the snapshot shows it clamped to the window
+        if (this.snapshot.position === 'floating') this.commit({});
+    };
+
     private readonly onVisualViewportChange = (): void => {
         const fields = visualViewportFields();
         const s = this.snapshot;
@@ -1636,7 +1740,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
 
     private anchorStyle(anchor?: Element | null): Record<string, string> {
         if (!anchor) return {};
-        return dropdownAnchorStyle(anchor.getBoundingClientRect(), this.snapshot.position, this.viewport());
+        return dropdownAnchorStyle(anchor.getBoundingClientRect(), this.snapshot.effectivePosition, this.viewport());
     }
 
     private setTabStatus(tabId: number, status: CliPanelTabStatus): void {
@@ -1661,6 +1765,16 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         const c = this.controlled;
         const i = this.internal;
         const position = c.position ?? i.position;
+        const viewport = this.viewport();
+        // Too narrow for a window: docked at the bottom until the viewport is wide again
+        const effectivePosition: CliPanelPosition = position === 'floating' && !isFloatingAllowed(viewport) ? 'bottom' : position;
+        const maximized = c.maximized ?? i.maximized;
+        const floatingRect =
+            effectivePosition !== 'floating'
+                ? undefined
+                : maximized
+                  ? { left: 0, top: 0, width: viewport.width, height: viewport.height }
+                  : clampFloatingRect(i.floatingRect ?? defaultFloatingRect(viewport, this.floatingSize), viewport);
         const activeTabId = c.activeTabId ?? i.activeTabId;
         const global: CliPanelGlobalStatus = base.global;
         return {
@@ -1671,9 +1785,11 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             height: c.height ?? i.height,
             width: c.width ?? i.width,
             position,
+            effectivePosition,
+            floatingRect,
             activeTabId,
-            isHorizontal: isHorizontalPosition(position),
-            showStatusIndicators: !isHorizontalPosition(position),
+            isHorizontal: isHorizontalPosition(effectivePosition),
+            showStatusIndicators: !isHorizontalPosition(effectivePosition),
             status: base.tabStatuses[activeTabId] ?? DEFAULT_TAB_STATUS,
             formattedUptime: formatUptime(global.uptime),
         };

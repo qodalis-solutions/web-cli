@@ -8,6 +8,7 @@ import {
     CliPanelCustomColors,
     CliPanelHideAlignment,
     CliPanelPosition,
+    CliPanelRect,
     CliPanelThemeChange,
     ICliCommandKey,
 } from '@qodalis/cli-core';
@@ -153,7 +154,14 @@ export interface CliPanelSnapshot {
     collapsed: boolean;
     hidden: boolean;
     maximized: boolean;
+    /** The position the panel was given (or the user picked); `'floating'` stays as is on a narrow viewport. */
     position: CliPanelPosition;
+    /** Where the panel is laid out: `position`, but `'bottom'` for a floating panel on a viewport too narrow for it. */
+    effectivePosition: CliPanelPosition;
+    /** Place and size of the floating panel, inside the viewport (the viewport itself while maximized); set only while effectively floating. */
+    floatingRect?: CliPanelRect;
+    /** The floating panel is being dragged or resized. */
+    floatingDragging: boolean;
     height: number;
     width: number;
     isHorizontal: boolean;

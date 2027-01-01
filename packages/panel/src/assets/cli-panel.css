@@ -45,7 +45,8 @@
  *   --cli-status-glow-tint         the tint that line shades towards mid-way (#c4b5fd)
  *
  * Root attributes, on `.cli-panel-wrapper`:
- *   data-position                  bottom | top | left | right
+ *   data-position                  bottom | top | left | right | floating (a floating panel on a
+ *                                  viewport under 640px wide is docked at the bottom: it reads bottom)
  *   data-state                     open | collapsed | maximized | hidden (the panel stays in the
  *                                  page, display none, while the separate hide tab is shown)
  *   data-theme                     dark | light, the scheme of the panel's chrome
@@ -1903,6 +1904,90 @@
 
 .cli-panel-wrapper .xterm .xterm-viewport::-webkit-scrollbar-thumb:hover {
   background: var(--cli-panel-text-secondary, #666);
+}
+
+/* ─── Floating window ────────────────────────────────────── */
+
+/* Left, top, width and height come inline from the panel; no bottom offset or keyboard inset applies */
+.cli-panel-wrapper[data-position="floating"] {
+  bottom: auto;
+  right: auto;
+  max-height: none;
+  border: 1px solid var(--cli-panel-border, #1e293b);
+  border-radius: var(--cli-panel-radius, 8px);
+  box-shadow: 0 12px 40px var(--cli-panel-shadow, rgba(0, 0, 0, 0.4));
+  flex-direction: column;
+}
+
+/* Collapsed: the header only, where the window is (no slide off the edge) */
+.cli-panel-wrapper[data-position="floating"].collapsed,
+.cli-panel-wrapper[data-position="floating"][data-state="collapsed"] {
+  transform: none;
+  clip-path: none;
+}
+
+.cli-panel-wrapper[data-position="floating"] .cli-panel-resize-bar {
+  display: none;
+}
+
+.cli-panel-wrapper[data-position="floating"] .cli-panel-content {
+  border-radius: 0 0 var(--cli-panel-radius, 8px) var(--cli-panel-radius, 8px);
+}
+
+/* The bare header moves the window */
+.cli-panel-wrapper[data-position="floating"] .cli-panel-header-content {
+  cursor: grab;
+  touch-action: none;
+}
+
+.cli-panel-wrapper[data-position="floating"][data-state="maximized"] .cli-panel-header-content {
+  cursor: default;
+}
+
+.cli-panel-wrapper.cli-panel--dragging {
+  user-select: none;
+  transition: none;
+}
+
+.cli-panel-wrapper.cli-panel--dragging .cli-panel-header-content {
+  cursor: grabbing;
+}
+
+body.cli-panel-floating-dragging {
+  user-select: none;
+}
+
+/* Resize grip in the bottom-right corner */
+.cli-panel-floating-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  z-index: 5;
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0.6;
+  border-bottom-right-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    transparent 0 50%,
+    var(--cli-panel-text-secondary, #94a3b8) 50% 58%,
+    transparent 58% 72%,
+    var(--cli-panel-text-secondary, #94a3b8) 72% 80%,
+    transparent 80%
+  );
+}
+
+.cli-panel-floating-grip:hover {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .cli-panel-floating-grip {
+    width: 28px;
+    height: 28px;
+  }
 }
 
 /* ─── Global helper ──────────────────────────────────────── */

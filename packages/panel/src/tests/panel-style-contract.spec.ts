@@ -75,6 +75,7 @@ function snapshot(patch: Partial<CliPanelSnapshot>): CliPanelSnapshot {
         position: 'bottom',
         scheme: 'dark',
         ...patch,
+        effectivePosition: patch.effectivePosition ?? patch.position ?? 'bottom',
     } as CliPanelSnapshot;
 }
 

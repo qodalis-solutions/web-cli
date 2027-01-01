@@ -7,6 +7,13 @@ import {
     resizePaneWidths,
     resizedPanelSize,
     MIN_PANE_WIDTH_PERCENT,
+    clampFloatingRect,
+    defaultFloatingRect,
+    headerMenuAnchorStyle,
+    isFloatingAllowed,
+    movedFloatingRect,
+    resizedFloatingRect,
+    themeDropdownAnchorStyle,
 } from '../lib';
 
 describe('panel geometry', () => {
@@ -72,5 +79,122 @@ describe('panel geometry', () => {
         expect(formatUptime(0)).toBe('0m');
         expect(formatUptime(5 * 60000)).toBe('5m');
         expect(formatUptime(125 * 60000)).toBe('2h5m');
+    });
+});
+
+describe('floating geometry', () => {
+    const vp = { width: 1440, height: 900 };
+
+    it('puts the default rectangle at the bottom right, 24px from the edges', () => {
+        expect(defaultFloatingRect(vp)).toEqual({ left: 696, top: 456, width: 720, height: 420 });
+    });
+
+    it('takes the configured size', () => {
+        expect(defaultFloatingRect(vp, { width: 500, height: 300 })).toEqual({ left: 916, top: 576, width: 500, height: 300 });
+    });
+
+    it('clamps the default size to the viewport minus two margins', () => {
+        const rect = defaultFloatingRect({ width: 700, height: 400 });
+        expect(rect.width).toBe(652);
+        expect(rect.height).toBe(352);
+        expect(rect.left).toBe(24);
+        expect(rect.top).toBe(24);
+    });
+
+    it('brings a rectangle past the bottom right edge back inside', () => {
+        expect(clampFloatingRect({ left: 1300, top: 800, width: 720, height: 420 }, vp)).toEqual({
+            left: 720,
+            top: 480,
+            width: 720,
+            height: 420,
+        });
+    });
+
+    it('makes negative positions 0 and raises a size below the minimum', () => {
+        expect(clampFloatingRect({ left: -50, top: -9, width: 100, height: 50 }, vp)).toEqual({
+            left: 0,
+            top: 0,
+            width: 320,
+            height: 200,
+        });
+    });
+
+    it('limits a size larger than the screen', () => {
+        expect(clampFloatingRect({ left: 0, top: 0, width: 9000, height: 9000 }, vp)).toEqual({
+            left: 0,
+            top: 0,
+            width: 1440,
+            height: 900,
+        });
+    });
+
+    it('falls back to the default rectangle on any non-finite number', () => {
+        const expected = defaultFloatingRect(vp);
+        for (const key of ['left', 'top', 'width', 'height'] as const) {
+            const rect = { left: 10, top: 10, width: 400, height: 300, [key]: NaN };
+            expect(clampFloatingRect(rect, vp)).toEqual(expected);
+        }
+        expect(clampFloatingRect({ left: Infinity, top: 0, width: 400, height: 300 }, vp)).toEqual(expected);
+    });
+
+    it('cannot move out of the viewport', () => {
+        const start = { left: 100, top: 100, width: 400, height: 300 };
+        expect(movedFloatingRect(start, -500, -500, vp)).toEqual({ ...start, left: 0, top: 0 });
+        expect(movedFloatingRect(start, 5000, 5000, vp)).toEqual({ ...start, left: 1040, top: 600 });
+        expect(movedFloatingRect(start, 10, -20, vp)).toEqual({ ...start, left: 110, top: 80 });
+    });
+
+    it('resizes from the bottom right within the minimum and the viewport', () => {
+        const start = { left: 100, top: 100, width: 400, height: 300 };
+        expect(resizedFloatingRect(start, 80, 40, vp)).toEqual({ ...start, width: 480, height: 340 });
+        expect(resizedFloatingRect(start, -900, -900, vp)).toEqual({ ...start, width: 320, height: 200 });
+        expect(resizedFloatingRect(start, 9000, 9000, vp)).toEqual({ ...start, width: 1340, height: 800 });
+    });
+
+    it('allows floating from 640px of viewport width', () => {
+        expect(isFloatingAllowed({ width: 639, height: 800 })).toBe(false);
+        expect(isFloatingAllowed({ width: 640, height: 800 })).toBe(true);
+    });
+});
+
+describe('menu placement for a floating panel', () => {
+    const vp = { width: 1440, height: 900 };
+
+    it('opens a dropdown above a button in the lower half and below one in the upper half', () => {
+        const low = dropdownAnchorStyle({ top: 700, bottom: 730, left: 800, right: 830 }, 'floating', vp);
+        expect(low['bottom']).toBe('204px');
+        expect(low['top']).toBeUndefined();
+        const high = dropdownAnchorStyle({ top: 40, bottom: 70, left: 200, right: 230 }, 'floating', vp);
+        expect(high['top']).toBe('74px');
+        expect(high['left']).toBe('200px');
+    });
+
+    it('keeps a dropdown inside the viewport by aligning it to the right edge of a button on the right half', () => {
+        const style = dropdownAnchorStyle({ top: 700, bottom: 730, left: 1300, right: 1330 }, 'floating', vp);
+        expect(style['right']).toBe('110px');
+        expect(style['left']).toBeUndefined();
+    });
+
+    it('opens the header menu like a bottom panel: upward, with a max-height that fits the room', () => {
+        const anchor = { top: 500, bottom: 530, left: 1200, right: 1230 };
+        const floating = headerMenuAnchorStyle(anchor, 'floating', vp);
+        expect(floating).toEqual(headerMenuAnchorStyle(anchor, 'bottom', vp));
+        expect(floating['bottom']).toBe('404px');
+        expect(parseInt(floating['maxHeight'], 10)).toBeLessThanOrEqual(500);
+    });
+
+    it('opens the header menu downward when the floating panel sits at the top and there is more room below', () => {
+        const style = headerMenuAnchorStyle({ top: 30, bottom: 60, left: 1200, right: 1230 }, 'floating', vp);
+        expect(style['top']).toBe('64px');
+        expect(style['bottom']).toBeUndefined();
+        expect(parseInt(style['maxHeight'], 10)).toBeLessThanOrEqual(900 - 64);
+    });
+
+    it('places the theme picker on the side with room and caps its height', () => {
+        const high = themeDropdownAnchorStyle({ top: 30, bottom: 60, left: 1200, right: 1230 }, 'floating', vp);
+        expect(high['top']).toBe('calc(100% + 4px)');
+        const low = themeDropdownAnchorStyle({ top: 600, bottom: 630, left: 1200, right: 1230 }, 'floating', vp);
+        expect(low['bottom']).toBe('calc(100% + 4px)');
+        expect(parseInt(low['maxHeight'], 10)).toBeLessThanOrEqual(420);
     });
 });

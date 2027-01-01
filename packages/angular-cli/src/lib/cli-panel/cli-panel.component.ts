@@ -69,7 +69,9 @@ import {
     paneClass,
     panelTabClass,
     panelTabDotClass,
+    floatingHeaderPointerDown,
     panelRootAttributes,
+    showFloatingGrip,
     panelWrapperClass,
     panelWrapperStyle,
     panesContainerClass,
@@ -92,6 +94,7 @@ export type CliPanelOptions = CliEngineOptions & CliPanelConfig;
 /** Everything the template renders, rebuilt once per controller change. */
 interface PanelView {
     wrapperClass: string;
+    showFloatingGrip: boolean;
     rootAttributes: ReturnType<typeof panelRootAttributes>;
     wrapperStyle: Record<string, string>;
     indicators: PanelStatusIndicator[];
@@ -271,6 +274,15 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
 
     onRenameBlur(event: FocusEvent, tab: CliPanelTab): void {
         if (tab.isEditing) this.controller.commitRename(tab.id, (event.target as HTMLInputElement).value);
+    }
+
+    onHeaderPointerDown(event: PointerEvent): void {
+        floatingHeaderPointerDown(this.controller, this.s, event);
+    }
+
+    onFloatingResizeStart(event: PointerEvent): void {
+        event.preventDefault();
+        this.controller.startFloatingResize(event);
     }
 
     onPanelResizeStart(event: MouseEvent): void {
@@ -471,6 +483,7 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
         this.s = s;
         this.view = {
             wrapperClass: panelWrapperClass(s),
+            showFloatingGrip: showFloatingGrip(s),
             rootAttributes: panelRootAttributes(s),
             wrapperStyle: panelWrapperStyle(s),
             indicators: statusIndicators(s),
@@ -480,8 +493,8 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
             themeIcon: themeIcon(s.scheme, 20),
             sendKeyMenuItems: s.sendKeyMenuOpen ? sendKeyMenuItems(s) : [],
             sendKeyMenuStyle: sendKeyMenuStyle(s),
-            collapseIcon: collapseChevronIcon(s.position, s.collapsed),
-            hideTabArrowIcon: hideTabChevronIcon(s.position),
+            collapseIcon: collapseChevronIcon(s.effectivePosition, s.collapsed),
+            hideTabArrowIcon: hideTabChevronIcon(s.effectivePosition),
             maximizeIcon: s.maximized ? RESTORE_ICON : MAXIMIZE_ICON,
             contextMenuItems: contextMenuItems(s),
             contextMenuStyle: contextMenuStyle(s),

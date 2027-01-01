@@ -414,8 +414,18 @@ export type CliState = Record<string, any>;
  * - `'top'` — anchored to the top
  * - `'left'` — anchored to the left (vertical layout)
  * - `'right'` — anchored to the right (vertical layout)
+ * - `'floating'` — a draggable, resizable window (below 640 px of viewport
+ *   width the panel is docked at the bottom instead)
  */
-export type CliPanelPosition = 'bottom' | 'top' | 'left' | 'right';
+export type CliPanelPosition = 'bottom' | 'top' | 'left' | 'right' | 'floating';
+
+/** A rectangle in viewport pixels (the floating panel's place and size). */
+export interface CliPanelRect {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}
 
 /**
  * Alignment of the hidden-mode tab along its viewport edge.
@@ -446,6 +456,13 @@ export interface CliPanelConfig {
      * @default 'bottom'
      */
     position?: CliPanelPosition;
+
+    /**
+     * Initial size (px) of the panel when its position is `'floating'`; a
+     * rectangle the user dragged or resized and that was saved wins over it.
+     * @default { width: 720, height: 420 }
+     */
+    floating?: { width?: number; height?: number };
 
     /**
      * Whether the close button is shown.

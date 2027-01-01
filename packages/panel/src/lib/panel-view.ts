@@ -98,6 +98,7 @@ export function panelWrapperClass(s: CliPanelSnapshot, extra?: string): string {
         s.collapsed && 'collapsed',
         s.maximized && 'maximized',
         s.panelResizing && 'resizing',
+        s.floatingDragging && 'cli-panel--dragging',
         s.compactHeader && 'compact-header',
         // "Ctrl + key": the Send key button (or the ⋮) shows that the next letter gets Ctrl
         s.ctrlModifier !== 'off' && 'ctrl-held',
@@ -148,7 +149,57 @@ export function panelWrapperStyle(s: CliPanelSnapshot): Record<string, string> {
     if (s.visibleHeight > 0) style['--cli-panel-visible-height'] = `${s.visibleHeight}px`;
 
     if (s.hidden) style['display'] = 'none';
-    return { ...style, ...s.themeStyles };
+    return { ...style, ...floatingStyle(s), ...s.themeStyles };
+}
+
+/**
+ * Place and size of a floating panel: pixels inside the viewport. A collapsed
+ * one keeps its left, top and width and shows the header only. Empty while
+ * the panel is docked (also a floating one on a viewport too narrow for it).
+ */
+export function floatingStyle(s: CliPanelSnapshot): Record<string, string> {
+    const rect = s.floatingRect;
+    if (s.effectivePosition !== 'floating' || !rect) return {};
+    return {
+        left: `${rect.left}px`,
+        top: `${rect.top}px`,
+        width: `${rect.width}px`,
+        height: s.collapsed ? 'var(--cli-panel-header-size, 48px)' : `${rect.height}px`,
+    };
+}
+
+/** What is in the header that a press must keep for itself: buttons, tabs, fields, menus and the status capsule. */
+const FLOATING_NO_DRAG_SELECTOR =
+    'button, input, textarea, select, a, [role="tab"], [role="menu"], [role^="menuitem"], .cli-panel-tab, .cli-panel-status-indicators';
+
+/** Whether a press on `target` (inside the header) may start moving a floating panel: only the bare header. */
+export function isFloatingDragTarget(target: Element): boolean {
+    return !target.closest(FLOATING_NO_DRAG_SELECTOR);
+}
+
+/** The floating panel moves by its header, unless it is maximized. */
+export function canDragFloating(s: CliPanelSnapshot): boolean {
+    return s.effectivePosition === 'floating' && !s.maximized;
+}
+
+/** The resize grip of the floating panel's bottom-right corner. */
+export function showFloatingGrip(s: CliPanelSnapshot): boolean {
+    return canDragFloating(s) && s.resizable && !s.collapsed;
+}
+
+/**
+ * Header `pointerdown` of the three panels: starts moving a floating panel when
+ * the press is the primary button (or a touch) on the bare header.
+ */
+export function floatingHeaderPointerDown(
+    controller: CliPanelController,
+    s: CliPanelSnapshot,
+    event: { target: EventTarget | null; clientX: number; clientY: number; button?: number },
+): void {
+    if (!canDragFloating(s) || (event.button !== undefined && event.button !== 0)) return;
+    const target = event.target as Partial<Element> | null;
+    if (!target || typeof target.closest !== 'function' || !isFloatingDragTarget(target as Element)) return;
+    controller.startFloatingMove(event);
 }
 
 /** Value of the root element's `data-state` attribute. */
@@ -166,7 +217,7 @@ export function panelRootAttributes(s: CliPanelSnapshot): {
     'data-theme': 'dark' | 'light';
 } {
     const state: PanelRootState = s.hidden ? 'hidden' : s.maximized ? 'maximized' : s.collapsed ? 'collapsed' : 'open';
-    return { 'data-position': s.position, 'data-state': state, 'data-theme': s.scheme };
+    return { 'data-position': s.effectivePosition, 'data-state': state, 'data-theme': s.scheme };
 }
 
 export function paneStyle(widthPercent: number): Record<string, string> {

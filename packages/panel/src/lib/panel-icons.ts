@@ -196,6 +196,9 @@ export function positionIcon(position: CliPanelPosition, size = 20): SvgIcon {
         case 'right':
             bar = { x: '15', y: '4', width: '5', height: '16' };
             break;
+        case 'floating':
+            bar = { x: '10', y: '10', width: '8', height: '6' };
+            break;
         default:
             bar = { x: '4', y: '15', width: '16', height: '5' };
             break;

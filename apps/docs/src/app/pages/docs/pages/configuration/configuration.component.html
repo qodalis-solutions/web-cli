@@ -373,9 +373,15 @@
     </tr>
     <tr>
       <td><code>position</code></td>
-      <td><code>'bottom' | 'top' | 'left' | 'right'</code></td>
+      <td><code>'bottom' | 'top' | 'left' | 'right' | 'floating'</code></td>
       <td><code>'bottom'</code></td>
-      <td>Panel position relative to the viewport</td>
+      <td>Panel position relative to the viewport; <code>'floating'</code> is a window you drag by its header and resize from its bottom-right grip</td>
+    </tr>
+    <tr>
+      <td><code>floating</code></td>
+      <td><code>&#123; width?: number; height?: number &#125;</code></td>
+      <td><code>&#123; width: 720, height: 420 &#125;</code></td>
+      <td>Initial size of a floating panel, at the bottom right with a 24px margin. The rectangle the user drags or resizes is saved in <code>localStorage</code> next to the position and wins over this size. It stays inside the viewport, also when the window is resized. Below 640px of viewport width it is docked at the bottom (<code>data-position</code> reads <code>bottom</code>) and floats again when the window is wide enough. A collapsed one is its header only, where it is; maximize covers the viewport.</td>
     </tr>
     <tr>
       <td><code>closable</code></td>
@@ -668,7 +674,7 @@
   look the panel had before it existed. The root element
   <code>.cli-panel-wrapper</code> has the attributes
   <code>data-position</code> (<code>bottom</code>, <code>top</code>,
-  <code>left</code>, <code>right</code>), <code>data-state</code>
+  <code>left</code>, <code>right</code>, <code>floating</code>), <code>data-state</code>
   (<code>open</code>, <code>collapsed</code>, <code>maximized</code>,
   <code>hidden</code>) and <code>data-theme</code> (<code>dark</code>,
   <code>light</code>). Everything else in the stylesheet (class names, markup,

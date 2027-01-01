@@ -3,7 +3,7 @@
   @if (s.hidden) {
     <button
       class="cli-panel-hide-tab"
-      [attr.data-position]="s.position"
+      [attr.data-position]="s.effectivePosition"
       [attr.data-hide-align]="s.hideAlignment"
       [ngStyle]="s.themeStyles"
       [title]="labels.showCli"
@@ -40,7 +40,10 @@
     [attr.data-closable]="s.closable"
     [attr.data-hideable]="s.hideable"
   >
-    <div class="cli-panel-header">
+    <div
+      class="cli-panel-header"
+      (pointerdown)="onHeaderPointerDown($event)"
+    >
       <div
         class="cli-panel-resize-bar"
         (pointerdown)="onPanelResizeStart($event)"
@@ -380,6 +383,12 @@
           }
         </div>
       </div>
+    }
+    @if (view.showFloatingGrip) {
+      <div
+        class="cli-panel-floating-grip"
+        (pointerdown)="onFloatingResizeStart($event)"
+      ></div>
     }
   </div>
   @if (s.sendKeyMenuOpen) {

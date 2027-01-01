@@ -39,7 +39,9 @@ import {
     paneStyle,
     panelTabClass,
     panelTabDotClass,
+    floatingHeaderPointerDown,
     panelRootAttributes,
+    showFloatingGrip,
     panelWrapperClass,
     panelWrapperStyle,
     panesContainerClass,
@@ -192,7 +194,7 @@ export const CliPanel = defineComponent({
 
         const renderHeader = (s: CliPanelSnapshot) => {
             const indicators = statusIndicators(s);
-            return h('div', { class: 'cli-panel-header' }, [
+            return h('div', { class: 'cli-panel-header', onPointerdown: (e: PointerEvent) => floatingHeaderPointerDown(controller, s, e) }, [
                 h(
                     'div',
                     {
@@ -342,7 +344,7 @@ export const CliPanel = defineComponent({
             return h(
                 'button',
                 { type: 'button', class: 'cli-panel-btn', title: label, 'aria-label': label, onClick: () => controller.toggle() },
-                [icon(collapseChevronIcon(s.position, s.collapsed))],
+                [icon(collapseChevronIcon(s.effectivePosition, s.collapsed))],
             );
         };
 
@@ -659,7 +661,7 @@ export const CliPanel = defineComponent({
                           'button',
                           {
                               class: 'cli-panel-hide-tab',
-                              'data-position': s.position,
+                              'data-position': s.effectivePosition,
                               'data-hide-align': s.hideAlignment,
                               style: s.themeStyles,
                               title: PANEL_LABELS.showCli,
@@ -670,7 +672,7 @@ export const CliPanel = defineComponent({
                                   ? h('img', { src: branding.value.iconUrl, alt: '', class: 'cli-panel-hide-tab-icon cli-panel-brand-icon' })
                                   : icon(HIDE_TAB_TERMINAL_ICON, 'cli-panel-hide-tab-icon'),
                               h('span', { class: 'cli-panel-hide-tab-label' }, branding.value.title),
-                              icon(hideTabChevronIcon(s.position), 'cli-panel-hide-tab-arrow'),
+                              icon(hideTabChevronIcon(s.effectivePosition), 'cli-panel-hide-tab-arrow'),
                           ],
                       )
                     : null,
@@ -692,6 +694,15 @@ export const CliPanel = defineComponent({
                                   renderTabs(s),
                                   renderInstances(s),
                               ])
+                            : null,
+                        showFloatingGrip(s)
+                            ? h('div', {
+                                  class: 'cli-panel-floating-grip',
+                                  onPointerdown: (e: PointerEvent) => {
+                                      e.preventDefault();
+                                      controller.startFloatingResize(e);
+                                  },
+                              })
                             : null,
                     ],
                 ),
