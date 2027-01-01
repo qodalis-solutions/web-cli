@@ -1,6 +1,6 @@
 # Better visualization and UI: one output style, a refreshed look, overlays, images, task lists
 
-Issue: web-cli#272. Reference state: web-cli 3.5.0 (`fb2597c4f`), `API_VERSION` 3. Branch `feature/ui-refresh`.
+Issue: web-cli#272. Reference state: web-cli 3.6.0 (designed on 3.5.0 `fb2597c4f`, rebased onto the 3.6.0 release on 2027-01-01; the release that carries this work is 3.7), `API_VERSION` 3. Branch `feature/ui-refresh`.
 
 ## Intent
 
@@ -37,12 +37,12 @@ The issue reserved three items for 3.0 because they change what hosts and plugin
 | | |
 |---|---|
 | Scope | All eight items of the issue, built in the issue's order on one feature branch |
-| New look | The default from 3.6; the 3.5 look stays selectable |
+| New look | The default from 3.7; the 3.6 look stays selectable |
 | Size budget | Raised once for this work: core 80,000 B gzip (was 77,824). Making exported command classes lazy freed only about 500 B, because everything `@qodalis/cli` exports counts as eager |
 
 Everything else below is my call unless marked otherwise.
 
-## What exists already (found in 3.5.0)
+## What exists already (found in 3.6.0)
 
 - The writer has `writeTable` (folds into records on narrow screens), `writeKeyValue`, `writeList`, `writeBox`, `writeColumns`, `writeLink` (OSC 8). Many commands still pad columns by hand (106 `padEnd`/`padStart` calls in 56 files); 50 `writeTable` calls sit in 10 plugins.
 - The panel ships one CSS file with documented variables (`--cli-panel-*`, `--cli-status-*`), docks on four sides, splits panes side by side and has a per-tab status dot (idle, running, last command failed).
@@ -124,9 +124,9 @@ Table: bold headers, a thin rule, two-space gutters, no vertical bars.
 ```
 NAME          VERSION   STATUS
 ──────────────────────────────────
-cli-guid      3.6.0     ● loaded
-cli-files     3.6.0     ○ lazy
-cli-users     3.6.0     ✕ failed
+cli-guid      3.7.0     ● loaded
+cli-files     3.7.0     ○ lazy
+cli-users     3.7.0     ✕ failed
 3 packages
 ```
 
@@ -173,17 +173,17 @@ Every command in this repository that draws a table, a key/value block, a tree, 
 
 Plain prose, single-line results (`guid new`), and anything a user pipes as raw text stay as they are. `writeSuccess`/`writeError`/`writeInfo`/`writeWarning` stay the way to report one line.
 
-A plugin that uses `context.view` needs a host on 3.6 or later; each moved plugin raises its `@qodalis/cli-core` peer range to `^3.6.0`. `pkg add` through the Plugin store already picks a version whose core range fits the host. The npm/CDN fallback and the boot restore check only the API version, so a 3.5 host that installs an unlisted 3.6 plugin that way gets an error from the command; this is accepted, and 3.6 adds the peer-range check to the fallback path so later hosts refuse cleanly.
+A plugin that uses `context.view` needs a host on 3.7 or later; each moved plugin raises its `@qodalis/cli-core` peer range to `^3.7.0`. `pkg add` through the Plugin store already picks a version whose core range fits the host. The npm/CDN fallback and the boot restore check only the API version, so a 3.6 host that installs an unlisted 3.7 plugin that way gets an error from the command; this is accepted, and 3.7 adds the peer-range check to the fallback path so later hosts refuse cleanly.
 
 ## 2. The refreshed default look
 
-One option on `CliOptions`: `look?: 'modern' | 'legacy'`, default `'modern'` (a theme named `classic` already exists, so the old look is called legacy). `'legacy'` gives the 3.5 themes, banner and prompt exactly. The Angular, React and Vue wrappers pass it through; `configure` gets `system.look` so a user can switch too (the stored value wins over the host's, like `system.welcomeMessage`).
+One option on `CliOptions`: `look?: 'modern' | 'legacy'`, default `'modern'` (a theme named `classic` already exists, so the old look is called legacy). `'legacy'` gives the 3.6 themes, banner and prompt exactly. The Angular, React and Vue wrappers pass it through; `configure` gets `system.look` so a user can switch too (the stored value wins over the host's, like `system.welcomeMessage`).
 
 ### 2.1 Themes
 
 The names `default` and `light` get new palettes; the old ones stay in the lazy theme data as `legacy` and `legacyLight`. With `look: 'legacy'`, `default` and `light` resolve to the old palettes: `setupTerminal` awaits the theme chunk before the first paint (the path a host-named theme already takes), and `needsThemeChunk` counts `default` and `light` as needing it under legacy. A user who picked any other theme keeps it.
 
-The look is known before the state store exists: it is cached in localStorage beside the first-paint theme cache, and that cache is keyed by look. A stored `system.look` that differs from the host's therefore costs one repaint on the first load only. A 3.5 user's first 3.6 load paints the cached old palette and then switches; that single flash is accepted.
+The look is known before the state store exists: it is cached in localStorage beside the first-paint theme cache, and that cache is keyed by look. A stored `system.look` that differs from the host's therefore costs one repaint on the first load only. A 3.6 user's first 3.7 load paints the cached old palette and then switches; that single flash is accepted.
 
 | | Dark (`default`) | Light (`light`) |
 |---|---|---|
@@ -209,7 +209,7 @@ The panel follows the look: `CliPanelConfig` gets the same `look` option and han
 Modern, one line (wrapped at words when the terminal is narrower than the line), no art, no emoji, no copyright line:
 
 ```
-Qodalis CLI 3.6.0 · type help to start
+Qodalis CLI 3.7.0 · type help to start
 ```
 
 `branding.name` replaces "Qodalis CLI"; `help` is the accent colour. The docs link is dropped on purpose (`help` shows it). A host's custom `message` and the `show` setting work as before. The old text lines move to a lazy chunk loaded only for `look: 'legacy'`. The ASCII art stays eager: `getCliNameArt` and `branding.art` are synchronous public exports. Room for the new stubs comes instead from keeping exported command classes (`history`, `env`, `export`, `unset`) as thin shells whose bodies load on first use, as `help` does. The time-of-day greeting is unchanged.
@@ -274,7 +274,7 @@ A DOM list positioned at the cursor cell, inside the terminal element, drawn by 
 - At most 8 rows, then it scrolls. It opens below the line, or above when there is no room; never wider than the terminal.
 - Keys while open: Down/Up move the selection; Tab accepts the selected (or first) item; Enter accepts only when the user moved the selection, otherwise it runs the line as typed; Esc closes; typing filters. When it opened by itself and nothing is selected, Up still walks the history.
 - Tap or click accepts. `role="listbox"`, the selected option is announced through `aria-activedescendant` on a live region.
-- Setting `system.suggestions`: `popover` (default) or `list` (the 3.5 behaviour); host option `CliOptions.suggestions`. `look: 'legacy'` does not change it.
+- Setting `system.suggestions`: `popover` (default) or `list` (the 3.6 behaviour); host option `CliOptions.suggestions`. `look: 'legacy'` does not change it.
 
 ### 4.3 Ghost text
 
@@ -330,13 +330,13 @@ const list = await context.tasks.start({ title: 'Installing 3 packages' });
 const t = list.add('cli-guid');          // pending
 t.start('fetching');                      // running, spinner
 t.progress(0.62);                         // running, bar
-t.succeed('3.6.0'); t.fail('not found'); t.skip('already installed');
+t.succeed('3.7.0'); t.fail('not found'); t.skip('already installed');
 await list.done();                        // final frame, returns { succeeded, failed, skipped }
 ```
 
 ```
 Installing 3 packages
-✓ cli-guid       3.6.0
+✓ cli-guid       3.7.0
 ◐ cli-files      ████████░░░░░  62%
 ○ cli-users      waiting
 ```

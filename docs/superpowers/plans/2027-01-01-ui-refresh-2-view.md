@@ -21,7 +21,7 @@
 - TypeScript: 4 spaces, single quotes, semicolons. No new dependencies.
 - Tests: build what specs import first (`pnpm exec nx build core`, then `cli`), then one spec file at a time: `pnpm exec nx test <project> --include="**/<file>.spec.ts"`. Never the whole suite. After every test run: `pkill -f "karma|ChromeHeadless"`. Never start a dev server.
 - Work only in `/Users/nicolaelupei/Documents/Personal/wt-ui-refresh/web-cli`, branch `feature/ui-refresh`. Commit after each task; do not push. Commit messages: plain sentence ending with `(#272)`, no attribution lines.
-- Plugin peer ranges are not changed in this branch (the version is still 3.5.0); the release bump raises them to `^3.6.0`. The changelog entry says moved plugins need a 3.6 host.
+- Plugin peer ranges are not changed in this branch (the version is still 3.6.0); the release bump raises them to `^3.7.0`. The changelog entry says moved plugins need a 3.7 host.
 
 ## Review Focus
 
@@ -71,7 +71,7 @@
 - Truncation to width `w`: `'end'` → first `w − 1` cells + `…`; `'middle'` → `⌈(w−1)/2⌉` leading cells + `…` + `⌊(w−1)/2⌋` trailing cells. A truncated string cell is truncated on its text without ANSI codes (its own colours are dropped); object-cell styles are applied after truncation.
 
 - [ ] **Step 1: Write `view-table.spec.ts`** against `renderTable`/`renderBadge` with `strip = stripAnsi`:
-  - `renderTable(['Name', 'Version'], [['cli-guid', '3.6.0'], ['cli-files', '3.6.0']], undefined, { cols: 80, color: true, t: (_k, f) => f }).map(strip)` equals `['Name       Version', '──────────────────', 'cli-guid   3.6.0', 'cli-files  3.6.0']`;
+  - `renderTable(['Name', 'Version'], [['cli-guid', '3.7.0'], ['cli-files', '3.7.0']], undefined, { cols: 80, color: true, t: (_k, f) => f }).map(strip)` equals `['Name       Version', '──────────────────', 'cli-guid   3.7.0', 'cli-files  3.7.0']`;
   - the header line contains `\x1b[1mName`, the rule line starts with `\x1b[90m`;
   - with `color: false` no line contains `\x1b`;
   - right align: column `{ header: 'Size', align: 'right' }` with cells `5`, `120` gives lines ending `   5` and ` 120`;
@@ -178,7 +178,7 @@ Rules for all three:
 ### Task 7: Docs and changelog for the view
 
 **Files:**
-- Modify: `docs/ai/02-web-plugins.md` (a new heading "Output helpers (`context.view`)" after the writer section; existing headings unchanged; the line that lists context members), `packages/core` JSDoc as needed, the docs site page on command output (`grep -rln "writeTable" apps/docs/src`), `CHANGELOG.md` (Unreleased: `context.view`, moved commands look different, plugins that use it need a 3.6 host, the fallback install checks the peer range, `harness.views`), `packages/qodalis-cli` templates for `qd init` if the generated processor prints a table.
+- Modify: `docs/ai/02-web-plugins.md` (a new heading "Output helpers (`context.view`)" after the writer section; existing headings unchanged; the line that lists context members), `packages/core` JSDoc as needed, the docs site page on command output (`grep -rln "writeTable" apps/docs/src`), `CHANGELOG.md` (Unreleased: `context.view`, moved commands look different, plugins that use it need a 3.7 host, the fallback install checks the peer range, `harness.views`), `packages/qodalis-cli` templates for `qd init` if the generated processor prints a table.
 
 - [ ] **Step 1: Write the texts with one short example per helper.**
 - [ ] **Step 2: `node tools/build-llms.js` runs; commit.**

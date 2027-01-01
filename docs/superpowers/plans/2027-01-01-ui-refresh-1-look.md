@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A host option `look: 'modern' | 'legacy'` (default `modern`) that gives new default dark and light themes, a one-line welcome banner and a `path ❯` prompt, with `legacy` reproducing 3.5.0 exactly.
+**Goal:** A host option `look: 'modern' | 'legacy'` (default `modern`) that gives new default dark and light themes, a one-line welcome banner and a `path ❯` prompt, with `legacy` reproducing 3.6.0 exactly.
 
 **Architecture:** The look is resolved once per engine from the host option and a localStorage cache of the user's `system.look` setting, before the terminal is created. Themes, banner and prompt each read the resolved look. Everything legacy-only (old palettes, banner art) sits in lazy chunks so the eager core does not grow.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- No breaking change: `API_VERSION` stays 3; with `look: 'legacy'` the themes, banner and prompt are byte-for-byte what 3.5.0 writes.
+- No breaking change: `API_VERSION` stays 3; with `look: 'legacy'` the themes, banner and prompt are byte-for-byte what 3.6.0 writes.
 - Size budget (`size-budget.json`) is not raised: core 80,000 B gzip, core-full 104,576 B (raised once by the owner on 2027-01-01). Run `node tools/check-size.mjs` after each task that touches `packages/core` or `packages/cli`; a task that goes over moves eager code into a lazy chunk in the same commit. Baseline for this branch is recorded at the top of Task 1 by the controller.
 - TypeScript: 4 spaces, single quotes, semicolons. No new dependencies.
 - Tests: Jasmine specs in `packages/<pkg>/src/tests/*.spec.ts`. Build what the specs import first (`pnpm exec nx build core`, then `cli`), then run one spec file at a time: `pnpm exec nx test cli --include="**/<file>.spec.ts"` (a glob is required: a plain path matches no spec and still reports success; same for `core`, `panel`). Never run the whole suite. After every test run: `pkill -f "karma|ChromeHeadless"`.
@@ -23,8 +23,8 @@
 
 ## Review Focus
 
-1. A 3.5 user with no saved theme opens 3.6: the theme cache holds the old default palette under name `''`. Expected: the new palette after at most one repaint, and the cache rewritten under the new key. (Task 2)
-2. A user saved `selectedTheme: 'light'` in 3.5 and the host sets `look: 'legacy'`: expected the old light palette, loaded from the chunk, not the new one. (Task 2)
+1. A 3.6 user with no saved theme opens 3.7: the theme cache holds the old default palette under name `''`. Expected: the new palette after at most one repaint, and the cache rewritten under the new key. (Task 2)
+2. A user saved `selectedTheme: 'light'` in 3.6 and the host sets `look: 'legacy'`: expected the old light palette, loaded from the chunk, not the new one. (Task 2)
 3. The theme chunk fails to load under `look: 'legacy'`: expected the modern palette is shown and one warning is logged; boot does not fail. (Task 2)
 4. A terminal 20 columns wide: the banner wraps at words into at most three lines and the prompt is `~ ❯ ` with no user name. (Tasks 3, 4)
 5. `localStorage` unavailable (private mode): look falls back to the host option, nothing throws. (Task 1)
@@ -59,7 +59,7 @@
 
 - [ ] **Step 1: Write `look.spec.ts`** with: `resolveLook(undefined, undefined) === 'modern'`; `resolveLook('legacy', undefined) === 'legacy'`; `resolveLook('legacy', 'modern') === 'modern'`; `readLookCache()` returns `undefined` for a missing key and for the stored string `'fancy'`; `writeLookCache('legacy')` then `readLookCache() === 'legacy'`; `writeLookCache()` removes the key; with `spyOn(Storage.prototype, 'getItem').and.throwError('denied')` `readLookCache()` returns `undefined`.
 - [ ] **Step 2: Run it, see it fail** (`pnpm exec nx test core --include=src/tests/look.spec.ts`).
-- [ ] **Step 3: Implement `look.ts` and the two option members** (JSDoc on `look`: what it changes, that `'legacy'` is the 3.5 look).
+- [ ] **Step 3: Implement `look.ts` and the two option members** (JSDoc on `look`: what it changes, that `'legacy'` is the 3.6 look).
 - [ ] **Step 4: Run the spec, see it pass.**
 - [ ] **Step 5: Write `look-option.spec.ts`**: an engine started with no `look` has `engine.look === 'modern'` and `context.options.look === 'modern'`; with `{ look: 'legacy' }` it is `'legacy'`; with `{ look: 'legacy' }` and `writeLookCache('modern')` beforehand it is `'modern'`. Use the way `engine-theme-cache.spec.ts` starts an engine. `afterEach` clears the cache key.
 - [ ] **Step 6: Implement in `cli-engine.ts`**, then the `configure` option and the wrappers' pass-through.
@@ -69,7 +69,7 @@
 ### Task 2: Themes
 
 **Files:**
-- Modify: `packages/core/src/lib/themes/built-in-themes.ts` (`DefaultTheme`, `LightTheme` values), `built-in-themes-data.ts` (add `legacy`, `legacyLight` with the 3.5 values and their infos; export `LegacyTheme`, `LegacyLightTheme`), `BuiltInThemeNames` (append `'legacy'`, `'legacyLight'`)
+- Modify: `packages/core/src/lib/themes/built-in-themes.ts` (`DefaultTheme`, `LightTheme` values), `built-in-themes-data.ts` (add `legacy`, `legacyLight` with the 3.6 values and their infos; export `LegacyTheme`, `LegacyLightTheme`), `BuiltInThemeNames` (append `'legacy'`, `'legacyLight'`)
 - Modify: `packages/core/src/lib/utils/panel-theme-sync.ts`, `panel-theme-store.ts` (look-aware palettes)
 - Modify: `packages/cli/src/lib/engine/cli-engine.ts` (`setupTerminal`), `packages/cli/src/lib/engine/cli-terminal-setup.ts`, `packages/cli/src/lib/services/cli-theme-restore.ts`, `packages/cli/src/lib/processors/theme/` (wherever `default`/`light` are resolved to colours)
 - Test: `packages/core/src/tests/theme-contrast.spec.ts`, `packages/cli/src/tests/look-themes.spec.ts`; update `engine-theme-cache.spec.ts`, `theme-host-theme.spec.ts`, `theme-lazy-load.spec.ts` and panel specs whose expected colours change
@@ -82,7 +82,7 @@
   - `themeForName(name: string, look: CliLook, themes: Record<string, CliTheme>): CliTheme | undefined` in cli-core `themes/`: under `'legacy'`, `'default'` → `themes['legacy']`, `'light'` → `themes['legacyLight']`, falling back to the modern one when the chunk is not loaded; otherwise `themes[name]`. Every place that maps a theme name to colours goes through it.
   - `needsThemeChunk(name: unknown, look?: CliLook)`: under `'legacy'` also true for `'default'`, `'light'` and for no name at all.
   - `CliPanelModernPalettes` (same shape as `CliPanelPalettes`, derived with `derivePanelColors` from the new themes, then hand-tuned only if a contrast check fails); `CliPanelPalettes` keeps its values. `resolvePanelTheme(input, prefersDark, look?: CliLook)` and the panel theme store choose by look (default `'modern'`).
-  - Theme cache: `readThemeCache(look?: CliLook)` / `writeThemeCache(name, theme?, look?)` use key `qodalis-cli:theme-cache:store-state-theme` for `'legacy'` (the 3.5 key, so a legacy host keeps its cache) and `qodalis-cli:theme-cache:modern` for `'modern'`.
+  - Theme cache: `readThemeCache(look?: CliLook)` / `writeThemeCache(name, theme?, look?)` use key `qodalis-cli:theme-cache:store-state-theme` for `'legacy'` (the 3.6 key, so a legacy host keeps its cache) and `qodalis-cli:theme-cache:modern` for `'modern'`.
 - Behaviour in `setupTerminal`: under `'legacy'` with no `terminalOptions.theme`, await the theme chunk (existing try/catch pattern; on failure `console.warn` once and continue with the modern palette) and use the legacy palette as the base theme.
 
 - [ ] **Step 1: Write `theme-contrast.spec.ts`**: a `contrast(fg, bg)` helper (WCAG relative luminance); for `DefaultTheme` every colour key except `background`, `black`, `selectionBackground`, `selectionForeground`, `cursorAccent` has contrast ≥ 4.5 against `background`; same for `LightTheme` (no `black` exemption needed there; keep the same exclusion list minus `black`). Also `DefaultTheme.background === '#0d1117'` and `LightTheme.background === '#fbfbfd'`, and after `loadBuiltInThemes()` `themes.legacy.background === '#070b14'`, `themes.legacyLight.background === '#f7f8fa'`.
@@ -91,11 +91,11 @@
   - engine with no options: `terminal.options.theme.background === '#0d1117'`;
   - engine with `{ look: 'legacy' }`: `'#070b14'`;
   - `{ look: 'legacy', theme: 'light' }`: `'#f7f8fa'`; `{ theme: 'light' }`: `'#fbfbfd'`;
-  - Review Focus 1: `localStorage['qodalis-cli:theme-cache:store-state-theme']` holds the 3.5 default palette, engine with no options ends boot with background `'#0d1117'`;
+  - Review Focus 1: `localStorage['qodalis-cli:theme-cache:store-state-theme']` holds the 3.6 default palette, engine with no options ends boot with background `'#0d1117'`;
   - Review Focus 2: state store with `selectedTheme: 'light'` and `{ look: 'legacy' }` ends with `'#f7f8fa'`;
   - Review Focus 3: `savedThemeSource.load` replaced by a rejecting function and `{ look: 'legacy' }`: boot resolves, background is `'#0d1117'`, `console.warn` called once.
 - [ ] **Step 4: Run, see it fail. Implement `themeForName`, `needsThemeChunk`, the cache keys, `setupTerminal`, restore and the `theme` command's lookups. Run, see it pass.**
-- [ ] **Step 5: Panel palettes**: add `CliPanelModernPalettes` and the `look` parameter; spec in `packages/core/src/tests/` asserting `resolvePanelTheme('dark', true).terminal.background === '#0d1117'`, `resolvePanelTheme('dark', true, 'legacy').terminal.background === '#070b14'`, and that `CliPanelPalettes` deep-equals a literal copy of its 3.5 values.
+- [ ] **Step 5: Panel palettes**: add `CliPanelModernPalettes` and the `look` parameter; spec in `packages/core/src/tests/` asserting `resolvePanelTheme('dark', true).terminal.background === '#0d1117'`, `resolvePanelTheme('dark', true, 'legacy').terminal.background === '#070b14'`, and that `CliPanelPalettes` deep-equals a literal copy of its 3.6 values.
 - [ ] **Step 6: Update the existing theme and panel specs** whose expectations name the old default colours: where the spec is about the default, expect the new value; do not weaken any other assertion. Run each touched spec file.
 - [ ] **Step 7: `node tools/check-size.mjs`; commit.**
 
@@ -103,12 +103,12 @@
 
 **Files:**
 - Modify: `packages/cli/src/lib/services/cli-welcome-message.ts`
-- Create: `packages/cli/src/lib/services/cli-welcome-legacy.ts` (lazy: the 3.5 lines and the art; move `branding.art` and the art constants from `packages/cli/src/lib/constants/index.ts` here if nothing eager needs them, otherwise keep a thin accessor)
+- Create: `packages/cli/src/lib/services/cli-welcome-legacy.ts` (lazy: the 3.6 lines and the art; move `branding.art` and the art constants from `packages/cli/src/lib/constants/index.ts` here if nothing eager needs them, otherwise keep a thin accessor)
 - Test: `packages/cli/src/tests/welcome-banner.spec.ts` (new), update existing welcome specs
 
 **Interfaces:**
 - Consumes: `context.options.look` (Task 1).
-- Produces: `export const welcomeChunks = { legacy: () => import('./cli-welcome-legacy') }` (replaceable in specs); `cli-welcome-legacy.ts` exports `legacyWelcomeLines(context): string[]`, returning exactly the eight lines 3.5.0 writes.
+- Produces: `export const welcomeChunks = { legacy: () => import('./cli-welcome-legacy') }` (replaceable in specs); `cli-welcome-legacy.ts` exports `legacyWelcomeLines(context): string[]`, returning exactly the eight lines 3.6.0 writes.
 - Modern banner text, exact: `` `${branding.name} ${LIBRARY_VERSION} · type ${cyan('help')} to start` `` followed by one empty line. The name is bold. Wrapped with the existing `wrapWelcomeLine`.
 - If the legacy chunk fails to load, the modern banner is written.
 
