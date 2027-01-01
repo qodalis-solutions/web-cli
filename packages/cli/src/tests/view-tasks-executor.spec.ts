@@ -609,4 +609,29 @@ describe('context.view.tasks through the executor', () => {
         const { timing } = await import('../lib/view/view-tasks');
         expect(timing.hold).toBe(16000);
     });
+
+    it('a list made after its command returned is plain lines and leaves the prompt alone (E3)', async () => {
+        r = rig();
+        let late!: Promise<void>;
+        r.registry.registerProcessor(
+            proc('later', async (_c, x) => {
+                late = (async () => {
+                    await sleep(80);
+                    const list = await x.view.tasks({ title: 'Late' });
+                    list.add('a').start();
+                    list.add('b').succeed('ok');
+                })();
+            }),
+        );
+        await r.executor.executeCommand('later', r.ctx);
+        await late;
+        expect(r.bar.isRunning).toBeFalse();
+        const writes = r.writes.length;
+        await sleep(400);
+        expect(r.writes.length).toBe(writes);
+        const lines = await r.screen();
+        expect(lines).toContain('Late');
+        expect(lines).toContain('✓ b  ok');
+        expect(lines.join('\n')).not.toMatch(/[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/);
+    });
 });

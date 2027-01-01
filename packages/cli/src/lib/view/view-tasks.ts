@@ -69,7 +69,10 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
     const title = options?.title;
     const tasks: TaskView[] = [];
     const bottom = bottomOf(context.writer);
-    const plainLines = env.captured || !term || !(term.cols >= NARROW) || (blocks.has(bottom) && blocks.get(bottom) !== context);
+    // A command that already returned (`process.end()` set its exit code) has no prompt-less screen to take over
+    const proc = context.process as { running?: boolean; exitCode?: number } | undefined;
+    const over = proc?.running === false && proc.exitCode !== undefined;
+    const plainLines = env.captured || over || !term || !(term.cols >= NARROW) || (blocks.has(bottom) && blocks.get(bottom) !== context);
     const cancelled = env.t('cli.tasks.cancelled', 'cancelled');
 
     let finished = false;
@@ -308,20 +311,21 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
 
     // The command ends without `done()`: the block is final and input works again. The process is the engine's one
     // object, so a command started inside this one counts (`start`) and only the end of this run finishes the list.
-    const process = context.process as any;
-    hook(process, 'start', (original) => (...a) => (nested++, original(...a)));
-    hook(process, 'end', (original) => (...a) => (nested > 0 ? nested-- : finish(false), original(...a)));
-    hook(process, 'exit', (original) => (...a) => {
-        const exited = !!process.exited;
-        // An inner run that exits has ended (no `end` follows); a silent exit of this run only sets the exit code
-        if (nested > 0) {
-            if (!exited) nested--;
-        } else if (!a[1]?.silent) finish(false);
-        return original(...a);
-    });
-    // A silent exit ends no run: the prompt coming back ends the list
-    hook(rootOf(context), 'showPrompt', (original) => (...a) => (finish(false), original(...a)));
-
+    if (!over) {
+        const process = context.process as any;
+        hook(process, 'start', (original) => (...a) => (nested++, original(...a)));
+        hook(process, 'end', (original) => (...a) => (nested > 0 ? nested-- : finish(false), original(...a)));
+        hook(process, 'exit', (original) => (...a) => {
+            const exited = !!process.exited;
+            // An inner run that exits has ended (no `end` follows); a silent exit of this run only sets the exit code
+            if (nested > 0) {
+                if (!exited) nested--;
+            } else if (!a[1]?.silent) finish(false);
+            return original(...a);
+        });
+        // A silent exit ends no run: the prompt coming back ends the list
+        hook(rootOf(context), 'showPrompt', (original) => (...a) => (finish(false), original(...a)));
+    }
 
     if (!plainLines) {
         blocks.set(bottom, context);
