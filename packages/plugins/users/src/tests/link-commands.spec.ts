@@ -99,10 +99,14 @@ describe('link commands (server mode)', () => {
         h.setReaderResponses(true);
         const r = await run('link approve abcd-2345');
         expect(r.err).toBe('');
-        expect(r.out).toContain('Terminal     Qodalis CLI on Pixel 7');
-        expect(r.out).toContain('Origin       https://cli.example.com');
-        expect(r.out).toContain('Address      10.0.0.7');
-        expect(r.out).toContain('Permissions  all of yours');
+        const kv = h.views.find((v) => v.kind === 'keyValue')!;
+        expect(kv.args[0]).toEqual(jasmine.arrayContaining([
+            ['Terminal', 'Qodalis CLI on Pixel 7'],
+            ['Origin', 'https://cli.example.com'],
+            ['Address', '10.0.0.7'],
+            ['Permissions', 'all of yours'],
+        ]));
+        expect(r.out).toContain('Terminal: Qodalis CLI on Pixel 7');
         expect(r.out).toContain("[success] Approved: token 'link Qodalis CLI on Pixel 7' (id tok-9) created for Qodalis CLI on Pixel 7");
         expect(r.out).toContain('Revoke it with: token revoke tok-9');
         expect(linkCalls(srv.calls)).toEqual(['GET /link/code/ABCD-2345', 'POST /link/code/ABCD-2345/approve']);
@@ -113,7 +117,8 @@ describe('link commands (server mode)', () => {
         const { h, run } = await serverSetup({ permissions: ['files:read', 'jobs:read'] });
         h.setReaderResponses(true);
         const r = await run('link approve ABCD2345');
-        expect(r.out).toContain('Permissions  files:read, jobs:read');
+        expect(h.views.find((v) => v.kind === 'keyValue')!.args[0]).toContain(['Permissions', 'files:read, jobs:read'] as any);
+        expect(r.out).toContain('Permissions: files:read, jobs:read');
     });
 
     it('link approve does nothing when the user declines', async () => {

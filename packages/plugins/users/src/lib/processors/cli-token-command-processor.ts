@@ -168,8 +168,8 @@ class CliTokenPermissionsCommandProcessor extends CliUsersCommand {
             context.writer.writeInfo('No permissions');
             return;
         }
-        context.writer.writeTable(
-            ['GROUP', 'PERMISSION', 'DESCRIPTION'],
+        await context.view.table(
+            ['Group', 'Permission', { header: 'Description', truncate: 'end', optional: true }],
             permissions.map((p) => [p.group, permissionLabel(p), p.description]),
         );
     }
@@ -201,9 +201,15 @@ class CliTokenListCommandProcessor extends CliUsersCommand {
             context.writer.writeInfo('No API tokens');
             return;
         }
-        const headers = ['NAME', 'ID', 'EXPIRES', 'LAST USED', 'SCOPE'];
-        context.writer.writeTable(
-            all ? ['USER', ...headers] : headers,
+        const headers: (string | { header: string; optional?: boolean; truncate?: 'end' | 'middle' })[] = [
+            'Name',
+            'ID',
+            'Expires',
+            { header: 'Last used', optional: true },
+            { header: 'Scope', truncate: 'end' },
+        ];
+        await context.view.table(
+            all ? ['User', ...headers] : headers,
             tokens.map((t) => {
                 const row = tokenRow(t);
                 return all ? [t.userName ?? t.userId, ...row] : row;

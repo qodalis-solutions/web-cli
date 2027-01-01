@@ -45,17 +45,15 @@ function codeArg(command: CliProcessCommand): string | undefined {
     return parts.length ? parts.join('') : undefined;
 }
 
-function writeLinkRequest(context: ICliExecutionContext, link: CliLinkRequest): void {
-    const { writer } = context;
-    const rows: Array<[string, string]> = [
+async function writeLinkRequest(context: ICliExecutionContext, link: CliLinkRequest): Promise<void> {
+    await context.view.keyValue([
         ['Code', link.userCode],
         ['Terminal', link.client],
         ['Origin', link.origin ?? '-'],
         ['Address', link.remoteAddress ?? '-'],
         ['Permissions', link.permissions?.length ? link.permissions.join(', ') : 'all of yours'],
         ['Expires', formatTime(link.expiresAt)],
-    ];
-    for (const [label, value] of rows) writer.writeln(`  ${label.padEnd(12)} ${value}`);
+    ]);
 }
 
 class CliLinkApproveCommandProcessor extends CliUsersCommand {
@@ -82,7 +80,7 @@ class CliLinkApproveCommandProcessor extends CliUsersCommand {
         const service = links(context);
         const code = normalizeLinkCode(codeArg(command), 'link approve <code> [--yes]');
         const request = await service.linkRequest(code);
-        writeLinkRequest(context, request);
+        await writeLinkRequest(context, request);
         if (!(isTrue(command.args['yes']) || isTrue(command.args['y']))) {
             const ok = await context.reader.readConfirm(
                 `Approve '${request.client}'? It gets an API token that acts as you.`,

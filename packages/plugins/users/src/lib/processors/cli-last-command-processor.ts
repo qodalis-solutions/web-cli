@@ -24,8 +24,8 @@ export class CliLastCommandProcessor extends CliUsersCommand {
             context.writer.writeInfo('No login history');
             return;
         }
-        context.writer.writeTable(
-            ['USER', 'EVENT', 'TIME', 'DETAILS'],
+        await context.view.table(
+            ['User', 'Event', 'Time', { header: 'Details', truncate: 'end' }],
             entries.map((e) => [e.username, e.event, formatTime(e.timestamp), e.details ?? '']),
         );
     }

@@ -6,6 +6,8 @@ import { createUsersRuntime, CliUsersRuntime, LOCAL_TOKEN_KEY } from '../lib/mod
 import { bindSessionToContext, bindTermination, wrapProcessors } from '../lib/module/session-lifecycle';
 import { CliUserSessionService } from '../lib/services/cli-user-session.service';
 
+const col = (c: any) => (typeof c === 'string' ? { header: c } : c);
+
 async function setup(): Promise<{ h: CliTestHarness; rt: CliUsersRuntime; run: (cmd: string, ...answers: any[]) => Promise<{ out: string; err: string; code?: number }> }> {
     const h = new CliTestHarness();
     const ctx: any = {
@@ -89,24 +91,33 @@ describe('users commands (local mode)', () => {
     });
 
     it('shows identity, groups and permissions', async () => {
-        const { run } = await setup();
+        const { run, h } = await setup();
         expect((await run('id')).out).toBe('uid=root gid=admin groups=admin permissions=*');
         expect((await run('whoami --info')).out).toContain('*');
         const all = (await run('groups --all')).out;
         expect(all).toContain('admin *');
         expect(all).toContain('users *');
+        expect(all).toContain('* built-in');
+        const groupsView = h.views[h.views.length - 1];
+        expect(groupsView.kind).toBe('table');
+        expect((groupsView.args[0] as any[]).map((c) => col(c).header)).toEqual(['Group', 'Permissions', 'Members', 'Description']);
+        expect((groupsView.args[0] as any[])[2].align).toBe('right');
+        expect((groupsView.args[2] as any).footer).toBe('* built-in');
         const list = (await run('perms --list')).out;
         expect(list).toContain('users:create');
         expect(list).toContain('audit:clear');
+        expect(h.views[h.views.length - 1].kind).toBe('table');
     });
 
     it('lists and kicks sessions, and records it in the audit log', async () => {
-        const { run, rt } = await setup();
+        const { run, rt, h } = await setup();
         await run('adduser a --email=a@x.io', 'password1', 'password1');
         const other = await rt.local!.login('a', 'password1');
         let r = await run('sessions');
         expect(r.out).toContain(other.session.id);
         expect(r.out).toContain('(current)');
+        const [scolumns] = h.views[h.views.length - 1].args as any[];
+        expect(scolumns.map(col).find((c: any) => c.header === 'ID')).toEqual({ header: 'ID', truncate: 'middle' });
         r = await run(`session-kick ${other.session.id}`);
         expect(r.out).toContain('terminated');
         r = await run('audit --event=session_revoked');
@@ -157,8 +168,13 @@ describe('users commands (local mode)', () => {
         expect(carol?.data?.['fullName']).toBe('Carol King');
         expect(carol?.disabled).toBeFalsy();
         const list = (await run('listusers')).out;
-        expect(list).toContain('FULL NAME');
+        expect(list).toContain('Full name');
         expect(list).toContain('Carol King');
+        const [columns, rows] = h.views[h.views.length - 1].args as any[];
+        expect(h.views[h.views.length - 1].kind).toBe('table');
+        expect(columns.map((c: any) => col(c).header)).toEqual(['Name', 'Full name', 'Email', 'Groups', 'Status', 'Last login']);
+        const carolRow = rows.find((row: any[]) => row[0] === 'carol');
+        expect(carolRow[4]).toEqual({ text: 'active', status: 'success' });
     });
 
     it('adduser re-asks for an invalid email before anything else', async () => {

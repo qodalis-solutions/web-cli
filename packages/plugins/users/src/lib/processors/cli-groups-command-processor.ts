@@ -22,8 +22,13 @@ export class CliGroupsCommandProcessor extends CliUsersCommand {
         if (command.args['all'] || command.args['a']) {
             const all = await firstValueFrom(groups.getGroups());
             const everyone = await firstValueFrom(users.getUsers()).catch(() => undefined);
-            context.writer.writeTable(
-                ['GROUP', 'PERMISSIONS', 'MEMBERS', 'DESCRIPTION'],
+            await context.view.table(
+                [
+                    'Group',
+                    { header: 'Permissions', truncate: 'end' },
+                    { header: 'Members', align: 'right' },
+                    { header: 'Description', truncate: 'end', optional: true },
+                ],
                 all.map((g) => [
                     g.name + (g.builtIn ? ' *' : ''),
                     (g.permissions ?? []).join(', ') || '-',
@@ -32,8 +37,8 @@ export class CliGroupsCommandProcessor extends CliUsersCommand {
                         : '?',
                     g.description ?? '',
                 ]),
+                { footer: '* built-in' },
             );
-            context.writer.writeln('* built-in');
             return;
         }
         const [target] = words(command);

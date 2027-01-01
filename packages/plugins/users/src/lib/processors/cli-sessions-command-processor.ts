@@ -14,8 +14,15 @@ export class CliSessionsCommandProcessor extends CliUsersCommand {
             context.writer.writeInfo('No active sessions');
             return;
         }
-        context.writer.writeTable(
-            ['ID', 'USER', 'LOGIN TIME', 'LAST ACTIVITY', 'EXPIRES', ''],
+        await context.view.table(
+            [
+                { header: 'ID', truncate: 'middle' },
+                'User',
+                { header: 'Login time', optional: true },
+                'Last activity',
+                { header: 'Expires', optional: true },
+                '',
+            ],
             sessions.map((s) => [
                 s.id,
                 s.userName,

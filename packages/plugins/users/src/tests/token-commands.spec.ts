@@ -11,6 +11,8 @@ import {
 } from '../lib/processors/cli-token-command-processor';
 import { CliApiTokensService_TOKEN } from '../lib/services/cli-users-services';
 
+const col = (c: any) => (typeof c === 'string' ? { header: c } : c);
+
 const WARNING = '[warn] Copy the token now: it will not be shown again.';
 const LOCAL_MESSAGE =
     'API tokens are available when the CLI is connected to a server (usersModule.configure({ server }))';
@@ -193,19 +195,22 @@ describe('token commands (server mode)', () => {
     });
 
     it('token list shows own tokens; --all adds the USER column', async () => {
-        const { run } = await serverSetup();
+        const { run, h } = await serverSetup();
         expect((await run('token list')).out).toContain('No API tokens');
         await run('token create ci-bot --permissions=commands:execute');
         let r = await run('token list');
         expect(r.err).toBe('');
-        for (const col of ['NAME', 'ID', 'EXPIRES', 'LAST USED', 'SCOPE']) expect(r.out).toContain(col);
-        expect(r.out).not.toContain('USER ');
+        const [columns] = h.views[h.views.length - 1].args as any[];
+        expect(h.views[h.views.length - 1].kind).toBe('table');
+        expect(columns.map((c: any) => col(c).header)).toEqual(['Name', 'ID', 'Expires', 'Last used', 'Scope']);
+        expect(columns.map(col).find((c: any) => c.header === 'Last used').optional).toBeTrue();
+        expect(columns.map(col).find((c: any) => c.header === 'ID').optional).toBeFalsy();
         expect(r.out).toContain('ci-bot');
         expect(r.out).toContain('commands:execute');
         expect(r.out).not.toContain('bob-ci');
 
         r = await run('token list --all');
-        expect(r.out).toContain('USER');
+        expect(col((h.views[h.views.length - 1].args[0] as any[])[0]).header).toBe('User');
         expect(r.out).toContain('bob-ci');
         expect(r.out).toContain('bob');
         expect(r.out).toContain('(all)');
@@ -225,9 +230,9 @@ describe('token commands (server mode)', () => {
         const r = await run('token permissions');
         expect(r.err).toBe('');
         const expected = [
-            'GROUP',
-            'PERMISSION',
-            'DESCRIPTION',
+            'Group',
+            'Permission',
+            'Description',
             'Files',
             'files:read',
             'List, read and download files',
@@ -242,8 +247,11 @@ describe('token commands (server mode)', () => {
     it('token permissions keeps the server order', async () => {
         const { h, srv } = await serverSetup();
         const r = await h.execute('token permissions');
-        expect(r.tables[0].headers).toEqual(['GROUP', 'PERMISSION', 'DESCRIPTION']);
-        expect(r.tables[0].rows.map((row) => row[1])).toEqual([
+        const [columns, rows] = h.views[0].args as any[];
+        expect(h.views[0].kind).toBe('table');
+        expect(columns.map((c: any) => col(c).header)).toEqual(['Group', 'Permission', 'Description']);
+        expect(columns.map(col).find((c: any) => c.header === 'Description')).toEqual({ header: 'Description', truncate: 'end', optional: true });
+        expect(rows.map((row: any[]) => row[1])).toEqual([
             'files:read',
             'files:write',
             'jobs:read',

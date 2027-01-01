@@ -34,14 +34,21 @@ export class CliListUsersCommandProcessor extends CliUsersCommand {
         }
         // The FULL NAME column only appears when some user has one.
         const withFullName = list.some((u) => u.data?.['fullName']);
-        context.writer.writeTable(
-            ['NAME', ...(withFullName ? ['FULL NAME'] : []), 'EMAIL', 'GROUPS', 'STATUS', 'LAST LOGIN'],
+        await context.view.table(
+            [
+                'Name',
+                ...(withFullName ? [{ header: 'Full name', truncate: 'end' as const, optional: true }] : []),
+                { header: 'Email', truncate: 'end' },
+                { header: 'Groups', truncate: 'end' },
+                'Status',
+                { header: 'Last login', optional: true },
+            ],
             list.map((u) => [
                 u.name,
                 ...(withFullName ? [String(u.data?.['fullName'] ?? '-')] : []),
                 u.email,
                 u.groups.join(',') || '-',
-                u.disabled ? 'disabled' : 'active',
+                u.disabled ? { text: 'disabled', status: 'off' as const } : { text: 'active', status: 'success' as const },
                 formatTime(u.lastLoginAt),
             ]),
         );

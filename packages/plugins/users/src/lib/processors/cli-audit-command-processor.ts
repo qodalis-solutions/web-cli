@@ -37,8 +37,8 @@ export class CliAuditCommandProcessor extends CliUsersCommand {
             context.writer.writeInfo('No audit entries');
             return;
         }
-        context.writer.writeTable(
-            ['TIME', 'EVENT', 'USER', 'BY', 'DETAILS'],
+        await context.view.table(
+            ['Time', 'Event', 'User', { header: 'By', optional: true }, { header: 'Details', truncate: 'end' }],
             entries.map((e) => [formatTime(e.timestamp), e.event, e.username, e.actor ?? '', e.details ?? '']),
         );
     }

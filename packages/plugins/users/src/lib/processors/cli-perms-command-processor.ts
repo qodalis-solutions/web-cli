@@ -26,8 +26,12 @@ export class CliPermsCommandProcessor extends CliUsersCommand {
                 context.writer.writeInfo('No permissions declared');
                 return;
             }
-            context.writer.writeTable(
-                ['PERMISSION', 'MODULE', 'DESCRIPTION'],
+            await context.view.table(
+                [
+                    'Permission',
+                    { header: 'Module', optional: true },
+                    { header: 'Description', truncate: 'end', optional: true },
+                ],
                 defs.map((d) => [d.name, d.module ?? '-', d.description ?? '']),
             );
             return;
@@ -44,7 +48,7 @@ export class CliPermsCommandProcessor extends CliUsersCommand {
             const g = all.find((x) => x.name.toLowerCase() === name.toLowerCase());
             return [name, (g?.permissions ?? []).join(', ') || '-'];
         });
-        context.writer.writeTable(['GROUP', 'GRANTS'], rows);
+        await context.view.table(['Group', { header: 'Grants', truncate: 'end' }], rows);
         const effective = target
             ? (await users.getPermissions?.(user.id))?.permissions ?? []
             : context.userSession!.permissions ?? [];

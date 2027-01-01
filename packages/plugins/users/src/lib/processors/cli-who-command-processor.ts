@@ -14,15 +14,15 @@ export class CliWhoCommandProcessor extends CliUsersCommand {
     override async processCommand(_command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
         const me = context.userSession!;
         if (!cliHasPermission(me.permissions, 'sessions:read')) {
-            context.writer.writeTable(
-                ['USER', 'LOGIN', 'IDLE SINCE'],
+            await context.view.table(
+                ['User', 'Login', { header: 'Idle since', optional: true }],
                 [[me.user.name, formatTime(me.loginTime), formatTime(me.lastActivity)]],
             );
             return;
         }
         const sessions = await usersServices(context).sessions.list();
-        context.writer.writeTable(
-            ['USER', 'LOGIN', 'IDLE SINCE', ''],
+        await context.view.table(
+            ['User', 'Login', { header: 'Idle since', optional: true }, ''],
             sessions.map((s) => [s.userName, formatTime(s.createdAt), formatTime(s.lastActivity), s.current ? '(you)' : '']),
         );
     }
