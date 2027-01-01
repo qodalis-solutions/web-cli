@@ -285,6 +285,43 @@ describe('ai history, show and usage', () => {
         expect(JSON.stringify(rig.views[0].args[0])).toContain('Status');
     });
 
+    describe('history: the Updated column', () => {
+        const ISO = '2027-01-01T17:41:42.658Z';
+        const local = (iso: string) => {
+            const d = new Date(iso);
+            const z = (n: number) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
+        };
+        const updated = async (value: string, muted = false) => {
+            const rig = new AiRig();
+            rig.muted = muted;
+            rig.on('GET /conversations', { json: { items: [{ id: 'c1', title: 'T', status: 'idle', updatedAt: value }], total: 1 } });
+            await rig.run(['history']);
+            return (rig.views[0].args[1] as any[][])[0][3];
+        };
+
+        it('is the local date and time on the terminal', async () => {
+            expect(await updated(ISO)).toBe(local(ISO));
+            expect(await updated(ISO)).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d$/);
+        });
+
+        it('keeps a value that is not a date as it is', async () => {
+            expect(await updated('yesterday')).toBe('yesterday');
+            expect(await updated('')).toBe('');
+        });
+
+        it('keeps the ISO text when the output is captured', async () => {
+            expect(await updated(ISO, true)).toBe(ISO);
+        });
+
+        it('--json keeps the ISO text', async () => {
+            const rig = new AiRig();
+            rig.on('GET /conversations', { json: { items: [{ id: 'c1', title: 'T', status: 'idle', updatedAt: ISO }], total: 1 } });
+            await rig.run(['history'], { args: { json: true } });
+            expect(rig.out.join('')).toContain(ISO);
+        });
+    });
+
     it('history marks a conversation that is restarting, waiting or interrupted, not as success (X7)', async () => {
         const rig = new AiRig();
         const item = (id: string, status: string) => ({ id, title: id, status, updatedAt: '2026-12-30T10:00:00Z' });

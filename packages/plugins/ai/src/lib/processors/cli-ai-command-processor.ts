@@ -169,6 +169,15 @@ function statusCell(status: string): { text: string; status: 'running' | 'error'
     return { text: status, status: 'success' };
 }
 
+/** `YYYY-MM-DD HH:mm` in the local time zone; the text as it is when captured or when it is not a date. */
+function localTime(value: unknown, captured: boolean): string {
+    const text = cleanLine(value ?? '', 30);
+    const date = new Date(text);
+    if (captured || !text || isNaN(date.getTime())) return text;
+    const z = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${z(date.getMonth() + 1)}-${z(date.getDate())} ${z(date.getHours())}:${z(date.getMinutes())}`;
+}
+
 class CliAiHistoryProcessor implements ICliCommandProcessor {
     command = 'history';
     description = 'List your conversations with the assistant';
@@ -183,9 +192,10 @@ class CliAiHistoryProcessor implements ICliCommandProcessor {
                 writeJsonResult(context, withoutModelFields(result));
                 return;
             }
+            const captured = (context.writer as { muted?: boolean }).muted === true;
             await context.view.table(
                 [tr(context, 'cli.ai.col_id', 'Id'), tr(context, 'cli.ai.col_title', 'Title'), tr(context, 'cli.ai.col_status', 'Status'), tr(context, 'cli.ai.col_updated', 'Updated')],
-                result.items.map((c) => [cleanLine(c.id, 40), cleanLine(c.title || '-', 60), statusCell(cleanLine(c.status, 20)), cleanLine(c.updatedAt ?? '', 30)]),
+                result.items.map((c) => [cleanLine(c.id, 40), cleanLine(c.title || '-', 60), statusCell(cleanLine(c.status, 20)), localTime(c.updatedAt, captured)]),
                 {
                     empty: tr(context, 'cli.ai.no_conversations', 'No conversations yet. Start one with: ai <request>'),
                     footer: tr(context, 'cli.ai.total', '{total} conversations', { total: result.total }),
