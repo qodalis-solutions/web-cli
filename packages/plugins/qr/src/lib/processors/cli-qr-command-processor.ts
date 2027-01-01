@@ -105,14 +105,23 @@ export class CliQrCommandProcessor implements ICliCommandProcessor {
 
                         const download = !!command.args['download'];
 
-                        // Shown in the terminal, about 12 rows high (a cell is about twice as high as it is wide)
+                        // Shown in the terminal, 12 rows high (only the height: the code stays square)
                         const blob = await qrCode.getRawData('png');
-                        if (blob) {
-                            await context.writer.writeImage(blob as Blob, {
-                                alt: `QR code for ${text}`,
-                                width: 24,
-                                height: 12,
-                            });
+                        if (context.signal?.aborted) {
+                            return;
+                        }
+                        if (!blob) {
+                            context.writer.writeError(
+                                'Failed to generate QR code: the library returned no image',
+                            );
+                            return;
+                        }
+                        await context.writer.writeImage(blob as Blob, {
+                            alt: `QR code for ${text}`,
+                            height: 12,
+                        });
+                        if (context.signal?.aborted) {
+                            return;
                         }
 
                         if (download) {
