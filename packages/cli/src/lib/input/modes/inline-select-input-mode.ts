@@ -76,6 +76,7 @@ export class InlineSelectInputMode extends InputModeBase<string> {
     onResize(cols: number, rows: number): void {
         this.calculateVisibleWindow();
         this.render();
+        this.refit();
     }
 
     // ── Private helpers ──────────────────────────────────────────────

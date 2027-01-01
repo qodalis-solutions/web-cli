@@ -441,4 +441,38 @@ describe('select, multi-select, inline select and confirm (D1)', () => {
             expect(await host.screen()).toEqual(['✕ Go?  cancelled']);
         });
     });
+
+    describe('a resize with an error row open', () => {
+        it('multi-select: 80 columns to 40×10, then cancelled, leaves one ✕ line', async () => {
+            open(80, 24);
+            const result = reader.readMultiSelect('A long question for the tags', numbered(30), { min: 2 });
+            await ready();
+            await host.keys(' ', '\r');
+            expect((await host.screen()).some((l) => l.includes('Select at least 2'))).toBeTrue();
+            host.terminal.resize(40, 10);
+            (host as any).cols = 40;
+            (host as any).rows = 10;
+            host.top.onResize?.(40, 10);
+            await host.escape();
+            expect(await result).toBeNull();
+            const lines = await host.screen();
+            expect(lines.length).toBe(1);
+            expect(lines[0]).toMatch(/^✕ A long question/);
+        });
+
+        it('confirm: resized to 40×10, then cancelled, leaves one ✕ line', async () => {
+            open(80, 24);
+            const result = reader.readConfirm('Delete everything in this folder now?');
+            await ready();
+            host.terminal.resize(40, 10);
+            (host as any).cols = 40;
+            (host as any).rows = 10;
+            host.top.onResize?.(40, 10);
+            await host.escape();
+            expect(await result).toBeNull();
+            const lines = await host.screen();
+            expect(lines.length).withContext(JSON.stringify(lines)).toBe(1);
+            expect(lines[0]).toMatch(/^✕ Delete everything/);
+        });
+    });
 });

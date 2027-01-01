@@ -135,6 +135,7 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
         this.maxVisible = this.windowSize();
         this.ensureVisible();
         this.renderAll();
+        this.refit();
     }
 
     // ── Private helpers ──────────────────────────────────────────────
