@@ -69,9 +69,8 @@ describe('help on a narrow terminal', () => {
         ]);
         const [columns, rows, options] = views[2].args;
         expect(options.title).toBe('Options');
-        expect(columns.map((c: any) => (typeof c === 'string' ? c : c.header))).toEqual(['Option', 'Type', 'Description', 'Notes']);
-        // Notes never drops: a narrow terminal folds the table into records instead
-        expect(columns[3]).toBe('Notes');
+        expect(columns.map((c: any) => (typeof c === 'string' ? c : c.header))).toEqual(['Option', 'Type', 'Description']);
+        // No option has notes, so there is no Notes column
         expect(rows[0][0]).toEqual({ text: '--mode', style: 'accent' });
         expect(rows[0][1]).toBe('<string>');
         expect(rows[0][2]).toBe('Choose how the tool runs when several servers provide it');

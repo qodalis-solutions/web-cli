@@ -494,14 +494,16 @@ export class CliHelpRenderer {
                 notes.join('; '),
             ];
         });
+        // The Notes column is there only when an option has notes
+        const hasNotes = rows.some((row) => row[3]);
         await context.view.table(
             [
                 { header: translator.t('cli.help.column.option', 'Option'), truncate: 'middle' },
                 { header: translator.t('cli.help.column.type', 'Type'), optional: true },
                 { header: translator.t('cli.help.column.description', 'Description'), truncate: 'end' },
-                translator.t('cli.help.column.notes', 'Notes'),
+                ...(hasNotes ? [translator.t('cli.help.column.notes', 'Notes')] : []),
             ],
-            rows,
+            hasNotes ? rows : rows.map((row) => row.slice(0, 3)),
             { title },
         );
     }
