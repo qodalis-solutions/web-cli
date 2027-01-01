@@ -673,6 +673,27 @@ controls: ICliCommandControls = {
 - List the most used keys first; `repeat: true` repeats a held key.
 - Without `textInput`, touch hosts close the on-screen keyboard so the command gets the screen (a hardware keyboard keeps working).
 
+### Completion and suggestions
+
+A module may provide an `ICliCompletionProvider` (`priority`, `getCompletions(context)` returning strings). Add the optional `getCompletionItems(context)` to return `CliCompletionItem` objects (`value`, optional `description`, optional `kind`: `'command' | 'option' | 'value' | 'file' | 'history'`); it is asked first, and `getCompletions` is used when it is absent or throws. The first provider with results wins.
+
+```ts
+const provider: ICliCompletionProvider = {
+    priority: 50,
+    getCompletions: (c) => ['prod', 'stage'].filter((v) => v.startsWith(c.token)),
+    getCompletionItems: (c) => [
+        { value: 'prod', description: 'Production', kind: 'value' },
+        { value: 'stage', description: 'Staging', kind: 'value' },
+    ].filter((i) => i.value.startsWith(c.token)),
+};
+```
+
+- **The suggestion list:** while typing a command, sub-command or option (120 ms after the last key, at least one character typed) a small list with descriptions opens at the cursor; Tab opens it for any token with several candidates, values and files included. Keys: Down/Up move, Tab accepts (the first when nothing is selected), Enter accepts only after the selection moved (otherwise the line runs), Esc closes. Descriptions of commands and options come from the registry (translated); give other items a `description` in `getCompletionItems`.
+- **Setting:** `CliOptions.suggestions` (`'popover'` default, `'list'` for the 3.6 Tab listing) and `configure set system.suggestions popover|list`, which wins over the option and applies at once.
+- **Ghost text:** without a single completion, the dim ghost text is the rest of the newest history entry that starts with the typed text (Right arrow or End accepts).
+- **Look:** the list takes its font from the terminal and its colours from the terminal theme; a host overrides `--cli-overlay-bg`, `--cli-overlay-text`, `--cli-overlay-muted`, `--cli-overlay-accent`, `--cli-overlay-border`, `--cli-overlay-selected-bg`.
+- Text of items is shown as text (no markup, control characters stripped).
+
 ### Extending an existing command
 
 Set `extendsProcessor = true` to wrap a processor registered with the same `command` and delegate to `originalProcessor`.
@@ -927,7 +948,7 @@ Everything a command shows is looked up in the language packs (`lang-*` packages
 
 - **Order**: the derived key, then the descriptor's optional `descriptionKey` (also on commands), then the literal `description`.
 - **Option keys are inherited**: `cli.data.options.source.description` serves every sub-command of `data` with a `--source`; `cli.data.saved.options.size.description` serves the `saved` sub-commands; the most specific key wins. Put a key at a parent only when the option means the same thing in every sub-command below it (`--source`, `--json`); an option whose text depends on the command (`--name`, `--version`, `--format`) gets its key on the command that owns it, so a future sub-command with an option of that name cannot pick up the wrong text. Sub-command names `options`, `examples`, `description` and `long_description` are reserved: they would collide with the keys.
-- **Where it shows**: `help`, `help <command>` (description, long description, examples, options, choice labels as `value (label)`), the missing-required-parameter message, `registry.describe()` and `help --json`. Names, aliases, types and values are never translated. Option names in completion are plain identifiers (completion offers no descriptions).
+- **Where it shows**: `help`, `help <command>` (description, long description, examples, options, choice labels as `value (label)`), the missing-required-parameter message, `registry.describe()` and `help --json`. Names, aliases, types and values are never translated. Option names in completion are plain identifiers; the suggestion list shows their (translated) descriptions next to them.
 - **`describe({ locale })`**: by default the current language; `describe({ locale: 'en' })` is always English, which is what an AI plugin should ask for. A language other than the current one is read from the packs already registered, without switching the translator's language: the translation service has an optional `tIn(locale, key, default, params?)` and core exports `translatorForLocale(translator, locale)`, which returns a translator for that language (`undefined` when it is the current language or the service has no `tIn`: use the current translator, or `withLocale(translator, locale, fn)` as the fallback).
 - **Messages of your own** (errors, prompts, confirmations): `context.translator.t('cli.<plugin>.messages.<id>', 'English text with {placeholders}', { placeholder: value })`. Keep the ids and English texts in one table (data-explorer: `automation/messages.ts`) so a spec can check every language pack has every key with the same placeholders (`translations.spec.ts`). Keep `errorCode` and other identifiers untranslated.
 - **Packs**: the ten language packs (`de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `ro`, `ru`, `zh`) hold the strings of plugins that ship with the CLI; a third-party plugin ships its own with `ICliModule.translations`. Technical tokens (`--json`, `@name`, CSV, NDJSON, code) stay in English.

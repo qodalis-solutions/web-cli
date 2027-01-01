@@ -201,6 +201,7 @@
   "docs.configuration.welcome-msg-desc": "Mensagem de boas-vindas personalizada exibida ao abrir o terminal",
   "docs.configuration.theme-desc": "Tema de cores do terminal",
   "docs.configuration.look-desc": "O visual da CLI: 'modern' (padrão) ou 'legacy' (o visual da 3.6); veja O visual abaixo",
+  "docs.configuration.suggestions-desc": "Como as sugestões são oferecidas ao digitar: 'popover' (padrão) é uma lista pequena junto ao cursor, 'list' é a listagem da 3.6 com Tab; veja Sugestões abaixo",
   "docs.configuration.server-url-desc": "URL de conexão do servidor para execução remota de comandos",
   "docs.configuration.framework-config": "Configuração por Framework",
   "docs.configuration.angular-config": "Configuração Angular",

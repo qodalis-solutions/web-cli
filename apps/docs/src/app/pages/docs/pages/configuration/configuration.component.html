@@ -40,6 +40,12 @@
       <td>{{ "docs.configuration.look-desc" | translate }}</td>
     </tr>
     <tr>
+      <td><code>suggestions</code></td>
+      <td><code>'popover' | 'list'</code></td>
+      <td><code>'popover'</code></td>
+      <td>{{ "docs.configuration.suggestions-desc" | translate }}</td>
+    </tr>
+    <tr>
       <td><code>serverUrl</code></td>
       <td><code>string</code></td>
       <td><code>null</code></td>
@@ -482,6 +488,51 @@
     <strong>Users:</strong> <code>configure set system.look modern|legacy</code>
     wins over the host's option and applies on reload. Unset shows
     <code>(host default)</code>.
+  </li>
+</ul>
+
+<h2 id="suggestions">Suggestions</h2>
+<p>
+  While you type a command, a sub-command or an option, a small list with
+  descriptions opens at the cursor (after 120 ms, once at least one character of
+  the word is typed). Tab opens it for anything with more than one candidate,
+  values and file names included: it first completes the common prefix. When
+  there is no single completion, the dim ghost text offers the rest of the most
+  recent history entry that starts with what you typed; Right arrow or End
+  accepts it.
+</p>
+<ul>
+  <li>
+    <strong>Keys:</strong> Down and Up move the selection; Tab accepts the
+    selected item (the first when none is selected); Enter accepts only after
+    you moved the selection, otherwise it runs the line as typed; Esc closes the
+    list. Up with nothing selected still walks the history. A tap or a click
+    accepts a row.
+  </li>
+  <li>
+    <strong>Setting:</strong> <code>CliOptions.suggestions</code> is
+    <code>'popover'</code> (default) or <code>'list'</code>, the 3.6 behaviour
+    (Tab completes, a second Tab prints the candidates in columns).
+    <code>configure set system.suggestions popover|list</code> wins over the
+    host's option and applies at once. Unset shows <code>(host default)</code>.
+  </li>
+  <li>
+    <strong>Descriptions:</strong> a completion provider may implement
+    <code>getCompletionItems(context)</code> and return
+    <code>CliCompletionItem</code> objects (<code>value</code>, optional
+    <code>description</code>, optional <code>kind</code>:
+    <code>'command' | 'option' | 'value' | 'file' | 'history'</code>).
+    <code>getCompletions</code> stays required and is used when the new method
+    is absent or throws. Descriptions of commands and options come from the
+    command registry.
+  </li>
+  <li>
+    <strong>Look:</strong> the list takes its font from the terminal and its
+    colours from the terminal theme. A host restyles it with the variables
+    <code>--cli-overlay-bg</code>, <code>--cli-overlay-text</code>,
+    <code>--cli-overlay-muted</code>, <code>--cli-overlay-accent</code>,
+    <code>--cli-overlay-border</code> and <code>--cli-overlay-selected-bg</code>.
+    It needs no extra CSS.
   </li>
 </ul>
 

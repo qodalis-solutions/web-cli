@@ -201,6 +201,7 @@
   "docs.configuration.welcome-msg-desc": "ターミナル起動時に表示されるカスタムウェルカムメッセージ",
   "docs.configuration.theme-desc": "ターミナルのカラーテーマ",
   "docs.configuration.look-desc": "CLI の外観: 'modern'(既定)または 'legacy'(3.6 の外観)。下の「外観」を参照",
+  "docs.configuration.suggestions-desc": "入力中の補完の出し方: 'popover'(既定)はカーソル位置の小さな一覧、'list' は Tab で表示される 3.6 の一覧。下の「候補」を参照",
   "docs.configuration.server-url-desc": "リモートコマンド実行用のサーバー接続URL",
   "docs.configuration.framework-config": "フレームワーク設定",
   "docs.configuration.angular-config": "Angular 設定",

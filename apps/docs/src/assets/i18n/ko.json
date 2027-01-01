@@ -201,6 +201,7 @@
   "docs.configuration.welcome-msg-desc": "터미널 열릴 때 표시되는 커스텀 환영 메시지",
   "docs.configuration.theme-desc": "터미널 색상 테마",
   "docs.configuration.look-desc": "CLI의 모양: 'modern'(기본값) 또는 'legacy'(3.6의 모양). 아래 '모양' 참고",
+  "docs.configuration.suggestions-desc": "입력 중 자동 완성을 보여 주는 방식: 'popover'(기본값)는 커서 옆의 작은 목록, 'list'는 Tab으로 표시하는 3.6의 목록입니다. 아래 '제안' 참고",
   "docs.configuration.server-url-desc": "원격 명령 실행을 위한 서버 연결 URL",
   "docs.configuration.framework-config": "프레임워크 설정",
   "docs.configuration.angular-config": "Angular 설정",

@@ -201,6 +201,7 @@
   "docs.configuration.welcome-msg-desc": "Mesaj personalizat de bun venit afișat la deschiderea terminalului",
   "docs.configuration.theme-desc": "Tema de culori a terminalului",
   "docs.configuration.look-desc": "Aspectul CLI: 'modern' (implicit) sau 'legacy' (aspectul din 3.6); vezi Aspectul mai jos",
+  "docs.configuration.suggestions-desc": "Cum sunt oferite completările în timpul scrierii: 'popover' (implicit) este o listă mică la cursor, 'list' este lista din 3.6 cu Tab; vezi Sugestii mai jos",
   "docs.configuration.server-url-desc": "URL de conexiune la server pentru execuția de comenzi la distanță",
   "docs.configuration.framework-config": "Configurare per Framework",
   "docs.configuration.angular-config": "Configurare Angular",

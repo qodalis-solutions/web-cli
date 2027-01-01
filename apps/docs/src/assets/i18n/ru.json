@@ -201,6 +201,7 @@
   "docs.configuration.welcome-msg-desc": "Пользовательское приветственное сообщение, отображаемое при открытии терминала",
   "docs.configuration.theme-desc": "Цветовая тема терминала",
   "docs.configuration.look-desc": "Внешний вид CLI: 'modern' (по умолчанию) или 'legacy' (внешний вид версии 3.6); см. «Внешний вид» ниже",
+  "docs.configuration.suggestions-desc": "Как предлагаются подсказки при вводе: 'popover' (по умолчанию) — небольшой список у курсора, 'list' — список версии 3.6 по Tab; см. «Подсказки» ниже",
   "docs.configuration.server-url-desc": "URL подключения к серверу для удалённого выполнения команд",
   "docs.configuration.framework-config": "Конфигурация по Фреймворкам",
   "docs.configuration.angular-config": "Конфигурация Angular",
