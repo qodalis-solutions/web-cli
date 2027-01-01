@@ -16,7 +16,7 @@ const BAR = 12;
 const GAP = 2;
 
 /** Text for one line: escape sequences, control characters and line breaks removed, in colour mode too. */
-export const sanitize = (text: string): string => String(text).replace(ESCAPES, '').replace(/\s*[\r\n]+\s*/g, ' ').replace(/[\u0000-\u001f\u007f-\u009f]/g, '');
+export const sanitize = (text: string): string => String(text).replace(ESCAPES, '').replace(/\s*[\r\n]+\s*/g, ' ').replace(/\t/g, ' ').replace(/[\u0000-\u001f\u007f-\u009f]/g, '');
 
 const paint = (on: number, text: string, env: ViewEnv) => (env.color ? `\x1b[${on}m${text}\x1b[39m` : text);
 

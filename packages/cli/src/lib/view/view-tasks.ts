@@ -6,6 +6,9 @@ import { liveBlock, taskLine, TaskState, TaskView, titleLine } from './view-task
 /** The redraw interval, the spinner's frame time. */
 const TICK = 80;
 
+/** How long a pending `writeImage` keeps the block away (replaceable for specs). */
+export const timing = { hold: 5000 };
+
 /** Below this many columns a list does not redraw: it writes one line per finished task. */
 const NARROW = 30;
 
@@ -43,10 +46,15 @@ function bottomOf(writer: any): any {
     return w;
 }
 
-/** The context the engine owns (the command's context wraps it in `context`). */
+/** The context the engine owns: through the command's `context`, and through the prototypes of a run's scope. */
 function rootOf(context: any): any {
     let c = context;
-    for (let i = 0; i < 8 && c?.context && c.context !== c; i++) c = c.context;
+    for (let i = 0; i < 8; i++) {
+        const proto = Object.getPrototypeOf(c);
+        if (c?.context && c.context !== c) c = c.context;
+        else if (proto && proto !== Object.prototype && proto.constructor?.prototype !== proto) c = proto;
+        else break;
+    }
     return c;
 }
 
@@ -58,7 +66,8 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
     const term = context.terminal;
     const title = options?.title;
     const tasks: TaskView[] = [];
-    const plainLines = env.captured || !term || !(term.cols >= NARROW) || (blocks.has(term) && blocks.get(term) !== context);
+    const bottom = bottomOf(context.writer);
+    const plainLines = env.captured || !term || !(term.cols >= NARROW) || (blocks.has(bottom) && blocks.get(bottom) !== context);
     const cancelled = env.t('cli.tasks.cancelled', 'cancelled');
 
     let finished = false;
@@ -66,10 +75,15 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
     let result: { succeeded: number; failed: number; skipped: number } | undefined;
     let frame = 0;
     let dirty = false;
-    let timer: ReturnType<typeof setInterval> | undefined;
+    let stopTimer: (() => void) | undefined;
     /** What the block drew last, so it can be erased even after a resize wrapped its lines. */
     let drawn: string[] = [];
     let drawnRows = 0;
+    /** The tasks the drawn lines show (after the title line, when there is one), and whether the title line is there. */
+    let drawnShown: TaskView[] = [];
+    let drawnTitle = false;
+    /** The title is already in the output above (written once when the block overflowed, or scrolled up by a resize). */
+    let titleOut = false;
     /** The block is taller than the screen: finished tasks go into the output once and the block holds the rest. */
     let overflow = false;
     const flushed = new Set<TaskView>();
@@ -101,11 +115,10 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         const e: ViewEnv = { ...env, cols: cols() };
         const room = Math.max(1, rows() - 2);
         let text = erase();
-        if (!overflow && rowsOf(liveBlock(title, tasks, frame, Infinity, e), e.cols) > room) {
-            overflow = true;
-            if (title) text += `${titleLine(title, e)}\r\n`;
-        }
+        if (!overflow && rowsOf(liveBlock(title, tasks, frame, Infinity, e), e.cols) > room) overflow = true;
         if (overflow) {
+            if (title && !titleOut) text += `${titleLine(title, e)}\r\n`;
+            titleOut = true;
             for (const task of tasks) {
                 if (FINAL.includes(task.state) && !flushed.has(task)) {
                     flushed.add(task);
@@ -118,6 +131,8 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         const lines = final && overflow ? [] : liveBlock(overflow ? undefined : title, shown, final ? 0 : frame, room, e);
         if (lines.length) text += `${lines.join('\r\n')}\r\n`;
         drawn = lines;
+        drawnShown = shown;
+        drawnTitle = !!title && !overflow;
         drawnRows = final ? 0 : rowsOf(lines, e.cols);
         if (text) out(text);
     };
@@ -153,8 +168,16 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         if (typeof (returned as any)?.then === 'function') {
             // An image paints later: the block stays away until it did
             holds++;
-            const release = () => (holds--, queueRepaint());
+            let released = false;
+            const release = () => {
+                if (released) return;
+                released = true;
+                holds--;
+                queueRepaint();
+            };
             (returned as Promise<unknown>).then(release, release);
+            // An image that never settles does not keep the block away for good
+            setTimeout(release, timing.hold);
         }
         return returned;
     };
@@ -184,13 +207,13 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
             }
         }
         for (const task of tasks) if (!FINAL.includes(task.state)) setState(task, 'skipped');
-        if (timer) clearInterval(timer);
+        stopTimer?.();
         undo.splice(0).reverse().forEach((fn) => fn());
         if (midLine) out('\r\n');
         midLine = false;
         paint(true);
         finished = true;
-        if (blocks.get(term) === context) blocks.delete(term);
+        if (blocks.get(bottom) === context) blocks.delete(bottom);
         live.delete(context);
         result = counts();
     };
@@ -229,35 +252,37 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
 
     // Ctrl+C: running tasks fail as cancelled, pending ones go
     const abort = () => finish(true);
-    const sub = context.onAbort?.subscribe(abort);
+    // The run's abort stream completes when the run is disposed: that ends the list too
+    const sub = context.onAbort?.subscribe({ next: abort, complete: () => finish(false) });
     context.signal?.addEventListener('abort', abort, { once: true });
     undo.push(() => (sub?.unsubscribe(), context.signal?.removeEventListener('abort', abort)));
 
+    const hook = (target: any, name: string, make: (original: (...a: any[]) => unknown) => (...a: any[]) => unknown) => {
+        const original = target?.[name];
+        if (typeof original !== 'function') return;
+        const own = Object.prototype.hasOwnProperty.call(target, name);
+        target[name] = make(original.bind(target));
+        undo.push(() => (own ? (target[name] = original) : delete target[name]));
+    };
+
+    // The command ends without `done()`: the block is final and input works again. The process is the engine's one
+    // object, so a command started inside this one counts (`start`) and only the end of this run finishes the list.
+    const process = context.process as any;
+    hook(process, 'start', (original) => (...a) => (nested++, original(...a)));
+    hook(process, 'end', (original) => (...a) => (nested > 0 ? nested-- : finish(false), original(...a)));
+    hook(process, 'exit', (original) => (...a) => {
+        const exited = !!process.exited;
+        // An inner run that exits has ended (no `end` follows); a silent exit of this run only sets the exit code
+        if (nested > 0) exited || nested--;
+        else if (!a[1]?.silent) finish(false);
+        return original(...a);
+    });
+    // A silent exit ends no run: the prompt coming back ends the list
+    hook(rootOf(context), 'showPrompt', (original) => (...a) => (finish(false), original(...a)));
+
+
     if (!plainLines) {
-        blocks.set(term, context);
-        const hook = (target: any, name: string, make: (original: (...a: any[]) => unknown) => (...a: any[]) => unknown) => {
-            const original = target?.[name];
-            if (typeof original !== 'function') return;
-            const own = Object.prototype.hasOwnProperty.call(target, name);
-            target[name] = make(original.bind(target));
-            undo.push(() => (own ? (target[name] = original) : delete target[name]));
-        };
-
-        // The command ends without `done()`: the block is final and input works again. The process is the engine's one
-        // object, so a command started inside this one counts (`start`) and only the end of this run finishes the list.
-        const process = context.process as any;
-        hook(process, 'start', (original) => (...a) => (nested++, original(...a)));
-        hook(process, 'end', (original) => (...a) => (nested > 0 ? nested-- : finish(false), original(...a)));
-        hook(process, 'exit', (original) => (...a) => {
-            const exited = !!process.exited;
-            // An inner run that exits has ended (no `end` follows); a silent exit of this run only sets the exit code
-            if (nested > 0) exited || nested--;
-            else if (!a[1]?.silent) finish(false);
-            return original(...a);
-        });
-        // A silent exit ends no run: the prompt coming back ends the list
-        hook(rootOf(context), 'showPrompt', (original) => (...a) => (finish(false), original(...a)));
-
+        blocks.set(bottom, context);
         // Normal output goes above the block: every write that reaches the terminal, the error of a failed command included
         const writer = bottomOf(context.writer);
         for (const name of WRITES) {
@@ -290,14 +315,36 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
 
         // The terminal reflowed the block: count its rows at the new width, erase, draw again (a block that no longer fits moves finished tasks up)
         const resize = term.onResize?.(() => {
-            drawnRows = rowsOf(drawn, cols());
+            // Rows of the block that the reflow pushed past the top of the screen are in the scrollback for good: they stay
+            // (their tasks are not written again) and only the rest is erased and drawn again
+            const width = cols();
+            const scrolled = Math.max(0, rowsOf(drawn, width) - (term.buffer?.active?.cursorY ?? Infinity));
+            let taken = 0;
+            let k = 0;
+            while (k < drawn.length && taken < scrolled) taken += rowsOf([drawn[k++]], width);
+            if (k > 0) {
+                overflow = true;
+                if (drawnTitle) titleOut = true;
+                for (const task of drawnShown.slice(0, Math.max(0, k - (drawnTitle ? 1 : 0)))) if (FINAL.includes(task.state)) flushed.add(task);
+                drawn = drawn.slice(k);
+                drawnShown = drawnShown.slice(Math.max(0, k - (drawnTitle ? 1 : 0)));
+                drawnTitle = false;
+            }
+            drawnRows = rowsOf(drawn, width);
             if (!busy()) paint(false);
         });
         undo.push(() => resize?.dispose());
-        timer = setInterval(() => {
+        const tick = () => {
             frame++;
             if (!busy() && (dirty || tasks.some((t) => t.state === 'running'))) paint(false);
-        }, TICK);
+        };
+        // The engine's own interval when there is one: its dispose clears it
+        const managed = (context as any).createInterval?.(tick, TICK);
+        if (managed) stopTimer = () => managed.clear();
+        else {
+            const id = setInterval(tick, TICK);
+            stopTimer = () => clearInterval(id);
+        }
         paint(false);
     }
     return list;

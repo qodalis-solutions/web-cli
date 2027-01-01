@@ -223,6 +223,6 @@ export function createRunScope(parent: ICliExecutionContext, options: CliRunOpti
         interactiveAttempted: () => tookOver,
         timeoutMs,
         stopReason: () => reason,
-        dispose: () => cleanups.forEach((c) => c()),
+        dispose: () => (cleanups.forEach((c) => c()), onAbort.complete()),
     };
 }

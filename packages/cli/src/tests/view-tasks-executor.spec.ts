@@ -16,6 +16,8 @@ interface Rig {
     executor: CliCommandExecutor;
     registry: CliCommandProcessorRegistry;
     bar: { isRunning: boolean };
+    /** Clears every interval made through `context.createInterval`, as the engine's dispose does. */
+    clearIntervals(): void;
     writes: string[];
     screen(viewportOnly?: boolean): Promise<string[]>;
     dispose(): void;
@@ -49,7 +51,13 @@ function rig(options: { cols?: number; rows?: number } = {}): Rig {
     const executor = new CliCommandExecutor(registry);
     const store = { getState: () => ({}), initialize: async () => {}, updateState: () => {}, update: async () => {} };
     const bar = { isRunning: false };
+    const intervals: ReturnType<typeof setInterval>[] = [];
     const ctx: any = {
+        createInterval: (cb: () => void, ms: number) => {
+            const id = setInterval(cb, ms);
+            intervals.push(id);
+            return { clear: () => clearInterval(id), setDelay: () => {} };
+        },
         writer,
         terminal: term,
         services: {
@@ -80,11 +88,17 @@ function rig(options: { cols?: number; rows?: number } = {}): Rig {
         await new Promise<void>((r) => realWrite('', r));
         const buffer = term.buffer.active;
         const lines: string[] = [];
-        for (let i = viewportOnly ? buffer.baseY : 0; i < buffer.length; i++) lines.push(buffer.getLine(i)!.translateToString(true));
+        // Rows a long line wrapped into are joined again
+        for (let i = viewportOnly ? buffer.baseY : 0; i < buffer.length; i++) {
+            const row = buffer.getLine(i)!;
+            const text = row.translateToString(!(buffer.getLine(i + 1)?.isWrapped));
+            if (row.isWrapped && lines.length) lines[lines.length - 1] += text;
+            else lines.push(text);
+        }
         while (lines.length && !lines[lines.length - 1]) lines.pop();
         return lines;
     };
-    return { term, ctx, executor, registry, bar, writes, screen, dispose: () => (term.dispose(), host.remove()) };
+    return { term, ctx, executor, registry, bar, writes, screen, clearIntervals: () => intervals.forEach(clearInterval), dispose: () => (term.dispose(), host.remove()) };
 }
 
 const proc = (command: string, run: (c: CliProcessCommand, x: ICliExecutionContext) => Promise<void>): ICliCommandProcessor =>
@@ -220,22 +234,25 @@ describe('context.view.tasks through the executor', () => {
         await list.done();
     });
 
-    it('a block that no longer fits after the terminal narrowed moves finished tasks up (F6)', async () => {
+    it('a block that no longer fits after the terminal narrowed moves finished tasks up, each once (F6, H5)', async () => {
         r = rig({ rows: 24 });
         const list = await viewFor(r.ctx).tasks({ title: 'Resize' });
-        const label = (i: number) => `日本語のタスク-${String(i).padStart(2, '0')}`;
+        const label = (i: number) => `日本語のタスク-${String(i).padStart(2, '0')}-長いラベルです`;
         for (let i = 0; i < 21; i++) {
             const t = list.add(label(i));
-            if (i < 10) t.succeed('済');
-            else t.start('作業中です');
+            if (i < 10) t.succeed('済みですとても長いメモ');
+            else t.start('作業中ですとても長い');
         }
         await sleep(100);
         r.term.resize(30, 24);
         await sleep(300);
-        const lines = await r.screen(true);
-        const block = lines.filter((l) => l.includes('タスク') || l.includes('Resize'));
-        expect(block.length).toBeLessThanOrEqual(22);
-        for (let i = 0; i < 21; i++) expect(count(lines, label(i))).withContext(label(i)).toBeLessThanOrEqual(1);
+        const all = await r.screen();
+        for (let i = 0; i < 10; i++) expect(count(all, `✓ ${label(i)}`)).withContext(`finished ${i}`).toBe(1);
+        expect(count(all, 'Resize')).toBe(1);
+        const view = await r.screen(true);
+        const cursor = r.term.buffer.active.cursorY;
+        const blockRows = view.slice(0, cursor).filter((l) => /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] /.test(l) || l.includes('… and')).length;
+        expect(blockRows).toBeLessThanOrEqual(22);
         await list.done();
     });
 
@@ -258,5 +275,137 @@ describe('context.view.tasks through the executor', () => {
         expect(text).toContain('label next');
         expect((await r.screen()).length).toBe(2);
         await list.done();
+    });
+
+    /** After the run resolved: no block, no interval, input works. */
+    async function expectFinal(): Promise<void> {
+        expect(r.bar.isRunning).withContext('input locked').toBeFalse();
+        const writes = r.writes.length;
+        await sleep(500);
+        expect(r.writes.length).withContext('writes after the run').toBe(writes);
+    }
+
+    it('a run from code without capture ends the list when the command exits silently without done() (H1)', async () => {
+        r = rig();
+        r.registry.registerProcessor(
+            proc('quiet', async (_c, x) => {
+                const list = await x.view.tasks({ title: 'Run' });
+                list.add('a').start();
+                x.process.exit(1, { silent: true });
+            }),
+        );
+        await r.executor.run!('quiet', { capture: false }, r.ctx);
+        await expectFinal();
+        expect(await r.screen()).toContain('– a');
+    });
+
+    it('a run from code without capture ends the list after a nested command exited (H1)', async () => {
+        r = rig();
+        r.registry.registerProcessor(proc('innerexit', async (_c, x) => x.process.exit(0)));
+        r.registry.registerProcessor(
+            proc('nest', async (_c, x) => {
+                const list = await x.view.tasks({ title: 'Run' });
+                list.add('a').start();
+                await x.executor.executeCommand('innerexit', x);
+            }),
+        );
+        await r.executor.run!('nest', { capture: false }, r.ctx);
+        await expectFinal();
+        expect(await r.screen()).toContain('– a');
+    });
+
+    it('a run from code without capture ends the list after an alias started twice and ended once (H1)', async () => {
+        r = rig();
+        r.registry.registerProcessor(
+            proc('twice', async (_c, x) => {
+                const list = await x.view.tasks({ title: 'Run' });
+                list.add('a').start();
+                (x.process as any).start();
+            }),
+        );
+        await r.executor.run!('twice', { capture: false }, r.ctx);
+        await expectFinal();
+        expect(await r.screen()).toContain('– a');
+    });
+
+    it('the timer stops when the engine disposes its intervals (H2)', async () => {
+        r = rig();
+        const list = await viewFor(r.ctx).tasks({ title: 'T' });
+        list.add('a').start();
+        await sleep(200);
+        r.clearIntervals();
+        const writes = r.writes.length;
+        await sleep(400);
+        expect(r.writes.length).toBe(writes);
+        await list.done();
+    });
+
+    it('a piped command that ends without done() leaves the – lines (H3)', async () => {
+        r = rig();
+        r.registry.registerProcessor(
+            proc('lazy', async (_c, x) => {
+                const list = await x.view.tasks({ title: 'Lazy' });
+                list.add('a');
+                list.add('b').start();
+            }),
+        );
+        const captured = await r.executor.capture('lazy', r.ctx);
+        expect(captured).toContain('– a');
+        expect(captured).toContain('– b');
+        expect(captured).not.toContain('\x1b');
+    });
+
+    it('a run from code without capture during a live list draws no second block (H4)', async () => {
+        r = rig();
+        r.registry.registerProcessor(
+            proc('inner', async (_c, x) => {
+                const list = await x.view.tasks({ title: 'Inner' });
+                const t = list.add('inner-task');
+                t.start();
+                await sleep(250);
+                t.succeed('ok');
+                await list.done();
+            }),
+        );
+        const outer = await viewFor(r.ctx).tasks({ title: 'Outer' });
+        outer.add('outer-task').start();
+        const run = r.executor.run!('inner', { capture: false }, r.ctx);
+        await sleep(150);
+        const during = (await r.screen()).join('\n');
+        expect(during).not.toMatch(/[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] inner-task/);
+        await run;
+        await outer.done();
+        const lines = await r.screen();
+        expect(count(lines, 'Inner')).toBe(1);
+        expect(count(lines, '✓ inner-task')).toBe(1);
+        expect(count(lines, 'Outer')).toBe(1);
+    });
+
+    it('a tab in a label or a note is a space (H6)', async () => {
+        r = rig();
+        const list = await viewFor(r.ctx).tasks();
+        list.add('a\tb').start('x\ty');
+        expect((await r.screen()).join('\n')).toMatch(/a b {2}x y/);
+        await list.done();
+    });
+
+    it('the block comes back after 5 seconds when an image never settles (H6)', async () => {
+        r = rig();
+        const { timing } = await import('../lib/view/view-tasks');
+        const saved = timing.hold;
+        timing.hold = 150;
+        try {
+            (r.ctx.writer as any).writeImage = () => new Promise(() => {});
+            const list = await viewFor(r.ctx).tasks({ title: 'T' });
+            list.add('a').start();
+            (r.ctx.writer as any).writeImage('x');
+            await sleep(60);
+            expect(await r.screen()).not.toContain('T');
+            await sleep(300);
+            expect(count(await r.screen(), 'T')).toBe(1);
+            await list.done();
+        } finally {
+            timing.hold = saved;
+        }
     });
 });
