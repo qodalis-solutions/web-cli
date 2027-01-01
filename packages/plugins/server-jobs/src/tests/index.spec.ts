@@ -65,7 +65,7 @@ interface FakeServer {
 
 function createContext(
     servers: FakeServer[],
-    opts: { authService?: any; readLines?: (string | null)[]; confirm?: boolean | null } = {},
+    opts: { authService?: any; readLines?: (string | null)[]; confirm?: boolean | null; form?: Record<string, unknown> | null } = {},
 ) {
     const connections = new Map<string, any>();
     for (const s of servers) {
@@ -89,6 +89,8 @@ function createContext(
         tables: [] as { headers: string[]; rows: string[][] }[],
         /** The calls of `context.view`, as the test harness records them */
         views: [] as { kind: string; args: unknown[] }[],
+        /** The forms opened: their title, fields and the values submitted */
+        forms: [] as { title: string; fields: any[]; values: Record<string, unknown> | null }[],
     };
     const cellText = (c: any): string => (c === null || c === undefined ? '' : typeof c === 'object' ? c.text : String(c));
     const view = {
@@ -128,6 +130,20 @@ function createContext(
         reader: {
             readLine: async () => (readLines.length ? readLines.shift()! : ''),
             readConfirm: async () => ('confirm' in opts ? opts.confirm : true),
+            // The person changes only the fields of `opts.form`; the others keep their starting value.
+            readForm: async (title: string, fields: any[]) => {
+                if (opts.form === null) {
+                    out.forms.push({ title, fields, values: null });
+                    return null;
+                }
+                const values: Record<string, unknown> = {};
+                for (const f of fields) values[f.name] = f.name in (opts.form ?? {}) ? opts.form![f.name] : f.default;
+                const shown = fields.filter((f) => !f.when || f.when(values));
+                const submitted: Record<string, unknown> = {};
+                for (const f of shown) submitted[f.name] = values[f.name];
+                out.forms.push({ title, fields, values: submitted });
+                return submitted;
+            },
         },
         onAbort,
         signal: abortController.signal,
@@ -551,20 +567,27 @@ describe('server jobs sub-commands', () => {
         expect(out.info).toContain('  No log entries.');
     });
 
-    it('edit PUTs only the changed fields after confirmation', async () => {
+    it('edit is one form that starts from the job and PUTs only the changed fields after confirmation', async () => {
         const calls = installFetch({
             [`GET ${BASE}`]: { body: [JOB] },
             [`PUT ${BASE}/job-1`]: {},
         });
-        // description, group, schedule (empty -> interval asked), interval,
-        // retries, timeout, overlap policy
         const { context, out } = createContext(
             [{ name: 'one', url: 'http://srv1.test' }],
-            { readLines: ['New desc', '', '', '', '30s', '5', '', 'QUEUE'], confirm: true },
+            { form: { description: 'New desc', interval: '30s', maxRetries: 5, overlapPolicy: 'queue' }, confirm: true },
         );
 
         await run('edit', context, 'Cleanup');
 
+        expect(out.forms.length).toBe(1);
+        expect(out.forms[0].title).toBe('Edit job "Cleanup"');
+        const byName = (n: string) => out.forms[0].fields.find((f) => f.name === n);
+        expect(byName('description').default).toBe('Removes temp files');
+        expect(byName('group').default).toBe('maintenance');
+        expect(byName('schedule').default).toBe('*/5 * * * *');
+        expect(byName('maxRetries').default).toBe(3);
+        expect(byName('overlapPolicy').kind).toBe('select');
+        expect(byName('overlapPolicy').default).toBe('skip');
         const put = calls.find((c) => c.method === 'PUT')!;
         expect(put.url).toBe(`${BASE}/job-1`);
         expect(put.body).toEqual({
@@ -576,27 +599,38 @@ describe('server jobs sub-commands', () => {
         expect(out.success).toEqual(['Job "Cleanup" updated successfully.']);
     });
 
+    it('edit hides the interval while the schedule is changed', async () => {
+        const calls = installFetch({ [`GET ${BASE}`]: { body: [JOB] }, [`PUT ${BASE}/job-1`]: {} });
+        const { context, out } = createContext(
+            [{ name: 'one', url: 'http://srv1.test' }],
+            { form: { schedule: '0 * * * *', interval: '30s' }, confirm: true },
+        );
+        await run('edit', context, 'Cleanup');
+        expect(out.forms[0].values).not.toEqual(jasmine.objectContaining({ interval: jasmine.anything() }));
+        expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ schedule: '0 * * * *' });
+    });
+
     it('edit sets max concurrent runs', async () => {
-        // description, group, schedule, interval, retries, timeout, overlap policy, max concurrent runs
         const calls = installFetch({ [`GET ${BASE}`]: { body: [JOB] }, [`PUT ${BASE}/job-1`]: {} });
         const { context } = createContext(
             [{ name: 'one', url: 'http://srv1.test' }],
-            { readLines: ['', '', '', '', '', '', '', '', '3'], confirm: true },
+            { form: { maxConcurrentRuns: 3 }, confirm: true },
         );
         await run('edit', context, 'Cleanup');
         expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({ maxConcurrentRuns: 3 });
     });
 
-    it('edit keeps max concurrent runs when the answer is not a whole number of at least 1', async () => {
-        const calls2 = installFetch({ [`GET ${BASE}`]: { body: [JOB] } });
-        const { context: ctx2, out: out2 } = createContext(
-            [{ name: 'one', url: 'http://srv1.test' }],
-            { readLines: ['', '', '', '', '', '', '', '', '0'], confirm: true },
-        );
-        await run('edit', ctx2, 'Cleanup');
-        expect(out2.info.join('\n')).toContain('Max concurrent runs must be a whole number of at least 1');
-        expect(out2.info).toContain('No changes made.');
-        expect(calls2.some((c) => c.method === 'PUT')).toBeFalse();
+    it('edit refuses, in the form, a max concurrent runs that is not a whole number of at least 1', async () => {
+        installFetch({ [`GET ${BASE}`]: { body: [JOB] } });
+        const { context, out } = createContext([{ name: 'one', url: 'http://srv1.test' }], { form: {}, confirm: true });
+        await run('edit', context, 'Cleanup');
+        const validate = out.forms[0].fields.find((f) => f.name === 'maxConcurrentRuns').validate;
+        expect(validate(0, {})).toBe('Max concurrent runs must be a whole number of at least 1.');
+        expect(validate(1.5, {})).toBe('Max concurrent runs must be a whole number of at least 1.');
+        expect(validate(2, {})).toBeNull();
+        const retries = out.forms[0].fields.find((f) => f.name === 'maxRetries').validate;
+        expect(retries(-1, {})).toBe('Max retries must be a whole number of at least 0.');
+        expect(retries(0, {})).toBeNull();
     });
 
     it('info shows intervals and timeouts in either form, and the runs going now', async () => {
@@ -623,14 +657,14 @@ describe('server jobs sub-commands', () => {
 
         const { context, out } = createContext(
             [{ name: 'one', url: 'http://srv1.test' }],
-            { readLines: [] },
+            { form: {} },
         );
         await run('edit', context, 'Cleanup');
         expect(out.info).toContain('No changes made.');
 
         const { context: ctx2, out: out2 } = createContext(
             [{ name: 'one', url: 'http://srv1.test' }],
-            { readLines: ['changed'], confirm: false },
+            { form: { description: 'changed' }, confirm: false },
         );
         await run('edit', ctx2, 'Cleanup');
         expect(out2.info).toContain('Edit cancelled.');
@@ -751,7 +785,7 @@ describe('server jobs with several servers', () => {
             [`GET ${BASE}`]: { body: [JOB] },
             [`GET ${BASE2}`]: { body: [JOB] },
         });
-        const { context, out } = createContext(servers, { readLines: ['x'] });
+        const { context, out } = createContext(servers, { form: { description: 'x' } });
 
         await run('edit', context, 'Cleanup');
 
@@ -805,7 +839,7 @@ describe('server jobs tags', () => {
             [`PUT ${BASE}/job-1`]: {},
         });
         const { context } = createContext([{ name: 'one', url: 'http://srv1.test' }], {
-            readLines: ['', '', '-'],
+            form: { tags: '-' },
             confirm: true,
         });
 
@@ -818,29 +852,24 @@ describe('server jobs tags', () => {
 // ── Edit cancellation ───────────────────────────────────────
 
 describe('server jobs edit cancellation', () => {
-    // description, group, tags, schedule (empty -> interval), interval, retries,
-    // timeout, overlap policy
-    const answers = ['New desc', 'grp', 'a, b,a', '', '30s', '5', '1m', 'queue'];
+    const answers = { description: 'New desc', group: 'grp', tags: 'a, b,a', interval: '30s', maxRetries: 5, timeout: '1m', overlapPolicy: 'queue' };
 
-    for (let i = 0; i < answers.length; i++) {
-        it(`Ctrl+C at prompt ${i + 1} cancels without sending changes`, async () => {
-            const calls = installFetch({
-                [`GET ${BASE}`]: { body: [JOB] },
-                [`PUT ${BASE}/job-1`]: {},
-            });
-            const readLines: (string | null)[] = [...answers.slice(0, i), null, ...answers.slice(i + 1)];
-            const { context, out } = createContext(
-                [{ name: 'one', url: 'http://srv1.test' }],
-                { readLines, confirm: true },
-            );
-
-            await run('edit', context, 'Cleanup');
-
-            expect(calls.some((c) => c.method === 'PUT')).toBeFalse();
-            expect(out.info).toContain('Edit cancelled.');
-            expect(out.success).toEqual([]);
+    it('Esc in the form cancels without sending changes', async () => {
+        const calls = installFetch({
+            [`GET ${BASE}`]: { body: [JOB] },
+            [`PUT ${BASE}/job-1`]: {},
         });
-    }
+        const { context, out } = createContext(
+            [{ name: 'one', url: 'http://srv1.test' }],
+            { form: null, confirm: true },
+        );
+
+        await run('edit', context, 'Cleanup');
+
+        expect(calls.some((c) => c.method === 'PUT')).toBeFalse();
+        expect(out.info.filter((l) => l === 'Edit cancelled.').length).toBe(1);
+        expect(out.success).toEqual([]);
+    });
 
     it('Ctrl+C at the confirmation cancels', async () => {
         const calls = installFetch({
@@ -849,7 +878,7 @@ describe('server jobs edit cancellation', () => {
         });
         const { context, out } = createContext(
             [{ name: 'one', url: 'http://srv1.test' }],
-            { readLines: ['New desc'], confirm: null },
+            { form: { description: 'New desc' }, confirm: null },
         );
 
         await run('edit', context, 'Cleanup');
@@ -867,9 +896,9 @@ describe('server jobs edit cancellation', () => {
             [{ name: 'one', url: 'http://srv1.test' }],
             { confirm: true },
         );
-        context.reader.readLine = async () => {
+        context.reader.readForm = async () => {
             abortController.abort();
-            return 'typed';
+            return { description: 'typed' };
         };
 
         await run('edit', context, 'Cleanup');
@@ -885,7 +914,7 @@ describe('server jobs edit cancellation', () => {
         });
         const { context, out } = createContext(
             [{ name: 'one', url: 'http://srv1.test' }],
-            { readLines: answers, confirm: true },
+            { form: answers, confirm: true },
         );
 
         await run('edit', context, 'Cleanup');

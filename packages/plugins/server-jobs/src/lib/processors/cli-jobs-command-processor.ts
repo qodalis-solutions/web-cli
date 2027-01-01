@@ -1219,103 +1219,66 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
             context.writer.writeInfo('Edit cancelled.');
         };
         const aborted = () => !!context.signal?.aborted;
-        /** The answer, or null when the user cancelled. */
-        const ask = async (prompt: string): Promise<string | null> => {
-            if (aborted()) return null;
-            const answer = await context.reader.readLine(prompt);
-            return answer == null || aborted() ? null : answer.trim();
-        };
 
         try {
-            context.writer.writeln(
-                `Editing job "${context.writer.wrapInColor(stripControlChars(job.name), CliForegroundColor.Cyan)}" on server ${name}`,
-            );
-            context.writer.writeln(
-                'Press Enter to keep current value, or type a new value. Ctrl+C cancels.',
-            );
-            context.writer.writeln('');
+            // Everything a server supplied is shown without control characters.
+            const clean = (v: unknown): string => stripControlChars(String(v ?? ''));
+            const currentSchedule = clean(job.schedule);
+            const currentTags = formatTags(job.tags?.map((t) => stripControlChars(t)));
+            const wholeAtLeast = (label: string, least: number) => (v: unknown) =>
+                v === null || v === undefined || (typeof v === 'number' && Number.isInteger(v) && v >= least)
+                    ? null
+                    : `${label} must be a whole number of at least ${least}.`;
+
+            if (aborted()) return cancelled();
+            const answers = await context.reader.readForm(`Edit job "${clean(job.name)}"`, [
+                { name: 'description', label: 'Description', kind: 'text', default: clean(job.description), help: `On server ${name}. Enter keeps a value; nothing changes until you confirm.` },
+                { name: 'group', label: 'Group', kind: 'text', default: clean(job.group), placeholder: 'none' },
+                { name: 'tags', label: 'Tags', kind: 'text', default: currentTags === '-' ? '' : currentTags, placeholder: 'comma-separated; empty clears', help: 'Comma-separated tags; empty (or -) clears them.' },
+                { name: 'schedule', label: 'Cron schedule', kind: 'text', default: currentSchedule, placeholder: 'none' },
+                {
+                    name: 'interval',
+                    label: 'Interval',
+                    kind: 'text',
+                    default: clean(formatSpan(job.interval)),
+                    placeholder: 'e.g. 30s, 5m',
+                    // A new schedule replaces the interval, as the old prompts skipped it then.
+                    when: (v) => String(v['schedule'] ?? '').trim() === currentSchedule,
+                },
+                { name: 'maxRetries', label: 'Max retries', kind: 'number', default: job.maxRetries, min: 0, validate: wholeAtLeast('Max retries', 0) },
+                { name: 'timeout', label: 'Timeout', kind: 'text', default: clean(formatSpan(job.timeout)), placeholder: 'e.g. 5m, 1h' },
+                {
+                    name: 'overlapPolicy',
+                    label: 'Overlap policy',
+                    kind: 'select',
+                    default: String(job.overlapPolicy ?? 'skip').toLowerCase(),
+                    options: [
+                        { label: 'skip', value: 'skip', description: 'drop the new run' },
+                        { label: 'queue', value: 'queue', description: 'run it when the current one ends' },
+                        { label: 'cancel', value: 'cancel', description: 'stop the current run' },
+                    ],
+                },
+                { name: 'maxConcurrentRuns', label: 'Max concurrent runs', kind: 'number', default: job.maxConcurrentRuns ?? 1, min: 1, validate: wholeAtLeast('Max concurrent runs', 1) },
+            ]);
+            if (answers == null || aborted()) return cancelled();
 
             const update: UpdateJobRequest = {};
+            const text = (key: string): string => String(answers[key] ?? '').trim();
+            const changed = (key: string, current: string): boolean => text(key) !== current.trim();
 
-            // Description
-            const newDesc = await ask(`Description [${job.description}]: `);
-            if (newDesc == null) return cancelled();
-            if (newDesc) update.description = newDesc;
-
-            // Group
-            const newGroup = await ask(`Group [${job.group ?? 'none'}]: `);
-            if (newGroup == null) return cancelled();
-            if (newGroup) update.group = newGroup;
-
-            // Tags (comma-separated; "-" clears them)
-            const newTags = await ask(`Tags, comma-separated, - for none [${formatTags(job.tags)}]: `);
-            if (newTags == null) return cancelled();
-            if (newTags.trim() === '-') update.tags = null;
-            else if (newTags.trim()) update.tags = parseTagArgs(newTags);
-
-            // Schedule
-            const currentSchedule =
-                job.schedule ??
-                (formatSpan(job.interval) ? `interval: ${formatSpan(job.interval)}` : 'none');
-            const newSchedule = await ask(
-                `Cron schedule [${currentSchedule}]: `,
-            );
-            if (newSchedule == null) return cancelled();
-            if (newSchedule) update.schedule = newSchedule;
-
-            // Interval
-            if (!newSchedule) {
-                const newInterval = await ask(
-                    `Interval (e.g. 30s, 5m) [${formatSpan(job.interval) ?? 'none'}]: `,
-                );
-                if (newInterval == null) return cancelled();
-                if (newInterval) update.interval = newInterval;
+            if (text('description') && changed('description', clean(job.description))) update.description = text('description');
+            if (text('group') && changed('group', clean(job.group))) update.group = text('group');
+            if (changed('tags', currentTags === '-' ? '' : currentTags)) {
+                const cleared = text('tags') === '' || text('tags') === '-';
+                if (!cleared) update.tags = parseTagArgs(text('tags'));
+                else if (job.tags?.length) update.tags = null;
             }
-
-            // Max retries
-            const newRetries = await ask(`Max retries [${job.maxRetries}]: `);
-            if (newRetries == null) return cancelled();
-            if (newRetries) {
-                const parsed = parseInt(newRetries, 10);
-                if (!isNaN(parsed)) {
-                    update.maxRetries = parsed;
-                }
-            }
-
-            // Timeout
-            const newTimeout = await ask(
-                `Timeout (e.g. 5m, 1h) [${formatSpan(job.timeout) ?? 'none'}]: `,
-            );
-            if (newTimeout == null) return cancelled();
-            if (newTimeout) update.timeout = newTimeout;
-
-            // Overlap policy
-            const newOverlap = await ask(
-                `Overlap policy (skip/queue/cancel) [${job.overlapPolicy}]: `,
-            );
-            if (newOverlap == null) return cancelled();
-            if (
-                newOverlap &&
-                ['skip', 'queue', 'cancel'].includes(newOverlap.toLowerCase())
-            ) {
-                update.overlapPolicy = newOverlap.toLowerCase();
-            }
-
-            // Max concurrent runs
-            const newMax = await ask(
-                `Max concurrent runs [${job.maxConcurrentRuns ?? 1}]: `,
-            );
-            if (newMax == null) return cancelled();
-            if (newMax) {
-                const parsed = Number(newMax);
-                if (Number.isInteger(parsed) && parsed >= 1) {
-                    update.maxConcurrentRuns = parsed;
-                } else {
-                    context.writer.writeWarning(
-                        'Max concurrent runs must be a whole number of at least 1; kept as it was.',
-                    );
-                }
-            }
+            if (text('schedule') && changed('schedule', currentSchedule)) update.schedule = text('schedule');
+            if ('interval' in answers && text('interval') && changed('interval', clean(formatSpan(job.interval)))) update.interval = text('interval');
+            if (typeof answers['maxRetries'] === 'number' && answers['maxRetries'] !== job.maxRetries) update.maxRetries = answers['maxRetries'];
+            if (text('timeout') && changed('timeout', clean(formatSpan(job.timeout)))) update.timeout = text('timeout');
+            if (text('overlapPolicy') && text('overlapPolicy') !== String(job.overlapPolicy ?? 'skip').toLowerCase()) update.overlapPolicy = text('overlapPolicy');
+            if (typeof answers['maxConcurrentRuns'] === 'number' && answers['maxConcurrentRuns'] !== (job.maxConcurrentRuns ?? 1)) update.maxConcurrentRuns = answers['maxConcurrentRuns'];
 
             // Check if anything changed
             if (Object.keys(update).length === 0) {
