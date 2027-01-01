@@ -69,7 +69,10 @@ export interface CliViewTab {
     title: string;
     /** Short text after the title, dim: a count or a state. */
     badge?: string;
-    /** Draws the tab with the same view methods a command uses; called the first time the tab is shown. */
+    /**
+     * Draws the tab with the same view methods a command uses; called the first time the tab is shown (and again when the
+     * terminal's width changed). Use only the `view` and `writer` it is given: anything written elsewhere, and prompts, are not part of the tab.
+     */
     render: (view: ICliOutputView, writer: ICliTerminalWriter) => void | Promise<void>;
 }
 

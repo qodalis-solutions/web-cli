@@ -75,8 +75,18 @@ tabs(tabs: CliViewTab[], options?: CliViewTabsOptions): Promise<number | null>; 
   current width (the same look as on the terminal: tables, key-values, badges, links) instead of writing. While it renders, the
   body shows `◐ Loading…` dim; a `render` that throws shows `✕ <message>` in that tab only. After a resize the current tab is
   rendered again at the new width (others when next shown).
-- Closing: the frame is erased and the scrollback gets `title · <tab title>` (bold; only the tab title without a title option),
-  then ALL lines of the tab that was showing — as if the command had printed that tab normally.
+- Drawn on the alternate screen: the view is a full-screen program (`context.enterFullScreenMode`, like a pager), uses the whole
+  height (the tab's lines get `rows − 4` rows with a title, `rows − 3` without, `↑ n more` / `↓ n more` taking two of them when
+  it scrolls; below 5 rows: the tab row and as many lines as fit, no help row), and a resize only redraws the screen. While it is
+  open `context.reader.read*` and a nested `view.tabs` reject with `Not available while a tabbed view is open`.
+- Closing: the alternate screen is left and the normal screen gets `title · <tab title>` (bold; only the tab title without a
+  title option), then ALL lines of the tab that was showing — as if the command had printed that tab normally (the last good
+  lines when the tab is being rendered again). Ctrl+C and the command's abort leave `✕ <title>  cancelled` (dim; the current tab's
+  title without a title option) and resolve `null`.
+- A tab's `render` gets a view and a writer that collect lines: the writer is the terminal's own (same glyphs and colours); only
+  `writeImage`, `writeToFile` and `tasks()` throw `Not available inside a tab`.
+- A resize renders again only when the width changed, never two renders of a tab at once, and the old lines stay until the new
+  ones are ready.
 - Captured / piped output, and a terminal that is not interactive: no frame; every tab is printed in order as
   `view.section(<tab title>)` followed by its content; resolves `0`.
 - One tab: printed directly, no frame. Zero tabs: nothing, resolves `null`.
@@ -93,7 +103,7 @@ of first appearance (fields without one belong to a first section named by `CliF
     ❯ Name      ada▏
       Email
       [ Submit ]
-  tab next · ctrl+→ section · ctrl+s submit · esc cancel
+  tab next · pgdn section · ctrl+s submit · esc cancel
 ```
 
 - Only the current section's fields are drawn. Ctrl+→ / Ctrl+← and PageDown / PageUp switch section (wrapping); Tab past the last

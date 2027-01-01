@@ -122,11 +122,26 @@ export class CliInputReader implements ICliInputReader {
     /** Chunks already loaded, by loader: a later prompt of the same kind needs no placeholder. */
     private readonly loaded = new WeakMap<object, unknown>();
 
+    /** While set, every prompt is refused with this message (a full-screen view owns the terminal). */
+    private locked?: string;
+
+    /**
+     * Refuses every prompt with `message` until the returned function is called: a command's code that runs while a
+     * full-screen view is open must not queue a prompt behind it. @internal
+     */
+    lockInput(message: string): () => void {
+        this.locked = message;
+        return () => {
+            if (this.locked === message) this.locked = undefined;
+        };
+    }
+
     private async readLazy<M, T>(
         what: string,
         load: () => Promise<M>,
         create: (module: M, resolve: (value: T | null) => void) => IInputMode,
     ): Promise<T | null> {
+        if (this.locked) throw new Error(this.locked);
         // Nothing is open or waiting: open now, so the placeholder already holds the keyboard when this returns
         if (this.waiting === 0) {
             return this.track(this.open(what, load, create));
@@ -247,18 +262,6 @@ export class CliInputReader implements ICliInputReader {
         setTimeout(drop, dropAfterMs);
     }
 
-    /**
-     * Opens a mode of another module on this reader's host, the way the prompts open (lazy chunk, keys typed while
-     * it loads are kept, one at a time, the command's abort cancels it). `context.view.tabs` uses it. @internal
-     */
-    readMode<M, T>(
-        what: string,
-        load: () => Promise<M>,
-        create: (module: M, resolve: (value: T | null) => void, host: InputModeHost) => IInputMode,
-    ): Promise<T | null> {
-        return this.readLazy(what, load, (m, resolve: (v: T | null) => void) => create(m, resolve, this.host));
-    }
-
     readLine(prompt: string, options?: CliLineOptions): Promise<string | null> {
         return this.readLazy('line', this.loaders.line, (m, resolve: (v: string | null) => void) =>
             new m.LineInputMode(this.host, resolve, prompt, options));
@@ -324,6 +327,7 @@ export class CliInputReader implements ICliInputReader {
     }
 
     async readSteps(steps: CliStep[], _options?: CliStepsOptions): Promise<Record<string, unknown> | null> {
+        if (this.locked) throw new Error(this.locked);
         // Keys typed while the code loads are held (a first step may ask for a password) and go to the first prompt
         const held = await this.loadHeld('steps', this.loaders.steps, this.pendingKeys.splice(0));
         if (!held) return null;

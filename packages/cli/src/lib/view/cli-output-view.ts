@@ -12,7 +12,8 @@ import {
     ICliTerminalWriter,
 } from '@qodalis/cli-core';
 import { CapturingTerminalWriter } from '../services/capturing-terminal-writer';
-import type { CliInputReader } from '../services/cli-input-reader';
+import { CliTerminalWriter } from '../services/cli-terminal-writer';
+import type { MakeWriter } from './view-tabs';
 import type { ViewEnv } from './view-style';
 
 type Renderer = typeof import('./view-renderer');
@@ -145,18 +146,28 @@ export class CliOutputView implements ICliOutputView {
         });
     }
 
+    /** A tabbed view is open: what runs meanwhile (a tab's `render`) may not open another. */
+    private tabsOpen = false;
+
     async tabs(tabs: CliViewTab[], options?: CliViewTabsOptions): Promise<number | null> {
+        if (this.tabsOpen) throw new Error('Not available while a tabbed view is open');
         if (!tabs.length) return null;
-        const env = this.env();
-        const reader = this.context.reader as Partial<CliInputReader> | undefined;
-        // A terminal with a person at it: the tabbed view is a mode of the input reader; anything else prints the tabs
-        if (tabs.length > 1 && !env.captured && reader?.readMode) {
-            return reader.readMode<TabsModule, number>('tabs', viewChunks.tabs, (m, resolve, host) => new m.ViewTabsMode(host, resolve, tabs, options, (cols) => ({ ...env, cols })));
-        }
         const m = await viewChunks.tabs().catch(() => {
             throw new Error('Could not load the tabs view. Run the command again.');
         });
-        return m.printTabs(this, this.context.writer, tabs);
+        const context = this.context;
+        const env = this.env();
+        const makeWriter: MakeWriter = (terminal) => new CliTerminalWriter(terminal as never);
+        this.tabsOpen = true;
+        try {
+            // A terminal with a person at it shows the tabs on the alternate screen; anything else prints them
+            if (tabs.length > 1 && !env.captured && context.terminal && typeof context.enterFullScreenMode === 'function') {
+                return await m.runTabs(context, tabs, options, (cols) => ({ ...env, cols }), makeWriter);
+            }
+            return await m.printTabs(this, context.writer, env, tabs, makeWriter);
+        } finally {
+            this.tabsOpen = false;
+        }
     }
 
     badge(status: CliViewStatus, label?: string): string {
