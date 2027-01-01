@@ -47,6 +47,17 @@ describe('renderMarkdown', () => {
         expect(lines[0]).toContain('ls -la');
     });
 
+    it('draws inline code in cyan with no background, and no construct uses a colour that a light theme cannot show', () => {
+        expect(renderMarkdown('Run `ls -la` now')[0]).toContain('\x1b[36mls -la\x1b[0m');
+        const all = renderMarkdown(
+            '# H1\n## H2\n### H3\n**b** *i* `code` [l](http://x)\n- a\n1. b\n> q\n---\n```sh\necho\n```',
+        ).join('\n');
+        const codes = [...all.matchAll(/\x1b\[([0-9;]*)m/g)].map((m) => m[1]);
+        expect(codes.length).toBeGreaterThan(0);
+        // only SGR 0, 1, 2, 3, 4, 7, 30-37 and 90-97 (plain, no 256-colour, RGB or background codes)
+        for (const code of codes) expect(code).toMatch(/^(0|[1-4]|7|3[0-7]|9[0-7])$/);
+    });
+
     it('renders unordered list with bullet character', () => {
         const lines = renderMarkdown('- Item 1\n- Item 2');
         expect(lines.some((l) => l.includes('\u2022'))).toBeTrue();

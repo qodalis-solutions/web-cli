@@ -8,7 +8,6 @@ const FG_YELLOW = '\x1b[33m';
 const FG_CYAN = '\x1b[36m';
 const FG_GREEN = '\x1b[32m';
 const FG_WHITE = '\x1b[97m';
-const BG_DARK = '\x1b[48;5;236m';
 
 function wrap(text: string, ...codes: string[]): string {
     return codes.join('') + text + RESET;
@@ -76,7 +75,7 @@ function applyInline(text: string): string {
     // Italic *text* or _text_
     text = text.replace(/(?<!\*)\*([^*]+)\*(?!\*)|(?<!_)_([^_]+)_(?!_)/g, (_, a, b) => wrap(a ?? b, ITALIC));
     // Inline code `text`
-    text = text.replace(/`([^`]+)`/g, (_, code) => wrap(code, FG_GREEN, BG_DARK));
+    text = text.replace(/`([^`]+)`/g, (_, code) => wrap(code, FG_CYAN));
     // Links [text](url)
     text = text.replace(/\[(.+?)\]\((.+?)\)/g, (_, label, url) =>
         wrap(label, UNDERLINE, FG_CYAN) + wrap(` (${url})`, DIM),
