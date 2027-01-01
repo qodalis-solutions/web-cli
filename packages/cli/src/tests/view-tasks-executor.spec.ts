@@ -295,6 +295,23 @@ describe('context.view.tasks through the executor', () => {
         await list.done();
     });
 
+    /** The engine's own reader on the rig's terminal: it writes its question straight to the terminal. */
+    function useRealReader(): any[] {
+        const modes: any[] = [];
+        const host: any = {
+            onAbort: r.ctx.onAbort,
+            terminal: r.term,
+            filePickerProvider: new NoopFilePickerProvider(),
+            writeToTerminal: (t: string) => r.term.write(t),
+            getTerminalRows: () => 24,
+            getTerminalCols: () => 80,
+            pushMode: (m: any) => (modes.push(m), m.activate?.()),
+            popMode: () => modes.pop(),
+        };
+        (r.ctx as any).reader = new CliInputReader(host);
+        return modes;
+    }
+
     /** After the run resolved: no block, no interval, input works. */
     async function expectFinal(): Promise<void> {
         expect(r.bar.isRunning).withContext('input locked').toBeFalse();
@@ -642,18 +659,7 @@ describe('context.view.tasks through the executor', () => {
 
     it('the real reader\'s question is visible during a live list and a typed answer resolves it (X1)', async () => {
         r = rig();
-        const modes: any[] = [];
-        const host: any = {
-            onAbort: r.ctx.onAbort,
-            terminal: r.term,
-            filePickerProvider: new NoopFilePickerProvider(),
-            writeToTerminal: (t: string) => r.term.write(t),
-            getTerminalRows: () => 24,
-            getTerminalCols: () => 80,
-            pushMode: (m: any) => (modes.push(m), m.activate?.()),
-            popMode: () => modes.pop(),
-        };
-        (r.ctx as any).reader = new CliInputReader(host);
+        const modes = useRealReader();
         const list = await viewFor(r.ctx).tasks({ title: 'Work' });
         list.add('a').start();
         await sleep(150);
@@ -687,5 +693,21 @@ describe('context.view.tasks through the executor', () => {
         expect(lines).toContain('✓ b  late');
         expect(lines.join('\n')).not.toContain('– a');
         await list.done();
+    });
+
+    it('Ctrl+C during a question starts the final block on its own line (X3)', async () => {
+        r = rig();
+        const list = await viewFor(r.ctx).tasks({ title: 'Work' });
+        list.add('a').start();
+        await sleep(100);
+        useRealReader();
+        void (r.ctx.reader as any).readLine('Proceed? ').catch(() => null);
+        await sleep(100);
+        (r.ctx.onAbort as Subject<void>).next();
+        const lines = await r.screen();
+        // never glued to the question (the real reader clears its own line on Ctrl+C; a line it leaves behind stays whole)
+        expect(lines.filter((l) => l.includes('Proceed?') && (l.includes('Work') || l.includes('✕'))).length).toBe(0);
+        expect(lines).toContain('Work');
+        expect(lines).toContain('✕ a  cancelled');
     });
 });

@@ -117,7 +117,6 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
     let paused = 0;
     /** A full-screen program runs: leaving it shows the prompt, which must not end the list. */
     let inFullScreen = false;
-    let liftedInput: (() => void) | undefined;
     const busy = () => midLine || writing > 0 || holds > 0 || closing || paused > 0;
     const erase = () => {
         if (!drawnRows) return '';
@@ -255,7 +254,8 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         stopTimer?.();
         imageTimers.forEach(clearTimeout);
         undo.splice(0).reverse().forEach((fn) => fn());
-        if (midLine) out('\r\n');
+        // The cursor is behind a question or a half line: the final block starts on its own line
+        if (midLine || paused > 0) out('\r\n');
         midLine = false;
         paint(true);
         if (cursorHidden) out('\x1b[?25h');
