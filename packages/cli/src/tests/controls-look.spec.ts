@@ -468,4 +468,15 @@ describe('the look of every prompt (D0)', () => {
         expect(await host.screen()).toEqual(['✕ Pick  cancelled']);
         expect(host.prompts).toBe(0);
     });
+
+    it('the command\'s abort cancels an open line prompt', async () => {
+        open();
+        const result = reader.readLine('Name: ');
+        await until(() => host.written.length > 0);
+        await host.key('a');
+        host.onAbort.next();
+        expect(await result).toBeNull();
+        expect(await host.screen()).toEqual(['✕ Name  cancelled']);
+        expect(host.prompts).toBe(0);
+    });
 });

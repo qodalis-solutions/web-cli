@@ -400,4 +400,41 @@ describe('the value prompts (number, slider, date, line, password)', () => {
             expect(screen[0]).toMatch(/^✕ Count {2}cancelled$/);
         });
     });
+
+    describe('small terminals and wide characters', () => {
+        it('the date grid hides below 24x12 and comes back when the terminal grows', async () => {
+            open(80, 24);
+            const result = reader.readDate('Day:', { default: '2024-01-31' });
+            await until(() => host.ready);
+            const grid = async () => (await host.screen()).some((l) => l.includes('Mo Tu We Th Fr Sa Su'));
+            expect(await grid()).toBeTrue();
+            host.resize(80, 10);
+            expect(await grid()).toBeFalse();
+            host.resize(80, 24);
+            expect(await grid()).toBeTrue();
+            host.resize(20, 24);
+            expect(await grid()).toBeFalse();
+            host.resize(80, 24);
+            await host.key('\r');
+            expect(await result).toBe('2024-01-31');
+        });
+
+        it('the placeholder cursor and the revealed password cursor count cells', async () => {
+            open();
+            reader.readLine('Name: ', { placeholder: '日本語' });
+            await until(() => host.ready);
+            const screen = await host.screen();
+            expect(screen[0]).toBe('? Name: 日本語');
+            expect(await host.cursorX()).toBe('? Name: '.length);
+            host.terminal.dispose();
+            open();
+            reader.readPassword('Pw: ', { reveal: true });
+            await until(() => host.ready);
+            const base = await host.cursorX();
+            await host.type('日本');
+            expect(await host.cursorX()).toBe(base + 2);
+            await host.key('\x12');
+            expect(await host.cursorX()).toBe(base + 4);
+        });
+    });
 });
