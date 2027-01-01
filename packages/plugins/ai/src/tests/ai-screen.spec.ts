@@ -320,6 +320,7 @@ describe('ai chat and show', () => {
         expect(rig.prompts[0]).toContain('ai');
         expect(rig.prompts[0]).toContain('❯');
         expect(rig.prompts[0]).toContain('\x1b[35m');
+        expect(rig.textOptions[0]).toEqual({ submit: 'enter' });
         const hint = rig.out.find((l) => l.includes('Ctrl+C'))!;
         expect(hint).toBeDefined();
         expect(hint).toContain('empty line');

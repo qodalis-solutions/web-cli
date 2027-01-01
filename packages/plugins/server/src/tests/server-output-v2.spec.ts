@@ -611,6 +611,48 @@ describe('Server output v2: requests and prompts', () => {
             .toEqual({ streamId: 's', id: 'p3', value: 'secret' });
     });
 
+    it('maps the number, date and text prompt kinds to the reader', async () => {
+        const reader = {
+            readNumber: jasmine.createSpy('readNumber').and.resolveTo(15),
+            readDate: jasmine.createSpy('readDate').and.resolveTo('2027-02-03'),
+            readText: jasmine.createSpy('readText').and.resolveTo('a\nb'),
+            readLine: jasmine.createSpy('readLine').and.resolveTo('fallback'),
+        };
+        const { context } = fakeContext({ interactive: true, reader });
+        expect(
+            await askServerPrompt(
+                { streamId: 's', id: 'p1', kind: 'number', message: 'Count', default: 10, min: 0, max: 100, step: 5 } as any,
+                context,
+            ),
+        ).toEqual({ streamId: 's', id: 'p1', value: 15 });
+        expect(reader.readNumber).toHaveBeenCalledWith('Count', { default: 10, min: 0, max: 100, step: 5 });
+        expect(
+            await askServerPrompt(
+                { streamId: 's', id: 'p2', kind: 'date', message: 'When', default: '2027-01-01', min: '2027-01-01', max: '2027-12-31' } as any,
+                context,
+            ),
+        ).toEqual({ streamId: 's', id: 'p2', value: '2027-02-03' });
+        expect(reader.readDate).toHaveBeenCalledWith('When', { default: '2027-01-01', min: '2027-01-01', max: '2027-12-31' });
+        expect(
+            await askServerPrompt(
+                { streamId: 's', id: 'p3', kind: 'text', message: 'Notes', default: 'x', placeholder: 'say' } as any,
+                context,
+            ),
+        ).toEqual({ streamId: 's', id: 'p3', value: 'a\nb' });
+        expect(reader.readText).toHaveBeenCalledWith('Notes', { default: 'x', placeholder: 'say' });
+        expect(
+            await askServerPrompt({ streamId: 's', id: 'p4', kind: 'weird', message: 'Name' } as any, context),
+        ).toEqual({ streamId: 's', id: 'p4', value: 'fallback' });
+        expect(reader.readLine).toHaveBeenCalled();
+    });
+
+    it('cancels a number prompt the user cancelled', async () => {
+        const reader = { readNumber: jasmine.createSpy().and.resolveTo(null) };
+        const { context } = fakeContext({ interactive: true, reader });
+        expect(await askServerPrompt({ streamId: 's', id: 'p1', kind: 'number', message: 'N' } as any, context))
+            .toEqual({ streamId: 's', id: 'p1', cancelled: true });
+    });
+
     it('cancels prompts of a request that is not interactive without asking', async () => {
         const stream = sseStream();
         const posted: any[] = [];

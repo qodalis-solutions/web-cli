@@ -26,7 +26,7 @@ export async function askServerPrompt(
         .map((o) => ({ label: escapeControl(o.label ?? o.value), value: o.value }));
     const reader = context.reader;
 
-    let value: boolean | string | string[] | null;
+    let value: boolean | number | string | string[] | null;
     switch (prompt.kind) {
         case 'confirm':
             value = await reader.readConfirm(message, typeof prompt.default === 'boolean' ? prompt.default : false);
@@ -48,6 +48,31 @@ export async function askServerPrompt(
         }
         case 'password':
             value = await reader.readPassword(linePrompt(message));
+            break;
+        case 'number': {
+            const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+            value = await reader.readNumber(message, {
+                default: num(prompt.default),
+                min: num(prompt.min),
+                max: num(prompt.max),
+                step: num(prompt.step),
+            });
+            break;
+        }
+        case 'date': {
+            const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+            value = await reader.readDate(message, {
+                default: str(prompt.default),
+                min: str(prompt.min),
+                max: str(prompt.max),
+            });
+            break;
+        }
+        case 'text':
+            value = await reader.readText(message, {
+                default: typeof prompt.default === 'string' ? prompt.default : undefined,
+                placeholder: typeof prompt.placeholder === 'string' ? escapeControl(prompt.placeholder) : undefined,
+            });
             break;
         case 'input':
         default:

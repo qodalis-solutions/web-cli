@@ -147,7 +147,7 @@ class CliAiChatProcessor implements ICliCommandProcessor {
             let failedTurn = resumed;
             for (;;) {
                 if (context.signal?.aborted) break;
-                const line = await context.reader.readLine(`\x1b[35m${tr(context, 'cli.ai.chat_prompt', 'ai ❯')}\x1b[0m `);
+                const line = await context.reader.readText(`\x1b[35m${tr(context, 'cli.ai.chat_prompt', 'ai ❯')}\x1b[0m `, { submit: 'enter' });
                 if (line === null || !line.trim()) break;
                 if (!id) id = (await client.create()).id;
                 const conversationId = id;

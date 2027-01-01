@@ -151,7 +151,7 @@ async function runInteractiveFlow(
 
     let description: string | undefined;
     if (addDescription) {
-        const desc = await reader.readLine(type.descriptionPrompt);
+        const desc = await reader.readText(type.descriptionPrompt, { submit: 'ctrl-enter' });
         if (desc?.trim()) {
             description = desc.trim();
         }

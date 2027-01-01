@@ -306,6 +306,13 @@ describe('debugModule', () => {
             expect(url.searchParams.get('body')).toContain('**Core Version:** 8.8.8');
         });
 
+        it('takes a multi-line description into the issue body', async () => {
+            harness.setReaderResponses(true, 'It crashed.\nTwice.', true);
+            await harness.execute('feedback report-bug Crash');
+            const url = new URL(open.calls.mostRecent().args[0] as string);
+            expect(url.searchParams.get('body')).toContain('## Description\n\nIt crashed.\nTwice.');
+        });
+
         it('says the version is unknown without the diagnostics service, never takes it from this package', async () => {
             await harness.execute('feedback report-bug Crash');
             const url = new URL(open.calls.mostRecent().args[0] as string);

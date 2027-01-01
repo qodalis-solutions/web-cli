@@ -56,7 +56,7 @@ export class AiRig {
     }
     /** What readSelect answers, in order; `null` is an aborted prompt. */
     selectAnswers: (string | null)[] = [];
-    /** What readLine answers, in order. */
+    /** What readText answers, in order. */
     lineAnswers: (string | null)[] = [];
     readonly abortController = new AbortController();
     servers: { name: string; url: string }[] = [{ name: 'node', url: 'http://node.test' }];
@@ -66,8 +66,10 @@ export class AiRig {
     /** What went straight to the terminal (as the engine's own echo does), past the writer and any capture. */
     readonly shown: string[] = [];
     readonly terminal = { cols: 100, rows: 30, writeln: (t: string) => void this.shown.push(t) };
-    /** The prompts `readLine` was asked with. */
+    /** The prompts `readText` was asked with (the chat reads its lines with it). */
     readonly prompts: string[] = [];
+    /** The options `readText` was asked with. */
+    readonly textOptions: unknown[] = [];
     private routes = new Map<string, Handler[]>();
     readonly processor = new CliAiCommandProcessor();
     readonly context: ICliExecutionContext;
@@ -119,7 +121,8 @@ export class AiRig {
                     this.selects.push({ prompt, options });
                     return this.selectAnswers.length ? this.selectAnswers.shift()! : null;
                 },
-                readLine: async (prompt?: string) => {
+                readText: async (prompt?: string, options?: unknown) => {
+                    this.textOptions.push(options);
                     this.prompts.push(String(prompt ?? ''));
                     return this.lineAnswers.length ? this.lineAnswers.shift()! : null;
                 },

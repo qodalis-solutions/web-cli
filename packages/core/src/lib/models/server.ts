@@ -309,7 +309,7 @@ export type CliServerOutput = (
 ) & { id?: string };
 
 /** The kind of question a server command asks (output v2 prompts). */
-export type CliServerPromptKind = 'confirm' | 'select' | 'multiselect' | 'input' | 'password';
+export type CliServerPromptKind = 'confirm' | 'select' | 'multiselect' | 'input' | 'password' | 'number' | 'date' | 'text';
 
 /** `event: prompt` on `/execute/stream` (requests with `interactive: true`). */
 export type CliServerPrompt = {
@@ -323,11 +323,17 @@ export type CliServerPrompt = {
     /** select and multiselect only */
     options?: { label: string; value: string }[];
     placeholder?: string;
+    /** number and date only: the lowest value (a number, or a `YYYY-MM-DD` date) */
+    min?: number | string;
+    /** number and date only: the highest value */
+    max?: number | string;
+    /** number only: how much ↑/↓ change the value */
+    step?: number;
 };
 
 /** Body of `POST <base>/execute/stream/answer`. */
 export type CliServerPromptAnswer =
-    | { streamId: string; id: string; value: boolean | string | string[] }
+    | { streamId: string; id: string; value: boolean | number | string | string[] }
     | { streamId: string; id: string; cancelled: true };
 
 /**
