@@ -1,5 +1,6 @@
 import { CliTestHarness } from '@qodalis/cli-testing';
 import { ICliExecutionContext, Package } from '@qodalis/cli-core';
+import { runTasks } from '../lib/processors/system/packages/package-tasks';
 import { CliPackagesCommandProcessor } from '../lib/processors/system/cli-packages-command-processor';
 
 /** What the real installer does to the context it is given, for one package. */
@@ -228,5 +229,30 @@ describe('pkg with several packages shows a task list', () => {
         expect(many.exitCode).toBe(alone.exitCode);
         expect(harness.tasks[0].items[1]).toEqual({ label: 'guid', state: 'failed', note: 'built in' });
         expect(harness.tasks[0].items[0].state).toBe('done');
+    });
+});
+
+describe('runTasks when the view cannot load (E6)', () => {
+    it('runs every item one at a time and writes each result as a line', async () => {
+        const lines: string[] = [];
+        const context = {
+            view: { tasks: () => Promise.reject(new Error('offline')) },
+            writer: {
+                writeSuccess: (t: string) => lines.push(`ok ${t}`),
+                writeError: (t: string) => lines.push(`err ${t}`),
+                writeInfo: (t: string) => lines.push(`info ${t}`),
+                writeln: (t: string) => lines.push(t),
+            },
+        } as unknown as ICliExecutionContext;
+        const seen: string[] = [];
+        await runTasks(context, 'Installing 3 packages', ['a', 'b', 'c'], new AbortController().signal, async (item, task, sink) => {
+            seen.push(item);
+            if (item === 'a') task.succeed('1.0.0');
+            else if (item === 'b') task.fail('not found');
+            else task.skip('already installed');
+            sink.push(() => lines.push(`held ${item}`));
+        });
+        expect(seen).toEqual(['a', 'b', 'c']);
+        expect(lines).toEqual(['ok a 1.0.0', 'held a', 'err b: not found', 'held b', 'info c: already installed', 'held c']);
     });
 });

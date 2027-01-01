@@ -126,7 +126,31 @@ export async function runTasks(
     signal: AbortSignal,
     run: (item: string, task: CliViewTask, sink: (() => void)[]) => Promise<void>,
 ): Promise<void> {
-    const list = await context.view.tasks({ title });
+    let list;
+    try {
+        list = await context.view.tasks({ title });
+    } catch {
+        // The output helpers cannot load: the packages go one at a time, each result a line
+        for (const item of items) {
+            if (signal.aborted) break;
+            const sink: (() => void)[] = [];
+            const line = (write: (text: string) => void) => (note?: string) => write(note ? `${item}: ${note}` : item);
+            const w = context.writer;
+            const task: CliViewTask = {
+                start() {},
+                progress() {},
+                succeed: (note) => w.writeSuccess(note ? `${item} ${note}` : item),
+                fail: line((t) => w.writeError(t)),
+                skip: line((t) => w.writeInfo(t)),
+            };
+            try {
+                await run(item, task, sink);
+            } finally {
+                sink.forEach((write) => write());
+            }
+        }
+        return;
+    }
     const sink: (() => void)[] = [];
     const tasks = items.map((item) => list.add(item));
     let current = -1;
