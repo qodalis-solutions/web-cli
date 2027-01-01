@@ -159,7 +159,7 @@ export class CliSpeedTestCommandProcessor implements ICliCommandProcessor {
                 );
             }
 
-            this.printSummary(results, context);
+            await this.printSummary(results, context);
         } catch (error: any) {
             if (error.name === 'AbortError' || context.signal?.aborted) {
                 context.writer.writeWarning('Speed test aborted');
@@ -322,23 +322,21 @@ export class CliSpeedTestCommandProcessor implements ICliCommandProcessor {
         return avgSpeed;
     }
 
-    private printSummary(
+    private async printSummary(
         results: { download?: number; upload?: number },
         context: ICliExecutionContext,
-    ): void {
+    ): Promise<void> {
         context.writer.writeln();
 
-        const headers = ['Test', 'Speed'];
-        const rows: string[][] = [];
-
+        const entries: [string, string][] = [];
         if (results.download !== undefined) {
-            rows.push(['Download', formatSpeed(results.download)]);
+            entries.push(['Download', formatSpeed(results.download)]);
         }
         if (results.upload !== undefined) {
-            rows.push(['Upload', formatSpeed(results.upload)]);
+            entries.push(['Upload', formatSpeed(results.upload)]);
         }
 
-        context.writer.writeTable(headers, rows);
+        await context.view.keyValue(entries);
         context.process.output(results);
     }
 }
