@@ -21,9 +21,15 @@ export abstract class InputModeBase<T> implements IInputMode {
     protected bodyRows = 0;
     /** A mode that draws all its rows itself sets this: `hint` and `error` then only store their text. */
     protected deferFooter = false;
-    private hintItems: string[] | null = null;
-    private errorMessage: string | null = null;
+    private footerHint: string[] | null = null;
+    private footerError: string | null = null;
     private footerRows = 0;
+    /** Rows between the first row and the row the cursor rests on (an input line that wrapped). */
+    private cursorRowOffset = 0;
+    /** The terminal width the rows were last drawn for. */
+    private drawnCols = 0;
+    /** The last input line drawn by `redrawLine`: the error and hint rows redraw it along. */
+    private lastLine: { prompt: string; display: string; cursorPosition: number } | null = null;
 
     constructor(
         protected readonly host: InputModeHost,
@@ -53,7 +59,7 @@ export abstract class InputModeBase<T> implements IInputMode {
     /**
      * Resolve the input promise with a value and pop this mode from the stack.
      */
-    resolveAndPop(value: T): void {
+    protected resolveAndPop(value: T): void {
         if (this._resolved) return;
         this._resolved = true;
         this.host.terminal.write('\r\n');
@@ -65,6 +71,11 @@ export abstract class InputModeBase<T> implements IInputMode {
      * Abort the input — resolve with null and pop.
      */
     protected abort(): void {
+        this.cancel();
+    }
+
+    /** The command was aborted while this prompt is open: cancel it like Esc (the reader calls this). */
+    cancelPrompt(): void {
         this.cancel();
     }
 
@@ -111,7 +122,24 @@ export abstract class InputModeBase<T> implements IInputMode {
 
     /** How many rows above the cursor's row the first row began, when the input line wrapped. */
     private wrappedRows(): number {
-        const column = this.cursorColumn();
+        return this.cursorRowOffset;
+    }
+
+    /** How many rows above the cursor the input line's first row is, read from the terminal's buffer (`null`: unknown). */
+    private findFirstRow(): number | null {
+        const buffer = (this.host.terminal as { buffer?: { active?: any } } | undefined)?.buffer?.active;
+        if (!buffer || !this.lastLine) return null;
+        const key = this.lastLine.prompt.replace(/\x1b\[[0-9;]*m/g, '').slice(0, 12);
+        for (let up = 0; up <= Math.min(buffer.cursorY, 200); up++) {
+            const line = buffer.getLine(buffer.baseY + buffer.cursorY - up);
+            if (!line) break;
+            if (!line.isWrapped && line.translateToString(true).startsWith(key)) return up;
+        }
+        return null;
+    }
+
+    /** The row, counted from the first, a cell column falls on. */
+    private rowOfColumn(column: number): number {
         const cols = Math.max(1, this.host.getTerminalCols());
         return column > 0 ? Math.floor((column - 1) / cols) : 0;
     }
@@ -123,14 +151,45 @@ export abstract class InputModeBase<T> implements IInputMode {
 
     /** Set the hint (the last row of the control, dim, items joined by ` · `). */
     protected hint(items: string[]): void {
-        this.hintItems = items;
-        if (!this.deferFooter) this.renderFooter();
+        this.footerHint = items;
+        this.updateFooter();
     }
 
     /** Set or clear the single error row (`✕` red) that sits directly above the hint. */
     protected error(message: string | null): void {
-        this.errorMessage = message;
-        if (!this.deferFooter) this.renderFooter();
+        this.footerError = message;
+        this.updateFooter();
+    }
+
+    private updateFooter(): void {
+        if (this.deferFooter) return;
+        if (this.lastLine) {
+            const { prompt, display, cursorPosition } = this.lastLine;
+            this.redrawLine(prompt, display, cursorPosition);
+        } else {
+            this.renderFooter();
+        }
+    }
+
+    /**
+     * The terminal changed size: fit the error and hint rows to the new width and
+     * recompute the row bookkeeping. A mode that draws its own rows redraws them itself.
+     */
+    protected refit(): void {
+        if (this.deferFooter) return;
+        // The terminal re-wrapped the text, and xterm.js may have moved the cursor down for lines that
+        // wrapped below it: find the first row again in the buffer, else count it from the new width
+        this.cursorRowOffset = this.findFirstRow() ?? this.rowOfColumn(this.lastLine
+            ? visibleLength(this.lastLine.prompt + this.lastLine.display.slice(0, this.lastLine.cursorPosition))
+            : this.cursorColumn());
+        if (this.lastLine) {
+            this.updateFooter();
+            return;
+        }
+        // Rows below the cursor (the old footer, maybe wrapped by the terminal) are cleared, then redrawn
+        this.host.terminal.write('\r\n\x1b[J\x1b[A');
+        this.footerRows = 0;
+        this.renderFooter();
     }
 
     /** Where the cursor rests on the first row; a mode with an input line overrides it. */
@@ -138,14 +197,22 @@ export abstract class InputModeBase<T> implements IInputMode {
         return 0;
     }
 
+    /**
+     * For a mode with an input line (`redrawLine`): its own rows between the input row and the
+     * footer (a slider track, a month grid). Redrawn with every `redrawLine`; each is cut to the width.
+     */
+    protected bodyLines(): string[] {
+        return [];
+    }
+
     /** The error and hint rows, as they are drawn, in order. */
     protected footerLines(): string[] {
         const lines: string[] = [];
-        if (this.errorMessage) {
-            lines.push(this.fitLine(`  \x1b[31m\u2715 ${this.errorMessage}\x1b[0m`));
+        if (this.footerError) {
+            lines.push(this.fitLine(`  \x1b[31m\u2715 ${this.footerError}\x1b[0m`));
         }
-        if (this.hintItems?.length) {
-            lines.push(this.fitLine(`  \x1b[2m${this.hintItems.join(' \u00B7 ')}\x1b[0m`));
+        if (this.footerHint?.length) {
+            lines.push(this.fitLine(`  \x1b[2m${this.footerHint.join(' \u00B7 ')}\x1b[0m`));
         }
         return lines;
     }
@@ -179,6 +246,7 @@ export abstract class InputModeBase<T> implements IInputMode {
         this.host.terminal.write(buf);
         this.footerRows = lines.length;
         this.rows = this.bodyRows + lines.length;
+        this.cursorRowOffset = this.rowOfColumn(column);
     }
 
     /**
@@ -189,20 +257,54 @@ export abstract class InputModeBase<T> implements IInputMode {
      * eliminate visible flicker between clear and redraw.
      */
     redrawLine(promptText: string, displayText: string, cursorPosition: number): void {
-        let buf = '';
-
-        // Rows below (error, hint) stay: they are redrawn by the mode when they change
-
-        // Clear current line + redraw prompt and text
-        buf += '\x1b[2K\r' + promptText + displayText;
-
-        // Position cursor
-        const cursorOffset = displayText.length - cursorPosition;
-        if (cursorOffset > 0) {
-            buf += `\x1b[${cursorOffset}D`;
+        // The width changed since the last draw: the terminal re-wrapped the rows, find the first one again
+        if (this.drawnCols && this.drawnCols !== this.host.getTerminalCols() && this.lastLine) {
+            this.cursorRowOffset = this.findFirstRow() ?? this.cursorRowOffset;
         }
+        this.drawnCols = this.host.getTerminalCols();
+        this.lastLine = { prompt: promptText, display: displayText, cursorPosition };
+        const cols = Math.max(1, this.host.getTerminalCols());
+        const end = visibleLength(promptText + displayText);
+        const cursor = visibleLength(promptText + displayText.slice(0, cursorPosition));
+        const body = this.deferFooter ? [] : this.bodyLines().map((line) => this.fitLine(line));
+        const footer = this.deferFooter ? [] : this.footerLines();
 
+        // Back to the first row, clear it and everything below, redraw the input, its own rows and the footer under its last row
+        let buf = this.cursorRowOffset > 0 ? `\x1b[${this.cursorRowOffset}A` : '';
+        buf += '\r\x1b[J' + promptText + displayText;
+        for (const line of body) buf += '\r\n' + line;
+        for (const line of footer) buf += '\r\n' + line;
+
+        const down = this.rowOfColumn(end) + body.length + footer.length;
+        const cursorRow = this.rowOfColumn(cursor);
+        if (down > cursorRow) buf += `\x1b[${down - cursorRow}A`;
+        const inRow = cursor > 0 ? ((cursor - 1) % cols) + 1 : 0;
+        buf += '\r' + (inRow > 0 ? `\x1b[${inRow}C` : '');
         this.host.terminal.write(buf);
+
+        this.cursorRowOffset = cursorRow;
+        this.rows = down - cursorRow;
+        this.bodyRows = 0;
+        this.footerRows = footer.length;
+    }
+
+    /**
+     * Typed text at the end of an input line: written as it is while it stays on the row the
+     * line ends on, else the whole line is redrawn so the error and hint rows move below the
+     * new last row. `displayBefore` is the text on the line before `text`.
+     */
+    protected typeAtEnd(text: string, promptText: string, displayBefore: string): void {
+        const cols = Math.max(1, this.host.getTerminalCols());
+        const before = visibleLength(promptText + displayBefore);
+        const display = displayBefore + text;
+        const after = visibleLength(promptText + display);
+        const sameRow = this.rowOfColumn(after) === this.rowOfColumn(before) && after % cols !== 0;
+        if (this.lastLine && sameRow && this.cursorRowOffset === this.rowOfColumn(before)) {
+            this.lastLine = { prompt: promptText, display, cursorPosition: display.length };
+            this.host.terminal.write(text);
+        } else {
+            this.redrawLine(promptText, display, display.length);
+        }
     }
 
     /** A prompt label without a trailing colon, for modes that append their own ": ". */
@@ -230,16 +332,6 @@ export abstract class InputModeBase<T> implements IInputMode {
     /** Start a new row and write `text` cut to the terminal width. */
     protected writeRow(text: string): void {
         this.host.terminal.write('\r\n' + this.fitLine(text));
-    }
-
-    /**
-     * Render a dimmed help bar below the current line.
-     */
-    writeHelp(text: string): void {
-        this.rows++;
-        this.host.terminal.write(
-            `\r\n${this.fitLine(`  \x1b[2m${text}\x1b[0m`)}\x1b[${this.rows}A`,
-        );
     }
 
     /** Clear every row below the first (the control's own rows, error and hint). */

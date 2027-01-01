@@ -17,6 +17,9 @@ class MockHost implements InputModeHost {
 
 class ConcreteMode extends InputModeBase<string> {
     async handleInput(_data: string): Promise<void> {}
+    answer(value: string): void {
+        this.finish(value, value);
+    }
 }
 
 describe('InputModeBase', () => {
@@ -44,8 +47,8 @@ describe('InputModeBase', () => {
         expect(host.modePopped).toBe(true);
     });
 
-    it('should resolve and pop on resolveAndPop', () => {
-        mode.resolveAndPop('hello');
+    it('should resolve and pop on finish', () => {
+        mode.answer('hello');
         expect(resolved).toBe('hello');
         expect(host.modePopped).toBe(true);
     });
@@ -56,15 +59,9 @@ describe('InputModeBase', () => {
         expect(host.written.some(s => s.includes('text'))).toBe(true);
     });
 
-    it('should write help text as dim', () => {
-        mode.writeHelp('↑/↓ navigate');
-        expect(host.written.some(s => s.includes('↑/↓ navigate'))).toBe(true);
-        expect(host.written.some(s => s.includes('\x1b[2m'))).toBe(true);
-    });
-
     it('should not double-resolve', () => {
-        mode.resolveAndPop('first');
-        mode.resolveAndPop('second');
+        mode.answer('first');
+        mode.answer('second');
         expect(resolved).toBe('first');
     });
 

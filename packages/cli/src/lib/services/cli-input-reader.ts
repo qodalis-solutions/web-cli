@@ -30,6 +30,38 @@ export async function loadMode<T>(what: string, load: () => Promise<T>): Promise
     }
 }
 
+const GAVE_UP = Symbol('gave up');
+
+/** Holds the keyboard while a prompt's code loads: keeps the typed data, cancels on Esc / Ctrl+C. */
+class LoadingMode implements IInputMode {
+    onCancel?: () => void;
+    private readonly typed: string[] = [];
+
+    async handleInput(data: string): Promise<void> {
+        this.typed.push(data);
+    }
+
+    handleKeyEvent(event: KeyboardEvent): boolean {
+        if (event.code === 'Escape' || (event.code === 'KeyC' && event.ctrlKey)) {
+            this.onCancel?.();
+            return false;
+        }
+        return true;
+    }
+
+    onResize(): void {
+        // nothing is drawn yet
+    }
+
+    /** Hand what was typed while loading to the prompt, in order, until it has answered. */
+    async replayInto(mode: IInputMode): Promise<void> {
+        for (const data of this.typed.splice(0)) {
+            if ((mode as unknown as { isResolved?: boolean }).isResolved) return;
+            await mode.handleInput(data);
+        }
+    }
+}
+
 /**
  * Factory-based input reader. Creates the appropriate input mode
  * and pushes it onto the mode stack for each request.
@@ -51,32 +83,63 @@ export class CliInputReader implements ICliInputReader {
     };
 
     /**
-     * Load a prompt's code, then push the mode it makes. A Ctrl+C (the command's
-     * abort) while the code loads resolves `null` at once, as an aborted prompt
-     * does, and pushes nothing.
+     * Load a prompt's code, then push the mode it makes. While the code loads a
+     * placeholder mode holds the keyboard: what is typed is kept and replayed
+     * into the prompt (it never reaches the command line, which would run a
+     * typed password as a command), and Esc / Ctrl+C give up at once. A Ctrl+C
+     * (the command's abort) while the code loads resolves `null` too.
      */
     private async readLazy<M, T>(
         what: string,
         load: () => Promise<M>,
         create: (module: M, resolve: (value: T | null) => void) => IInputMode,
     ): Promise<T | null> {
-        let aborted = false;
-        const subscription = this.host.onAbort?.subscribe(() => {
-            aborted = true;
+        const holder = new LoadingMode();
+        this.host.pushMode(holder);
+        let left = false;
+        const leave = () => {
+            if (!left) {
+                left = true;
+                this.host.popMode();
+            }
+        };
+        let gaveUp = false;
+        let subscription: { unsubscribe(): void } | undefined;
+        const giveUp = new Promise<typeof GAVE_UP>((resolve) => {
+            const stop = () => {
+                gaveUp = true;
+                leave();
+                resolve(GAVE_UP);
+            };
+            holder.onCancel = stop;
+            subscription = this.host.onAbort?.subscribe(stop);
         });
         let module: M;
         try {
-            module = await loadMode(what, load);
+            const loaded = await Promise.race([loadMode(what, load), giveUp]);
+            if (loaded === GAVE_UP) return null;
+            module = loaded;
         } catch (e) {
+            leave();
             // A prompt that was given up on does not report its failure into a command that has ended
-            if (aborted) return null;
+            if (gaveUp) return null;
             throw e;
         } finally {
             subscription?.unsubscribe();
         }
-        if (aborted) return null;
+        leave();
         return new Promise<T | null>((resolve) => {
-            this.host.pushMode(create(module, resolve));
+            // The command's abort cancels the open prompt too, as Esc does
+            const abortSubscriptions: { unsubscribe(): void }[] = [];
+            const mode = create(module, (value) => {
+                abortSubscriptions.forEach((sub) => sub.unsubscribe());
+                resolve(value);
+            });
+            this.host.pushMode(mode);
+            const onAbort = this.host.onAbort?.subscribe(() =>
+                (mode as { cancelPrompt?: () => void }).cancelPrompt?.());
+            if (onAbort) abortSubscriptions.push(onAbort);
+            void holder.replayInto(mode);
         });
     }
 

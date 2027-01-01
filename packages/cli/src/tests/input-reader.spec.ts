@@ -28,7 +28,7 @@ class MockHost implements InputModeHost {
 /** The heavier prompts load on first use: wait until one reached the host (or a file prompt aborted at once). */
 async function settle(host: MockHost, written = false): Promise<void> {
     for (let i = 0; i < 400; i++) {
-        if (host.pushedModes.length > 0 || (written && host.written.length > 0)) return;
+        if (host.pushedModes.some((m) => m.constructor.name !== 'LoadingMode') || (written && host.written.length > 0)) return;
         await new Promise((r) => setTimeout(r, 5));
     }
 }

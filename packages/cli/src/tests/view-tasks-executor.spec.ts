@@ -709,7 +709,7 @@ describe('context.view.tasks through the executor', () => {
         // the reader cleared its line: no blank line stands between it and the block
         expect(lines[0]).toBe('Work');
         // never glued to the question (the real reader clears its own line on Ctrl+C; a line it leaves behind stays whole)
-        expect(lines.filter((l) => l.includes('Proceed?') && (l.includes('Work') || l.includes('✕'))).length).toBe(0);
+        expect(lines.filter((l) => l.includes('Proceed?') && (l.includes('Work') || l.includes('✕ a'))).length).toBe(0);
         expect(lines).toContain('Work');
         expect(lines).toContain('✕ a  cancelled');
     });

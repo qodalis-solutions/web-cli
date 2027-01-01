@@ -9,6 +9,19 @@ import { InputModeHost } from '../input-mode';
  */
 export class FileInputMode extends InputModeBase<CliFileResult[]> {
     private waiting = false;
+    private status = '';
+
+    /** The whole row, cut to the terminal width so it never wraps. */
+    private row(): string {
+        const acceptHint = this.options?.accept ? ` \x1b[2m(${this.options.accept})\x1b[0m` : '';
+        return this.question(`${this.promptText}${acceptHint}: ${this.status}`);
+    }
+
+    onResize(): void {
+        if (this.isResolved) return;
+        this.host.terminal.write(`\x1b[2K\r${this.row()}`);
+        this.refit();
+    }
 
     constructor(
         host: InputModeHost,
@@ -21,16 +34,15 @@ export class FileInputMode extends InputModeBase<CliFileResult[]> {
 
     activate(): void {
         const provider = this.host.filePickerProvider;
-        const acceptHint = this.options?.accept ? ` \x1b[2m(${this.options.accept})\x1b[0m` : '';
-        this.host.writeToTerminal(this.question(`${this.promptText}${acceptHint}: `));
-
         if (!provider.isSupported) {
-            this.host.writeToTerminal('\x1b[2m(file picker not available)\x1b[0m');
+            this.status = '\x1b[2m(file picker not available)\x1b[0m';
+            this.host.writeToTerminal(this.row());
             this.abort();
             return;
         }
 
-        this.host.writeToTerminal('\x1b[33mOpening file picker...\x1b[0m');
+        this.status = '\x1b[33mOpening file picker...\x1b[0m';
+        this.host.writeToTerminal(this.row());
         this.waiting = true;
         this.pickFiles(provider);
     }

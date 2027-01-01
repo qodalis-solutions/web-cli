@@ -13,9 +13,9 @@ class MockHost implements InputModeHost {
     popMode(): void { this.pushedModes.pop(); }
 }
 
-/** The heavier prompts load on first use: wait until one reached the host. */
+/** Every prompt loads on first use (a placeholder holds the keyboard meanwhile): wait until the prompt itself reached the host. */
 async function settle(host: { pushedModes: unknown[] }): Promise<void> {
-    for (let i = 0; i < 400 && host.pushedModes.length === 0; i++) {
+    for (let i = 0; i < 400 && !host.pushedModes.some((m) => m?.constructor?.name !== 'LoadingMode'); i++) {
         await new Promise((r) => setTimeout(r, 5));
     }
 }
