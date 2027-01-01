@@ -242,7 +242,7 @@ export class CommandLineMode implements IInputMode {
         const k = event.ctrlKey || event.metaKey ? event.code : '';
         if (
             !this.isExecutingCommand &&
-            !this.failed &&
+            (!this.failed || !!this.suggest) &&
             !event.altKey &&
             !event.shiftKey &&
             ((k === 'KeyR' && event.ctrlKey) ||

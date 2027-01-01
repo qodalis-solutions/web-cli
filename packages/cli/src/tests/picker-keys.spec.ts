@@ -297,4 +297,18 @@ describe('history search and command palette keys', () => {
         expect(key('KeyR')).not.toBeFalse();
         expect(key('KeyK')).not.toBeFalse();
     });
+
+    it('Ctrl+R and Ctrl+K work again once a later Tab has loaded the overlay code (X5)', async () => {
+        overlayChunks.suggestions = () => Promise.reject(new Error('offline'));
+        const mode = (context() as any).modeStack[0];
+        const key = (code: string) => mode.handleKeyEvent(new KeyboardEvent('keydown', { code, key: code.replace('Key', '').toLowerCase(), ctrlKey: true, cancelable: true }));
+        key('KeyR');
+        await pause();
+        expect(key('KeyR')).not.toBeFalse();
+        overlayChunks.suggestions = realChunks;
+        await mode.handleInput('\t');
+        expect(mode.suggest).toBeDefined();
+        expect(key('KeyR')).toBeFalse();
+        await until(() => !!dialog(), 'the picker');
+    });
 });
