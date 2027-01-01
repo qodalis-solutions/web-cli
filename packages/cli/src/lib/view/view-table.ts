@@ -1,5 +1,5 @@
 import { CliViewCell, CliViewColumn, CliViewTableOptions, stripAnsi, visibleLength } from '@qodalis/cli-core';
-import { cellView, CellView, muted, strong, ViewEnv } from './view-style';
+import { cellView, CellView, ESCAPES, muted, strong, ViewEnv } from './view-style';
 
 const GUTTER = 2;
 
@@ -55,11 +55,14 @@ export function wrap(text: string, width: number): string[] {
     return lines;
 }
 
-/** `wrap`, but a coloured text that needs several lines loses its colours first (they would run into the indent and the next header). */
+/** `wrap`, but a coloured text that needs several lines loses its colours first (they would run into the indent and the next header); a link's address is never counted or split. */
 export function wrapCell(text: string, width: number): string[] {
-    const parts = wrap(text, width);
-    return parts.length > 1 && text.includes('\x1b') ? wrap(stripAnsi(text), width) : parts;
+    const parts = /\x1b[\]PX^_]/.test(text) ? [text, ''] : wrap(text, width);
+    return parts.length > 1 && text.includes('\x1b') ? wrap(text.replace(ESCAPES, ''), width) : parts;
 }
+
+/** `wrapCell` per line of `text` (a value may hold `\n`). */
+export const wrapLines = (text: string, width: number): string[] => text.split('\n').flatMap((line) => wrapCell(line, width));
 
 const tableWidth = (widths: number[]) => widths.reduce((a, b) => a + b, 0) + GUTTER * Math.max(0, widths.length - 1);
 
@@ -101,7 +104,7 @@ function renderRecords(columns: CliViewColumn[], cells: CellView[][], env: ViewE
     cells.forEach((row, r) => {
         if (r > 0) lines.push('');
         columns.forEach((c, i) => {
-            const wrapped = wrapCell(row[i].text, valueWidth);
+            const wrapped = wrapLines(row[i].text, valueWidth);
             wrapped.forEach((part, k) => {
                 const head = k === 0 ? muted(c.header, env) + pad(headerWidth - visibleLength(c.header)) : pad(headerWidth);
                 lines.push(trimEnd(`${head}${pad(GUTTER)}${row[i].paint(part)}`));

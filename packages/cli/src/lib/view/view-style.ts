@@ -1,7 +1,7 @@
 import { CliViewCell, CliViewStatus, CliViewStyle, stripAnsi } from '@qodalis/cli-core';
 
 /** Every escape sequence (CSI and OSC/string ones), `\n` and `\t` stay. */
-const ESCAPES = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b[\]PX^_][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-Z\\-_]/g;
+export const ESCAPES = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b[\]PX^_][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-Z\\-_]/g;
 
 /** What the renderers know about where they draw. */
 export interface ViewEnv {
@@ -12,7 +12,10 @@ export interface ViewEnv {
     t(key: string, fallback: string): string;
 }
 
-const sgr = (on: number, off: number) => (text: string, env: ViewEnv) => (env.color ? `\x1b[${on}m${text}\x1b[${off}m` : text);
+/** Text passed to a painter is plain text: without colour every escape sequence in it goes. */
+export const clean = (text: string, env: ViewEnv): string => (env.color ? text : text.replace(ESCAPES, ''));
+
+const sgr = (on: number, off: number) => (text: string, env: ViewEnv) => (env.color ? `\x1b[${on}m${text}\x1b[${off}m` : clean(text, env));
 
 export const strong = sgr(1, 22);
 export const muted = sgr(90, 39);

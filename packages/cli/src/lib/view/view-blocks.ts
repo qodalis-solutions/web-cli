@@ -1,6 +1,6 @@
-import { CliViewCell, CliViewTreeNode, visibleLength } from '@qodalis/cli-core';
-import { cellText, cellView, muted, paintStatus, strong, ViewEnv } from './view-style';
-import { truncate, wrapCell } from './view-table';
+import { CliViewCell, CliViewTreeNode, stripAnsi, visibleLength } from '@qodalis/cli-core';
+import { cellText, cellView, clean, muted, paintStatus, strong, ViewEnv } from './view-style';
+import { truncate, wrapLines } from './view-table';
 
 const pad = (n: number) => ' '.repeat(Math.max(0, n));
 const trimEnd = (line: string) => line.replace(/ +$/, '');
@@ -12,13 +12,20 @@ export function renderKeyValue(
     options: { title?: string } | undefined,
     env: ViewEnv,
 ): string[] {
-    const pairs = Array.isArray(entries) ? entries : Object.entries(entries);
+    const pairs = (Array.isArray(entries) ? entries : Object.entries(entries)).map(([k, v]) => [clean(k, env), v] as [string, CliViewCell]);
     const keyWidth = pairs.reduce((w, [k]) => Math.max(w, visibleLength(k)), 0);
-    const room = Math.max(1, env.cols - keyWidth - 2);
+    const room = env.cols - keyWidth - 2;
+    // Too little room beside the keys: each value goes under its key
+    const under = room < 8;
     const out = titled(options?.title, env);
     for (const [key, value] of pairs) {
         const v = cellView(value, env);
-        wrapCell(v.text, room).forEach((part, i) => {
+        if (under) {
+            out.push(muted(key, env));
+            wrapLines(v.text, Math.max(1, env.cols - 2)).forEach((part) => out.push(trimEnd(`  ${v.paint(part)}`)));
+            continue;
+        }
+        wrapLines(v.text, room).forEach((part, i) => {
             const head = i === 0 ? muted(key, env) + pad(keyWidth - visibleLength(key)) : pad(keyWidth);
             out.push(trimEnd(`${head}  ${v.paint(part)}`));
         });
@@ -46,26 +53,34 @@ export function renderTree(nodes: CliViewTreeNode[], options: { title?: string }
     flatten(nodes, '', true, lines);
     const views = lines.map((l) => cellView(l.label, env));
     const widths = lines.map((l, i) => visibleLength(l.prefix) + visibleLength(views[i].text));
-    const column = Math.max(0, ...widths) + 2;
+    // One column for the details, from the lines that have one (a long label without a detail does not push them away)
+    const column = Math.max(0, ...lines.map((l, i) => (l.detail ? widths[i] : 0))) + 2;
     const out = titled(options?.title, env);
     lines.forEach((l, i) => {
-        let line = muted(l.prefix, env) + views[i].paint(views[i].text);
-        if (l.detail) {
+        const labelRoom = Math.max(1, env.cols - visibleLength(l.prefix));
+        const cut = visibleLength(views[i].text) > labelRoom;
+        let line = muted(l.prefix, env) + views[i].paint(cut ? truncate(stripAnsi(views[i].text), labelRoom, 'end') : views[i].text);
+        // Details are shortened first; a label is cut only when it is wider than the line
+        if (l.detail && !cut) {
             const room = env.cols - column;
-            if (room >= 8) line += pad(column - widths[i]) + muted(truncate(l.detail, room, 'end'), env);
+            if (room >= 8) line += pad(column - widths[i]) + muted(truncate(clean(l.detail, env), room, 'end'), env);
         }
         out.push(trimEnd(line));
     });
     return out;
 }
 
-/** `• ` (muted) or `1. ` numbers right-aligned to the widest. */
+/** `• ` (muted) or `1. ` numbers right-aligned to the widest; a line break in an item keeps the text under it. */
 export function renderList(items: CliViewCell[], options: { ordered?: boolean; title?: string } | undefined, env: ViewEnv): string[] {
     const width = String(items.length).length;
-    return [
-        ...titled(options?.title, env),
-        ...items.map((item, i) => `${options?.ordered ? `${String(i + 1).padStart(width)}. ` : muted('• ', env)}${cellText(item, env)}`),
-    ];
+    const out = titled(options?.title, env);
+    items.forEach((item, i) => {
+        const marker = options?.ordered ? `${String(i + 1).padStart(width)}. ` : '• ';
+        cellText(item, env)
+            .split('\n')
+            .forEach((line, k) => out.push((k === 0 ? (options?.ordered ? marker : muted(marker, env)) : pad(marker.length)) + line));
+    });
+    return out;
 }
 
 /** A strong line with a blank line before it. */
@@ -79,7 +94,7 @@ export function renderError(message: string, options: { detail?: string | string
     return [
         `${paintStatus('error', '✕', env)} ${strong(message, env)}`,
         ...detail.map((d) => `  ${muted(d, env)}`),
-        ...(options?.hint ? [`  ${muted('→', env)} ${options.hint}`] : []),
+        ...(options?.hint ? [`  ${muted('→', env)} ${clean(options.hint, env)}`] : []),
     ];
 }
 

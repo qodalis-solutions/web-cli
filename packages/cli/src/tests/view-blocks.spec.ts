@@ -80,4 +80,44 @@ describe('view blocks', () => {
         ];
         expect(all.some((l) => l.includes('\x1b'))).toBeFalse();
     });
+
+    it('cuts a label that is wider than the line once its detail is gone', () => {
+        const nodes = [{ label: 'root', children: [{ label: 'mid', children: [{ label: 'x'.repeat(60), detail: 'some detail' }] }] }];
+        const lines = renderTree(nodes, undefined, { ...env, cols: 30 }).map(strip);
+        expect(lines.every((l) => visibleLength(l) <= 30)).toBeTrue();
+        expect(lines[2].endsWith('…')).toBeTrue();
+        expect(lines[2]).not.toContain('some');
+    });
+
+    it('a long label without a detail does not push the details away', () => {
+        const nodes = [{ label: 'a'.repeat(50) }, { label: 'b', detail: 'detail text' }];
+        expect(renderTree(nodes, undefined, { ...env, cols: 40 }).map(strip)[1]).toBe('b  detail text');
+    });
+
+    it('key/value puts the value under its key when there is no room beside it', () => {
+        const lines = renderKeyValue([['abcdefghij', 'one two three four']], undefined, { ...env, cols: 12 }).map(strip);
+        expect(lines[0]).toBe('abcdefghij');
+        expect(lines.slice(1).every((l) => l.startsWith('  ') && visibleLength(l) <= 12)).toBeTrue();
+        expect(lines.length).toBeGreaterThan(2);
+    });
+
+    it('strips every escape sequence from caller strings without colour', () => {
+        const link = '\x1b]8;;http://x\x07name\x1b]8;;\x07';
+        const all = [
+            ...renderKeyValue([[link, 'v']], { title: link }, plainEnv),
+            ...renderTree([{ label: 'l', detail: link }], { title: link }, plainEnv),
+            ...renderError(link, { detail: link, hint: link }, plainEnv),
+            ...renderSection(link, plainEnv),
+            ...renderHint(link, plainEnv),
+            ...renderList([link], undefined, plainEnv),
+        ].join('\n');
+        expect(all).not.toContain('\x1b');
+        expect(all).not.toContain(']8;;');
+    });
+
+    it('splits a line break in a value or an item and indents the rest', () => {
+        const kv = renderKeyValue([['Key', 'one\ntwo']], undefined, env).map(strip);
+        expect(kv).toEqual(['Key  one', '     two']);
+        expect(renderList(['a\nb'], undefined, env).map(strip)).toEqual(['• a', '  b']);
+    });
 });

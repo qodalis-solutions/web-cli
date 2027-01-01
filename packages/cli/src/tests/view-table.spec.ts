@@ -149,4 +149,11 @@ describe('view table', () => {
         const lines = renderTable(['Name', 'Note'], [['a', cell]], undefined, { ...env, cols: 16 });
         expect(lines.some((l) => l.includes('\x1b[31m'))).toBeFalse();
     });
+
+    it('does not count or split the address of a link inside a raw string cell', () => {
+        const cell = '\x1b]8;;http://example.test/a-very-long-address-that-is-not-text\x07name\x1b]8;;\x07 and more words here';
+        const lines = renderTable(['Name', 'Note'], [['a', cell]], undefined, { ...env, cols: 16 }).map(strip);
+        expect(lines.join('\n')).not.toContain('example');
+        expect(lines.every((l) => visibleLength(l) <= 16)).toBeTrue();
+    });
 });
