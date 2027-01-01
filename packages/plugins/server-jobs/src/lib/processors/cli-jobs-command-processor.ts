@@ -1082,7 +1082,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                         { header: 'Started', optional: true },
                         { header: 'Duration', align: 'right' },
                         { header: 'Retry', align: 'right', optional: true },
-                        'Error',
+                        { header: 'Error', truncate: 'end' },
                     ],
                     history.items.map((exec) => [
                         exec.id.substring(0, 8),
@@ -1090,7 +1090,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                         formatRelativeTime(exec.startedAt),
                         formatDuration(exec.duration),
                         String(exec.retryAttempt),
-                        exec.error ? exec.error.substring(0, 40) : '-',
+                        exec.error ? stripControlChars(exec.error) : '-',
                     ]),
                     {
                         title: `Showing ${history.items.length} of ${history.total} executions for "${stripControlChars(job.name)}":`,
@@ -1496,7 +1496,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                         { header: 'Started', optional: true },
                         { header: 'Duration', align: 'right' },
                         { header: 'Retry', align: 'right', optional: true },
-                        'Error',
+                        { header: 'Error', truncate: 'end' },
                     ],
                     result.items.map((exec) => [
                         stripControlChars(exec.jobName ?? exec.jobId),
@@ -1505,7 +1505,7 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                         formatRelativeTime(exec.startedAt),
                         formatDuration(exec.duration),
                         String(exec.retryAttempt ?? 0),
-                        exec.error ? exec.error.substring(0, 40) : '-',
+                        exec.error ? stripControlChars(exec.error) : '-',
                     ]),
                     { title: `Showing ${result.items.length} of ${result.total} runs:` },
                 );

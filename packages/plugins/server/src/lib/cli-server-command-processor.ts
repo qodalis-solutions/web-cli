@@ -291,7 +291,7 @@ class ServerStatusProcessor implements ICliCommandChildProcessor {
             }
             return connection.connected
                 ? [label, { text: 'connected', status: 'success' }, `${ms} ms`, `${connection.commands.length} commands`]
-                : [label, { text: 'reachable', status: 'warning' }, `${ms} ms`, `not connected: run server reconnect ${name}`];
+                : [label, { text: 'reachable', status: 'warning' }, `${ms} ms`, 'not connected'];
         });
         await context.view.table(
             [
@@ -306,6 +306,9 @@ class ServerStatusProcessor implements ICliCommandChildProcessor {
         if (results.some((r) => !r.reachable)) {
             writer.writeln();
             writeHint(context, 'server status <name>', t.t('cli.server.status.help.details_server', 'for details on a server'));
+        }
+        if (results.some((r, i) => r.reachable && !entries[i][1].connected)) {
+            writeHint(context, 'server reconnect', t.t('cli.server.status.help.load_commands_all', 'to load the commands of the servers that are not connected'));
         }
     }
 
@@ -452,14 +455,14 @@ class ServerCommandsProcessor implements ICliCommandChildProcessor {
         if (shared) {
             writeWrapped(
                 context,
-                `${writer.wrapInColor('◆', CliForegroundColor.Yellow)} ${context.translator.t('cli.server.commands.help.shared_marker', 'on several servers: runs on the default server (server use <name>), or asks')}`,
+                `${writer.wrapInColor('◆', CliForegroundColor.Cyan)} ${context.translator.t('cli.server.commands.help.shared_marker', 'on several servers: runs on the default server (server use <name>), or asks')}`,
                 2,
             );
         }
         if (local) {
             writeWrapped(
                 context,
-                `${writer.wrapInColor('◇', CliForegroundColor.Magenta)} ${context.translator.t('cli.server.commands.help.local_marker', 'a local command has the same name: run it with the server prefix')}`,
+                `${writer.wrapInColor('◇', CliForegroundColor.Cyan)} ${context.translator.t('cli.server.commands.help.local_marker', 'a local command has the same name: run it with the server prefix')}`,
                 2,
             );
         }
@@ -505,13 +508,11 @@ class ServerCommandsProcessor implements ICliCommandChildProcessor {
                 typed = `${name}:${descriptor.command}`;
                 local = true;
             }
-            const subs = descriptor.processors?.length
-                ? `  (${descriptor.processors.map((p) => p.command).join(', ')})`
-                : '';
-            rows.push([marker, typed, `${descriptor.description ?? ''}${subs}`]);
+            const subs = descriptor.processors?.map((p) => p.command).join(', ') ?? '';
+            rows.push([marker ? { text: marker, style: 'accent' } : '', typed, descriptor.description ?? '', subs]);
         }
         await context.view.table(
-            ['', 'Command', { header: 'Description', truncate: 'end' }],
+            ['', 'Command', { header: 'Description', truncate: 'end' }, { header: 'Sub-commands', truncate: 'end', optional: true }],
             rows,
             { title: `🖥  ${name}${manager.defaultServer === name ? ' (default)' : ''}  ${commands.length} commands` },
         );

@@ -30,7 +30,7 @@ describe('scp through context.view', () => {
         const [columns, rows] = views[0].args as [any[], any[][]];
         expect(views[0].kind).toBe('table');
         expect(columns).toEqual([
-            { header: 'Name', truncate: 'middle' },
+            'Name',
             'Type',
             { header: 'Size', align: 'right' },
             { header: 'Modified', optional: true },

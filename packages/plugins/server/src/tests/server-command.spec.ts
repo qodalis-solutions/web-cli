@@ -83,6 +83,16 @@ describe('server command', () => {
         expect(table.raw[0][1]).toEqual({ text: 'connected', status: 'success' });
         expect(table.raw[1][1]).toEqual({ text: 'unreachable', status: 'error' });
         expect(table.rows[1][3]).toBe('http://localhost/dotnet');
+        // nothing a user must type sits in a cut cell: the reconnect hint is printed after the table
+        expect(table.rows.every((r) => !r[3].includes('server reconnect'))).toBeTrue();
+    });
+
+    it('a reachable server that is not connected gets its reconnect hint after the table', async () => {
+        manager.connections.set('spare', fakeConnection('spare', { connected: false, reachable: true }));
+        const result = await harness.execute('server ping');
+        const [table] = tablesOf(harness);
+        expect(table.raw.find((r) => String(r[0]).startsWith('spare'))![3]).toBe('not connected');
+        expect(result.output).toContain('server reconnect');
     });
 
     it('shows one server in detail, case-insensitively', async () => {
@@ -118,7 +128,9 @@ describe('server command', () => {
         const result = await harness.execute('server cmds node');
         expect(result.output).toContain('2 commands');
         const [cmds] = tablesOf(harness);
-        expect(cmds.headers).toEqual(['', 'Command', 'Description']);
+        expect(cmds.headers).toEqual(['', 'Command', 'Description', 'Sub-commands']);
+        expect(cmds.columns[3]).toEqual({ header: 'Sub-commands', truncate: 'end', optional: true });
+        expect(cmds.raw[0][0]).toEqual({ text: '◇', style: 'accent' });
         expect(cmds.rows.map((r) => r[1])).toEqual(['node:echo', 'node:status']);
         expect(cmds.columns[1].truncate).toBeUndefined();
         expect(result.output).toContain('echo on node');

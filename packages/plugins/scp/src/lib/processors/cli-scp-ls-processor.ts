@@ -70,7 +70,7 @@ export class CliScpLsProcessor implements ICliCommandChildProcessor {
 
             await context.view.table(
                 [
-                    { header: 'Name', truncate: 'middle' },
+                    'Name',
                     'Type',
                     { header: 'Size', align: 'right' },
                     { header: 'Modified', optional: true },

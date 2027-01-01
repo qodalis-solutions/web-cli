@@ -69,20 +69,6 @@ export function writeConfigureHint(context: ICliExecutionContext): void {
     );
 }
 
-/** `● connected` / `○ unreachable`, colored. */
-export function statusLabel(
-    context: ICliExecutionContext,
-    connection: CliServerConnection,
-): string {
-    if (connection.connected) {
-        return context.writer.wrapInColor('● connected', CliForegroundColor.Green);
-    }
-    // Up, but its commands need a sign-in (or a linked server's token was revoked)
-    return connection.needsSignIn
-        ? context.writer.wrapInColor('◐ sign-in needed', CliForegroundColor.Yellow)
-        : context.writer.wrapInColor('○ unreachable', CliForegroundColor.Red);
-}
-
 /** The status of a connection as a badge cell: connected, sign-in needed (warning) or unreachable (error). */
 export function statusCell(connection: CliServerConnection): CliViewCell {
     if (connection.connected) return { text: 'connected', status: 'success' };
