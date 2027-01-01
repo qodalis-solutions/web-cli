@@ -572,6 +572,40 @@ describe('panel tabs: reopening', () => {
             expect(c.getSnapshot().tabs.length).toBe(3);
         });
 
+        it('a default tab that ran a command is kept, and the reopened tab is added at its old index', () => {
+            jasmine.clock().install();
+            try {
+                c.renameTab(1, 'one');
+                c.closeAllTabs();
+                c.open();
+                const fresh = c.getSnapshot().tabs[0];
+                const context = { isExecuting: false, notifier: {}, backgroundServices: { list: () => [], on: () => () => undefined }, services: { get: () => undefined } };
+                const engine = { ...fakeEngine(), getContext: () => context } as unknown as CliEngine;
+                c.registerEngine(fresh.id, fresh.panes[0].id, engine);
+                context.isExecuting = true;
+                jasmine.clock().tick(300);
+                context.isExecuting = false;
+                jasmine.clock().tick(300);
+                expect(c.reopenClosedTab()).toBeTrue();
+                expect(ids(c).length).toBe(2);
+                expect(ids(c)).toContain(fresh.id);
+                expect(titles(c)[0]).toBe('one');
+            } finally {
+                jasmine.clock().uninstall();
+            }
+        });
+
+        it('a finished command seen only through its result also counts', () => {
+            c.closeAllTabs();
+            c.open();
+            const fresh = c.getSnapshot().tabs[0];
+            const context = { isExecuting: false, lastCommandResult: { command: 'ls', success: true }, notifier: {}, backgroundServices: { list: () => [], on: () => () => undefined }, services: { get: () => undefined } };
+            c.registerEngine(fresh.id, fresh.panes[0].id, { ...fakeEngine(), getContext: () => context } as unknown as CliEngine);
+            c.reopenClosedTab();
+            expect(ids(c)).toContain(fresh.id);
+            expect(ids(c).length).toBe(2);
+        });
+
         it('Alt+Shift+T on the emptied panel reopens the last tab with no stray default tab', () => {
             c.closeAllTabs();
             expect(c.reopenClosedTab()).toBeTrue();

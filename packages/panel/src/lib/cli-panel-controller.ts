@@ -281,6 +281,8 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     private destroyed = false;
     /** The only tab, when the panel made it on opening and nothing has touched it since. */
     private freshTabId?: number;
+    /** Tabs that have run a command since the panel mounted. */
+    private readonly ranCommand = new Set<number>();
     /** Tabs read from storage, waiting for the panel to open (which creates them). */
     private restorable: StoredPanelTabs | null = null;
     private tabsTimer?: ReturnType<typeof setTimeout>;
@@ -937,10 +939,11 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         return true;
     }
 
-    /** A tab nobody has worked in: default title, one pane, no command running. */
+    /** A tab nobody has worked in: default title, one pane, no command running now or ever seen (or finished). */
     private isUnused(tab: CliPanelTab): boolean {
-        if (tab.title !== `Terminal ${tab.id}` || tab.panes.length !== 1) return false;
-        return !this.engines.get(tab.panes[0].id)?.getContext?.().isExecuting;
+        if (tab.title !== `Terminal ${tab.id}` || tab.panes.length !== 1 || this.ranCommand.has(tab.id)) return false;
+        const context = this.engines.get(tab.panes[0].id)?.getContext?.() as { isExecuting?: boolean; lastCommandResult?: unknown } | undefined;
+        return !context?.isExecuting && !context?.lastCommandResult;
     }
 
     private rememberClosed(tab: CliPanelTab, index: number): void {
@@ -2252,6 +2255,8 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
 
     private setTabStatus(tabId: number, status: CliPanelTabStatus): void {
         if (!this.findTab(tabId)) return;
+        // A command that runs or has finished in the tab: the tab has been worked in (kept in memory only)
+        if (status.executionState === 'running' || status.lastCommand) this.ranCommand.add(tabId);
         this.commit({ tabStatuses: { ...this.snapshot.tabStatuses, [tabId]: status } });
     }
 
