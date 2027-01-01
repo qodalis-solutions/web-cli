@@ -51,17 +51,23 @@ export function chartThemeFrom(theme?: ChartSourceTheme): ChartTheme {
     };
 }
 
+const MAX_SIDE = 4096;
+/** The room a drawn label wants, in pixels */
+const LABEL_SLOT = 24;
+
 const PAD = { left: 8, right: 10, top: 10, bottom: 22 };
 
 function createCanvas(size: ChartSize, theme: ChartTheme): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
-    const dpr = Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+    const dpr = Math.min(2, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(size.width * dpr);
-    canvas.height = Math.round(size.height * dpr);
+    // No side over 4096 pixels, whatever the size asked for
+    const fit = Math.min(1, MAX_SIDE / (Math.max(size.width, size.height) * dpr));
+    canvas.width = Math.max(1, Math.round(size.width * dpr * fit));
+    canvas.height = Math.max(1, Math.round(size.height * dpr * fit));
     canvas.style.width = `${size.width}px`;
     canvas.style.height = `${size.height}px`;
     const ctx = canvas.getContext('2d')!;
-    ctx.scale(dpr, dpr);
+    ctx.scale(canvas.width / size.width, canvas.height / size.height);
     ctx.fillStyle = theme.background;
     ctx.fillRect(0, 0, size.width, size.height);
     ctx.font = '11px monospace';
@@ -138,14 +144,18 @@ export function drawBarChart(data: ChartPoint[], theme: ChartTheme, size: ChartS
     const max = niceMax(Math.max(0, ...values));
     const g = drawGrid(ctx, theme, size, min, max);
     const slot = g.w / Math.max(1, data.length);
-    const barW = Math.max(2, slot * 0.6);
+    const barW = Math.max(1, slot * 0.6);
+    // Every k-th label, so that each drawn one has about 24 pixels
+    const every = Math.max(1, Math.ceil(LABEL_SLOT / slot));
     const zeroY = g.yOf(0);
     data.forEach((d, i) => {
         const cx = g.x0 + slot * i + slot / 2;
         const y = g.yOf(d.value);
         ctx.fillStyle = theme.series[0];
         ctx.fillRect(cx - barW / 2, Math.min(y, zeroY), barW, Math.max(1, Math.abs(zeroY - y)));
-        drawLabel(ctx, theme, d.label, cx, g.y0 + g.h + 5, slot);
+        if (i % every === 0) {
+            drawLabel(ctx, theme, d.label, cx, g.y0 + g.h + 5, slot * every);
+        }
     });
     return canvas;
 }
@@ -157,6 +167,7 @@ export function drawLineChart(values: number[], theme: ChartTheme, size: ChartSi
     const max = niceMax(Math.max(0, ...values));
     const g = drawGrid(ctx, theme, size, min, max);
     const slot = g.w / Math.max(1, values.length);
+    const every = Math.max(1, Math.ceil(LABEL_SLOT / slot));
     const xs = values.map((_, i) => g.x0 + slot * i + slot / 2);
     ctx.strokeStyle = theme.series[0];
     ctx.lineWidth = 2;
@@ -168,17 +179,20 @@ export function drawLineChart(values: number[], theme: ChartTheme, size: ChartSi
         ctx.beginPath();
         ctx.arc(xs[i], g.yOf(v), 3, 0, Math.PI * 2);
         ctx.fill();
-        drawLabel(ctx, theme, labels?.[i] ?? String(i + 1), xs[i], g.y0 + g.h + 5, slot);
+        if (i % every === 0) {
+            drawLabel(ctx, theme, labels?.[i] ?? String(i + 1), xs[i], g.y0 + g.h + 5, slot * every);
+        }
     });
     return canvas;
 }
 
-/** Cell size in CSS pixels, from the terminal's font size (a terminal cell is about 0.6 em wide and 1.2 em high). */
-export function chartSizeFor(cols: number | undefined, fontSize: number | undefined): { size: ChartSize; cols: number; rows: number } {
+/**
+ * The chart's size: `cols` terminal columns wide (64 at most, fewer on a narrower terminal) and half as high in pixels.
+ * Only the columns go to `writeImage`: the writer keeps the canvas's aspect, so the rows follow from the measured cell.
+ */
+export function chartSizeFor(cols: number | undefined, fontSize: number | undefined): { size: ChartSize; cols: number } {
     const fs = fontSize && fontSize > 0 ? fontSize : 14;
-    const cellW = Math.max(1, Math.round(fs * 0.6));
-    const cellH = Math.max(1, Math.round(fs * 1.2));
     const c = Math.max(16, Math.min(64, (cols ?? 80) - 2));
-    const rows = 16;
-    return { size: { width: c * cellW, height: rows * cellH }, cols: c, rows };
+    const width = c * Math.max(1, Math.round(fs * 0.6));
+    return { size: { width, height: Math.round(width / 2) }, cols: c };
 }

@@ -12,16 +12,17 @@ describe('chart as an image', () => {
     it('chart bar records one image and writes no bar characters', async () => {
         const result = await make().execute('chart bar "Jan:1\nFeb:2\nMar:3"');
         expect(result.images.length).toBe(1);
-        expect(result.images[0].alt).toBe('bar chart of 3 values');
+        expect(result.images[0].alt).toBe('bar chart: Jan 1, Feb 2, Mar 3');
         expect(result.images[0].width).toBeGreaterThan(0);
-        expect(result.images[0].height).toBe(16);
+        // only the columns: the writer keeps the aspect of the canvas
+        expect(result.images[0].height).toBeUndefined();
         expect(result.output).not.toContain('\u2588');
     });
 
     it('chart line records one image', async () => {
         const result = await make().execute('chart line "1\n2\n3"');
         expect(result.images.length).toBe(1);
-        expect(result.images[0].alt).toBe('line chart of 3 values');
+        expect(result.images[0].alt).toBe('line chart: 1 1, 2 2, 3 3');
     });
 
     it('chart bar --text writes the character chart and no image', async () => {
@@ -86,5 +87,61 @@ describe('chart as an image', () => {
             differs = data[i] !== bg[0] || data[i + 1] !== bg[1] || data[i + 2] !== bg[2];
         }
         expect(differs).toBeTrue();
+    });
+
+    it('cuts a long alt to 200 characters with an ellipsis', async () => {
+        const data = Array.from({ length: 80 }, (_, i) => `label${i}:${i}`).join('\n');
+        const result = await make().execute(`chart bar "${data}"`);
+        expect(result.images[0].alt!.length).toBe(200);
+        expect(result.images[0].alt!.endsWith('…')).toBeTrue();
+    });
+
+    it('draws 300 points without throwing and within 4096 pixels', () => {
+        const points = Array.from({ length: 300 }, (_, i) => ({ label: `p${i}`, value: i }));
+        const size = { width: 512, height: 256 };
+        for (const canvas of [
+            drawBarChart(points, chartThemeFrom(), size),
+            drawLineChart(points.map((p) => p.value), chartThemeFrom(), size),
+        ]) {
+            expect(canvas.width).toBeLessThanOrEqual(4096);
+            expect(canvas.height).toBeLessThanOrEqual(4096);
+        }
+    });
+
+    it('caps the pixel ratio at 2 and every side at 4096', () => {
+        Object.defineProperty(window, 'devicePixelRatio', { value: 3, configurable: true });
+        try {
+            const c = drawBarChart([{ label: 'a', value: 1 }], chartThemeFrom(), { width: 100, height: 50 });
+            expect(c.width).toBe(200);
+            const big = drawBarChart([{ label: 'a', value: 1 }], chartThemeFrom(), { width: 9000, height: 100 });
+            expect(big.width).toBeLessThanOrEqual(4096);
+        } finally {
+            delete (window as any).devicePixelRatio;
+        }
+    });
+
+    it('does not call the bar chart horizontal, nor the plugin ASCII', () => {
+        const p = new CliChartCommandProcessor();
+        expect(p.description).not.toContain('ASCII');
+        expect(p.processors!.find((x) => x.command === 'bar')!.description).not.toContain('Horizontal');
+    });
+
+    it('draws and writes nothing after Ctrl+C', async () => {
+        const writeImage = jasmine.createSpy('writeImage');
+        const writeln = jasmine.createSpy('writeln');
+        const abort = new AbortController();
+        abort.abort();
+        const context: any = {
+            writer: { writeImage, writeln, writeError: () => undefined, wrapInColor: (t: string) => t },
+            process: { output: () => undefined },
+            terminal: { cols: 80, options: {} },
+            signal: abort.signal,
+        };
+        for (const cmd of ['bar', 'line']) {
+            const sub = new CliChartCommandProcessor().processors!.find((x) => x.command === cmd)!;
+            await sub.processCommand!({ value: '1\n2', args: {} } as any, context);
+        }
+        expect(writeImage).not.toHaveBeenCalled();
+        expect(writeln).not.toHaveBeenCalled();
     });
 });

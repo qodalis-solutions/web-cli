@@ -14,9 +14,15 @@ import { parseChartInput, renderBarChart, renderLineChart, renderSparkline } fro
 import { chartSizeFor, chartThemeFrom, drawBarChart, drawLineChart } from '../chart-canvas';
 import { LIBRARY_VERSION } from '../version';
 
+/** What stands for the image where none can be drawn: the data itself (200 characters at most). */
+function altOf(kind: string, data: { label: string; value: number }[]): string {
+    const text = `${kind}: ${data.map((d) => `${d.label} ${d.value}`).join(', ')}`;
+    return text.length > 200 ? `${text.slice(0, 199)}…` : text;
+}
+
 export class CliChartCommandProcessor implements ICliCommandProcessor {
     command = 'chart';
-    description = 'Render ASCII charts from piped data (numbers or key:value pairs)';
+    description = 'Draw charts from piped data (numbers or key:value pairs); --text writes them in characters';
     author: ICliCommandAuthor = DefaultLibraryAuthor;
     version = LIBRARY_VERSION;
     metadata: CliProcessorMetadata = {
@@ -27,7 +33,7 @@ export class CliChartCommandProcessor implements ICliCommandProcessor {
     processors: ICliCommandChildProcessor[] = [
         {
             command: 'bar',
-            description: 'Horizontal bar chart. Pipe numbers or key:value pairs.',
+            description: 'Bar chart. Pipe numbers or key:value pairs.',
             parameters: [
                 {
                     name: 'text',
@@ -48,6 +54,9 @@ export class CliChartCommandProcessor implements ICliCommandProcessor {
                 const lines = renderBarChart(data, width);
                 // A pipe gets the character chart; the terminal gets the picture (or the characters with --text)
                 context.process.output(lines);
+                if (context.signal?.aborted) {
+                    return;
+                }
                 if (cmd.args['text']) {
                     for (const line of lines) {
                         context.writer.writeln(
@@ -56,12 +65,11 @@ export class CliChartCommandProcessor implements ICliCommandProcessor {
                     }
                     return;
                 }
-                const { size, cols, rows } = chartSizeFor(context.terminal?.cols, context.terminal?.options?.fontSize);
+                const { size, cols } = chartSizeFor(context.terminal?.cols, context.terminal?.options?.fontSize);
                 const canvas = drawBarChart(data, chartThemeFrom(context.terminal?.options?.theme), size);
                 await context.writer.writeImage(canvas, {
-                    alt: `bar chart of ${data.length} values`,
+                    alt: altOf('bar chart', data),
                     width: cols,
-                    height: rows,
                 });
             },
             writeDescription: (context: ICliExecutionContext) => {
@@ -99,6 +107,9 @@ export class CliChartCommandProcessor implements ICliCommandProcessor {
                 const width = Math.min((context.terminal?.cols ?? 80) - 10, 60);
                 const lines = renderLineChart(data, width);
                 context.process.output(lines);
+                if (context.signal?.aborted) {
+                    return;
+                }
                 if (cmd.args['text']) {
                     for (const line of lines) {
                         context.writer.writeln(line);
@@ -107,7 +118,7 @@ export class CliChartCommandProcessor implements ICliCommandProcessor {
                     context.writer.writeln('       ' + labels.join('  '));
                     return;
                 }
-                const { size, cols, rows } = chartSizeFor(context.terminal?.cols, context.terminal?.options?.fontSize);
+                const { size, cols } = chartSizeFor(context.terminal?.cols, context.terminal?.options?.fontSize);
                 const canvas = drawLineChart(
                     data.map((d) => d.value),
                     chartThemeFrom(context.terminal?.options?.theme),
@@ -115,9 +126,8 @@ export class CliChartCommandProcessor implements ICliCommandProcessor {
                     data.map((d) => d.label.slice(0, 6)),
                 );
                 await context.writer.writeImage(canvas, {
-                    alt: `line chart of ${data.length} values`,
+                    alt: altOf('line chart', data),
                     width: cols,
-                    height: rows,
                 });
             },
             writeDescription: (context: ICliExecutionContext) => {
@@ -167,10 +177,10 @@ export class CliChartCommandProcessor implements ICliCommandProcessor {
         writer.writeln();
         writer.writeln('Commands:');
         writer.writeln(
-            `  ${writer.wrapInColor('chart bar', CliForegroundColor.Cyan)}          Horizontal bar chart`,
+            `  ${writer.wrapInColor('chart bar', CliForegroundColor.Cyan)}          Bar chart`,
         );
         writer.writeln(
-            `  ${writer.wrapInColor('chart line', CliForegroundColor.Cyan)}         Scatter/line chart`,
+            `  ${writer.wrapInColor('chart line', CliForegroundColor.Cyan)}         Line chart`,
         );
         writer.writeln(
             `  ${writer.wrapInColor('chart sparkline', CliForegroundColor.Cyan)}    Compact single-line sparkline`,
