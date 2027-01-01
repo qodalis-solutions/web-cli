@@ -122,9 +122,11 @@ describe('data-explorer in German', () => {
         rig.harness.registerProcessor(new CliHelpCommandProcessor());
         rig.harness.translator.addTranslations('de', deTranslations);
         rig.harness.translator.setLocale('de');
-        const help = (await rig.run('help data query')).output;
-        expect(help).toContain(deTranslations['cli.data.query.description']);
-        expect(help).toContain(deTranslations['cli.data.options.source.description']);
+        // The help wraps a long description onto several lines: compare the words, not the line breaks
+        const help = (await rig.run('help data query')).output.replace(/\s+/g, ' ');
+        const oneLine = (text: string) => text.replace(/\s+/g, ' ');
+        expect(help).toContain(oneLine(deTranslations['cli.data.query.description']));
+        expect(help).toContain(oneLine(deTranslations['cli.data.options.source.description']));
         expect(help).toContain('--source');
         rig.on('POST', '/execute', json({ success: true, source: 'main', columns: [], rows: [], rowCount: 0, truncated: false, error: null }));
         const result = JSON.parse((await rig.run('data query --json')).stdout[0]);
