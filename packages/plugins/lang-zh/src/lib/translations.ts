@@ -1292,4 +1292,11 @@ export const zhTranslations: Record<string, string> = {
     'cli.run.unsupported': '此引擎无法从代码运行命令。',
     'cli.validation.missing_required': '缺少必需的参数:{names}',
     'cli.help.json_unsupported': '此引擎无法描述其命令。',
+    'cli.view.empty': '没有可显示的内容',
+    'cli.view.status.success': '正常',
+    'cli.view.status.running': '运行中',
+    'cli.view.status.pending': '待处理',
+    'cli.view.status.off': '已关闭',
+    'cli.view.status.warning': '警告',
+    'cli.view.status.error': '失败',
 };

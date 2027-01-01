@@ -1314,4 +1314,11 @@ export const koTranslations: Record<string, string> = {
     'cli.run.unsupported': '이 엔진은 코드에서 명령을 실행할 수 없습니다.',
     'cli.validation.missing_required': '필수 매개변수가 없습니다: {names}',
     'cli.help.json_unsupported': '이 엔진은 명령을 설명할 수 없습니다.',
+    'cli.view.empty': '표시할 항목이 없습니다',
+    'cli.view.status.success': '정상',
+    'cli.view.status.running': '실행 중',
+    'cli.view.status.pending': '대기 중',
+    'cli.view.status.off': '꺼짐',
+    'cli.view.status.warning': '경고',
+    'cli.view.status.error': '실패',
 };

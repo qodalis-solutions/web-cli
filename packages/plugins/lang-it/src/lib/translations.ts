@@ -1357,4 +1357,11 @@ export const itTranslations: Record<string, string> = {
     'cli.run.unsupported': 'Questo motore non può eseguire comandi da codice.',
     'cli.validation.missing_required': 'Parametri obbligatori mancanti: {names}',
     'cli.help.json_unsupported': 'Questo motore non può descrivere i suoi comandi.',
+    'cli.view.empty': 'Niente da mostrare',
+    'cli.view.status.success': 'ok',
+    'cli.view.status.running': 'in corso',
+    'cli.view.status.pending': 'in attesa',
+    'cli.view.status.off': 'disattivato',
+    'cli.view.status.warning': 'avviso',
+    'cli.view.status.error': 'non riuscito',
 };

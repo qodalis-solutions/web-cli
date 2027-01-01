@@ -1455,4 +1455,11 @@ export const ptTranslations: Record<string, string> = {
     'cli.run.unsupported': 'Este mecanismo não pode executar comandos a partir de código.',
     'cli.validation.missing_required': 'Parâmetros obrigatórios ausentes: {names}',
     'cli.help.json_unsupported': 'Este mecanismo não pode descrever seus comandos.',
+    'cli.view.empty': 'Nada para mostrar',
+    'cli.view.status.success': 'ok',
+    'cli.view.status.running': 'em execução',
+    'cli.view.status.pending': 'pendente',
+    'cli.view.status.off': 'desativado',
+    'cli.view.status.warning': 'aviso',
+    'cli.view.status.error': 'falhou',
 };

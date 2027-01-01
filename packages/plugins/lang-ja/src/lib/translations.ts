@@ -1312,4 +1312,11 @@ export const jaTranslations: Record<string, string> = {
     'cli.run.unsupported': 'このエンジンはコードからコマンドを実行できません。',
     'cli.validation.missing_required': '必須パラメーターがありません: {names}',
     'cli.help.json_unsupported': 'このエンジンはコマンドを記述できません。',
+    'cli.view.empty': '表示するものはありません',
+    'cli.view.status.success': 'OK',
+    'cli.view.status.running': '実行中',
+    'cli.view.status.pending': '保留中',
+    'cli.view.status.off': 'オフ',
+    'cli.view.status.warning': '警告',
+    'cli.view.status.error': '失敗',
 };

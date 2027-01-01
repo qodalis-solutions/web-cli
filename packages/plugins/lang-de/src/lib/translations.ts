@@ -1469,4 +1469,11 @@ export const deTranslations: Record<string, string> = {
     'cli.run.unsupported': 'Diese Engine kann keine Befehle aus Code ausführen.',
     'cli.validation.missing_required': 'Pflichtparameter fehlen: {names}',
     'cli.help.json_unsupported': 'Diese Engine kann ihre Befehle nicht beschreiben.',
+    'cli.view.empty': 'Nichts anzuzeigen',
+    'cli.view.status.success': 'ok',
+    'cli.view.status.running': 'läuft',
+    'cli.view.status.pending': 'ausstehend',
+    'cli.view.status.off': 'aus',
+    'cli.view.status.warning': 'Warnung',
+    'cli.view.status.error': 'fehlgeschlagen',
 };

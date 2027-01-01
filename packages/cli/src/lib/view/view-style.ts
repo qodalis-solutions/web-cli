@@ -27,6 +27,9 @@ const STATUS: Record<CliViewStatus, { glyph: string; paint: (text: string, env: 
     error: { glyph: '✕', paint: sgr(31, 39), label: 'failed' },
 };
 
+/** `text` in the colour of `status`. */
+export const paintStatus = (status: CliViewStatus, text: string, env: ViewEnv): string => STATUS[status].paint(text, env);
+
 /** The glyph in the status colour, a space, the label in the default colour. */
 export function renderBadge(status: CliViewStatus, label: string | undefined, env: ViewEnv): string {
     const s = STATUS[status];

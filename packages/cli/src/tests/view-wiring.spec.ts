@@ -117,6 +117,36 @@ describe('context.view wiring', () => {
         expect(command.view).toBe(root.view);
     });
 
+    it('every method writes before it resolves', async () => {
+        const { writer, lines } = recordingWriter();
+        const context = new FakeRoot(writer);
+        const calls: [string, () => Promise<void>][] = [
+            ['keyValue', () => context.view.keyValue([['K', 'v']])],
+            ['tree', () => context.view.tree([{ label: 'n' }])],
+            ['list', () => context.view.list(['i'])],
+            ['section', () => context.view.section('S')],
+            ['error', () => context.view.error('E', { hint: 'H' })],
+            ['hint', () => context.view.hint('h')],
+        ];
+        for (const [name, call] of calls) {
+            const before = lines.length;
+            await call();
+            expect(lines.length).withContext(name).toBeGreaterThan(before);
+        }
+    });
+
+    it('keyValue and error fall back to the writer when the chunk fails', async () => {
+        const calls: string[][] = [];
+        const { writer, lines } = recordingWriter();
+        (writer as any).writeKeyValue = (pairs: string[][]) => calls.push(...pairs);
+        const context = new FakeRoot(writer);
+        viewChunks.renderer = () => Promise.reject(new Error('offline'));
+        await context.view.keyValue({ A: 'b' });
+        expect(calls).toEqual([['A', 'b']]);
+        await context.view.error('bad', { detail: 'why', hint: 'try' });
+        expect(lines).toEqual(['bad', '  why', '  → try']);
+    });
+
     it('ready() loads the renderer, after which badge() draws', async () => {
         const { writer } = recordingWriter();
         const context = new FakeRoot(writer);

@@ -1358,4 +1358,11 @@ export const roTranslations: Record<string, string> = {
     'cli.run.unsupported': 'Acest motor nu poate rula comenzi din cod.',
     'cli.validation.missing_required': 'Lipsesc parametrii obligatorii: {names}',
     'cli.help.json_unsupported': 'Acest motor nu își poate descrie comenzile.',
+    'cli.view.empty': 'Nimic de afișat',
+    'cli.view.status.success': 'ok',
+    'cli.view.status.running': 'rulează',
+    'cli.view.status.pending': 'în așteptare',
+    'cli.view.status.off': 'dezactivat',
+    'cli.view.status.warning': 'avertisment',
+    'cli.view.status.error': 'eșuat',
 };

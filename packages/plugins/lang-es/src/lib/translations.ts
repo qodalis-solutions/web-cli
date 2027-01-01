@@ -1462,4 +1462,11 @@ export const esTranslations: Record<string, string> = {
     'cli.run.unsupported': 'Este motor no puede ejecutar comandos desde código.',
     'cli.validation.missing_required': 'Faltan parámetros obligatorios: {names}',
     'cli.help.json_unsupported': 'Este motor no puede describir sus comandos.',
+    'cli.view.empty': 'Nada que mostrar',
+    'cli.view.status.success': 'correcto',
+    'cli.view.status.running': 'en curso',
+    'cli.view.status.pending': 'pendiente',
+    'cli.view.status.off': 'desactivado',
+    'cli.view.status.warning': 'advertencia',
+    'cli.view.status.error': 'fallido',
 };

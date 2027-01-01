@@ -1349,4 +1349,11 @@ export const ruTranslations: Record<string, string> = {
     'cli.run.unsupported': 'Этот движок не может запускать команды из кода.',
     'cli.validation.missing_required': 'Не указаны обязательные параметры: {names}',
     'cli.help.json_unsupported': 'Этот движок не может описать свои команды.',
+    'cli.view.empty': 'Нечего показывать',
+    'cli.view.status.success': 'ок',
+    'cli.view.status.running': 'выполняется',
+    'cli.view.status.pending': 'ожидает',
+    'cli.view.status.off': 'выключено',
+    'cli.view.status.warning': 'предупреждение',
+    'cli.view.status.error': 'ошибка',
 };

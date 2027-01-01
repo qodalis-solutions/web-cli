@@ -47,11 +47,37 @@ function loadRenderer(): Promise<Renderer | undefined> {
 
 const loadedRenderer = (): Renderer | undefined => (loaded?.from === viewChunks.renderer ? loaded.renderer : undefined);
 
-/** A cell as plain text, for the writer methods that take strings. */
-function plain(cell: CliViewCell): string {
-    if (cell === null || cell === undefined || cell === '') return '–';
-    return typeof cell === 'object' ? cell.text : String(cell);
-}
+/** Text of a cell for the writer's own methods. */
+const plain = (cell: CliViewCell): string => (cell === null || cell === undefined || cell === '' ? '–' : typeof cell === 'object' ? cell.text : String(cell));
+
+type ViewKind = 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint';
+
+const head = (w: ICliTerminalWriter, o?: { title?: string }) => o?.title && (w.writeln(''), w.writeln(o.title));
+
+/** When the chunk cannot load: the same data through the writer's own methods (`a` are the method's arguments). */
+const FALLBACK: Record<ViewKind, (w: ICliTerminalWriter, a: any[]) => void> = {
+    table: (w, [columns, rows, o]) => {
+        const headers: string[] = columns.map((c: CliViewColumn | string) => (typeof c === 'string' ? c : c.header));
+        head(w, o);
+        if (rows[0]) w.writeTable(headers, rows.map((row: CliViewCell[]) => headers.map((_h, i) => plain(row[i]))));
+        else w.writeln(o?.empty ?? 'Nothing to show');
+        if (rows[0] && o?.footer) w.writeln(o.footer);
+    },
+    keyValue: (w, [entries, o]) => (head(w, o), w.writeKeyValue((Array.isArray(entries) ? entries : Object.entries(entries)).map(([k, v]: [string, CliViewCell]) => [k, plain(v)] as [string, string]))),
+    tree: (w, [nodes, o]) => {
+        head(w, o);
+        const walk = (list: CliViewTreeNode[], depth: number) =>
+            list.forEach((n) => (w.writeln(`${'  '.repeat(depth)}${plain(n.label)} ${n.detail ?? ''}`.trimEnd()), n.children && walk(n.children, depth + 1)));
+        walk(nodes, 0);
+    },
+    list: (w, [items, o]) => (head(w, o), w.writeList(items.map(plain), { ordered: o?.ordered })),
+    section: (w, [title]) => head(w, { title }),
+    error: (w, [message, o]) => {
+        w.writeError(message);
+        [o?.detail ?? [], o?.hint ? `→ ${o.hint}` : []].flat().forEach((d) => w.writeln(`  ${d}`));
+    },
+    hint: (w, [text]) => w.writeln(`→ ${text}`),
+};
 
 /**
  * `context.view`: writes through the context's current writer (a run scope has its own) at the terminal's current
@@ -78,57 +104,38 @@ export class CliOutputView implements ICliOutputView {
         for (const line of lines) this.writer.writeln(line);
     }
 
-    async table(columns: (CliViewColumn | string)[], rows: CliViewCell[][], options?: CliViewTableOptions): Promise<void> {
+    private async show(kind: ViewKind, args: unknown[]): Promise<void> {
         const renderer = await loadRenderer();
-        if (renderer) return this.lines(renderer.renderTable(columns, rows, options, this.env()));
-        const headers = columns.map((c) => (typeof c === 'string' ? c : c.header));
-        if (options?.title) this.lines(['', options.title]);
-        if (rows.length === 0) this.lines([options?.empty ?? 'Nothing to show']);
-        else this.writer.writeTable(headers, rows.map((row) => headers.map((_h, i) => plain(row[i]))));
-        if (options?.footer && rows.length > 0) this.lines([options.footer]);
+        if (renderer) this.lines(renderer.render(kind, args, this.env()));
+        else FALLBACK[kind](this.writer, args as any[]);
     }
 
-    async keyValue(entries: [string, CliViewCell][] | Record<string, CliViewCell>, options?: { title?: string }): Promise<void> {
-        await loadRenderer();
-        const pairs = (Array.isArray(entries) ? entries : Object.entries(entries)).map(([k, v]) => [k, plain(v)] as [string, string]);
-        if (options?.title) this.lines(['', options.title]);
-        this.writer.writeKeyValue(pairs);
+    table(columns: (CliViewColumn | string)[], rows: CliViewCell[][], options?: CliViewTableOptions): Promise<void> {
+        return this.show('table', [columns, rows, options]);
     }
 
-    async tree(nodes: CliViewTreeNode[], options?: { title?: string }): Promise<void> {
-        await loadRenderer();
-        if (options?.title) this.lines(['', options.title]);
-        const walk = (list: CliViewTreeNode[], depth: number) => {
-            for (const node of list) {
-                this.lines([`${'  '.repeat(depth)}${plain(node.label)}${node.detail ? `  ${node.detail}` : ''}`]);
-                if (node.children) walk(node.children, depth + 1);
-            }
-        };
-        walk(nodes, 0);
+    keyValue(entries: [string, CliViewCell][] | Record<string, CliViewCell>, options?: { title?: string }): Promise<void> {
+        return this.show('keyValue', [entries, options]);
     }
 
-    async list(items: CliViewCell[], options?: { ordered?: boolean; title?: string }): Promise<void> {
-        await loadRenderer();
-        if (options?.title) this.lines(['', options.title]);
-        this.writer.writeList(items.map(plain), { ordered: options?.ordered });
+    tree(nodes: CliViewTreeNode[], options?: { title?: string }): Promise<void> {
+        return this.show('tree', [nodes, options]);
     }
 
-    async section(title: string): Promise<void> {
-        await loadRenderer();
-        this.lines(['', title]);
+    list(items: CliViewCell[], options?: { ordered?: boolean; title?: string }): Promise<void> {
+        return this.show('list', [items, options]);
     }
 
-    async error(message: string, options?: { detail?: string | string[]; hint?: string }): Promise<void> {
-        await loadRenderer();
-        this.writer.writeError(message);
-        const detail = options?.detail === undefined ? [] : Array.isArray(options.detail) ? options.detail : [options.detail];
-        this.lines(detail.map((d) => `  ${d}`));
-        if (options?.hint) this.lines([`  → ${options.hint}`]);
+    section(title: string): Promise<void> {
+        return this.show('section', [title]);
     }
 
-    async hint(text: string): Promise<void> {
-        await loadRenderer();
-        this.lines([`→ ${text}`]);
+    error(message: string, options?: { detail?: string | string[]; hint?: string }): Promise<void> {
+        return this.show('error', [message, options]);
+    }
+
+    hint(text: string): Promise<void> {
+        return this.show('hint', [text]);
     }
 
     badge(status: CliViewStatus, label?: string): string {

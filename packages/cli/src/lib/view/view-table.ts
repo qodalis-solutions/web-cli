@@ -32,7 +32,7 @@ function takeEnd(text: string, width: number): string {
 }
 
 /** `plain` cut to `width` cells with an ellipsis (`end`: the end goes, `middle`: the middle goes). */
-function truncate(plain: string, width: number, mode: 'end' | 'middle'): string {
+export function truncate(plain: string, width: number, mode: 'end' | 'middle'): string {
     if (visibleLength(plain) <= width) return plain;
     if (width <= 1) return '…';
     if (mode === 'end') return takeStart(plain, width - 1) + '…';
@@ -40,7 +40,7 @@ function truncate(plain: string, width: number, mode: 'end' | 'middle'): string 
 }
 
 /** Words of `text` on lines of at most `width` cells; a word wider than that stays whole. */
-function wrap(text: string, width: number): string[] {
+export function wrap(text: string, width: number): string[] {
     const lines: string[] = [];
     let line = '';
     for (const word of text.split(' ')) {
