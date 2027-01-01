@@ -199,6 +199,21 @@ export class CliTextToImageCommandProcessor implements ICliCommandProcessor {
         link.click();
         document.body.removeChild(link);
 
+        // Preview in the terminal: at most 12 rows high, in the proportion of the image (a cell is about twice as high as wide)
+        const previewRows = 12;
+        const maxCols = Math.max(8, (context.terminal?.cols ?? 80) - 2);
+        let previewCols = Math.max(1, Math.round((previewRows * 2 * width) / height));
+        let rows = previewRows;
+        if (previewCols > maxCols) {
+            previewCols = maxCols;
+            rows = Math.max(1, Math.round((maxCols * height) / (2 * width)));
+        }
+        await context.writer.writeImage(canvas, {
+            alt: `image of the text: ${text}`,
+            width: previewCols,
+            height: rows,
+        });
+
         // Report applied options
         const label = (name: string) =>
             context.writer.wrapInColor(name, CliForegroundColor.Yellow);

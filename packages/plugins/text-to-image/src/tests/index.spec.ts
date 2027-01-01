@@ -1,3 +1,4 @@
+import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliTextToImageCommandProcessor } from '../lib/processors/cli-text-to-image-command-processor';
 
 describe('CliTextToImageCommandProcessor', () => {
@@ -151,5 +152,20 @@ describe('CliTextToImageCommandProcessor', () => {
         it('should have writeDescription defined as a function', () => {
             expect(typeof processor.writeDescription).toBe('function');
         });
+    });
+});
+
+describe('text-to-image preview', () => {
+    it('records a preview image of at most 12 rows and still downloads the file', async () => {
+        const click = spyOn(HTMLAnchorElement.prototype, 'click').and.stub();
+        const harness = new CliTestHarness();
+        harness.registerProcessor(new CliTextToImageCommandProcessor());
+        const result = await harness.execute('text-to-image "Hello World"');
+        expect(result.images.length).toBe(1);
+        expect(result.images[0].alt).toContain('Hello World');
+        expect(result.images[0].height).toBeLessThanOrEqual(12);
+        expect(result.images[0].width).toBeGreaterThan(0);
+        expect(click).toHaveBeenCalledTimes(1);
+        expect(result.output).toContain('Image created successfully');
     });
 });
