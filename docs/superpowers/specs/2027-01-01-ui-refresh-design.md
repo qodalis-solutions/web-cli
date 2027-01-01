@@ -330,10 +330,10 @@ One handler serves both kinds of link, the OSC 8 ones (`terminal.options.linkHan
 
 ## 7. Task lists and several progress bars
 
-A new context member `tasks: ICliTaskLists` (cli-core), implemented in a lazy chunk:
+Task lists are part of the output view (`context.view.tasks(...)`), implemented in the view's lazy chunk. They were first designed as a context member of their own (`context.tasks`); that needed an eager stub the size budget no longer had room for, and a task list is a view of work in progress, so it lives with the other helpers:
 
 ```ts
-const list = await context.tasks.start({ title: 'Installing 3 packages' });
+const list = await context.view.tasks({ title: 'Installing 3 packages' });
 const t = list.add('cli-guid');          // pending
 t.start('fetching');                      // running, spinner
 t.progress(0.62);                         // running, bar
@@ -350,7 +350,7 @@ Installing 3 packages
 
 - The block is redrawn in place, like the progress bar. When it is taller than the screen, finished tasks scroll into the normal output and only running and pending ones stay live.
 - Captured output or a terminal narrower than 30 columns: one line per task when it finishes, no redraw.
-- Ctrl+C marks running tasks as cancelled and ends the list. Input is ignored while a list is live, as with the progress bar. One live list per context; a nested `start` joins the current one.
+- Ctrl+C marks running tasks as cancelled and ends the list. Input is ignored while a list is live, as with the progress bar. One live list per context; a nested `tasks()` call joins the current one.
 - `progressBar`, `spinner` and `textAnimator` are unchanged.
 - Used by `pkg add`/`pkg update`/`pkg remove` with several packages and the boot-time package restore when it reports, and by server-jobs where a command waits on runs (`jobs run --wait` and the like; the builder lists them).
 
