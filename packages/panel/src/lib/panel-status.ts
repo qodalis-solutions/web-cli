@@ -35,7 +35,7 @@ export function computeTabStatus(
         if (result) {
             lastResult = result;
             // An executing pane's old failure is cleared by the command that started
-            if (!context.isExecuting && result.success === false && !seen?.has(result)) {
+            if (!executing && result.success === false && !seen?.has(result)) {
                 failed = true;
             }
         }
@@ -258,14 +258,18 @@ export class CliPanelStatusTracker {
 
     setActiveTab(tabId: number): void {
         if (this.activeTabId === tabId) return;
+        const left = this.activeTabId;
         this.activeTabId = tabId;
-        const entry = this.tabs.get(tabId);
-        if (entry) {
+        // The person has looked at both tabs: the one they leave and the one they select
+        for (const id of [left, tabId]) {
+            if (id === undefined) continue;
+            const entry = this.tabs.get(id);
+            if (!entry) continue;
             for (const engine of entry.engines.values()) {
                 const result = (engine.getContext() as any)?.lastCommandResult;
                 if (result && typeof result === 'object') this.seen.add(result);
             }
-            this.refreshTab(tabId);
+            this.refreshTab(id);
         }
         this.refreshGlobal();
     }

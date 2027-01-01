@@ -18,7 +18,8 @@ import {
 export interface CliPanelPane {
     id: number;
     widthPercent: number;
-    heightPercent: number;
+    /** Share of the height in a stacked tab; absent (older callers) reads as 100. */
+    heightPercent?: number;
     /** Snapshot to restore when the pane's engine starts (used by "Duplicate"). */
     snapshot?: CliEngineSnapshot;
 }

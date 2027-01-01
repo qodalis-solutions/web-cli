@@ -17,7 +17,7 @@ describe('stacked panes', () => {
     let c: CliPanelController;
     let tabId: number;
     const tab = () => c.getSnapshot().tabs.find((t) => t.id === tabId)!;
-    const heights = () => tab().panes.map((p) => p.heightPercent);
+    const heights = () => tab().panes.map((p) => p.heightPercent ?? 100);
     const widths = () => tab().panes.map((p) => p.widthPercent);
 
     beforeEach(() => {
@@ -49,6 +49,15 @@ describe('stacked panes', () => {
         c.splitPane(tabId);
         expect(tab().direction).toBe('row');
         expect(widths()).toEqual([50, 50]);
+    });
+
+    it('a row with two panes stays a row when split with column', () => {
+        c.splitPane(tabId);
+        c.splitPane(tabId, 'column');
+        expect(tab().direction).toBe('row');
+        expect(tab().panes.length).toBe(3);
+        expect(widths().map(Math.round)).toEqual([33, 33, 33]);
+        expect(heights()).toEqual([100, 100, 100]);
     });
 
     it('later splits follow the tab and ignore the argument', () => {

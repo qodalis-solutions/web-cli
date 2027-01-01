@@ -106,12 +106,12 @@ describe('tab status over every pane', () => {
             tracker.setActiveTab(2);
             tracker.setActiveTab(1);
             expect(last[1].failed).toBe(false);
-            e.state.lastCommandResult = bad('two');
+            e.state.lastCommandResult = bad('one');
             tracker.refresh();
             expect(last[1].failed).toBe(true);
         });
 
-        it('a failure in the already active tab stays red until the tab is selected again', () => {
+        it('a failure in the active tab stays red while the tab is active, even when it is selected again', () => {
             const e = engine();
             tracker.registerEngine(1, 10, e);
             tracker.registerEngine(2, 20, engine());
@@ -121,9 +121,28 @@ describe('tab status over every pane', () => {
             expect(last[1].failed).toBe(true);
             tracker.setActiveTab(1); // same tab: no change
             expect(last[1].failed).toBe(true);
-            tracker.setActiveTab(2);
+        });
+
+        it('a failure watched in the active tab is cleared when the person moves to another tab', () => {
+            const e = engine();
+            tracker.registerEngine(1, 10, e);
+            tracker.registerEngine(2, 20, engine());
             tracker.setActiveTab(1);
+            e.state.lastCommandResult = bad('boom');
+            tracker.refresh();
+            expect(last[1].failed).toBe(true);
+            tracker.setActiveTab(2);
             expect(last[1].failed).toBe(false);
+            tracker.refresh();
+            expect(last[1].failed).toBe(false);
+            e.state.lastCommandResult = bad('boom');
+            tracker.refresh();
+            expect(last[1].failed).toBe(true);
+        });
+
+        it('a pane holding a context processor with an old failure is not counted as failed', () => {
+            const status = computeTabStatus([engine({ contextProcessor: {}, lastCommandResult: bad() })]);
+            expect(status.failed).toBe(false);
         });
     });
 });

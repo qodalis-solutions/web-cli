@@ -10,7 +10,7 @@ import {
     PANEL_THEME_MODES,
 } from '@qodalis/cli-core';
 import { CliPanelController } from './cli-panel-controller';
-import { PANEL_POSITIONS, paneSizeKey } from './panel-geometry';
+import { PANEL_POSITIONS, paneSize } from './panel-geometry';
 import {
     CLOSE_ICON,
     HIDE_ICON,
@@ -230,7 +230,7 @@ export function panelRootAttributes(s: CliPanelSnapshot): {
 }
 
 export function paneStyle(pane: number | CliPanelPane, direction: CliPanelPaneDirection = 'row'): Record<string, string> {
-    const share = typeof pane === 'number' ? pane : pane[paneSizeKey(direction)];
+    const share = typeof pane === 'number' ? pane : paneSize(pane, direction);
     return { flex: `${share} 1 0` };
 }
 

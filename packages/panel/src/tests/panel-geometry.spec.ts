@@ -9,6 +9,7 @@ import {
     normalizePaneSizes,
     distributePaneSizes,
     rotatePaneSizes,
+    paneStyle,
     resizedPanelSize,
     MIN_PANE_WIDTH_PERCENT,
     clampFloatingRect,
@@ -24,22 +25,22 @@ import {
 describe('panel geometry', () => {
     it('normalizes pane widths to 100', () => {
         const panes = normalizePaneWidths([
-            { id: 1, widthPercent: 30, heightPercent: 100 },
-            { id: 2, widthPercent: 30, heightPercent: 100 },
+            { id: 1, widthPercent: 30 },
+            { id: 2, widthPercent: 30 },
         ]);
         expect(panes.map((p) => p.widthPercent)).toEqual([50, 50]);
     });
 
     it('keeps zero-width panes untouched instead of dividing by zero', () => {
-        const panes = normalizePaneWidths([{ id: 1, widthPercent: 0, heightPercent: 100 }]);
+        const panes = normalizePaneWidths([{ id: 1, widthPercent: 0 }]);
         expect(panes[0].widthPercent).toBe(0);
     });
 
     it('distributes widths evenly', () => {
         const panes = distributePaneWidths([
-            { id: 1, widthPercent: 100, heightPercent: 100 },
-            { id: 2, widthPercent: 0, heightPercent: 100 },
-            { id: 3, widthPercent: 0, heightPercent: 100 },
+            { id: 1, widthPercent: 100 },
+            { id: 2, widthPercent: 0 },
+            { id: 3, widthPercent: 0 },
         ]);
         expect(panes.map((p) => Math.round(p.widthPercent))).toEqual([33, 33, 33]);
     });
@@ -240,13 +241,28 @@ describe('menu stacking', () => {
 
         it('distributePaneSizes shares the heights of a column evenly', () => {
             const panes = distributePaneSizes([pane(1, 100, 70), pane(2, 100, 30), pane(3, 100, 0)], 'column');
-            expect(panes.map((p) => Math.round(p.heightPercent))).toEqual([33, 33, 33]);
+            expect(panes.map((p) => Math.round(p.heightPercent ?? 100))).toEqual([33, 33, 33]);
         });
 
         it('rotatePaneSizes carries 30/70 from a row to a column and the cross size becomes 100', () => {
             const panes = rotatePaneSizes([pane(1, 30, 100), pane(2, 70, 100)], 'column');
             expect(panes.map((p) => p.heightPercent)).toEqual([30, 70]);
             expect(panes.map((p) => p.widthPercent)).toEqual([100, 100]);
+        });
+
+        it('panes without heightPercent (old calls) rotate to a column with their share and give no NaN flex', () => {
+            const old = [
+                { id: 1, widthPercent: 30 },
+                { id: 2, widthPercent: 70 },
+            ];
+            const rotated = rotatePaneSizes(old, 'column');
+            expect(rotated.map((p) => p.heightPercent)).toEqual([30, 70]);
+            expect(rotated.map((p) => p.widthPercent)).toEqual([100, 100]);
+            expect(paneStyle(old[0], 'column')).toEqual({ flex: '100 1 0' });
+            expect(paneStyle(old[1], 'row')).toEqual({ flex: '70 1 0' });
+            expect(normalizePaneSizes(old, 'column').map((p) => p.heightPercent)).toEqual([50, 50]);
+            expect(distributePaneSizes(old, 'column').map((p) => p.heightPercent)).toEqual([50, 50]);
+            expect(rotatePaneSizes(old, 'row').map((p) => p.widthPercent)).toEqual([100, 100]);
         });
 
         it('rotatePaneSizes carries the shares back to a row', () => {

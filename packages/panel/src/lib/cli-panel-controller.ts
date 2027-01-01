@@ -50,6 +50,7 @@ import {
     DEFAULT_PANEL_HEIGHT,
     DEFAULT_PANEL_WIDTH,
     distributePaneSizes,
+    paneSize,
     paneSizeKey,
     rotatePaneSizes,
     dropdownAnchorStyle,
@@ -926,7 +927,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
                 id: t.id,
                 title: t.title,
                 direction: t.direction,
-                panes: t.panes.map((p) => ({ id: p.id, widthPercent: p.widthPercent, heightPercent: p.heightPercent })),
+                panes: t.panes.map((p) => ({ id: p.id, widthPercent: p.widthPercent, heightPercent: p.heightPercent ?? 100 })),
             })),
         };
     }
@@ -1338,7 +1339,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             direction: tab.direction,
             startX: clientX,
             startY: clientY ?? 0,
-            startSizes: tab.panes.map((p) => p[key]),
+            startSizes: tab.panes.map((p) => paneSize(p, tab.direction)),
             containerWidth: containerWidth > 0 ? containerWidth : 1,
             containerHeight: containerHeight !== undefined && containerHeight > 0 ? containerHeight : 1,
             hasY: clientY !== undefined,
@@ -1389,7 +1390,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
                     : 0
                 : ((event.clientX - drag.startX) / drag.containerWidth) * 100;
         const sizes = resizePaneWidths(drag.startSizes, drag.dividerIndex, deltaPercent);
-        this.patchTab(tab.id, { panes: tab.panes.map((p, i) => ({ ...p, [key]: sizes[i] ?? p[key] })) });
+        this.patchTab(tab.id, { panes: tab.panes.map((p, i) => ({ ...p, [key]: sizes[i] ?? paneSize(p, drag.direction) })) });
     };
 
     private readonly onPaneResizeEnd = (): void => this.endPaneResize();
