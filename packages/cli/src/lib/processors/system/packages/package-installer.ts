@@ -3,7 +3,9 @@ import {
     CliForegroundColor,
     ICliExecutionContext,
     ICliModule,
+    LIBRARY_VERSION,
     Package,
+    satisfiesRangeOffline,
 } from '@qodalis/cli-core';
 import { CliPackageRestorer } from '../../../services/cli-installed-packages-restore';
 import { isNewerVersion, toFullPackageName } from './package-utils';
@@ -30,6 +32,7 @@ export interface PackageInfo {
     umd?: string;
     main?: string;
     cliDependencies?: Package[];
+    peerDependencies?: Record<string, string>;
 }
 
 export type UpdateResult = 'updated' | 'current' | 'failed';
@@ -42,6 +45,28 @@ export interface PackageCheck {
     failed: boolean;
     /** Flagged or no longer listed in the marketplace. */
     warning?: string;
+}
+
+/**
+ * A package installed without Plugin store metadata says which CLI it needs in its `peerDependencies`: refuse it
+ * (exit code 1) when this host is outside the range. A prerelease host counts as its base version. No range: no check.
+ */
+async function refusedByPeerRange(
+    info: PackageInfo,
+    context: ICliExecutionContext,
+): Promise<boolean> {
+    const range = info.peerDependencies?.['@qodalis/cli-core'];
+    if (!range) return false;
+    if (await satisfiesRangeOffline(LIBRARY_VERSION.split('-')[0], range)) {
+        return false;
+    }
+    context.progressBar.complete();
+    await context.view.error(`${info.name} needs Qodalis CLI ${range}`, {
+        detail: `This host runs ${LIBRARY_VERSION}.`,
+        hint: `Install an older version: pkg add ${info.name}@<version>`,
+    });
+    context.process?.exit(1, { silent: true });
+    return true;
 }
 
 /** The bundle the marketplace recorded for a version. */
@@ -175,6 +200,7 @@ export class CliPackageInstaller extends CliPackageRestorer {
                     signal,
                 );
                 if (!info) return;
+                if (await refusedByPeerRange(info, context)) return;
                 if (target.warn) {
                     writer.writeWarning(
                         `${info.name} is not listed in the plugin store and has not been reviewed`,
