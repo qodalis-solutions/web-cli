@@ -4,6 +4,7 @@ import {
     CliProcessorMetadata,
     CliStateConfiguration,
     CliViewCell,
+    CliViewTask,
     DefaultLibraryAuthor,
     ICliCommandProcessor,
     ICliExecutionContext,
@@ -60,6 +61,7 @@ import {
     packageDisplayName,
     writePackageList,
 } from './packages/package-list';
+import { quietRun, runTasks } from './packages/package-tasks';
 import { LIBRARY_VERSION } from '../../version';
 
 /** The docs page on publishing a plugin to the marketplace. */
@@ -487,7 +489,16 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             processCommand: async (command, context) => {
                 await withAbortSignal(context, async (signal) => {
                     const session = this.installer.marketplaceSession(context);
-                    for (const spec of splitPackageArgs(command.value)) {
+                    const specs = splitPackageArgs(command.value);
+                    if (specs.length > 1) {
+                        await runTasks(context, `Installing ${specs.length} packages`, specs, signal, async (spec, task, sink) => {
+                            context.notifier.info(`Installing ${spec}`);
+                            task.start('looking up');
+                            await this.installInBackground(spec, context, signal, session, task, sink);
+                        });
+                        return;
+                    }
+                    for (const spec of specs) {
                         if (signal.aborted) break;
                         context.notifier.info(`Installing ${spec}`);
                         await this.installInBackground(
@@ -552,7 +563,18 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             valueRequired: true,
             processCommand: async (command, context) => {
                 await withAbortSignal(context, async (signal) => {
-                    for (const name of splitPackageArgs(command.value)) {
+                    const names = splitPackageArgs(command.value);
+                    if (names.length > 1) {
+                        await runTasks(context, `Removing ${names.length} packages`, names, signal, async (name, task, sink) => {
+                            context.notifier.info(`Removing ${name}`);
+                            task.start();
+                            const run = quietRun(context, task, sink);
+                            await this.installer.remove(name, run.context);
+                            run.settle();
+                        });
+                        return;
+                    }
+                    for (const name of names) {
                         if (signal.aborted) break;
                         context.notifier.info(`Removing ${name}`);
                         await this.installer.remove(name, context);
@@ -845,17 +867,33 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                         current: 0,
                         failed: 0,
                     };
-                    for (const pkg of packages) {
-                        if (signal.aborted) return;
-                        counts[
-                            await this.installer.update(
-                                pkg.name,
-                                context,
-                                signal,
-                                undefined,
-                                session,
-                            )
-                        ]++;
+                    if (packages.length > 1) {
+                        await runTasks(
+                            context,
+                            `Updating ${packages.length} packages`,
+                            packages.map((pkg) => pkg.name),
+                            signal,
+                            async (name, task, sink) => {
+                                task.start('looking up');
+                                const run = quietRun(context, task, sink);
+                                const result = await this.installer.update(name, run.context, signal, undefined, session);
+                                counts[result]++;
+                                run.settle(result);
+                            },
+                        );
+                    } else {
+                        for (const pkg of packages) {
+                            if (signal.aborted) return;
+                            counts[
+                                await this.installer.update(
+                                    pkg.name,
+                                    context,
+                                    signal,
+                                    undefined,
+                                    session,
+                                )
+                            ]++;
+                        }
                     }
                     if (signal.aborted) return;
 
@@ -1331,9 +1369,16 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
         context: ICliExecutionContext,
         signal: AbortSignal,
         session: MarketplaceSession,
+        task?: CliViewTask,
+        sink: (() => void)[] = [],
     ): Promise<void> {
         const { name, version } = parsePackageSpec(spec);
         const bundled = this.installer.bundledName(name);
+        if (bundled && task) {
+            task.fail('built in');
+            context.process?.exit(1, { silent: true });
+            return;
+        }
         if (bundled) {
             context.writer.writeError(
                 `Package ${bundled} is built in and cannot be installed with pkg`,
@@ -1342,6 +1387,10 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             return;
         }
         const installed = await this.manager.getPackage(name);
+        if (installed && task) {
+            task.skip('already installed');
+            return;
+        }
         if (installed) {
             context.writer.writeInfo(
                 `Package ${installed.name}@${installed.version} is already installed. ` +
@@ -1350,6 +1399,8 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             return;
         }
 
+        const run = task && quietRun(context, task, sink);
+        const quiet = run?.context ?? context;
         const jobName = `pkg-install:${name}`;
         try {
             context.backgroundServices.register({
@@ -1360,7 +1411,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                     ctx.log(`Installing ${spec}`);
                     await this.installer.install(
                         name,
-                        context,
+                        quiet,
                         signal,
                         version,
                         session,
@@ -1373,12 +1424,13 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             // Fallback: run directly if service registration fails
             await this.installer.install(
                 name,
-                context,
+                quiet,
                 signal,
                 version,
                 session,
             );
         }
+        run?.settle();
     }
 }
 
