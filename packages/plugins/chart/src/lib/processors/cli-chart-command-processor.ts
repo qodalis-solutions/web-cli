@@ -11,6 +11,7 @@ import {
     unquoteRawArgument,
 } from '@qodalis/cli-core';
 import { parseChartInput, renderBarChart, renderLineChart, renderSparkline } from '../chart-utils';
+import { chartSizeFor, chartThemeFrom, drawBarChart, drawLineChart } from '../chart-canvas';
 import { LIBRARY_VERSION } from '../version';
 
 export class CliChartCommandProcessor implements ICliCommandProcessor {
@@ -27,6 +28,14 @@ export class CliChartCommandProcessor implements ICliCommandProcessor {
         {
             command: 'bar',
             description: 'Horizontal bar chart. Pipe numbers or key:value pairs.',
+            parameters: [
+                {
+                    name: 'text',
+                    description: 'Write the character chart instead of an image',
+                    type: 'boolean',
+                    required: false,
+                },
+            ],
             valueRequired: true,
             processCommand: async (cmd: CliProcessCommand, context: ICliExecutionContext) => {
                 const raw = unquoteRawArgument(cmd.value ?? '') || (typeof cmd.data === 'string' ? cmd.data : '') || '';
@@ -37,16 +46,27 @@ export class CliChartCommandProcessor implements ICliCommandProcessor {
                 }
                 const width = Math.min((context.terminal?.cols ?? 80) - 20, 60);
                 const lines = renderBarChart(data, width);
-                for (const line of lines) {
-                    context.writer.writeln(
-                        context.writer.wrapInColor(line, CliForegroundColor.Cyan),
-                    );
-                }
+                // A pipe gets the character chart; the terminal gets the picture (or the characters with --text)
                 context.process.output(lines);
+                if (cmd.args['text']) {
+                    for (const line of lines) {
+                        context.writer.writeln(
+                            context.writer.wrapInColor(line, CliForegroundColor.Cyan),
+                        );
+                    }
+                    return;
+                }
+                const { size, cols, rows } = chartSizeFor(context.terminal?.cols, context.terminal?.options?.fontSize);
+                const canvas = drawBarChart(data, chartThemeFrom(context.terminal?.options?.theme), size);
+                await context.writer.writeImage(canvas, {
+                    alt: `bar chart of ${data.length} values`,
+                    width: cols,
+                    height: rows,
+                });
             },
             writeDescription: (context: ICliExecutionContext) => {
                 const { writer } = context;
-                writer.writeln('Render a horizontal ASCII bar chart from piped data.');
+                writer.writeln('Draw a bar chart from piped data (an image; --text writes it in characters).');
                 writer.writeln();
                 writer.writeln('Usage:');
                 writer.writeln(
@@ -60,6 +80,14 @@ export class CliChartCommandProcessor implements ICliCommandProcessor {
         {
             command: 'line',
             description: 'Line chart. Pipe numbers or key:value pairs.',
+            parameters: [
+                {
+                    name: 'text',
+                    description: 'Write the character chart instead of an image',
+                    type: 'boolean',
+                    required: false,
+                },
+            ],
             valueRequired: true,
             processCommand: async (cmd: CliProcessCommand, context: ICliExecutionContext) => {
                 const raw = unquoteRawArgument(cmd.value ?? '') || (typeof cmd.data === 'string' ? cmd.data : '') || '';
@@ -70,16 +98,31 @@ export class CliChartCommandProcessor implements ICliCommandProcessor {
                 }
                 const width = Math.min((context.terminal?.cols ?? 80) - 10, 60);
                 const lines = renderLineChart(data, width);
-                for (const line of lines) {
-                    context.writer.writeln(line);
-                }
-                const labels = data.map((d) => d.label.slice(0, 3));
-                context.writer.writeln('       ' + labels.join('  '));
                 context.process.output(lines);
+                if (cmd.args['text']) {
+                    for (const line of lines) {
+                        context.writer.writeln(line);
+                    }
+                    const labels = data.map((d) => d.label.slice(0, 3));
+                    context.writer.writeln('       ' + labels.join('  '));
+                    return;
+                }
+                const { size, cols, rows } = chartSizeFor(context.terminal?.cols, context.terminal?.options?.fontSize);
+                const canvas = drawLineChart(
+                    data.map((d) => d.value),
+                    chartThemeFrom(context.terminal?.options?.theme),
+                    size,
+                    data.map((d) => d.label.slice(0, 6)),
+                );
+                await context.writer.writeImage(canvas, {
+                    alt: `line chart of ${data.length} values`,
+                    width: cols,
+                    height: rows,
+                });
             },
             writeDescription: (context: ICliExecutionContext) => {
                 const { writer } = context;
-                writer.writeln('Render an ASCII line/scatter chart from piped data.');
+                writer.writeln('Draw a line chart from piped data (an image; --text writes it in characters).');
                 writer.writeln();
                 writer.writeln('Usage:');
                 writer.writeln(
