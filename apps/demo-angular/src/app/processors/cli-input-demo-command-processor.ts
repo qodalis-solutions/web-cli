@@ -214,12 +214,15 @@ const DEMOS: { name: string; description: string; run: DemoRun }[] = [
 class CliInputDemoSubProcessor implements ICliCommandProcessor {
     author = DefaultLibraryAuthor;
     processors: ICliCommandProcessor[] = [];
+    command: string;
+    description: string;
+    private readonly run: DemoRun;
 
-    constructor(
-        public command: string,
-        public description: string,
-        private readonly run: DemoRun,
-    ) {}
+    constructor(command: string, description: string, run: DemoRun) {
+        this.command = command;
+        this.description = description;
+        this.run = run;
+    }
 
     async processCommand(_command: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
         await this.run(context);
