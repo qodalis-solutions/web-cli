@@ -60,7 +60,7 @@ const FALLBACK: Record<ViewKind, (w: ICliTerminalWriter, a: any[], empty: string
     },
     list: (w, [items, o]) => (say(w, o?.title), w.writeList(items.map(plain), { ordered: o?.ordered })),
     section: (w, [title]) => say(w, title),
-    error: (w, [message, o]) => (w.writeError(message), [o?.detail ?? [], o?.hint ? `→ ${o.hint}` : []].flat().forEach((d) => w.writeln(`  ${d}`))),
+    error: (w, [message, o]) => [message, ...[o?.detail ?? [], o?.hint ? `→ ${o.hint}` : []].flat().map((d) => `  ${d}`)].forEach((l) => w.writeError(l)),
     hint: (w, [text]) => w.writeln(`→ ${text}`),
 };
 
@@ -74,10 +74,11 @@ const say = (w: ICliTerminalWriter, title?: string) => title && (w.writeln(''), 
 export class CliOutputView implements ICliOutputView {
     constructor(private readonly context: ICliExecutionContext) {}
 
-    private env(): ViewEnv {
+    /** `terminal`: for the error block, which the terminal shows even when normal output is captured. */
+    private env(terminal = false): ViewEnv {
         const w = this.context.writer;
         // Output that no person sees (a pipe, a file, `$(...)`, `run()`): no colour, no truncation, no folding
-        const hidden = w instanceof CapturingTerminalWriter && w.muted;
+        const hidden = !terminal && w instanceof CapturingTerminalWriter && w.muted;
         const cols = this.context.terminal?.cols;
         return {
             cols: hidden ? Infinity : cols > 0 ? cols : 80,
@@ -88,10 +89,13 @@ export class CliOutputView implements ICliOutputView {
 
     private async show(kind: ViewKind, args: unknown[]): Promise<void> {
         const renderer = await loadRenderer();
-        const env = this.env();
+        const env = this.env(kind === 'error');
         const w = this.context.writer;
-        if (renderer) renderer.render(kind, args, env).forEach((line) => w.writeln(line));
-        else FALLBACK[kind](w, args as any[], env.t('cli.view.empty', 'Nothing to show'));
+        if (!renderer) return FALLBACK[kind](w, args as any[], env.t('cli.view.empty', 'Nothing to show'));
+        const lines = renderer.render(kind, args, env);
+        // The error block goes where `writeError` goes: never into the captured output, counted as an error
+        if (kind === 'error' && w instanceof CapturingTerminalWriter) w.writeErrorBlock(lines);
+        else lines.forEach((line) => w.writeln(line));
     }
 
     table(columns: (CliViewColumn | string)[], rows: CliViewCell[][], options?: CliViewTableOptions): Promise<void> {

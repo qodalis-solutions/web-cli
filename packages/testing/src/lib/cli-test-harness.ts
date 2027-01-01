@@ -474,10 +474,9 @@ function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall
         },
         async error(message, options) {
             record('error', message, options);
-            context.writer.writeError(message);
             const detail = options?.detail === undefined ? [] : Array.isArray(options.detail) ? options.detail : [options.detail];
-            out(...detail);
-            if (options?.hint) out(options.hint);
+            // Through the writer's error path, like `writeError`
+            for (const line of [message, ...detail, ...(options?.hint ? [options.hint] : [])]) context.writer.writeError(line);
         },
         async hint(text) {
             record('hint', text);

@@ -69,6 +69,14 @@ describe('context.view in a command line', () => {
         terminal = terminalWriter();
         ctx = context(terminal.writer, executor);
         registry.registerProcessor(proc('show', (_c, x) => x.view.table(['A'], [['1']])));
+        registry.registerProcessor(proc('boom', (_c, x) => x.view.error('Boom happened', { detail: 'because', hint: 'try again' })));
+        registry.registerProcessor(
+            proc('boomexit', async (_c, x) => {
+                await x.view.error('Bad thing');
+                x.process.exit(1);
+            }),
+        );
+        piped = undefined;
         registry.registerProcessor(
             proc('sink', async (c) => {
                 piped = c.data;
@@ -141,5 +149,60 @@ describe('context.view in a command line', () => {
         const captured = await executor.capture('show', ctx);
         expect(captured).toContain('1');
         expect(captured).not.toContain('\x1b');
+    });
+
+    const fsInto = (ctx_: ICliExecutionContext, files: Record<string, string>) => {
+        const fs = {
+            resolvePath: (p: string) => p.trim(),
+            exists: () => false,
+            createFile: (p: string, c: string) => (files[p] = c),
+            writeFile: (p: string, c: string) => (files[p] = c),
+            persist: async () => {},
+        };
+        (ctx_.services as any).get = (t: unknown) => (t === 'cli-file-system-service' ? fs : undefined);
+    };
+    const count = (lines: string[], text: string) => lines.filter((l) => l.includes(text)).length;
+
+    it('an error block is not pipe data and shows once on the terminal, coloured', async () => {
+        await executor.executeCommand('boom | sink', ctx);
+        expect(String(piped ?? '')).not.toContain('Boom');
+        expect(count(terminal.shown, 'Boom happened')).toBe(1);
+        expect(terminal.shown.join('\n')).toContain('\x1b[1mBoom happened');
+        expect(terminal.shown.join('\n')).toContain('try again');
+    });
+
+    it('an error block is not written to a > file and shows on the terminal', async () => {
+        const files: Record<string, string> = {};
+        fsInto(ctx, files);
+        await executor.executeCommand('boom > out.txt', ctx);
+        expect(JSON.stringify(files)).not.toContain('Boom');
+        expect(count(terminal.shown, 'Boom happened')).toBe(1);
+    });
+
+    it('2> gets the error block as plain text', async () => {
+        const files: Record<string, string> = {};
+        fsInto(ctx, files);
+        await executor.executeCommand('boom 2> err.txt', ctx);
+        expect(files['err.txt']).toContain('Boom happened');
+        expect(files['err.txt']).toContain('because');
+        expect(files['err.txt']).not.toContain('\x1b');
+    });
+
+    it('$(...) does not take the error block, run() reports it as plain error text', async () => {
+        const cap = await executor.capture('boom', ctx);
+        expect(cap).not.toContain('Boom');
+        // `$(...)` still shows errors, like writeError
+        expect(count(terminal.shown, 'Boom happened')).toBe(1);
+        terminal.shown.length = 0;
+        const result = await executor.run!('boom', undefined, ctx);
+        expect(result.output).toContain('Boom happened');
+        expect(result.output).not.toContain('\x1b');
+        expect(terminal.shown).toEqual([]);
+    });
+
+    it('a command that only shows an error and exits 1 gets no second exit line, like writeError', async () => {
+        await executor.executeCommand('boomexit', ctx);
+        expect(count(terminal.shown, 'Bad thing')).toBe(1);
+        expect(terminal.shown.join('\n')).not.toContain('Process exited');
     });
 });

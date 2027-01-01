@@ -156,4 +156,11 @@ describe('view table', () => {
         expect(lines.join('\n')).not.toContain('example');
         expect(lines.every((l) => visibleLength(l) <= 16)).toBeTrue();
     });
+
+    it('a line break in a table cell is a space; records keep it', () => {
+        const table = renderTable(['A', 'B'], [['one\ntwo', 'x']], undefined, env).map(strip);
+        expect(table[2]).toBe('one two  x');
+        const records = renderTable(['Name', 'Note'], [['a', 'one\ntwo']], undefined, { ...env, cols: 8 }).map(strip);
+        expect(records).toEqual(['Name  a', 'Note  one', '      two']);
+    });
 });

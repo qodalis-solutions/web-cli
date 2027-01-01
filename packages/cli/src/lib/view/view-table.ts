@@ -128,7 +128,9 @@ export function renderTable(
         return out;
     }
     const cells = rows.map((row) => cols.map((_c, i) => cellView(row[i], env)));
-    const fitted = fit(cols, cells, env);
+    // A table row is one line: a line break in a cell is a space (records keep the real ones)
+    const flat = cells.map((row) => row.map((v) => ({ ...v, text: v.text.replace(/\s*\r?\n\s*/g, ' ') })));
+    const fitted = fit(cols, flat, env);
     if (!fitted) {
         out.push(...renderRecords(cols, cells, env));
     } else {
@@ -151,7 +153,7 @@ export function renderTable(
             }),
             muted('─'.repeat(tableWidth(widths)), env),
         );
-        for (const row of cells) {
+        for (const row of flat) {
             out.push(
                 line((i, w) => {
                     const { drawn, shown } = drawCell(row[i], w, cols[i].truncate);

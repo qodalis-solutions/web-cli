@@ -287,4 +287,20 @@ describe('CliTestHarness: context.view', () => {
         expect(harness.views[0]).toEqual({ kind: 'table', args: [['A'], [['1']], undefined] });
         expect(result.output).toContain('1');
     });
+
+    it('writes a view error block through the error path', async () => {
+        const harness = new CliTestHarness();
+        harness.registerProcessor({
+            command: 'oops',
+            description: 'Shows an error',
+            author: DefaultLibraryAuthor,
+            async processCommand(_command, context) {
+                await context.view.error('Broke', { detail: 'why', hint: 'try this' });
+            },
+        });
+        const result = await harness.execute('oops');
+        expect(harness.views[0].kind).toBe('error');
+        expect(result.stderr).toEqual(['[error] Broke', '[error] why', '[error] try this']);
+        expect(result.output).toBe('');
+    });
 });
