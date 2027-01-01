@@ -30,6 +30,7 @@ describe('CliFontSizeCommandProcessor', () => {
         const result = await harness.execute('font-size');
         expect(result.output).toContain('20px');
         expect(result.exitCode).toBe(0);
+        expect(harness.views).toEqual([{ kind: 'keyValue', args: [{ 'Current font size': '20px' }, undefined] }]);
     });
 
     it('should increase font size by 2', async () => {

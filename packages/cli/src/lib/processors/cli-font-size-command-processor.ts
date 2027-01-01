@@ -77,7 +77,7 @@ export class CliFontSizeCommandProcessor implements ICliCommandProcessor {
 
     async processCommand(_: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
         const current = this.getCurrent(context);
-        context.writer.writeKeyValue({ 'Current font size': `${current}px` });
+        await context.view.keyValue({ 'Current font size': `${current}px` });
         context.writer.writeln();
         context.writer.writeln('Usage:');
         context.writer.writeln(
