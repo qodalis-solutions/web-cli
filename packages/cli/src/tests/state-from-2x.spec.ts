@@ -150,7 +150,7 @@ describe('state saved by 2.16', () => {
         // pkg adopted the boot restorer: a standalone restore would inject the bundle a second time
         expect(injectedAtBoot).toBe(1);
         expect(injected.length).toBe(1);
-        expect(bufferText(engine!)).toMatch(/Installed with pkg \(1\):\s+guid\s+2\.16\.0/);
+        expect(bufferText(engine!)).toMatch(/Installed with pkg \(1\):\s+Package\s+Version\s+─+\s+guid\s+2\.16\.0/);
     });
 
     it('changes the package source through the shared loader, after the pkg chunk loaded', async () => {
