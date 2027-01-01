@@ -48,9 +48,12 @@ export class CliCookiesCommandProcessor implements ICliCommandProcessor {
                         {} as Record<string, string>,
                     );
 
-                    for (const [key, value] of Object.entries(cookies)) {
-                        context.writer.writeln(`${key}: ${value}`);
+                    const entries = Object.entries(cookies).filter(([key]) => key);
+                    if (!entries.length) {
+                        context.writer.writeInfo('No cookies');
+                        return;
                     }
+                    await context.view.keyValue(entries);
                 },
             },
             {
