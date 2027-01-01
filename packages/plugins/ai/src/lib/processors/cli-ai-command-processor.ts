@@ -138,6 +138,14 @@ class CliAiChatProcessor implements ICliCommandProcessor {
     }
 }
 
+/** A conversation status as a status cell: a running turn is running, a failed one an error, the rest is quiet. */
+function statusCell(status: string): { text: string; status: 'running' | 'error' | 'off' | 'success' } {
+    if (/^(running|busy|working)/i.test(status)) return { text: status, status: 'running' };
+    if (/error|fail/i.test(status)) return { text: status, status: 'error' };
+    if (/^(idle|done|completed?)$/i.test(status)) return { text: status, status: 'off' };
+    return { text: status, status: 'success' };
+}
+
 class CliAiHistoryProcessor implements ICliCommandProcessor {
     command = 'history';
     description = 'List your conversations with the assistant';
@@ -152,15 +160,14 @@ class CliAiHistoryProcessor implements ICliCommandProcessor {
                 writeJsonResult(context, withoutModelFields(result));
                 return;
             }
-            if (!result.items.length) {
-                context.writer.writeln(tr(context, 'cli.ai.no_conversations', 'No conversations yet. Start one with: ai <request>'));
-                return;
-            }
-            context.writer.writeTable(
+            await context.view.table(
                 [tr(context, 'cli.ai.col_id', 'Id'), tr(context, 'cli.ai.col_title', 'Title'), tr(context, 'cli.ai.col_status', 'Status'), tr(context, 'cli.ai.col_updated', 'Updated')],
-                result.items.map((c) => [cleanLine(c.id, 40), cleanLine(c.title || '-', 60), cleanLine(c.status, 20), cleanLine(c.updatedAt ?? '', 30)]),
+                result.items.map((c) => [cleanLine(c.id, 40), cleanLine(c.title || '-', 60), statusCell(cleanLine(c.status, 20)), cleanLine(c.updatedAt ?? '', 30)]),
+                {
+                    empty: tr(context, 'cli.ai.no_conversations', 'No conversations yet. Start one with: ai <request>'),
+                    footer: tr(context, 'cli.ai.total', '{total} conversations', { total: result.total }),
+                },
             );
-            context.writer.writeln(dim(tr(context, 'cli.ai.total', '{total} conversations', { total: result.total })));
         });
     }
 }
@@ -241,13 +248,15 @@ class CliAiUsageProcessor implements ICliCommandProcessor {
                 writeJsonResult(context, { items: days, total: days.length });
                 return;
             }
-            if (!days.length) {
-                context.writer.writeln(tr(context, 'cli.ai.no_usage', 'No usage in this period.'));
-                return;
-            }
-            context.writer.writeTable(
-                [tr(context, 'cli.ai.col_day', 'Day'), tr(context, 'cli.ai.col_input', 'Input'), tr(context, 'cli.ai.col_output', 'Output'), tr(context, 'cli.ai.col_billable', 'Billable')],
+            await context.view.table(
+                [
+                    tr(context, 'cli.ai.col_day', 'Day'),
+                    { header: tr(context, 'cli.ai.col_input', 'Input'), align: 'right' },
+                    { header: tr(context, 'cli.ai.col_output', 'Output'), align: 'right' },
+                    { header: tr(context, 'cli.ai.col_billable', 'Billable'), align: 'right' },
+                ],
                 days.map((d) => [cleanLine(d.day, 20), String(d.input), String(d.output), String(d.billable)]),
+                { empty: tr(context, 'cli.ai.no_usage', 'No usage in this period.') },
             );
         });
     }

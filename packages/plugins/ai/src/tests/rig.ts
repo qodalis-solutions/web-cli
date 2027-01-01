@@ -45,6 +45,8 @@ export class AiRig {
     /** What the command handed to `context.process.output` (the structured result of a pipe or `run()`). */
     readonly outputs: unknown[] = [];
     readonly tables: { headers: string[]; rows: string[][] }[] = [];
+    /** The calls to `context.view`, as the test harness records them. */
+    readonly views: { kind: string; args: unknown[] }[] = [];
     readonly selects: { prompt: string; options: { label: string; value: string }[] }[] = [];
     readonly exits: number[] = [];
     /** What readSelect answers, in order; `null` is an aborted prompt. */
@@ -103,6 +105,10 @@ export class AiRig {
                 },
                 readLine: async () => (this.lineAnswers.length ? this.lineAnswers.shift()! : null),
             },
+            view: {
+                table: async (...args: unknown[]) => void this.views.push({ kind: 'table', args }),
+                error: async (...args: unknown[]) => void this.views.push({ kind: 'error', args }),
+            },
             http: { fetch: fetchImpl },
             process: {
                 // As the engine's: a non-silent exit throws, a silent one only records the code
@@ -128,7 +134,7 @@ export class AiRig {
 
     /** Everything written to the terminal, joined. */
     get text(): string {
-        return [...this.out, ...this.errors, ...this.json.map((j) => JSON.stringify(j)), ...this.tables.map((t) => JSON.stringify(t))].join('\n');
+        return [...this.out, ...this.errors, ...this.json.map((j) => JSON.stringify(j)), ...this.tables.map((t) => JSON.stringify(t)), ...this.views.map((v) => JSON.stringify(v))].join('\n');
     }
 
     called(route: string): Req[] {

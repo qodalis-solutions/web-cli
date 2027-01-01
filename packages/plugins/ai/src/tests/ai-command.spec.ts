@@ -280,6 +280,17 @@ describe('ai history, show and usage', () => {
         expect(request.query.get('page')).toBe('2');
         expect(request.query.get('size')).toBe('5');
         expect(rig.text).toContain('First');
+        expect(rig.views.map((v) => v.kind)).toEqual(['table']);
+        expect(JSON.stringify(rig.views[0].args[0])).toContain('Status');
+    });
+
+    it('history with no conversations goes through the table empty state', async () => {
+        const rig = new AiRig();
+        rig.on('GET /conversations', { json: { items: [], total: 0 } });
+        await rig.run(['history']);
+        expect(rig.views.length).toBe(1);
+        expect((rig.views[0].args[1] as unknown[]).length).toBe(0);
+        expect((rig.views[0].args[2] as any).empty).toContain('No conversations');
     });
 
     it('show prints the messages of a conversation', async () => {
@@ -310,7 +321,8 @@ describe('ai history, show and usage', () => {
             },
         });
         await rig.run(['usage']);
-        expect(rig.tables.length).toBe(1);
+        expect(rig.views.map((v) => v.kind)).toEqual(['table']);
+        expect(rig.tables.length).toBe(0);
         expect(rig.text).toContain('2026-12-29');
         expect(rig.text).toContain('17');
         expect(rig.text).not.toMatch(/claude/i);
