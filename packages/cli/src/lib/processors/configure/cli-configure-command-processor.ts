@@ -451,8 +451,8 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                     );
                 const allOptions = this.getAllOptions(registry, context);
 
-                let currentCategory = '';
                 const output: Record<string, Record<string, any>> = {};
+                const blocks = new Map<string, [string, string][]>();
 
                 for (const { stateKey, option } of allOptions) {
                     const value = this.getConfigValue(
@@ -462,31 +462,12 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                         option.defaultValue,
                     );
 
-                    if (stateKey !== currentCategory) {
-                        currentCategory = stateKey;
-                        const header =
-                            stateKey === 'system' ? 'System' : stateKey;
-                        context.writer.writeln();
-                        context.writer.writeln(
-                            context.writer.wrapInColor(
-                                `  ${header}`,
-                                CliForegroundColor.Cyan,
-                            ),
-                        );
-                        context.writer.writeln(
-                            context.writer.wrapInColor(
-                                `  ${'─'.repeat(40)}`,
-                                CliForegroundColor.Cyan,
-                            ),
-                        );
-                    }
-
-                    const keyDisplay = `${stateKey}.${option.key}`.padEnd(30);
-                    const valueDisplay = context.writer.wrapInColor(
+                    const entries = blocks.get(stateKey) ?? [];
+                    blocks.set(stateKey, entries);
+                    entries.push([
+                        `${stateKey}.${option.key}`,
                         this.displayValue(context, stateKey, option.key, value),
-                        CliForegroundColor.Yellow,
-                    );
-                    context.writer.writeln(`    ${keyDisplay} ${valueDisplay}`);
+                    ]);
 
                     if (!output[stateKey]) {
                         output[stateKey] = {};
@@ -494,7 +475,12 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                     output[stateKey][option.key] = value;
                 }
 
-                context.writer.writeln();
+                for (const [stateKey, entries] of blocks) {
+                    await context.view.keyValue(entries, {
+                        title: stateKey === 'system' ? 'System' : stateKey,
+                    });
+                }
+
                 context.process.output(output);
             },
         };

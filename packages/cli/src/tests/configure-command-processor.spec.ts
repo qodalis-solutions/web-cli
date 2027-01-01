@@ -21,6 +21,7 @@ import {
     CliProcessorsRegistry_TOKEN,
     CliStateStoreManager_TOKEN,
 } from '../lib/tokens';
+import { createFakeView } from './fixtures/fake-view';
 import { CliConfigureCommandProcessor } from '../lib/processors/configure/cli-configure-command-processor';
 import { restoreSavedConfiguration } from '../lib/services/cli-configure-restore';
 import { CliTranslationService } from '../lib/services/cli-translation-service';
@@ -160,6 +161,7 @@ function createMockContext(
 
     const ctx: any = {
         writer,
+        view: createFakeView((line) => writer.written.push(line)),
         process: null as any,
         services,
         state,
@@ -274,6 +276,20 @@ describe('CliConfigureCommandProcessor', () => {
             const output = writer.written.join('\n');
             expect(output).toContain('logLevel');
             expect(output).toContain('welcomeMessage');
+        });
+
+        it('should write one key/value block per category, titled, with category.key names', async () => {
+            const view: any = (context as any).view;
+            await listProcessor.processCommand!(
+                { command: 'list', chainCommands: [], rawCommand: 'configure list', args: {} },
+                context,
+            );
+
+            const blocks = view.views.filter((v: any) => v.kind === 'keyValue');
+            expect(blocks[0].args[1]).toEqual({ title: 'System' });
+            const entries = blocks[0].args[0] as [string, string][];
+            expect(entries.map((e) => e[0])).toContain('system.logLevel');
+            expect(entries.find((e) => e[0] === 'system.cursorStyle')![1]).toContain('block');
         });
 
         it('should include plugin configuration when available', async () => {
