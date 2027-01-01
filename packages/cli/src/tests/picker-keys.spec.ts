@@ -286,4 +286,15 @@ describe('history search and command palette keys', () => {
         pickerKey('Escape');
         expect(mode.suggest.hasSelection).toBeFalse();
     });
+
+    it('after the overlay chunk failed to load, Ctrl+R and Ctrl+K are left to the terminal (E8)', async () => {
+        overlayChunks.suggestions = () => Promise.reject(new Error('offline'));
+        const mode = (context() as any).modeStack[0];
+        const key = (code: string) => mode.handleKeyEvent(new KeyboardEvent('keydown', { code, key: code.replace('Key', '').toLowerCase(), ctrlKey: true, cancelable: true }));
+        // the first press has to try the chunk; it is swallowed
+        expect(key('KeyR')).toBeFalse();
+        await pause();
+        expect(key('KeyR')).not.toBeFalse();
+        expect(key('KeyK')).not.toBeFalse();
+    });
 });
