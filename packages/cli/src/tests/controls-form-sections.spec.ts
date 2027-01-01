@@ -119,7 +119,7 @@ describe('readForm sections as tabs', () => {
             '  ❯ Name      ada',
             '    Email',
             '    [ Submit ]',
-            '  tab next · ctrl+→ section · ctrl+s submit · esc cancel',
+            '  tab next · pgdn section · ctrl+s submit · esc cancel',
         ]);
         host.pressed({ code: 'Escape' });
         await result;
@@ -243,6 +243,98 @@ describe('readForm sections as tabs', () => {
         expect(shown.length).toBeLessThanOrEqual(10);
         expect(shown[1]).toBe('  Account   Access   Notes');
         expect(shown.filter((l) => l.includes('Account')).length).toBe(1);
+        host.pressed({ code: 'Escape' });
+        await result;
+    });
+    it('F1: many sections at 40 columns scroll the section row with ‹ and ›, the current always shown', async () => {
+        const names = ['Account', 'Access', 'Notes', 'Permissions', 'Advanced'];
+        const fields = names.map((n) => ({ name: n.toLowerCase(), label: n, kind: 'text', section: n, required: n === 'Account' }));
+        const { result } = await open(fields, undefined, 40, 24);
+        let row = (await lines())[1];
+        expect(row).toContain('Account');
+        expect(row).toContain('›');
+        expect(row).not.toContain('‹');
+        expect(row.length).toBeLessThanOrEqual(39);
+        await press({ key: 's', ctrl: true }); // Account is invalid: marked
+        await press({ key: 'PageUp' }); // wraps to Advanced
+        row = (await lines())[1];
+        expect(row).toContain('Advanced');
+        expect(row).toContain('‹!'); // the marked section is out of sight
+        expect(row).not.toContain('›');
+        expect(row.length).toBeLessThanOrEqual(39);
+        host.pressed({ code: 'Escape' });
+        await result;
+    });
+
+    it('F2: ↓ from the last field of a section goes to [ Submit ], then to the next section\'s first field; ↑ goes back the same way', async () => {
+        const { result } = await open(sectioned());
+        await press('ArrowDown'); // Email
+        await press('ArrowDown'); // [ Submit ] of Account
+        let shown = await lines();
+        expect(shown[1]).toBe('  Account   Access   Notes');
+        expect(shown.some((l) => l.startsWith('  ❯ [ Submit ]'))).toBeTrue();
+        await press('ArrowDown'); // Role
+        expect((await lines())[2]).toBe('  ❯ Role      ‹ admin ›');
+        await press('ArrowUp'); // back on Account's [ Submit ]
+        shown = await lines();
+        expect(shown.some((l) => l.startsWith('  ❯ [ Submit ]'))).toBeTrue();
+        expect(shown[2]).toBe('    Name      ada');
+        await press('ArrowUp');
+        expect((await lines())[3]).toBe('  ❯ Email');
+        host.pressed({ code: 'Escape' });
+        await result;
+    });
+
+    it('F4: when the current field hides itself the nearest shown section and field stay current', async () => {
+        const fields = [
+            { name: 'c', label: 'Cee', kind: 'text', section: 'One' },
+            { name: 'd', label: 'Dee', kind: 'text', section: 'Mid' },
+            { name: 'b', label: 'Bee', kind: 'text', section: 'Two', when: (v: any) => v['b'] !== 'gone' },
+        ];
+        const { result } = await open(fields);
+        await press({ key: 'PageUp' }); // Two
+        await press({ key: 'g' });
+        await press({ key: 'o' });
+        await press({ key: 'n' });
+        await press({ key: 'e' });
+        const shown = await lines();
+        expect(shown[1]).toBe('  One   Mid');
+        expect(shown.some((l) => l.includes('Dee'))).toBeTrue();
+        expect(shown.some((l) => l.includes('[ Submit ]'))).toBeTrue();
+        await press({ key: 'PageUp' }); // from the fallback section, one back
+        expect((await lines()).some((l) => l.includes('Cee'))).toBeTrue();
+        host.pressed({ code: 'Escape' });
+        await result;
+    });
+
+    it('F5: a key in one field validates only that field, not every marked one', async () => {
+        let calls = 0;
+        const fields = [
+            { name: 'a', label: 'A', kind: 'text', section: 'One', validate: (v: any) => ((calls += 1), v === 'ok' ? null : 'A is wrong') },
+            { name: 'b', label: 'B', kind: 'text', section: 'Two' },
+        ];
+        const { result } = await open(fields);
+        await press({ key: 's', ctrl: true }); // a is invalid and marked
+        const afterSubmit = calls;
+        await press({ key: 'PageDown' });
+        await press({ key: 'x' });
+        await press({ key: 'y' });
+        expect(calls).toBe(afterSubmit);
+        await press({ key: 'PageUp' });
+        await press({ key: 'o' });
+        expect(calls).toBeGreaterThan(afterSubmit);
+        host.pressed({ code: 'Escape' });
+        await result;
+    });
+
+    it('F6: at 6 rows the form stays inside the terminal: nothing is pushed into the scrollback', async () => {
+        const helped = sectioned().map((f) => ({ ...f, help: `About ${f.label}` }));
+        const { result } = await open(helped, undefined, 80, 6);
+        await press({ key: 's', ctrl: true }); // an error row too
+        for (let i = 0; i < 6; i++) await press('Tab');
+        await press({ key: 'PageDown' });
+        expect((await host.viewport()).length).toBeLessThanOrEqual(6);
+        expect((await host.screen()).length).toBeLessThanOrEqual(6);
         host.pressed({ code: 'Escape' });
         await result;
     });
