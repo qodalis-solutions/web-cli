@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ICliModule, CliPanelConfig, CliPanelPosition, CliPanelThemeChange, ICliPanelRef } from '@qodalis/cli-core';
 import {
     CliEngine,
@@ -154,6 +154,8 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
     );
     const s = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
     const brand = panelBranding(options);
+    // Every pane's engine gets the look the panel resolved, so one panel never mixes looks
+    const paneOptions = useMemo(() => ({ ...options, look: s.look }), [options, s.look]);
     const [rootElement, setRootElement] = useState<HTMLDivElement | null>(null);
 
     // Keep the controller in sync with props before the browser paints.
@@ -310,7 +312,7 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
                                                     )}
                                                     <CliContext.Provider value={{ engine: null }}>
                                                         <Cli
-                                                            options={options}
+                                                            options={paneOptions}
                                                             modules={modules}
                                                             services={services}
                                                             snapshot={pane.snapshot}

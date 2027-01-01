@@ -18,6 +18,7 @@ import {
     ViewChildren,
 } from '@angular/core';
 import {
+    CliLook,
     CliPanelConfig,
     CliPanelPosition,
     CliPanelState,
@@ -440,6 +441,18 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
     }
     getState(): CliPanelState {
         return this.controller.getState();
+    }
+
+    private paneOptionsCache?: { options?: CliPanelOptions; look?: CliLook; value: CliPanelOptions };
+
+    /** The options of every pane's engine: the host's, with the look the panel resolved, so one panel never mixes looks. */
+    get paneOptions(): CliPanelOptions {
+        const look = this.controller.getSnapshot().look;
+        const cache = this.paneOptionsCache;
+        if (cache && cache.options === this.options && cache.look === look) return cache.value;
+        const value = { ...this.options, look } as CliPanelOptions;
+        this.paneOptionsCache = { options: this.options, look, value };
+        return value;
     }
 
     // ── Internals ──

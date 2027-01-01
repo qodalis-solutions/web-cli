@@ -12,7 +12,7 @@ import {
     CliProvider,
     ICliConfigurationOption,
     ICliTranslationService_TOKEN,
-    readLookCache,
+    resetLookCacheForSpecs,
     writeLookCache,
 } from '@qodalis/cli-core';
 import { CliCommandProcessorRegistry } from '../lib/registry';
@@ -424,7 +424,7 @@ describe('CliConfigureCommandProcessor', () => {
                     context,
                 );
 
-                expect(readLookCache()).toBe('legacy');
+                expect(localStorage.getItem('qodalis-cli:look')).toBe('legacy');
                 expect(writer.written.join('\n')).toContain(
                     'Reload the page to apply the look.',
                 );
@@ -550,7 +550,7 @@ describe('CliConfigureCommandProcessor', () => {
                     context,
                 );
 
-                expect(readLookCache()).toBeUndefined();
+                expect(localStorage.getItem('qodalis-cli:look')).toBeNull();
             } finally {
                 localStorage.removeItem('qodalis-cli:look');
             }
@@ -661,6 +661,7 @@ describe('CliConfigureCommandProcessor', () => {
 
         it('should keep the look cache in step with the stored look on boot', async () => {
             localStorage.removeItem('qodalis-cli:look');
+            resetLookCacheForSpecs();
             try {
                 const stateStore = createStubStateStore({
                     system: { logLevel: 'ERROR', look: 'legacy' },
@@ -670,7 +671,7 @@ describe('CliConfigureCommandProcessor', () => {
 
                 restoreSavedConfiguration(ctx, ctx.state);
 
-                expect(readLookCache()).toBe('legacy');
+                expect(localStorage.getItem('qodalis-cli:look')).toBe('legacy');
             } finally {
                 localStorage.removeItem('qodalis-cli:look');
             }

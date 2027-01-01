@@ -1,4 +1,4 @@
-import { DefaultTheme, loadBuiltInThemes, writeLookCache } from '@qodalis/cli-core';
+import { DefaultTheme, loadBuiltInThemes, resetLookCacheForSpecs, writeLookCache } from '@qodalis/cli-core';
 import type { CliLook } from '@qodalis/cli-core';
 import { CliEngine } from '../lib/engine/cli-engine';
 import { CliKeyValueStore } from '../lib/storage/cli-key-value-store';
@@ -40,6 +40,7 @@ describe('themes under the look option', () => {
         container.remove();
         Object.assign(savedThemeSource, original);
         writeLookCache();
+        resetLookCacheForSpecs();
         localStorage.clear();
         await clearStore();
     });
@@ -76,6 +77,31 @@ describe('themes under the look option', () => {
         await kv.initialize();
         await kv.set('store-state-theme', { selectedTheme: 'light', customOptions: null });
         expect(await boot('legacy')).toBe(LEGACY_LIGHT);
+    });
+
+    it("a host theme of 'dark' under legacy is the 3.6 dark palette", async () => {
+        expect(await boot('legacy', 'dark')).toBe(LEGACY_DARK);
+    });
+
+    for (const [dark, expected] of [
+        [true, LEGACY_DARK],
+        [false, LEGACY_LIGHT],
+    ] as const) {
+        it(`a host theme of 'auto' under legacy follows the system (dark: ${dark})`, async () => {
+            const real = window.matchMedia.bind(window);
+            spyOn(window, 'matchMedia').and.callFake((query: string) =>
+                query.includes('prefers-color-scheme') ? ({ matches: dark } as MediaQueryList) : real(query),
+            );
+            expect(await boot('legacy', 'auto')).toBe(expected);
+        });
+    }
+
+    it('theme reset under legacy returns to the host palette', async () => {
+        expect(await boot('legacy', 'dark')).toBe(LEGACY_DARK);
+        expect(await engine!.applyUserTheme('nord')).toBeTrue();
+        expect(engine!.getTerminal().options.theme?.background).not.toBe(LEGACY_DARK);
+        expect(engine!.clearUserTheme()).toBeTrue();
+        expect(engine!.getTerminal().options.theme?.background).toBe(LEGACY_DARK);
     });
 
     it('a theme chunk that fails to load under legacy shows the modern palette and warns once', async () => {

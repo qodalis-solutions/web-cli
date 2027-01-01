@@ -1,8 +1,14 @@
-import { readLookCache, resolveLook, writeLookCache } from '../lib/utils/look';
+import { readLookCache, resetLookCacheForSpecs, resolveLook, writeLookCache } from '../lib/utils/look';
 
 describe('look', () => {
-    beforeEach(() => localStorage.removeItem('qodalis-cli:look'));
-    afterEach(() => localStorage.removeItem('qodalis-cli:look'));
+    beforeEach(() => {
+        localStorage.removeItem('qodalis-cli:look');
+        resetLookCacheForSpecs();
+    });
+    afterEach(() => {
+        localStorage.removeItem('qodalis-cli:look');
+        resetLookCacheForSpecs();
+    });
 
     describe('resolveLook', () => {
         it('defaults to modern', () => {
@@ -28,8 +34,19 @@ describe('look', () => {
             expect(readLookCache()).toBeUndefined();
         });
 
-        it('reads back what was written', () => {
+        it('reads back what was written, once the memo is cleared', () => {
             writeLookCache('legacy');
+            expect(readLookCache()).toBe('legacy');
+        });
+
+        it('keeps the value of its first read for the page load, whatever is written later', () => {
+            expect(readLookCache()).toBeUndefined();
+            writeLookCache('legacy');
+            expect(localStorage.getItem('qodalis-cli:look')).toBe('legacy');
+            expect(readLookCache()).toBeUndefined();
+            resetLookCacheForSpecs();
+            expect(readLookCache()).toBe('legacy');
+            writeLookCache('modern');
             expect(readLookCache()).toBe('legacy');
         });
 

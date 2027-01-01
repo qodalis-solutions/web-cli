@@ -103,6 +103,8 @@ export const CliPanel = defineComponent({
         const mergedOptions = computed(() => mergeCliOptions<CliPanelOptions>(props.options, config?.options));
         // The panel's title and icon: the host's branding, or "CLI" with the terminal glyph
         const branding = computed(() => panelBranding(mergedOptions.value));
+        // Every pane's engine gets the look the panel resolved, so one panel never mixes looks
+        const paneOptions = computed(() => ({ ...mergedOptions.value, look: state.value.look }));
         const hostConfig = computed(() => resolveCliHostConfig(props, config));
 
         const controlled = () => ({
@@ -569,7 +571,7 @@ export const CliPanel = defineComponent({
                                               )
                                             : null,
                                         h(Cli, {
-                                            options: mergedOptions.value,
+                                            options: paneOptions.value,
                                             modules: hostConfig.value.modules,
                                             services: hostConfig.value.services,
                                             snapshot: pane.snapshot,

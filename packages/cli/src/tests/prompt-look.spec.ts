@@ -1,3 +1,4 @@
+import { resetLookCacheForSpecs } from '@qodalis/cli-core';
 import { CliEngine } from '../lib/engine/cli-engine';
 import {
     CliTerminalLineRenderer,
@@ -84,6 +85,7 @@ describe('prompt look', () => {
 
         beforeEach(async () => {
             localStorage.removeItem('qodalis-cli:look');
+            resetLookCacheForSpecs();
             container = document.createElement('div');
             container.style.width = '800px';
             container.style.height = '400px';

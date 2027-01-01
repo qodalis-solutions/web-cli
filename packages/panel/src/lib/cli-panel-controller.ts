@@ -421,8 +421,23 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         if (this.persistTheme) savePanelTheme(null);
         this.watchSystemScheme();
         this.applyTheme();
+        this.applyAgainWhenThemesLoad(theme);
         if (this.followsTerminalTheme) this.startThemeSync();
         else this.stopThemeSync();
+    }
+
+    /**
+     * A theme that needs the built-in themes (under the legacy look every name does) shows the palette that stands in
+     * until they are loaded, then the real colors. A newer theme change or pick makes the load give up.
+     */
+    private applyAgainWhenThemesLoad(input: CliPanelThemeInput | undefined): void {
+        const named = typeof input === 'string' ? input : typeof input === 'object' ? input.terminal : undefined;
+        if (!needsBuiltInThemes(named, this.look)) return;
+        const request = ++this.themeRequest;
+        panelThemeSource.load().then(
+            () => request === this.themeRequest && this.applyTheme(),
+            (e) => console.warn(`Could not load the "${String(named)}" theme:`, e),
+        );
     }
 
     /**
@@ -1460,6 +1475,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         if (this.persistTheme) savePanelTheme(null);
         this.watchSystemScheme();
         this.applyTheme();
+        this.applyAgainWhenThemesLoad(this.themeInput);
         if (this.followsTerminalTheme) this.startThemeSync();
         else this.stopThemeSync();
         const theme = themeChoiceOf(this.hostTheme);

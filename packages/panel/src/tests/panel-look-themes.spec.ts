@@ -1,4 +1,4 @@
-import { loadBuiltInThemes, writeLookCache } from '@qodalis/cli-core';
+import { loadBuiltInThemes, resetLookCacheForSpecs, writeLookCache } from '@qodalis/cli-core';
 import { CLI_TERMINAL_THEME_EVENT, CliEngine } from '@qodalis/cli';
 import { CliPanelController, themeOptions } from '../lib';
 import { panelThemeSource } from '../lib/panel-theme-source';
@@ -41,6 +41,7 @@ describe('panel under the legacy look', () => {
 
     beforeEach(() => {
         localStorage.clear();
+        resetLookCacheForSpecs();
         loadedNow = false;
         // The chunk is not loaded until the panel asks for it
         panelThemeSource.isLoaded = () => loadedNow;
@@ -50,6 +51,7 @@ describe('panel under the legacy look', () => {
     afterEach(() => {
         Object.assign(panelThemeSource, original);
         writeLookCache();
+        resetLookCacheForSpecs();
         localStorage.clear();
     });
 
@@ -72,6 +74,30 @@ describe('panel under the legacy look', () => {
             c.destroy();
         });
     }
+
+    it('setTheme after a custom theme loads the themes and ends with the 3.6 palette', async () => {
+        const c = panel({ theme: { terminal: { background: '#123456' } }, look: 'legacy' });
+        const engine = fakeEngine();
+        c.toggle();
+        c.registerEngine(1, 1, engine);
+        expect(load).not.toHaveBeenCalled();
+        c.setTheme('dark');
+        expect(load).toHaveBeenCalled();
+        await original.load();
+        await new Promise((r) => setTimeout(r, 20));
+        expect((engine.setTheme.calls.mostRecent().args[0] as { background: string }).background).toBe(LEGACY_DARK);
+        c.destroy();
+    });
+
+    it('keeps the look of the page load for a panel created after the cache changed', () => {
+        const first = panel({});
+        expect(first.getSnapshot().look).toBe('modern');
+        writeLookCache('legacy');
+        const second = panel({});
+        expect(second.getSnapshot().look).toBe('modern');
+        first.destroy();
+        second.destroy();
+    });
 
     it('a picker choice of light ends with the 3.6 palette', async () => {
         await loadBuiltInThemes();

@@ -1,4 +1,4 @@
-import { writeLookCache } from '@qodalis/cli-core';
+import { resetLookCacheForSpecs, writeLookCache } from '@qodalis/cli-core';
 import { CliEngine } from '../lib/engine/cli-engine';
 
 describe('CliEngine look option', () => {
@@ -7,6 +7,7 @@ describe('CliEngine look option', () => {
 
     beforeEach(() => {
         localStorage.removeItem('qodalis-cli:look');
+        resetLookCacheForSpecs();
         container = document.createElement('div');
         container.style.width = '800px';
         container.style.height = '400px';
@@ -17,6 +18,7 @@ describe('CliEngine look option', () => {
         engine = undefined;
         container.remove();
         localStorage.removeItem('qodalis-cli:look');
+        resetLookCacheForSpecs();
     });
 
     const start = async (options: Record<string, unknown> = {}) => {
@@ -42,6 +44,21 @@ describe('CliEngine look option', () => {
         const e = await start({ look: 'legacy' });
         expect(e.look).toBe('modern');
         expect(e.getContext().options?.look).toBe('modern');
+    });
+
+    it('keeps the look of the page load when the cache changes later (a later engine is not in another look)', async () => {
+        const first = await start();
+        expect(first.look).toBe('modern');
+        writeLookCache('legacy');
+        const other = document.createElement('div');
+        other.style.width = '800px';
+        other.style.height = '400px';
+        document.body.appendChild(other);
+        const second = new CliEngine(other, { welcome: false });
+        await second.start();
+        expect(second.look).toBe('modern');
+        other.remove();
+        second.destroy();
     });
 
     it('does not change the options object of the host', async () => {
