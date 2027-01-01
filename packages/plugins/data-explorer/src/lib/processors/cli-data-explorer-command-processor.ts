@@ -33,8 +33,8 @@ import { sanitize, sanitizeLine } from '../sanitize';
 import { classifyQuery } from '../automation/write-guard';
 import { rowsOf, visibleWidth } from '../editor-layout';
 import { isSqlComplete } from '../sql-statement';
-import { firstStatementLine } from '../automation/render';
-import { ConsoleHost, dim, firstLine, formatCount, isSupported, termsOf, CapabilityName } from '../commands/support';
+import { noticesOf, rowsText, unsuccessfulSetLine } from '../automation/render';
+import { ConsoleHost, dim, firstLine, isSupported, termsOf, CapabilityName } from '../commands/support';
 import { objectsCommand } from '../commands/objects';
 import { describeCommand } from '../commands/describe';
 import { browseCommand } from '../commands/browse';
@@ -48,6 +48,12 @@ const ESC = '\x1b';
 const CSI = `${ESC}[`;
 
 const MAX_HISTORY = 50;
+
+/** A whole query on one line: lines joined with one space, whitespace runs collapsed, cut to `max`. */
+function oneLine(query: string, max: number): string {
+    const line = sanitizeLine(query.replace(/\s+/g, ' ')).trim();
+    return line.length > max ? line.slice(0, max - 3) + '...' : line;
+}
 
 /** Thrown into a running call when the user presses Ctrl+C. */
 const CANCELLED = Symbol('cancelled');
@@ -855,7 +861,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         for (const st of statements) {
             const about =
                 st.estimatedRows !== undefined && st.estimatedRows !== null
-                    ? ` (about ${formatCount(st.estimatedRows)} ${st.estimatedRows === 1 ? 'row' : 'rows'})`
+                    ? ` (about ${rowsText(st.estimatedRows)})`
                     : '';
             const target = st.object ? ` ${sanitizeLine(st.object)}` : '';
             context.writer.writeln(
@@ -878,7 +884,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
             }
             await this.writeResult(set, context);
         }
-        for (const message of result.messages ?? []) {
+        for (const message of noticesOf(result, sets.length)) {
             context.writer.writeln(sanitize(message));
         }
     }
@@ -889,7 +895,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     ): Promise<void> {
         if (result.error) {
             context.writer.writeln(
-                context.writer.wrapInColor(`✕ Not run: ${firstStatementLine(result.statement)}`, CliForegroundColor.Red),
+                context.writer.wrapInColor(unsuccessfulSetLine(result), CliForegroundColor.Red),
             );
             return;
         }
@@ -912,7 +918,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         if (columns.length === 0 && rawRows.length === 0) {
             if (result.affectedRows !== undefined && result.affectedRows !== null) {
                 const n = result.affectedRows;
-                context.writer.writeln(`${formatCount(n)} ${n === 1 ? 'row' : 'rows'} affected${time}`);
+                context.writer.writeln(`${rowsText(n)} affected${time}`);
             } else {
                 context.writer.writeln(`(empty result set)${time}`);
             }
@@ -962,8 +968,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         }
 
         // Summary line
-        const rowLabel = result.rowCount === 1 ? 'row' : 'rows';
-        context.writer.writeln(`${sanitizeLine(result.rowCount ?? rawRows.length)} ${rowLabel}${time}`);
+        context.writer.writeln(`${rowsText(Number(result.rowCount ?? rawRows.length))}${time}`);
         if (result.truncated) {
             context.writer.writeln('(results truncated)');
         }
@@ -1095,7 +1100,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                         .map((q, i) => ({ q: sanitize(q), i }))
                         .reverse()
                         .filter(({ q }) => wanted === '' || q.toLowerCase().includes(wanted))
-                        .map(({ q, i }) => ({ label: firstLine(q, 100), value: String(i) }));
+                        .map(({ q, i }) => ({ label: oneLine(q, 100), value: String(i) }));
                 });
                 if (chosen !== null && this.history[Number(chosen)] !== undefined) {
                     this.prefill(this.history[Number(chosen)]);

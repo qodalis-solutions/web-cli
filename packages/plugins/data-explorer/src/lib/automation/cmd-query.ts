@@ -12,7 +12,7 @@ import { Invocation, RAW_OPTION, defineCommand, isOutcome, newRequestId, termina
 import { OptionSpec } from './options';
 import { readParameterTypes, readParameters } from './params';
 import { classifyQuery, isBlankSql } from './write-guard';
-import { count, csvOfSet, rowObjects, setsOf, writeRun } from './render';
+import { count, csvOfSet, rowObjects, rowsText, setsOf, writeRun } from './render';
 
 /** The options of every command that sends query text. */
 export const QUERY_TEXT_OPTIONS: OptionSpec[] = [
@@ -75,7 +75,7 @@ function confirmationDetails(result: { body?: unknown }): NonNullable<DataExplor
 function writeStatements(inv: Invocation, statements: NonNullable<DataExplorerResult['confirmation']>['statements']): void {
     const writer = inv.context.writer;
     for (const st of statements) {
-        const about = st.estimatedRows !== undefined && st.estimatedRows !== null ? ` (about ${count(st.estimatedRows)} ${st.estimatedRows === 1 ? 'row' : 'rows'})` : '';
+        const about = st.estimatedRows !== undefined && st.estimatedRows !== null ? ` (about ${rowsText(st.estimatedRows)})` : '';
         const target = st.object ? ` ${sanitizeLine(st.object)}` : '';
         writer.writeln(`  ${sanitizeLine(String(st.kind).toUpperCase())}${target}: ${firstLine(st.statement)}${about}`);
     }

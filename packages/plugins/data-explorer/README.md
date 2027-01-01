@@ -146,7 +146,7 @@ The nouns in the console (`3 collections`, `key`, `index`) are the source's `ter
 | `\run <name>` | Run a saved query; one with parameters, or a write on a writable source, is loaded into the prompt instead |
 | `\unsave <name>` | Delete a saved query after a y/N question |
 | `\export <csv\|json\|ndjson> [file]` | Export the last query's rows from the server and save the file |
-| `\history` | Show query history |
+| `\history` | Search the query history (a multi-line query is listed on one line; the choice goes to the prompt as written) |
 | `\clear` | Clear the screen |
 | `\help` | Show all commands |
 | `\quit`, `\q` | Exit the console |
@@ -176,7 +176,7 @@ On a writable source the plugin sends `confirmWrites: true`. When the query chan
 
 ### Several result sets
 
-A batch (several statements) prints its result sets one after another, each preceded by a dim line with its statement and followed by its row count; the server's messages ("3 rows affected") come after them. Binary values show as `<binary 4.2 KB>`, nested values as compact JSON cut to the column width. Two columns with the same name (`SELECT a.id, b.id`) are both kept in the table and csv formats; the json format then writes `{ "columns": [...], "rows": [...] }` so nothing is lost.
+A batch (several statements) prints its result sets one after another, each preceded by a dim line with its statement and followed by its row count; the server's messages ("3 rows affected") come after them. A single result set ends with its own row count only; the server's total (`N rows`) is shown only when several sets were drawn, and one row reads `1 row`. A statement that failed prints `✕ Failed: <first line>`, the ones after it `✕ Not run: <first line>`. Binary values show as `<binary 4.2 KB>`, nested values as compact JSON cut to the column width. Two columns with the same name (`SELECT a.id, b.id`) are both kept in the table and csv formats; the json format then writes `{ "columns": [...], "rows": [...] }` so nothing is lost.
 
 ### Export
 

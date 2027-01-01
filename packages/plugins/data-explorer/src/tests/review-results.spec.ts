@@ -54,7 +54,7 @@ describe('data explorer review: results and safety', () => {
             await fc.type('INSERT INTO t VALUES (1); SELECT * FROM missing_table; SELECT 2;');
             const text = fc.plain();
             expect(text).toContain('1 row affected');
-            expect(text).toContain('✕ Not run: SELECT * FROM missing_table');
+            expect(text).toContain('✕ Failed: SELECT * FROM missing_table');
             expect(text).toContain('✕ Not run: SELECT 2');
             expect(text).toContain('1 row inserted');
             expect(text).toContain('ERROR: no such table: missing_table');
@@ -67,7 +67,7 @@ describe('data explorer review: results and safety', () => {
                 rig.on('POST', '/execute', () => json(partialFailure()));
                 const r = await rig.run('data query "INSERT INTO t VALUES (1); SELECT * FROM missing_table; SELECT 2;" --yes');
                 const out = r.stdout.join('\n');
-                expect(out).toContain('Not run: SELECT * FROM missing_table');
+                expect(out).toContain('Failed: SELECT * FROM missing_table');
                 expect(out).not.toContain('(empty result set)');
             } finally {
                 rig.dispose();

@@ -8,6 +8,35 @@ export function count(n: number): string {
     return Number(n).toLocaleString('en-US');
 }
 
+/** `1 row`, `2 rows`, `1,204 rows`: the one place that words a row count. */
+export function rowsText(n: number): string {
+    return `${count(n)} ${Number(n) === 1 ? 'row' : 'rows'}`;
+}
+
+/**
+ * The server's notices of a run. Its `N rows` notice is the total over the sets: with one set drawn it only repeats that
+ * set's own footer and is left out; with several it stays, worded in the singular for one row.
+ */
+export function noticesOf(answer: Pick<DataExplorerResult, 'messages'>, setsDrawn: number): string[] {
+    const out: string[] = [];
+    for (const message of answer.messages ?? []) {
+        const total = /^(\d[\d,]*) rows?$/.exec(message);
+        if (total) {
+            if (setsDrawn > 1) out.push(rowsText(Number(total[1].replace(/,/g, ''))));
+            continue;
+        }
+        const affected = /^(\d[\d,]*) rows? affected$/.exec(message);
+        out.push(affected ? `${rowsText(Number(affected[1].replace(/,/g, '')))} affected` : message);
+    }
+    return out;
+}
+
+/** The line of a set that did not give a result: `✕ Failed: <statement>` for the statement that failed, `✕ Not run: ...` for those after it. */
+export function unsuccessfulSetLine(set: Pick<DataExplorerResultSet, 'statement' | 'error'>): string {
+    const notRun = /^not run\b/i.test((set.error ?? '').trim());
+    return `✕ ${notRun ? 'Not run' : 'Failed'}: ${firstStatementLine(set.statement)}`;
+}
+
 /** The result sets of an answer: its `results`, or the answer itself when it is one set. */
 export function setsOf(answer: Pick<DataExplorerResult, 'results'> & DataExplorerResultSet): DataExplorerResultSet[] {
     return answer.results && answer.results.length > 0 ? answer.results : [answer];
@@ -72,14 +101,14 @@ export function firstStatementLine(statement: string | undefined): string {
 export async function writeSet(context: ICliExecutionContext, set: DataExplorerResultSet): Promise<void> {
     const writer = context.writer;
     if (set.error) {
-        writer.writeln(writer.wrapInColor(`✕ Not run: ${firstStatementLine(set.statement)}`, CliForegroundColor.Red));
+        writer.writeln(writer.wrapInColor(unsuccessfulSetLine(set), CliForegroundColor.Red));
         return;
     }
     const columns = columnsOf(set);
     if (columns.length === 0 && set.rows.length === 0) {
         if (set.affectedRows !== undefined && set.affectedRows !== null) {
             const n = set.affectedRows;
-            writer.writeln(`${count(n)} ${n === 1 ? 'row' : 'rows'} affected (${sanitizeLine(set.executionTime)}ms)`);
+            writer.writeln(`${rowsText(n)} affected (${sanitizeLine(set.executionTime)}ms)`);
         } else {
             writer.writeln(`(empty result set) (${sanitizeLine(set.executionTime)}ms)`);
         }
@@ -94,7 +123,7 @@ export async function writeSet(context: ICliExecutionContext, set: DataExplorerR
         })),
         rows.map((row) => columns.map((_, i) => resultCell(row[i]))),
     );
-    writer.writeln(`${sanitizeLine(set.rowCount)} ${set.rowCount === 1 ? 'row' : 'rows'} (${sanitizeLine(set.executionTime)}ms)`);
+    writer.writeln(`${rowsText(set.rowCount)} (${sanitizeLine(set.executionTime)}ms)`);
     if (set.truncated) writer.writeln('(results truncated)');
 }
 
@@ -109,7 +138,7 @@ export async function writeRun(context: ICliExecutionContext, answer: DataExplor
         }
         await writeSet(context, set);
     }
-    for (const message of answer.messages ?? []) writer.writeln(sanitize(message));
+    for (const message of noticesOf(answer, sets.length)) writer.writeln(sanitize(message));
 }
 
 export function hasSameNameColumns(set: DataExplorerResultSet): boolean {

@@ -1,6 +1,7 @@
 import { ICliFileTransferService, ICliFileTransferService_TOKEN } from '@qodalis/cli-core';
 import { exportRows } from '../api';
 import { sanitizeLine } from '../sanitize';
+import { rowsText } from '../automation/render';
 import { ConsoleHost, formatCount, reportFailure, requireCapability, tokenize } from './support';
 
 const FORMATS = ['csv', 'json', 'ndjson'];
@@ -33,10 +34,10 @@ export async function exportCommand(host: ConsoleHost, arg: string, command = '\
     const fileName = safeFileName(tokens.slice(1).join(' '), file.fileName, host.source.name, format);
     const saved = saveFile(host, fileName, file.bytes, format);
     if (!saved) {
-        writer.writeError(`${formatCount(received)} rows received, but this host cannot save a file.`);
+        writer.writeError(`${rowsText(received)} received, but this host cannot save a file.`);
         return;
     }
-    writer.writeSuccess(`${formatCount(received)} ${received === 1 ? 'row' : 'rows'} exported to ${sanitizeLine(fileName)}`);
+    writer.writeSuccess(`${rowsText(received)} exported to ${sanitizeLine(fileName)}`);
     if (file.maxRows !== undefined && received === file.maxRows) {
         writer.writeWarning(
             `The export reached the limit of ${formatCount(file.maxRows)} rows; there may be more.`,
