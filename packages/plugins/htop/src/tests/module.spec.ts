@@ -132,5 +132,74 @@ describe('htopModule', () => {
             expect(kill).toHaveBeenCalledWith(7);
             htop.onDispose(context);
         });
+
+        describe('keys', () => {
+            const strip = (t: string) => t.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
+            const lastScreen = (written: string[]) => strip(written[written.length - 1]);
+
+            async function open(options: Parameters<typeof fakeContext>[0] = {}) {
+                const f = fakeContext({
+                    processes: [running(7, 'sleep 60'), running(8, 'build')],
+                    services: [{ name: 'ticker', type: 'daemon', status: 'stopped', executionMode: 'main-thread' }],
+                    ...options,
+                });
+                const htop = new CliHtopCommandProcessor();
+                await htop.processCommand({} as never, f.context);
+                return { ...f, htop };
+            }
+
+            it('/ opens the filter, typing narrows the rows, Enter keeps it, Esc clears it', async () => {
+                const { context, written, htop } = await open();
+                await htop.onData('/', context);
+                await htop.onData('b', context);
+                await htop.onData('u', context);
+                expect(lastScreen(written)).toContain('/ bu');
+                expect(lastScreen(written)).not.toContain('sleep 60');
+                await htop.onData('\r', context);
+                expect(lastScreen(written)).toContain('filter: bu');
+                await htop.onData('/', context);
+                await htop.onData('\x1b', context);
+                expect(lastScreen(written)).toContain('sleep 60');
+                htop.onDispose(context);
+            });
+
+            it('o cycles the sort field and a toggles running only', async () => {
+                const { context, written, htop } = await open();
+                await htop.onData('o', context);
+                expect(lastScreen(written)).toContain('o Sort: pid');
+                await htop.onData('a', context);
+                expect(lastScreen(written)).toContain('a Running');
+                expect(lastScreen(written)).not.toContain('ticker  ');
+                htop.onDispose(context);
+            });
+
+            it('shows the result of k on the details line', async () => {
+                const { context, written, htop } = await open();
+                await htop.onData('k', context);
+                expect(lastScreen(written)).toContain('Killed 8 (build)');
+                htop.onDispose(context);
+            });
+
+            it('l opens the logs of a service, q comes back', async () => {
+                const { context, written, htop } = await open({ processes: [] });
+                await htop.onData('l', context);
+                expect(lastScreen(written)).toContain('Logs · ticker');
+                expect(lastScreen(written)).toContain('No log entries');
+                await htop.onData('q', context);
+                expect(context.exitFullScreenMode).not.toHaveBeenCalled();
+                expect(lastScreen(written)).toContain('ticker');
+                expect(lastScreen(written)).not.toContain('Logs · ticker');
+                htop.onDispose(context);
+            });
+
+            it('draws one line on a tiny terminal and still quits on q', async () => {
+                const { context, written, htop } = await open();
+                htop.onResize(18, 5, context);
+                expect(lastScreen(written)).toContain('htop needs a larg');
+                await htop.onData('q', context);
+                expect(context.exitFullScreenMode).toHaveBeenCalled();
+                htop.onDispose(context);
+            });
+        });
     });
 });
