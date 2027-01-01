@@ -76,11 +76,19 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
     let frame = 0;
     let dirty = false;
     let stopTimer: (() => void) | undefined;
+    let startTimer: (() => void) | undefined;
+    let lastTick = 0;
+    const imageTimers = new Set<ReturnType<typeof setTimeout>>();
+    const mindTimer = () => {
+        if (startTimer && !finished && Date.now() - lastTick > TICK * 3) startTimer();
+    };
     /** What the block drew last, so it can be erased even after a resize wrapped its lines. */
     let drawn: string[] = [];
     let drawnRows = 0;
     /** The tasks the drawn lines show (after the title line, when there is one), and whether the title line is there. */
     let drawnShown: TaskView[] = [];
+    /** The state each of them had when it was drawn: a line that scrolled up shows that state for good. */
+    let drawnStates: TaskState[] = [];
     let drawnTitle = false;
     /** The title is already in the output above (written once when the block overflowed, or scrolled up by a resize). */
     let titleOut = false;
@@ -132,6 +140,7 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         if (lines.length) text += `${lines.join('\r\n')}\r\n`;
         drawn = lines;
         drawnShown = shown;
+        drawnStates = shown.map((t) => t.state);
         drawnTitle = !!title && !overflow;
         drawnRows = final ? 0 : rowsOf(lines, e.cols);
         if (text) out(text);
@@ -139,11 +148,13 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
 
     const touch = () => {
         dirty = true;
+        mindTimer();
         if (!busy()) paint(false);
     };
 
     /** Output in a burst (a 60-row table) erases once and repaints once, on the next microtask. */
     const queueRepaint = () => {
+        mindTimer();
         if (repaintQueued) return;
         repaintQueued = true;
         queueMicrotask(() => {
@@ -177,7 +188,8 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
             };
             (returned as Promise<unknown>).then(release, release);
             // An image that never settles does not keep the block away for good
-            setTimeout(release, timing.hold);
+            const id = setTimeout(() => (imageTimers.delete(id), release()), timing.hold);
+            imageTimers.add(id);
         }
         return returned;
     };
@@ -208,6 +220,7 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         }
         for (const task of tasks) if (!FINAL.includes(task.state)) setState(task, 'skipped');
         stopTimer?.();
+        imageTimers.forEach(clearTimeout);
         undo.splice(0).reverse().forEach((fn) => fn());
         if (midLine) out('\r\n');
         midLine = false;
@@ -254,6 +267,8 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
     const abort = () => finish(true);
     // The run's abort stream completes when the run is disposed: that ends the list too
     const sub = context.onAbort?.subscribe({ next: abort, complete: () => finish(false) });
+    // A run that was already over: nothing is installed
+    if (finished) return list;
     context.signal?.addEventListener('abort', abort, { once: true });
     undo.push(() => (sub?.unsubscribe(), context.signal?.removeEventListener('abort', abort)));
 
@@ -325,9 +340,11 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
             if (k > 0) {
                 overflow = true;
                 if (drawnTitle) titleOut = true;
-                for (const task of drawnShown.slice(0, Math.max(0, k - (drawnTitle ? 1 : 0)))) if (FINAL.includes(task.state)) flushed.add(task);
+                const up = Math.max(0, k - (drawnTitle ? 1 : 0));
+                drawnShown.slice(0, up).forEach((task, i) => FINAL.includes(drawnStates[i]) && flushed.add(task));
+                drawnStates = drawnStates.slice(up);
                 drawn = drawn.slice(k);
-                drawnShown = drawnShown.slice(Math.max(0, k - (drawnTitle ? 1 : 0)));
+                drawnShown = drawnShown.slice(up);
                 drawnTitle = false;
             }
             drawnRows = rowsOf(drawn, width);
@@ -335,16 +352,23 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         });
         undo.push(() => resize?.dispose());
         const tick = () => {
+            lastTick = Date.now();
             frame++;
             if (!busy() && (dirty || tasks.some((t) => t.state === 'running'))) paint(false);
         };
-        // The engine's own interval when there is one: its dispose clears it
-        const managed = (context as any).createInterval?.(tick, TICK);
-        if (managed) stopTimer = () => managed.clear();
-        else {
-            const id = setInterval(tick, TICK);
-            stopTimer = () => clearInterval(id);
-        }
+        // The engine's own interval when there is one: its dispose clears it. Leaving full screen clears it too: the
+        // next request to paint notices and starts it again
+        startTimer = () => {
+            stopTimer?.();
+            lastTick = Date.now();
+            const managed = (context as any).createInterval?.(tick, TICK);
+            if (managed) stopTimer = () => managed.clear();
+            else {
+                const id = setInterval(tick, TICK);
+                stopTimer = () => clearInterval(id);
+            }
+        };
+        startTimer();
         paint(false);
     }
     return list;

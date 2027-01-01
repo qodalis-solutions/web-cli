@@ -408,4 +408,74 @@ describe('context.view.tasks through the executor', () => {
             timing.hold = saved;
         }
     });
+
+    it('a real pipe gets the – lines of a list that was not closed (J1)', async () => {
+        r = rig();
+        let received: unknown;
+        r.registry.registerProcessor(
+            proc('lazy', async (_c, x) => {
+                const list = await x.view.tasks({ title: 'Lazy' });
+                list.add('a');
+                list.add('b').start();
+            }),
+        );
+        r.registry.registerProcessor(proc('sink', async (c) => void (received = c.data)));
+        await r.executor.executeCommand('lazy | sink', r.ctx);
+        expect(String(received)).toContain('– a');
+        expect(String(received)).toContain('– b');
+    });
+
+    it('a task that finished while the repaint was held is still written once after a resize (J2)', async () => {
+        r = rig({ rows: 24 });
+        let release!: () => void;
+        (r.ctx.writer as any).writeImage = () => new Promise<void>((res) => (release = res));
+        const list = await viewFor(r.ctx).tasks({ title: 'Held' });
+        const label = (i: number) => `日本語のタスク-${String(i).padStart(2, '0')}-長いラベルです`;
+        const tasks = Array.from({ length: 21 }, (_v, i) => {
+            const t = list.add(label(i));
+            t.start('作業中ですとても長い');
+            return t;
+        });
+        await sleep(100);
+        (r.ctx.writer as any).writeImage('x');
+        tasks[0].succeed('済みですとても長いメモ');
+        r.term.resize(30, 24);
+        await sleep(100);
+        release();
+        await sleep(300);
+        const all = await r.screen();
+        // written once, cut to the new width
+        expect(all.filter((l) => l.startsWith('✓ 日本語のタ')).length).toBe(1);
+        await list.done();
+    });
+
+    it('a list made after its run was aborted leaves no hooks and no block registration (J3)', async () => {
+        r = rig();
+        const original = (r.ctx.process as any).end;
+        (r.ctx.onAbort as Subject<void>).complete();
+        const dead = await viewFor(r.ctx).tasks({ title: 'Dead' });
+        dead.add('x').start();
+        expect((r.ctx.process as any).end).toBe(original);
+        expect(r.bar.isRunning).toBeFalse();
+        const other: any = Object.create(r.ctx, { onAbort: { value: new Subject<void>() }, process: { value: { start() {}, end() {}, exit() {} } } });
+        const live = await viewFor(other).tasks({ title: 'Live' });
+        live.add('y').start();
+        await sleep(150);
+        expect((await r.screen()).join('\n')).toMatch(/[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] y/);
+        await live.done();
+    });
+
+    it('the spinner goes on after the engine cleared its intervals, as leaving full screen does (J4)', async () => {
+        r = rig();
+        const list = await viewFor(r.ctx).tasks({ title: 'T' });
+        list.add('a').start();
+        await sleep(200);
+        r.clearIntervals();
+        await sleep(300);
+        list.add('b');
+        const writes = r.writes.length;
+        await sleep(400);
+        expect(r.writes.length).toBeGreaterThan(writes + 2);
+        await list.done();
+    });
 });

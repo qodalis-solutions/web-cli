@@ -916,16 +916,17 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
                 await hook.execute(commandContext);
             }
 
-            // Auto-capture: if the command didn't call process.output()
-            // but did write to the terminal, use that output as pipeline data.
-            if (!process.outputCalled && capturingWriter.hasOutput()) {
-                process.data = capturingWriter.getCapturedData();
-            }
-
             this.completeProcess(processEntry, context, context.process.exitCode ?? 0);
 
             if (!process.exited) {
                 process.end();
+            }
+
+            // Auto-capture: if the command didn't call process.output()
+            // but did write to the terminal, use that output as pipeline data.
+            // After `end()`: what a live list writes when it ends is output too.
+            if (!process.outputCalled && capturingWriter.hasOutput()) {
+                process.data = capturingWriter.getCapturedData();
             }
 
             return capturingWriter;
