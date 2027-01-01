@@ -1,3 +1,5 @@
+import type { ICliTerminalWriter } from './terminal-writer';
+
 /** The state a badge shows. */
 export type CliViewStatus = 'success' | 'running' | 'pending' | 'warning' | 'error' | 'off';
 
@@ -62,6 +64,23 @@ export interface CliViewTaskList {
     done(): Promise<{ succeeded: number; failed: number; skipped: number }>;
 }
 
+/** One tab of `context.view.tabs`. */
+export interface CliViewTab {
+    title: string;
+    /** Short text after the title, dim: a count or a state. */
+    badge?: string;
+    /** Draws the tab with the same view methods a command uses; called the first time the tab is shown. */
+    render: (view: ICliOutputView, writer: ICliTerminalWriter) => void | Promise<void>;
+}
+
+export interface CliViewTabsOptions {
+    title?: string;
+    /** The tab shown first (default 0). */
+    initial?: number;
+    /** Called with the index of the tab each time another one is shown. */
+    onChange?: (index: number) => void;
+}
+
 /**
  * The output helpers of `context.view`: one style for tables, key/value blocks, trees, lists, sections, errors and hints.
  * A call writes all its lines before its promise resolves, so `await` every call.
@@ -77,6 +96,12 @@ export interface ICliOutputView {
     hint(text: string): Promise<void>;
     /** A live list of tasks, each pending, running (spinner or bar), done, failed or skipped. One live list per context: a second call returns it. */
     tasks(options?: { title?: string }): Promise<CliViewTaskList>;
+    /**
+     * Tabs in the terminal: ←/→ switch, ↑/↓ scroll, `q` closes. Closing leaves the tab that was showing in the scrollback.
+     * Resolves with the index of the tab shown when it closed, `null` when cancelled (Ctrl+C) or without tabs.
+     * Captured output, and a single tab, print the content without a frame (every tab under its title) and resolve `0`.
+     */
+    tabs(tabs: CliViewTab[], options?: CliViewTabsOptions): Promise<number | null>;
     /** Text of a badge, for use inside a cell or a line. Synchronous once the view is loaded; see `ready()`. */
     badge(status: CliViewStatus, label?: string): string;
     /** Loads the renderer; afterwards `badge()` answers with the drawn badge. */

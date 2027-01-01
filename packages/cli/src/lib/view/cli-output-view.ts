@@ -2,6 +2,8 @@ import {
     CliViewCell,
     CliViewColumn,
     CliViewStatus,
+    CliViewTab,
+    CliViewTabsOptions,
     CliViewTaskList,
     CliViewTableOptions,
     CliViewTreeNode,
@@ -10,13 +12,16 @@ import {
     ICliTerminalWriter,
 } from '@qodalis/cli-core';
 import { CapturingTerminalWriter } from '../services/capturing-terminal-writer';
+import type { CliInputReader } from '../services/cli-input-reader';
 import type { ViewEnv } from './view-style';
 
 type Renderer = typeof import('./view-renderer');
+type TabsModule = typeof import('./view-tabs');
 
 /** Where the rendering of `context.view` loads from (replaceable for specs). */
 export const viewChunks = {
     renderer: () => import('./view-renderer'),
+    tabs: () => import('./view-tabs'),
 };
 
 /** The load of the current `viewChunks.renderer` (a spec that replaces it gets a fresh one); `mod` is set once loaded. */
@@ -138,6 +143,20 @@ export class CliOutputView implements ICliOutputView {
             if (!r) throw new Error('Could not load the output helpers. Run the command again.');
             return r.taskList(this.context, this.env(), options);
         });
+    }
+
+    async tabs(tabs: CliViewTab[], options?: CliViewTabsOptions): Promise<number | null> {
+        if (!tabs.length) return null;
+        const env = this.env();
+        const reader = this.context.reader as Partial<CliInputReader> | undefined;
+        // A terminal with a person at it: the tabbed view is a mode of the input reader; anything else prints the tabs
+        if (tabs.length > 1 && !env.captured && reader?.readMode) {
+            return reader.readMode<TabsModule, number>('tabs', viewChunks.tabs, (m, resolve, host) => new m.ViewTabsMode(host, resolve, tabs, options, (cols) => ({ ...env, cols })));
+        }
+        const m = await viewChunks.tabs().catch(() => {
+            throw new Error('Could not load the tabs view. Run the command again.');
+        });
+        return m.printTabs(this, this.context.writer, tabs);
     }
 
     badge(status: CliViewStatus, label?: string): string {

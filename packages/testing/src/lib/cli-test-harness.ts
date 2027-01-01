@@ -436,7 +436,7 @@ export class CliTestHarness {
 
 /** One call of `context.view`: `args` are the arguments as the command passed them. */
 export interface HarnessViewCall {
-    kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint' | 'tasks';
+    kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint' | 'tasks' | 'tabs';
     args: unknown[];
 }
 
@@ -573,6 +573,16 @@ function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall
                 },
             };
             return openList;
+        },
+        async tabs(tabs, options) {
+            record('tabs', tabs, options);
+            if (!tabs.length) return null;
+            const view = harnessViewFor(context, views, taskLists);
+            for (const tab of tabs) {
+                if (tabs.length > 1) out(strip(tab.title));
+                await tab.render(view, context.writer);
+            }
+            return 0;
         },
         badge: (status: CliViewStatus, label?: string) => label ?? status,
         ready: async () => {},

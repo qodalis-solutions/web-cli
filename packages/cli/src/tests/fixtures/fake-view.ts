@@ -1,8 +1,8 @@
-import { CliViewCell, CliViewTaskList, ICliOutputView } from '@qodalis/cli-core';
+import { CliViewCell, CliViewTaskList, ICliOutputView, ICliTerminalWriter } from '@qodalis/cli-core';
 
 /** One recorded call of a fake view, as in the harness: `args` are the arguments the command passed. */
 export interface FakeViewCall {
-    kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint' | 'tasks';
+    kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint' | 'tasks' | 'tabs';
     args: unknown[];
 }
 
@@ -89,6 +89,16 @@ export function createFakeView(writeln: (line: string) => void, views: FakeViewC
                 },
             };
             return open;
+        },
+        async tabs(tabs, options) {
+            record('tabs', tabs, options);
+            if (!tabs.length) return null;
+            const writer = { writeln: (t = '') => writeln(t), write: (t: string) => writeln(t) } as unknown as ICliTerminalWriter;
+            for (const tab of tabs) {
+                if (tabs.length > 1) writeln(`  ${tab.title}`);
+                await tab.render(this, writer);
+            }
+            return 0;
         },
         badge: (status, label) => label ?? status,
         ready: async () => {},

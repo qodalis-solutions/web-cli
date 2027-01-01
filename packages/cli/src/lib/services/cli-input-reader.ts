@@ -247,6 +247,18 @@ export class CliInputReader implements ICliInputReader {
         setTimeout(drop, dropAfterMs);
     }
 
+    /**
+     * Opens a mode of another module on this reader's host, the way the prompts open (lazy chunk, keys typed while
+     * it loads are kept, one at a time, the command's abort cancels it). `context.view.tabs` uses it. @internal
+     */
+    readMode<M, T>(
+        what: string,
+        load: () => Promise<M>,
+        create: (module: M, resolve: (value: T | null) => void, host: InputModeHost) => IInputMode,
+    ): Promise<T | null> {
+        return this.readLazy(what, load, (m, resolve: (v: T | null) => void) => create(m, resolve, this.host));
+    }
+
     readLine(prompt: string, options?: CliLineOptions): Promise<string | null> {
         return this.readLazy('line', this.loaders.line, (m, resolve: (v: string | null) => void) =>
             new m.LineInputMode(this.host, resolve, prompt, options));
