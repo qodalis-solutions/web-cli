@@ -12,7 +12,7 @@ import {
 import { renderMarkdown } from '@qodalis/cli-markdown';
 import { AiApiError, AiClient, AiClientError, AiConversationView } from '../services/ai-client';
 import { errorText, runTurn, tr } from '../services/turn';
-import { argsText, cleanLine, cleanText, dim, toolLine, withoutModelFields } from '../render';
+import { argsText, cleanLine, cleanText, dim, toolError, toolLabel, toolLine, withoutModelFields } from '../render';
 import { LIBRARY_VERSION } from '../version';
 
 const SERVER_PARAMETER: ICliCommandParameterDescriptor = {
@@ -229,8 +229,9 @@ class CliAiShowProcessor implements ICliCommandProcessor {
             for (const message of items) {
                 if (message['role'] === 'tool' && message['result']?.isError) {
                     const parts: Record<string, any>[] = Array.isArray(message['parts']) ? message['parts'] : [];
-                    const first = cleanText(message['result'].text).split('\n').map((l) => l.trim()).find(Boolean) ?? '';
-                    failedCalls.set(String(message['callId'] ?? parts[0]?.['callId'] ?? ''), cleanLine(first, 200));
+                    // The server stores the result in the tool message's `result` (with the call's id); older shapes put the id on the message or its first part
+                    const id = message['result'].callId ?? message['callId'] ?? parts[0]?.['callId'] ?? '';
+                    failedCalls.set(String(id), toolError(message['result'].text) || tr(context, 'cli.ai.failed_tool', 'failed'));
                 }
             }
             // The Markdown renderer takes no width, so a long line is wrapped by the terminal and the indent may wrap with it
@@ -246,7 +247,7 @@ class CliAiShowProcessor implements ICliCommandProcessor {
                         if (part['kind'] === 'text') renderMarkdown(cleanText(part['text'])).forEach((l) => writer.writeln(indent(l)));
                         else if (part['kind'] === 'tool-call') {
                             const failed = failedCalls.has(String(part['callId']));
-                            writer.writeln(toolLine(failed ? 'failed' : 'done', part['title'] || part['name'], failed ? failedCalls.get(String(part['callId'])) : argsText(part['args']), cols));
+                            writer.writeln(toolLine(failed ? 'failed' : 'done', toolLabel(part['name'], part['title']), failed ? failedCalls.get(String(part['callId'])) : argsText(part['args']), cols));
                         }
                     }
                 } else {

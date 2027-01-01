@@ -53,7 +53,8 @@ describe('ai <request>', () => {
             DONE,
         ]);
         await rig.run([], { value: 'jobs' });
-        expect(rig.text).toContain('List the jobs');
+        expect(rig.text).toContain('jobs_list');
+        expect(rig.text).not.toContain('List the jobs');
         expect(rig.text).toContain('Jobs');
     });
 

@@ -16,8 +16,9 @@ function rigWith(stream: string[], extra: { hold?: boolean } = {}): AiRig {
     return rig;
 }
 
-const call = (seq: number, id: string, title: string, args: unknown = { a: 1 }) =>
-    sse('tool-call', seq, { callId: id, name: 'tool_' + id, title, args, class: 'read' });
+/** `label` is the tool's name, which is what a call line shows (a real server sends the description's first line as `title`). */
+const call = (seq: number, id: string, label: string, args: unknown = { a: 1 }) =>
+    sse('tool-call', seq, { callId: id, name: label, title: '', args, class: 'read' });
 const result = (seq: number, id: string, extra: Record<string, unknown> = {}) =>
     sse('tool-result', seq, { callId: id, isError: false, text: '', truncated: false, ...extra });
 const text = (seq: number, delta: string) => sse('text', seq, { messageId: 'm', delta });
@@ -96,13 +97,12 @@ describe('ai: the turn on screen', () => {
             expect(rig.out.some((l) => l.includes('✓') && l.includes('First'))).toBeTrue();
         });
 
-        it('finishes a failed call as ✕ with the first line of the error in red', async () => {
+        it('finishes a failed call as ✕ with the error on one line in red', async () => {
             const rig = rigWith([TURN, call(2, 'k1', 'Read log'), result(3, 'k1', { isError: true, text: 'not found: nightly-export.log\nsecond line' }), DONE]);
             await rig.run([], { value: 'x' });
             const line = rig.out.find((l) => l.includes(UP) && l.includes('Read log'))!;
             expect(line).toContain('\x1b[31m✕');
-            expect(line).toContain('not found: nightly-export.log');
-            expect(line).not.toContain('second line');
+            expect(line).toContain('not found: nightly-export.log second line');
         });
 
         it('uses the short text of the result as the summary, with the time', async () => {
@@ -335,12 +335,12 @@ describe('ai chat and show', () => {
                         id: 'm2',
                         role: 'assistant',
                         parts: [
-                            { kind: 'tool-call', callId: 'k1', name: 'jobs_list', title: 'List jobs', args: { a: 1 } },
+                            { kind: 'tool-call', callId: 'k1', name: 'jobs_list', args: { a: 1 } },
                             { kind: 'tool-call', callId: 'k2', name: 'log_read', args: {} },
                             { kind: 'text', text: 'Two **jobs**.' },
                         ],
                     },
-                    { id: 'm3', role: 'tool', callId: 'k2', result: { isError: true, text: 'not found' }, parts: [] },
+                    { id: 'm3', role: 'tool', parts: [], result: { callId: 'k2', isError: true, text: 'not found', truncated: false } },
                 ],
                 total: 3,
             },
@@ -352,13 +352,125 @@ describe('ai chat and show', () => {
         expect(rig.out[you + 2]).toBe('');
         const assistant = rig.out.findIndex((l) => l.includes('\x1b[1m\x1b[36mAssistant'));
         expect(assistant).toBeGreaterThan(you);
-        const okLine = rig.out.findIndex((l) => l.includes('✓') && l.includes('List jobs'));
+        const okLine = rig.out.findIndex((l) => l.includes('✓') && l.includes('jobs_list'));
         const failLine = rig.out.findIndex((l) => l.includes('✕') && l.includes('log_read'));
         expect(okLine).toBeGreaterThan(assistant);
         expect(failLine).toBeGreaterThan(assistant);
         const answer = rig.out.findIndex((l, i) => i > assistant && l.includes('Two') && l.startsWith('  '));
         expect(answer).toBeGreaterThan(assistant);
         expect(rig.out.filter((l) => l === '').length).toBeGreaterThanOrEqual(2);
+    });
+});
+
+describe('ai: what a real server sends (3.6.1)', () => {
+    beforeEach(() => (retryPolicy.delayMs = 0));
+    const TITLE = 'Changes settings of a config section: changes maps keys to new values (null resets a key) and more words that go on';
+    const ARGS = { provider: 'custom', section: 'demo', changes: { greeting: 'hi' } };
+    const realCall = (seq: number, title = TITLE) => sse('tool-call', seq, { callId: 'b1', name: 'config_set', title, args: ARGS, class: 'change' });
+    const failed = (seq: number) =>
+        sse('tool-result', seq, { callId: 'b1', isError: true, text: '{\n  "error": "unknown config section: custom.demo"\n}', truncated: false });
+
+    it('D1/D4: the call line is the tool name and a failure shows the message of the JSON error, not "{"', async () => {
+        const rig = rigWith([TURN, realCall(2), failed(3), DONE]);
+        await rig.run([], { value: 'x' });
+        const running = rig.out.find((l) => l.includes('◐'))!;
+        expect(plain(running)).toContain('config_set');
+        expect(plain(running)).not.toContain('Changes settings');
+        const line = rig.out.find((l) => l.includes(UP) && l.includes('config_set'))!;
+        expect(plain(line).replace(plain(UP), '').replace(/\r.*?K/, '').trim()).toBe('✕ config_set  unknown config section: custom.demo');
+    });
+
+    it('D1: without a name the title is the label, and without both the word tool', async () => {
+        const noName = rigWith([TURN, sse('tool-call', 2, { callId: 'b1', name: '', title: 'From title', args: {}, class: 'read' }), DONE]);
+        await noName.run([], { value: 'x' });
+        expect(plain(noName.out.find((l) => l.includes('◐'))!)).toContain('From title');
+        const none = rigWith([TURN, sse('tool-call', 2, { callId: 'b1', args: {}, class: 'read' }), DONE]);
+        await none.run([], { value: 'x' });
+        expect(plain(none.out.find((l) => l.includes('◐'))!)).toContain('tool');
+    });
+
+    it('D4: plain text errors collapse whitespace; message and detail are read; an error object gives its message', async () => {
+        const cases: [string, string][] = [
+            ['line one\n   line two\t\tthree', 'line one line two three'],
+            ['{"message":"from message"}', 'from message'],
+            ['{"error":"","detail":"from detail"}', 'from detail'],
+            ['{"error":{"message":"nested"}}', 'nested'],
+        ];
+        for (const [text, expected] of cases) {
+            const rig = rigWith([TURN, realCall(2), sse('tool-result', 3, { callId: 'b1', isError: true, text }), DONE]);
+            await rig.run([], { value: 'x' });
+            expect(plain(rig.out.find((l) => l.includes(UP))!)).toContain('✕ config_set  ' + expected);
+        }
+    });
+
+    function approvalRig(preview: unknown, title = TITLE): AiRig {
+        const rig = rigWith([
+            TURN,
+            realCall(2, title),
+            sse('approval', 3, { id: 'a1', callId: 'b1', tool: 'config_set', args: ARGS, class: 'change', canGrant: false, status: 'pending', preview }),
+            sse('done', 4, { status: 'waiting_approval' }),
+        ]);
+        rig.on('GET /conversations/:id/events', { sse: [TURN, realCall(2, title), sse('approval', 3, { id: 'a1', callId: 'b1', tool: 'config_set', args: ARGS, class: 'change', canGrant: false, status: 'pending', preview }), sse('done', 4, { status: 'waiting_approval' })] }, { sse: [sse('done', 6, { status: 'completed' })] });
+        rig.on('POST /conversations/:id/approvals/:aid', { status: 202, json: {} });
+        rig.selectAnswers = ['deny'];
+        return rig;
+    }
+
+    it('D2: the approval header names the tool and one dim line under it has the title cut to the width', async () => {
+        const rig = approvalRig([]);
+        rig.terminal.cols = 50;
+        await rig.run([], { value: 'x' });
+        const i = rig.out.findIndex((l) => l.includes('! Approval needed'));
+        expect(plain(rig.out[i])).toBe('  ! Approval needed   config_set   change');
+        const titleLine = rig.out[i + 1];
+        expect(titleLine).toContain('\x1b[2m');
+        expect(plain(titleLine).startsWith('    Changes settings of a config section')).toBeTrue();
+        expect(plain(titleLine).endsWith('…')).toBeTrue();
+        expect([...plain(titleLine)].length).toBeLessThanOrEqual(50);
+        expect(plain(rig.out[i + 2])).toMatch(/provider\s+custom/);
+    });
+
+    it('D2: no title line when the title is empty or equal to the name', async () => {
+        for (const title of ['', 'config_set']) {
+            const rig = approvalRig([], title);
+            await rig.run([], { value: 'x' });
+            const i = rig.out.findIndex((l) => l.includes('! Approval needed'));
+            expect(plain(rig.out[i + 1])).toMatch(/provider\s+custom/);
+        }
+    });
+
+    it('D3: a preview of a failed dry run has a dim "Preview" line before it; no preview, no label', async () => {
+        const rig = approvalRig([{ type: 'text', value: 'unknown config section: custom.demo', style: 'error' }]);
+        await rig.run([], { value: 'x' });
+        const label = rig.out.findIndex((l) => plain(l) === '    Preview');
+        expect(label).toBeGreaterThan(0);
+        expect(rig.out[label]).toContain('\x1b[2m');
+        expect(plain(rig.out[label + 1])).toContain('unknown config section: custom.demo');
+        const none = approvalRig([]);
+        await none.run([], { value: 'x' });
+        expect(none.out.some((l) => plain(l).trim() === 'Preview')).toBeFalse();
+    });
+
+    it('D5: `ai show` marks the stored failed call failed with its message', async () => {
+        const rig = new AiRig();
+        rig.on('GET /conversations/:id/messages', {
+            json: {
+                items: [
+                    { id: 'm1', role: 'assistant', parts: [{ kind: 'tool-call', callId: 'b1', name: 'config_set', args: ARGS }, { kind: 'tool-call', callId: 'b2', name: 'jobs_list', args: {} }] },
+                    {
+                        id: 'm2',
+                        role: 'tool',
+                        parts: [],
+                        result: { callId: 'b1', text: '{\n  "error": "unknown config section: custom.demo"\n}', structured: { error: 'unknown config section: custom.demo' }, isError: true, truncated: false },
+                    },
+                ],
+                total: 2,
+            },
+        });
+        await rig.run(['show'], { value: 'c1' });
+        const line = rig.out.find((l) => l.includes('config_set'))!;
+        expect(plain(line)).toBe('  ✕ config_set  unknown config section: custom.demo');
+        expect(plain(rig.out.find((l) => l.includes('jobs_list'))!)).toContain('✓ jobs_list');
     });
 });
 
@@ -549,8 +661,7 @@ describe('ai: the screen after the fix round', () => {
         });
         await rig.run(['show'], { value: 'c1' });
         const line = rig.out.find((l) => l.includes('✕') && l.includes('log_read'))!;
-        expect(line).toContain('not found: a.log');
-        expect(line).not.toContain('more');
+        expect(line).toContain('not found: a.log more');
     });
 
     it('A7: the Thinking line is shown again after a reconnect', async () => {

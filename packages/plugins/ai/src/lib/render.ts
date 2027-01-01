@@ -118,6 +118,31 @@ export function toolLine(state: ToolState, title: unknown, detail: unknown, cols
     return `  ${color}${glyph}${RESET} ${name}${tail}`;
 }
 
+/** The label of a tool line: the tool's name; without one its title, and without both `fallback`. */
+export function toolLabel(name: unknown, title: unknown, fallback = 'tool'): string {
+    return cleanLine(name, 80) || cleanLine(title, 80) || fallback;
+}
+
+/**
+ * The message of a failed call, for one line: a JSON object's first non-empty string among `error` (or its `message`),
+ * `message` and `detail`; any other text with its runs of whitespace collapsed. Cleaned and cut at `max`.
+ */
+export function toolError(text: unknown, max = 200): string {
+    const raw = cleanText(text).trim();
+    let message = '';
+    try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            const error = (parsed as Record<string, unknown>)['error'];
+            const candidates = [typeof error === 'object' && error ? (error as Record<string, unknown>)['message'] : error, parsed['message'], parsed['detail']];
+            message = (candidates.find((c) => typeof c === 'string' && c.trim()) as string | undefined) ?? '';
+        }
+    } catch {
+        // not JSON: the text itself
+    }
+    return cleanLine((message || raw).replace(/\s+/g, ' '), max);
+}
+
 /** The arguments of a call as compact JSON, for {@link toolLine}; nothing when there are none. */
 export function argsText(args: unknown): string {
     try {
@@ -136,11 +161,13 @@ export function formatElapsed(ms: number): string {
 
 const MAX_ARGUMENT_LINES = 8;
 
-/** The heading of an approval and its arguments, one aligned `key   value` line per top-level key (at most 8). */
-export function approvalLines(approval: { class?: unknown; args?: unknown }, title: unknown, cols: number, labels: { heading: string; more: (n: number) => string }): string[] {
+/** The heading of an approval (the tool's name, its class), one dim line with the tool's title, and its arguments, one aligned `key   value` line per top-level key (at most 8). */
+export function approvalLines(approval: { class?: unknown; args?: unknown }, name: unknown, title: unknown, cols: number, labels: { heading: string; more: (n: number) => string }): string[] {
     const kind = cleanLine(approval.class, 20);
     const coloredKind = kind === 'destructive' ? `${BOLD}${RED}${kind}${RESET}` : kind === 'change' ? `\x1b[33m${kind}${RESET}` : kind;
-    const lines = [`  \x1b[33m! ${labels.heading}${RESET}   ${cleanLine(title, 60)}   ${coloredKind}`];
+    const lines = [`  \x1b[33m! ${labels.heading}${RESET}   ${cleanLine(name, 60)}   ${coloredKind}`];
+    const description = cleanLine(title);
+    if (description && description !== cleanLine(name)) lines.push(`    ${DIM}${truncateToWidth(description, Math.max(10, cols - 5))}${RESET}`);
     const args = approval.args && typeof approval.args === 'object' && !Array.isArray(approval.args) ? Object.entries(approval.args as Record<string, unknown>) : [];
     const shown = args.slice(0, MAX_ARGUMENT_LINES);
     const keys = shown.map(([k]) => cleanLine(k, 30));

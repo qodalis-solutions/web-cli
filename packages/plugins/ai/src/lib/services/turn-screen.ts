@@ -1,5 +1,5 @@
 import { ICliExecutionContext, truncateToWidth } from '@qodalis/cli-core';
-import { approvalLines, argsText, blockEnv, cleanLine, cleanText, dim, formatElapsed, renderBlocks, toolLine, ToolState } from '../render';
+import { approvalLines, argsText, blockEnv, cleanLine, cleanText, dim, formatElapsed, renderBlocks, toolError, toolLabel, toolLine, ToolState } from '../render';
 
 const FRAMES = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
 const FRAME_MS = 80;
@@ -13,7 +13,10 @@ const SLOW_MS = 2000;
 type Tr = (key: string, fallback: string, params?: Record<string, string | number>) => string;
 
 interface Call {
+    /** The tool's name: the label of its line. */
     title: string;
+    /** The first line of the tool's description; shown under an approval. */
+    description: string;
     start: number;
     running: boolean;
     /** The terminal width when the line was written: a line is rewritten in place only at the same width. */
@@ -125,10 +128,10 @@ export class TurnScreen {
         if (this.captured) return;
         this.idle();
         if (this.last !== 'tool') this.gap();
-        const title = cleanLine(data['title'] || data['name'], 80);
+        const title = toolLabel(data['name'], data['title']);
         const cols = this.cols;
         this.writer.writeln(toolLine('running', title, argsText(data['args']), cols));
-        this.calls.set(String(data['callId']), { title, start: Date.now(), running: true, cols });
+        this.calls.set(String(data['callId']), { title, description: cleanText(data['title']), start: Date.now(), running: true, cols });
         this.last = 'tool';
         this.lastCall = String(data['callId']);
     }
@@ -161,8 +164,7 @@ export class TurnScreen {
         const call = this.calls.get(id);
         const text = cleanLine(data['text'], 200);
         if (data['isError']) {
-            const first = cleanText(data['text']).split('\n').map((l) => l.trim()).find(Boolean) ?? '';
-            const message = cleanLine(first, 200) || this.tr('cli.ai.failed_tool', 'failed');
+            const message = toolError(data['text']) || this.tr('cli.ai.failed_tool', 'failed');
             if (call?.running) this.finish(id, 'failed', message);
             else this.line(toolLine('failed', call?.title ?? message, call ? message : '', this.cols), 'tool');
             this.wait();
@@ -215,14 +217,16 @@ export class TurnScreen {
             this.lastCall = undefined;
         }
         this.gap();
-        const title = call?.title ?? (approval as { title?: string }).title ?? approval.tool;
+        const name = call?.title ?? approval.tool;
+        const title = call?.description ?? (approval as { title?: string }).title;
         const labels = {
             heading: this.tr('cli.ai.approval_needed', 'Approval needed'),
             more: (n: number) => this.tr('cli.ai.more', '… {n} more', { n }),
         };
+        const preview = renderBlocks(approval.preview, blockEnv(this.context)).map((l) => `  ${l}`);
         const shown = [
-            ...approvalLines(approval as { class?: unknown; args?: unknown }, title, this.cols, labels),
-            ...renderBlocks(approval.preview, blockEnv(this.context)).map((l) => `  ${l}`),
+            ...approvalLines(approval as { class?: unknown; args?: unknown }, name, title, this.cols, labels),
+            ...(preview.length ? [dim(`    ${this.tr('cli.ai.preview', 'Preview')}`), ...preview] : []),
         ];
         // Captured: the block goes to the terminal, not into the pipe; the question below is asked as before
         for (const l of shown) {
