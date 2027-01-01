@@ -3,6 +3,7 @@ import {
     CliProcessCommand,
     CliProcessorMetadata,
     CliStateConfiguration,
+    CliViewCell,
     DefaultLibraryAuthor,
     ICliCommandProcessor,
     ICliExecutionContext,
@@ -280,7 +281,6 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             description: 'List all packages in the cli',
             author: DefaultLibraryAuthor,
             processCommand: async (_, context) => {
-                const { writer } = context;
                 // An installed copy of one of the app's modules is never
                 // loaded, so it is listed once, with the app's modules
                 const byName = (a: PackageListRow, b: PackageListRow) =>
@@ -311,23 +311,14 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                 }
 
                 if (installed.length > 0) {
-                    writer.writeln(
-                        writer.wrapInColor(
-                            `📦 Installed with pkg (${installed.length}):`,
-                            CliForegroundColor.Yellow,
-                        ),
-                    );
-                    writePackageList(context, installed);
+                    await writePackageList(context, installed, {
+                        title: `📦 Installed with pkg (${installed.length}):`,
+                    });
                 }
                 if (bundled.length > 0) {
-                    if (installed.length > 0) writer.writeln();
-                    writer.writeln(
-                        writer.wrapInColor(
-                            `✅ Built in (${bundled.length}):`,
-                            CliForegroundColor.Yellow,
-                        ),
-                    );
-                    writePackageList(context, bundled);
+                    await writePackageList(context, bundled, {
+                        title: `✅ Built in (${bundled.length}):`,
+                    });
                 }
             },
             writeDescription: (context) => {
@@ -635,39 +626,26 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                         const latest = data['dist-tags']?.['latest'];
                         const installed = await this.manager.getPackage(name);
 
-                        writer.writeln(
-                            writer.wrapInColor(
-                                `📦 ${fullName} — ${versions.length} version${versions.length !== 1 ? 's' : ''}:`,
-                                CliForegroundColor.Yellow,
-                            ),
+                        await context.view.table(
+                            ['Version', 'Published', 'Notes'],
+                            versions.map((version) => [
+                                `v${version}`,
+                                time[version]
+                                    ? new Date(time[version]).toLocaleDateString()
+                                    : '',
+                                [
+                                    version === latest ? 'latest' : '',
+                                    installed?.version === version
+                                        ? 'installed'
+                                        : '',
+                                ]
+                                    .filter(Boolean)
+                                    .join(', '),
+                            ]),
+                            {
+                                title: `📦 ${fullName} — ${versions.length} version${versions.length !== 1 ? 's' : ''}:`,
+                            },
                         );
-                        writer.writeln();
-
-                        for (const version of versions) {
-                            const published = time[version]
-                                ? new Date(time[version]).toLocaleDateString()
-                                : '';
-                            const tags: string[] = [];
-                            if (version === latest)
-                                tags.push(
-                                    writer.wrapInColor(
-                                        'latest',
-                                        CliForegroundColor.Green,
-                                    ),
-                                );
-                            if (installed?.version === version)
-                                tags.push(
-                                    writer.wrapInColor(
-                                        'installed',
-                                        CliForegroundColor.Cyan,
-                                    ),
-                                );
-
-                            writer.writeln(
-                                `  ${writer.wrapInColor(`v${version}`, CliForegroundColor.White)}  ${writer.wrapInColor(published, CliForegroundColor.Yellow)}${tags.length ? `  [${tags.join(', ')}]` : ''}`,
-                            );
-                        }
-                        writer.writeln();
                     } catch (e: any) {
                         if (signal.aborted) return;
                         progressBar.complete();
@@ -750,39 +728,30 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                 );
 
                 if (updates.length > 0) {
-                    writer.writeln(
-                        writer.wrapInColor(
-                            `🔄 Updates available (${updates.length}):`,
-                            CliForegroundColor.Yellow,
-                        ),
+                    await context.view.table(
+                        [
+                            { header: 'Package', truncate: 'middle' },
+                            'Installed',
+                            'Latest',
+                        ],
+                        updates.map(({ pkg, latest }) => [
+                            {
+                                text: packageDisplayName(
+                                    pkg.name,
+                                    this.installer.prefix,
+                                ),
+                                style: 'accent',
+                            },
+                            pkg.version,
+                            { text: latest!, style: 'strong' },
+                        ]),
+                        { title: `🔄 Updates available (${updates.length}):` },
                     );
-                    writer.writeln();
-                    writePackageList(
-                        context,
-                        updates.map(({ pkg, latest }) => ({
-                            name: packageDisplayName(
-                                pkg.name,
-                                this.installer.prefix,
-                            ),
-                            status: `${writer.wrapInColor(pkg.version, CliForegroundColor.Red)} → ${writer.wrapInColor(latest!, CliForegroundColor.Green)}`,
-                        })),
-                    );
-                    writer.writeln();
-                    writer.writeInfo(
-                        `💡 Run ${writer.wrapInColor('pkg update', CliForegroundColor.Cyan)} to update all packages`,
-                    );
+                    await context.view.hint('Run pkg update to update all packages');
                 }
 
                 if (upToDate.length > 0) {
-                    if (updates.length > 0) writer.writeln();
-                    writer.writeln(
-                        writer.wrapInColor(
-                            `✅ Up to date (${upToDate.length}):`,
-                            CliForegroundColor.Green,
-                        ),
-                    );
-                    writer.writeln();
-                    writePackageList(
+                    await writePackageList(
                         context,
                         upToDate.map(({ pkg }) => ({
                             name: packageDisplayName(
@@ -791,6 +760,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                             ),
                             version: pkg.version,
                         })),
+                        { title: `✅ Up to date (${upToDate.length}):` },
                     );
                 }
 
@@ -1136,16 +1106,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                     );
                     return;
                 }
-                writer.writeln(
-                    writer.wrapInColor(
-                        text
-                            ? `📦 Plugins matching "${text}" (${total}):`
-                            : `📦 Plugins in the plugin store (${total}):`,
-                        CliForegroundColor.Yellow,
-                    ),
-                );
-                writer.writeln();
-                writePackageList(
+                await writePackageList(
                     context,
                     marketplaceRows(
                         context,
@@ -1154,9 +1115,13 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                         installed,
                         isBundled,
                     ),
+                    {
+                        title: text
+                            ? `📦 Plugins matching "${text}" (${total}):`
+                            : `📦 Plugins in the plugin store (${total}):`,
+                    },
                 );
                 if (plugins.length < total) {
-                    writer.writeln();
                     writer.writeInfo(
                         `Showing ${plugins.length} of ${total}: narrow it with pkg search <text>`,
                     );
@@ -1181,22 +1146,12 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                     );
                     return;
                 }
-                writer.writeln(
-                    writer.wrapInColor(
-                        text
-                            ? `📦 Packages matching "${text}" (${matching.length}):`
-                            : `📦 Available packages (${matching.length}):`,
-                        CliForegroundColor.Yellow,
-                    ),
-                );
-                writer.writeln();
-                writePackageList(
+                await writePackageList(
                     context,
                     matching.map((pkg: AvailablePackage) => ({
                         name: pkg.shortName,
                         version: `v${pkg.version}`,
                         status: installStatus(
-                            context,
                             pkg.version,
                             installed.get(pkg.name),
                             isBundled(pkg.name),
@@ -1204,6 +1159,11 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                         detail: `[${pkg.source}]`,
                         description: pkg.description,
                     })),
+                    {
+                        title: text
+                            ? `📦 Packages matching "${text}" (${matching.length}):`
+                            : `📦 Available packages (${matching.length}):`,
+                    },
                 );
             }
 
@@ -1289,12 +1249,13 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             if (signal.aborted) return;
             progressBar.complete();
             if (!doc) {
-                writer.writeError(
+                await context.view.error(
                     `Package ${name} not found, or the registry is unreachable`,
+                    { hint: 'Look for it with: pkg search <text>' },
                 );
                 return;
             }
-            writeRegistryInfo(context, docName, doc);
+            await writeRegistryInfo(context, docName, doc);
             if (listed === false) {
                 writer.writeln();
                 writer.writeWarning(
@@ -1449,38 +1410,32 @@ async function readMarketplaceList(
 }
 
 /** `pkg info` from an npm registry document (the fallback). */
-function writeRegistryInfo(
+async function writeRegistryInfo(
     context: ICliExecutionContext,
     name: string,
     doc: PackageRegistryDocument,
-): void {
-    const { writer } = context;
-    const label = (text: string) =>
-        writer.wrapInColor(text.padEnd(12), CliForegroundColor.Yellow);
+): Promise<void> {
     const latest = doc['dist-tags']?.['latest'];
     const repository =
         typeof doc.repository === 'string'
             ? doc.repository
             : doc.repository?.url?.replace(/^git\+/, '');
 
-    writer.writeln(
-        `📦 ${writer.wrapInColor(name, CliForegroundColor.Cyan)}${latest ? ` ${writer.wrapInColor(`v${latest}`, CliForegroundColor.Green)}` : ''}`,
-    );
-    if (doc.description) writer.writeln(`   ${doc.description}`);
-    writer.writeln();
-    writer.writeln(
-        `  ${label('Versions')}${Object.keys(doc.versions ?? {}).length} (pkg versions ${name})`,
-    );
-    if (doc.license) writer.writeln(`  ${label('License')}${doc.license}`);
+    const entries: [string, CliViewCell][] = [];
+    if (doc.description) entries.push(['Description', doc.description]);
+    entries.push([
+        'Versions',
+        `${Object.keys(doc.versions ?? {}).length} (pkg versions ${name})`,
+    ]);
+    if (doc.license) entries.push(['License', doc.license]);
     for (const [title, url] of [
         ['Homepage', doc.homepage],
         ['Repository', repository],
         ['npm', `https://www.npmjs.com/package/${name}`],
     ] as [string, string | undefined][]) {
-        if (url) {
-            writer.writeln(
-                `  ${label(title)}${writer.wrapInColor(url, CliForegroundColor.Blue)}`,
-            );
-        }
+        if (url) entries.push([title, { text: url, link: url }]);
     }
+    await context.view.keyValue(entries, {
+        title: `📦 ${name}${latest ? ` v${latest}` : ''}`,
+    });
 }

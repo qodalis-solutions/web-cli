@@ -24,6 +24,7 @@ import {
 import { CliPackageInstaller } from '../lib/processors/system/packages/package-installer';
 import { ScriptLoaderService } from '../lib/services/script-loader';
 import { CliPackageManagerService } from '../lib/services/cli-package-manager';
+import { createFakeView, FakeViewCall } from './fixtures/fake-view';
 import { CliPackagesCommandProcessor } from '../lib/processors/system/cli-packages-command-processor';
 
 const BASE = 'https://plugins.example.com/';
@@ -133,11 +134,13 @@ function fakeContext(cols = 120): {
     errors: string[];
     warnings: string[];
     exit: jasmine.Spy;
+    views: FakeViewCall[];
 } {
     const exit = jasmine.createSpy('exit');
     const lines: string[] = [];
     const errors: string[] = [];
     const warnings: string[] = [];
+    const views: FakeViewCall[] = [];
     const writer = {
         writeln: (text = '') => lines.push(text),
         write: (text: string) => lines.push(text),
@@ -155,6 +158,7 @@ function fakeContext(cols = 120): {
     };
     const context = {
         writer,
+        view: createFakeView((line) => lines.push(line), views),
         terminal: { cols },
         translator: {
             t: (_key: string, fallback: string, params?: any) =>
@@ -181,7 +185,7 @@ function fakeContext(cols = 120): {
             'log',
         ]),
     } as unknown as ICliExecutionContext;
-    return { context, lines, errors, warnings, exit };
+    return { context, lines, errors, warnings, exit, views };
 }
 
 describe('pkg marketplace', () => {
@@ -1099,7 +1103,7 @@ describe('pkg marketplace', () => {
                     },
                 },
             });
-            const { context, lines } = fakeContext(120);
+            const { context, lines, views } = fakeContext(120);
 
             await sub('search').processCommand(
                 { value: 'chart' } as any,
@@ -1108,15 +1112,20 @@ describe('pkg marketplace', () => {
 
             const output = lines.join('\n');
             expect(output).toContain('Plugins matching "chart" (2)');
-            expect(output).toMatch(
-                /chart ✓\s+v2\.8\.0\s+\[tools\]\s+📥 not installed/,
-            );
-            expect(output).toMatch(
-                /@acme\/cli-chart3\s+v3\.0\.0\s+\[data\]\s+✖ needs CLI API 4/,
-            );
+            expect(views.map((v) => v.kind)).toEqual(['table']);
+            const [columns, rows, options] = views[0].args as any[];
+            expect(columns.map((c: any) => c.header).slice(0, 4)).toEqual(['Package', 'Version', 'Status', 'Details']);
+            expect(options.title).toContain('Plugins matching "chart" (2)');
+            const row = (name: string) => rows.find((r: any[]) => r[0].text === name);
+            expect(row('chart ✓').slice(1, 4)).toEqual(['v2.8.0', { text: 'not installed', status: 'pending' }, '[tools]']);
+            expect(row('@acme/cli-chart3').slice(1, 4)).toEqual([
+                'v3.0.0',
+                { text: 'needs CLI API 4 (this CLI has 3)', status: 'error' },
+                '[data]',
+            ]);
         });
 
-        it('pkg browse writes one block per plugin on a narrow terminal', async () => {
+        it('pkg browse lists the plugins as a table; the view fits it to a narrow terminal', async () => {
             fakeMarketplace({
                 [`GET /plugins?${RT}&page=1&pageSize=100&sort=name`]: {
                     status: 200,
@@ -1128,12 +1137,13 @@ describe('pkg marketplace', () => {
                     },
                 },
             });
-            const { context, lines } = fakeContext(40);
+            const { context, views } = fakeContext(40);
 
             await sub('browse').processCommand({} as any, context);
 
-            expect(lines).toContain('  guid  📥 not installed');
-            expect(lines).toContain('    v1.0.0  [tools]');
+            expect(views.map((v) => v.kind)).toEqual(['table']);
+            const [, rows] = views[0].args as any[];
+            expect(rows[0].slice(0, 4)).toEqual([{ text: 'guid', style: 'accent' }, 'v1.0.0', { text: 'not installed', status: 'pending' }, '[tools]']);
         });
 
         it('pkg search falls back to npm with one line', async () => {
@@ -1206,9 +1216,22 @@ describe('pkg marketplace', () => {
                     ),
                 },
             });
-            const { context, lines } = fakeContext();
+            const { context, lines, views } = fakeContext();
 
             await sub('info').processCommand({ value: 'x' } as any, context);
+
+            expect(views.map((v) => v.kind)).toEqual(['keyValue', 'table', 'table', 'hint']);
+            const [entries, kvOptions] = views[0].args as any[];
+            expect(kvOptions.title).toBe('📦 @acme/cli-x v1.0.0');
+            expect(entries.map((e: any[]) => e[0])).toEqual(
+                jasmine.arrayContaining(['Publisher', 'Category', 'Downloads', 'Repository', 'npm']),
+            );
+            const [, versionRows, versionOptions] = views[1].args as any[];
+            expect(versionOptions.title).toBe('Versions (2):');
+            expect(versionRows[0][0]).toBe('v2.0.0');
+            expect(versionRows[0][2].status).toBe('error');
+            expect(versionRows[1][2]).toEqual({ text: 'fits', status: 'success' });
+            expect((views[2].args[1] as any[][])[0]).toEqual(['npm', { text: 'npm install @acme/server-x', style: 'accent' }]);
 
             const output = lines.join('\n');
             expect(output).toContain('@acme/cli-x v1.0.0');
@@ -1216,6 +1239,76 @@ describe('pkg marketplace', () => {
             expect(output).toContain('needs CLI API 4');
             expect(output).toContain('npm install @acme/server-x');
             expect(output).toContain('pkg add @acme/cli-x');
+        });
+
+        it('pkg ls lists the installed packages as a table', async () => {
+            spyOn((processor as any).manager, 'getPackages').and.resolveTo([
+                { name: '@qodalis/cli-zed', version: '1.2.0', url: '' },
+                { name: '@qodalis/cli-alpha', version: '0.9.0', url: '' },
+            ]);
+            const { context, views, lines } = fakeContext();
+
+            await sub('ls').processCommand({} as any, context);
+
+            expect(views.map((v) => v.kind)).toEqual(['table']);
+            const [columns, rows, options] = views[0].args as any[];
+            expect(columns.map((c: any) => c.header)).toEqual(['Package', 'Version']);
+            expect(rows.map((r: any[]) => [r[0].text, r[1]])).toEqual([['alpha', '0.9.0'], ['zed', '1.2.0']]);
+            expect(options.title).toContain('Installed with pkg (2)');
+            expect(lines.join('\n')).toContain('zed\t1.2.0');
+        });
+
+        it('pkg check lists the updates as Package, Installed, Latest and the rest as up to date', async () => {
+            const a = { name: '@qodalis/cli-alpha', version: '1.0.0', url: '' };
+            const b = { name: '@qodalis/cli-beta', version: '2.0.0', url: '' };
+            spyOn((processor as any).manager, 'getPackages').and.resolveTo([a, b]);
+            spyOn((processor as any).installer, 'checkPackage').and.callFake(async (pkg: Package) => ({
+                pkg,
+                latest: pkg === a ? '1.1.0' : '2.0.0',
+            }));
+            const { context, views } = fakeContext();
+
+            await sub('check').processCommand({} as any, context);
+
+            expect(views.map((v) => v.kind)).toEqual(['table', 'hint', 'table']);
+            const [columns, rows, options] = views[0].args as any[];
+            expect(columns.map((c: any) => (typeof c === 'string' ? c : c.header))).toEqual(['Package', 'Installed', 'Latest']);
+            expect(rows).toEqual([[{ text: 'alpha', style: 'accent' }, '1.0.0', { text: '1.1.0', style: 'strong' }]]);
+            expect(options.title).toContain('Updates available (1)');
+            expect(views[1].args[0]).toContain('pkg update');
+            expect((views[2].args[2] as any).title).toContain('Up to date (1)');
+        });
+
+        it('pkg versions lists every version with its date and notes', async () => {
+            spyOn((processor as any).loader, 'getScript').and.resolveTo({
+                content: JSON.stringify({
+                    versions: { '1.0.0': {}, '1.1.0': {} },
+                    time: { '1.0.0': '2026-01-02T00:00:00Z' },
+                    'dist-tags': { latest: '1.1.0' },
+                }),
+            });
+            const { context, views } = fakeContext();
+
+            await sub('versions').processCommand({ value: 'guid' } as any, context);
+
+            const [columns, rows, options] = views[0].args as any[];
+            expect(columns).toEqual(['Version', 'Published', 'Notes']);
+            expect(rows.map((r: any[]) => [r[0], r[2]])).toEqual([['v1.0.0', ''], ['v1.1.0', 'latest']]);
+            expect(options.title).toContain('2 versions');
+        });
+
+        it('pkg info of an unknown package is an error with the next step', async () => {
+            fakeMarketplace({
+                'GET /resolve?name=nothing-here': { status: 200, body: { matches: [] } },
+            });
+            spyOn((processor as any).loader, 'getScript').and.rejectWith(new Error('404'));
+            const { context, views } = fakeContext();
+
+            await sub('info').processCommand({ value: 'nothing-here' } as any, context);
+
+            const error = views.find((v) => v.kind === 'error');
+            expect(error?.args[0]).toContain('Package nothing-here not found');
+            expect((error?.args[1] as any).hint).toContain('pkg search');
         });
 
         it('pkg publish submits the name and prints the next steps', async () => {
