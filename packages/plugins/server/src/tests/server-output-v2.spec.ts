@@ -52,10 +52,15 @@ function fakeContext(options: { cols?: number; interactive?: boolean; ascii?: bo
         writeKeyValue: (r: Record<string, string>) => Object.entries(r).forEach(([k, v]) => screen.push(`${k}=${v}`)),
         wrapInColor: (t: string) => t,
     };
+    const view: any = {
+        table: async (h: any[], rows: any[][]) => void tables.push({ h, rows }),
+        keyValue: async (entries: [string, string][]) => entries.forEach(([k, v]) => screen.push(`${k}=${v}`)),
+    };
     const exits: number[] = [];
     const offered: { value?: string[] } = {};
     const context: any = {
         writer,
+        view,
         terminal: { cols: options.cols ?? 100, rows: 40 },
         translator: translator(),
         options: { asciiIcons: !!options.ascii },

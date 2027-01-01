@@ -12,7 +12,7 @@ export interface ServerOutputSinkOptions {
     /** Whether a block is plain v1 (written with the writer's own methods, no renderer chunk) */
     isLegacy: (block: CliServerOutput) => boolean;
     /** Writes a plain v1 block */
-    renderLegacy: (block: CliServerOutput) => void;
+    renderLegacy: (block: CliServerOutput) => void | Promise<void>;
 }
 
 /**
@@ -41,8 +41,18 @@ export class ServerOutputSink {
     /** Write one block (synchronously when it is plain text and nothing needed the renderer yet). */
     write(block: CliServerOutput): void {
         if (this.failed) return;
+        // After Ctrl+C nothing more is drawn
+        if (this.context.signal?.aborted) this.abandoned = true;
         if (!this.loading && this.options.isLegacy(block)) {
-            this.options.renderLegacy(block);
+            // A plain block is drawn through the view (asynchronous): queued, so the blocks keep the order they came in
+            this.chain = this.chain.then(async () => {
+                if (this.abandoned) return;
+                try {
+                    await this.options.renderLegacy(block);
+                } catch (e) {
+                    this.chainError ??= e;
+                }
+            });
             return;
         }
         const loading = (this.loading ??= this.load());
@@ -51,6 +61,8 @@ export class ServerOutputSink {
             if (this.abandoned || !this.renderer || this.failed) return;
             try {
                 this.renderer.write(block);
+                // A legacy block inside the renderer is drawn asynchronously: the next block waits for it
+                await this.renderer.settled();
             } catch (e) {
                 this.chainError ??= e;
             }

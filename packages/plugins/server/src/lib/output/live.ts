@@ -24,7 +24,7 @@ export interface ServerOutputRendererOptions {
     /** Whether a block is plain v1 (no v2 fields, no id): written by {@link renderLegacy} */
     isLegacy?: (block: CliServerOutput) => boolean;
     /** Writes a plain v1 block with the writer's own methods (as before v2) */
-    renderLegacy?: (block: CliServerOutput) => void;
+    renderLegacy?: (block: CliServerOutput) => void | Promise<void>;
     /** Syntax highlighting of code blocks */
     highlight?: BlockRenderEnv['highlight'];
     /** For tests: the time relative datetimes are measured from */
@@ -158,6 +158,14 @@ export class ServerOutputRenderer {
         }
     }
 
+    /** The drawing of the last legacy block, when it is still going on. */
+    private legacyPending?: Promise<void>;
+
+    /** Resolves when the last legacy block is on the screen (a legacy block is drawn through `context.view`, which is asynchronous). */
+    async settled(): Promise<void> {
+        await this.legacyPending;
+    }
+
     /** Render one block of the response. */
     write(block: CliServerOutput): void {
         if (!block || typeof block !== 'object') return;
@@ -206,9 +214,13 @@ export class ServerOutputRenderer {
             this.previous = kind;
         } else if (!id && this.options.renderLegacy && this.options.isLegacy?.(block)) {
             this.space(kind);
-            this.options.renderLegacy(block);
+            // A legacy block may be drawn asynchronously (the view): `settled()` waits for it, and the progress line
+            // comes back only after it
+            this.legacyPending = Promise.resolve(this.options.renderLegacy(block)).then(() => this.drawProgress());
             this.last = null;
             this.previous = kind;
+            if (this.numbered.length > numberedBefore) this.rowNumbers = true;
+            return;
         } else {
             const lines = renderBlock(block, this.env());
             if (lines.length) {

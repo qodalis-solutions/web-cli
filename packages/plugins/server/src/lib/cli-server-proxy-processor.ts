@@ -56,7 +56,7 @@ export async function renderSingleOutput(
             break;
         }
         case 'table':
-            context.writer.writeTable(output.headers, output.rows);
+            await context.view.table(output.headers, output.rows);
             if (output.page) writePageFooter(output.page, output.rows.length, context, rawCommand);
             break;
         case 'list':
@@ -68,11 +68,7 @@ export async function renderSingleOutput(
             context.writer.writeJson(output.value);
             break;
         case 'key-value': {
-            const record: Record<string, string> = {};
-            for (const e of output.entries) {
-                record[e.key] = e.value;
-            }
-            context.writer.writeKeyValue(record);
+            await context.view.keyValue(output.entries.map((e): [string, string] => [e.key, e.value]));
             break;
         }
     }
@@ -124,7 +120,7 @@ function createRenderer(
         ...options,
         isLegacy: isLegacyBlock,
         // Only ever called with a plain v1 block: written with no renderer
-        renderLegacy: (block) => void renderSingleOutput(block, context, options.rawCommand),
+        renderLegacy: (block) => renderSingleOutput(block, context, options.rawCommand),
     });
 }
 

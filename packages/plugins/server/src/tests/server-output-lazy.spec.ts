@@ -20,8 +20,22 @@ function fakeContext(interactive = false) {
         writeKeyValue: () => undefined,
         wrapInColor: (t: string) => t,
     };
+    // The view: the data as lines, after a tick (a real view loads its renderer first), so the order is a test
+    const cell = (c: any): string => (c === null || c === undefined ? '' : typeof c === 'object' ? c.text : String(c));
+    const view: any = {
+        table: async (columns: any[], rows: any[][]) => {
+            await new Promise((resolve) => setTimeout(resolve, 5));
+            screen.push(`TABLE ${columns.map(cell).join(' | ')}`);
+            for (const row of rows) screen.push(`ROW ${row.map(cell).join(' | ')}`);
+        },
+        keyValue: async (entries: [string, string][]) => {
+            await new Promise((resolve) => setTimeout(resolve, 5));
+            for (const [k, v] of entries) screen.push(`KV ${k}=${v}`);
+        },
+    };
     const context: any = {
         writer,
+        view,
         terminal: { cols: 100, rows: 40 },
         translator: { t: (_k: string, fallback: string) => fallback, getLocale: () => 'en' },
         options: {},
@@ -71,7 +85,7 @@ describe('server output renderers load on first use', () => {
         for (const streaming of [true, false]) {
             const { context, screen } = fakeContext();
             await run(text, context, streaming);
-            expect(screen).toEqual(['ok one', 'two']);
+            expect(screen).toEqual(['ok one', 'two', 'TABLE A', 'ROW 1']);
         }
         expect(live).not.toHaveBeenCalled();
         expect(pager).not.toHaveBeenCalled();
