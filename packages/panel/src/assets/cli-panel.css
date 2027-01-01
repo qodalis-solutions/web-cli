@@ -427,6 +427,92 @@
   color: var(--cli-panel-text, #e2e8f0);
 }
 
+/* Reordering: the dragged tab dims, a line marks where it lands */
+.cli-panel-tab {
+  position: relative;
+  user-select: none;
+}
+
+.cli-panel-tab.dragging {
+  opacity: 0.55;
+}
+
+.cli-panel-tab.drop-before::before,
+.cli-panel-tab.drop-after::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  border-radius: 1px;
+  background-color: var(--cli-panel-accent, #818cf8);
+  pointer-events: none;
+}
+
+.cli-panel-tab.drop-before::before {
+  left: -3px;
+}
+
+.cli-panel-tab.drop-after::after {
+  right: -3px;
+}
+
+/* All tabs: stays at the right end of the strip while the tabs scroll under it */
+.cli-panel-tabs-more {
+  appearance: none;
+  background-color: var(--cli-panel-header-bg, #0f1623);
+  border: none;
+  color: var(--cli-panel-text-secondary, #94a3b8);
+  cursor: pointer;
+  font-size: 1rem;
+  font-family: inherit;
+  line-height: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--cli-panel-radius, 8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  position: sticky;
+  right: 0;
+  margin-left: auto;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.cli-panel-tabs-more:hover,
+.cli-panel-tabs-more[aria-expanded="true"] {
+  background-color: var(--cli-btn-hover-bg, rgba(129, 140, 248, 0.12));
+  color: var(--cli-panel-text, #e2e8f0);
+}
+
+.cli-panel-tabs-more:focus-visible {
+  outline: 2px solid var(--cli-panel-focus-ring, var(--cli-panel-accent, #818cf8));
+  outline-offset: -2px;
+}
+
+/* The list of all tabs shares the ⋮ menu's box and item rules (see below) */
+.cli-panel-tabs-menu-item .cli-panel-tabs-menu-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cli-panel-tabs-menu-item .cli-panel-tabs-menu-mark {
+  width: 1em;
+  flex-shrink: 0;
+  color: var(--cli-panel-accent, #818cf8);
+  text-align: center;
+}
+
+.cli-panel-tabs-menu-item[aria-checked="true"] {
+  font-weight: 500;
+}
+
 /* ─── Compact header (panel narrower than 480px) ─────────── */
 
 /* Collapse/expand and the ⋮ menu button only, both 44px touch targets */
@@ -467,7 +553,8 @@
 /* ─── Header ⋮ menu ──────────────────────────────────────── */
 
 /* Rendered outside the panel (like the context menu), so it carries the theme's variables */
-.cli-panel-header-menu {
+.cli-panel-header-menu,
+.cli-panel-tabs-menu {
   position: fixed;
   z-index: calc(var(--cli-panel-z-index, 1000) + 100);
   background-color: var(--cli-panel-overlay-bg, var(--cli-panel-header-bg, #0f1623));

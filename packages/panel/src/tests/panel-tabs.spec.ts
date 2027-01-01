@@ -590,7 +590,7 @@ describe('panel tabs: overflow', () => {
 
     it('moves focus between the items with the arrow keys', () => {
         const menu = document.createElement('div');
-        menu.className = 'cli-panel-tab-list';
+        menu.className = 'cli-panel-tabs-menu';
         const buttons = [1, 2, 3].map(() => {
             const b = document.createElement('button');
             b.setAttribute('role', 'menuitemradio');

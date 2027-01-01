@@ -58,6 +58,10 @@ import {
     themeIcon,
     themeOptions,
     statusIndicators,
+    scrollActiveTabIntoView,
+    startTabDragFromEvent,
+    tabOverflowView,
+    watchTabStrip,
     svgAttrs,
     PanelStatusIndicator,
 } from '@qodalis/cli-panel';
@@ -85,6 +89,12 @@ export const CliPanel = defineComponent({
         options: { type: Object as PropType<CliPanelOptions>, default: undefined },
         modules: { type: Array as PropType<ICliModule[]>, default: undefined },
         services: { type: Object as PropType<Record<string, any>>, default: undefined },
+        /** Restore the tabs (renamed titles, order, active tab, pane layout) after a reload. Default `false`. */
+        persistTabs: { type: Boolean, default: undefined },
+        /** Names the panel in the keys of its stored tabs, so several panels on one page keep their own. */
+        panelId: { type: String, default: undefined },
+        /** Keyboard shortcuts for tabs while focus is inside the panel (Alt+1…9, Alt+T, Alt+W, ...). Default `true`. */
+        tabShortcuts: { type: Boolean, default: undefined },
         onClose: { type: Function as PropType<() => void>, default: undefined },
         collapsed: { type: Boolean, default: undefined },
         hidden: { type: Boolean, default: undefined },
@@ -124,6 +134,9 @@ export const CliPanel = defineComponent({
 
         const controller = new CliPanelController({
             config: mergedOptions.value,
+            persistTabs: props.persistTabs,
+            panelId: props.panelId,
+            tabShortcuts: props.tabShortcuts,
             controlled: controlled(),
             callbacks: {
                 onCollapsedChange: (v) => emit('update:collapsed', v),
@@ -162,6 +175,20 @@ export const CliPanel = defineComponent({
                 controller.setRootElement(element);
                 controller.observePanelWidth(element);
             },
+            { flush: 'post' },
+        );
+        // The tab strip: the `⌄` button shows while the tabs do not fit it, and the active tab stays in view
+        const tabStrip = shallowRef<HTMLElement | null>(null);
+        watch(
+            tabStrip,
+            (element, _previous, onCleanup) => {
+                if (element) onCleanup(watchTabStrip(controller, element));
+            },
+            { flush: 'post' },
+        );
+        watch(
+            [tabStrip, () => state.value.activeTabId, () => state.value.tabs.length],
+            () => scrollActiveTabIntoView(tabStrip.value),
             { flush: 'post' },
         );
         onBeforeUnmount(() => {
@@ -446,8 +473,35 @@ export const CliPanel = defineComponent({
                 ]),
             );
 
+        const renderTabList = (s: CliPanelSnapshot) => {
+            const overflow = tabOverflowView(s);
+            return h(
+                'div',
+                { class: 'cli-panel-tabs-menu', role: 'menu', 'aria-label': overflow.label, style: overflow.style, onClick: stop },
+                overflow.items.map((item) =>
+                    h(
+                        'button',
+                        {
+                            key: item.tabId,
+                            type: 'button',
+                            class: 'cli-panel-header-menu-item cli-panel-tabs-menu-item',
+                            role: 'menuitemradio',
+                            'aria-checked': String(item.active),
+                            'aria-label': item.label,
+                            onClick: () => controller.selectTabFromList(item.tabId),
+                        },
+                        [
+                            h('span', { class: 'cli-panel-tabs-menu-mark', 'aria-hidden': 'true' }, item.active ? '●' : ''),
+                            h('span', { class: 'cli-panel-tabs-menu-title' }, item.title),
+                            item.running ? h('span', { class: 'cli-panel-tab-dot dot-running', 'aria-hidden': 'true' }) : null,
+                        ],
+                    ),
+                ),
+            );
+        };
+
         const renderTabs = (s: CliPanelSnapshot) =>
-            h('div', { class: 'cli-panel-tabs' }, [
+            h('div', { class: 'cli-panel-tabs', ref: (el: unknown) => (tabStrip.value = el as HTMLElement | null) }, [
                 h(
                     'ul',
                     { class: 'cli-panel-tab-list' },
@@ -458,6 +512,7 @@ export const CliPanel = defineComponent({
                                 key: tab.id,
                                 class: panelTabClass(s, tab),
                                 onClick: () => controller.selectTab(tab.id),
+                                onPointerdown: (e: PointerEvent) => startTabDragFromEvent(controller, tab.id, e),
                                 onDblclick: () => controller.startRename(tab.id),
                                 onContextmenu: (e: MouseEvent) => {
                                     e.preventDefault();
@@ -503,6 +558,24 @@ export const CliPanel = defineComponent({
                     ),
                 ),
                 h('button', { class: 'cli-panel-add-tab', title: PANEL_LABELS.newTerminal, onClick: () => controller.addTab() }, '+'),
+                tabOverflowView(s).visible
+                    ? h(
+                          'button',
+                          {
+                              type: 'button',
+                              class: 'cli-panel-tabs-more',
+                              title: PANEL_LABELS.allTabs,
+                              'aria-label': PANEL_LABELS.allTabs,
+                              'aria-haspopup': 'menu',
+                              'aria-expanded': String(s.tabListOpen),
+                              onClick: (e: MouseEvent) => {
+                                  e.stopPropagation();
+                                  controller.toggleTabList(e.currentTarget as HTMLElement);
+                              },
+                          },
+                          '⌄',
+                      )
+                    : null,
             ]);
 
         const renderSendKeyMenu = (s: CliPanelSnapshot) =>
@@ -709,6 +782,7 @@ export const CliPanel = defineComponent({
                     ],
                 ),
                 s.contextMenu.visible ? renderContextMenu(s) : null,
+                s.tabListOpen ? renderTabList(s) : null,
                 s.headerMenuOpen ? renderHeaderMenu(s) : null,
                 s.sendKeyMenuOpen ? renderSendKeyMenu(s) : null,
                 renderStatusDropdown(s),

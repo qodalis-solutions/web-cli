@@ -113,7 +113,14 @@ export function panelWrapperClass(s: CliPanelSnapshot, extra?: string): string {
 }
 
 export function panelTabClass(s: CliPanelSnapshot, tab: CliPanelTab): string {
-    return joinClasses('cli-panel-tab', tab.id === s.activeTabId && 'active');
+    const marker = tabDropMarker(s, tab);
+    return joinClasses(
+        'cli-panel-tab',
+        tab.id === s.activeTabId && 'active',
+        isTabDragged(s, tab) && 'dragging',
+        marker === 'before' && 'drop-before',
+        marker === 'after' && 'drop-after',
+    );
 }
 
 /** Activity dot of a tab: running, a pane's command failed (not yet seen), or idle. */
@@ -770,6 +777,8 @@ export interface PanelTabListItem {
     active: boolean;
     /** A command runs in it. */
     running: boolean;
+    /** Accessible name: the title, with "Running" after it while a command runs. */
+    label: string;
 }
 
 export interface PanelTabOverflow {
@@ -794,9 +803,78 @@ export function tabOverflowView(s: CliPanelSnapshot): PanelTabOverflow {
             title: t.title,
             active: t.id === s.activeTabId,
             running: s.tabStatuses[t.id]?.executionState === 'running',
+            label: s.tabStatuses[t.id]?.executionState === 'running' ? `${t.title}, ${PANEL_LABELS.tabRunning}` : t.title,
         })),
         style: { ...s.themeStyles, ...s.tabListStyle },
     };
+}
+
+/** The slice of a pointer event the tab drag needs (React, Vue and Angular hand over their own event types). */
+export interface PanelTabPointerEvent {
+    button: number;
+    pointerType?: string;
+    clientX: number;
+    clientY: number;
+    target: EventTarget | null;
+    currentTarget: EventTarget | null;
+}
+
+/**
+ * Pointer down on a tab: start a drag with the primary button of a mouse or pen. A touch keeps scrolling the strip,
+ * the close button and the rename box keep their clicks.
+ */
+export function startTabDragFromEvent(controller: CliPanelController, tabId: number, event: PanelTabPointerEvent): void {
+    if (event.button !== 0 || event.pointerType === 'touch') return;
+    const target = event.target as Element | null;
+    if (target?.closest?.('button, input')) return;
+    const tab = event.currentTarget as HTMLElement | null;
+    const list = tab?.parentElement;
+    if (!list) return;
+    controller.startTabDrag(tabId, event.clientX, event.clientY, () =>
+        Array.from(list.querySelectorAll<HTMLElement>(':scope > .cli-panel-tab')).map((el) => {
+            const box = el.getBoundingClientRect();
+            return { left: box.left, right: box.right };
+        }),
+    );
+}
+
+/** Whether the tabs reach past the strip (`strip` is `.cli-panel-tabs`); the `⌄` button's own width does not count. */
+export function tabStripOverflows(strip: HTMLElement): boolean {
+    const more = strip.querySelector<HTMLElement>(':scope > .cli-panel-tabs-more');
+    const own = more ? more.offsetWidth : 0;
+    return strip.scrollWidth - own > strip.clientWidth + 1;
+}
+
+/**
+ * Report the strip's overflow to the controller now and whenever the strip or its tabs change size.
+ * Returns the function that stops watching.
+ */
+export function watchTabStrip(controller: CliPanelController, strip: HTMLElement): () => void {
+    let stopped = false;
+    const update = () => {
+        if (!stopped) controller.setTabsOverflow(tabStripOverflows(strip));
+    };
+    // Never synchronously: the strip is usually found while a view is still rendering
+    if (typeof ResizeObserver === 'undefined') {
+        queueMicrotask(update);
+        return () => {
+            stopped = true;
+        };
+    }
+    // An observer reports once when it starts observing, then on every size change
+    const observer = new ResizeObserver(update);
+    observer.observe(strip);
+    strip.querySelectorAll(':scope > .cli-panel-tab-list').forEach((list) => observer.observe(list));
+    return () => {
+        stopped = true;
+        observer.disconnect();
+    };
+}
+
+/** Scroll the active tab into view (after the active tab changed). */
+export function scrollActiveTabIntoView(strip: HTMLElement | null): void {
+    const tab = strip?.querySelector<HTMLElement>('.cli-panel-tab.active');
+    if (tab && typeof tab.scrollIntoView === 'function') tab.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 }
 
 /* ─── Input handlers ────────────────────────────────────────── */

@@ -54,6 +54,10 @@ import {
     runHeaderMenuAction,
     runThemeOption,
     statusIndicators,
+    scrollActiveTabIntoView,
+    startTabDragFromEvent,
+    tabOverflowView,
+    watchTabStrip,
     themeIcon,
     themeOptions,
     svgAttrs,
@@ -70,6 +74,12 @@ export interface CliPanelProps {
     options?: CliPanelOptions;
     modules?: ICliModule[];
     services?: Record<string, any>;
+    /** Restore the tabs (renamed titles, order, active tab, pane layout) after a reload. Default `false`. */
+    persistTabs?: boolean;
+    /** Names the panel in the keys of its stored tabs, so several panels on one page keep their own. */
+    panelId?: string;
+    /** Keyboard shortcuts for tabs while focus is inside the panel (Alt+1…9, Alt+T, Alt+W, ...). Default `true`. */
+    tabShortcuts?: boolean;
     onClose?: () => void;
     style?: React.CSSProperties;
     className?: string;
@@ -146,6 +156,9 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
         () =>
             new CliPanelController({
                 config: options,
+                persistTabs: props.persistTabs,
+                panelId: props.panelId,
+                tabShortcuts: props.tabShortcuts,
                 controlled: {
                     collapsed: props.collapsed,
                     hidden: props.hidden,
@@ -159,9 +172,11 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
     );
     const s = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
     const brand = panelBranding(options);
+    const overflow = tabOverflowView(s);
     // Every pane's engine gets the look the panel resolved, so one panel never mixes looks
     const paneOptions = useMemo(() => ({ ...options, look: s.look }), [options, s.look]);
     const [rootElement, setRootElement] = useState<HTMLDivElement | null>(null);
+    const [tabStrip, setTabStrip] = useState<HTMLDivElement | null>(null);
 
     // Keep the controller in sync with props before the browser paints.
     useLayoutEffect(() => {
@@ -195,6 +210,10 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
     useEffect(() => controller.setRootElement(rootElement), [controller, rootElement]);
     // The panel's width switches the header to the ⋮ menu
     useEffect(() => controller.observePanelWidth(rootElement), [controller, rootElement]);
+    // The `⌄` button shows while the tabs do not fit the strip; the active tab stays in view
+    useEffect(() => (tabStrip ? watchTabStrip(controller, tabStrip) : undefined), [controller, tabStrip]);
+    const tabCount = s.tabs.length;
+    useEffect(() => scrollActiveTabIntoView(tabStrip), [tabStrip, s.activeTabId, tabCount]);
     useEffect(() => () => controller.destroy(), [controller]);
     React.useImperativeHandle(ref, () => controller, [controller]);
 
@@ -232,13 +251,14 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
                 <PanelHeader controller={controller} s={s} brand={brand} />
                 {s.initialized && (
                     <div className="cli-panel-content" style={s.collapsed ? { display: 'none' } : undefined}>
-                        <div className="cli-panel-tabs">
+                        <div className="cli-panel-tabs" ref={setTabStrip}>
                             <ul className="cli-panel-tab-list">
                                 {s.tabs.map((tab) => (
                                     <li
                                         key={tab.id}
                                         className={panelTabClass(s, tab)}
                                         onClick={() => controller.selectTab(tab.id)}
+                                        onPointerDown={(e) => startTabDragFromEvent(controller, tab.id, e)}
                                         onDoubleClick={() => controller.startRename(tab.id)}
                                         onContextMenu={(e) => {
                                             e.preventDefault();
@@ -279,6 +299,22 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
                             <button className="cli-panel-add-tab" title={PANEL_LABELS.newTerminal} onClick={() => controller.addTab()}>
                                 +
                             </button>
+                            {overflow.visible && (
+                                <button
+                                    type="button"
+                                    className="cli-panel-tabs-more"
+                                    title={overflow.label}
+                                    aria-label={overflow.label}
+                                    aria-haspopup="menu"
+                                    aria-expanded={overflow.expanded}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        controller.toggleTabList(e.currentTarget);
+                                    }}
+                                >
+                                    ⌄
+                                </button>
+                            )}
                         </div>
 
                         <div className="cli-panel-instances">
@@ -357,6 +393,28 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
                                 {item.label}
                             </button>
                         </React.Fragment>
+                    ))}
+                </div>
+            )}
+
+            {s.tabListOpen && (
+                <div className="cli-panel-tabs-menu" role="menu" aria-label={overflow.label} style={asStyle(overflow.style)} onClick={(e) => e.stopPropagation()}>
+                    {overflow.items.map((item) => (
+                        <button
+                            key={item.tabId}
+                            type="button"
+                            className="cli-panel-header-menu-item cli-panel-tabs-menu-item"
+                            role="menuitemradio"
+                            aria-checked={item.active}
+                            aria-label={item.label}
+                            onClick={() => controller.selectTabFromList(item.tabId)}
+                        >
+                            <span className="cli-panel-tabs-menu-mark" aria-hidden="true">
+                                {item.active ? '●' : ''}
+                            </span>
+                            <span className="cli-panel-tabs-menu-title">{item.title}</span>
+                            {item.running && <span className="cli-panel-tab-dot dot-running" aria-hidden="true" />}
+                        </button>
                     ))}
                 </div>
             )}

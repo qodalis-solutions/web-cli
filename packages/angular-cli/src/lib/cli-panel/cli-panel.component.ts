@@ -55,6 +55,7 @@ import {
     sendKeyMenuStyle,
     PanelStatusDropdown,
     PanelStatusIndicator,
+    PanelTabOverflow,
     RESTORE_ICON,
     SvgIcon,
     TERMINAL_ICON,
@@ -90,6 +91,10 @@ import {
     themeIcon,
     themeOptions,
     statusIndicators,
+    scrollActiveTabIntoView,
+    startTabDragFromEvent,
+    tabOverflowView,
+    watchTabStrip,
 } from '@qodalis/cli-panel';
 import { Subscription } from 'rxjs';
 
@@ -119,6 +124,7 @@ interface PanelView {
     glowLineClass: string;
     panesContainerClass: string;
     statusDropdown: PanelStatusDropdown | null;
+    tabOverflow: PanelTabOverflow;
 }
 
 const CONTROLLED_INPUTS: Array<keyof CliPanelControlledState> = [
@@ -142,6 +148,15 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
 
     /** Optional list of CLI modules to register with each terminal pane. */
     @Input() modules?: ICliModule[];
+
+    /** Restore the tabs (renamed titles, order, active tab, pane layout) after a reload. Default `false`. */
+    @Input() persistTabs?: boolean;
+
+    /** Names the panel in the keys of its stored tabs, so several panels on one page keep their own. */
+    @Input() panelId?: string;
+
+    /** Keyboard shortcuts for tabs while focus is inside the panel (Alt+1…9, Alt+T, Alt+W, ...). Default `true`. */
+    @Input() tabShortcuts?: boolean;
 
     @Output() onClose = new EventEmitter<void>();
 
@@ -183,6 +198,18 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
         this.zone.runOutsideAngular(() => this.controller?.observePanelWidth(ref?.nativeElement ?? null));
     }
 
+    /** The tab strip, watched for overflow (the `⌄` button) while it exists. */
+    @ViewChild('tabStrip')
+    set tabStrip(ref: ElementRef<HTMLElement> | undefined) {
+        this.stopWatchingStrip?.();
+        this.stopWatchingStrip = undefined;
+        this.stripElement = ref?.nativeElement ?? null;
+        const strip = this.stripElement;
+        if (strip && this.controller) {
+            this.zone.runOutsideAngular(() => (this.stopWatchingStrip = watchTabStrip(this.controller, strip)));
+        }
+    }
+
     readonly labels = PANEL_LABELS;
 
     /** The panel's title and icon: the host's branding, or "CLI" with the terminal glyph. */
@@ -201,6 +228,8 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
     view!: PanelView;
 
     private unsubscribe?: () => void;
+    private stripElement: HTMLElement | null = null;
+    private stopWatchingStrip?: () => void;
     private renameInputsSub?: Subscription;
 
     constructor(
@@ -212,6 +241,9 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
     ngOnInit(): void {
         this.controller = new CliPanelController({
             config: this.options,
+            persistTabs: this.persistTabs,
+            panelId: this.panelId,
+            tabShortcuts: this.tabShortcuts,
             controlled: this.controlledValues(),
             callbacks: {
                 onCollapsedChange: (v) => this.collapsedChange.emit(v),
@@ -256,6 +288,7 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
     }
 
     ngOnDestroy(): void {
+        this.stopWatchingStrip?.();
         this.renameInputsSub?.unsubscribe();
         this.unsubscribe?.();
         this.controller?.destroy();
@@ -265,6 +298,19 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
 
     onPaneEngineReady(tabId: number, paneId: number, engine: CliEngine): void {
         this.zone.runOutsideAngular(() => this.controller.registerEngine(tabId, paneId, engine));
+    }
+
+    onTabPointerDown(event: PointerEvent, tab: CliPanelTab): void {
+        this.zone.runOutsideAngular(() => startTabDragFromEvent(this.controller, tab.id, event));
+    }
+
+    onTabListToggle(event: MouseEvent): void {
+        event.stopPropagation();
+        this.controller.toggleTabList(event.currentTarget as HTMLElement);
+    }
+
+    onTabListSelect(tabId: number): void {
+        this.controller.selectTabFromList(tabId);
     }
 
     onTabContextMenu(event: MouseEvent, tab: CliPanelTab): void {
@@ -508,7 +554,12 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
     }
 
     private render(s: CliPanelSnapshot): void {
+        const previous = this.s;
         this.s = s;
+        if (previous && (previous.activeTabId !== s.activeTabId || previous.tabs.length !== s.tabs.length)) {
+            // After the view drew the change
+            setTimeout(() => scrollActiveTabIntoView(this.stripElement), 0);
+        }
         this.view = {
             wrapperClass: panelWrapperClass(s),
             showFloatingGrip: showFloatingGrip(s),
@@ -532,6 +583,7 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
             glowLineClass: glowLineClass(s),
             panesContainerClass: panesContainerClass(s),
             statusDropdown: openStatusDropdown(s),
+            tabOverflow: tabOverflowView(s),
         };
     }
 }

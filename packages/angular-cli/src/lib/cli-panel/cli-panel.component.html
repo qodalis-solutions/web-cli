@@ -290,12 +290,13 @@
         class="cli-panel-content"
         [style.display]="s.collapsed ? 'none' : null"
       >
-        <div class="cli-panel-tabs">
+        <div class="cli-panel-tabs" #tabStrip>
           <ul class="cli-panel-tab-list">
             @for (tab of s.tabs; track trackByTabId($index, tab)) {
               <li
                 [class]="tabClass(tab)"
                 (click)="controller.selectTab(tab.id)"
+                (pointerdown)="onTabPointerDown($event, tab)"
                 (dblclick)="controller.startRename(tab.id)"
                 (contextmenu)="onTabContextMenu($event, tab)"
               >
@@ -334,6 +335,19 @@
           >
             +
           </button>
+          @if (view.tabOverflow.visible) {
+            <button
+              type="button"
+              class="cli-panel-tabs-more"
+              [title]="view.tabOverflow.label"
+              [attr.aria-label]="view.tabOverflow.label"
+              aria-haspopup="menu"
+              [attr.aria-expanded]="view.tabOverflow.expanded"
+              (click)="onTabListToggle($event)"
+            >
+              ⌄
+            </button>
+          }
         </div>
         <div class="cli-panel-instances">
           @for (tab of s.tabs; track trackByTabId($index, tab)) {
@@ -443,6 +457,32 @@
           (click)="onContextMenuAction(item.action)"
         >
           {{ item.label }}
+        </button>
+      }
+    </div>
+  }
+  @if (s.tabListOpen) {
+    <div
+      class="cli-panel-tabs-menu"
+      role="menu"
+      [attr.aria-label]="view.tabOverflow.label"
+      [ngStyle]="view.tabOverflow.style"
+      (click)="$event.stopPropagation()"
+    >
+      @for (item of view.tabOverflow.items; track item.tabId) {
+        <button
+          type="button"
+          class="cli-panel-header-menu-item cli-panel-tabs-menu-item"
+          role="menuitemradio"
+          [attr.aria-checked]="item.active"
+          [attr.aria-label]="item.label"
+          (click)="onTabListSelect(item.tabId)"
+        >
+          <span class="cli-panel-tabs-menu-mark" aria-hidden="true">{{ item.active ? '●' : '' }}</span>
+          <span class="cli-panel-tabs-menu-title">{{ item.title }}</span>
+          @if (item.running) {
+            <span class="cli-panel-tab-dot dot-running" aria-hidden="true"></span>
+          }
         </button>
       }
     </div>
