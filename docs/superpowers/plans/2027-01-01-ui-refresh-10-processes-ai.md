@@ -86,14 +86,14 @@ heartbeat  ◐ running
 `htop` (80 × 24):
 
 ```
- htop   ◐ 6 running   ✓ 4 done   ✕ 1 failed                      up 1m 17s
+ htop   ◐ 6 running   ● 4 done   ✕ 1 failed                      up 1m 17s
  Running  [██████████░░░░░░░░░░]  6/11     Memory  [███░░░░░░░░░░░░░░░░░]  41/512 MB
 ──────────────────────────────────────────────────────────────────────────────
   PID  Name                     Type     Status       Mode     Time
 ▌   6  ticker                   daemon   ◐ running    worker   1m 17s
     5  heartbeat                daemon   ◐ running    main     1m 17s
    10  services logs heartbeat  command  ✕ failed     main       0.1s
-    9  services info heartbeat  command  ✓ done       main       0.1s
+    9  services info heartbeat  command  ● done       main       0.1s
  …
 ──────────────────────────────────────────────────────────────────────────────
  ticker · Counts in a worker · started 18:58:11 · last log: tick 77

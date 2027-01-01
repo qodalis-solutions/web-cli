@@ -84,14 +84,14 @@ describe('htop renderer', () => {
 
         it('matches the golden screen', () => {
             const expected = [
-                ' htop   ◐ 2 running   ✓ 1 done   ✕ 1 failed   ○ 1 stopped              up 1m 17s',
+                ' htop   ◐ 2 running   ● 1 done   ✕ 1 failed   ○ 1 stopped              up 1m 17s',
                 ' Running [████████░░░░░░░░░░░░] 2/5   Memory [██░░░░░░░░░░░░░░░░░░] 41/512 MB',
                 '─'.repeat(80),
                 '  PID  Name                             Type     Status       Mode        Time',
                 '▌   6  ticker                           daemon   ◐ running    worker    1m 11s',
                 '    5  heartbeat                        daemon   ◐ running    main      1m 17s',
                 '   10  services logs heartbeat          command  ✕ failed     main        0.1s',
-                '    9  services info heartbeat          command  ✓ done       main        0.1s',
+                '    9  services info heartbeat          command  ● done       main        0.1s',
                 '    7  old-sync                         daemon   ○ stopped    main          4s',
             ];
             const out = lines();
@@ -125,7 +125,7 @@ describe('htop renderer', () => {
         const lines = renderScreen(state({ selected: 99 }), { cols: 80, rows: 24 });
         const find = (word: string) => lines.find((l) => stripAnsi(l).includes(word))!;
         expect(find('running')).toContain('\x1b[34m◐');
-        expect(find(' done')).toContain('\x1b[32m✓');
+        expect(find(' done')).toContain('\x1b[32m●');
         expect(find('failed')).toContain('\x1b[31m✕');
         expect(find('stopped')).toContain('\x1b[90m○');
     });
@@ -304,7 +304,7 @@ describe('htop renderer', () => {
         it('uses * + x o for the glyphs, # and - for bars and > for the selection', () => {
             const lines = plain(renderScreen(state({ memory: { usedMb: 41, limitMb: 512 } }), { cols: 80, rows: 24, ascii: true }));
             const text = lines.join('\n');
-            expect(text).not.toMatch(/[◐✓✕○▌█░─·]/);
+            expect(text).not.toMatch(/[◐●✕○▌█░─·]/);
             expect(lines[1]).toContain('[########------------]');
             expect(lines[4].startsWith('>')).toBeTrue();
             expect(text).toContain('* running');

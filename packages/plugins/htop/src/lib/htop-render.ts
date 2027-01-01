@@ -90,7 +90,7 @@ export function formatClock(time: number): string {
 
 const STATUS_STYLE: Record<HtopStatus, { color: string; glyph: string; ascii: string }> = {
     running: { color: '34', glyph: '\u25D0', ascii: '*' },
-    done: { color: '32', glyph: '\u2713', ascii: '+' },
+    done: { color: '32', glyph: '\u25CF', ascii: '+' },
     failed: { color: '31', glyph: '\u2715', ascii: 'x' },
     stopped: { color: '90', glyph: '\u25CB', ascii: 'o' },
     killed: { color: '90', glyph: '\u25CB', ascii: 'o' },
