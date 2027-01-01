@@ -50,6 +50,19 @@ describe('view table', () => {
         expect(renderBadge('off', undefined, env)).toContain('\x1b[90m○');
     });
 
+    it('writes OSC 8 only for http, https and mailto links without control characters (E4)', () => {
+        const hostile = { text: 'docs', link: 'https://x.test\x07\x1b[2Jevil' };
+        const drawn = renderTable(['L'], [[hostile]], undefined, env)[2];
+        expect(drawn).not.toContain('\x1b[2J');
+        expect(drawn).not.toContain('\x1b]8');
+        expect(strip(drawn)).toBe('docs (https://x.test[2Jevil)');
+        const script = renderTable(['L'], [[{ text: 'docs', link: 'javascript:alert(1)' }]], undefined, env)[2];
+        expect(script).not.toContain('\x1b]8');
+        expect(strip(script)).toBe('docs (javascript:alert(1))');
+        expect(renderTable(['L'], [[{ text: 'm', link: 'mailto:a@b.test' }]], undefined, env)[2]).toContain('\x1b]8;;mailto:a@b.test\x07');
+        expect(renderTable(['L'], [[hostile]], undefined, plainEnv)[2]).toBe('docs (https://x.test[2Jevil)');
+    });
+
     it('draws links as OSC 8, or with the address without colour', () => {
         const cell = { text: 'docs', link: 'https://x.test' };
         expect(renderTable(['L'], [[cell]], undefined, env)[2]).toContain('\x1b]8;;https://x.test\x07docs\x1b]8;;\x07');

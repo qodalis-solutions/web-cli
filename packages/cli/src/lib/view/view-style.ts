@@ -70,7 +70,10 @@ export function cellView(cell: CliViewCell, env: ViewEnv): CellView {
         };
     }
     const link = cell.link;
-    if (link && !env.color) return { text: `${cell.text} (${link})`, paint: identity };
+    // A hyperlink sequence only for a link that is safe to put into one; any other is shown as text, controls removed
+    if (link && (!env.color || !/^(?:https?|mailto):/i.test(link) || /\p{Cc}/u.test(link))) {
+        return { text: `${cell.text} (${link.replace(/\p{Cc}/gu, '')})`, paint: identity };
+    }
     return {
         text: cell.text,
         paint: (t) => {
