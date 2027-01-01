@@ -53,7 +53,6 @@ export const zhTranslations: Record<string, string> = {
     'cli.help.column.version': '版本',
     'cli.help.column.module': '模块',
     'cli.help.column.author': '作者',
-    'cli.hotkeys.column.key': '按键',
     'cli.configure.description': '管理系统和插件配置',
     'cli.configure.long_description': '通过交互式菜单或子命令管理系统和插件配置',
     'cli.configure.open_menu': '打开交互式配置菜单',

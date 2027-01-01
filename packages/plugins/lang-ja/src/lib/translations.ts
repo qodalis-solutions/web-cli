@@ -53,7 +53,6 @@ export const jaTranslations: Record<string, string> = {
     'cli.help.column.version': 'バージョン',
     'cli.help.column.module': 'モジュール',
     'cli.help.column.author': '作者',
-    'cli.hotkeys.column.key': 'キー',
     'cli.configure.description': 'システムとプラグインの設定を管理します',
     'cli.configure.long_description': 'システムとプラグインの設定を対話的またはサブコマンドで管理します',
     'cli.configure.open_menu': '対話型設定メニューを開く',

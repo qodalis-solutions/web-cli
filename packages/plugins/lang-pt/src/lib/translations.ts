@@ -56,7 +56,6 @@ export const ptTranslations: Record<string, string> = {
     'cli.help.column.version': 'Versão',
     'cli.help.column.module': 'Módulo',
     'cli.help.column.author': 'Autor',
-    'cli.hotkeys.column.key': 'Tecla',
 
     // ── Configure ────────────────────────────────────────────────────
     'cli.configure.description': 'Gerenciar configuração do sistema e plugins',

@@ -53,7 +53,6 @@ export const roTranslations: Record<string, string> = {
     'cli.help.column.version': 'Versiune',
     'cli.help.column.module': 'Modul',
     'cli.help.column.author': 'Autor',
-    'cli.hotkeys.column.key': 'Tastă',
     'cli.configure.description': 'Gestionarea configurației sistemului și a pluginurilor',
     'cli.configure.long_description': 'Gestionarea configurației sistemului și a pluginurilor interactiv sau prin subcomenzi',
     'cli.configure.open_menu': 'Deschide meniul interactiv de configurare',

@@ -53,7 +53,6 @@ export const koTranslations: Record<string, string> = {
     'cli.help.column.version': '버전',
     'cli.help.column.module': '모듈',
     'cli.help.column.author': '작성자',
-    'cli.hotkeys.column.key': '키',
     'cli.configure.description': '시스템 및 플러그인 설정을 관리합니다',
     'cli.configure.long_description': '시스템 및 플러그인 설정을 대화형 또는 하위 명령어로 관리합니다',
     'cli.configure.open_menu': '대화형 설정 메뉴 열기',

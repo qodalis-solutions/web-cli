@@ -53,7 +53,6 @@ export const itTranslations: Record<string, string> = {
     'cli.help.column.version': 'Versione',
     'cli.help.column.module': 'Modulo',
     'cli.help.column.author': 'Autore',
-    'cli.hotkeys.column.key': 'Tasto',
     'cli.configure.description': 'Gestire la configurazione del sistema e dei plugin',
     'cli.configure.long_description': 'Gestire la configurazione del sistema e dei plugin in modo interattivo o tramite sottocomandi',
     'cli.configure.open_menu': 'Aprire il menu di configurazione interattivo',

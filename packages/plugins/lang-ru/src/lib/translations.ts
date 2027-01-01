@@ -53,7 +53,6 @@ export const ruTranslations: Record<string, string> = {
     'cli.help.column.version': 'Версия',
     'cli.help.column.module': 'Модуль',
     'cli.help.column.author': 'Автор',
-    'cli.hotkeys.column.key': 'Клавиша',
     'cli.configure.description': 'Управление конфигурацией системы и плагинов',
     'cli.configure.long_description': 'Управление конфигурацией системы и плагинов интерактивно или через подкоманды',
     'cli.configure.open_menu': 'Открыть интерактивное меню конфигурации',

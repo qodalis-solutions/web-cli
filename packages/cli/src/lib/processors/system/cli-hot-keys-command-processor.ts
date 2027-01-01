@@ -33,10 +33,7 @@ export class CliHotKeysCommandProcessor implements ICliCommandProcessor {
         context: ICliExecutionContext,
     ): Promise<void> {
         await context.view.table(
-            [
-                { header: context.translator.t('cli.hotkeys.column.key', 'Key') },
-                { header: context.translator.t('cli.help.column.description', 'Description'), truncate: 'end' },
-            ],
+            ['Key', { header: 'Description', truncate: 'end' }],
             hotkeysInfo.map((hotkey) => [{ text: hotkey.key, style: 'accent' }, hotkey.description]),
         );
     }

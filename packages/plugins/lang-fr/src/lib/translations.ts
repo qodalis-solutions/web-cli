@@ -59,7 +59,6 @@ export const frTranslations: Record<string, string> = {
     'cli.help.column.version': 'Version',
     'cli.help.column.module': 'Module',
     'cli.help.column.author': 'Auteur',
-    'cli.hotkeys.column.key': 'Touche',
 
     // ── Configure ────────────────────────────────────────────────────
     'cli.configure.description': 'Gérer la configuration du système et des plugins',

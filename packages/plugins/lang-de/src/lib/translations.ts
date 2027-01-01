@@ -56,7 +56,6 @@ export const deTranslations: Record<string, string> = {
     'cli.help.column.version': 'Version',
     'cli.help.column.module': 'Modul',
     'cli.help.column.author': 'Autor',
-    'cli.hotkeys.column.key': 'Taste',
 
     // ── Configure ────────────────────────────────────────────────────
     'cli.configure.description': 'System- und Plugin-Konfiguration verwalten',
