@@ -1374,6 +1374,8 @@ export const itTranslations: Record<string, string> = {
     'cli.view.status.off': 'disattivato',
     'cli.view.status.warning': 'avviso',
     'cli.view.status.error': 'non riuscito',
+    'cli.tasks.cancelled': 'annullato',
+    'cli.tasks.more': '… e altri {n}',
     'cli.overlay.history': 'Cronologia',
     'cli.overlay.commands': 'Comandi',
     'cli.overlay.empty': 'Nessun risultato',

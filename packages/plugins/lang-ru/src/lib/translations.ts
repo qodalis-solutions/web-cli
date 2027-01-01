@@ -1366,6 +1366,8 @@ export const ruTranslations: Record<string, string> = {
     'cli.view.status.off': 'выключено',
     'cli.view.status.warning': 'предупреждение',
     'cli.view.status.error': 'ошибка',
+    'cli.tasks.cancelled': 'отменено',
+    'cli.tasks.more': '… и ещё {n}',
     'cli.overlay.history': 'История',
     'cli.overlay.commands': 'Команды',
     'cli.overlay.empty': 'Нет совпадений',

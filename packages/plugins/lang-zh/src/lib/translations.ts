@@ -1309,6 +1309,8 @@ export const zhTranslations: Record<string, string> = {
     'cli.view.status.off': '已关闭',
     'cli.view.status.warning': '警告',
     'cli.view.status.error': '失败',
+    'cli.tasks.cancelled': '已取消',
+    'cli.tasks.more': '… 还有 {n} 项',
     'cli.overlay.history': '历史',
     'cli.overlay.commands': '命令',
     'cli.overlay.empty': '无匹配项',

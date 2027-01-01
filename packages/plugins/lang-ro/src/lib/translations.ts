@@ -1375,6 +1375,8 @@ export const roTranslations: Record<string, string> = {
     'cli.view.status.off': 'dezactivat',
     'cli.view.status.warning': 'avertisment',
     'cli.view.status.error': 'eșuat',
+    'cli.tasks.cancelled': 'anulat',
+    'cli.tasks.more': '… și încă {n}',
     'cli.overlay.history': 'Istoric',
     'cli.overlay.commands': 'Comenzi',
     'cli.overlay.empty': 'Nicio potrivire',

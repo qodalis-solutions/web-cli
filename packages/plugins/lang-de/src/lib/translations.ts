@@ -1486,6 +1486,8 @@ export const deTranslations: Record<string, string> = {
     'cli.view.status.off': 'aus',
     'cli.view.status.warning': 'Warnung',
     'cli.view.status.error': 'fehlgeschlagen',
+    'cli.tasks.cancelled': 'abgebrochen',
+    'cli.tasks.more': '… und {n} weitere',
     'cli.overlay.history': 'Verlauf',
     'cli.overlay.commands': 'Befehle',
     'cli.overlay.empty': 'Keine Treffer',
