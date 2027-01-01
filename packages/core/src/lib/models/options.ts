@@ -73,13 +73,15 @@ export interface CliBootOptions {
 
 /**
  * The name and icon an application ships the CLI under. Anything left out
- * keeps Qodalis CLI's; the copyright line, the docs link and `version` stay
- * Qodalis CLI's.
+ * keeps Qodalis CLI's; `version` stays Qodalis CLI's, and so do the copyright
+ * line and the docs link of the legacy look's welcome banner.
  */
 export interface CliBranding {
     /**
-     * The product name: the welcome banner ("Welcome to RateBell CLI", shown
-     * instead of the Qodalis CLI art), the panel's title and the startup log.
+     * The product name: the welcome banner (modern look: "RateBell CLI 3.7.0 ·
+     * type help to start" instead of "Qodalis CLI ..."; legacy look: "Welcome to
+     * RateBell CLI", shown instead of the Qodalis CLI art), the panel's title and
+     * the startup log.
      * `version` adds it to the Qodalis CLI details.
      * @default 'Web CLI' (panel title 'CLI')
      */
