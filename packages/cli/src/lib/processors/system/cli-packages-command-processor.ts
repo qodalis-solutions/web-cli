@@ -568,7 +568,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                         await runTasks(context, `Removing ${names.length} packages`, names, signal, async (name, task, sink) => {
                             context.notifier.info(`Removing ${name}`);
                             task.start();
-                            const run = quietRun(context, task, sink);
+                            const run = quietRun(context, task, sink, name);
                             await this.installer.remove(name, run.context);
                             run.settle();
                         });
@@ -875,7 +875,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                             signal,
                             async (name, task, sink) => {
                                 task.start('looking up');
-                                const run = quietRun(context, task, sink);
+                                const run = quietRun(context, task, sink, name);
                                 const result = await this.installer.update(name, run.context, signal, undefined, session);
                                 counts[result]++;
                                 run.settle(result);
@@ -1388,6 +1388,13 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
         }
         const installed = await this.manager.getPackage(name);
         if (installed && task) {
+            const later = quietRun(context, task, sink, spec);
+            later.hold(() =>
+                context.writer.writeInfo(
+                    `Package ${installed.name}@${installed.version} is already installed. ` +
+                        `Use ${context.writer.wrapInColor(`pkg update ${spec}`, CliForegroundColor.Cyan)} to change its version`,
+                ),
+            );
             task.skip('already installed');
             return;
         }
@@ -1399,7 +1406,7 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
             return;
         }
 
-        const run = task && quietRun(context, task, sink);
+        const run = task && quietRun(context, task, sink, spec);
         const quiet = run?.context ?? context;
         const jobName = `pkg-install:${name}`;
         try {
@@ -1409,13 +1416,12 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                 type: 'job',
                 onStart: async (ctx) => {
                     ctx.log(`Installing ${spec}`);
-                    await this.installer.install(
-                        name,
-                        quiet,
-                        signal,
-                        version,
-                        session,
-                    );
+                    await this.installer
+                        .install(name, quiet, signal, version, session)
+                        .catch((e: unknown) => {
+                            run?.caught(e);
+                            throw e;
+                        });
                     ctx.log(`Installation of ${spec} complete`);
                 },
             });

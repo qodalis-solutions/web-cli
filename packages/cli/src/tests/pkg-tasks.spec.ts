@@ -3,7 +3,7 @@ import { ICliExecutionContext, Package } from '@qodalis/cli-core';
 import { CliPackagesCommandProcessor } from '../lib/processors/system/cli-packages-command-processor';
 
 /** What the real installer does to the context it is given, for one package. */
-type Outcome = { ok: string } | { error: string } | { errorBlock: string; hint: string } | 'current';
+type Outcome = { ok: string } | { ambiguous: true } | { other: true } | { error: string } | { errorBlock: string; hint: string } | 'current';
 
 describe('pkg with several packages shows a task list', () => {
     let harness: CliTestHarness;
@@ -38,6 +38,14 @@ describe('pkg with several packages shows a task list', () => {
             if (typeof o === 'object' && 'ok' in o) {
                 context.writer.writeSuccess(`Package ${name}@${o.ok} added successfully`);
                 context.events?.emit('package:installed', { name, version: o.ok }, { source: 'pkg' });
+            } else if (typeof o === 'object' && 'ambiguous' in o) {
+                context.writer.writeWarning(`Several plugins are called ${name}; use the full name:`);
+                context.writer.writeln(`  @a/cli-${name}  first`);
+                context.process?.exit(1, { silent: true });
+            } else if (typeof o === 'object' && 'other' in o) {
+                context.events?.emit('something:else', { version: '9.9.9' }, { source: 'pkg' });
+                context.writer.writeError('no luck');
+                context.process?.exit(1, { silent: true });
             } else if (typeof o === 'object' && 'error' in o) {
                 context.writer.writeError(o.error);
                 context.process?.exit(1, { silent: true });
@@ -57,7 +65,7 @@ describe('pkg with several packages shows a task list', () => {
                 context.events?.emit('package:updated', { name, version: o.ok, previousVersion: '1.0.0' }, { source: 'pkg' });
                 return 'updated';
             }
-            context.writer.writeError('error' in o ? o.error : o.errorBlock);
+            context.writer.writeError((o as any).error ?? (o as any).errorBlock ?? 'failed');
             context.process?.exit(1, { silent: true });
             return 'failed';
         });
@@ -149,11 +157,66 @@ describe('pkg with several packages shows a task list', () => {
             { label: 'c', state: 'failed', note: 'Package c not found' },
         ]);
         expect(result.stderr.join('\n')).toContain('1 updated, 1 up to date, 1 failed');
+        expect(result.exitCode).toBe(1);
     });
 
     it('pkg update with one installed package keeps today\'s flow', async () => {
         installed = [{ name: 'a', version: '1.0.0' } as Package];
         await harness.execute('pkg update');
         expect(harness.tasks.length).toBe(0);
+    });
+
+    it('an ambiguous name ends failed with a note, exit 1, and its candidates come after the list, named (G1, G3)', async () => {
+        outcomes['x'] = { ambiguous: true };
+        const result = await harness.execute('pkg add a x');
+        expect(harness.tasks[0].items[1]).toEqual({ label: 'x', state: 'failed', note: 'ambiguous name' });
+        expect(result.exitCode).toBe(1);
+        const text = [...result.stdout, ...result.stderr].join('\n');
+        expect(text).toContain('x:');
+        expect(text).toContain('Several plugins are called x');
+        expect(text).toContain('@a/cli-x');
+    });
+
+    it('a throwing lookup fails its task with the first line of the message (G1)', async () => {
+        (installer().install as jasmine.Spy).and.callFake(async (name: string) => {
+            if (name === 'b') throw new Error('lookup blew up\nsecond line');
+        });
+        await harness.execute('pkg add a b c');
+        expect(harness.tasks[0].items[1]).toEqual({ label: 'b', state: 'failed', note: 'lookup blew up' });
+    });
+
+    it('an install that reported nothing still ends failed (G1)', async () => {
+        (installer().install as jasmine.Spy).and.callFake(async () => {});
+        await harness.execute('pkg add a b');
+        expect(harness.tasks[0].items.map((i) => [i.state, i.note])).toEqual([['failed', 'failed'], ['failed', 'failed']]);
+    });
+
+    it('already installed keeps the next step after the list, named (G2, G3)', async () => {
+        installed = [{ name: 'c', version: '2.0.0', url: '', dependencies: [] } as Package];
+        const result = await harness.execute('pkg add a c');
+        const text = [...result.stdout, ...result.stderr].join('\n');
+        expect(text).toContain('c:');
+        expect(text).toContain('pkg update c');
+    });
+
+    it('takes the version only from the package events (G4)', async () => {
+        outcomes['b'] = { other: true };
+        await harness.execute('pkg add a b');
+        expect(harness.tasks[0].items[1]).toEqual({ label: 'b', state: 'failed', note: 'no luck' });
+    });
+
+    it('Ctrl+C stops the list: later packages are not started and done resolves (G5)', async () => {
+        (installer().install as jasmine.Spy).and.callFake(async (_n: string, context: ICliExecutionContext) => {
+            (context.onAbort as any).next();
+        });
+        await harness.execute('pkg add a b c');
+        expect((installer().install as jasmine.Spy).calls.count()).toBe(1);
+        expect(harness.tasks[0].items.map((i) => i.state)).toEqual(['skipped', 'skipped', 'skipped']);
+    });
+
+    it('piped, the list is plain lines (G5)', async () => {
+        const result = await harness.execute('pkg add a b');
+        expect(result.output).toContain('✓ a  1.0.0');
+        expect(result.output).not.toContain('\x1b');
     });
 });

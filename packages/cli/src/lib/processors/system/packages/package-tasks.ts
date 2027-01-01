@@ -5,6 +5,10 @@ export interface QuietRun {
     context: ICliExecutionContext;
     /** Ends the task from what the installer reported (`current`: already up to date). */
     settle(result?: 'updated' | 'current' | 'failed'): void;
+    /** Holds `write` (an output of this package) for after the list, under a line naming the package. */
+    hold(write: () => void): void;
+    /** Remembers what the installer threw, for the note of a failed task. */
+    caught(error: unknown): void;
 }
 
 /** The short word a progress text of the installer stands for, in the list. */
@@ -16,6 +20,8 @@ function noteFor(text: string): string | undefined {
     return undefined;
 }
 
+const PACKAGE_EVENTS = ['package:installed', 'package:updated', 'package:removed'];
+
 const firstLine = (text: string): string => stripAnsi(String(text)).split('\n')[0].trim();
 
 /**
@@ -23,8 +29,16 @@ const firstLine = (text: string): string => stripAnsi(String(text)).split('\n')[
  * list it gets a copy of the context whose progress text moves the task, whose success and one-line errors become the
  * task's note, and whose other output is held in `sink` to be written after the list, so the live block is not torn.
  */
-export function quietRun(context: ICliExecutionContext, task: CliViewTask, sink: (() => void)[]): QuietRun {
-    const report: { version?: string; previous?: string; error?: string } = {};
+export function quietRun(context: ICliExecutionContext, task: CliViewTask, sink: (() => void)[], label: string): QuietRun {
+    const report: { version?: string; previous?: string; error?: string; ambiguous?: boolean } = {};
+    let named = false;
+    const hold = (write: () => void) => {
+        if (!named) {
+            named = true;
+            sink.push(() => context.writer.writeln(`${label}:`));
+        }
+        sink.push(write);
+    };
     /** The first one-line error, held back in case more follow. */
     let first: string | undefined;
     const writer = new Proxy(context.writer, {
@@ -38,19 +52,25 @@ export function quietRun(context: ICliExecutionContext, task: CliViewTask, sink:
                     const again = report.error !== undefined;
                     report.error ??= firstLine(message);
                     if (String(message).trim().includes('\n') || again) {
-                        if (first !== undefined) sink.push(((m) => () => value.call(target, m))(first));
+                        if (first !== undefined) hold(((m) => () => value.call(target, m))(first));
                         first = undefined;
-                        sink.push(() => value.call(target, message));
+                        hold(() => value.call(target, message));
                     } else first = message;
                 };
             }
             if (prop === 'writeErrorBlock') {
                 return (lines: string[], plain: string[]) => {
                     report.error ??= firstLine(plain?.[0] ?? lines[0] ?? '');
-                    sink.push(() => value.call(target, lines, plain));
+                    hold(() => value.call(target, lines, plain));
                 };
             }
-            if (prop.startsWith('write')) return (...args: unknown[]) => void sink.push(() => value.apply(target, args));
+            if (prop === 'writeWarning') {
+                return (message: string) => {
+                    if (/^Several plugins are called/.test(String(message))) report.ambiguous = true;
+                    hold(() => value.call(target, message));
+                };
+            }
+            if (prop.startsWith('write')) return (...args: unknown[]) => void hold(() => value.apply(target, args));
             return value.bind(target);
         },
     });
@@ -59,7 +79,7 @@ export function quietRun(context: ICliExecutionContext, task: CliViewTask, sink:
             const value = Reflect.get(target, prop, target);
             if (prop !== 'emit') return typeof value === 'function' ? value.bind(target) : value;
             return (type: string, payload: any, ...rest: unknown[]) => {
-                if (payload?.version) {
+                if (PACKAGE_EVENTS.includes(type) && payload?.version) {
                     report.version = payload.version;
                     report.previous = payload.previousVersion;
                 }
@@ -86,10 +106,14 @@ export function quietRun(context: ICliExecutionContext, task: CliViewTask, sink:
     }) as ICliExecutionContext;
     return {
         context: quiet,
+        hold,
+        caught: (e: any) => void (report.error ??= firstLine(e?.message ?? String(e))),
         settle(result) {
+            // Ctrl+C: the list marks the running task cancelled
+            if (context.signal?.aborted) return;
             if (result === 'current') task.skip('up to date');
             else if (report.version && result !== 'failed') task.succeed(report.previous ? `${report.previous} → ${report.version}` : report.version);
-            else if (report.error || result === 'failed') task.fail(report.error ?? 'failed');
+            else task.fail(report.error ?? (report.ambiguous ? 'ambiguous name' : 'failed'));
         },
     };
 }
@@ -105,11 +129,17 @@ export async function runTasks(
     const list = await context.view.tasks({ title });
     const sink: (() => void)[] = [];
     const tasks = items.map((item) => list.add(item));
+    let current = -1;
     try {
         for (const [i, item] of items.entries()) {
             if (signal.aborted) break;
+            current = i;
             await run(item, tasks[i], sink);
         }
+    } catch (e: any) {
+        // A throw ends the task it came from as failed, with the first line of its message
+        tasks[current]?.fail(firstLine(e?.message ?? String(e)));
+        throw e;
     } finally {
         await list.done();
         sink.forEach((write) => write());
