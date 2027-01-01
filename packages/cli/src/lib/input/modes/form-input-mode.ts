@@ -19,6 +19,8 @@ const SHIFT_TAB = '\x1b[Z';
 const CTRL_S = '\x13';
 const TEXT_KINDS = ['text', 'password', 'number', 'date'];
 const SUBMIT = '\u0000submit';
+const NEXT_SECTION = ['\x1b[1;5C', '\x1b[6~'];
+const PREVIOUS_SECTION = ['\x1b[1;5D', '\x1b[5~'];
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** The state of one field: text kinds edit `text` at `cursor`, the others hold `value`. */
@@ -42,6 +44,10 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
     private scroll = 0;
     private formError: string | null = null;
     private sub: IInputMode | 'loading' | null = null;
+    /** Sections: the current one's name, and the fields a submit found invalid (their sections are marked). */
+    private section = '';
+    private readonly invalid = new Set<string>();
+    private readonly sectioned: boolean;
 
     constructor(
         host: InputModeHost,
@@ -55,6 +61,7 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
         for (const field of fields) {
             this.state.set(field.name, this.initial(field));
         }
+        this.sectioned = fields.some((f) => !!f.section);
         this.currentKey = this.shown()[0]?.name ?? SUBMIT;
     }
 
@@ -62,7 +69,11 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
         // The host activates the form again when a child control pops: the form is redrawn by `done`
         if (this.sub) return;
         this.host.terminal.write('\x1b[?25l');
-        this.hint(['tab next', 'shift+tab back', 'enter next', 'ctrl+s submit', 'esc cancel']);
+        this.hint(
+            this.sectioned
+                ? ['tab next', 'ctrl+\u2192 section', 'ctrl+s submit', 'esc cancel']
+                : ['tab next', 'shift+tab back', 'enter next', 'ctrl+s submit', 'esc cancel'],
+        );
         this.renderAll();
     }
 
@@ -100,7 +111,9 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
             this.submit();
             return;
         }
-        if (data === '\t' || DOWN.includes(data)) {
+        if (this.sectioned && (NEXT_SECTION.includes(data) || PREVIOUS_SECTION.includes(data))) {
+            this.switchSection(NEXT_SECTION.includes(data) ? 1 : -1);
+        } else if (data === '\t' || DOWN.includes(data)) {
             this.go(1);
         } else if (data === SHIFT_TAB || UP.includes(data)) {
             this.go(-1);
@@ -167,13 +180,39 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
         return this.fields.filter((f) => !f.when || f.when({ ...all }));
     }
 
-    /** The shown fields, with the current index found again from the current field's name. */
+    private sectionOf(field: CliFormField): string {
+        return field.section || this.options?.generalLabel || 'General';
+    }
+
+    /** The shown fields (with sections: grouped by section, in order of first appearance), with the current index found again from the current field's name. */
     private sync(): CliFormField[] {
-        const fields = this.shown();
+        let fields = this.shown();
+        if (this.sectioned) {
+            const names = [...new Set(fields.map((f) => this.sectionOf(f)))];
+            fields = names.flatMap((n) => fields.filter((f) => this.sectionOf(f) === n));
+        }
         let index = this.currentKey === SUBMIT ? fields.length : fields.findIndex((f) => f.name === this.currentKey);
         if (index < 0) index = Math.min(this.current, fields.length);
         this.setCurrent(index, fields);
+        if (this.sectioned && index < fields.length) this.section = this.sectionOf(fields[index]);
         return fields;
+    }
+
+    /** The section names that have a shown field, in order. */
+    private sectionNames(fields: CliFormField[]): string[] {
+        return [...new Set(fields.map((f) => this.sectionOf(f)))];
+    }
+
+    private switchSection(direction: 1 | -1): void {
+        const fields = this.sync();
+        const names = this.sectionNames(fields);
+        if (names.length < 2) return;
+        const at = Math.max(0, names.indexOf(this.section));
+        const target = names[(at + direction + names.length) % names.length];
+        this.section = target;
+        this.scroll = 0;
+        this.setCurrent(fields.findIndex((f) => this.sectionOf(f) === target), fields);
+        this.renderAll();
     }
 
     private setCurrent(index: number, fields: CliFormField[]): void {
@@ -376,18 +415,28 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
 
     private submit(): void {
         const fields = this.sync();
+        const all = this.shown();
         const values: Record<string, unknown> = {};
-        for (const field of fields) values[field.name] = this.result(field, this.read(field));
+        for (const field of all) values[field.name] = this.result(field, this.read(field));
+        this.invalid.clear();
+        let first = -1;
         for (let i = 0; i < fields.length; i++) {
             const message = this.problem(fields[i], values);
-            if (message) {
-                this.setCurrent(i, fields);
+            if (!message) continue;
+            if (first < 0) {
+                first = i;
                 this.formError = oneLine(message);
-                this.renderAll();
-                return;
+                // Without sections the first problem stops the check, as it always did
+                if (!this.sectioned) break;
             }
+            this.invalid.add(fields[i].name);
         }
-        const shown = fields
+        if (first >= 0) {
+            this.setCurrent(first, fields);
+            this.renderAll();
+            return;
+        }
+        const shown = all
             .map((f) => `${f.label}=${this.display(f, true)}`)
             .join(', ');
         this.finish(values, shown);
@@ -423,41 +472,70 @@ export class FormInputMode extends InputModeBase<Record<string, unknown>> {
         }
     }
 
-    private windowSize(): number {
-        return Math.max(1, Math.min(this.shown().length + 1, this.host.getTerminalRows() - 7));
+    private windowSize(slots: number): number {
+        return Math.max(1, Math.min(slots, this.host.getTerminalRows() - (this.sectioned ? 8 : 7)));
+    }
+
+    /** A field whose problem a submit found and that is valid now is no longer marked. */
+    private pruneInvalid(fields: CliFormField[]): void {
+        if (!this.invalid.size) return;
+        const values = this.values(fields);
+        for (const name of [...this.invalid]) {
+            const field = fields.find((f) => f.name === name);
+            if (!field || !this.problem(field, values)) this.invalid.delete(name);
+        }
+    }
+
+    /** `Account   Access !   Notes`: the current section bold and underlined, a `!` red after a section with a problem. */
+    private tabRow(fields: CliFormField[]): string {
+        const tabs = this.sectionNames(fields).map((name) => {
+            const marked = fields.some((f) => this.sectionOf(f) === name && this.invalid.has(f.name));
+            const label = oneLine(name);
+            const text = name === this.section ? `\x1b[1;4m${label}\x1b[0m` : label;
+            return text + (marked ? ' \x1b[31m!\x1b[0m' : '');
+        });
+        return '  ' + tabs.join('   ');
     }
 
     private renderAll(): void {
-        const fields = this.sync();
-        const slots = fields.length + 1;
-        const size = this.windowSize();
-        if (this.current < this.scroll) this.scroll = this.current;
-        if (this.current >= this.scroll + size) this.scroll = this.current - size + 1;
+        const all = this.sync();
+        this.pruneInvalid(all);
+        // The rows of the current section (all of them without sections), then the submit row
+        const indices = all.map((_, i) => i).filter((i) => !this.sectioned || this.sectionOf(all[i]) === this.section);
+        const fields = this.sectioned ? indices.map((i) => all[i]) : all;
+        const slots = indices.length + 1;
+        const at = this.current >= all.length ? indices.length : Math.max(0, indices.indexOf(this.current));
+        const size = this.windowSize(slots);
+        if (at < this.scroll) this.scroll = at;
+        if (at >= this.scroll + size) this.scroll = at - size + 1;
         this.scroll = Math.max(0, Math.min(this.scroll, slots - size));
 
         const cols = this.host.getTerminalCols();
-        const widest = Math.max(1, ...fields.map((f) => visibleLength(oneLine(f.label))));
+        // One label column for every section, so it does not move when the tab changes
+        const widest = Math.max(1, ...all.map((f) => visibleLength(oneLine(f.label))));
         const labelCol = Math.max(3, Math.min(widest + 4, Math.floor(cols / 3)));
+        const currentField = all[this.current];
 
         this.clearExtraLines();
         this.host.terminal.write('\x1b[2K\r' + this.question(this.title));
+        if (this.sectioned) this.rowOf(this.tabRow(all));
         if (this.scroll > 0) this.rowOf(`\x1b[2m  \u2191 ${this.scroll} more\x1b[0m`);
         const end = Math.min(slots, this.scroll + size);
         for (let i = this.scroll; i < end; i++) {
             if (i === fields.length) {
                 const label = `[ ${this.options?.submitLabel ?? 'Submit'} ]`;
-                this.rowOf(i === this.current ? `  \x1b[36m\u276F\x1b[0m \x1b[1m${label}\x1b[0m` : `    ${label}`);
+                this.rowOf(i === at ? `  \x1b[36m\u276F\x1b[0m \x1b[1m${label}\x1b[0m` : `    ${label}`);
             } else {
-                this.rowOf(this.fieldRow(fields[i], i === this.current, labelCol, cols));
-                if (i === this.current && this.formError) {
+                this.rowOf(this.fieldRow(fields[i], i === at, labelCol, cols));
+                if (i === at && this.formError) {
                     this.rowOf(`  \x1b[31m\u2715 ${this.formError}\x1b[0m`);
                 }
             }
         }
         if (end < slots) this.rowOf(`\x1b[2m  \u2193 ${slots - end} more\x1b[0m`);
-        const help = oneLine(fields[this.current]?.help);
+        const help = oneLine(currentField?.help);
         if (help) this.rowOf(`\x1b[2m  ${help}\x1b[0m`);
-        if (this.formError && this.current >= fields.length) this.rowOf(`  \x1b[31m\u2715 ${this.formError}\x1b[0m`);
+        if (this.formError && this.current >= all.length) this.rowOf(`  \x1b[31m\u2715 ${this.formError}\x1b[0m`);
         this.writeFooterRows();
         if (this.rows > 0) this.host.terminal.write(`\x1b[${this.rows}A`);
     }

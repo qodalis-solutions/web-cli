@@ -215,12 +215,16 @@ export interface CliFormField {
     validate?: (value: unknown, values: Record<string, unknown>) => string | null;
     /** The field is shown (and returned) only while this is true for the current values */
     when?: (values: Record<string, unknown>) => boolean;
+    /** The section (shown as a tab) the field belongs to; fields without one are in the general section */
+    section?: string;
 }
 
 /**
  * Options for readForm.
  */
 export interface CliFormOptions {
+    /** The name of the section of fields without a `section`, once any field has one (default `General`) */
+    generalLabel?: string;
     /** The text of the submit row (default `Submit`) */
     submitLabel?: string;
 }
