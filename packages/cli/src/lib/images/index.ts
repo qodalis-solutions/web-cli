@@ -8,7 +8,7 @@ import { inlineImageSequence } from './inline-image';
 // What an image that is not drawn shows (a private copy of the eager `imageFallback`: a shared module would be split
 // out of the entry chunk and cost eager bytes)
 const fallback = (o?: CliImageOptions) =>
-    `[image${o?.alt ? ': ' + o.alt.replace(/[\0-\x1f\x7f-\x9f]/g, '') : ''}]`;
+    `[image${o?.alt ? ': ' + o.alt.replace(/\p{Cc}/gu, '') : ''}]`;
 
 const addons = new WeakMap<Terminal, Promise<ImageAddon>>();
 const loaded = new WeakMap<Terminal, ImageAddon>();
@@ -92,7 +92,7 @@ function lifeOf(terminal: Terminal): Life {
                 },
             });
         } catch {
-            // Loading into a disposed terminal fails
+            // xterm warns about an addon loaded into a disposed terminal and does not throw: the flag is a last resort
             l.disposed = true;
         }
     }

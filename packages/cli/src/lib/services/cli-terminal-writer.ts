@@ -19,7 +19,7 @@ export const imageChunks = { writer: () => import('../images') };
 
 /** What stands for an image that is not drawn. */
 export const imageFallback = (o?: CliImageOptions) =>
-    `[image${o?.alt ? ': ' + o.alt.replace(/[\0-\x1f\x7f-\x9f]/g, '') : ''}]`;
+    `[image${o?.alt ? ': ' + o.alt.replace(/\p{Cc}/gu, '') : ''}]`;
 
 export class CliTerminalWriter implements ICliTerminalWriter {
     constructor(public readonly terminal: Terminal) {}

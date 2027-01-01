@@ -138,6 +138,20 @@ describe('writeImage', () => {
         expect(/[\u0000-\u001f\u007f-\u009f]/.test(text)).toBeFalse();
     });
 
+    it('the test harness sanitises the alt text as the writer does (N7)', async () => {
+        const harness = new CliTestHarness();
+        harness.registerProcessor({
+            command: 'pic',
+            description: 'Draws',
+            processCommand: async (_c, context) => {
+                await context.writer.writeImage(canvas(), { alt: 'a\x1b]8;;http://x\x07b\nc\u0085d' });
+            },
+        });
+        const result = await harness.execute('pic');
+        expect(result.output).toContain(imageFallback({ alt: 'a\x1b]8;;http://x\x07b\nc\u0085d' }));
+        expect(result.output).not.toContain('\x1b');
+    });
+
     it('draws into a terminal that is detached but not disposed (M2)', async () => {
         const t = open();
         const w = new CliTerminalWriter(t);

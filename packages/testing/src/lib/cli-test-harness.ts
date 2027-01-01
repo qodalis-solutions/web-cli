@@ -602,7 +602,7 @@ function createTestWriter(): TestWriter {
         },
         async writeImage(_source: unknown, options?: { alt?: string; width?: number; height?: number }) {
             images.push({ ...options });
-            stdout.push(options?.alt ? `[image: ${options.alt}]` : '[image]');
+            stdout.push(options?.alt ? `[image: ${options.alt.replace(/\p{Cc}/gu, '')}]` : '[image]');
         },
         writeBox(content: string | string[], _options?: any) {
             const lines = Array.isArray(content) ? content : [content];
