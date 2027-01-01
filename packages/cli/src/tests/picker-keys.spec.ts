@@ -226,4 +226,64 @@ describe('history search and command palette keys', () => {
         await pause();
         expect(dialog()).toBeNull();
     });
+
+    it('Ctrl+Shift+R and Ctrl+Shift+K open nothing (M6)', async () => {
+        press('KeyR', { ctrlKey: true, shiftKey: true });
+        press('KeyK', { ctrlKey: true, shiftKey: true });
+        await pause();
+        expect(dialog()).toBeNull();
+    });
+
+    it('Ctrl+K with text is not handled by the mode (M10)', () => {
+        context().lineBuffer.setText('echo hello');
+        const mode = (context() as any).modeStack[0];
+        const e = new KeyboardEvent('keydown', {
+            code: 'KeyK',
+            ctrlKey: true,
+        });
+        expect(mode.handleKeyEvent(e)).toBeTrue();
+    });
+
+    it('turns newlines and tabs into one space each when an entry is accepted (M5)', async () => {
+        await context().commandHistory.setHistory(['a\tb', 'echo a\necho b']);
+        press('KeyR', { ctrlKey: true });
+        await until(() => !!dialog(), 'the picker');
+        pickerKey('Enter');
+        expect(context().lineBuffer.text).toBe('echo a echo b');
+        press('KeyR', { ctrlKey: true });
+        await until(() => !!dialog(), 'the picker');
+        pickerKey('ArrowDown');
+        pickerKey('Enter');
+        expect(context().lineBuffer.text).toBe('a b');
+    });
+
+    it('opens nothing while a command started from code runs (I3)', async () => {
+        void engine!.execute('wait-for-ctrl-c');
+        await until(() => context().isExecuting, 'the command');
+        press('KeyR', { ctrlKey: true });
+        press('KeyK', { ctrlKey: true });
+        await pause();
+        expect(dialog()).toBeNull();
+        context().interrupt!();
+    });
+
+    it('opens no suggestion popover while a command started from code runs (I3)', async () => {
+        void engine!.execute('wait-for-ctrl-c');
+        await until(() => context().isExecuting, 'the command');
+        engine!.getTerminal().input('p', true);
+        await new Promise((r) => setTimeout(r, 400));
+        expect(
+            container.querySelector('[role=listbox][data-visible]'),
+        ).toBeNull();
+        context().interrupt!();
+    });
+
+    it('draws no ghost text behind the picker (M9)', async () => {
+        press('KeyR', { ctrlKey: true });
+        await until(() => !!dialog(), 'the picker');
+        const mode = (context() as any).modeStack[0];
+        expect(mode.suggest.hasSelection).toBeTrue();
+        pickerKey('Escape');
+        expect(mode.suggest.hasSelection).toBeFalse();
+    });
 });

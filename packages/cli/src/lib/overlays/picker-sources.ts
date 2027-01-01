@@ -26,6 +26,7 @@ export function historyItems(history: string[]): OverlayItem[] {
 export function commandItems(
     registry: ICliCommandProcessorRegistry,
     translator: ICliTranslationService,
+    hidden: { server: string; command: string }[] = [],
 ): OverlayItem[] {
     const items: OverlayItem[] = [];
     const add = (list: CliCommandDescription[]) => {
@@ -36,5 +37,10 @@ export function commandItems(
         }
     };
     add(registry.describe?.({ translator }) ?? []);
+    // A server command whose name a local command has: it runs as `server:command`
+    for (const h of hidden) {
+        const label = `${h.server}:${h.command}`;
+        items.push({ id: label, label, description: h.server });
+    }
     return items;
 }

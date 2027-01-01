@@ -500,7 +500,7 @@
   filter, Down and Up move (Ctrl+R again moves to the next entry), Enter puts
   the choice on the line without running it (a command is followed by a space),
   Esc or a click outside closes it and the line stays as it was. The keys act
-  only at an idle prompt: not while a command runs or an input prompt is open.
+  only at an idle prompt: not while a command runs (also one started from code) or an input prompt is open, and not with Shift held. An entry with newlines or tabs is put on the line with each one as a space. Server commands that a local command of the same name hides are listed as <code>server:command</code>. With the on-screen keyboard up the picker sits at the top of the visible part of the terminal. The <code>hotkeys</code> command lists both keys.
   On a phone, Ctrl+K and Ctrl+R are in the Send key menu. The picker is drawn by
   the same lazy chunk as the suggestion list, takes the terminal's font and
   colours, and honours the <code>--cli-overlay-*</code> variables.

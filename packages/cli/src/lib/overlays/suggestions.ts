@@ -46,6 +46,8 @@ export interface SuggestionsHost {
     printBelowPrompt(lines: string[]): void;
     /** The command history, oldest first. */
     history(): string[];
+    /** Server commands that a local command of the same name hides (run as `server:command`). */
+    hiddenCommands(): { server: string; command: string }[];
     /** Puts `text` on the line (cursor at the end) as if it was typed. */
     setLine(text: string): void;
 }
@@ -77,8 +79,9 @@ export class Suggestions {
         return !!this.overlay?.visible;
     }
 
+    /** The line has a selection or a picker in front of it: no ghost text is drawn. */
     get hasSelection(): boolean {
-        return this.open && this.overlay!.selectedIndex >= 0;
+        return !!this.picker || (this.open && this.overlay!.selectedIndex >= 0);
     }
 
     /** After text was typed: (re)opens or refreshes the popover once the typing paused. */
@@ -230,7 +233,7 @@ export class Suggestions {
             filterLabel: t('filter', 'Filter'),
             items: history
                 ? historyItems(host.history())
-                : commandItems(host.registry, host.translator),
+                : commandItems(host.registry, host.translator, host.hiddenCommands()),
             onAccept: (item) => {
                 accepted = true;
                 host.setLine(history ? item.label : `${item.label} `);
@@ -253,7 +256,9 @@ export class Suggestions {
 
     destroy(): void {
         this.dead = true;
-        this.close();
+        this.hide();
+        // The terminal is going away: nothing to focus
+        this.picker?.close({ focus: false });
         this.subscriptions.forEach((s) => s.dispose());
         this.overlay?.destroy();
         this.overlay = undefined;

@@ -19,7 +19,7 @@ border-radius:6px;box-shadow:0 0 0 1px var(--cli-overlay-border,var(--_cli-overl
 font-family:ui-monospace,Menlo,Consolas,monospace;overflow:hidden}
 .qd-picker-title{padding:4px 8px 0;color:var(--cli-overlay-muted,var(--_cli-overlay-muted))}
 .qd-picker-input{box-sizing:border-box;width:100%;margin:0;padding:4px 8px;border:0;border-bottom:1px solid var(--cli-overlay-border,var(--_cli-overlay-border));
-outline:none;background:transparent;color:inherit;font:inherit}
+outline:none;background:transparent;color:inherit;font:inherit;user-select:text;-webkit-user-select:text}
 .qd-picker .qd-overlay{position:static;box-shadow:none;border-radius:0;background:transparent}
 .qd-picker-empty{padding:4px 8px;color:var(--cli-overlay-muted,var(--_cli-overlay-muted))}
 .qd-picker-empty[hidden]{display:none}

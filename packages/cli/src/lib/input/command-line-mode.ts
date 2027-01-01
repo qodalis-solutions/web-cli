@@ -243,6 +243,7 @@ export class CommandLineMode implements IInputMode {
         if (
             !this.isExecutingCommand &&
             !event.altKey &&
+            !event.shiftKey &&
             ((k === 'KeyR' && event.ctrlKey) ||
                 (k === 'KeyK' && !this.host.lineBuffer.text))
         ) {

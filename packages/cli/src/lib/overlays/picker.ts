@@ -1,7 +1,7 @@
 import type { Terminal } from '@xterm/xterm';
 import { fuzzyFilter } from './fuzzy';
 import { ListOverlay, OverlayItem } from './list-overlay';
-import { placeCentred } from './overlay-position';
+import { placeInVisible } from './overlay-position';
 import { ensureOverlayStyles, themeVariables } from './overlay-style';
 
 export interface PickerOptions {
@@ -29,7 +29,15 @@ const STOPPED = [
     'input',
     'paste',
     'beforeinput',
+    // xterm takes the focus back on a mousedown inside its element, and scrolls or selects on these
+    'mousedown',
+    'click',
+    'contextmenu',
+    'wheel',
+    'touchstart',
+    'touchmove',
 ];
+let counter = 0;
 
 const oneLine = (text: string) =>
     text
@@ -45,6 +53,7 @@ export class Picker {
     private readonly empty: HTMLElement;
     private readonly doc: Document;
     private readonly subscription?: { dispose(): void };
+    private viewport?: VisualViewport;
     private shown: OverlayItem[] = [];
     private isOpen = true;
 
@@ -55,9 +64,14 @@ export class Picker {
     };
     private readonly stop = (e: Event): void => e.stopPropagation();
     private readonly onKey = (e: KeyboardEvent): void => {
+        if (e.isComposing || e.keyCode === 229) {
+            // An IME is composing: its Enter and Esc belong to it
+            return;
+        }
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
             this.list.move(e.key === 'ArrowDown' ? 1 : -1);
+            this.sync();
         } else if (e.key === 'Enter') {
             e.preventDefault();
             this.list.accept();
@@ -105,6 +119,8 @@ export class Picker {
         input.type = 'text';
         input.className = 'qd-picker-input';
         input.setAttribute('aria-label', options.filterLabel);
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-expanded', 'true');
         input.setAttribute('autocomplete', 'off');
         input.setAttribute('autocapitalize', 'off');
         input.setAttribute('autocorrect', 'off');
@@ -128,6 +144,8 @@ export class Picker {
             onAccept: (item) => this.accept(item),
             onDismiss: () => undefined,
         });
+        this.list.element.id = `qd-pk${++counter}-list`;
+        input.setAttribute('aria-controls', this.list.element.id);
         el.append(this.empty, footer);
 
         for (const type of STOPPED) {
@@ -137,6 +155,9 @@ export class Picker {
         input.addEventListener('input', this.onInput);
         doc.addEventListener('pointerdown', this.onDocDown, true);
         this.subscription = terminal.onResize?.(() => this.place());
+        this.viewport = doc.defaultView?.visualViewport ?? undefined;
+        this.viewport?.addEventListener('resize', this.onViewport);
+        this.viewport?.addEventListener('scroll', this.onViewport);
         container.appendChild(el);
         this.setFilter('');
         this.place();
@@ -188,15 +209,17 @@ export class Picker {
             this.list.move(1);
         }
         this.place();
+        this.sync();
     }
 
     /** Moves the selection down, wrapping */
     next(): void {
         this.list.move(1);
+        this.sync();
     }
 
     /** Removes everything, gives the focus back to the terminal, calls `onClose` once. */
-    close(): void {
+    close(options?: { focus?: boolean }): void {
         if (!this.isOpen) {
             return;
         }
@@ -208,9 +231,13 @@ export class Picker {
             this.element.removeEventListener(type, this.stop);
         }
         this.subscription?.dispose();
+        this.viewport?.removeEventListener('resize', this.onViewport);
+        this.viewport?.removeEventListener('scroll', this.onViewport);
         this.list.destroy();
         this.element.remove();
-        this.options.terminal.focus();
+        if (options?.focus !== false) {
+            this.options.terminal.focus();
+        }
         this.options.onClose();
     }
 
@@ -218,22 +245,60 @@ export class Picker {
 
     private accept(shown: OverlayItem): void {
         const item = this.shown[Number(shown.id)];
-        if (item) {
-            this.options.onAccept(item);
+        try {
+            if (item) {
+                this.options.onAccept(item);
+            }
+        } finally {
+            this.close();
         }
-        this.close();
+    }
+
+    private readonly onViewport = (): void => this.place();
+
+    /** The input names the selected row for screen readers. */
+    private sync(): void {
+        const id = this.list.element.getAttribute('aria-activedescendant');
+        if (id) {
+            this.input.setAttribute('aria-activedescendant', id);
+        } else {
+            this.input.removeAttribute('aria-activedescendant');
+        }
     }
 
     private place(): void {
+        if (!this.isOpen) {
+            return;
+        }
         const { container } = this.options;
-        const box = placeCentred(
+        const rect = container.getBoundingClientRect();
+        const view = this.doc.defaultView;
+        const vv = this.viewport;
+        const box = placeInVisible(
             { width: 0, height: 0 },
-            { width: container.clientWidth, height: container.clientHeight },
+            {
+                width: container.clientWidth,
+                height: container.clientHeight,
+                top: rect.top,
+            },
+            {
+                top: vv?.offsetTop ?? 0,
+                height: vv?.height ?? view?.innerHeight ?? container.clientHeight,
+            },
         );
         const s = this.element.style;
         s.left = `${box.left}px`;
         s.top = `${box.top}px`;
         s.width = `${box.width}px`;
-        this.list.placeAt({ left: 0, top: 0, maxWidth: box.width });
+        // The list takes what the frame leaves (title, input and hint are its chrome), at least two rows
+        const lineHeight = parseFloat(s.lineHeight) || 18;
+        const listHeight = this.list.visible ? this.list.element.offsetHeight : 0;
+        const chrome = this.element.offsetHeight - listHeight;
+        this.list.placeAt({
+            left: 0,
+            top: 0,
+            maxWidth: box.width,
+            maxHeight: Math.max(2 * lineHeight, box.maxHeight - chrome),
+        });
     }
 }

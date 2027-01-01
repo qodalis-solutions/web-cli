@@ -97,6 +97,14 @@ export const hotkeysInfo = [
         description: 'Cut from the cursor to the end of the line',
     },
     {
+        key: 'Ctrl + R',
+        description: 'Search the command history',
+    },
+    {
+        key: 'Ctrl + K / Cmd + K',
+        description: 'Command palette (on an empty line)',
+    },
+    {
         key: 'Ctrl + W',
         description: 'Cut the previous word (also Alt + Backspace)',
     },

@@ -1,3 +1,4 @@
+import { Terminal } from '@xterm/xterm';
 import { Picker } from '../lib/overlays/picker';
 import { OverlayItem } from '../lib/overlays/list-overlay';
 
@@ -241,5 +242,133 @@ describe('Picker', () => {
         open([entry('one')]);
         expect(picker.element.style.fontSize).toBe('17px');
         expect(picker.element.style.fontFamily).toContain('Fira');
+    });
+
+    it('does not accept while an IME composition is active (I2)', () => {
+        open([entry('one')]);
+        key('Enter', { isComposing: true });
+        key('Enter', { keyCode: 229 });
+        key('Escape', { isComposing: true });
+        expect(accepted.length).toBe(0);
+        expect(picker.open).toBeTrue();
+    });
+
+    it('stays inside a short container (M2)', () => {
+        container.style.height = '250px';
+        container.style.width = '600px';
+        open(Array.from({ length: 200 }, (_, i) => entry(`item ${i}`)));
+        const frame = picker.element.getBoundingClientRect();
+        const box = container.getBoundingClientRect();
+        expect(frame.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
+        expect(rows().length).toBe(200);
+    });
+
+    it('exposes the combobox state to screen readers (M4)', () => {
+        open([entry('one'), entry('two')]);
+        const list = container.querySelector('[role=listbox]') as HTMLElement;
+        expect(picker.input.getAttribute('role')).toBe('combobox');
+        expect(picker.input.getAttribute('aria-expanded')).toBe('true');
+        expect(picker.input.getAttribute('aria-controls')).toBe(list.id);
+        expect(picker.input.getAttribute('aria-activedescendant')).toBe(
+            rows()[0].id,
+        );
+        key('ArrowDown');
+        expect(picker.input.getAttribute('aria-activedescendant')).toBe(
+            rows()[1].id,
+        );
+    });
+
+    it('runs close even when onAccept throws (M3)', () => {
+        picker = new Picker({
+            container,
+            terminal,
+            title: 'History',
+            hint: '',
+            emptyText: '',
+            filterLabel: '',
+            items: [entry('one')],
+            onAccept: () => {
+                throw new Error('boom');
+            },
+            onClose: () => closed++,
+        });
+        // An error in a listener is reported, not thrown to the dispatcher: call the accept path directly
+        expect(() => (picker as any).list.accept()).toThrow();
+        expect(picker.open).toBeFalse();
+    });
+
+    it('does not focus the terminal when closed for a destroy (M8)', () => {
+        open([entry('one')]);
+        picker.close({ focus: false });
+        expect(focus).not.toHaveBeenCalled();
+        expect(closed).toBe(1);
+    });
+
+    describe('in a real xterm terminal (I1)', () => {
+        let real: Terminal;
+        let host: HTMLElement;
+
+        beforeEach(() => {
+            host = document.createElement('div');
+            host.style.cssText = 'width:800px;height:400px';
+            document.body.appendChild(host);
+            real = new Terminal({ cols: 80, rows: 20 });
+            real.open(host);
+        });
+        afterEach(() => {
+            picker?.close();
+            real.dispose();
+            host.remove();
+        });
+
+        const openReal = () =>
+            (picker = new Picker({
+                container: real.element!,
+                terminal: real,
+                title: 'History',
+                hint: 'h',
+                emptyText: 'e',
+                filterLabel: 'f',
+                items: Array.from({ length: 50 }, (_, i) => entry(`item ${i}`)),
+                onAccept: () => {},
+                onClose: () => {},
+            }));
+
+        it('keeps the focus in the input when it, the frame or the hint is clicked', () => {
+            openReal();
+            for (const target of [
+                picker.input,
+                picker.element,
+                picker.element.querySelector('.qd-picker-hint')!,
+                picker.element.querySelector('.qd-picker-title')!,
+            ]) {
+                target.dispatchEvent(
+                    new MouseEvent('mousedown', {
+                        bubbles: true,
+                        cancelable: true,
+                    }),
+                );
+                target.dispatchEvent(
+                    new MouseEvent('click', { bubbles: true }),
+                );
+                expect(document.activeElement).toBe(picker.input);
+            }
+        });
+
+        it('does not let wheel and touch events reach the terminal', () => {
+            openReal();
+            const seen: string[] = [];
+            for (const type of ['wheel', 'touchstart', 'touchmove', 'contextmenu']) {
+                real.element!.addEventListener(type, () => seen.push(type));
+            }
+            const list = picker.element.querySelector('[role=listbox]')!;
+            list.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+            list.dispatchEvent(new Event('touchstart', { bubbles: true }));
+            list.dispatchEvent(new Event('touchmove', { bubbles: true }));
+            picker.input.dispatchEvent(
+                new MouseEvent('contextmenu', { bubbles: true }),
+            );
+            expect(seen).toEqual([]);
+        });
     });
 });

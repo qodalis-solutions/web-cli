@@ -62,6 +62,26 @@ export function placeCentred(
 }
 
 /**
+ * Like `placeCentred`, but when the visible part of the container is smaller than the container (the on-screen keyboard
+ * is up, or the page is scrolled) the box sits 8 px below the top of the visible part. `container.top` and
+ * `visible.top` are in the same coordinates (client); `maxHeight` is the room from the box's top to the visible bottom.
+ */
+export function placeInVisible(
+    content: Size,
+    container: Size & { top: number },
+    visible: { top: number; height: number },
+): { left: number; top: number; width: number; maxHeight: number } {
+    const box = placeCentred(content, container);
+    const from = Math.max(0, visible.top - container.top);
+    const to = Math.min(
+        container.height,
+        visible.top + visible.height - container.top,
+    );
+    const top = to - from < container.height - 1 ? from + 8 : box.top;
+    return { ...box, top, maxHeight: Math.max(0, to - top) };
+}
+
+/**
  * The cursor cell of an xterm terminal from its screen element's size and `cols`/`rows`; undefined when the terminal
  * has no size or the cursor row is not on screen (the user scrolled back).
  */

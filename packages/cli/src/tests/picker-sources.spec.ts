@@ -80,6 +80,17 @@ describe('picker sources', () => {
             expect(items[2].description).toBe('List packages');
         });
 
+        it('adds the server commands a local command hides, as server:command', () => {
+            const items = commandItems(registry, translator(), [
+                { server: 'ratebell', command: 'users' },
+            ]);
+            expect(items[items.length - 1]).toEqual({
+                id: 'ratebell:users',
+                label: 'ratebell:users',
+                description: 'ratebell',
+            });
+        });
+
         it('is empty for a registry that cannot describe itself', () => {
             expect(
                 commandItems({ processors: [] } as any, translator()),

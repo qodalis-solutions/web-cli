@@ -2,6 +2,7 @@ import {
     cursorCell,
     placeAtCell,
     placeCentred,
+    placeInVisible,
 } from '../lib/overlays/overlay-position';
 
 describe('overlay-position', () => {
@@ -148,5 +149,35 @@ describe('overlay-position', () => {
         const cell = cursorCell(terminal)!;
         el.remove();
         expect(cell).toEqual({ left: 40, top: 45, width: 10, height: 20 });
+    });
+
+    describe('placeInVisible', () => {
+        const box = { width: 600, height: 800, top: 0 };
+
+        it('is placeCentred plus the room below when the container is fully visible', () => {
+            const p = placeInVisible(content, box, { top: 0, height: 1000 });
+            expect(p).toEqual({
+                left: 20,
+                top: 96,
+                width: 560,
+                maxHeight: 704,
+            });
+        });
+
+        it('sits 8 px below the top of the visible part when the keyboard hides the rest', () => {
+            const p = placeInVisible(content, box, { top: 0, height: 300 });
+            expect(p.top).toBe(8);
+            expect(p.maxHeight).toBe(292);
+        });
+
+        it('follows a container scrolled above the visible part', () => {
+            const p = placeInVisible(
+                content,
+                { width: 600, height: 800, top: -200 },
+                { top: 0, height: 300 },
+            );
+            expect(p.top).toBe(208);
+            expect(p.maxHeight).toBe(292);
+        });
     });
 });

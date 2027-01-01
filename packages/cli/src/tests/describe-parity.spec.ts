@@ -3,6 +3,7 @@ import {
     ICliCommandProcessor,
     CLI_CONFIGURE_STORE_NAME,
     ICliCommandProcessorRegistry_TOKEN,
+    ICliServerManager_TOKEN,
     ICliTranslationService_TOKEN,
     translateCommandDescription,
     translateOptionDescription,
@@ -139,6 +140,7 @@ describe('overlay copies behave like the eager originals', () => {
         expect(SERVICE_NAMES.registry).toBe(ICliCommandProcessorRegistry_TOKEN);
         expect(SERVICE_NAMES.translator).toBe(ICliTranslationService_TOKEN);
         expect(SERVICE_NAMES.stateStores).toBe(CliStateStoreManager_TOKEN);
+        expect(SERVICE_NAMES.serverManager).toBe(ICliServerManager_TOKEN);
         expect(SERVICE_NAMES.configureStore).toBe(CLI_CONFIGURE_STORE_NAME);
     });
 });

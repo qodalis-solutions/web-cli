@@ -20,6 +20,7 @@ export const SERVICE_NAMES = {
     registry: 'cli-processors-registry',
     translator: 'cli-translation-service',
     stateStores: 'cli-state-store-manager',
+    serverManager: 'cli-server-manager',
     configureStore: 'configure',
 };
 
@@ -51,6 +52,8 @@ export function createSuggestions(mode: CommandLineMode): Suggestions {
         },
         isIdleAtPrompt: () =>
             !mode.isExecutingCommand &&
+            // A command started from code (engine.execute) does not set the mode's flag, the context does
+            !(context as { isExecuting?: boolean }).isExecuting &&
             !host.isRawModeActive() &&
             !host.isProgressRunning(),
         globals: () => context.executor?.getGlobalParameters() ?? [],
@@ -64,9 +67,15 @@ export function createSuggestions(mode: CommandLineMode): Suggestions {
         },
         printBelowPrompt: (lines) => mode.printBelowPrompt(lines),
         history: () => host.commandHistory.getHistory(),
+        hiddenCommands: () => [
+            ...(services.get<{
+                hiddenCommands: { server: string; command: string }[];
+            }>(SERVICE_NAMES.serverManager)?.hiddenCommands ?? []),
+        ],
         setLine: (text) => {
             host.lineBuffer.clear();
-            mode.handleInputText(text.replace(/[\r\n]+/g, ' '));
+            // A line is one line: each newline and tab is a space
+            mode.handleInputText(text.replace(/\r\n|[\r\n\t]/g, ' '));
         },
     });
 }

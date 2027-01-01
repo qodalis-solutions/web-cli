@@ -73,6 +73,7 @@ describe('Suggestions', () => {
             globals: () => globals,
             hideGhost: () => ghostHides++,
             history: () => [],
+            hiddenCommands: () => [],
             setLine: () => {},
         }) as SuggestionsHost;
 
