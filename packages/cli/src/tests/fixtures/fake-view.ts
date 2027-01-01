@@ -1,4 +1,4 @@
-import { CliViewCell, ICliOutputView } from '@qodalis/cli-core';
+import { CliViewCell, CliViewTaskList, ICliOutputView } from '@qodalis/cli-core';
 
 /** One recorded call of a fake view, as in the harness: `args` are the arguments the command passed. */
 export interface FakeViewCall {
@@ -15,6 +15,7 @@ const text = (cell: CliViewCell): string =>
  */
 export function createFakeView(writeln: (line: string) => void, views: FakeViewCall[] = []): ICliOutputView & { views: FakeViewCall[] } {
     const record = (kind: FakeViewCall['kind'], ...args: unknown[]) => views.push({ kind, args });
+    let open: CliViewTaskList | undefined;
     return {
         views,
         async table(columns, rows, options) {
@@ -61,21 +62,33 @@ export function createFakeView(writeln: (line: string) => void, views: FakeViewC
             writeln(t);
         },
         async tasks(options) {
+            if (open) return open;
             record('tasks', options);
             if (options?.title) writeln(options.title);
             const mark = { done: '✓', failed: '✕', skipped: '–' };
-            const list: Record<string, string>[] = [];
-            const end = (label: string, state: keyof typeof mark, note?: string) => writeln(`${mark[state]} ${label}${note ? `  ${note}` : ''}`);
-            return {
-                add: (label) => ({
-                    start() {},
-                    progress() {},
-                    succeed: (note) => end(label, 'done', note),
-                    fail: (note) => end(label, 'failed', note),
-                    skip: (note) => end(label, 'skipped', note),
-                }),
-                done: async () => (list.length, { succeeded: 0, failed: 0, skipped: 0 }),
+            const states: Record<string, number> = { done: 0, failed: 0, skipped: 0 };
+            const pending: { label: string; end(state: keyof typeof mark): void }[] = [];
+            let closed = false;
+            open = {
+                add: (label) => {
+                    let ended = false;
+                    const end = (state: keyof typeof mark, note?: string) => {
+                        if (closed || ended) return;
+                        ended = true;
+                        states[state]++;
+                        writeln(`${mark[state]} ${label}${note ? `  ${note}` : ''}`);
+                    };
+                    pending.push({ label, end });
+                    return { start() {}, progress() {}, succeed: (note) => end('done', note), fail: (note) => end('failed', note), skip: (note) => end('skipped', note) };
+                },
+                done: async () => {
+                    pending.forEach((p) => p.end('skipped'));
+                    closed = true;
+                    open = undefined;
+                    return { succeeded: states['done'], failed: states['failed'], skipped: states['skipped'] };
+                },
             };
+            return open;
         },
         badge: (status, label) => label ?? status,
         ready: async () => {},

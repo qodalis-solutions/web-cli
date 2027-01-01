@@ -18,6 +18,7 @@ import {
     ICliOutputView,
     CliViewCell,
     CliViewStatus,
+    CliViewTaskList,
     ICliTextAnimator,
     ICliManagedInterval,
     ICliManagedTimer,
@@ -479,6 +480,7 @@ const cellLines = (cell: CliViewCell): string[] => cellString(cell).split('\n');
 
 function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall[], taskLists: HarnessTaskList[]): ICliOutputView & { withContext(context: ICliExecutionContext): ICliOutputView } {
     const record = (kind: HarnessViewCall['kind'], ...args: unknown[]) => views.push({ kind, args });
+    let openList: CliViewTaskList | undefined;
     const out = (...lines: string[]) => lines.forEach((l) => context.writer.writeln(l));
     const flatten = (nodes: { label: CliViewCell; detail?: string; children?: any[] }[], indent: string, top: boolean, lines: { text: string; width: number; detail?: string }[]) =>
         nodes.forEach((n, i) => {
@@ -530,24 +532,33 @@ function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall
             record('hint', text);
         },
         async tasks(options) {
+            // One live list per context: a second call joins the first until `done()`
+            if (openList) return openList;
             record('tasks', options);
             const entry: HarnessTaskList = { title: options?.title, items: [] };
             taskLists.push(entry);
             if (options?.title) out(strip(options.title));
+            const ended = (item: HarnessTaskList['items'][number]) => item.state === 'done' || item.state === 'failed' || item.state === 'skipped';
             // Like the captured output of the real list: one line per task when it finishes
             const finish = (item: HarnessTaskList['items'][number], state: 'done' | 'failed' | 'skipped', note?: string) => {
-                if (item.state === 'done' || item.state === 'failed' || item.state === 'skipped') return;
+                if (closed || ended(item)) return;
                 item.state = state;
                 item.note = note;
                 out(`${{ done: '✓', failed: '✕', skipped: '–' }[state]} ${strip(item.label)}${note ? `  ${strip(note)}` : ''}`);
             };
-            return {
+            let closed = false;
+            openList = {
                 add: (label) => {
                     const item: HarnessTaskList['items'][number] = { label, state: 'pending' };
-                    entry.items.push(item);
+                    if (!closed) entry.items.push(item);
+                    const run = (note?: string) => {
+                        if (closed || ended(item)) return;
+                        item.state = 'running';
+                        if (note !== undefined) item.note = note;
+                    };
                     return {
-                        start: (note) => void (item.state === 'pending' && ((item.state = 'running'), (item.note = note))),
-                        progress: (_value, note) => void (item.state === 'pending' && (item.state = 'running'), note !== undefined && (item.note = note)),
+                        start: run,
+                        progress: (_value, note) => run(note),
                         succeed: (note) => finish(item, 'done', note),
                         fail: (note) => finish(item, 'failed', note),
                         skip: (note) => finish(item, 'skipped', note),
@@ -555,10 +566,13 @@ function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall
                 },
                 done: async () => {
                     entry.items.forEach((item) => finish(item, 'skipped'));
+                    closed = true;
+                    openList = undefined;
                     const count = (state: string) => entry.items.filter((i) => i.state === state).length;
                     return { succeeded: count('done'), failed: count('failed'), skipped: count('skipped') };
                 },
             };
+            return openList;
         },
         badge: (status: CliViewStatus, label?: string) => label ?? status,
         ready: async () => {},

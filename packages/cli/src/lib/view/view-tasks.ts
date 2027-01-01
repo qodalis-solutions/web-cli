@@ -1,7 +1,7 @@
 import type { CliViewTask, CliViewTaskList, ICliExecutionContext } from '@qodalis/cli-core';
-import { visibleLength } from '@qodalis/cli-core';
+import { stripAnsi, visibleLength } from '@qodalis/cli-core';
 import type { ViewEnv } from './view-style';
-import { liveBlock, taskLine, TaskState, TaskView } from './view-tasks-render';
+import { liveBlock, taskLine, TaskState, TaskView, titleLine } from './view-tasks-render';
 
 /** The redraw interval, the spinner's frame time. */
 const TICK = 80;
@@ -11,17 +11,44 @@ const NARROW = 30;
 
 /** The writer methods that write output a person reads: while a list is live each goes above the block. */
 const WRITES = [
-    'write', 'writeln', 'writeSuccess', 'writeInfo', 'writeError', 'writeWarning', 'writeJson', 'writeObjectsAsTable', 'writeTable',
+    'write', 'writeln', 'writeSuccess', 'writeInfo', 'writeError', 'writeErrorBlock', 'writeWarning', 'writeJson', 'writeObjectsAsTable', 'writeTable',
     'writeDivider', 'writeList', 'writeKeyValue', 'writeColumns', 'writeLink', 'writeImage', 'writeBox', 'writeIndented',
 ] as const;
 
 /** The live list of each context (a second `tasks()` call joins it). */
 const live = new WeakMap<object, CliViewTaskList>();
 
-/** The terminal rows `lines` occupy at `cols` columns. */
-const rowsOf = (lines: string[], cols: number): number => lines.reduce((n, line) => n + Math.max(1, Math.ceil(visibleLength(line) / cols)), 0);
+/** The terminals that show a live block: one block per terminal, a later list writes lines. */
+const blocks = new WeakMap<object, object>();
+
+/** The terminal rows `lines` occupy at `cols` columns, a wide character that does not fit the last column moving to the next row. */
+const rowsOf = (lines: string[], cols: number): number =>
+    lines.reduce((n, line) => {
+        let rows = 1;
+        let used = 0;
+        for (const ch of stripAnsi(line)) {
+            const w = visibleLength(ch);
+            if (used + w > cols) (rows++, (used = w));
+            else used += w;
+        }
+        return n + rows;
+    }, 0);
 
 const FINAL: TaskState[] = ['done', 'failed', 'skipped'];
+
+/** The writer that reaches the terminal: the one under every capturing wrapper (`inner`). */
+function bottomOf(writer: any): any {
+    let w = writer;
+    for (let i = 0; i < 8 && w?.inner && typeof w.inner === 'object'; i++) w = w.inner;
+    return w;
+}
+
+/** The context the engine owns (the command's context wraps it in `context`). */
+function rootOf(context: any): any {
+    let c = context;
+    for (let i = 0; i < 8 && c?.context && c.context !== c; i++) c = c.context;
+    return c;
+}
 
 /** `context.view.tasks(...)`: a block of tasks redrawn in place, or one line per finished task where a block cannot be drawn. */
 export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: { title?: string }): CliViewTaskList {
@@ -31,7 +58,7 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
     const term = context.terminal;
     const title = options?.title;
     const tasks: TaskView[] = [];
-    const plainLines = env.captured || !term || !(term.cols >= NARROW);
+    const plainLines = env.captured || !term || !(term.cols >= NARROW) || (blocks.has(term) && blocks.get(term) !== context);
     const cancelled = env.t('cli.tasks.cancelled', 'cancelled');
 
     let finished = false;
@@ -46,15 +73,21 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
     /** The block is taller than the screen: finished tasks go into the output once and the block holds the rest. */
     let overflow = false;
     const flushed = new Set<TaskView>();
-    let depth = 0;
+    /** Output calls in progress, asynchronous ones (`writeImage`) pending, and the runs of commands started inside this one. */
+    let writing = 0;
+    let holds = 0;
+    let nested = 0;
     let midLine = false;
+    let repaintQueued = false;
     const undo: (() => void)[] = [];
 
     const out = (text: string) => term.write(text);
     const cols = () => (term.cols > 0 ? term.cols : 80);
+    const rows = () => (term.rows > 0 ? term.rows : 24);
+    const busy = () => midLine || writing > 0 || holds > 0 || closing;
     const erase = () => {
         if (!drawnRows) return '';
-        const text = `\x1b[${drawnRows}A\x1b[0J`;
+        const text = `\x1b[${Math.min(drawnRows, rows() - 1)}A\x1b[0J`;
         drawn = [];
         drawnRows = 0;
         return text;
@@ -66,11 +99,11 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         if (plainLines || (finished && !final)) return;
         dirty = false;
         const e: ViewEnv = { ...env, cols: cols() };
-        const room = Math.max(1, (term.rows > 0 ? term.rows : 24) - 2);
+        const room = Math.max(1, rows() - 2);
         let text = erase();
-        if (!overflow && tasks.length + (title ? 1 : 0) > room) {
+        if (!overflow && rowsOf(liveBlock(title, tasks, frame, Infinity, e), e.cols) > room) {
             overflow = true;
-            if (title) text += `${title}\r\n`;
+            if (title) text += `${titleLine(title, e)}\r\n`;
         }
         if (overflow) {
             for (const task of tasks) {
@@ -85,28 +118,45 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         const lines = final && overflow ? [] : liveBlock(overflow ? undefined : title, shown, final ? 0 : frame, room, e);
         if (lines.length) text += `${lines.join('\r\n')}\r\n`;
         drawn = lines;
-        drawnRows = final ? 0 : rowsOf(lines, cols());
+        drawnRows = final ? 0 : rowsOf(lines, e.cols);
         if (text) out(text);
     };
 
     const touch = () => {
         dirty = true;
-        if (!midLine && !closing) paint(false);
+        if (!busy()) paint(false);
+    };
+
+    /** Output in a burst (a 60-row table) erases once and repaints once, on the next microtask. */
+    const queueRepaint = () => {
+        if (repaintQueued) return;
+        repaintQueued = true;
+        queueMicrotask(() => {
+            repaintQueued = false;
+            if (!finished && !busy()) paint(false);
+        });
     };
 
     /** The block goes away before output and comes back after it. */
     const around = (name: string, original: (...a: any[]) => unknown, writer: any) => (...args: any[]) => {
         if (finished) return original.apply(writer, args);
-        if (depth++ === 0 && drawnRows) out(erase());
+        if (writing++ === 0 && drawnRows) out(erase());
+        let returned: unknown;
         try {
-            return original.apply(writer, args);
+            returned = original.apply(writer, args);
         } finally {
-            if (--depth === 0) {
-                if (name === 'write') midLine = !/\n$/.test(String(args[0] ?? ''));
-                else midLine = false;
-                if (!midLine && !finished) paint(false);
+            if (--writing === 0) {
+                midLine = name === 'write' ? !/\n$/.test(String(args[0] ?? '')) : false;
+                queueRepaint();
             }
         }
+        if (typeof (returned as any)?.then === 'function') {
+            // An image paints later: the block stays away until it did
+            holds++;
+            const release = () => (holds--, queueRepaint());
+            (returned as Promise<unknown>).then(release, release);
+        }
+        return returned;
     };
 
     const setState = (task: TaskView, state: TaskState, note?: string, keepNote = false) => {
@@ -140,6 +190,7 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         midLine = false;
         paint(true);
         finished = true;
+        if (blocks.get(term) === context) blocks.delete(term);
         live.delete(context);
         result = counts();
     };
@@ -155,10 +206,13 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
                 start: (note) => setState(task, 'running', note, true),
                 progress: (value, note) => {
                     if (finished || FINAL.includes(task.state)) return;
+                    const first = task.state === 'pending';
                     task.state = 'running';
                     task.progress = Number.isFinite(value) ? value : 0;
                     if (note !== undefined) task.note = note;
-                    dirty = true;
+                    // The change from pending shows at once, the later values at the next tick
+                    if (first) touch();
+                    else dirty = true;
                 },
                 succeed: (note) => setState(task, 'done', note),
                 fail: (note) => setState(task, 'failed', note),
@@ -171,7 +225,7 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         },
     };
     live.set(context, list);
-    if (title && plainLines) context.writer.writeln(title);
+    if (title && plainLines) context.writer.writeln(titleLine(title, { ...env, cols: env.cols }));
 
     // Ctrl+C: running tasks fail as cancelled, pending ones go
     const abort = () => finish(true);
@@ -179,22 +233,33 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
     context.signal?.addEventListener('abort', abort, { once: true });
     undo.push(() => (sub?.unsubscribe(), context.signal?.removeEventListener('abort', abort)));
 
-    // The command ends without `done()`: the block is final and input works again
-    const process = context.process as any;
-    if (process) {
-        for (const name of ['end', 'exit'] as const) {
-            const original = process[name];
-            if (typeof original !== 'function') continue;
-            const own = Object.prototype.hasOwnProperty.call(process, name);
-            // A silent exit only sets the exit code: the command goes on
-            process[name] = (...args: any[]) => (!(name === 'exit' && args[1]?.silent) && finish(false), original.apply(process, args));
-            undo.push(() => (own ? (process[name] = original) : delete process[name]));
-        }
-    }
-
     if (!plainLines) {
-        // Normal output goes above the block
-        const writer = context.writer as any;
+        blocks.set(term, context);
+        const hook = (target: any, name: string, make: (original: (...a: any[]) => unknown) => (...a: any[]) => unknown) => {
+            const original = target?.[name];
+            if (typeof original !== 'function') return;
+            const own = Object.prototype.hasOwnProperty.call(target, name);
+            target[name] = make(original.bind(target));
+            undo.push(() => (own ? (target[name] = original) : delete target[name]));
+        };
+
+        // The command ends without `done()`: the block is final and input works again. The process is the engine's one
+        // object, so a command started inside this one counts (`start`) and only the end of this run finishes the list.
+        const process = context.process as any;
+        hook(process, 'start', (original) => (...a) => (nested++, original(...a)));
+        hook(process, 'end', (original) => (...a) => (nested > 0 ? nested-- : finish(false), original(...a)));
+        hook(process, 'exit', (original) => (...a) => {
+            const exited = !!process.exited;
+            // An inner run that exits has ended (no `end` follows); a silent exit of this run only sets the exit code
+            if (nested > 0) exited || nested--;
+            else if (!a[1]?.silent) finish(false);
+            return original(...a);
+        });
+        // A silent exit ends no run: the prompt coming back ends the list
+        hook(rootOf(context), 'showPrompt', (original) => (...a) => (finish(false), original(...a)));
+
+        // Normal output goes above the block: every write that reaches the terminal, the error of a failed command included
+        const writer = bottomOf(context.writer);
         for (const name of WRITES) {
             const original = writer?.[name];
             if (typeof original !== 'function') continue;
@@ -202,23 +267,36 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
             writer[name] = around(name, original, writer);
             undo.push(() => (own ? (writer[name] = original) : delete writer[name]));
         }
+
         // Input is ignored while the block is live, as while the progress bar shows
         const bar = context.progressBar as any;
         if (bar && typeof bar === 'object') {
             const own = Object.getOwnPropertyDescriptor(bar, 'isRunning');
             let value = !!bar.isRunning;
             Object.defineProperty(bar, 'isRunning', { configurable: true, enumerable: true, get: () => value || !finished, set: (v) => (value = v) });
-            undo.push(() => (own ? Object.defineProperty(bar, 'isRunning', { ...own, value, writable: true }) : delete bar.isRunning));
+            undo.push(() => (own ? Object.defineProperty(bar, 'isRunning', own.get ? own : { ...own, value }) : delete bar.isRunning));
         }
+
+        // A cleared screen takes the block with it
+        for (const name of ['clear', 'reset']) {
+            hook(term, name, (original) => (...a) => {
+                const returned = original(...a);
+                drawn = [];
+                drawnRows = 0;
+                queueRepaint();
+                return returned;
+            });
+        }
+
+        // The terminal reflowed the block: count its rows at the new width, erase, draw again (a block that no longer fits moves finished tasks up)
         const resize = term.onResize?.(() => {
-            // The terminal reflowed the block: count its rows at the new width, erase, draw again
             drawnRows = rowsOf(drawn, cols());
-            paint(false);
+            if (!busy()) paint(false);
         });
         undo.push(() => resize?.dispose());
         timer = setInterval(() => {
             frame++;
-            if (!midLine && (dirty || tasks.some((t) => t.state === 'running'))) paint(false);
+            if (!busy() && (dirty || tasks.some((t) => t.state === 'running'))) paint(false);
         }, TICK);
         paint(false);
     }

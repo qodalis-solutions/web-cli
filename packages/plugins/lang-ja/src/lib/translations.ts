@@ -1329,7 +1329,7 @@ export const jaTranslations: Record<string, string> = {
     'cli.view.status.off': 'オフ',
     'cli.view.status.warning': '警告',
     'cli.view.status.error': '失敗',
-    'cli.tasks.cancelled': 'キャンセルしました',
+    'cli.tasks.cancelled': 'キャンセル済み',
     'cli.tasks.more': '… ほか {n} 件',
     'cli.overlay.history': '履歴',
     'cli.overlay.commands': 'コマンド',

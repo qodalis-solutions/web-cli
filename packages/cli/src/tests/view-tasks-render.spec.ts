@@ -61,4 +61,13 @@ describe('task list rendering', () => {
         const lines = liveBlock('T', [{ label: 'a', state: 'done', note: 'n' }, { label: 'b', state: 'running', progress: 0.5 }], 0, 22, { ...env80, color: false });
         expect(lines.join('\n')).not.toContain('\x1b');
     });
+
+    it('cleans labels, notes and the title of control characters and line breaks in colour mode (F7)', () => {
+        const line = taskLine({ label: 'a\x1b[2Jb\r\nc', state: 'done', note: 'n\x07o\nte' }, 0, 5, env80);
+        expect(strip(line)).toBe('✓ ab c   no te');
+        expect(line).not.toContain('\x1b[2J');
+        const [title] = liveBlock('T\nitle \x1b[31m' + 'x'.repeat(100), [], 0, 22, { ...env80, cols: 20 });
+        expect(title).toBe('T itle xxxxxxxxxxxx…'.slice(0, 20));
+        expect(visibleLength(title)).toBeLessThanOrEqual(20);
+    });
 });
