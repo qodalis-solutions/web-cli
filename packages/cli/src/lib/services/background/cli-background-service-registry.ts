@@ -147,6 +147,7 @@ export class CliBackgroundServiceRegistry implements ICliBackgroundServiceRegist
                 name,
                 mode: 'worker',
             });
+            this.completeJob(entry, name);
         } else {
             const mainRunner = new CliMainThreadServiceRunner(
                 entry.service,
@@ -177,6 +178,7 @@ export class CliBackgroundServiceRegistry implements ICliBackgroundServiceRegist
                 name,
                 mode: 'main-thread',
             });
+            this.completeJob(entry, name);
         }
     }
 
@@ -231,38 +233,8 @@ export class CliBackgroundServiceRegistry implements ICliBackgroundServiceRegist
 
         this.register(jobService);
 
-        this.start(name)
-            .then(() => {
-                const entry = this.entries.get(name);
-                if (entry && entry.status === 'running') {
-                    const duration = entry.startedAt
-                        ? Date.now() - entry.startedAt.getTime()
-                        : 0;
-                    entry.status = 'done';
-                    entry.stoppedAt = new Date();
-                    entry.runner = null;
-                    this.completeInProcessRegistry(entry, 0);
-                    this.emitLifecycleEvent('service-completed', name, {
-                        name,
-                        duration,
-                    });
-                }
-            })
-            .catch((e) => {
-                const entry = this.entries.get(name);
-                if (entry) {
-                    const error = e instanceof Error ? e : new Error(String(e));
-                    entry.status = 'failed';
-                    entry.error = error.message;
-                    entry.stoppedAt = new Date();
-                    entry.runner = null;
-                    this.failInProcessRegistry(entry);
-                    this.emitLifecycleEvent('service-failed', name, {
-                        name,
-                        error: error.message,
-                    });
-                }
-            });
+        // start() settles the job itself (done or failed)
+        this.start(name).catch(() => undefined);
     }
 
     getStatus(name: string): ICliBackgroundServiceInfo | undefined {
@@ -392,6 +364,21 @@ export class CliBackgroundServiceRegistry implements ICliBackgroundServiceRegist
             from,
             to: status,
         });
+    }
+
+    /** A job that ran to the end is done (daemons run until stopped). */
+    private completeJob(entry: ServiceEntry, name: string): void {
+        if (entry.service.type === 'daemon' || entry.status !== 'running') {
+            return;
+        }
+        const duration = entry.startedAt
+            ? Date.now() - entry.startedAt.getTime()
+            : 0;
+        entry.status = 'done';
+        entry.stoppedAt = new Date();
+        entry.runner = null;
+        this.completeInProcessRegistry(entry, 0);
+        this.emitLifecycleEvent('service-completed', name, { name, duration });
     }
 
     private handleStartError(
