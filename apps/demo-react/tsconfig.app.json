@@ -46,7 +46,8 @@
       "@qodalis/cli-server-jobs": ["../../dist/jobs"],
       "@qodalis/cli-encode": ["../../dist/encode"],
       "@qodalis/cli-markdown": ["../../dist/markdown"],
-      "@qodalis/cli-data-explorer": ["../../dist/data-explorer"]
+      "@qodalis/cli-data-explorer": ["../../dist/data-explorer"],
+      "@qodalis/cli-ai": ["../../dist/ai"]
     },
     "target": "ES2022",
     "useDefineForClassFields": true,
