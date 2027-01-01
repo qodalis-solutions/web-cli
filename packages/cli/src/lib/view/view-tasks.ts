@@ -369,11 +369,17 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         for (const name of names) {
             if (!/^read/.test(name)) continue;
             hook(reader, name, (original) => (...a) => {
-                const returned = original(...a) as any;
-                if (typeof returned?.then !== 'function') return returned;
+                // Paused first: the reader writes its question at once, and the block must not be erased over it
                 pause();
-                const end = () => resume();
-                returned.then(end, end);
+                let returned: any;
+                try {
+                    returned = original(...a);
+                } catch (e) {
+                    resume();
+                    throw e;
+                }
+                if (typeof returned?.then !== 'function') resume();
+                else returned.then(resume, resume);
                 return returned;
             });
         }

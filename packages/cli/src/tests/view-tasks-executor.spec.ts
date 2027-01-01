@@ -6,6 +6,8 @@ import { CliCommandProcessorRegistry } from '../lib/registry';
 import { CliExecutionProcess } from '../lib/context/cli-execution-process';
 import { CliStateStoreManager_TOKEN } from '../lib/tokens';
 import { viewFor } from '../lib/view/cli-output-view';
+import { CliInputReader } from '../lib/services/cli-input-reader';
+import { NoopFilePickerProvider } from '../lib/services/file-picker';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const count = (lines: string[], text: string) => lines.filter((l) => l.includes(text)).length;
@@ -633,5 +635,37 @@ describe('context.view.tasks through the executor', () => {
         expect(lines).toContain('Late');
         expect(lines).toContain('✓ b  ok');
         expect(lines.join('\n')).not.toMatch(/[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/);
+    });
+
+    it('the real reader\'s question is visible during a live list and a typed answer resolves it (X1)', async () => {
+        r = rig();
+        const modes: any[] = [];
+        const host: any = {
+            onAbort: r.ctx.onAbort,
+            terminal: r.term,
+            filePickerProvider: new NoopFilePickerProvider(),
+            writeToTerminal: (t: string) => r.term.write(t),
+            getTerminalRows: () => 24,
+            getTerminalCols: () => 80,
+            pushMode: (m: any) => (modes.push(m), m.activate?.()),
+            popMode: () => modes.pop(),
+        };
+        (r.ctx as any).reader = new CliInputReader(host);
+        const list = await viewFor(r.ctx).tasks({ title: 'Work' });
+        list.add('a').start();
+        await sleep(150);
+        const answer = (r.ctx.reader as any).readLine('Your name: ');
+        await sleep(250);
+        expect((await r.screen()).some((l) => l.includes('Your name:'))).toBeTrue();
+        // typed keys reach the prompt (the engine drops them while progress is running)
+        expect(r.bar.isRunning).toBeFalse();
+        for (const key of ['o', 'k', '\r']) await modes[modes.length - 1].handleInput(key);
+        expect(await answer).toBe('ok');
+        await sleep(250);
+        const lines = await r.screen();
+        expect(lines.filter((l) => l.includes('Your name:')).length).toBe(1);
+        expect(lines.lastIndexOf('Work')).toBeGreaterThan(lines.findIndex((l) => l.includes('Your name:')));
+        expect(r.bar.isRunning).toBeTrue();
+        await list.done();
     });
 });
