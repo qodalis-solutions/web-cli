@@ -157,7 +157,7 @@ export function createRunScope(parent: ICliExecutionContext, options: CliRunOpti
     });
 
     let captureWriter: CapturingTerminalWriter | undefined;
-    if (capture) captureWriter = new CapturingTerminalWriter(noopWriter);
+    if (capture) captureWriter = new CapturingTerminalWriter(noopWriter, { muted: true });
 
     if (!interactive) {
         // Nothing here may reach the person's terminal: refuse it like a prompt, or leave the person's line alone

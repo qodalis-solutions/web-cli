@@ -55,12 +55,18 @@ export function wrap(text: string, width: number): string[] {
     return lines;
 }
 
+/** `wrap`, but a coloured text that needs several lines loses its colours first (they would run into the indent and the next header). */
+export function wrapCell(text: string, width: number): string[] {
+    const parts = wrap(text, width);
+    return parts.length > 1 && text.includes('\x1b') ? wrap(stripAnsi(text), width) : parts;
+}
+
 const tableWidth = (widths: number[]) => widths.reduce((a, b) => a + b, 0) + GUTTER * Math.max(0, widths.length - 1);
 
-/** One drawn cell of `width` cells (cut when it is wider), without padding. */
-function drawCell(v: CellView, width: number, mode: 'end' | 'middle' | undefined): string {
-    if (!mode || visibleLength(v.text) <= width) return v.paint(v.text);
-    return v.paint(truncate(stripAnsi(v.text), width, mode));
+/** One drawn cell of `width` cells (cut when it is wider), without padding; `shown` is its text, which is what is measured. */
+function drawCell(v: CellView, width: number, mode: 'end' | 'middle' | undefined): { drawn: string; shown: string } {
+    const shown = !mode || visibleLength(v.text) <= width ? v.text : truncate(stripAnsi(v.text), width, mode);
+    return { drawn: v.paint(shown), shown };
 }
 
 function fit(columns: CliViewColumn[], cells: CellView[][], env: ViewEnv): { keep: number[]; widths: number[] } | undefined {
@@ -72,7 +78,7 @@ function fit(columns: CliViewColumn[], cells: CellView[][], env: ViewEnv): { kee
         while (tableWidth(widths) > env.cols) {
             let widest = -1;
             keep.forEach((i, k) => {
-                const min = columns[i].minWidth ?? 6;
+                const min = Math.max(2, columns[i].minWidth ?? 6);
                 if (columns[i].truncate && widths[k] > min && (widest < 0 || widths[k] > widths[widest])) widest = k;
             });
             if (widest < 0) break;
@@ -95,7 +101,7 @@ function renderRecords(columns: CliViewColumn[], cells: CellView[][], env: ViewE
     cells.forEach((row, r) => {
         if (r > 0) lines.push('');
         columns.forEach((c, i) => {
-            const wrapped = wrap(row[i].text, valueWidth);
+            const wrapped = wrapCell(row[i].text, valueWidth);
             wrapped.forEach((part, k) => {
                 const head = k === 0 ? muted(c.header, env) + pad(headerWidth - visibleLength(c.header)) : pad(headerWidth);
                 lines.push(trimEnd(`${head}${pad(GUTTER)}${row[i].paint(part)}`));
@@ -145,8 +151,8 @@ export function renderTable(
         for (const row of cells) {
             out.push(
                 line((i, w) => {
-                    const drawn = drawCell(row[i], w, cols[i].truncate);
-                    return { text: drawn, width: visibleLength(drawn) };
+                    const { drawn, shown } = drawCell(row[i], w, cols[i].truncate);
+                    return { text: drawn, width: visibleLength(shown) };
                 }),
             );
         }

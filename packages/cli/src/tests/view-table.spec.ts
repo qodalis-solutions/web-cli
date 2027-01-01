@@ -119,4 +119,34 @@ describe('view table', () => {
         expect(renderTable(['A'], [], undefined, env).map(strip)).toEqual(['Nothing to show']);
         expect(renderTable(['A'], [], { title: 'T' }, env).map(strip)).toEqual(['', 'T', 'Nothing to show']);
     });
+
+    const startOf = (l: string, c: string) => visibleLength(l.slice(0, l.indexOf(c)));
+
+    it('keeps the next column aligned after an error badge', () => {
+        const lines = renderTable(['S', 'N'], [[{ text: 'bad', status: 'error' }, 'x'], [{ text: 'fine', status: 'success' }, 'y']], undefined, env).map(strip);
+        expect(startOf(lines[2], 'x')).toBe(startOf(lines[3], 'y'));
+    });
+
+    it('keeps the next column aligned after a link', () => {
+        const rows = [[{ text: 'docs', link: 'https://x.test/a' }, 'x'], ['longer text', 'y']];
+        const lines = renderTable(['L', 'N'], rows, undefined, env).map(strip);
+        expect(startOf(lines[2].replace(/\x1b\]8;;[^\x07]*\x07/g, ''), 'x')).toBe(startOf(lines[3], 'y'));
+    });
+
+    it('strips every escape sequence from string cells without colour', () => {
+        const lines = renderTable(['A'], [['\x1b]8;;http://x\x07link\x1b]8;;\x07 \x1b[31mred\x1b[0m']], undefined, plainEnv);
+        expect(lines[2]).toBe('link red');
+    });
+
+    it('clamps minWidth to 2', () => {
+        const lines = renderTable([{ header: 'N', truncate: 'end', minWidth: 0 }], [['abcdefgh']], undefined, { ...env, cols: 1 }).map(strip);
+        // not shrunk to one cell: it folds into a record instead
+        expect(lines).toEqual(['N  abcdefgh']);
+    });
+
+    it('does not run colours into the indent when a record value wraps', () => {
+        const cell = '\x1b[31mone two three four five six seven eight\x1b[0m';
+        const lines = renderTable(['Name', 'Note'], [['a', cell]], undefined, { ...env, cols: 16 });
+        expect(lines.some((l) => l.includes('\x1b[31m'))).toBeFalse();
+    });
 });

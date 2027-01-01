@@ -49,7 +49,7 @@ import { ICliStateStoreManager } from '../state/cli-state-store-manager';
 import { CliBoot } from '../services/cli-boot';
 import { cancelThemeRequests, isLatestThemeRequest, needsThemeChunk, savedThemeSource, startThemeRequest } from '../services/cli-theme-restore';
 import { CliBootLog } from '../services/cli-boot-log';
-import { CliOutputView } from '../view/cli-output-view';
+import { viewFor } from '../view/cli-output-view';
 import type { CliPackageRestorer } from '../services/cli-installed-packages-restore';
 import { LIBRARY_VERSION } from '../version';
 import { resolveCliBranding } from '../constants';
@@ -291,11 +291,10 @@ export class CliEngine implements ICliBootMetricsProvider {
             steps: (this.bootLog?.steps ?? []).map((s) => ({ ...s })),
         };
         this.scheduleWasmAccelerator();
-        this.scheduleViewPrefetch();
     }
 
     /**
-     * Optional accelerator: the browser fetches it when it is idle after the
+     * Optional accelerator (and the chunk of `context.view`): the browser fetches it when it is idle after the
      * first prompt, not during boot. Until it arrives (or when it is missing)
      * the JavaScript fallback serves, as `getAccelerator()` always answers.
      */
@@ -303,6 +302,8 @@ export class CliEngine implements ICliBootMetricsProvider {
         const load = () => {
             this.cancelWasmAccelerator = undefined;
             initWasmAccelerator(this.options?.wasmUrl).catch(() => {});
+            // The chunk of `context.view` rides on the same idle callback; a failure is ignored (the view falls back)
+            if (this.executionContext) void viewFor(this.executionContext).ready();
         };
         if (typeof requestIdleCallback === 'function') {
             const id = requestIdleCallback(load, { timeout: 5000 });
@@ -315,23 +316,6 @@ export class CliEngine implements ICliBootMetricsProvider {
 
     /** Stops the scheduled accelerator load (the engine was destroyed first). */
     private cancelWasmAccelerator?: () => void;
-
-    /** Fetches the chunk of `context.view` when the browser is idle after the first prompt; a failure is ignored (the view falls back). */
-    private scheduleViewPrefetch(): void {
-        const load = () => {
-            this.cancelViewPrefetch = undefined;
-            CliOutputView.prefetch().catch(() => {});
-        };
-        if (typeof requestIdleCallback === 'function') {
-            const id = requestIdleCallback(load, { timeout: 5000 });
-            this.cancelViewPrefetch = () => cancelIdleCallback(id);
-        } else {
-            const id = setTimeout(load, 2000);
-            this.cancelViewPrefetch = () => clearTimeout(id);
-        }
-    }
-
-    private cancelViewPrefetch?: () => void;
 
     // ── Start phases ──
 
@@ -621,8 +605,6 @@ export class CliEngine implements ICliBootMetricsProvider {
         performance.clearMarks('qcli:boot:prompt');
         this.cancelWasmAccelerator?.();
         this.cancelWasmAccelerator = undefined;
-        this.cancelViewPrefetch?.();
-        this.cancelViewPrefetch = undefined;
         // A bundle still loading for this engine registers nowhere once the engine is gone
         this.executionContext?.services.get<CliPackageRestorer>(CliPackageRestorer_TOKEN)?.dispose();
         if (this.bootService) dropInjectionTargets(this.bootService.getModuleRegistry());

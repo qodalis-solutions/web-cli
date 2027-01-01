@@ -108,13 +108,13 @@ describe('context.view wiring', () => {
         scope.dispose();
     });
 
-    it('CliCommandExecutionContext gives the view of the context it wraps', () => {
+    it('CliCommandExecutionContext has a view of its own, reading its own writer', () => {
         const { writer } = recordingWriter();
         const root = new FakeRoot(writer) as any;
         root.services = { getRequired: (t: unknown) => (t === CliStateStoreManager_TOKEN ? { getProcessorStateStore: () => ({}) } : undefined) };
         const command = new CliCommandExecutionContext(root, { command: 'x', description: 'x', processCommand: async () => {} });
         expect(command.view).toBe(command.view);
-        expect(command.view).toBe(root.view);
+        expect(command.view).not.toBe(root.view);
     });
 
     it('every method writes before it resolves', async () => {

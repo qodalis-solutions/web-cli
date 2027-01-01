@@ -1,5 +1,8 @@
 import { CliViewCell, CliViewStatus, CliViewStyle, stripAnsi } from '@qodalis/cli-core';
 
+/** Every escape sequence (CSI and OSC/string ones), `\n` and `\t` stay. */
+const ESCAPES = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b[\]PX^_][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-Z\\-_]/g;
+
 /** What the renderers know about where they draw. */
 export interface ViewEnv {
     /** Terminal width in cells; `Infinity` for captured output (no truncation, no folding). */
@@ -50,7 +53,7 @@ export function cellView(cell: CliViewCell, env: ViewEnv): CellView {
     }
     if (typeof cell !== 'object') {
         const text = String(cell);
-        return { text: env.color ? text : stripAnsi(text), paint: identity };
+        return { text: env.color ? text : text.replace(ESCAPES, ''), paint: identity };
     }
     if (cell.status) {
         const glyph = STATUS[cell.status].glyph;

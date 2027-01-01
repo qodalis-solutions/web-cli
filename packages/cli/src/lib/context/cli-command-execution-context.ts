@@ -30,6 +30,7 @@ import {
 } from '@qodalis/cli-core';
 import { Terminal } from '@xterm/xterm';
 import { Subject } from 'rxjs';
+import { CliOutputView, viewFor } from '../view/cli-output-view';
 import {
     CliProcessorsRegistry_TOKEN,
     CliStateStoreManager_TOKEN,
@@ -117,9 +118,13 @@ export class CliCommandExecutionContext implements ICliExecutionContext {
         return this.context.isBooted;
     }
 
-    /** Output helpers: the wrapped context's own view (a run scope's reads the scope's writer; the test harness's records). */
+    /**
+     * Output helpers writing through this command's own writer (the executor swaps in a capturing one for pipes and
+     * redirections). A view of another kind (the test harness's) rebinds itself to this context with `withContext`.
+     */
     get view(): ICliOutputView {
-        return this.context.view;
+        const view = this.context.view as ICliOutputView & { withContext?(context: ICliExecutionContext): ICliOutputView };
+        return view instanceof CliOutputView ? viewFor(this) : view.withContext?.(this) ?? view;
     }
 
     constructor(

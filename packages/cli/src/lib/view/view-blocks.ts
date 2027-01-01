@@ -1,6 +1,6 @@
 import { CliViewCell, CliViewTreeNode, visibleLength } from '@qodalis/cli-core';
 import { cellText, cellView, muted, paintStatus, strong, ViewEnv } from './view-style';
-import { truncate, wrap } from './view-table';
+import { truncate, wrapCell } from './view-table';
 
 const pad = (n: number) => ' '.repeat(Math.max(0, n));
 const trimEnd = (line: string) => line.replace(/ +$/, '');
@@ -18,7 +18,7 @@ export function renderKeyValue(
     const out = titled(options?.title, env);
     for (const [key, value] of pairs) {
         const v = cellView(value, env);
-        wrap(v.text, room).forEach((part, i) => {
+        wrapCell(v.text, room).forEach((part, i) => {
             const head = i === 0 ? muted(key, env) + pad(keyWidth - visibleLength(key)) : pad(keyWidth);
             out.push(trimEnd(`${head}  ${v.paint(part)}`));
         });

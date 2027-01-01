@@ -435,7 +435,7 @@ export interface HarnessViewCall {
 const cellText = (cell: CliViewCell): string =>
     cell === null || cell === undefined || cell === '' ? '–' : typeof cell === 'object' ? cell.text : String(cell);
 
-function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall[]): ICliOutputView {
+function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall[]): ICliOutputView & { withContext(context: ICliExecutionContext): ICliOutputView } {
     const record = (kind: HarnessViewCall['kind'], ...args: unknown[]) => views.push({ kind, args });
     const out = (...lines: string[]) => lines.forEach((l) => context.writer.writeln(l));
     const walk = (nodes: { label: CliViewCell; detail?: string; children?: any[] }[], depth: number) => {
@@ -485,6 +485,8 @@ function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall
         },
         badge: (status: CliViewStatus, label?: string) => label ?? status,
         ready: async () => {},
+        /** The same view over another context (the command's own, whose writer captures for pipes): the engine's command wrapper calls this. */
+        withContext: (other) => harnessViewFor(other, views),
     };
 }
 

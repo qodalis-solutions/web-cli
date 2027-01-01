@@ -35,18 +35,23 @@ export class CapturingTerminalWriter implements ICliTerminalWriter {
     /** Number of writeError calls (warnings excluded). */
     private _errorCount = 0;
 
-    private readonly muted: boolean;
+    private readonly hidden: boolean;
 
     constructor(
         private readonly inner: ICliTerminalWriter,
         options: { muted?: boolean } = {},
     ) {
-        this.muted = options.muted ?? false;
+        this.hidden = options.muted ?? false;
+    }
+
+    /** `true` when this writer, or the capturing writer it wraps, keeps stdout-equivalent output from the terminal. */
+    get muted(): boolean {
+        return this.hidden || (this.inner instanceof CapturingTerminalWriter && this.inner.muted);
     }
 
     /** Show stdout-equivalent output unless muted. */
     private show(render: () => void): void {
-        if (!this.muted) render();
+        if (!this.hidden) render();
     }
 
     private captureText(lines: string[]): void {
