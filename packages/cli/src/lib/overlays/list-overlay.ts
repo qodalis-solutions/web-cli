@@ -23,8 +23,7 @@ const ROW_HEIGHT = 18;
 const TAP_SLOP = 8;
 /** What is shown of provider text: no control characters or escape sequences */
 const CONTROLS =
-    // eslint-disable-next-line no-control-regex
-    /\u001B\[[0-?]*[ -\/]*[@-~]|\u001B\][^\u0007\u001B]*(?:\u0007|\u001B\\)|\u001B[@-Z\\-_]|[\u0000-\u001F\u007F]/g;
+    /\u001B\[[0-?]*[ -/]*[@-~]|\u001B\][^\u0007\u001B]*(?:\u0007|\u001B\\)|\u001B[@-Z\\-_]|[\u0000-\u001F\u007F]/g;
 const plain = (text: string) => text.replace(CONTROLS, '');
 let counter = 0;
 
