@@ -1,5 +1,6 @@
 import { ITerminalAddon, Terminal } from '@xterm/xterm';
 
+/** @deprecated The engine no longer loads it; it stays exported for hosts that use it themselves. */
 export class OverlayAddon implements ITerminalAddon {
     private terminal!: Terminal;
     private overlayNode: HTMLElement;

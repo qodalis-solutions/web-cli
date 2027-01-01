@@ -8,8 +8,14 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import { DefaultTheme } from '@qodalis/cli-core';
-import { OverlayAddon } from '../addons/overlay';
 import { CliDragDropService } from '../services/cli-drag-drop.service';
+
+/** Opens http, https and mailto links in a new tab; ignores every other scheme. */
+export function openTerminalLink(_event: MouseEvent, uri: string): void {
+    if (/^(https?|mailto):/i.test(uri)) {
+        window.open(uri, '_blank', 'noopener,noreferrer');
+    }
+}
 
 export interface TerminalSetupResult {
     terminal: Terminal;
@@ -69,8 +75,17 @@ export function initializeTerminal(
 
     const fitAddon = new FitAddon();
     terminal.loadAddon(fitAddon);
-    terminal.loadAddon(new WebLinksAddon());
-    terminal.loadAddon(new OverlayAddon());
+    // The tooltip shows where a link really goes; without its chunk there is none
+    const tip = (on: boolean) => (e: MouseEvent, uri: string) =>
+        void import('../overlays')
+            .then((m) => m.linkTip(terminal, on, e, uri), () => 0);
+    terminal.options.linkHandler = {
+        activate: openTerminalLink,
+        hover: tip(true),
+        leave: tip(false),
+    };
+    // The text of a plain URL is its target: only OSC 8 links need the tooltip
+    terminal.loadAddon(new WebLinksAddon(openTerminalLink));
     terminal.loadAddon(new Unicode11Addon());
     const serializeAddon = new SerializeAddon();
     terminal.loadAddon(serializeAddon);

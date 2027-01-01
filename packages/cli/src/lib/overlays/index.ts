@@ -8,6 +8,7 @@ import { Suggestions } from './suggestions';
 
 export { Suggestions } from './suggestions';
 export type { SuggestionsHost } from './suggestions';
+export { showLinkTooltip, hideLinkTooltip, linkTip } from './link-tooltip';
 export { Picker } from './picker';
 export type { PickerOptions } from './picker';
 export { fuzzyFilter, fuzzyScore } from './fuzzy';
