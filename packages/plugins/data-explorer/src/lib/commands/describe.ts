@@ -1,4 +1,3 @@
-import { CliForegroundColor } from '@qodalis/cli-core';
 import { describeObject } from '../api';
 import { ConsoleHost, nameOf, reportFailure, requireCapability, termsOf } from './support';
 import { sanitizeLine } from '../sanitize';
@@ -26,17 +25,19 @@ export async function describeCommand(host: ConsoleHost, arg: string, command = 
     const title = d.object
         ? `${sanitizeLine(d.object.name)} (${sanitizeLine(d.object.subtype ?? d.object.type)})`
         : sanitizeLine(name);
-    const heading = (text: string): void => {
-        writer.writeln('');
-        writer.writeln(writer.wrapInColor(text, CliForegroundColor.Cyan));
-    };
-
-    heading(`${title}:`);
+    const view = host.context.view;
+    await view.section(`${title}:`);
     const fields = d.fields ?? [];
     if (fields.length > 0) {
-        writer.writeln('');
-        writer.writeTable(
-            [terms.field, 'type', 'key', 'nullable', 'default', 'masked'],
+        await view.table(
+            [
+                terms.field,
+                'type',
+                'key',
+                { header: 'nullable', optional: true },
+                { header: 'default', truncate: 'end', optional: true },
+                { header: 'masked', optional: true },
+            ],
             fields.map((f) => [
                 sanitizeLine(f.name),
                 sanitizeLine(f.type),
@@ -51,9 +52,9 @@ export async function describeCommand(host: ConsoleHost, arg: string, command = 
     }
     const indexes = d.indexes ?? [];
     if (indexes.length > 0) {
-        heading('Indexes:');
-        writer.writeTable(
-            ['name', terms.fields, 'unique', 'primary', 'type'],
+        await view.section('Indexes:');
+        await view.table(
+            ['name', terms.fields, { header: 'unique', optional: true }, { header: 'primary', optional: true }, { header: 'type', optional: true }],
             indexes.map((i) => [
                 sanitizeLine(i.name),
                 sanitizeLine((i.fields ?? []).join(', ')),
@@ -65,8 +66,8 @@ export async function describeCommand(host: ConsoleHost, arg: string, command = 
     }
     const references = d.references ?? [];
     if (references.length > 0) {
-        heading('References:');
-        writer.writeTable(
+        await view.section('References:');
+        await view.table(
             ['name', terms.fields, 'refers to'],
             references.map((r) => [
                 sanitizeLine(r.name ?? ''),
@@ -77,10 +78,8 @@ export async function describeCommand(host: ConsoleHost, arg: string, command = 
     }
     const properties = d.properties ?? [];
     if (properties.length > 0) {
-        heading('Properties:');
-        for (const p of properties) {
-            writer.writeln(`  ${writer.wrapInColor(sanitizeLine(p.name), CliForegroundColor.Yellow)}: ${sanitizeLine(p.value)}`);
-        }
+        await view.section('Properties:');
+        await view.keyValue(properties.map((p): [string, string] => [sanitizeLine(p.name), sanitizeLine(p.value)]));
     }
     if (fields.length === 0 && indexes.length === 0 && references.length === 0 && properties.length === 0) {
         writer.writeInfo('The server sent no details for this object.');

@@ -61,7 +61,7 @@ function rowsOutcome(inv: Invocation, answer: DataExplorerResult, raw: string | 
     const writer = inv.context.writer;
     return succeed(answer, {
         raw,
-        human: () => writeRun(writer, answer),
+        human: () => writeRun(inv.context, answer),
         lines: () => rowObjects(sets[0]),
         csv: () => sets.map((set) => csvOfSet(set, inv.opts.bool('raw') === true)).join('\n\n'),
     });
@@ -175,10 +175,10 @@ export async function runQuery(
         // A run that failed after some statements finished still shows what finished
         const partial = (outcome.data as Partial<DataExplorerResult> | undefined)?.results;
         if (partial && partial.length > 0) {
-            outcome.human = () => {
+            outcome.human = async () => {
                 for (const set of partial) {
                     if (set.statement) writer.writeln(`\x1b[2m${sanitizeLine(set.statement.split('\n')[0])}\x1b[0m`);
-                    writeRun(writer, { ...(outcome.data as DataExplorerResult), results: [set] });
+                    await writeRun(inv.context, { ...(outcome.data as DataExplorerResult), results: [set] });
                 }
             };
         }

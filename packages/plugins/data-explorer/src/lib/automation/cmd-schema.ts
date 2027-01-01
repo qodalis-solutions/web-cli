@@ -12,7 +12,7 @@ import { Outcome, fail, succeed } from './outcome';
 import { msg } from './messages';
 import { Invocation, RAW_OPTION, defineCommand, isOutcome, newRequestId } from './runtime';
 import { capOf, followPages } from './paging';
-import { count, csvOfSet, heading, rowObjects, writeSet } from './render';
+import { count, csvOfSet, heading, rowObjects, writeFacts, writeSet } from './render';
 
 const PAGE_OPTIONS = [
     { name: 'page', kind: 'string' as const, value: '<n>', description: 'Page number, from 1 (page sources)' },
@@ -46,13 +46,13 @@ export const sourcesCommand = defineCommand({
             const remembered = inv.rememberedSource();
             return succeed(result.data, {
                 raw: result.raw,
-                human: () => {
+                human: async () => {
                     if (result.data.length === 0) {
                         writer.writeInfo(inv.say(msg('no_sources_listed')));
                         return;
                     }
-                    writer.writeTable(
-                        ['name', 'kind', 'language', 'access', 'default'],
+                    await inv.context.view.table(
+                        ['name', { header: 'kind', optional: true }, { header: 'language', optional: true }, 'access', 'default'],
                         result.data.map((s) => [
                             sanitizeLine(s.name),
                             sanitizeLine(s.kind ?? ''),
@@ -87,28 +87,27 @@ function maskingText(inv: Invocation, s: DataExplorerSourceInfo): string {
     }
 }
 
-function writeSource(inv: Invocation, s: DataExplorerSourceInfo): void {
+async function writeSource(inv: Invocation, s: DataExplorerSourceInfo): Promise<void> {
     const writer = inv.context.writer;
     const terms = termsOf(s);
-    heading(writer, sanitizeLine(s.name));
-    const line = (label: string, value: unknown): void => {
-        if (value !== undefined && value !== null && value !== '') writer.writeln(`  ${label.padEnd(14)}${sanitizeLine(value)}`);
-    };
-    line('description', s.description);
-    line('language', s.language);
-    line('kind', s.kind);
-    line('objects are', `${terms.objects} (each with ${terms.fields})${s.terms?.namespace ? `, grouped in a ${s.terms.namespace}` : ''}`);
-    line('access', [s.readOnly ? 'read-only' : 'read-write', maskingText(inv, s)].filter(Boolean).join(', '));
-    line('max rows', s.maxRows);
-    line('can export', s.canExport === false ? 'no' : 'yes');
+    await heading(inv.context, sanitizeLine(s.name));
+    await writeFacts(inv.context, [
+        ['description', s.description],
+        ['language', s.language],
+        ['kind', s.kind],
+        ['objects are', `${terms.objects} (each with ${terms.fields})${s.terms?.namespace ? `, grouped in a ${s.terms.namespace}` : ''}`],
+        ['access', [s.readOnly ? 'read-only' : 'read-write', maskingText(inv, s)].filter(Boolean).join(', ')],
+        ['max rows', s.maxRows],
+        ['can export', s.canExport === false ? 'no' : 'yes'],
+    ]);
     if (s.capabilities) {
-        heading(writer, 'Capabilities');
-        for (const [name, value] of Object.entries(s.capabilities)) writer.writeln(`  ${name.padEnd(20)}${sanitizeLine(String(value))}`);
+        await heading(inv.context, 'Capabilities');
+        await inv.context.view.keyValue(Object.entries(s.capabilities).map(([name, value]): [string, string] => [name, sanitizeLine(String(value))]));
     } else {
         writer.writeInfo(inv.say(msg('older_server')));
     }
     if (s.templates?.length) {
-        heading(writer, 'Templates');
+        await heading(inv.context, 'Templates');
         for (const t of s.templates) writer.writeln(`  ${sanitizeLine(t.name)}${t.description ? ` - ${sanitizeLine(t.description)}` : ''}`);
     }
 }
@@ -178,19 +177,19 @@ export const schemaCommand = defineCommand({
         }
         return succeed(data, {
             raw,
-            human: () => {
+            human: async () => {
                 if (!name) {
-                    writer.writeTable(
-                        ['name', 'type', terms.fields],
+                    await inv.context.view.table(
+                        ['name', { header: 'type', optional: true }, { header: terms.fields, align: 'right' }],
                         data.tables.map((t) => [sanitizeLine(t.name), sanitizeLine(t.type), String(t.columns?.length ?? 0)]),
+                        { footer: `${data.tables.length} ${data.tables.length === 1 ? terms.object : terms.objects}` },
                     );
-                    writer.writeln(`${data.tables.length} ${data.tables.length === 1 ? terms.object : terms.objects}`);
                     return;
                 }
                 for (const table of data.tables) {
-                    heading(writer, `${sanitizeLine(table.name)} (${sanitizeLine(table.type)}):`);
-                    writer.writeTable(
-                        [terms.field, 'type', 'nullable', 'key'],
+                    await heading(inv.context, `${sanitizeLine(table.name)} (${sanitizeLine(table.type)}):`);
+                    await inv.context.view.table(
+                        [terms.field, 'type', { header: 'nullable', optional: true }, 'key'],
                         (table.columns ?? []).map((c) => [sanitizeLine(c.name), sanitizeLine(c.type), c.nullable ? 'yes' : 'no', c.primaryKey ? 'primary' : '']),
                     );
                 }
@@ -230,7 +229,7 @@ export const objectsCommand = defineCommand({
             ...(read.cursor !== undefined ? { cursor: read.cursor } : cursorMode ? {} : { page: read.page }),
         });
         const writer = inv.context.writer;
-        const render = (data: DataExplorerObjectsPage, capped = false): void => {
+        const render = async (data: DataExplorerObjectsPage, capped = false): Promise<void> => {
             const items = data.items ?? [];
             if (items.length === 0) {
                 writer.writeInfo(inv.say(filter ? msg('no_objects_match', { objects: terms.objects, filter: sanitizeLine(filter) }) : msg('no_objects', { objects: terms.objects })));
@@ -238,17 +237,22 @@ export const objectsCommand = defineCommand({
             }
             const withRows = items.some((o) => o.rows !== undefined && o.rows !== null);
             const withNamespace = items.some((o) => o.namespace);
-            writer.writeTable(
-                [...(withNamespace ? ['namespace'] : []), 'name', 'type', ...(withRows ? ['rows'] : [])],
+            const total = data.total !== undefined ? `${count(data.total)} ${data.total === 1 ? terms.object : terms.objects}` : `${count(items.length)} ${items.length === 1 ? terms.object : terms.objects} shown`;
+            await inv.context.view.table(
+                [
+                    ...(withNamespace ? [{ header: 'namespace', optional: true }] : []),
+                    'name',
+                    { header: 'type', optional: true },
+                    ...(withRows ? [{ header: 'rows', align: 'right' as const }] : []),
+                ],
                 items.map((o) => [
                     ...(withNamespace ? [sanitizeLine(o.namespace ?? '')] : []),
                     sanitizeLine(o.name),
                     sanitizeLine(o.subtype ?? o.type),
                     ...(withRows ? [o.rows !== undefined && o.rows !== null ? count(o.rows) : ''] : []),
                 ]),
+                { footer: total },
             );
-            const total = data.total !== undefined ? `${count(data.total)} ${data.total === 1 ? terms.object : terms.objects}` : `${count(items.length)} ${items.length === 1 ? terms.object : terms.objects} shown`;
-            writer.writeln(writer.wrapInColor(total, CliForegroundColor.White));
             if (data.nextCursor) writer.writeln(`more: --cursor ${sanitizeLine(data.nextCursor)}`);
             else if (data.total !== undefined && page !== undefined && page * size < data.total) writer.writeln(`more: --page ${page + 1}`);
             else if (data.total !== undefined && page === undefined && !capped && size < data.total) writer.writeln('more: --page 2 (or --all)');
@@ -306,14 +310,19 @@ export const describeCommand = defineCommand({
     },
 });
 
-function writeDescription(inv: Invocation, d: DataExplorerObjectDetails, terms: ReturnType<typeof termsOf>): void {
-    const writer = inv.context.writer;
-    heading(writer, `${sanitizeLine(d.object?.name ?? '')} (${sanitizeLine(d.object?.subtype ?? d.object?.type ?? '')}):`);
+async function writeDescription(inv: Invocation, d: DataExplorerObjectDetails, terms: ReturnType<typeof termsOf>): Promise<void> {
+    await heading(inv.context, `${sanitizeLine(d.object?.name ?? '')} (${sanitizeLine(d.object?.subtype ?? d.object?.type ?? '')}):`);
     const fields = d.fields ?? [];
     if (fields.length > 0) {
-        writer.writeln('');
-        writer.writeTable(
-            [terms.field, 'type', 'key', 'nullable', 'default', 'masked'],
+        await inv.context.view.table(
+            [
+                terms.field,
+                'type',
+                'key',
+                { header: 'nullable', optional: true },
+                { header: 'default', truncate: 'end', optional: true },
+                { header: 'masked', optional: true },
+            ],
             fields.map((f) => [
                 sanitizeLine(f.name),
                 sanitizeLine(f.type),
@@ -325,26 +334,26 @@ function writeDescription(inv: Invocation, d: DataExplorerObjectDetails, terms: 
         );
     }
     if ((d.indexes ?? []).length > 0) {
-        heading(writer, 'Indexes:');
-        writer.writeTable(
-            ['name', terms.fields, 'unique', 'primary', 'type'],
+        await heading(inv.context, 'Indexes:');
+        await inv.context.view.table(
+            ['name', terms.fields, { header: 'unique', optional: true }, { header: 'primary', optional: true }, { header: 'type', optional: true }],
             d.indexes.map((i) => [sanitizeLine(i.name), sanitizeLine((i.fields ?? []).join(', ')), i.unique ? 'yes' : '', i.primary ? 'yes' : '', sanitizeLine(i.type ?? '')]),
         );
     }
     if ((d.references ?? []).length > 0) {
-        heading(writer, 'References:');
-        writer.writeTable(
+        await heading(inv.context, 'References:');
+        await inv.context.view.table(
             ['name', terms.fields, 'refers to'],
             d.references.map((r) => [sanitizeLine(r.name ?? ''), sanitizeLine((r.fields ?? []).join(', ')), sanitizeLine(`${r.object} (${(r.referencedFields ?? []).join(', ')})`)]),
         );
     }
     if ((d.properties ?? []).length > 0) {
-        heading(writer, 'Properties:');
-        for (const p of d.properties) writer.writeln(`  ${writer.wrapInColor(sanitizeLine(p.name), CliForegroundColor.Yellow)}: ${sanitizeLine(p.value)}`);
+        await heading(inv.context, 'Properties:');
+        await inv.context.view.keyValue(d.properties.map((p): [string, string] => [sanitizeLine(p.name), sanitizeLine(p.value)]));
     }
     if (d.sample && d.sample.rows?.length > 0) {
-        heading(writer, 'Sample:');
-        writeSet(writer, d.sample);
+        await heading(inv.context, 'Sample:');
+        await writeSet(inv.context, d.sample);
     }
 }
 
@@ -471,8 +480,8 @@ export const browseCommand = defineCommand({
             raw,
             lines: () => rowObjects(answer),
             csv: () => csvOfSet(answer, inv.opts.bool('raw') === true),
-            human: () => {
-                writeSet(writer, answer);
+            human: async () => {
+                await writeSet(inv.context, answer);
                 if (answer.nextCursor) writer.writeln(`more: --cursor ${sanitizeLine(answer.nextCursor)}`);
                 else if (answer.total !== undefined && answer.page !== undefined) {
                     const pages = Math.max(1, Math.ceil(answer.total / (answer.size || size)));

@@ -8,7 +8,7 @@ export interface PagerPosition {
 
 /** One fetched page: how to print it and what leads on from it. */
 export interface PagerPage {
-    render(): void;
+    render(): void | Promise<void>;
     hasNext: boolean;
     /** Cursor sources: the cursor of the next page. */
     nextCursor?: string;
@@ -33,7 +33,7 @@ export async function runPager(
         const position = trail[trail.length - 1];
         const page = await fetchPage(position);
         if (!page) return;
-        page.render();
+        await page.render();
 
         const hasPrevious = trail.length > 1;
         if (!page.hasNext && !hasPrevious) return;

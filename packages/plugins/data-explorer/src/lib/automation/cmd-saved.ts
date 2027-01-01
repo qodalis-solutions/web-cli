@@ -8,9 +8,8 @@ import { RawJson } from '../raw-json';
 import { OptionSpec } from './options';
 import { readParameterTypes, readParameters, splitJsonObject } from './params';
 import { capOf, followPages } from './paging';
-import { count, heading } from './render';
+import { count, heading, writeFacts } from './render';
 import { QUERY_TEXT_OPTIONS, readQuery, runQuery } from './cmd-query';
-import { CliForegroundColor } from '@qodalis/cli-core';
 
 type Saved = DataExplorerSavedQuery;
 
@@ -43,20 +42,19 @@ function row(q: Saved): string[] {
     ];
 }
 
-function writeSaved(inv: Invocation, q: Saved): void {
+async function writeSaved(inv: Invocation, q: Saved): Promise<void> {
     const writer = inv.context.writer;
-    heading(writer, sanitizeLine(q.name));
-    const line = (label: string, value: unknown): void => {
-        if (value !== undefined && value !== null && value !== '') writer.writeln(`  ${label.padEnd(12)}${sanitizeLine(value)}`);
-    };
-    line('id', q.id);
-    line('description', q.description);
-    line('source', q.source ?? `(any ${q.language ?? ''} source)`);
-    line('shared', q.shared ? 'yes' : 'no');
-    line('owner', q.ownerName);
-    line('version', q.version);
-    line('updated', q.updatedAt);
-    if (q.parameters && Object.keys(q.parameters).length > 0) line('parameters', JSON.stringify(q.parameters));
+    await heading(inv.context, sanitizeLine(q.name));
+    await writeFacts(inv.context, [
+        ['id', q.id],
+        ['description', q.description],
+        ['source', q.source ?? `(any ${q.language ?? ''} source)`],
+        ['shared', q.shared ? 'yes' : 'no'],
+        ['owner', q.ownerName],
+        ['version', q.version],
+        ['updated', q.updatedAt],
+        ...(q.parameters && Object.keys(q.parameters).length > 0 ? [['parameters', JSON.stringify(q.parameters)] as [string, unknown]] : []),
+    ]);
     writer.writeln('');
     writer.writeln(sanitize(q.query));
 }
@@ -126,13 +124,16 @@ const listSpec: CommandSpec = {
         const size = inv.opts.int('size', 1, 100) ?? 20;
         const request = (page: number) => ({ source: source?.name, q, ...(scope ? { scope } : {}), page, size });
         const writer = inv.context.writer;
-        const render = (items: Saved[], total: number | undefined, capped = false): void => {
+        const render = async (items: Saved[], total: number | undefined, capped = false): Promise<void> => {
             if (items.length === 0) {
                 writer.writeInfo(inv.say(q ? msg('no_saved_queries_match', { query: sanitizeLine(q) }) : msg('no_saved_queries')));
                 return;
             }
-            writer.writeTable(['name', 'source', 'shared', 'owner', 'updated'], items.map(row));
-            writer.writeln(writer.wrapInColor(`${count(total ?? items.length)} saved ${(total ?? items.length) === 1 ? 'query' : 'queries'}`, CliForegroundColor.White));
+            await inv.context.view.table(
+                ['name', { header: 'source', optional: true }, { header: 'shared', optional: true }, { header: 'owner', optional: true }, { header: 'updated', optional: true }],
+                items.map(row),
+                { footer: `${count(total ?? items.length)} saved ${(total ?? items.length) === 1 ? 'query' : 'queries'}` },
+            );
             if (capped) writer.writeln('(stopped at the --max-rows limit; there are more)');
         };
         if (inv.opts.bool('all')) {

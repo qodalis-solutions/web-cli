@@ -4,9 +4,10 @@ import { sanitizeLine } from '../sanitize';
 
 const MAX_COL_WIDTH = 50;
 
-const CSI = '\x1b[';
-const CYAN = `${CSI}36m`;
-const RESET = `${CSI}0m`;
+/** Muted rules and borders, strong headers: the colour codes of the shared output style. */
+const muted = (text: string): string => `\x1b[90m${text}\x1b[39m`;
+const strong = (text: string): string => `\x1b[1m${text}\x1b[22m`;
+const BAR = muted('\u2502');
 
 /**
  * Format a DataExplorerResult as an ASCII table with box-drawing characters.
@@ -42,34 +43,38 @@ export function formatTable(result: Pick<DataExplorerResultSet, 'columns' | 'col
 
     // Top border
     lines.push(
-        '\u250C' +
-            widths.map((w) => '\u2500'.repeat(w + 2)).join('\u252C') +
-            '\u2510',
+        muted(
+            '\u250C' +
+                widths.map((w) => '\u2500'.repeat(w + 2)).join('\u252C') +
+                '\u2510',
+        ),
     );
 
-    // Header row (colored cyan)
+    // Header row (strong)
     lines.push(
-        '\u2502' +
+        BAR +
             names
                 .map((col, i) => {
                     const padded = col.padEnd(widths[i]);
-                    return ` ${CYAN}${padded}${RESET} `;
+                    return ` ${strong(padded)} `;
                 })
-                .join('\u2502') +
-            '\u2502',
+                .join(BAR) +
+            BAR,
     );
 
     // Header separator
     lines.push(
-        '\u251C' +
-            widths.map((w) => '\u2500'.repeat(w + 2)).join('\u253C') +
-            '\u2524',
+        muted(
+            '\u251C' +
+                widths.map((w) => '\u2500'.repeat(w + 2)).join('\u253C') +
+                '\u2524',
+        ),
     );
 
     // Data rows
     for (const row of rows) {
         lines.push(
-            '\u2502' +
+            BAR +
                 columns
                     .map((_, i) => {
                         const raw = tableCell(row[i], MAX_COL_WIDTH);
@@ -78,16 +83,18 @@ export function formatTable(result: Pick<DataExplorerResultSet, 'columns' | 'col
                             : raw.padEnd(widths[i]);
                         return ` ${padded} `;
                     })
-                    .join('\u2502') +
-                '\u2502',
+                    .join(BAR) +
+                BAR,
         );
     }
 
     // Bottom border
     lines.push(
-        '\u2514' +
-            widths.map((w) => '\u2500'.repeat(w + 2)).join('\u2534') +
-            '\u2518',
+        muted(
+            '\u2514' +
+                widths.map((w) => '\u2500'.repeat(w + 2)).join('\u2534') +
+                '\u2518',
+        ),
     );
 
     // Summary

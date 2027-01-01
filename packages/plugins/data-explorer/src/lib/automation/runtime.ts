@@ -450,7 +450,7 @@ class AutomationProcessor implements ICliCommandChildProcessor {
                     ? fail('usage', err.message)
                     : fail('error', err instanceof Error ? err.message : String(err));
         }
-        emit(context, mode, outcome);
+        await emit(context, mode, outcome);
     }
 }
 
@@ -471,7 +471,7 @@ function resolveServer(opts: ParsedOptions, context: ICliExecutionContext): CliS
 }
 
 /** Writes an outcome in the mode asked for, and ends the command with the matching exit status. */
-export function emit(context: ICliExecutionContext, mode: OutputMode, result: Outcome): void {
+export async function emit(context: ICliExecutionContext, mode: OutputMode, result: Outcome): Promise<void> {
     const writer = context.writer;
     // The failure sentence in the current language (`errorCode` stays the stable identifier)
     const outcome = localize(result, context.translator);
@@ -488,14 +488,14 @@ export function emit(context: ICliExecutionContext, mode: OutputMode, result: Ou
                 writer.writeln(outcome.csv ? outcome.csv() : '');
                 break;
             default:
-                outcome.human?.();
+                await outcome.human?.();
         }
         return;
     }
     const body = failureBody(outcome);
     context.process.output(body);
     if (mode === 'human') {
-        outcome.human?.();
+        await outcome.human?.();
         writeFailure(context, outcome);
     } else {
         writer.writeln(terminalSafeJson(outcome.data && oneLine(outcome.raw) ? oneLine(outcome.raw)! : JSON.stringify(body)));

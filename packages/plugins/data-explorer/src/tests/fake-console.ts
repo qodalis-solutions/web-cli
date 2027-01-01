@@ -106,6 +106,25 @@ export class FakeConsole {
                 for (const row of rows) out.push(`ROW ${row.join(' | ')}`);
             },
         };
+        // The view of the context: the data as plain lines, like the harness's view
+        const cellText = (c: any): string => (c === null || c === undefined ? '' : typeof c === 'object' ? c.text : String(c));
+        const view = {
+            table: async (columns: any[], rows: any[][], options?: { title?: string; footer?: string }) => {
+                if (options?.title) out.push(options.title);
+                out.push(`TABLE ${columns.map((c) => (typeof c === 'string' ? c : c.header)).join(' | ')}`);
+                for (const row of rows) out.push(`ROW ${row.map(cellText).join(' | ')}`);
+                if (options?.footer) out.push(options.footer);
+            },
+            keyValue: async (entries: any) => {
+                for (const [k, v] of Array.isArray(entries) ? entries : Object.entries(entries)) out.push(`${k}: ${cellText(v)}`);
+            },
+            list: async (items: any[], options?: { title?: string }) => {
+                if (options?.title) out.push(options.title);
+                for (const item of items) out.push(`- ${cellText(item)}`);
+            },
+            section: async (title: string) => void out.push(title),
+            hint: async (text: string) => void out.push(text),
+        };
         const fileTransfer = {
             downloadToBrowser: (name: string, content: string | Blob) => {
                 this.downloads.push({ name, blob: content instanceof Blob ? content : new Blob([content]) });
@@ -117,6 +136,7 @@ export class FakeConsole {
                 get: (token: unknown) => (withFileTransfer && token === ICliFileTransferService_TOKEN ? fileTransfer : undefined),
             },
             writer,
+            view,
             terminal: { write: (t: string) => out.push(t) },
             spinner: { show: () => undefined, hide: () => undefined },
             state: {

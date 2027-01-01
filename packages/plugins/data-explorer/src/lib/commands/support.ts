@@ -32,7 +32,7 @@ export interface ConsoleHost {
     /** Runs a query as if it had been typed. */
     runQuery(query: string): Promise<void>;
     /** Writes one result set in the current output format. */
-    writeResultSet(set: DataExplorerResultSet): void;
+    writeResultSet(set: DataExplorerResultSet): Promise<void>;
 }
 
 export interface ResolvedTerms {

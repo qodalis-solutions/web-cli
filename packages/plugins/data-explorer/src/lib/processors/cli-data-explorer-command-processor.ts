@@ -3,6 +3,7 @@ import {
     CliProcessCommand,
     CliProcessorMetadata,
     CliServerConfig,
+    CliViewColumn,
     DefaultLibraryAuthor,
     ICliCommandAuthor,
     ICliCommandChildProcessor,
@@ -22,7 +23,7 @@ import {
     DataExplorerSourceInfo,
 } from '../models/data-explorer-types';
 import { formatCsv } from '../formatters';
-import { gridCell, hasDuplicateColumns } from '../formatters/cell';
+import { gridCell, hasDuplicateColumns, isNumericType } from '../formatters/cell';
 import { highlightLine } from '../syntax/highlighter';
 import * as api from '../api';
 import { chooseServer, dataBackend } from '../server-command';
@@ -763,7 +764,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                 return;
             }
 
-            this.writeRun(result.data, context);
+            await this.writeRun(result.data, context);
             return;
         }
     }
@@ -788,27 +789,27 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     }
 
     /** Every result set of a run, one after another (each with its statement when there are several), then the messages. */
-    private writeRun(result: DataExplorerResult, context: ICliExecutionContext): void {
+    private async writeRun(result: DataExplorerResult, context: ICliExecutionContext): Promise<void> {
         if (result.executedQuery) {
             context.writer.writeInfo(`Ran as: ${sanitizeLine(result.executedQuery)}`);
         }
         const sets: DataExplorerResultSet[] =
             result.results && result.results.length > 0 ? result.results : [result];
-        sets.forEach((set) => {
+        for (const set of sets) {
             if (sets.length > 1 && set.statement) {
                 context.writer.writeln(dim(firstLine(set.statement)));
             }
-            this.writeResult(set, context);
-        });
+            await this.writeResult(set, context);
+        }
         for (const message of result.messages ?? []) {
             context.writer.writeln(sanitize(message));
         }
     }
 
-    private writeResult(
+    private async writeResult(
         result: DataExplorerResultSet,
         context: ICliExecutionContext,
-    ): void {
+    ): Promise<void> {
         const rawRows = result.rows;
         // Derive columns: use server-provided columns, or extract keys from object rows
         let columns = result.columns ?? [];
@@ -837,8 +838,12 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         switch (this.outputFormat) {
             case DataExplorerOutputFormat.Table: {
                 const rows = this.toArrayRows(rawRows, columns);
-                context.writer.writeTable(
-                    columns.map((c) => sanitizeLine(c)),
+                // Every value of a result is shown: no optional column, no truncation
+                await context.view.table(
+                    columns.map((c, i): CliViewColumn => ({
+                        header: sanitizeLine(c),
+                        ...(isNumericType(result.columnTypes?.[i]) ? { align: 'right' as const } : {}),
+                    })),
                     rows.map((row) => columns.map((_, i) => gridCell(row[i]))),
                 );
                 break;
@@ -1168,66 +1173,36 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
             }
         }
 
-        context.writer.writeln('');
-
         if (!tableName) {
             // Overview: list all tables
-            context.writer.writeln(
-                context.writer.wrapInColor(
-                    `Schema for ${sanitizeLine(schema.source)}:`,
-                    CliForegroundColor.Cyan,
-                ),
+            await context.view.list(
+                tables.map((table) => {
+                    const colCount = table.columns.length;
+                    return `${sanitizeLine(table.name)} (${sanitizeLine(table.type)}, ${colCount} ${colCount !== 1 ? terms.fields : terms.field})`;
+                }),
+                { title: `Schema for ${sanitizeLine(schema.source)}:` },
             );
-            context.writer.writeln('');
-            for (const table of tables) {
-                const colCount = table.columns.length;
-                context.writer.writeln(
-                    `  ${context.writer.wrapInColor(sanitizeLine(table.name), CliForegroundColor.Yellow)} (${sanitizeLine(table.type)}, ${colCount} ${colCount !== 1 ? terms.fields : terms.field})`,
-                );
-            }
-            context.writer.writeln('');
-            context.writer.writeln(
-                context.writer.wrapInColor(
-                    `${tables.length} ${tables.length !== 1 ? terms.objects : terms.object} found. Use \\schema <name> for details.`,
-                    CliForegroundColor.White,
-                ),
+            await context.view.hint(
+                `${tables.length} ${tables.length !== 1 ? terms.objects : terms.object} found. Use \\schema <name> for details.`,
             );
         } else {
             // Detail: show columns for specific table
             for (const table of tables) {
-                context.writer.writeln(
-                    context.writer.wrapInColor(
-                        `${sanitizeLine(table.name)} (${sanitizeLine(table.type)}):`,
-                        CliForegroundColor.Cyan,
-                    ),
+                await context.view.table(
+                    [
+                        { header: 'Column' },
+                        { header: 'Type' },
+                        { header: 'Nullable', optional: true },
+                        { header: 'PK', optional: true },
+                    ],
+                    table.columns.map((col) => [
+                        sanitizeLine(col.name),
+                        sanitizeLine(col.type),
+                        col.nullable ? 'YES' : 'NO',
+                        col.primaryKey ? '*' : '',
+                    ]),
+                    { title: `${sanitizeLine(table.name)} (${sanitizeLine(table.type)}):` },
                 );
-                context.writer.writeln('');
-
-                const names = table.columns.map((c) => sanitizeLine(c.name));
-                const types = table.columns.map((c) => sanitizeLine(c.type));
-                // Column header
-                const nameW = Math.max(6, ...names.map((n) => n.length));
-                const typeW = Math.max(4, ...types.map((t) => t.length));
-                context.writer.writeln(
-                    `  ${context.writer.wrapInColor(
-                        'Column'.padEnd(nameW),
-                        CliForegroundColor.Yellow,
-                    )}  ${context.writer.wrapInColor(
-                        'Type'.padEnd(typeW),
-                        CliForegroundColor.Yellow,
-                    )}  ${context.writer.wrapInColor('Nullable', CliForegroundColor.Yellow)}  ${context.writer.wrapInColor('PK', CliForegroundColor.Yellow)}`,
-                );
-                context.writer.writeln(
-                    `  ${'─'.repeat(nameW)}  ${'─'.repeat(typeW)}  ${'─'.repeat(8)}  ${'─'.repeat(2)}`,
-                );
-
-                table.columns.forEach((col, i) => {
-                    const nullable = col.nullable ? 'YES' : 'NO';
-                    const pk = col.primaryKey ? '*' : '';
-                    context.writer.writeln(
-                        `  ${names[i].padEnd(nameW)}  ${types[i].padEnd(typeW)}  ${nullable.padEnd(8)}  ${pk}`,
-                    );
-                });
             }
         }
     }

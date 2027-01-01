@@ -6,7 +6,7 @@ import { termsOf } from '../commands/support';
 import { fail, succeed } from './outcome';
 import { msg } from './messages';
 import { Invocation, defineCommand, isOutcome } from './runtime';
-import { count, heading } from './render';
+import { count, heading, writeFacts } from './render';
 import { toDot, toMermaid } from './diagram';
 
 const DEFAULT_SIZE = 50;
@@ -61,22 +61,22 @@ export const relationsCommand = defineCommand({
         return succeed(data, {
             raw: result.raw,
             lines: () => data.relations ?? [],
-            human: () => {
+            human: async () => {
                 if (format === 'mermaid') return void writer.writeln(toMermaid(data));
                 if (format === 'dot') return void writer.writeln(toDot(data));
-                writeRelations(inv, data, terms);
+                await writeRelations(inv, data, terms);
             },
         });
     },
 });
 
-function writeRelations(inv: Invocation, data: DataExplorerRelationsResult, terms: ReturnType<typeof termsOf>): void {
+async function writeRelations(inv: Invocation, data: DataExplorerRelationsResult, terms: ReturnType<typeof termsOf>): Promise<void> {
     const writer = inv.context.writer;
     const objects = data.objects ?? [];
     const relations = data.relations ?? [];
     if (relations.length > 0) {
-        writer.writeTable(
-            ['from', 'to', 'rule'],
+        await inv.context.view.table(
+            ['from', 'to', { header: 'rule', optional: true }],
             relations.map((r) => [endOf(r.from), endOf(r.to), ruleOf(r)]),
         );
     }
@@ -125,23 +125,24 @@ export const accessCommand = defineCommand({
     },
 });
 
-function writeAccess(inv: Invocation, d: DataExplorerAccessResult, terms: ReturnType<typeof termsOf>, page: number, size: number): void {
+async function writeAccess(inv: Invocation, d: DataExplorerAccessResult, terms: ReturnType<typeof termsOf>, page: number, size: number): Promise<void> {
     const writer = inv.context.writer;
-    const line = (label: string, value: unknown): void => {
-        if (value !== undefined && value !== null && value !== '') writer.writeln(`  ${label.padEnd(10)}${sanitizeLine(value)}`);
-    };
     const account = d.account ?? { name: '' };
-    heading(writer, sanitizeLine(d.source));
+    await heading(inv.context, sanitizeLine(d.source));
     const details = [account.host ? `host ${account.host}` : '', account.database ? `database ${account.database}` : '', account.superuser ? 'superuser' : ''].filter(Boolean);
-    line('account', `${account.name}${details.length > 0 ? ` (${details.join(', ')})` : ''}`);
-    if ((d.roles ?? []).length > 0) line('roles', d.roles!.join(', '));
-    line('server', `${d.server?.product ?? ''} ${d.server?.version ?? ''}`.trim());
     const s = d.summary;
-    heading(writer, 'Summary');
-    writer.writeTable(['read', 'write', 'ddl', 'admin'], [[sanitizeLine(s?.read ?? ''), sanitizeLine(s?.write ?? ''), sanitizeLine(s?.ddl ?? ''), sanitizeLine(s?.admin ?? '')]]);
-    heading(writer, 'Layers');
-    line('source', d.readOnlySource ? 'read-only (the source\'s own setting: nothing is written through it)' : 'read-write (the source allows writes)');
-    line('account', `read ${s?.read}, write ${s?.write}, ddl ${s?.ddl}, admin ${s?.admin} (what the database lets the account do)`);
+    await writeFacts(inv.context, [
+        ['account', `${account.name}${details.length > 0 ? ` (${details.join(', ')})` : ''}`],
+        ['roles', (d.roles ?? []).length > 0 ? d.roles!.join(', ') : undefined],
+        ['server', `${d.server?.product ?? ''} ${d.server?.version ?? ''}`.trim()],
+    ]);
+    await heading(inv.context, 'Summary');
+    await inv.context.view.table(['read', 'write', 'ddl', 'admin'], [[sanitizeLine(s?.read ?? ''), sanitizeLine(s?.write ?? ''), sanitizeLine(s?.ddl ?? ''), sanitizeLine(s?.admin ?? '')]]);
+    await heading(inv.context, 'Layers');
+    await writeFacts(inv.context, [
+        ['source', d.readOnlySource ? 'read-only (the source\'s own setting: nothing is written through it)' : 'read-write (the source allows writes)'],
+        ['account', `read ${s?.read}, write ${s?.write}, ddl ${s?.ddl}, admin ${s?.admin} (what the database lets the account do)`],
+    ]);
     for (const note of d.notes ?? []) writer.writeInfo(sanitizeLine(note));
 
     const items = d.objects?.items ?? [];
@@ -149,18 +150,18 @@ function writeAccess(inv: Invocation, d: DataExplorerAccessResult, terms: Return
     if (items.length === 0) {
         writer.writeInfo(inv.say(msg('access_no_objects')));
     } else {
-        heading(writer, 'Privileges');
+        await heading(inv.context, 'Privileges');
         const withNamespace = items.some((o) => o.namespace);
-        writer.writeTable(
-            [...(withNamespace ? ['namespace'] : []), terms.object, 'privileges'],
+        await inv.context.view.table(
+            [...(withNamespace ? [{ header: 'namespace', optional: true }] : []), terms.object, 'privileges'],
             items.map((o) => [...(withNamespace ? [sanitizeLine(o.namespace ?? '')] : []), sanitizeLine(o.object), sanitizeLine((o.privileges ?? []).join(', '))]),
+            { footer: `${count(total)} ${total === 1 ? terms.object : terms.objects}` },
         );
-        writer.writeln(writer.wrapInColor(`${count(total)} ${total === 1 ? terms.object : terms.objects}`, CliForegroundColor.White));
         if (page * size < total) writer.writeln(`more: --page ${page + 1}`);
     }
     if ((d.grants ?? []).length > 0) {
-        heading(writer, 'Grants');
-        for (const grant of d.grants!) writer.writeln(`  ${sanitizeLine(grant)}`);
+        await heading(inv.context, 'Grants');
+        await inv.context.view.list(d.grants!.map((grant) => sanitizeLine(grant)));
     } else if (d.grantsHidden === true) {
         writer.writeInfo(inv.say(msg('access_grants_hidden')));
     }

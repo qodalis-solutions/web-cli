@@ -30,13 +30,13 @@ export async function savedCommand(host: ConsoleHost, filter: string, command = 
         return {
             pageCount,
             hasNext: pageCount !== undefined ? position.page < pageCount : items.length >= PAGE_SIZE,
-            render: () => {
+            render: async () => {
                 if (items.length === 0) {
                     writer.writeInfo(filter ? `No saved queries match "${sanitizeLine(filter)}".` : 'No saved queries.');
                     return;
                 }
-                writer.writeTable(
-                    ['name', 'shared', 'owner'],
+                await host.context.view.table(
+                    ['name', { header: 'shared', optional: true }, { header: 'owner', optional: true }],
                     items.map((q) => [
                         sanitizeLine(q.name),
                         q.shared ? 'shared' : '',

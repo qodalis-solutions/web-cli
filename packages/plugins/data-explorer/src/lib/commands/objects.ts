@@ -1,4 +1,3 @@
-import { CliForegroundColor } from '@qodalis/cli-core';
 import { listObjects } from '../api';
 import { runPager } from './pager';
 import { ConsoleHost, formatCount, reportFailure, requireCapability, termsOf } from './support';
@@ -46,7 +45,7 @@ export async function objectsCommand(host: ConsoleHost, filter: string, command 
             hasNext,
             nextCursor: data.nextCursor ?? undefined,
             pageCount,
-            render: () => {
+            render: async () => {
                 if (items.length === 0) {
                     writer.writeInfo(
                         filter
@@ -55,19 +54,23 @@ export async function objectsCommand(host: ConsoleHost, filter: string, command 
                     );
                     return;
                 }
-                writer.writeTable(
-                    ['name', 'type', ...(withRows ? ['rows'] : [])],
+                const count =
+                    data.total !== undefined
+                        ? `${formatCount(data.total)} ${data.total === 1 ? terms.object : terms.objects}`
+                        : `${formatCount(items.length)} ${items.length === 1 ? terms.object : terms.objects} on this page`;
+                await host.context.view.table(
+                    [
+                        'name',
+                        { header: 'type', optional: true },
+                        ...(withRows ? [{ header: 'rows', align: 'right' as const }] : []),
+                    ],
                     items.map((o) => [
                         sanitizeLine(o.name),
                         sanitizeLine(o.subtype ?? o.type),
                         ...(withRows ? [o.rows !== undefined && o.rows !== null ? formatCount(o.rows) : ''] : []),
                     ]),
+                    { footer: count },
                 );
-                const count =
-                    data.total !== undefined
-                        ? `${formatCount(data.total)} ${data.total === 1 ? terms.object : terms.objects}`
-                        : `${formatCount(items.length)} ${items.length === 1 ? terms.object : terms.objects} on this page`;
-                writer.writeln(writer.wrapInColor(count, CliForegroundColor.White));
             },
         };
     });

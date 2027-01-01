@@ -65,8 +65,8 @@ export async function browseCommand(host: ConsoleHost, arg: string, command = '\
             hasNext,
             nextCursor: data.nextCursor ?? undefined,
             pageCount,
-            render: () => {
-                host.writeResultSet(data);
+            render: async () => {
+                await host.writeResultSet(data);
                 if (data.total !== undefined) {
                     writer.writeln(`${formatCount(data.total)} ${data.total === 1 ? terms.object : terms.objects} in total`);
                 }

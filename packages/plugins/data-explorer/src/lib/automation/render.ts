@@ -1,6 +1,7 @@
-import { CliForegroundColor, ICliTerminalWriter } from '@qodalis/cli-core';
+import { CliViewColumn, ICliExecutionContext } from '@qodalis/cli-core';
 import { DataExplorerResult, DataExplorerResultSet } from '../models/data-explorer-types';
 import { csvCell, gridCell, hasDuplicateColumns } from '../formatters/cell';
+import { isNumericType } from '../formatters/cell';
 import { sanitize, sanitizeLine } from '../sanitize';
 
 /** A number as `1,204`. */
@@ -64,7 +65,8 @@ export function csvOfSet(set: DataExplorerResultSet, raw = false): string {
 }
 
 /** One result set for a person: a table, or the affected-rows line, then the summary. */
-export function writeSet(writer: ICliTerminalWriter, set: DataExplorerResultSet): void {
+export async function writeSet(context: ICliExecutionContext, set: DataExplorerResultSet): Promise<void> {
+    const writer = context.writer;
     const columns = columnsOf(set);
     if (columns.length === 0 && set.rows.length === 0) {
         if (set.affectedRows !== undefined && set.affectedRows !== null) {
@@ -76,8 +78,12 @@ export function writeSet(writer: ICliTerminalWriter, set: DataExplorerResultSet)
         return;
     }
     const rows = cellsOf(set, columns);
-    writer.writeTable(
-        columns.map((c) => sanitizeLine(c)),
+    // Every value of a result is shown: no optional column, no truncation
+    await context.view.table(
+        columns.map((c, i): CliViewColumn => ({
+            header: sanitizeLine(c),
+            ...(isNumericType(set.columnTypes?.[i]) ? { align: 'right' as const } : {}),
+        })),
         rows.map((row) => columns.map((_, i) => gridCell(row[i]))),
     );
     writer.writeln(`${sanitizeLine(set.rowCount)} ${set.rowCount === 1 ? 'row' : 'rows'} (${sanitizeLine(set.executionTime)}ms)`);
@@ -85,14 +91,15 @@ export function writeSet(writer: ICliTerminalWriter, set: DataExplorerResultSet)
 }
 
 /** A whole run: every result set (with its statement when there are several), then the messages. */
-export function writeRun(writer: ICliTerminalWriter, answer: DataExplorerResult): void {
+export async function writeRun(context: ICliExecutionContext, answer: DataExplorerResult): Promise<void> {
+    const writer = context.writer;
     if (answer.executedQuery) writer.writeInfo(`Ran as: ${sanitizeLine(answer.executedQuery)}`);
     const sets = setsOf(answer);
     for (const set of sets) {
         if (sets.length > 1 && set.statement) {
             writer.writeln(`\x1b[2m${sanitizeLine(set.statement.split('\n').find((l) => l.trim()) ?? '')}\x1b[0m`);
         }
-        writeSet(writer, set);
+        await writeSet(context, set);
     }
     for (const message of answer.messages ?? []) writer.writeln(sanitize(message));
 }
@@ -101,7 +108,15 @@ export function hasSameNameColumns(set: DataExplorerResultSet): boolean {
     return hasDuplicateColumns(set.columns ?? []);
 }
 
-export function heading(writer: ICliTerminalWriter, text: string): void {
-    writer.writeln('');
-    writer.writeln(writer.wrapInColor(text, CliForegroundColor.Cyan));
+/** A heading of a block of output. */
+export async function heading(context: ICliExecutionContext, text: string): Promise<void> {
+    await context.view.section(text);
+}
+
+/** Label/value facts as a key/value block; an empty value is left out. */
+export async function writeFacts(context: ICliExecutionContext, facts: [string, unknown][]): Promise<void> {
+    const entries = facts
+        .filter(([, value]) => value !== undefined && value !== null && value !== '')
+        .map(([label, value]): [string, string] => [label, sanitizeLine(value)]);
+    if (entries.length > 0) await context.view.keyValue(entries);
 }

@@ -125,7 +125,21 @@ export class Rig {
 
     /** Runs a line through the real engine. */
     async run(line: string): Promise<CliTestResult> {
-        return this.harness.execute(line);
+        const before = this.harness.views.length;
+        const result = await this.harness.execute(line);
+        // The tables of the view (as headers and rows of plain text), where the specs read `tables`
+        const text = (cell: any): string => (cell === null || cell === undefined ? '' : typeof cell === 'object' ? cell.text : String(cell));
+        (result as any).tables = this.harness.views
+            .slice(before)
+            .filter((v) => v.kind === 'table')
+            .map((v) => {
+                const [columns, rows] = v.args as [any[], any[][]];
+                return {
+                    headers: columns.map((c) => (typeof c === 'string' ? c : c.header)),
+                    rows: rows.map((row) => row.map(text)),
+                };
+            });
+        return result;
     }
 
     /** The one JSON line a machine-mode command printed (fails the test when there is more or it is not JSON). */

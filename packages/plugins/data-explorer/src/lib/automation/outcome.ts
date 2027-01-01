@@ -14,7 +14,7 @@ export interface Outcome {
     /** More fields of a failure (`confirmation`, `current`, `available`, ...). */
     extra?: Record<string, unknown>;
     /** The human view (default output). */
-    human?: () => void;
+    human?: () => void | Promise<void>;
     /** One value per line for `--output ndjson`. */
     lines?: () => unknown[];
     /** The text of `--output csv`. */

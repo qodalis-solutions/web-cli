@@ -74,6 +74,17 @@ describe('CliDataExplorerModule', () => {
             expect(output).toContain('\u2502');
         });
 
+        it('draws the headers strong and the rules and borders muted', () => {
+            const output = formatTable(makeResult());
+            const [top, header, separator, row] = output.split('\n');
+            expect(top).toBe(`\x1b[90m${top.replace(/\x1b\[[0-9;]*m/g, '')}\x1b[39m`);
+            expect(header).toContain('\x1b[1mid');
+            expect(header).toContain('\x1b[22m');
+            expect(header).not.toContain('\x1b[36m');
+            expect(separator.startsWith('\x1b[90m\u251C')).toBeTrue();
+            expect(row.startsWith('\x1b[90m\u2502\x1b[39m')).toBeTrue();
+        });
+
         it('should include column headers', () => {
             const result = makeResult();
             const output = formatTable(result);
