@@ -69,6 +69,7 @@ import {
     paneClass,
     panelTabClass,
     panelTabDotClass,
+    panelRootAttributes,
     panelWrapperClass,
     panelWrapperStyle,
     panesContainerClass,
@@ -91,6 +92,7 @@ export type CliPanelOptions = CliEngineOptions & CliPanelConfig;
 /** Everything the template renders, rebuilt once per controller change. */
 interface PanelView {
     wrapperClass: string;
+    rootAttributes: ReturnType<typeof panelRootAttributes>;
     wrapperStyle: Record<string, string>;
     indicators: PanelStatusIndicator[];
     positionOptions: Array<PanelPositionOption & { icon: SvgIcon }>;
@@ -469,6 +471,7 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
         this.s = s;
         this.view = {
             wrapperClass: panelWrapperClass(s),
+            rootAttributes: panelRootAttributes(s),
             wrapperStyle: panelWrapperStyle(s),
             indicators: statusIndicators(s),
             positionOptions: positionOptions(s).map((opt) => ({ ...opt, icon: positionIcon(opt.position, 16) })),

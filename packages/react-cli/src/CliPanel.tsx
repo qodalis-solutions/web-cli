@@ -39,6 +39,7 @@ import {
     paneStyle,
     panelTabClass,
     panelTabDotClass,
+    panelRootAttributes,
     panelWrapperClass,
     panelWrapperStyle,
     panesContainerClass,
@@ -219,7 +220,7 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
                 ref={setRootElement}
                 className={panelWrapperClass(s, props.className)}
                 style={{ ...asStyle(panelWrapperStyle(s)), ...props.style }}
-                data-position={s.position}
+                {...panelRootAttributes(s)}
                 data-resizable={String(s.resizable)}
                 data-closable={String(s.closable)}
                 data-hideable={String(s.hideable)}

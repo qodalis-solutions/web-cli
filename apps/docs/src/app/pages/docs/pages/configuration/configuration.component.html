@@ -656,6 +656,32 @@
   (the header's height, 48px). Inline theme values win over a stylesheet,
   so set either the option or the variables for a given color.
 </p>
+<p>
+  Also part of the styling contract: <code>--cli-panel-tab-bg</code>,
+  <code>--cli-panel-tab-text</code>, <code>--cli-panel-tab-active-bg</code>
+  and <code>--cli-panel-tab-active-text</code> for the tabs,
+  <code>--cli-panel-divider</code> for the separators inside the panel,
+  <code>--cli-panel-overlay-bg</code> for menus and dropdowns,
+  <code>--cli-panel-focus-ring</code>, <code>--cli-panel-z-index</code> (the
+  panel and the hide tab; menus sit 100 above) and the
+  <code>--cli-status-*</code> colors. A variable you do not set keeps the
+  look the panel had before it existed. The root element
+  <code>.cli-panel-wrapper</code> has the attributes
+  <code>data-position</code> (<code>bottom</code>, <code>top</code>,
+  <code>left</code>, <code>right</code>), <code>data-state</code>
+  (<code>open</code>, <code>collapsed</code>, <code>maximized</code>,
+  <code>hidden</code>) and <code>data-theme</code> (<code>dark</code>,
+  <code>light</code>). Everything else in the stylesheet (class names, markup,
+  element order) is internal and may change in any release.
+</p>
+<div class="code-block">
+  <pre><code>.cli-panel-wrapper &#123;
+    --cli-panel-tab-active-bg: #1f2937;
+    --cli-panel-tab-active-text: #fff;
+    --cli-panel-divider: transparent;
+&#125;
+.cli-panel-wrapper[data-state='collapsed'] &#123; opacity: 0.9; &#125;</code></pre>
+</div>
 <h3>Phones and tablets</h3>
 <ul>
   <li>

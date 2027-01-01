@@ -151,6 +151,24 @@ export function panelWrapperStyle(s: CliPanelSnapshot): Record<string, string> {
     return { ...style, ...s.themeStyles };
 }
 
+/** Value of the root element's `data-state` attribute. */
+export type PanelRootState = 'open' | 'collapsed' | 'maximized' | 'hidden';
+
+/**
+ * Attributes of the panel's root element (`.cli-panel-wrapper`); with the variables
+ * listed in the stylesheet's header they are what a host may style. The wrapper
+ * stays in the DOM while the panel is hidden, so it carries `data-state="hidden"`
+ * then, next to the separate hide tab.
+ */
+export function panelRootAttributes(s: CliPanelSnapshot): {
+    'data-position': CliPanelPosition;
+    'data-state': PanelRootState;
+    'data-theme': 'dark' | 'light';
+} {
+    const state: PanelRootState = s.hidden ? 'hidden' : s.maximized ? 'maximized' : s.collapsed ? 'collapsed' : 'open';
+    return { 'data-position': s.position, 'data-state': state, 'data-theme': s.scheme };
+}
+
 export function paneStyle(widthPercent: number): Record<string, string> {
     return { flex: `${widthPercent} 1 0` };
 }

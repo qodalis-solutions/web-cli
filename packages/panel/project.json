@@ -35,7 +35,14 @@
           "zone.js/testing"
         ],
         "karmaConfig": "packages/panel/karma.conf.js",
-        "watch": false
+        "watch": false,
+        "assets": [
+          {
+            "glob": "cli-panel.css",
+            "input": "packages/panel/src/assets",
+            "output": "panel-assets"
+          }
+        ]
       },
       "dependsOn": [
         "^build"

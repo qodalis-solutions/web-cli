@@ -1,24 +1,57 @@
 /* Qodalis CLI Panel — shared styles for React, Vue, Angular and vanilla JS
  *
- * Colors, font and corners come from these custom properties; the fallbacks
- * below are the dark palette. The panel's `theme` option sets them inline on the
- * panel, its hide tab, dropdowns and context menu (see CliPanelConfig.theme).
- * Without that option a stylesheet can set them on `.cli-panel-wrapper,
- * .cli-panel-hide-tab, .cli-panel-context-menu, .cli-panel-header-menu,
- * .cli-panel-send-key-menu, .cli-panel-services-dropdown`:
+ * THE STYLING CONTRACT. What a host may rely on, in every 3.x release:
+ *
+ * Colors, font and corners come from the custom properties below; the fallbacks
+ * in this file are the dark palette. The panel's `theme` option sets the palette
+ * inline on the panel, its hide tab, dropdowns and context menu (see
+ * CliPanelConfig.theme). Without that option a stylesheet can set them on
+ * `.cli-panel-wrapper, .cli-panel-hide-tab, .cli-panel-context-menu,
+ * .cli-panel-header-menu, .cli-panel-send-key-menu, .cli-panel-services-dropdown`.
+ * A variable that is not set keeps today's look (each new one falls back to the
+ * variable or value that was there before it existed).
+ *
+ * Palette:
  *   --cli-panel-bg                 panel background behind the terminals
  *   --cli-panel-header-bg          header, tab bar and menus
- *   --cli-panel-border             borders and separators
+ *   --cli-panel-border             borders of the panel and its controls
  *   --cli-panel-text               text
  *   --cli-panel-text-secondary     labels, inactive tabs, icons
  *   --cli-panel-accent             active tab, focus rings, highlights
- *   --cli-btn-hover-bg             buttons and menu items under the pointer
- *   --cli-btn-active-bg            pressed buttons, selected items
  *   --cli-panel-danger             destructive items and errors
  *   --cli-panel-shadow             shadow color of the panel, menus and hide tab
+ *   --cli-btn-hover-bg             buttons and menu items under the pointer
+ *   --cli-btn-active-bg            pressed buttons, selected items
+ * Shape and placement:
  *   --cli-panel-font               font of the chrome (not the terminal)
  *   --cli-panel-radius             corner radius of buttons, tabs and menus (8px)
  *   --cli-panel-header-size        height of the header (its width when docked left or right)
+ *   --cli-panel-bottom-offset      space kept below a bottom-docked panel (a host's own bar)
+ *   --cli-panel-z-index            stacking of the panel and the hide tab (1000); menus sit 100 above it
+ * Tabs and surfaces:
+ *   --cli-panel-tab-bg             inactive tab (transparent)
+ *   --cli-panel-tab-text           inactive tab label (--cli-panel-text-secondary)
+ *   --cli-panel-tab-active-bg      active tab (--cli-panel-bg)
+ *   --cli-panel-tab-active-text    active tab label (--cli-panel-text)
+ *   --cli-panel-divider            separators inside the panel: tab bar, header, status items, menu rules (--cli-panel-border)
+ *   --cli-panel-overlay-bg         menus and dropdowns (--cli-panel-header-bg)
+ *   --cli-panel-focus-ring         keyboard focus outline (--cli-panel-accent)
+ * Status:
+ *   --cli-status-idle              idle and success dots and text
+ *   --cli-status-running           running dots, text and the glow line's core
+ *   --cli-status-error             error dots and text
+ *   --cli-status-neutral           unknown state
+ *   --cli-status-glow              the glow line along the panel while a command runs
+ *   --cli-status-glow-tint         the tint that line shades towards mid-way (#c4b5fd)
+ *
+ * Root attributes, on `.cli-panel-wrapper`:
+ *   data-position                  bottom | top | left | right
+ *   data-state                     open | collapsed | maximized | hidden (the panel stays in the
+ *                                  page, display none, while the separate hide tab is shown)
+ *   data-theme                     dark | light, the scheme of the panel's chrome
+ * The classes `collapsed` and `maximized` stay too.
+ *
+ * Everything else in this file (class names, markup, element order) is internal and may change in any release.
  */
 
 /* ─── Wrapper ────────────────────────────────────────────── */
@@ -54,7 +87,7 @@
   border-top: 1px solid var(--cli-panel-border, #1e293b);
   display: flex;
   flex-direction: column;
-  z-index: 1000;
+  z-index: var(--cli-panel-z-index, 1000);
   font-family: var(
     --cli-panel-font,
     -apple-system,
@@ -70,7 +103,8 @@
   border-radius: 12px 12px 0 0;
 }
 
-.cli-panel-wrapper.collapsed {
+.cli-panel-wrapper.collapsed,
+.cli-panel-wrapper[data-state="collapsed"] {
   transform: translateY(calc(100% - var(--cli-panel-header-size)));
   /* only the header shows: the rest would cover a host's bar under --cli-panel-bottom-offset */
   clip-path: inset(0 0 calc(100% - var(--cli-panel-header-size)) 0);
@@ -213,7 +247,7 @@
 .cli-panel-tab:focus-visible,
 .cli-panel-add-tab:focus-visible,
 .cli-panel-hide-tab:focus-visible {
-  outline: 2px solid var(--cli-panel-accent, #818cf8);
+  outline: 2px solid var(--cli-panel-focus-ring, var(--cli-panel-accent, #818cf8));
   outline-offset: 1px;
 }
 
@@ -255,7 +289,7 @@
   height: 40px;
   padding: 0 8px 0 10px;
   gap: 6px;
-  border-bottom: 1px solid var(--cli-panel-border, #1e293b);
+  border-bottom: 1px solid var(--cli-panel-divider, var(--cli-panel-border, #1e293b));
   overflow-x: auto;
   overflow-y: hidden;
   flex-shrink: 0;
@@ -286,10 +320,10 @@
   height: 28px;
   padding: 0 6px 0 10px;
   cursor: pointer;
-  background: transparent;
+  background: var(--cli-panel-tab-bg, transparent);
   border: 1px solid transparent;
   border-radius: var(--cli-panel-radius, 8px);
-  color: var(--cli-panel-text-secondary, #94a3b8);
+  color: var(--cli-panel-tab-text, var(--cli-panel-text-secondary, #94a3b8));
   font-size: 0.8125rem;
   font-family: inherit;
   white-space: nowrap;
@@ -305,9 +339,9 @@
 }
 
 .cli-panel-tab.active {
-  background-color: var(--cli-panel-bg, #070b14);
+  background-color: var(--cli-panel-tab-active-bg, var(--cli-panel-bg, #070b14));
   border-color: var(--cli-panel-border, #1e293b);
-  color: var(--cli-panel-text, #e2e8f0);
+  color: var(--cli-panel-tab-active-text, var(--cli-panel-text, #e2e8f0));
   font-weight: 500;
   box-shadow: 0 1px 2px var(--cli-panel-shadow, rgba(0, 0, 0, 0.4));
 }
@@ -432,8 +466,8 @@
 /* Rendered outside the panel (like the context menu), so it carries the theme's variables */
 .cli-panel-header-menu {
   position: fixed;
-  z-index: 1100;
-  background-color: var(--cli-panel-header-bg, #0f1623);
+  z-index: calc(var(--cli-panel-z-index, 1000) + 100);
+  background-color: var(--cli-panel-overlay-bg, var(--cli-panel-header-bg, #0f1623));
   border: 1px solid var(--cli-panel-border, #1e293b);
   border-radius: calc(var(--cli-panel-radius, 8px) + 2px);
   padding: 4px 0;
@@ -529,7 +563,7 @@
 
 .cli-panel-header-menu-separator {
   height: 1px;
-  background-color: var(--cli-panel-border, #1e293b);
+  background-color: var(--cli-panel-divider, var(--cli-panel-border, #1e293b));
   margin: 4px 0;
 }
 
@@ -537,8 +571,8 @@
 
 .cli-panel-context-menu {
   position: fixed;
-  z-index: 1100;
-  background-color: var(--cli-panel-header-bg, #0f1623);
+  z-index: calc(var(--cli-panel-z-index, 1000) + 100);
+  background-color: var(--cli-panel-overlay-bg, var(--cli-panel-header-bg, #0f1623));
   border: 1px solid var(--cli-panel-border, #1e293b);
   border-radius: var(--cli-panel-radius, 6px);
   padding: 4px 0;
@@ -590,7 +624,7 @@
 
 .cli-panel-context-menu-separator {
   height: 1px;
-  background-color: var(--cli-panel-border, #1e293b);
+  background-color: var(--cli-panel-divider, var(--cli-panel-border, #1e293b));
   margin: 4px 0;
 }
 
@@ -716,14 +750,15 @@
   flex-direction: column-reverse;
 }
 
-.cli-panel-wrapper[data-position="top"].collapsed {
+.cli-panel-wrapper[data-position="top"].collapsed,
+.cli-panel-wrapper[data-position="top"][data-state="collapsed"] {
   transform: translateY(calc(-100% + var(--cli-panel-header-size)));
   clip-path: none;
 }
 
 .cli-panel-wrapper[data-position="top"] .cli-panel-header-content {
   border-bottom: none;
-  border-top: 1px solid var(--cli-panel-border, #1e293b);
+  border-top: 1px solid var(--cli-panel-divider, var(--cli-panel-border, #1e293b));
 }
 
 .cli-panel-wrapper[data-position="top"] .cli-panel-resize-bar {
@@ -749,7 +784,8 @@
   flex-direction: row-reverse;
 }
 
-.cli-panel-wrapper[data-position="left"].collapsed {
+.cli-panel-wrapper[data-position="left"].collapsed,
+.cli-panel-wrapper[data-position="left"][data-state="collapsed"] {
   transform: translateX(calc(-100% + var(--cli-panel-header-size)));
   clip-path: none;
 }
@@ -818,7 +854,8 @@
   flex-direction: row;
 }
 
-.cli-panel-wrapper[data-position="right"].collapsed {
+.cli-panel-wrapper[data-position="right"].collapsed,
+.cli-panel-wrapper[data-position="right"][data-state="collapsed"] {
   transform: translateX(calc(100% - var(--cli-panel-header-size)));
   clip-path: none;
 }
@@ -884,7 +921,7 @@
 
 .cli-panel-hide-tab {
   position: fixed;
-  z-index: 1000;
+  z-index: var(--cli-panel-z-index, 1000);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1074,11 +1111,11 @@
   top: auto;
   right: 0;
   left: auto;
-  background-color: var(--cli-panel-header-bg, #0f1623);
+  background-color: var(--cli-panel-overlay-bg, var(--cli-panel-header-bg, #0f1623));
   border: 1px solid var(--cli-panel-border, #1e293b);
   border-radius: var(--cli-panel-radius, 6px);
   box-shadow: 0 8px 24px var(--cli-panel-shadow, rgba(0, 0, 0, 0.4));
-  z-index: 1100;
+  z-index: calc(var(--cli-panel-z-index, 1000) + 100);
   min-width: 120px;
   overflow: hidden;
   display: flex;
@@ -1142,8 +1179,8 @@
 /* Rendered outside the panel (like the ⋮ menu), so it carries the theme's variables */
 .cli-panel-send-key-menu {
   position: fixed;
-  z-index: 1100;
-  background-color: var(--cli-panel-header-bg, #0f1623);
+  z-index: calc(var(--cli-panel-z-index, 1000) + 100);
+  background-color: var(--cli-panel-overlay-bg, var(--cli-panel-header-bg, #0f1623));
   border: 1px solid var(--cli-panel-border, #1e293b);
   border-radius: calc(var(--cli-panel-radius, 8px) + 2px);
   padding: 4px 0;
@@ -1211,7 +1248,7 @@
 
 .cli-panel-send-key-separator {
   height: 1px;
-  background-color: var(--cli-panel-border, #1e293b);
+  background-color: var(--cli-panel-divider, var(--cli-panel-border, #1e293b));
   margin: 4px 0;
 }
 
@@ -1234,11 +1271,11 @@
   top: auto;
   right: 0;
   left: auto;
-  background-color: var(--cli-panel-header-bg, #0f1623);
+  background-color: var(--cli-panel-overlay-bg, var(--cli-panel-header-bg, #0f1623));
   border: 1px solid var(--cli-panel-border, #1e293b);
   border-radius: var(--cli-panel-radius, 6px);
   box-shadow: 0 8px 24px var(--cli-panel-shadow, rgba(0, 0, 0, 0.4));
-  z-index: 1100;
+  z-index: calc(var(--cli-panel-z-index, 1000) + 100);
   min-width: 180px;
   max-height: min(360px, calc(var(--cli-panel-visible-height, 100vh) - 80px));
   overflow-y: auto;
@@ -1297,7 +1334,7 @@
 .cli-panel-theme-dropdown-separator {
   flex-shrink: 0;
   height: 1px;
-  background-color: var(--cli-panel-border, #1e293b);
+  background-color: var(--cli-panel-divider, var(--cli-panel-border, #1e293b));
   margin: 4px 0;
 }
 
@@ -1361,7 +1398,7 @@
 
 .cli-panel-theme-dropdown-color input[type="color"]:focus-visible,
 .cli-panel-header-menu-color input[type="color"]:focus-visible {
-  outline: 2px solid var(--cli-panel-accent, #818cf8);
+  outline: 2px solid var(--cli-panel-focus-ring, var(--cli-panel-accent, #818cf8));
   outline-offset: 1px;
 }
 
@@ -1414,7 +1451,7 @@
 }
 
 .cli-panel-status-item + .cli-panel-status-item {
-  border-left: 1px solid var(--cli-panel-border, #1e293b);
+  border-left: 1px solid var(--cli-panel-divider, var(--cli-panel-border, #1e293b));
 }
 
 .cli-panel-status-dot {
@@ -1514,7 +1551,7 @@
 }
 
 .cli-panel-status-stop:focus-visible {
-  outline: 2px solid var(--cli-panel-accent, #818cf8);
+  outline: 2px solid var(--cli-panel-focus-ring, var(--cli-panel-accent, #818cf8));
   outline-offset: 1px;
 }
 
@@ -1612,11 +1649,11 @@
 
 .cli-panel-services-dropdown {
   position: fixed;
-  background-color: var(--cli-panel-header-bg, #0f1623);
+  background-color: var(--cli-panel-overlay-bg, var(--cli-panel-header-bg, #0f1623));
   border: 1px solid var(--cli-panel-border, #1e293b);
   border-radius: calc(var(--cli-panel-radius, 6px) + 2px);
   box-shadow: 0 8px 24px var(--cli-panel-shadow, rgba(0, 0, 0, 0.4));
-  z-index: 1100;
+  z-index: calc(var(--cli-panel-z-index, 1000) + 100);
   min-width: 260px;
   max-width: 380px;
   overflow: hidden;
@@ -1640,7 +1677,7 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--cli-panel-text-secondary, rgba(255, 255, 255, 0.5));
-  border-bottom: 1px solid var(--cli-panel-border, #1e293b);
+  border-bottom: 1px solid var(--cli-panel-divider, var(--cli-panel-border, #1e293b));
 }
 
 .cli-panel-services-dropdown-list {
@@ -1672,7 +1709,7 @@
   align-items: flex-start;
   gap: 10px;
   padding: 10px 14px;
-  border-bottom: 1px solid var(--cli-panel-border, rgba(255, 255, 255, 0.04));
+  border-bottom: 1px solid var(--cli-panel-divider, var(--cli-panel-border, rgba(255, 255, 255, 0.04)));
   transition: background-color 0.15s ease;
 }
 
@@ -1764,7 +1801,7 @@
 }
 
 .cli-panel-svc-stop:focus-visible {
-  outline: 2px solid var(--cli-panel-accent, #818cf8);
+  outline: 2px solid var(--cli-panel-focus-ring, var(--cli-panel-accent, #818cf8));
   outline-offset: 1px;
 }
 
@@ -1791,7 +1828,7 @@
   left: 0;
   right: 0;
   height: 2px;
-  background: linear-gradient(90deg, transparent, var(--cli-status-glow, var(--cli-panel-accent, #818cf8)), color-mix(in srgb, var(--cli-panel-accent, #818cf8) 60%, #c4b5fd), var(--cli-status-glow, var(--cli-panel-accent, #818cf8)), transparent);
+  background: linear-gradient(90deg, transparent, var(--cli-status-glow, var(--cli-panel-accent, #818cf8)), color-mix(in srgb, var(--cli-panel-accent, #818cf8) 60%, var(--cli-status-glow-tint, #c4b5fd)), var(--cli-status-glow, var(--cli-panel-accent, #818cf8)), transparent);
   background-size: 200% 100%;
   opacity: 0.4;
   animation: cliGlowShift 8s ease-in-out infinite;
@@ -1812,7 +1849,7 @@
   right: 0;
   width: 2px;
   height: 100%;
-  background: linear-gradient(180deg, transparent, var(--cli-status-glow, var(--cli-panel-accent, #818cf8)), color-mix(in srgb, var(--cli-panel-accent, #818cf8) 60%, #c4b5fd), var(--cli-status-glow, var(--cli-panel-accent, #818cf8)), transparent);
+  background: linear-gradient(180deg, transparent, var(--cli-status-glow, var(--cli-panel-accent, #818cf8)), color-mix(in srgb, var(--cli-panel-accent, #818cf8) 60%, var(--cli-status-glow-tint, #c4b5fd)), var(--cli-status-glow, var(--cli-panel-accent, #818cf8)), transparent);
   background-size: 100% 200%;
 }
 
@@ -1823,7 +1860,7 @@
   right: auto;
   width: 2px;
   height: 100%;
-  background: linear-gradient(180deg, transparent, var(--cli-status-glow, var(--cli-panel-accent, #818cf8)), color-mix(in srgb, var(--cli-panel-accent, #818cf8) 60%, #c4b5fd), var(--cli-status-glow, var(--cli-panel-accent, #818cf8)), transparent);
+  background: linear-gradient(180deg, transparent, var(--cli-status-glow, var(--cli-panel-accent, #818cf8)), color-mix(in srgb, var(--cli-panel-accent, #818cf8) 60%, var(--cli-status-glow-tint, #c4b5fd)), var(--cli-status-glow, var(--cli-panel-accent, #818cf8)), transparent);
   background-size: 100% 200%;
 }
 

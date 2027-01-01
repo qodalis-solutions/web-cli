@@ -12,6 +12,11 @@ Qodalis CLI gets a refreshed default look. The look is resolved once per page lo
 - **Welcome banner:** one line under the modern look (`Qodalis CLI <version> · type help to start`). The 3.6 banner (art, copyright, documentation link) is written under `look: 'legacy'`, from a lazy chunk. `welcome.message` and `show` work as before.
 - **Prompt:** `path ❯` under the modern look. The user name is muted (dropped under 60 columns), a context processor keeps its accent colour, and `❯` is red after a command that failed (its exit code; 130 after Ctrl+C or Esc). The legacy look keeps `user:path$ `. Scripts and tests that wait for `$ ` must wait for `❯` or set `look: 'legacy'`.
 
+**Panel**
+
+- **Styling contract** of `@qodalis/cli-panel`: the variables and root attributes a host may style are written down in the header of `cli-panel.css`, in the AI guide and in the docs, and a spec fails when one disappears. New variables for what was hard-coded: `--cli-panel-tab-bg`, `-tab-text`, `-tab-active-bg`, `-tab-active-text`, `--cli-panel-divider`, `--cli-panel-overlay-bg`, `--cli-panel-focus-ring`, `--cli-panel-z-index` (menus sit 100 above it) and `--cli-status-glow-tint`. Each falls back to the value or variable the stylesheet used before, so a host that sets none of them sees no change.
+- **Root attributes:** `.cli-panel-wrapper` carries `data-position`, `data-state` (`open|collapsed|maximized|hidden`) and `data-theme` (`dark|light`) in the Angular, React and Vue panels (`panelRootAttributes(snapshot)`); the classes `collapsed` and `maximized` stay.
+
 **One output style**
 
 - **`context.view`** (`ICliOutputView`, cli-core) draws tables, key/value blocks, trees, lists, sections, errors and hints in one style, with `badge()` and `ready()`. A table fits the terminal: columns marked `truncate` shrink, `optional` columns drop from the right, and what still does not fit folds into records. Always `await` a call. If the renderer chunk cannot load, the view falls back to the writer methods. The existing writer methods are unchanged.

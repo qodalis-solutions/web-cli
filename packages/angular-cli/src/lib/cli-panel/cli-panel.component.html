@@ -33,7 +33,9 @@
     #panelWrapper
     [class]="view.wrapperClass"
     [ngStyle]="view.wrapperStyle"
-    [attr.data-position]="s.position"
+    [attr.data-position]="view.rootAttributes['data-position']"
+    [attr.data-state]="view.rootAttributes['data-state']"
+    [attr.data-theme]="view.rootAttributes['data-theme']"
     [attr.data-resizable]="s.resizable"
     [attr.data-closable]="s.closable"
     [attr.data-hideable]="s.hideable"
