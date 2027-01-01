@@ -1392,6 +1392,10 @@ export const roTranslations: Record<string, string> = {
     'cli.services.none': 'Niciun serviciu în fundal înregistrat',
     'cli.services.list_hint':
         'services info <name> pentru detalii, services logs <name> pentru jurnalul lui',
+    'cli.services.tab_overview': 'Prezentare',
+    'cli.services.tab_logs': 'Jurnal',
+    'cli.services.info_tabs_hint': 'services info {name} --tabs pentru a răsfoi',
+    'cli.services.help.info_tabs': 'Detaliile și jurnalul ca file (și -t)',
     'cli.services.no_logs': 'Nicio intrare de jurnal pentru serviciul „{name}”',
     'cli.services.unknown': 'Niciun serviciu numit „{name}”',
     'cli.services.did_you_mean': 'Ați vrut să scrieți: {names}? (services list le arată pe toate)',

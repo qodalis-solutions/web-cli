@@ -108,7 +108,8 @@ describe('fullPreset against the 2.16 command list', () => {
             if (c.name === 'history') return sub(c, 'search', (s) => ({ ...s, acceptsValue: true }));
             if (c.name === 'ps') return { ...c, parameters: [flag('all', 'a'), flag('running', 'r')] };
             if (c.name === 'services') {
-                return sub(c, 'logs', (s) => ({ ...s, parameters: [flag('follow', 'f'), flag('limit', 'n', 'number')] }));
+                const logs = sub(c, 'logs', (s) => ({ ...s, parameters: [flag('follow', 'f'), flag('limit', 'n', 'number')] }));
+                return sub(logs, 'info', (s) => ({ ...s, parameters: [flag('tabs', 't')] }));
             }
             return c;
         });

@@ -223,6 +223,51 @@ describe('services command', () => {
             expect(result.output).toContain('disk full');
         });
 
+        it('ends with a hint to browse it as tabs, on a terminal', async () => {
+            await seed();
+            await harness.execute('services info heartbeat');
+            expect(said('hint')).toContain('services info heartbeat --tabs to browse');
+            expect(harness.views.some((v) => v.kind === 'tabs')).toBeFalse();
+        });
+
+        it('gives programs no hint and no tabs', async () => {
+            await seed();
+            await harness.execute('services info heartbeat | sink');
+            expect(said('hint')).not.toContain('--tabs');
+            expect(sunk.join('\n')).toContain('Last log');
+        });
+
+        it('--tabs (-t) shows Overview and Logs with the count as a tabbed view', async () => {
+            await seed();
+            for (const flag of ['--tabs', '-t']) {
+                harness.views.length = 0;
+                await harness.execute(`services info heartbeat ${flag}`);
+                const call = harness.views.find((v) => v.kind === 'tabs')!;
+                expect(call).toBeDefined();
+                const [tabs, options] = call.args as [any[], any];
+                expect(tabs.map((t) => t.title)).toEqual(['Overview', 'Logs']);
+                expect(tabs.map((t) => t.badge)).toEqual([undefined, '5']);
+                expect(options.title).toBe('services \u00b7 heartbeat');
+                expect(said('hint')).not.toContain('--tabs');
+            }
+        });
+
+        it('--tabs captured prints the sections: the details, then the log', async () => {
+            await seed();
+            await harness.execute('services info heartbeat --tabs | sink');
+            const text = sunk.join('\n');
+            expect(text).toContain('Overview');
+            expect(text).toContain('The heartbeat daemon');
+            expect(text).toContain('Logs');
+            expect(text).toMatch(/\d\d:\d\d:\d\d info heartbeat 5/);
+        });
+
+        it('--tabs on an unknown service is the same error', async () => {
+            await harness.execute('services info nope --tabs');
+            expect(said('error')).toContain('No service named "nope"');
+            expect(harness.views.some((v) => v.kind === 'tabs')).toBeFalse();
+        });
+
         it('an unknown service is an error with a hint', async () => {
             const result = await harness.execute('services info nope');
             expect(said('error')).toContain('No service named "nope"');

@@ -1489,6 +1489,10 @@ export const ptTranslations: Record<string, string> = {
     'cli.services.none': 'Nenhum serviço em segundo plano registado',
     'cli.services.list_hint':
         'services info <name> para os detalhes, services logs <name> para o seu registo',
+    'cli.services.tab_overview': 'Resumo',
+    'cli.services.tab_logs': 'Registo',
+    'cli.services.info_tabs_hint': 'services info {name} --tabs para explorar',
+    'cli.services.help.info_tabs': 'Os detalhes e o registo em separadores (também -t)',
     'cli.services.no_logs': 'Sem entradas de registo para o serviço «{name}»',
     'cli.services.unknown': 'Nenhum serviço com o nome «{name}»',
     'cli.services.did_you_mean': 'Quis dizer: {names}? (services list mostra todos)',

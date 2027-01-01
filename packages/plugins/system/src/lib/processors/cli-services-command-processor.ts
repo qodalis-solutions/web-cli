@@ -7,6 +7,7 @@ import {
     ICliCommandParameterDescriptor,
     ICliCommandProcessor,
     ICliExecutionContext,
+    ICliOutputView,
     ICliServiceLogEntry,
     CliForegroundColor,
     joinShellWords,
@@ -386,10 +387,14 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
 
     // ── info ──────────────────────────────────────────────────
     private infoProcessor(): ICliCommandProcessor {
+        const parameters: ICliCommandParameterDescriptor[] = [
+            { name: 'tabs', aliases: ['t'], description: 'Browse the details and the log as tabs', type: 'boolean', required: false },
+        ];
         return {
             command: 'info',
             description: 'Show detailed information about a service',
             valueRequired: true,
+            parameters,
             processCommand: async (
                 command: CliProcessCommand,
                 context: ICliExecutionContext,
@@ -430,19 +435,56 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                     entries.push(['Last log', `${formatClock(last.timestamp)}  ${last.level}  ${last.message}`]);
                 }
 
+                const overview = async (view: ICliOutputView) => {
+                    await view.section(
+                        `${info.name}  ${view.badge(
+                            { running: 'running', done: 'success', failed: 'error', stopped: 'off' }[info.status as string] as any ?? 'pending',
+                            info.status,
+                        )}`,
+                    );
+                    await view.keyValue(entries);
+                };
+
                 await context.view.ready();
-                await context.view.section(
-                    `${info.name}  ${context.view.badge(
-                        { running: 'running', done: 'success', failed: 'error', stopped: 'off' }[info.status as string] as any ?? 'pending',
-                        info.status,
-                    )}`,
-                );
-                await context.view.keyValue(entries);
+                if (command.args['tabs'] || command.args['t']) {
+                    let logs: ICliServiceLogEntry[] = [];
+                    try {
+                        logs = context.backgroundServices.getLogs(name, 50);
+                    } catch {
+                        // no log for this service
+                    }
+                    await context.view.tabs(
+                        [
+                            { title: tr(context, 'cli.services.tab_overview', 'Overview'), render: overview },
+                            {
+                                title: tr(context, 'cli.services.tab_logs', 'Logs'),
+                                badge: String(logs.length),
+                                render: async (view, writer) => {
+                                    if (logs.length === 0) {
+                                        await view.hint(tr(context, 'cli.services.no_logs', "No log entries for service '{name}'", { name }));
+                                    }
+                                    for (const entry of logs) writer.writeln(logLine(context, entry));
+                                },
+                            },
+                        ],
+                        { title: `services \u00b7 ${info.name}` },
+                    );
+                    return;
+                }
+                await overview(context.view);
+                if (!isCaptured(context)) {
+                    await context.view.hint(
+                        tr(context, 'cli.services.info_tabs_hint', 'services info {name} --tabs to browse', { name: info.name }),
+                    );
+                }
             },
             writeDescription: (context: ICliExecutionContext) => {
                 context.writer.writeln('Show detailed information about a specific background service');
                 context.writer.writeln();
-                writeUsage(context, [['services info <name>', tr(context, 'cli.services.help.info_name', 'The name of the service, as services list shows it')]]);
+                writeUsage(context, [
+                    ['services info <name>', tr(context, 'cli.services.help.info_name', 'The name of the service, as services list shows it')],
+                    ['services info <name> --tabs', tr(context, 'cli.services.help.info_tabs', 'The details and the log as tabs (also -t)')],
+                ]);
                 context.writer.writeln();
                 writeExamples(context, [['services info heartbeat', tr(context, 'cli.services.help.info_example', 'Status, PID, start time and last log of heartbeat')]]);
             },

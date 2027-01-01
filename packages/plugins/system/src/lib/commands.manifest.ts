@@ -98,6 +98,15 @@ export const manifest: CliLazyCommandManifest[] = [
                 command: 'info',
                 description: 'Show detailed information about a service',
                 valueRequired: true,
+                parameters: [
+                    {
+                        name: 'tabs',
+                        aliases: ['t'],
+                        description: 'Browse the details and the log as tabs',
+                        type: 'boolean',
+                        required: false,
+                    },
+                ],
             },
         ],
     },
