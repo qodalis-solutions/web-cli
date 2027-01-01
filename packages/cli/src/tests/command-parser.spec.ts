@@ -1215,6 +1215,7 @@ describe('CapturingTerminalWriter stderr capture', () => {
             writeLink: () => {},
             writeBox: () => {},
             writeIndented: () => {},
+            writeImage: async () => {},
         } as ICliTerminalWriter;
     }
 

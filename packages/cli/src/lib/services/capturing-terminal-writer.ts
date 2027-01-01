@@ -1,9 +1,11 @@
 import {
     CliBackgroundColor,
     CliForegroundColor,
+    CliImageOptions,
     ICliTerminalWriter,
     stripAnsi,
 } from '@qodalis/cli-core';
+import { imageFallback } from './cli-terminal-writer';
 
 /**
  * A terminal writer wrapper that captures "stdout-equivalent" output
@@ -171,6 +173,16 @@ export class CapturingTerminalWriter implements ICliTerminalWriter {
     ): void {
         this.captureText(items);
         this.show(() => this.inner.writeColumns(items, options));
+    }
+
+    writeImage(
+        source: Blob | HTMLCanvasElement | string,
+        options?: CliImageOptions,
+    ): Promise<void> {
+        this._lines.push(imageFallback(options));
+        return this.hidden
+            ? Promise.resolve()
+            : this.inner.writeImage(source, options);
     }
 
     writeLink(text: string, url: string): void {

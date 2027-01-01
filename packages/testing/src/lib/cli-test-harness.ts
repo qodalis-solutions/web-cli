@@ -72,6 +72,8 @@ export interface CliTestResult {
     tables: { headers: string[]; rows: string[][] }[];
     /** Captured list outputs from writeList() calls */
     lists: string[][];
+    /** The images the command wrote with writeImage() (the text `[image: alt]` is in stdout) */
+    images: { alt?: string; width?: number; height?: number }[];
 }
 
 /**
@@ -327,6 +329,7 @@ export class CliTestHarness {
             exitCode: context.process.exitCode,
             data: context.process.data,
             tables: writer.tables,
+            images: writer.images,
             lists: writer.lists,
         };
     }
@@ -540,6 +543,7 @@ interface TestWriter extends ICliTerminalWriter {
     stderr: string[];
     tables: { headers: string[]; rows: string[][] }[];
     lists: string[][];
+    images: { alt?: string; width?: number; height?: number }[];
 }
 
 function createTestWriter(): TestWriter {
@@ -547,12 +551,14 @@ function createTestWriter(): TestWriter {
     const stderr: string[] = [];
     const tables: { headers: string[]; rows: string[][] }[] = [];
     const lists: string[][] = [];
+    const images: { alt?: string; width?: number; height?: number }[] = [];
 
     return {
         stdout,
         stderr,
         tables,
         lists,
+        images,
         write(text: string) { stdout.push(text); },
         writeln(text?: string) { stdout.push(text ?? ''); },
         writeSuccess(msg: string) { stdout.push(`[success] ${msg}`); },
@@ -593,6 +599,10 @@ function createTestWriter(): TestWriter {
         },
         writeLink(text: string, _url: string) {
             stdout.push(text);
+        },
+        async writeImage(_source: unknown, options?: { alt?: string; width?: number; height?: number }) {
+            images.push({ ...options });
+            stdout.push(options?.alt ? `[image: ${options.alt}]` : '[image]');
         },
         writeBox(content: string | string[], _options?: any) {
             const lines = Array.isArray(content) ? content : [content];

@@ -50,6 +50,7 @@ function createStubWriter(): ICliTerminalWriter & { written: string[]; keyValues
         writeLink(_text: string, _url: string) {},
         writeBox(_content: string | string[], _options?: any) {},
         writeIndented(_text: string, _level?: number) {},
+        async writeImage() {},
     };
 }
 

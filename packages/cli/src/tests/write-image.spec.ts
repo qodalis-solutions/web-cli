@@ -1,0 +1,134 @@
+import { Terminal } from '@xterm/xterm';
+import { CliTerminalWriter, imageChunks } from '../lib/services/cli-terminal-writer';
+import { CapturingTerminalWriter } from '../lib/services/capturing-terminal-writer';
+import { addonOf } from '../lib/images';
+import { CliTestHarness } from '@qodalis/cli-testing';
+
+const canvas = (w = 40, h = 20) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    c.getContext('2d')!.fillRect(0, 0, w, h);
+    return c;
+};
+const flush = (t: Terminal) => new Promise<void>((r) => t.write('', r));
+const lines = (t: Terminal) => {
+    const b = t.buffer.active;
+    return Array.from({ length: b.length }, (_, i) => b.getLine(i)!.translateToString(true));
+};
+
+describe('writeImage', () => {
+    const realChunk = imageChunks.writer;
+    let hosts: HTMLElement[];
+    let terms: Terminal[];
+    const open = () => {
+        const host = document.createElement('div');
+        host.style.cssText = 'width:800px;height:400px';
+        document.body.appendChild(host);
+        const t = new Terminal({ cols: 80, rows: 20, allowProposedApi: true });
+        t.open(host);
+        hosts.push(host);
+        terms.push(t);
+        return t;
+    };
+
+    beforeEach(() => {
+        hosts = [];
+        terms = [];
+    });
+    afterEach(() => {
+        imageChunks.writer = realChunk;
+        terms.forEach((t) => t.dispose());
+        hosts.forEach((h) => h.remove());
+    });
+
+    it('writes text, an image, then text, in that order (Review Focus 2)', async () => {
+        const t = open();
+        const w = new CliTerminalWriter(t);
+        w.writeln('before');
+        await w.writeImage(canvas(), { alt: 'chart' });
+        w.writeln('after');
+        await flush(t);
+        const l = lines(t).filter((x, i, a) => i < a.lastIndexOf('after') + 1);
+        expect(l[0]).toBe('before');
+        expect(l[l.length - 1]).toBe('after');
+        expect(l.length).toBeGreaterThan(2);
+        expect(addonOf(t)!.storageUsage).toBeGreaterThan(0);
+    });
+
+    it('writes the fallback when the chunk cannot load', async () => {
+        const t = open();
+        imageChunks.writer = () => Promise.reject(new Error('offline'));
+        await new CliTerminalWriter(t).writeImage(canvas(), { alt: 'chart' });
+        await flush(t);
+        expect(lines(t)[0]).toBe('[image: chart]');
+    });
+
+    it('writes the fallback for a failing URL, without an unhandled rejection (Review Focus 1)', async () => {
+        const t = open();
+        spyOn(window, 'fetch').and.rejectWith(new TypeError('network'));
+        await new CliTerminalWriter(t).writeImage('https://example.invalid/a.png', { alt: 'chart' });
+        await flush(t);
+        expect(lines(t)[0]).toBe('[image: chart]');
+    });
+
+    it('writes [image] without an alt', async () => {
+        const t = open();
+        await new CliTerminalWriter(t).writeImage('javascript:alert(1)');
+        await flush(t);
+        expect(lines(t)[0]).toBe('[image]');
+    });
+
+    it('captures the fallback and does not load the chunk when muted (Review Focus 3)', async () => {
+        const t = open();
+        const chunk = jasmine.createSpy('chunk').and.callFake(realChunk);
+        imageChunks.writer = chunk;
+        const w = new CapturingTerminalWriter(new CliTerminalWriter(t), { muted: true });
+        await w.writeImage(canvas(), { alt: 'chart' });
+        expect(chunk).not.toHaveBeenCalled();
+        expect((w as any)._lines).toContain('[image: chart]');
+    });
+
+    it('captures and draws when not muted', async () => {
+        const t = open();
+        const w = new CapturingTerminalWriter(new CliTerminalWriter(t));
+        await w.writeImage(canvas(), { alt: 'chart' });
+        expect((w as any)._lines).toContain('[image: chart]');
+        expect(addonOf(t)!.storageUsage).toBeGreaterThan(0);
+    });
+
+    it('writes nothing and throws nothing when the terminal is disposed first (Review Focus 5)', async () => {
+        const t = open();
+        const write = spyOn(t, 'write').and.callThrough();
+        let release!: () => void;
+        spyOn(window, 'fetch').and.returnValue(new Promise((r) => (release = () => r(new Response(new Blob(), { status: 404 })))));
+        const done = new CliTerminalWriter(t).writeImage('https://example.invalid/a.png', { alt: 'x' });
+        t.dispose();
+        release();
+        await expectAsync(done).toBeResolved();
+        expect(write).not.toHaveBeenCalled();
+    });
+
+    it('gives each terminal its own addon', async () => {
+        const a = open();
+        const b = open();
+        await new CliTerminalWriter(a).writeImage(canvas());
+        await new CliTerminalWriter(b).writeImage(canvas());
+        expect(addonOf(a)).toBeDefined();
+        expect(addonOf(a)).not.toBe(addonOf(b));
+    });
+
+    it('is recorded by the test harness, which writes the fallback text', async () => {
+        const harness = new CliTestHarness();
+        harness.registerProcessor({
+            command: 'pic',
+            description: 'Draws',
+            processCommand: async (_c, context) => {
+                await context.writer.writeImage(canvas(), { alt: 'chart', width: 10 });
+            },
+        });
+        const result = await harness.execute('pic');
+        expect(result.images[0]).toEqual({ alt: 'chart', width: 10 });
+        expect(result.output).toContain('[image: chart]');
+    });
+});

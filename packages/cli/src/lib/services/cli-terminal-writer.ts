@@ -1,6 +1,7 @@
 import { Terminal } from '@xterm/xterm';
 import {
     CliBackgroundColor,
+    CliImageOptions,
     CliForegroundColor,
     CliIcon,
     CliTableOptions,
@@ -12,6 +13,13 @@ import {
 
 /** Narrowest a shrunk table column may get before tables switch to one block per row. */
 const MIN_READABLE_COLUMN = 8;
+
+/** Where the image code loads from (replaceable for specs). */
+export const imageChunks = { writer: () => import('../images') };
+
+/** What stands for an image that is not drawn. */
+export const imageFallback = (o?: CliImageOptions) =>
+    o?.alt ? `[image: ${o.alt}]` : '[image]';
 
 export class CliTerminalWriter implements ICliTerminalWriter {
     constructor(public readonly terminal: Terminal) {}
@@ -154,6 +162,18 @@ export class CliTerminalWriter implements ICliTerminalWriter {
             const row = items.slice(i, i + cols);
             this.writeln(row.map((item) => item.padEnd(colWidth)).join(''));
         }
+    }
+
+    public writeImage(
+        source: Blob | HTMLCanvasElement | string,
+        options?: CliImageOptions,
+    ): Promise<void> {
+        return imageChunks
+            .writer()
+            .then(
+                (m) => m.writeImage(this.terminal, source, options),
+                () => this.writeln(imageFallback(options)),
+            );
     }
 
     public writeLink(text: string, url: string): void {

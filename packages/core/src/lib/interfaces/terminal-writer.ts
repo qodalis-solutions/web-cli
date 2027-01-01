@@ -5,6 +5,13 @@ export interface CliTableOptions {
     fullWidth?: boolean;
 }
 
+/** Options of `ICliTerminalWriter.writeImage`; `width` and `height` are in terminal cells. */
+export interface CliImageOptions {
+    alt?: string;
+    width?: number;
+    height?: number;
+}
+
 export interface ICliTerminalWriter {
     /**
      * Write text to the terminal
@@ -137,6 +144,17 @@ export interface ICliTerminalWriter {
      * @param url The URL to link to
      */
     writeLink(text: string, url: string): void;
+
+    /**
+     * Draws an image in the terminal (it scrolls, reflows and clears with the text). `source`: a Blob, a canvas, or a
+     * `data:`, `blob:` or http(s) URL. Where the image cannot be drawn (a pipe, a file, a capture, no pixel size, a
+     * failed load) the text `[image: <alt>]` (`[image]` without an alt) is written instead. Resolves when it is
+     * written; never rejects.
+     */
+    writeImage(
+        source: Blob | HTMLCanvasElement | string,
+        options?: CliImageOptions,
+    ): Promise<void>;
 
     /**
      * Write text inside a bordered box.

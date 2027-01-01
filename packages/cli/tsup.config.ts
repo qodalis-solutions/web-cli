@@ -11,6 +11,7 @@ export default defineConfig({
         '@qodalis/cli-core',
         '@xterm/xterm',
         '@xterm/addon-fit',
+        '@xterm/addon-image',
         '@xterm/addon-web-links',
         '@xterm/addon-unicode11',
         '@xterm/addon-serialize',
