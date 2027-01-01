@@ -519,13 +519,10 @@ export class CliStringCommandProcessor implements ICliCommandProcessor {
                         command.args['delimiter'] ||
                         ' ';
                     const parts = text.split(delimiter);
-                    const { writer } = context;
-
-                    parts.forEach((part, i) => {
-                        writer.writeln(
-                            `  ${writer.wrapInColor(String(i).padStart(3), CliForegroundColor.Yellow)}  ${part}`,
-                        );
-                    });
+                    await context.view.table(
+                        [{ header: '#', align: 'right' }, 'Part'],
+                        parts.map((part, i) => [i, part]),
+                    );
                     context.process.output(parts);
                 },
                 writeDescription: (context: ICliExecutionContext) => {

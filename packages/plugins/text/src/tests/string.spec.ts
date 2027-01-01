@@ -418,4 +418,18 @@ describe('CliStringCommandProcessor', () => {
             expect(result.data).toBe('[{"A":"X"}]');
         });
     });
+
+    describe('split through context.view', () => {
+        it('shows the parts as a numbered table and still outputs them', async () => {
+            const harness = new CliTestHarness();
+            harness.registerProcessor(new CliStringCommandProcessor());
+            const result = await harness.execute('string split "a,b,c" --by=,');
+            expect(harness.views.length).toBe(1);
+            expect(harness.views[0].kind).toBe('table');
+            const [columns, rows] = harness.views[0].args as [any[], any[][]];
+            expect(columns).toEqual([{ header: '#', align: 'right' }, 'Part']);
+            expect(rows).toEqual([[0, 'a'], [1, 'b'], [2, 'c']]);
+            expect(result.data).toEqual(['a', 'b', 'c']);
+        });
+    });
 });
