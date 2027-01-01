@@ -68,15 +68,20 @@ export class CliScpLsProcessor implements ICliCommandChildProcessor {
                 return;
             }
 
-            const headers = ['Name', 'Type', 'Size', 'Modified'];
-            const rows = entries.map(entry => [
-                entry.name,
-                entry.type,
-                entry.type === 'file' ? formatBytes(entry.size) : '-',
-                entry.modified || '-',
-            ]);
-
-            context.writer.writeTable(headers, rows);
+            await context.view.table(
+                [
+                    { header: 'Name', truncate: 'middle' },
+                    'Type',
+                    { header: 'Size', align: 'right' },
+                    { header: 'Modified', optional: true },
+                ],
+                entries.map(entry => [
+                    entry.name,
+                    entry.type,
+                    entry.type === 'file' ? formatBytes(entry.size) : '-',
+                    entry.modified || '-',
+                ]),
+            );
             context.writer.writeInfo(`${entries.length} item(s)`);
         } catch (err: any) {
             context.spinner?.hide();

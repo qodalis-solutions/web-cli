@@ -63,19 +63,19 @@ export class CliScpStatProcessor implements ICliCommandChildProcessor {
             );
             context.spinner?.hide();
 
-            const entries: Record<string, string> = {
-                Name: stat.name,
-                Type: stat.type,
-                Size: formatBytes(stat.size),
-                Modified: stat.modified || '-',
-                Created: stat.created || '-',
-            };
+            const entries: [string, string][] = [
+                ['Name', stat.name],
+                ['Type', stat.type],
+                ['Size', formatBytes(stat.size)],
+                ['Modified', stat.modified || '-'],
+                ['Created', stat.created || '-'],
+            ];
 
             if (stat.permissions) {
-                entries['Permissions'] = stat.permissions;
+                entries.push(['Permissions', stat.permissions]);
             }
 
-            context.writer.writeKeyValue(entries);
+            await context.view.keyValue(entries);
         } catch (err: any) {
             context.spinner?.hide();
             context.writer.writeError(err.message || 'Failed to get file info');
