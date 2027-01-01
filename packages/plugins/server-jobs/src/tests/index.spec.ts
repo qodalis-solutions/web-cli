@@ -652,6 +652,34 @@ describe('server jobs sub-commands', () => {
         expect(text).toContain('2/3 running, 1 queued: e1, e2');
     });
 
+    it('edit lists the changed fields, old to new, before asking to apply', async () => {
+        installFetch({ [`GET ${BASE}`]: { body: [{ ...JOB, group: '' }] }, [`PUT ${BASE}/job-1`]: {} });
+        const { context, out } = createContext(
+            [{ name: 'one', url: 'http://srv1.test' }],
+            { form: { description: 'New text', group: 'ops', maxRetries: 5, overlapPolicy: 'queue' }, confirm: true },
+        );
+        const order: string[] = [];
+        const confirm = context.reader.readConfirm;
+        context.reader.readConfirm = (async (...args: any[]) => {
+            order.push(out.lines.join('\n'));
+            return (confirm as any)(...args);
+        }) as any;
+        await run('edit', context, 'Cleanup');
+        expect(order[0].split('\n')).toEqual([
+            'Description: Removes temp files → New text',
+            'Group: – → ops',
+            'Max retries: 3 → 5',
+            'Overlap policy: skip → queue',
+        ]);
+    });
+
+    it('edit lists nothing when nothing changed', async () => {
+        installFetch({ [`GET ${BASE}`]: { body: [JOB] } });
+        const { context, out } = createContext([{ name: 'one', url: 'http://srv1.test' }], { form: {} });
+        await run('edit', context, 'Cleanup');
+        expect(out.lines.some((l) => l.includes('→'))).toBeFalse();
+    });
+
     it('edit makes no request when nothing changed or the user declines', async () => {
         const calls = installFetch({ [`GET ${BASE}`]: { body: [JOB] } });
 

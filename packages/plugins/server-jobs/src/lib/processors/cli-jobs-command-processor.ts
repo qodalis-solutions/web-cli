@@ -1265,26 +1265,42 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
             const update: UpdateJobRequest = {};
             const text = (key: string): string => String(answers[key] ?? '').trim();
             const changed = (key: string, current: string): boolean => text(key) !== current.trim();
+            // The changed fields as `<Label>: <old> → <new>` (nothing shown as –), printed before asking to apply
+            const changes: string[] = [];
+            const note = (label: string, before: unknown, after: unknown): void => {
+                const show = (v: unknown): string => {
+                    const t = clean(v).trim();
+                    return t === '' || t === '-' ? '–' : t;
+                };
+                changes.push(`${label}: ${show(before)} → ${show(after)}`);
+            };
 
-            if (text('description') && changed('description', clean(job.description))) update.description = text('description');
-            if (text('group') && changed('group', clean(job.group))) update.group = text('group');
+            if (text('description') && changed('description', clean(job.description))) { update.description = text('description'); note('Description', job.description, update.description); }
+            if (text('group') && changed('group', clean(job.group))) { update.group = text('group'); note('Group', job.group, update.group); }
             if (changed('tags', currentTags === '-' ? '' : currentTags)) {
                 const cleared = text('tags') === '' || text('tags') === '-';
-                if (!cleared) update.tags = parseTagArgs(text('tags'));
-                else if (job.tags?.length) update.tags = null;
+                if (!cleared) {
+                    update.tags = parseTagArgs(text('tags'));
+                    note('Tags', currentTags, update.tags.join(', '));
+                } else if (job.tags?.length) {
+                    update.tags = null;
+                    note('Tags', currentTags, '');
+                }
             }
-            if (text('schedule') && changed('schedule', currentSchedule)) update.schedule = text('schedule');
-            if ('interval' in answers && text('interval') && changed('interval', clean(formatSpan(job.interval)))) update.interval = text('interval');
-            if (typeof answers['maxRetries'] === 'number' && answers['maxRetries'] !== job.maxRetries) update.maxRetries = answers['maxRetries'];
-            if (text('timeout') && changed('timeout', clean(formatSpan(job.timeout)))) update.timeout = text('timeout');
-            if (text('overlapPolicy') && text('overlapPolicy') !== String(job.overlapPolicy ?? 'skip').toLowerCase()) update.overlapPolicy = text('overlapPolicy');
-            if (typeof answers['maxConcurrentRuns'] === 'number' && answers['maxConcurrentRuns'] !== (job.maxConcurrentRuns ?? 1)) update.maxConcurrentRuns = answers['maxConcurrentRuns'];
+            if (text('schedule') && changed('schedule', currentSchedule)) { update.schedule = text('schedule'); note('Cron schedule', currentSchedule, update.schedule); }
+            if ('interval' in answers && text('interval') && changed('interval', clean(formatSpan(job.interval)))) { update.interval = text('interval'); note('Interval', formatSpan(job.interval), update.interval); }
+            if (typeof answers['maxRetries'] === 'number' && answers['maxRetries'] !== job.maxRetries) { update.maxRetries = answers['maxRetries']; note('Max retries', job.maxRetries, update.maxRetries); }
+            if (text('timeout') && changed('timeout', clean(formatSpan(job.timeout)))) { update.timeout = text('timeout'); note('Timeout', formatSpan(job.timeout), update.timeout); }
+            if (text('overlapPolicy') && text('overlapPolicy') !== String(job.overlapPolicy ?? 'skip').toLowerCase()) { update.overlapPolicy = text('overlapPolicy'); note('Overlap policy', String(job.overlapPolicy ?? 'skip').toLowerCase(), update.overlapPolicy); }
+            if (typeof answers['maxConcurrentRuns'] === 'number' && answers['maxConcurrentRuns'] !== (job.maxConcurrentRuns ?? 1)) { update.maxConcurrentRuns = answers['maxConcurrentRuns']; note('Max concurrent runs', job.maxConcurrentRuns ?? 1, update.maxConcurrentRuns); }
 
             // Check if anything changed
             if (Object.keys(update).length === 0) {
                 context.writer.writeInfo('No changes made.');
                 return;
             }
+
+            for (const line of changes) context.writer.writeln(line);
 
             // Confirm (null when cancelled, false when declined)
             const confirm = aborted()
