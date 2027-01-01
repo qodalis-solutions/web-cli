@@ -664,7 +664,8 @@ export class CliExecutionContext
     }
 
     public abort(): void {
-        if (this.runningCommand) this.abortedRun = true;
+        // `process.exit()` aborts too, after it marked the process exited: that is not an interrupt
+        if (this.runningCommand && !this.process.exited) this.abortedRun = true;
         if (this.progressBar.isRunning) {
             this.progressBar.complete();
         }

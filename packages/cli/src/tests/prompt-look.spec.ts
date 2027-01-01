@@ -107,6 +107,12 @@ describe('prompt look', () => {
                                 );
                             }),
                     },
+                    ...[0, 2].map((code) => ({
+                        command: `quit${code}`,
+                        description: `Exits with ${code}`,
+                        processCommand: async (_command: any, context: any) =>
+                            context.process.exit(code),
+                    })),
                 ],
             } as any);
             await engine.start();
@@ -139,6 +145,32 @@ describe('prompt look', () => {
             const running = context.submitCommand('hang');
             await new Promise((r) => setTimeout(r, 100));
             context.abort();
+            await running;
+            expect(context.lastExitCode).toBe(130);
+            expect(current()).toContain('\x1b[31m❯');
+        });
+
+        it('is green after process.exit(0), which aborts the command too', async () => {
+            const context = engine!.getContext();
+            await context.submitCommand('quit0');
+            expect(context.lastExitCode).toBe(0);
+            expect(current()).toContain('\x1b[32m❯');
+        });
+
+        it('is red with the exit code after process.exit(2)', async () => {
+            const context = engine!.getContext();
+            await context.submitCommand('quit2');
+            expect(context.lastExitCode).toBe(2);
+            expect(current()).toContain('\x1b[31m❯');
+        });
+
+        it('is red (130) after Esc during a running command', async () => {
+            const context = engine!.getContext();
+            const running = context.submitCommand('hang');
+            await new Promise((r) => setTimeout(r, 100));
+            (context as any).currentMode.handleKeyEvent(
+                new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape' }),
+            );
             await running;
             expect(context.lastExitCode).toBe(130);
             expect(current()).toContain('\x1b[31m❯');
