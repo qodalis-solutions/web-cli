@@ -75,8 +75,8 @@ describe('server command', () => {
 
     it('pings every server without a name', async () => {
         const result = await harness.execute('server ping');
-        expect(result.output).toMatch(/node\s+\S+ connected\s+\d+ ms\s+2 commands/);
-        expect(result.output).toMatch(/dotnet\s+\S+ unreachable/);
+        expect(result.output).toMatch(/node\s+connected\s+\d+ ms\s+2 commands/);
+        expect(result.output).toMatch(/dotnet\s+unreachable/);
         const [table] = tablesOf(harness);
         expect(table.headers).toEqual(['Name', 'Status', 'Latency', 'Details']);
         expect(table.columns[2]).toEqual({ header: 'Latency', align: 'right' });

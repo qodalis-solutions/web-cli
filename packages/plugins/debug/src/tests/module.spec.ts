@@ -217,8 +217,8 @@ describe('debugModule', () => {
             withDiagnostics(snapshot({ wasmAccelerated: true }));
             const result = await harness.execute('debug health');
             expect(result.stderr).toEqual([]);
-            expect(result.output).toMatch(/WASM Accelerator: \S+ loaded/);
-            expect(result.output).toMatch(/History: \S+ 3 commands stored/);
+            expect(result.output).toMatch(/WASM Accelerator: loaded/);
+            expect(result.output).toMatch(/History: 3 commands stored/);
             const kv = harness.views.find((v) => v.kind === 'keyValue')!;
             expect(kv.args[0]).toContain(['WASM Accelerator', { text: 'loaded', status: 'success' }] as any);
             expect(kv.args[0]).toContain(['History', { text: '3 commands stored', status: 'success' }] as any);
