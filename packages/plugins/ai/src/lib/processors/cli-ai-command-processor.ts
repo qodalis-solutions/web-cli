@@ -12,7 +12,7 @@ import {
 import { renderMarkdown } from '@qodalis/cli-markdown';
 import { AiApiError, AiClient, AiClientError, AiConversationView } from '../services/ai-client';
 import { errorText, runTurn, tr } from '../services/turn';
-import { cleanLine, cleanText, dim, toolCallLine, withoutModelFields } from '../render';
+import { argsText, cleanLine, cleanText, dim, toolLine, withoutModelFields } from '../render';
 import { LIBRARY_VERSION } from '../version';
 
 const SERVER_PARAMETER: ICliCommandParameterDescriptor = {
@@ -41,6 +41,16 @@ function textOf(command: CliProcessCommand): string {
     return words.trim();
 }
 
+/** The next step for a failed request. */
+function apiHint(context: ICliExecutionContext, error: AiApiError): string | undefined {
+    if (error.code === 'not_configured') return tr(context, 'cli.ai.hint_not_configured', 'Ask an administrator to set up the assistant.');
+    if (error.code === 'forbidden' || error.code === 'server_access' || error.status === 403) {
+        return tr(context, 'cli.ai.hint_forbidden', 'Ask an administrator for the ai:use permission.');
+    }
+    if (error.status === 401) return tr(context, 'cli.ai.hint_sign_in', 'Run `login`, then try again.');
+    return undefined;
+}
+
 /**
  * Runs `work` with a client for the server the command names; a failure becomes a message and exit code 1, never a stack.
  */
@@ -49,10 +59,10 @@ async function withClient(
     command: CliProcessCommand,
     work: (client: AiClient) => Promise<void>,
 ): Promise<void> {
-    const fail = (message: string, code = 'failed') => {
+    const fail = async (message: string, code = 'failed', hint?: string) => {
         if (isJsonOutput(command.args)) writeJsonResult(context, { success: false, error: message, errorCode: code }, { exitCode: 1 });
         else {
-            context.writer.writeError(message);
+            await context.view.error(message, hint ? { hint } : undefined);
             context.process?.exit(1, { silent: true });
         }
     };
@@ -64,15 +74,27 @@ async function withClient(
         if (context.signal?.aborted) return;
         if (error instanceof AiClientError) {
             if (error.code === 'no_server') {
-                fail(tr(context, 'cli.ai.no_server', 'No server is connected. Connect one with `server add`, then try again.'), 'no_server');
+                await fail(
+                    tr(context, 'cli.ai.no_server', 'No server is connected. Connect one with `server add`, then try again.'),
+                    'no_server',
+                    tr(context, 'cli.ai.hint_no_server', 'Run `server add` to connect a server, then ask again.'),
+                );
             } else {
                 const linked = error.known.length ? error.known.join(', ') : tr(context, 'cli.ai.none', 'none');
-                fail(tr(context, 'cli.ai.unknown_server', "Server '{name}' is not linked. Linked servers: {servers}", { name: cleanLine(command.args['server'], 60), servers: linked }), 'unknown_server');
+                await fail(
+                    tr(context, 'cli.ai.unknown_server', "Server '{name}' is not linked. Linked servers: {servers}", { name: cleanLine(command.args['server'], 60), servers: linked }),
+                    'unknown_server',
+                    tr(context, 'cli.ai.hint_unknown_server', 'Pick a linked server, or connect this one with `server add`.'),
+                );
             }
         } else if (error instanceof AiApiError) {
-            fail(errorText(context, error.code, error.message, error.status), error.code);
+            await fail(errorText(context, error.code, error.message, error.status), error.code, apiHint(context, error));
         } else {
-            fail(tr(context, 'cli.ai.unreachable', 'Cannot reach the server.'), 'unreachable');
+            await fail(
+                tr(context, 'cli.ai.unreachable', 'Cannot reach the server.'),
+                'unreachable',
+                tr(context, 'cli.ai.hint_unreachable', 'Check that the server is running, then try again.'),
+            );
         }
     }
 }
@@ -121,11 +143,11 @@ class CliAiChatProcessor implements ICliCommandProcessor {
                     )).failed;
                 }
             }
-            context.writer.writeln(dim(tr(context, 'cli.ai.chat_hint', 'An empty line ends the conversation.')));
+            context.writer.writeln(dim(tr(context, 'cli.ai.chat_hint', 'An empty line or Ctrl+C ends the conversation.')));
             let failedTurn = resumed;
             for (;;) {
                 if (context.signal?.aborted) break;
-                const line = await context.reader.readLine(tr(context, 'cli.ai.prompt', 'You> '));
+                const line = await context.reader.readLine(`\x1b[35m${tr(context, 'cli.ai.chat_prompt', 'ai ❯')}\x1b[0m `);
                 if (line === null || !line.trim()) break;
                 if (!id) id = (await client.create()).id;
                 const conversationId = id;
@@ -201,19 +223,34 @@ class CliAiShowProcessor implements ICliCommandProcessor {
                 return;
             }
             const cols = context.terminal?.cols || 80;
+            const writer = context.writer;
+            // How each tool call ended, from the tool messages after it
+            const failedCalls = new Set<string>();
+            for (const message of items) {
+                if (message['role'] === 'tool' && message['result']?.isError) {
+                    const parts: Record<string, any>[] = Array.isArray(message['parts']) ? message['parts'] : [];
+                    failedCalls.add(String(message['callId'] ?? parts[0]?.['callId'] ?? ''));
+                }
+            }
+            const indent = (line: string) => `  ${line}`;
             for (const message of items) {
                 const parts: Record<string, any>[] = Array.isArray(message['parts']) ? message['parts'] : [];
                 if (message['role'] === 'user') {
-                    context.writer.writeln(`\x1b[1m${tr(context, 'cli.ai.you', 'You')}:\x1b[0m ${cleanText(parts.filter((p) => p['kind'] === 'text').map((p) => p['text']).join('\n'))}`);
+                    writer.writeln(`\x1b[1m${tr(context, 'cli.ai.you', 'You')}\x1b[0m`);
+                    cleanText(parts.filter((p) => p['kind'] === 'text').map((p) => p['text']).join('\n')).split('\n').forEach((l) => writer.writeln(indent(l)));
                 } else if (message['role'] === 'assistant') {
+                    writer.writeln(`\x1b[1m\x1b[36m${tr(context, 'cli.ai.assistant', 'Assistant')}\x1b[0m`);
                     for (const part of parts) {
-                        if (part['kind'] === 'text') renderMarkdown(cleanText(part['text'])).forEach((l) => context.writer.writeln(l));
-                        else if (part['kind'] === 'tool-call') context.writer.writeln(toolCallLine({ name: part['name'], args: part['args'] }, cols));
+                        if (part['kind'] === 'text') renderMarkdown(cleanText(part['text'])).forEach((l) => writer.writeln(indent(l)));
+                        else if (part['kind'] === 'tool-call') {
+                            const failed = failedCalls.has(String(part['callId']));
+                            writer.writeln(toolLine(failed ? 'failed' : 'done', part['title'] || part['name'], failed ? '' : argsText(part['args']), cols));
+                        }
                     }
-                } else if (message['result']?.isError) {
-                    context.writer.writeln(dim(`  ✗ ${cleanLine(message['result'].text, cols - 6)}`));
+                } else {
+                    continue;
                 }
-                context.writer.writeln();
+                writer.writeln();
             }
         });
     }
