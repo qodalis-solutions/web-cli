@@ -1936,7 +1936,7 @@
 
 /* ─── Floating window ────────────────────────────────────── */
 
-/* Left, top, width and height come inline from the panel; no bottom offset or keyboard inset applies */
+/* Left, top, width and height come inline from the panel, already kept above the on-screen keyboard; no bottom offset or keyboard inset applies here */
 .cli-panel-wrapper[data-position="floating"] {
   bottom: auto;
   right: auto;

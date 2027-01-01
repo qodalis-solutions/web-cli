@@ -415,3 +415,40 @@ describe('floating view helpers', () => {
         });
     });
 });
+
+describe('floating panel and the on-screen keyboard', () => {
+    let vv: { height: number; listeners: Record<string, () => void> };
+
+    beforeEach(() => {
+        viewport = { width: 820, height: window.innerHeight };
+        localStorage.removeItem(RECT_KEY);
+        localStorage.removeItem('cli-panel-position');
+        vv = { height: window.innerHeight, listeners: {} };
+        spyOnProperty(window, 'visualViewport').and.returnValue({
+            get height() {
+                return vv.height;
+            },
+            offsetTop: 0,
+            addEventListener: (type: string, fn: () => void) => (vv.listeners[type] = fn),
+            removeEventListener: () => undefined,
+        } as unknown as VisualViewport);
+    });
+
+    it('keeps the window above the keyboard without changing the stored rectangle', () => {
+        const c = create();
+        c.subscribe(() => undefined);
+        const before = c.getSnapshot().floatingRect!;
+        expect(before.top + before.height).toBeLessThanOrEqual(viewport.height);
+
+        vv.height = viewport.height - 300;
+        vv.listeners['resize']();
+        const open = c.getSnapshot().floatingRect!;
+        expect(c.getSnapshot().keyboardInset).toBe(300);
+        expect(open.top + open.height).toBeLessThanOrEqual(viewport.height - 300);
+
+        vv.height = viewport.height;
+        vv.listeners['resize']();
+        expect(c.getSnapshot().floatingRect).toEqual(before);
+        c.destroy();
+    });
+});

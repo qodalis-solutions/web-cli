@@ -1830,12 +1830,14 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         // Too narrow for a window: docked at the bottom until the viewport is wide again
         const effectivePosition: CliPanelPosition = position === 'floating' && !isFloatingAllowed(viewport) ? 'bottom' : position;
         const maximized = c.maximized ?? i.maximized;
+        // The on-screen keyboard covers the bottom of the page: the window stays in what is visible. The stored rectangle is not changed
+        const visible = { width: viewport.width, height: Math.max(viewport.height - (base.keyboardInset || 0), 0) };
         const floatingRect =
             effectivePosition !== 'floating'
                 ? undefined
                 : maximized
-                  ? { left: 0, top: 0, width: viewport.width, height: viewport.height }
-                  : clampFloatingRect(i.floatingRect ?? defaultFloatingRect(viewport, this.floatingSize), viewport);
+                  ? { left: 0, top: 0, width: visible.width, height: visible.height }
+                  : clampFloatingRect(i.floatingRect ?? defaultFloatingRect(visible, this.floatingSize), visible);
         const activeTabId = c.activeTabId ?? i.activeTabId;
         const global: CliPanelGlobalStatus = base.global;
         return {
