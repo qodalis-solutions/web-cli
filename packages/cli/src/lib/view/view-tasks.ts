@@ -186,7 +186,8 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
             const original = process[name];
             if (typeof original !== 'function') continue;
             const own = Object.prototype.hasOwnProperty.call(process, name);
-            process[name] = (...args: unknown[]) => (finish(false), original.apply(process, args));
+            // A silent exit only sets the exit code: the command goes on
+            process[name] = (...args: any[]) => (!(name === 'exit' && args[1]?.silent) && finish(false), original.apply(process, args));
             undo.push(() => (own ? (process[name] = original) : delete process[name]));
         }
     }

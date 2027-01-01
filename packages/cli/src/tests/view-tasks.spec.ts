@@ -144,6 +144,18 @@ describe('context.view.tasks', () => {
         expect(r.process.end).toBe(endBefore);
     });
 
+    it('keeps the list live across a silent exit, which only sets the exit code', async () => {
+        r = rig();
+        const list = await viewFor(r.ctx).tasks({ title: 'T' });
+        const a = list.add('a');
+        a.start();
+        (r.process as any).exit(1, { silent: true });
+        expect(r.bar.isRunning).toBeTrue();
+        a.fail('x');
+        await list.done();
+        expect(await r.screen()).toEqual(['T', '✕ a  x']);
+    });
+
     it('never redraws more than the screen holds, and writes each result once (Review Focus 4)', async () => {
         r = rig({ rows: 24 });
         const list = await viewFor(r.ctx).tasks({ title: 'Many' });
