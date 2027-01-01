@@ -441,6 +441,7 @@ export const esTranslations: Record<string, string> = {
     'cli.server.status.help.details_server': 'para ver los detalles de un servidor',
     'cli.server.status.help.try_again': 'para volver a intentarlo',
     'cli.server.status.help.load_commands': 'para cargar sus comandos',
+    'cli.server.status.help.load_commands_all': 'para cargar los comandos de los servidores no conectados',
     'cli.server.status.help.see_commands': 'para ver sus comandos',
     'cli.server.status.help.ping_servers_without_name':
         'Hace ping a los servidores. Sin nombre, se comprueban todos a la vez con su tiempo de ida y vuelta; con nombre, se muestra ese servidor en detalle (versiones, SO, shell, streaming) con sugerencias cuando no se puede alcanzar.',

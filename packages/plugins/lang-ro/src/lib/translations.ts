@@ -339,6 +339,7 @@ export const roTranslations: Record<string, string> = {
     'cli.server.status.help.details_server': 'pentru detalii despre un server',
     'cli.server.status.help.try_again': 'pentru a reîncerca',
     'cli.server.status.help.load_commands': 'pentru a-i încărca comenzile',
+    'cli.server.status.help.load_commands_all': 'pentru a încărca comenzile serverelor neconectate',
     'cli.server.status.help.see_commands': 'pentru a-i vedea comenzile',
     'cli.server.status.help.ping_servers_without_name':
         'Face ping serverelor. Fără nume, fiecare server este verificat deodată, cu timpul de răspuns; cu un nume, serverul respectiv este afișat în detaliu (versiuni, SO, shell, streaming), cu indicii când nu poate fi contactat.',

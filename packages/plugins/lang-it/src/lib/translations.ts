@@ -336,6 +336,7 @@ export const itTranslations: Record<string, string> = {
     'cli.server.status.help.details_server': 'per i dettagli su un server',
     'cli.server.status.help.try_again': 'per riprovare',
     'cli.server.status.help.load_commands': 'per caricare i suoi comandi',
+    'cli.server.status.help.load_commands_all': 'per caricare i comandi dei server non connessi',
     'cli.server.status.help.see_commands': 'per vedere i suoi comandi',
     'cli.server.status.help.ping_servers_without_name':
         'Esegue il ping dei server. Senza nome, ogni server viene controllato in una volta con il suo tempo di risposta; con un nome, quel server è mostrato in dettaglio (versioni, OS, shell, streaming) con suggerimenti se non è raggiungibile.',

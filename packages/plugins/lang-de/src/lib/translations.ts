@@ -440,6 +440,7 @@ export const deTranslations: Record<string, string> = {
     'cli.server.status.help.details_server': 'für Details zu einem Server',
     'cli.server.status.help.try_again': 'um es erneut zu versuchen',
     'cli.server.status.help.load_commands': 'um seine Befehle zu laden',
+    'cli.server.status.help.load_commands_all': 'um die Befehle der nicht verbundenen Server zu laden',
     'cli.server.status.help.see_commands': 'um seine Befehle zu sehen',
     'cli.server.status.help.ping_servers_without_name':
         'Die Server anpingen. Ohne Namen wird jeder Server auf einmal mit seiner Antwortzeit geprüft; mit einem Namen wird dieser Server im Detail angezeigt (Versionen, Betriebssystem, Shell, Streaming), mit Hinweisen, wenn er nicht erreichbar ist.',

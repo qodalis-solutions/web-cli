@@ -329,6 +329,7 @@ export const koTranslations: Record<string, string> = {
     'cli.server.status.help.details_server': '서버 세부 정보 확인',
     'cli.server.status.help.try_again': '다시 시도',
     'cli.server.status.help.load_commands': '명령어 불러오기',
+    'cli.server.status.help.load_commands_all': '연결되지 않은 서버의 명령어 불러오기',
     'cli.server.status.help.see_commands': '명령어 보기',
     'cli.server.status.help.ping_servers_without_name':
         '서버에 ping을 보냅니다. 이름을 지정하지 않으면 모든 서버를 왕복 시간과 함께 한 번에 확인하고, 이름을 지정하면 해당 서버를 자세히(버전, OS, 셸, 스트리밍) 표시하며 연결할 수 없을 때 힌트를 제공합니다',

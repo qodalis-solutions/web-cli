@@ -337,6 +337,7 @@ export const ruTranslations: Record<string, string> = {
     'cli.server.status.help.details_server': 'для подробностей о сервере',
     'cli.server.status.help.try_again': 'для повторной попытки',
     'cli.server.status.help.load_commands': 'для загрузки его команд',
+    'cli.server.status.help.load_commands_all': 'для загрузки команд неподключённых серверов',
     'cli.server.status.help.see_commands': 'для просмотра его команд',
     'cli.server.status.help.ping_servers_without_name':
         'Проверить серверы. Без имени проверяются все серверы сразу со временем отклика; с именем сервер показывается подробно (версии, ОС, оболочка, потоковая передача) с подсказками, если он недоступен.',

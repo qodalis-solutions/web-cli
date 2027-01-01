@@ -328,6 +328,7 @@ export const jaTranslations: Record<string, string> = {
     'cli.server.status.help.details_server': 'でサーバーの詳細を表示',
     'cli.server.status.help.try_again': 'で再試行',
     'cli.server.status.help.load_commands': 'でコマンドを読み込む',
+    'cli.server.status.help.load_commands_all': 'で未接続サーバーのコマンドを読み込む',
     'cli.server.status.help.see_commands': 'でコマンドを表示',
     'cli.server.status.help.ping_servers_without_name':
         'サーバーに ping します。名前を省略するとすべてのサーバーが往復時間付きで一度に確認され、名前を指定するとそのサーバーの詳細（バージョン、OS、シェル、ストリーミング）が表示され、接続できない場合はヒントも表示されます。',

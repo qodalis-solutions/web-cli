@@ -326,6 +326,7 @@ export const zhTranslations: Record<string, string> = {
     'cli.server.status.help.details_server': '查看服务器的详细信息',
     'cli.server.status.help.try_again': '重试',
     'cli.server.status.help.load_commands': '加载其命令',
+    'cli.server.status.help.load_commands_all': '加载未连接服务器的命令',
     'cli.server.status.help.see_commands': '查看其命令',
     'cli.server.status.help.ping_servers_without_name':
         'Ping 服务器。不带名称时，会一次检查所有服务器并显示往返时间；带名称时，会详细显示该服务器（版本、操作系统、shell、流式传输），无法连接时还会给出提示。',
