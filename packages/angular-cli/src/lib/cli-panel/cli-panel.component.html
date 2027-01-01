@@ -150,7 +150,7 @@
               <button
                 class="cli-panel-btn cli-panel-btn-position"
                 [title]="labels.movePanel"
-                (click)="controller.togglePositionDropdown($any($event.currentTarget))"
+                (click)="onTogglePositionDropdown($event)"
               >
                 <cli-panel-icon [icon]="view.positionIcon" />
               </button>

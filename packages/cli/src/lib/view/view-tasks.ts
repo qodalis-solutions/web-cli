@@ -31,8 +31,10 @@ const rowsOf = (lines: string[], cols: number): number =>
         let used = 0;
         for (const ch of stripAnsi(line)) {
             const w = visibleLength(ch);
-            if (used + w > cols) (rows++, (used = w));
-            else used += w;
+            if (used + w > cols) {
+                rows++;
+                used = w;
+            } else used += w;
         }
         return n + rows;
     }, 0);
@@ -295,8 +297,9 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
     hook(process, 'exit', (original) => (...a) => {
         const exited = !!process.exited;
         // An inner run that exits has ended (no `end` follows); a silent exit of this run only sets the exit code
-        if (nested > 0) exited || nested--;
-        else if (!a[1]?.silent) finish(false);
+        if (nested > 0) {
+            if (!exited) nested--;
+        } else if (!a[1]?.silent) finish(false);
         return original(...a);
     });
     // A silent exit ends no run: the prompt coming back ends the list

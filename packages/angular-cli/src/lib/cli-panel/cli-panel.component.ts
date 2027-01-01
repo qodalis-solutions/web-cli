@@ -296,6 +296,11 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
         this.controller.startPanelResize(event.clientX, event.clientY);
     }
 
+    /** The position menu opens next to the button that was pressed. */
+    onTogglePositionDropdown(event: Event): void {
+        this.controller.togglePositionDropdown(event.currentTarget as HTMLElement | null);
+    }
+
     onPaneResizeStart(event: MouseEvent, tabId: number, dividerIndex: number): void {
         event.preventDefault();
         this.controller.startPaneResize(
