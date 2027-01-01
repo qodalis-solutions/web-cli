@@ -1,4 +1,5 @@
 import {
+    CliCompletionItem,
     ICliCompletionProvider,
     ICliCompletionContext,
 } from '@qodalis/cli-core';
@@ -177,16 +178,41 @@ export class CliCompletionEngine {
         return tokens;
     }
 
-    private async fetchCompletions(
+    private async lookup(
         ctx: ICliCompletionContext,
-    ): Promise<string[]> {
-        for (const provider of this.providers) {
-            const result = await provider.getCompletions(ctx);
-            if (result.length > 0) {
-                return result;
+    ): Promise<CliCompletionItem[]> {
+        for (const p of this.providers) {
+            let items: CliCompletionItem[] | undefined;
+            try {
+                items = await p.getCompletionItems?.(ctx);
+            } catch {
+                /* falls back to getCompletions */
+            }
+            if (!items?.length) {
+                items = (await p.getCompletions(ctx)).map((value) => ({
+                    value,
+                }));
+            }
+            if (items.length > 0) {
+                return items;
             }
         }
         return [];
+    }
+
+    private async fetchCompletions(
+        ctx: ICliCompletionContext,
+    ): Promise<string[]> {
+        return (await this.lookup(ctx)).map((i) => i.value);
+    }
+
+    /** The candidates for the token at the cursor, from the first provider that has any. */
+    async candidates(
+        input: string,
+        cursor: number,
+    ): Promise<{ items: CliCompletionItem[]; context: ICliCompletionContext }> {
+        const context = this.buildContext(input, cursor);
+        return { items: await this.lookup(context), context };
     }
 
     /**

@@ -125,6 +125,12 @@ export type CliOptions = Record<string, any> & {
     look?: CliLook;
 
     /**
+     * How completion candidates are offered while typing: `'popover'` (default) is a
+     * small list at the cursor; `'list'` is the 3.6 behaviour, a printed listing on Tab.
+     */
+    suggestions?: 'popover' | 'list';
+
+    /**
      * Custom terminal options
      */
     terminalOptions?: ITerminalOptions & ITerminalInitOnlyOptions;

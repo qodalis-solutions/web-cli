@@ -21,6 +21,13 @@ export interface ICliCompletionContext {
     tokens: string[];
 }
 
+/** A completion candidate with optional display details. */
+export interface CliCompletionItem {
+    value: string;
+    description?: string;
+    kind?: 'command' | 'option' | 'value' | 'file' | 'history';
+}
+
 /**
  * Provides tab-completion candidates for CLI input.
  * Plugins can register providers to extend completion (e.g. file paths, custom values).
@@ -40,4 +47,12 @@ export interface ICliCompletionProvider {
     getCompletions(
         context: ICliCompletionContext,
     ): string[] | Promise<string[]>;
+
+    /**
+     * Like `getCompletions`, with a description and kind per candidate. Asked first when present;
+     * when it throws, `getCompletions` is used.
+     */
+    getCompletionItems?(
+        context: ICliCompletionContext,
+    ): CliCompletionItem[] | Promise<CliCompletionItem[]>;
 }
