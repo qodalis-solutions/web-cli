@@ -42,10 +42,30 @@ function textContext(cols = 100) {
             t: (_: string, fallback: string, params?: Record<string, string>) =>
                 fallback.replace(/\{(\w+)\}/g, (_m, k) => params?.[k] ?? `{${k}}`),
         },
+        // the help draws its tables, key/value blocks and sections through the view: the data as plain lines
+        view: {
+            section: async (t: string) => void lines.push('', t),
+            table: async (columns: any[], rows: any[][], options?: any) => {
+                if (options?.title) lines.push(options.title);
+                const text = (c: any) => (c === null || c === undefined ? '' : typeof c === 'object' ? c.text : String(c));
+                for (const row of rows) lines.push(row.map(text).join('  '));
+            },
+            keyValue: async (entries: any, options?: any) => {
+                if (options?.title) lines.push(options.title);
+                const text = (c: any) => (c === null || c === undefined ? '' : typeof c === 'object' ? c.text : String(c));
+                for (const [k, v] of Array.isArray(entries) ? entries : Object.entries(entries)) lines.push(`${k}  ${text(v)}`);
+            },
+            tree: async () => undefined,
+            list: async (items: any[]) => void lines.push(...items.map(String)),
+            hint: async (t: string) => void lines.push(t),
+            error: async (t: string) => void lines.push(t),
+        },
         writer: {
             writeln: (t = '') => lines.push(t),
             write: (t: string) => lines.push(t),
             writeError: (t: string) => lines.push(t),
+            writeWarning: (t: string) => lines.push(t),
+            writeInfo: (t: string) => lines.push(t),
             writeBox: (box: string[]) => lines.push(...box),
             wrapInColor: (t: string) => t,
         },

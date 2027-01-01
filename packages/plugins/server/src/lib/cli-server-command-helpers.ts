@@ -1,4 +1,4 @@
-import { CliForegroundColor, ICliExecutionContext } from '@qodalis/cli-core';
+import { CliForegroundColor, CliViewCell, ICliExecutionContext } from '@qodalis/cli-core';
 import { CliServerConnection } from './cli-server-connection';
 import { CliServerManager, CliServerManager_TOKEN } from './cli-server-manager';
 
@@ -81,6 +81,14 @@ export function statusLabel(
     return connection.needsSignIn
         ? context.writer.wrapInColor('◐ sign-in needed', CliForegroundColor.Yellow)
         : context.writer.wrapInColor('○ unreachable', CliForegroundColor.Red);
+}
+
+/** The status of a connection as a badge cell: connected, sign-in needed (warning) or unreachable (error). */
+export function statusCell(connection: CliServerConnection): CliViewCell {
+    if (connection.connected) return { text: 'connected', status: 'success' };
+    return connection.needsSignIn
+        ? { text: 'sign-in needed', status: 'warning' }
+        : { text: 'unreachable', status: 'error' };
 }
 
 /** Ping a server and measure the round trip (a state the answer contradicts is checked again). */

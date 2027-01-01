@@ -3,6 +3,7 @@ import {
     CliIcon,
     CliProcessCommand,
     CliStateConfiguration,
+    CliViewCell,
     ICliCommandChildProcessor,
     ICliCommandParameterDescriptor,
     ICliCommandProcessor,
@@ -22,7 +23,7 @@ import {
     pingServer,
     resolveServer,
     serverManagerOf,
-    statusLabel,
+    statusCell,
     writeConfigureHint,
 } from './cli-server-command-helpers';
 import {
@@ -153,7 +154,7 @@ class ServerListProcessor implements ICliCommandChildProcessor {
         context: ICliExecutionContext,
     ): Promise<void> {
         const manager = serverManagerOf(context);
-        if (manager) writeServerTable(context, manager, await linkedTokenLabels(context, manager));
+        if (manager) await writeServerTable(context, manager, await linkedTokenLabels(context, manager));
     }
 
     writeDescription(context: ICliExecutionContext): void {
@@ -179,11 +180,11 @@ function commandCountLabel(
     return `${count} (${context.translator.t('cli.server.list.hidden_count', '{count} hidden', { count: String(hidden) })})`;
 }
 
-function writeServerTable(
+async function writeServerTable(
     context: ICliExecutionContext,
     manager: CliServerManager,
     tokenLabels: Map<string, string> = new Map(),
-): void {
+): Promise<void> {
     const t = context.translator;
     const { writer } = context;
     if (manager.connections.size === 0) {
@@ -192,14 +193,14 @@ function writeServerTable(
         return;
     }
 
-    const rows: string[][] = [];
+    const rows: CliViewCell[][] = [];
     let unreachable = 0;
     for (const [name, connection] of manager.connections) {
         const connected = connection.connected;
         if (!connected) unreachable++;
         rows.push([
             name + (manager.defaultServer === name ? ' *' : ''),
-            statusLabel(context, connection),
+            statusCell(connection),
             connection.config.url,
             connected ? (connection.capabilities?.version ?? '-') : '-',
             connected ? `v${connection.apiVersion}` : '-',
@@ -209,14 +210,23 @@ function writeServerTable(
         ]);
     }
 
-    writer.writeln(`🖥  Servers (${manager.connections.size}):`);
-    writer.writeTable(
-        ['Name', 'Status', 'URL', 'Version', 'API', 'Commands', 'Shell', 'Source'],
+    await context.view.table(
+        [
+            'Name',
+            'Status',
+            { header: 'URL', truncate: 'middle' },
+            { header: 'Version', optional: true },
+            { header: 'API', optional: true },
+            { header: 'Commands', align: 'right' },
+            { header: 'Shell', optional: true },
+            { header: 'Source', optional: true },
+        ],
         rows,
+        {
+            title: `🖥  Servers (${manager.connections.size}):`,
+            footer: manager.defaultServer ? '* default server' : undefined,
+        },
     );
-    if (manager.defaultServer) {
-        writer.writeln(`  * default server`);
-    }
     if (unreachable > 0) {
         writer.writeln();
         writeHint(
@@ -273,27 +283,25 @@ class ServerStatusProcessor implements ICliCommandChildProcessor {
         );
         context.spinner?.hide();
 
-        const width = Math.max(...entries.map(([name]) => name.length));
-        entries.forEach(([name, connection], i) => {
+        const rows: CliViewCell[][] = entries.map(([name, connection], i) => {
             const { reachable, ms } = results[i];
-            const label = name.padEnd(width);
-            if (reachable) {
-                const detail = connection.connected
-                    ? `${connection.commands.length} commands`
-                    : writer.wrapInColor('reachable, not connected: run server reconnect ' + name, CliForegroundColor.Yellow);
-                writer.writeln(
-                    `  ${writer.wrapInColor('●', CliForegroundColor.Green)} ${writer.wrapInColor(label, CliForegroundColor.Cyan)}  ${String(ms).padStart(4)} ms  ${detail}${defaultMarker(context, manager, name)}`,
-                );
-            } else {
-                // The URL only when it fits on the line
-                const url = connection.config.url;
-                const fits =
-                    width + url.length + 22 <= (context.terminal?.cols ?? 80);
-                writer.writeln(
-                    `  ${writer.wrapInColor('○', CliForegroundColor.Red)} ${writer.wrapInColor(label, CliForegroundColor.Cyan)}  ${writer.wrapInColor('unreachable', CliForegroundColor.Red)}${fits ? `  ${url}` : ''}`,
-                );
+            const label = name + (manager.defaultServer === name ? ' (default)' : '');
+            if (!reachable) {
+                return [label, { text: 'unreachable', status: 'error' }, '', connection.config.url];
             }
+            return connection.connected
+                ? [label, { text: 'connected', status: 'success' }, `${ms} ms`, `${connection.commands.length} commands`]
+                : [label, { text: 'reachable', status: 'warning' }, `${ms} ms`, `not connected: run server reconnect ${name}`];
         });
+        await context.view.table(
+            [
+                'Name',
+                'Status',
+                { header: 'Latency', align: 'right' },
+                { header: 'Details', truncate: 'middle' },
+            ],
+            rows,
+        );
 
         if (results.some((r) => !r.reachable)) {
             writer.writeln();
@@ -317,16 +325,13 @@ class ServerStatusProcessor implements ICliCommandChildProcessor {
         const yesNo = (value?: boolean) =>
             value === undefined ? '-' : value ? 'yes' : 'no';
 
-        writer.writeln(
-            `🖥  ${writer.wrapInColor(name, CliForegroundColor.Cyan)}${defaultMarker(context, manager, name)}`,
-        );
-        writer.writeKeyValue({
+        await context.view.keyValue({
             URL: connection.config.url,
             Status: reachable
                 ? connection.connected
-                    ? writer.wrapInColor('● connected', CliForegroundColor.Green)
-                    : writer.wrapInColor('● reachable, not connected', CliForegroundColor.Yellow)
-                : writer.wrapInColor('○ unreachable', CliForegroundColor.Red),
+                    ? { text: 'connected', status: 'success' }
+                    : { text: 'reachable, not connected', status: 'warning' }
+                : { text: 'unreachable', status: 'error' },
             ...(reachable ? { Latency: `${ms} ms` } : {}),
             ...(connection.connected
                 ? {
@@ -338,7 +343,7 @@ class ServerStatusProcessor implements ICliCommandChildProcessor {
                       Streaming: yesNo(caps?.streaming),
                   }
                 : {}),
-        });
+        }, { title: `🖥  ${name}${manager.defaultServer === name ? ' (default)' : ''}` });
 
         const hidden = manager.hiddenCommands.filter((h) => h.server === name);
         if (connection.connected && hidden.length) {
@@ -429,9 +434,9 @@ class ServerCommandsProcessor implements ICliCommandChildProcessor {
         );
         let shared = false;
         let local = false;
-        servers.forEach(([serverName, connection], index) => {
+        for (const [index, [serverName, connection]] of servers.entries()) {
             if (index > 0) context.writer.writeln();
-            const result = this.writeServerCommands(
+            const result = await this.writeServerCommands(
                 context,
                 manager,
                 registry,
@@ -440,7 +445,7 @@ class ServerCommandsProcessor implements ICliCommandChildProcessor {
             );
             shared ||= result.shared;
             local ||= result.local;
-        });
+        }
 
         const { writer } = context;
         if (shared || local) writer.writeln();
@@ -460,13 +465,13 @@ class ServerCommandsProcessor implements ICliCommandChildProcessor {
         }
     }
 
-    private writeServerCommands(
+    private async writeServerCommands(
         context: ICliExecutionContext,
         manager: CliServerManager,
         registry: ICliCommandProcessorRegistry | undefined,
         name: string,
         connection: CliServerConnection,
-    ): { shared: boolean; local: boolean } {
+    ): Promise<{ shared: boolean; local: boolean }> {
         const { writer } = context;
         const title = `🖥  ${writer.wrapInColor(name, CliForegroundColor.Cyan)}${defaultMarker(context, manager, name)}`;
         if (!connection.connected) {
@@ -478,46 +483,38 @@ class ServerCommandsProcessor implements ICliCommandChildProcessor {
         const commands = [...connection.commands].sort((a, b) =>
             a.command.localeCompare(b.command),
         );
-        writer.writeln(`${title}  ${commands.length} commands`);
-        if (commands.length === 0) return { shared: false, local: false };
+        if (commands.length === 0) {
+            writer.writeln(`${title}  ${commands.length} commands`);
+            return { shared: false, local: false };
+        }
 
         let shared = false;
         let local = false;
-        const narrow = (context.terminal?.cols ?? 80) < 60;
-        const width =
-            Math.max(...commands.map((c) => name.length + 1 + c.command.length)) + 2;
+        const rows: CliViewCell[][] = [];
         for (const descriptor of commands) {
             const bare = registry?.findProcessor(descriptor.command, []);
             const module = bare?.metadata?.module;
             // The name to type: bare, unless a local command has it
-            let marker = ' ';
+            let marker = '';
             let typed = descriptor.command;
             if (module === 'server:multi') {
-                marker = writer.wrapInColor('◆', CliForegroundColor.Yellow);
+                marker = '◆';
                 shared = true;
             } else if (module !== `server:${name}`) {
-                marker = writer.wrapInColor('◇', CliForegroundColor.Magenta);
+                marker = '◇';
                 typed = `${name}:${descriptor.command}`;
                 local = true;
             }
             const subs = descriptor.processors?.length
-                ? writer.wrapInColor(
-                      `  (${descriptor.processors.map((p) => p.command).join(', ')})`,
-                      CliForegroundColor.White,
-                  )
+                ? `  (${descriptor.processors.map((p) => p.command).join(', ')})`
                 : '';
-            if (narrow) {
-                // Phones: the description on its own line, wrapped by words
-                writer.writeln(
-                    `  ${marker} ${writer.wrapInColor(typed, CliForegroundColor.Cyan)}`,
-                );
-                writeWrapped(context, `${descriptor.description ?? ''}${subs}`, 4);
-                continue;
-            }
-            writer.writeln(
-                `  ${marker} ${writer.wrapInColor(typed.padEnd(width), CliForegroundColor.Cyan)}${descriptor.description ?? ''}${subs}`,
-            );
+            rows.push([marker, typed, `${descriptor.description ?? ''}${subs}`]);
         }
+        await context.view.table(
+            ['', 'Command', { header: 'Description', truncate: 'end' }],
+            rows,
+            { title: `🖥  ${name}${manager.defaultServer === name ? ' (default)' : ''}  ${commands.length} commands` },
+        );
         return { shared, local };
     }
 

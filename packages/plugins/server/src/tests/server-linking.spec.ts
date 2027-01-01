@@ -1,4 +1,5 @@
 import { ICliKeyValueStore, ICliKeyValueStore_TOKEN, ICliSecretStore, ICliSecretStore_TOKEN } from '@qodalis/cli-core';
+import { tablesOf } from './view-helpers';
 import { CliTestHarness } from '@qodalis/cli-testing';
 import { CliServerCommandProcessor } from '../lib/cli-server-command-processor';
 import { CliServerManager, CliServerManager_TOKEN } from '../lib/cli-server-manager';
@@ -320,8 +321,9 @@ describe('server add / edit / remove / forget-all', () => {
         expect(secrets.data.get('server-token:home')).toBe('qd_pat_abcd1234');
 
         const list = await harness.execute('server list');
-        expect(list.tables[0].headers[7]).toBe('Source');
-        const rows = list.tables[0].rows;
+        const [table] = tablesOf(harness);
+        expect(table.headers[7]).toBe('Source');
+        const rows = table.rows;
         expect(rows.find((r) => r[0] === 'node')![7]).toBe('app');
         expect(rows.find((r) => r[0] === 'home')![7]).toBe('linked ••••1234');
         expect(list.output).not.toContain('qd_pat_abcd1234');

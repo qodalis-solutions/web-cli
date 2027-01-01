@@ -5,6 +5,7 @@ import { CliServerManager, CliServerManager_TOKEN } from '../lib/cli-server-mana
 import { closest } from '../lib/cli-server-command-helpers';
 import { manifest } from '../lib/commands.manifest';
 import { CliCommandProcessorRegistry } from '@qodalis/cli';
+import { tablesOf } from './view-helpers';
 import { CliServerNameCompletionProvider } from '../lib/cli-server-name-completion-provider';
 
 function fakeConnection(
@@ -48,8 +49,9 @@ describe('server command', () => {
 
     it('shows the servers when run alone, and through its aliases', async () => {
         for (const line of ['server', 'servers', 'srv', 'server ls', 'server list']) {
-            const result = await harness.execute(line);
-            const table = result.tables[0];
+            harness.views.length = 0;
+            await harness.execute(line);
+            const table = tablesOf(harness)[0];
             expect(table).withContext(line).toBeDefined();
             expect(table.headers).toEqual([
                 'Name', 'Status', 'URL', 'Version', 'API', 'Commands', 'Shell', 'Source',
@@ -57,19 +59,30 @@ describe('server command', () => {
             expect(table.rows.map((r) => r[0])).toEqual(['node', 'dotnet']);
             expect(table.rows[0][3]).toBe('2.0.0');
             expect(table.rows[1][5]).toBe('-');
+            expect(table.raw[0][1]).toEqual({ text: 'connected', status: 'success' });
+            expect(table.raw[1][1]).toEqual({ text: 'unreachable', status: 'error' });
+            expect(table.columns[5]).toEqual({ header: 'Commands', align: 'right' });
+            expect(table.columns[0].optional).toBeFalsy();
         }
     });
 
     it('marks the default server in the list', async () => {
         manager.setDefaultServer('node');
-        const result = await harness.execute('server ls');
-        expect(result.tables[0].rows[0][0]).toBe('node *');
+        await harness.execute('server ls');
+        expect(tablesOf(harness)[0].rows[0][0]).toBe('node *');
+        expect(tablesOf(harness)[0].options.footer).toBe('* default server');
     });
 
     it('pings every server without a name', async () => {
         const result = await harness.execute('server ping');
-        expect(result.output).toMatch(/node\s+\d+ ms\s+2 commands/);
+        expect(result.output).toMatch(/node\s+connected\s+\d+ ms\s+2 commands/);
         expect(result.output).toMatch(/dotnet\s+unreachable/);
+        const [table] = tablesOf(harness);
+        expect(table.headers).toEqual(['Name', 'Status', 'Latency', 'Details']);
+        expect(table.columns[2]).toEqual({ header: 'Latency', align: 'right' });
+        expect(table.raw[0][1]).toEqual({ text: 'connected', status: 'success' });
+        expect(table.raw[1][1]).toEqual({ text: 'unreachable', status: 'error' });
+        expect(table.rows[1][3]).toBe('http://localhost/dotnet');
     });
 
     it('shows one server in detail, case-insensitively', async () => {
@@ -78,6 +91,9 @@ describe('server command', () => {
         expect(result.output).toContain('2.0.0');
         expect(result.output).toContain('server commands node');
         expect(result.exitCode ?? 0).toBe(0);
+        const kv = harness.views.find((v) => v.kind === 'keyValue')!;
+        expect((kv.args[0] as any).Status).toEqual({ text: 'connected', status: 'success' });
+        expect((kv.args[1] as any).title).toBe('🖥  node');
     });
 
     it('explains what to check for an unreachable server', async () => {
@@ -101,6 +117,10 @@ describe('server command', () => {
     it('lists the commands of a server', async () => {
         const result = await harness.execute('server cmds node');
         expect(result.output).toContain('2 commands');
+        const [cmds] = tablesOf(harness);
+        expect(cmds.headers).toEqual(['', 'Command', 'Description']);
+        expect(cmds.rows.map((r) => r[1])).toEqual(['node:echo', 'node:status']);
+        expect(cmds.columns[1].truncate).toBeUndefined();
         expect(result.output).toContain('echo on node');
         const all = await harness.execute('server commands');
         expect(all.output).toContain('dotnet');
@@ -115,9 +135,9 @@ describe('server command', () => {
         } as any);
         (manager as any)._hidden = [{ server: 'node', command: 'echo', localCommand: 'echo' }];
 
-        const list = await harness.execute('server ls');
-        expect(list.tables[0].rows[0][5]).toBe('2 (1 hidden)');
-        expect(list.tables[0].rows[1][5]).toBe('-');
+        await harness.execute('server ls');
+        expect(tablesOf(harness)[0].rows[0][5]).toBe('2 (1 hidden)');
+        expect(tablesOf(harness)[0].rows[1][5]).toBe('-');
 
         const commands = await harness.execute('server commands node');
         expect(commands.output).toContain('node:echo');
