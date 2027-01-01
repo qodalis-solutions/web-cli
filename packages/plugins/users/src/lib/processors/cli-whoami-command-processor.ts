@@ -24,15 +24,15 @@ export class CliWhoamiCommandProcessor extends CliUsersCommand {
             context.writer.writeln(`${user.name} (${user.email})`);
             return;
         }
-        context.writer.writeKeyValue({
-            Name: user.name,
-            Email: user.email,
-            Groups: user.groups.join(', ') || '(none)',
-            Permissions: (session.permissions ?? []).join(', ') || '(none)',
-            Home: user.homeDir || '(not set)',
-            Created: formatTime(user.createdAt),
-            'Signed in': formatTime(session.loginTime),
-            'Last login': formatTime(user.lastLoginAt),
-        });
+        await context.view.keyValue([
+            ['Name', user.name],
+            ['Email', user.email],
+            ['Groups', user.groups.join(', ') || '(none)'],
+            ['Permissions', (session.permissions ?? []).join(', ') || '(none)'],
+            ['Home', user.homeDir || '(not set)'],
+            ['Created', formatTime(user.createdAt)],
+            ['Signed in', formatTime(session.loginTime)],
+            ['Last login', formatTime(user.lastLoginAt)],
+        ]);
     }
 }

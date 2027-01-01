@@ -94,6 +94,8 @@ describe('users commands (local mode)', () => {
         const { run, h } = await setup();
         expect((await run('id')).out).toBe('uid=root gid=admin groups=admin permissions=*');
         expect((await run('whoami --info')).out).toContain('*');
+        const info = h.views.filter((v) => v.kind === 'keyValue').pop()!;
+        expect((info.args[0] as [string, string][]).map((e) => e[0])).toEqual(['Name', 'Email', 'Groups', 'Permissions', 'Home', 'Created', 'Signed in', 'Last login']);
         const all = (await run('groups --all')).out;
         expect(all).toContain('admin *');
         expect(all).toContain('users *');
