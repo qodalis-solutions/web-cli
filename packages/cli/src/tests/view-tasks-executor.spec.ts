@@ -478,4 +478,62 @@ describe('context.view.tasks through the executor', () => {
         expect(r.writes.length).toBeGreaterThan(writes + 2);
         await list.done();
     });
+
+    describe('the cursor', () => {
+        const hidden = () => r.writes.join('').split('\x1b[?25l').length - 1;
+        const shown = () => r.writes.join('').split('\x1b[?25h').length - 1;
+
+        it('is hidden once while the list is live and shown once after done()', async () => {
+            r = rig();
+            const list = await viewFor(r.ctx).tasks({ title: 'T' });
+            list.add('a').start();
+            await sleep(200);
+            expect(hidden()).toBe(1);
+            expect(shown()).toBe(0);
+            await list.done();
+            expect(shown()).toBe(1);
+            expect(r.writes.join('').lastIndexOf('\x1b[?25h')).toBeGreaterThan(r.writes.join('').lastIndexOf('\x1b[?25l'));
+        });
+
+        it('comes back after Ctrl+C', async () => {
+            r = rig();
+            const list = await viewFor(r.ctx).tasks({ title: 'T' });
+            list.add('a').start();
+            (r.ctx.onAbort as Subject<void>).next();
+            await list.done();
+            expect([hidden(), shown()]).toEqual([1, 1]);
+        });
+
+        it('comes back after a command that throws', async () => {
+            r = rig();
+            r.registry.registerProcessor(
+                proc('boom', async (_c, x) => {
+                    (await x.view.tasks({ title: 'T' })).add('a').start();
+                    throw new Error('kaboom');
+                }),
+            );
+            await r.executor.executeCommand('boom', r.ctx);
+            expect([hidden(), shown()]).toEqual([1, 1]);
+        });
+
+        it('comes back after a silent exit in a run from code', async () => {
+            r = rig();
+            r.registry.registerProcessor(
+                proc('quiet', async (_c, x) => {
+                    (await x.view.tasks({ title: 'T' })).add('a').start();
+                    x.process.exit(1, { silent: true });
+                }),
+            );
+            await r.executor.run!('quiet', { capture: false }, r.ctx);
+            expect([hidden(), shown()]).toEqual([1, 1]);
+        });
+
+        it('is left alone in the line-per-task mode', async () => {
+            r = rig({ cols: 20 });
+            const list = await viewFor(r.ctx).tasks({ title: 'T' });
+            list.add('a').succeed();
+            await list.done();
+            expect([hidden(), shown()]).toEqual([0, 0]);
+        });
+    });
 });

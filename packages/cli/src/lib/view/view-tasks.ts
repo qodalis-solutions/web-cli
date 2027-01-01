@@ -94,6 +94,8 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
     let titleOut = false;
     /** The block is taller than the screen: finished tasks go into the output once and the block holds the rest. */
     let overflow = false;
+    /** The cursor is hidden while the block is live. */
+    let cursorHidden = false;
     const flushed = new Set<TaskView>();
     /** Output calls in progress, asynchronous ones (`writeImage`) pending, and the runs of commands started inside this one. */
     let writing = 0;
@@ -143,6 +145,10 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         drawnStates = shown.map((t) => t.state);
         drawnTitle = !!title && !overflow;
         drawnRows = final ? 0 : rowsOf(lines, e.cols);
+        if (!final && !cursorHidden) {
+            cursorHidden = true;
+            text = `\x1b[?25l${text}`;
+        }
         if (text) out(text);
     };
 
@@ -225,6 +231,7 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         if (midLine) out('\r\n');
         midLine = false;
         paint(true);
+        if (cursorHidden) out('\x1b[?25h');
         finished = true;
         if (blocks.get(bottom) === context) blocks.delete(bottom);
         live.delete(context);
