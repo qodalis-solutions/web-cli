@@ -326,6 +326,78 @@ describe('CliConfigureCommandProcessor', () => {
     });
 
     // -----------------------------------------------------------------------
+    // 1b. interactive editing uses the controls
+    // -----------------------------------------------------------------------
+    describe('interactive option editing', () => {
+        const pluginProcessor = (): ICliCommandProcessor => ({
+            command: 'my-plugin',
+            description: 'A test plugin',
+            configurationOptions: [
+                {
+                    key: 'endpoint',
+                    label: 'Endpoint',
+                    description: 'Where to connect',
+                    type: 'string',
+                    defaultValue: 'http://old',
+                    validator: (v: any) => (String(v).startsWith('http') ? { valid: true } : { valid: false, message: 'Must start with http' }),
+                },
+                {
+                    key: 'mode',
+                    label: 'Mode',
+                    description: 'How',
+                    type: 'select',
+                    defaultValue: 'b',
+                    options: [{ label: 'A', value: 'a' }, { label: 'B', value: 'b' }],
+                },
+            ],
+            processCommand: async () => {},
+        });
+
+        /** Walks the menus: category, then the option, then Back and Exit. */
+        const walk = (key: string) => {
+            (context.reader.readSelect as jasmine.Spy).and.callFake(async (prompt: string) => {
+                if (prompt === 'Select a value:') return null;
+                if (prompt === 'Configuration categories:') return walked++ === 0 ? 'my-plugin' : '__exit__';
+                return walked++ === 1 ? key : '__back__';
+            });
+        };
+        let walked = 0;
+        beforeEach(() => {
+            walked = 0;
+            registry.registerProcessor(pluginProcessor());
+        });
+
+        it('a string option starts on the current value and the validator keeps the person on the prompt', async () => {
+            walk('endpoint');
+            (context.reader.readLine as jasmine.Spy).and.resolveTo('http://new');
+            await processor.processCommand({ command: 'configure', chainCommands: [], rawCommand: 'configure', args: {} }, context);
+
+            const [prompt, options] = (context.reader.readLine as jasmine.Spy).calls.mostRecent().args;
+            expect(prompt).toBe('Endpoint: ');
+            expect(options.default).toBe('http://old');
+            expect(options.validate('ftp://x')).toBe('Must start with http');
+            expect(options.validate('http://ok')).toBeNull();
+            expect(options.validate('')).toBeNull(); // empty keeps the current value
+            expect(writer.written.join('\n')).toContain('Set Endpoint to http://new');
+        });
+
+        it('a string option: erasing the text keeps the current value and prints no validation error', async () => {
+            walk('endpoint');
+            (context.reader.readLine as jasmine.Spy).and.resolveTo('');
+            await processor.processCommand({ command: 'configure', chainCommands: [], rawCommand: 'configure', args: {} }, context);
+            expect(writer.written.join('\n')).toContain('Set Endpoint to http://old');
+            expect(writer.written.join('\n')).not.toContain('Must start with http');
+        });
+
+        it('a select option starts on the current value', async () => {
+            walk('mode');
+            await processor.processCommand({ command: 'configure', chainCommands: [], rawCommand: 'configure', args: {} }, context);
+            const call = (context.reader.readSelect as jasmine.Spy).calls.allArgs().find((a) => a[0] === 'Select a value:')!;
+            expect(call[2]).toEqual({ default: 'b' });
+        });
+    });
+
+    // -----------------------------------------------------------------------
     // 2. get subcommand
     // -----------------------------------------------------------------------
     describe('get subcommand', () => {

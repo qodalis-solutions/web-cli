@@ -253,6 +253,7 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                 newValue = await context.reader.readSelect(
                     'Select a value:',
                     selectOptions,
+                    { default: currentValue },
                 );
                 break;
             }
@@ -276,9 +277,24 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
                 break;
             }
             case 'string': {
-                newValue = await context.reader.readLine(
-                    `${option.label} [${currentValue}]: `,
-                );
+                // The control starts on the current value and keeps the person on the prompt
+                // until the option's validator accepts; an erased line keeps the current value.
+                newValue = await context.reader.readLine(`${option.label}: `, {
+                    default: currentValue === undefined || currentValue === null ? undefined : String(currentValue),
+                    validate: option.validator
+                        ? (value: string) => {
+                              if (value === '') return null;
+                              const result = option.validator!(value);
+                              return result.valid
+                                  ? null
+                                  : result.message ||
+                                        context.translator.t(
+                                            'cli.configure.invalid_value',
+                                            'Invalid value',
+                                        );
+                          }
+                        : undefined,
+                });
                 if (newValue === '') {
                     newValue = currentValue;
                 }
@@ -290,8 +306,8 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
             return;
         }
 
-        // Validate if validator is defined
-        if (option.validator) {
+        // Validate if validator is defined (a string was already checked by the control)
+        if (option.validator && option.type !== 'string') {
             const result = option.validator(newValue);
             if (!result.valid) {
                 context.writer.writeError(

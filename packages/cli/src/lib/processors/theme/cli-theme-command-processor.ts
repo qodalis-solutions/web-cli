@@ -531,20 +531,13 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                     _: CliProcessCommand,
                     context: ICliExecutionContext,
                 ) => {
-                    context.writer.writeln(
-                        'Paste your theme JSON (single line or multi-line, then press Enter on an empty line):',
+                    // One multi-line answer: a paste arrives whole; Ctrl+Enter (or Ctrl+D) submits.
+                    const jsonStr = await context.reader.readText(
+                        'Theme JSON',
+                        { submit: 'ctrl-enter', placeholder: 'Paste your theme JSON, then press Ctrl+Enter' },
                     );
 
-                    let jsonStr = '';
-                    while (true) {
-                        const line =
-                            await context.reader.readLine('');
-                        if (line === null || line.trim() === '')
-                            break;
-                        jsonStr += line;
-                    }
-
-                    if (!jsonStr.trim()) {
+                    if (jsonStr === null || !jsonStr.trim()) {
                         context.writer.writeWarning(
                             'Import cancelled - no input',
                         );
