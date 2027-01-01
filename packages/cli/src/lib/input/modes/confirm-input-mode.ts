@@ -1,3 +1,4 @@
+import { visibleLength } from '@qodalis/cli-core';
 import { InputModeHost } from '../input-mode';
 import { InputModeBase } from './input-mode-base';
 
@@ -16,27 +17,34 @@ export class ConfirmInputMode extends InputModeBase<boolean> {
         private readonly promptText: string,
         private readonly defaultValue: boolean = false,
     ) {
-        super(host, resolve);
+        super(host, resolve, promptText);
     }
 
     activate(): void {
-        const hint = this.defaultValue ? '(Y/n)' : '(y/N)';
-        const prompt = `\x1b[36m?\x1b[0m ${this.promptText} ${hint}: `;
-        this.host.writeToTerminal(prompt);
+        this.host.writeToTerminal(this.prompt());
+        this.hint(['y/n', 'enter to submit', 'esc to cancel']);
+    }
+
+    private prompt(): string {
+        const suffix = this.defaultValue ? '(Y/n)' : '(y/N)';
+        return this.question(`${this.promptText} ${suffix}: `);
+    }
+
+    protected override cursorColumn(): number {
+        return visibleLength(this.prompt()) + this.buffer.length;
     }
 
     async handleInput(data: string): Promise<void> {
         if (data === '\r') {
             if (this.buffer === '') {
                 // Echo the default so the transcript shows what was answered
-                this.host.terminal.write(this.defaultValue ? 'y' : 'n');
-                this.resolveAndPop(this.defaultValue);
+                this.finish(this.defaultValue, this.defaultValue ? 'Yes' : 'No');
             } else {
                 const lower = this.buffer.toLowerCase();
                 if (lower === 'y') {
-                    this.resolveAndPop(true);
+                    this.finish(true, 'Yes');
                 } else if (lower === 'n') {
-                    this.resolveAndPop(false);
+                    this.finish(false, 'No');
                 }
                 // If something else was in buffer, ignore and wait
             }
@@ -64,8 +72,6 @@ export class ConfirmInputMode extends InputModeBase<boolean> {
     }
 
     private renderLine(): void {
-        const hint = this.defaultValue ? '(Y/n)' : '(y/N)';
-        const prompt = `\x1b[36m?\x1b[0m ${this.promptText} ${hint}: `;
-        this.redrawLine(prompt, this.buffer, this.buffer.length);
+        this.redrawLine(this.prompt(), this.buffer, this.buffer.length);
     }
 }

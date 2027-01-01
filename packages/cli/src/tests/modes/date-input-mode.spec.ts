@@ -56,7 +56,7 @@ describe('DateInputMode', () => {
         }
         await mode.handleInput('\r');
         expect(resolved).toBeUndefined();
-        expect(host.written.some(s => s.includes('✘'))).toBe(true);
+        expect(host.written.some(s => s.includes('✕'))).toBe(true);
     });
 
     it('should accept Feb 29 on a leap year', async () => {
@@ -77,7 +77,7 @@ describe('DateInputMode', () => {
         }
         await mode.handleInput('\r');
         expect(resolved).toBeUndefined();
-        expect(host.written.some(s => s.includes('✘'))).toBe(true);
+        expect(host.written.some(s => s.includes('✕'))).toBe(true);
     });
 
     it('should accept custom format MM/DD/YYYY', async () => {
@@ -98,7 +98,7 @@ describe('DateInputMode', () => {
         }
         await mode.handleInput('\r');
         expect(resolved).toBeUndefined();
-        expect(host.written.some(s => s.includes('✘'))).toBe(true);
+        expect(host.written.some(s => s.includes('✕'))).toBe(true);
     });
 
     it('should reject date above max', async () => {
@@ -109,7 +109,7 @@ describe('DateInputMode', () => {
         }
         await mode.handleInput('\r');
         expect(resolved).toBeUndefined();
-        expect(host.written.some(s => s.includes('✘'))).toBe(true);
+        expect(host.written.some(s => s.includes('✕'))).toBe(true);
     });
 
     it('should accept date within min/max range', async () => {
@@ -154,7 +154,7 @@ describe('DateInputMode', () => {
         }
         await mode.handleInput('\r');
         expect(resolved).toBeUndefined();
-        expect(host.written.some(s => s.includes('✘'))).toBe(true);
+        expect(host.written.some(s => s.includes('✕'))).toBe(true);
     });
 
     it('should support backspace', async () => {

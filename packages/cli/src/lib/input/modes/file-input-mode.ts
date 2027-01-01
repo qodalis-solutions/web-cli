@@ -16,13 +16,13 @@ export class FileInputMode extends InputModeBase<CliFileResult[]> {
         private readonly promptText: string,
         private readonly options?: CliFilePickerOptions,
     ) {
-        super(host, resolve);
+        super(host, resolve, promptText);
     }
 
     activate(): void {
         const provider = this.host.filePickerProvider;
         const acceptHint = this.options?.accept ? ` \x1b[2m(${this.options.accept})\x1b[0m` : '';
-        this.host.writeToTerminal(`\x1b[36m?\x1b[0m ${this.promptText}${acceptHint}: `);
+        this.host.writeToTerminal(this.question(`${this.promptText}${acceptHint}: `));
 
         if (!provider.isSupported) {
             this.host.writeToTerminal('\x1b[2m(file picker not available)\x1b[0m');
@@ -46,41 +46,23 @@ export class FileInputMode extends InputModeBase<CliFileResult[]> {
             }
             this.waiting = false;
 
-            if (!results || this.isResolved) {
-                this.host.terminal.write('\x1b[2K\r');
-                this.host.writeToTerminal(`\x1b[36m?\x1b[0m ${this.heading(this.promptText)} \x1b[2m(cancelled)\x1b[0m\r\n`);
-                if (!this.isResolved) this.abort();
+            if (this.isResolved) return;
+            if (!results || results.length === 0) {
+                this.cancel();
                 return;
             }
-
-            this.host.terminal.write('\x1b[2K\r');
-            this.host.writeToTerminal(`\x1b[36m?\x1b[0m ${this.heading(this.promptText)}\r\n`);
-            let totalSize = 0;
-            for (const file of results) {
-                const sizeStr = this.formatSize(file.size);
-                this.host.writeToTerminal(`  \x1b[32m✔\x1b[0m ${file.name} \x1b[2m(${sizeStr})\x1b[0m\r\n`);
-                totalSize += file.size;
-            }
-            if (results.length > 1) {
-                this.host.writeToTerminal(`    \x1b[2m${results.length} files selected · ${this.formatSize(totalSize)} total\x1b[0m\r\n`);
-            }
-            this.resolveAndPop(results);
+            this.finish(
+                results,
+                results.length <= 2 ? results.map((f) => f.name).join(', ') : `${results.length} files`,
+            );
         } catch {
             this.waiting = false;
             if (this.isResolved) return;
-            this.host.terminal.write('\x1b[2K\r');
-            this.host.writeToTerminal(`\x1b[36m?\x1b[0m ${this.heading(this.promptText)} \x1b[31m(error)\x1b[0m\r\n`);
-            this.abort();
+            this.cancel();
         }
     }
 
     async handleInput(_data: string): Promise<void> {
         // No keystroke handling — waiting for async dialog
-    }
-
-    private formatSize(bytes: number): string {
-        if (bytes < 1024) return `${bytes} B`;
-        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
     }
 }

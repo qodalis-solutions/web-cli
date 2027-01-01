@@ -1,4 +1,4 @@
-import { CliNumberOptions } from '@qodalis/cli-core';
+import { CliNumberOptions, visibleLength } from '@qodalis/cli-core';
 import { InputModeHost } from '../input-mode';
 import { InputModeBase } from './input-mode-base';
 
@@ -19,7 +19,7 @@ export class NumberInputMode extends InputModeBase<number> {
         private readonly promptText: string,
         private readonly options?: CliNumberOptions,
     ) {
-        super(host, resolve);
+        super(host, resolve, promptText);
         this.buffer = options?.default != null ? String(options.default) : '';
         this.cursorPosition = this.buffer.length;
     }
@@ -30,18 +30,23 @@ export class NumberInputMode extends InputModeBase<number> {
         if (this.buffer) {
             this.host.writeToTerminal(this.buffer);
         }
+        this.hint(['enter to submit', 'esc to cancel']);
+    }
+
+    protected override cursorColumn(): number {
+        return visibleLength(this.buildPrompt()) + visibleLength(this.buffer.slice(0, this.cursorPosition));
     }
 
     async handleInput(data: string): Promise<void> {
         if (this.hasError) {
             this.hasError = false;
-            this.clearExtraLines();
+            this.error(null);
         }
 
         if (data === '\r') {
             if (this.buffer === '' || this.buffer === '-') {
                 if (this.options?.default != null) {
-                    this.resolveAndPop(this.options.default);
+                    this.finish(this.options.default, String(this.options.default));
                 }
                 // Otherwise do nothing — require the user to enter a value
                 return;
@@ -51,23 +56,23 @@ export class NumberInputMode extends InputModeBase<number> {
 
             if (isNaN(value)) {
                 this.hasError = true;
-                this.writeError('Please enter a valid number');
+                this.error('Please enter a valid number');
                 return;
             }
 
             if (this.options?.min != null && value < this.options.min) {
                 this.hasError = true;
-                this.writeError(`Value must be at least ${this.options.min}`);
+                this.error(`Value must be at least ${this.options.min}`);
                 return;
             }
 
             if (this.options?.max != null && value > this.options.max) {
                 this.hasError = true;
-                this.writeError(`Value must be at most ${this.options.max}`);
+                this.error(`Value must be at most ${this.options.max}`);
                 return;
             }
 
-            this.resolveAndPop(value);
+            this.finish(value, String(value));
         } else if (data === '\u007F') {
             // Backspace
             if (this.cursorPosition > 0) {
@@ -124,7 +129,7 @@ export class NumberInputMode extends InputModeBase<number> {
         } else if (max != null) {
             hint = ` \x1b[2m(max: ${max})\x1b[0m`;
         }
-        return `\x1b[36m?\x1b[0m ${this.promptText}${hint}`;
+        return this.question(`${this.promptText}${hint}`);
     }
 
     private renderLine(): void {

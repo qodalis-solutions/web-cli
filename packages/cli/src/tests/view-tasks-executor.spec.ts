@@ -672,8 +672,9 @@ describe('context.view.tasks through the executor', () => {
         expect(await answer).toBe('ok');
         await sleep(250);
         const lines = await r.screen();
-        expect(lines.filter((l) => l.includes('Your name:')).length).toBe(1);
-        expect(lines.lastIndexOf('Work')).toBeGreaterThan(lines.findIndex((l) => l.includes('Your name:')));
+        expect(lines.filter((l) => l.includes('Your name')).length).toBe(1);
+        expect(lines.some((l) => l.includes('✔ Your name  ok'))).toBeTrue();
+        expect(lines.lastIndexOf('Work')).toBeGreaterThan(lines.findIndex((l) => l.includes('Your name')));
         expect(r.bar.isRunning).toBeTrue();
         await list.done();
     });

@@ -45,7 +45,8 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
         private readonly options: CliMultiSelectOption[],
         private readonly selectOptions?: CliMultiSelectOptions,
     ) {
-        super(host, resolve);
+        super(host, resolve, promptText);
+        this.deferFooter = true;
         this.filteredOptions = [...options];
         this.maxVisible = Math.min(options.length, host.getTerminalRows() - 4);
 
@@ -84,33 +85,6 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
         return super.handleKeyEvent(event);
     }
 
-    /**
-     * Clear rendered option lines and show final answer before resolving.
-     */
-    override resolveAndPop(value: string[]): void {
-        this.clearRenderedLines();
-        const labels = value.map(v => {
-            const opt = this.options.find(o => o.value === v);
-            return opt ? opt.label : v;
-        });
-        const summary = labels.length > 0 ? labels.join(', ') : 'none';
-        this.host.terminal.write('\x1b[2K\r');
-        this.host.terminal.write(`\x1b[32m\u2714\x1b[0m ${this.heading(this.promptText)} \x1b[36m${summary}\x1b[0m`);
-        this.host.terminal.write('\x1b[?25h'); // Show cursor
-        super.resolveAndPop(value);
-    }
-
-    /**
-     * Clear rendered option lines before aborting.
-     */
-    protected override abort(): void {
-        this.clearRenderedLines();
-        this.host.terminal.write('\x1b[2K\r');
-        this.host.terminal.write(`\x1b[33m\u2718\x1b[0m ${this.heading(this.promptText)} \x1b[2mcancelled\x1b[0m`);
-        this.host.terminal.write('\x1b[?25h'); // Show cursor
-        super.abort();
-    }
-
     async handleInput(data: string): Promise<void> {
         if (data === '\x1b[A') {
             // Up arrow
@@ -126,7 +100,9 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
             this.toggleAll();
         } else if (data === '\r') {
             // Enter — resolve with checked values
-            this.resolveAndPop(this.getCheckedValues());
+            const checked = this.getCheckedValues();
+            const labels = checked.map(v => this.options.find(o => o.value === v)?.label ?? v);
+            this.finish(checked, labels.length > 0 ? labels.join(', ') : 'none');
         } else if (data === '\u007F') {
             // Backspace
             if (this.selectOptions?.searchable && this.filter.length > 0) {
@@ -288,28 +264,14 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
      * Clear all previously rendered lines and re-render everything.
      */
     private renderAll(): void {
-        this.clearRenderedLines();
+        this.clearExtraLines();
         this.renderPrompt();
         this.renderOptions();
         this.renderHelpBar();
 
         // Move cursor back up to prompt line
-        if (this.renderedLines > 0) {
-            this.host.terminal.write(`\x1b[${this.renderedLines}A`);
-        }
-    }
-
-    /**
-     * Clear all lines we previously rendered (below the cursor).
-     */
-    private clearRenderedLines(): void {
-        if (this.renderedLines > 0) {
-            this.host.terminal.write('\x1b[s'); // save cursor
-            for (let i = 0; i < this.renderedLines; i++) {
-                this.host.terminal.write('\x1b[B\x1b[2K'); // down + clear line
-            }
-            this.host.terminal.write('\x1b[u'); // restore cursor
-            this.renderedLines = 0;
+        if (this.rows > 0) {
+            this.host.terminal.write(`\x1b[${this.rows}A`);
         }
     }
 
@@ -318,18 +280,12 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
      */
     private renderPrompt(): void {
         this.host.terminal.write('\x1b[2K\r'); // Clear current line
+        const label = this.label(this.promptText);
         if (this.selectOptions?.searchable) {
-            if (this.filter.length > 0) {
-                this.host.terminal.write(
-                    this.fitLine(`\x1b[36m?\x1b[0m ${this.heading(this.promptText)} ${this.filter}`),
-                );
-            } else {
-                this.host.terminal.write(
-                    this.fitLine(`\x1b[36m?\x1b[0m ${this.heading(this.promptText)} \x1b[2mType to filter...\x1b[0m`),
-                );
-            }
+            const filter = this.filter.length > 0 ? this.filter : '\x1b[2mType to filter...\x1b[0m';
+            this.host.terminal.write(this.question(`${label} ${filter}`));
         } else {
-            this.host.terminal.write(this.fitLine(`\x1b[36m?\x1b[0m ${this.heading(this.promptText)}`));
+            this.host.terminal.write(this.question(label));
         }
     }
 
@@ -349,7 +305,7 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
         // Show scroll-up indicator
         if (visibleStart > 0) {
             this.writeRow(`\x1b[2m  \u2191 ${visibleStart} more above\x1b[0m`);
-            this.renderedLines++;
+            this.rows++;
         }
 
         // Render display items, tracking selectable index
@@ -360,20 +316,20 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
                     this.writeRow(
                         `\x1b[35m\u2500\u2500 ${item.groupName} \u2500\u2500\x1b[0m`,
                     );
-                    this.renderedLines++;
+                    this.rows++;
                 }
             } else {
                 const opt = item.option!;
                 if (opt.disabled) {
                     if (this.isDisabledOptionVisible(items, item, visibleStart, visibleEnd)) {
                         this.renderOptionLine(opt, false);
-                        this.renderedLines++;
+                        this.rows++;
                     }
                 } else {
                     if (selectableIdx >= visibleStart && selectableIdx < visibleEnd) {
                         const isSelected = selectableIdx === this.selectedIndex;
                         this.renderOptionLine(opt, isSelected);
-                        this.renderedLines++;
+                        this.rows++;
                     }
                     selectableIdx++;
                 }
@@ -384,7 +340,7 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
         const remaining = selectables.length - visibleEnd;
         if (remaining > 0) {
             this.writeRow(`\x1b[2m  \u2193 ${remaining} more below\x1b[0m`);
-            this.renderedLines++;
+            this.rows++;
         }
     }
 
@@ -490,22 +446,21 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
      * Render the help bar at the bottom.
      */
     private renderHelpBar(): void {
-        const checkedCount = this.getCheckedValues().length;
-        let help: string;
+        const selected = `${this.getCheckedValues().length} selected`;
+        let help: string[];
 
         if (this.selectOptions?.searchable) {
             if (this.filter.length > 0) {
                 const matchCount = this.filteredOptions.filter(o => !o.disabled).length;
                 const totalCount = this.options.filter(o => !o.disabled).length;
-                help = `${checkedCount} selected \u00B7 ${matchCount} of ${totalCount} matches \u00B7 space to toggle \u00B7 enter to confirm`;
+                help = [selected, `${matchCount} of ${totalCount} matches`, 'space to toggle', 'enter to submit', 'esc to cancel'];
             } else {
-                help = `${checkedCount} selected \u00B7 space to toggle \u00B7 a to select all \u00B7 type to filter \u00B7 enter to confirm`;
+                help = [selected, 'space to toggle', 'a to select all', 'type to filter', 'enter to submit', 'esc to cancel'];
             }
         } else {
-            help = `${checkedCount} selected \u00B7 space to toggle \u00B7 a to select all \u00B7 enter to confirm`;
+            help = [selected, 'space to toggle', 'a to select all', 'enter to submit', 'esc to cancel'];
         }
-
-        this.writeRow(`    \x1b[2m${help}\x1b[0m`);
-        this.renderedLines++;
+        this.hint(help);
+        this.writeFooterRows();
     }
 }

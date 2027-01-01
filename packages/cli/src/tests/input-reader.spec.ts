@@ -42,19 +42,22 @@ describe('CliInputReader', () => {
         reader = new CliInputReader(host);
     });
 
-    it('should push LineInputMode for readLine', () => {
+    it('should push LineInputMode for readLine', async () => {
         reader.readLine('Name: ');
+        await settle(host);
         expect(host.pushedModes.length).toBe(1);
         expect(host.written.some(s => s.includes('Name: '))).toBe(true);
     });
 
-    it('should push PasswordInputMode for readPassword', () => {
+    it('should push PasswordInputMode for readPassword', async () => {
         reader.readPassword('Password: ');
+        await settle(host);
         expect(host.pushedModes.length).toBe(1);
     });
 
-    it('should push ConfirmInputMode for readConfirm', () => {
+    it('should push ConfirmInputMode for readConfirm', async () => {
         reader.readConfirm('Continue?');
+        await settle(host);
         expect(host.pushedModes.length).toBe(1);
     });
 
@@ -114,8 +117,9 @@ describe('CliInputReader', () => {
     });
 
     // Backward compat: old 2-arg calls still work
-    it('readLine with just prompt works', () => {
+    it('readLine with just prompt works', async () => {
         reader.readLine('Name: ');
+        await settle(host);
         expect(host.pushedModes.length).toBe(1);
     });
 
@@ -177,6 +181,7 @@ describe('CliInputReader', () => {
 
             // The next prompt is the normal one: it gets the keys
             reader.readLine('Name: ');
+            await settle(host);
             expect(host.pushedModes.length).toBe(1);
         });
     });

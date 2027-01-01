@@ -29,8 +29,9 @@ describe('Backward Compatibility', () => {
         reader = new CliInputReader(host);
     });
 
-    it('readLine with just prompt (no options)', () => {
+    it('readLine with just prompt (no options)', async () => {
         reader.readLine('Name: ');
+        await settle(host);
         expect(host.pushedModes.length).toBe(1);
     });
 
@@ -52,8 +53,9 @@ describe('Backward Compatibility', () => {
         expect(host.pushedModes.length).toBe(1);
     });
 
-    it('readConfirm with just prompt', () => {
+    it('readConfirm with just prompt', async () => {
         reader.readConfirm('Continue?');
+        await settle(host);
         expect(host.pushedModes.length).toBe(1);
     });
 });

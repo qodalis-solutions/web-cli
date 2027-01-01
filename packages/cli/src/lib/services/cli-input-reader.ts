@@ -11,16 +11,11 @@ import {
     CliFileResult,
 } from '@qodalis/cli-core';
 import { IInputMode, InputModeHost } from '../input/input-mode';
-import {
-    LineInputMode,
-    PasswordInputMode,
-    ConfirmInputMode,
-} from '../input/modes';
 
 /**
- * The heavier prompts load on first use: the code of the select, multi-select,
- * inline select, number, date and file prompts is not part of the engine's
- * first download. A prompt that cannot be loaded (offline, a chunk missing
+ * Every prompt loads on first use: the code of the line, password, confirm, select,
+ * multi-select, inline select, number, date and file prompts is not part of the
+ * engine's first download. A prompt that cannot be loaded (offline, a chunk missing
  * after a deploy) rejects with a clear message and leaves the terminal as it was.
  */
 export async function loadMode<T>(what: string, load: () => Promise<T>): Promise<T> {
@@ -42,29 +37,11 @@ export async function loadMode<T>(what: string, load: () => Promise<T>): Promise
 export class CliInputReader implements ICliInputReader {
     constructor(private readonly host: InputModeHost) {}
 
-    readLine(prompt: string, options?: CliLineOptions): Promise<string | null> {
-        return new Promise<string | null>((resolve) => {
-            const mode = new LineInputMode(this.host, resolve, prompt, options);
-            this.host.pushMode(mode);
-        });
-    }
-
-    readPassword(prompt: string): Promise<string | null> {
-        return new Promise<string | null>((resolve) => {
-            const mode = new PasswordInputMode(this.host, resolve, prompt);
-            this.host.pushMode(mode);
-        });
-    }
-
-    readConfirm(prompt: string, defaultValue: boolean = false): Promise<boolean | null> {
-        return new Promise<boolean | null>((resolve) => {
-            const mode = new ConfirmInputMode(this.host, resolve, prompt, defaultValue);
-            this.host.pushMode(mode);
-        });
-    }
-
     /** How each lazy prompt loads (replaceable in tests). @internal */
     readonly loaders = {
+        line: () => import('../input/modes/line-input-mode'),
+        password: () => import('../input/modes/password-input-mode'),
+        confirm: () => import('../input/modes/confirm-input-mode'),
         select: () => import('../input/modes/select-input-mode'),
         inlineSelect: () => import('../input/modes/inline-select-input-mode'),
         multiSelect: () => import('../input/modes/multi-select-input-mode'),
@@ -101,6 +78,21 @@ export class CliInputReader implements ICliInputReader {
         return new Promise<T | null>((resolve) => {
             this.host.pushMode(create(module, resolve));
         });
+    }
+
+    readLine(prompt: string, options?: CliLineOptions): Promise<string | null> {
+        return this.readLazy('line', this.loaders.line, (m, resolve: (v: string | null) => void) =>
+            new m.LineInputMode(this.host, resolve, prompt, options));
+    }
+
+    readPassword(prompt: string): Promise<string | null> {
+        return this.readLazy('password', this.loaders.password, (m, resolve: (v: string | null) => void) =>
+            new m.PasswordInputMode(this.host, resolve, prompt));
+    }
+
+    readConfirm(prompt: string, defaultValue: boolean = false): Promise<boolean | null> {
+        return this.readLazy('confirm', this.loaders.confirm, (m, resolve: (v: boolean | null) => void) =>
+            new m.ConfirmInputMode(this.host, resolve, prompt, defaultValue));
     }
 
     async readSelect(prompt: string, options: CliSelectOption[], selectOptions?: CliSelectOptions): Promise<string | null> {

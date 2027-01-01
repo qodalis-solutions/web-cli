@@ -33,7 +33,8 @@ export class InlineSelectInputMode extends InputModeBase<string> {
         private readonly options: CliSelectOption[],
         private readonly selectOptions?: CliSelectOptions,
     ) {
-        super(host, resolve);
+        super(host, resolve, promptText);
+        this.deferFooter = true;
         this.selectableOptions = options.filter(o => !o.disabled);
     }
 
@@ -55,31 +56,6 @@ export class InlineSelectInputMode extends InputModeBase<string> {
         this.render();
     }
 
-    /**
-     * Clear the inline options and help bar, then show final answer before resolving.
-     */
-    override resolveAndPop(value: string): void {
-        this.clearExtraLines();
-        // Redraw prompt line with just the answered value
-        const selectedOpt = this.selectableOptions.find(o => o.value === value);
-        const label = selectedOpt ? selectedOpt.label : value;
-        this.host.terminal.write('\x1b[2K\r');
-        this.host.terminal.write(`\x1b[32m\u2714\x1b[0m ${this.heading(this.promptText)} \x1b[36m${label}\x1b[0m`);
-        this.host.terminal.write('\x1b[?25h'); // Show cursor
-        super.resolveAndPop(value);
-    }
-
-    /**
-     * Clear the inline options and help bar before aborting.
-     */
-    protected override abort(): void {
-        this.clearExtraLines();
-        this.host.terminal.write('\x1b[2K\r');
-        this.host.terminal.write(`\x1b[33m\u2718\x1b[0m ${this.heading(this.promptText)} \x1b[2mcancelled\x1b[0m`);
-        this.host.terminal.write('\x1b[?25h'); // Show cursor
-        super.abort();
-    }
-
     async handleInput(data: string): Promise<void> {
         if (data === '\x1b[C') {
             // Right arrow
@@ -90,7 +66,8 @@ export class InlineSelectInputMode extends InputModeBase<string> {
         } else if (data === '\r') {
             // Enter — resolve with selected value
             if (this.selectableOptions.length > 0) {
-                this.resolveAndPop(this.selectableOptions[this.selectedIndex].value);
+                const chosen = this.selectableOptions[this.selectedIndex];
+                this.finish(chosen.value, chosen.label);
             }
         }
         // Ignore all other input
@@ -131,14 +108,14 @@ export class InlineSelectInputMode extends InputModeBase<string> {
      * Get the prompt prefix string (without ANSI escapes for width calculation).
      */
     private getPromptPrefix(): string {
-        return `? ${this.heading(this.promptText)} `;
+        return `? ${this.label(this.promptText)} `;
     }
 
     /**
      * Get the rendered prompt prefix (with ANSI color codes).
      */
     private getRenderedPromptPrefix(): string {
-        return `\x1b[36m?\x1b[0m ${this.heading(this.promptText)} `;
+        return `\x1b[36m?\x1b[0m ${this.label(this.promptText)} `;
     }
 
     /**
@@ -322,6 +299,8 @@ export class InlineSelectInputMode extends InputModeBase<string> {
         }
 
         // Help bar
-        this.writeHelp('\u2190/\u2192 navigate \u00B7 enter to select \u00B7 esc to cancel');
+        this.hint(['\u2190/\u2192 navigate', 'enter to select', 'esc to cancel']);
+        this.writeFooterRows();
+        this.host.terminal.write(`\x1b[${this.rows}A`);
     }
 }

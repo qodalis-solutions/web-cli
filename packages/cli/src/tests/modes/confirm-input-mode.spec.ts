@@ -56,7 +56,7 @@ describe('ConfirmInputMode', () => {
         host.written = [];
         await mode.handleInput('\r');
         expect(resolved).toBe(true);
-        expect(host.written.join('')).toMatch(/^y\r\n/);
+        expect(host.written.join('').replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')).toContain('✔ Enable?  Yes');
     });
 
     it('should resolve true when y is entered and Enter pressed', async () => {

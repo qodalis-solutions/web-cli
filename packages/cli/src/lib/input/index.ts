@@ -6,4 +6,3 @@ export {
     CliTerminalLineRenderer,
     PromptOptions,
 } from './cli-terminal-line-renderer';
-export * from './modes';

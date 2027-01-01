@@ -119,7 +119,7 @@ describe('FileInputMode', () => {
         expect(host.written.some(s => s.includes('Select a file'))).toBe(true);
     });
 
-    it('should display file names and sizes after selection', async () => {
+    it('should show the file name on the answered line', async () => {
         const file = makeFile('report.pdf', 2048);
         host.filePickerProvider.filesToReturn = [file];
 
@@ -129,11 +129,10 @@ describe('FileInputMode', () => {
         await new Promise(resolve => setTimeout(resolve, 0));
 
         const allWritten = host.written.join('');
-        expect(allWritten).toContain('report.pdf');
-        expect(allWritten).toContain('2.0 KB');
+        expect(allWritten.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')).toContain('✔ Choose file  report.pdf');
     });
 
-    it('should show total count when multiple files selected', async () => {
+    it('should show the names of two files on the answered line', async () => {
         const files = [makeFile('a.txt', 512), makeFile('b.txt', 512)];
         host.filePickerProvider.filesToReturn = files;
 
@@ -143,7 +142,7 @@ describe('FileInputMode', () => {
         await new Promise(resolve => setTimeout(resolve, 0));
 
         const allWritten = host.written.join('');
-        expect(allWritten).toContain('2 files selected');
+        expect(allWritten.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')).toContain('✔ Upload  a.txt, b.txt');
     });
 
     it('should not call handleInput (no-op)', async () => {

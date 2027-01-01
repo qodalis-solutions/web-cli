@@ -40,7 +40,8 @@ export class SelectInputMode extends InputModeBase<string> {
         private readonly options: CliSelectOption[],
         private readonly selectOptions?: CliSelectOptions,
     ) {
-        super(host, resolve);
+        super(host, resolve, promptText);
+        this.deferFooter = true;
         this.filteredOptions = [...options];
         this.maxVisible = Math.min(options.length, host.getTerminalRows() - 4);
     }
@@ -83,30 +84,6 @@ export class SelectInputMode extends InputModeBase<string> {
         return super.handleKeyEvent(event);
     }
 
-    /**
-     * Clear rendered option lines and show final answer before resolving.
-     */
-    override resolveAndPop(value: string): void {
-        this.clearRenderedLines();
-        const selectedOpt = this.options.find(o => o.value === value);
-        const label = selectedOpt ? selectedOpt.label : value;
-        this.host.terminal.write('\x1b[2K\r');
-        this.host.terminal.write(`\x1b[32m\u2714\x1b[0m ${this.heading(this.promptText)} \x1b[36m${label}\x1b[0m`);
-        this.host.terminal.write('\x1b[?25h'); // Show cursor
-        super.resolveAndPop(value);
-    }
-
-    /**
-     * Clear rendered option lines before aborting.
-     */
-    protected override abort(): void {
-        this.clearRenderedLines();
-        this.host.terminal.write('\x1b[2K\r');
-        this.host.terminal.write(`\x1b[33m\u2718\x1b[0m ${this.heading(this.promptText)} \x1b[2mcancelled\x1b[0m`);
-        this.host.terminal.write('\x1b[?25h'); // Show cursor
-        super.abort();
-    }
-
     async handleInput(data: string): Promise<void> {
         if (data === '\x1b[A') {
             // Up arrow
@@ -122,7 +99,7 @@ export class SelectInputMode extends InputModeBase<string> {
             );
             if (selectableItems.length > 0 && this.selectedIndex < selectableItems.length) {
                 const selected = selectableItems[this.selectedIndex];
-                this.resolveAndPop(selected.option!.value);
+                this.finish(selected.option!.value, selected.option!.label);
             }
         } else if (data === '\u007F') {
             // Backspace
@@ -266,7 +243,7 @@ export class SelectInputMode extends InputModeBase<string> {
      */
     private renderAll(): void {
         // Clear previously rendered lines
-        this.clearRenderedLines();
+        this.clearExtraLines();
 
         // Render prompt line
         this.renderPrompt();
@@ -278,22 +255,8 @@ export class SelectInputMode extends InputModeBase<string> {
         this.renderHelpBar();
 
         // Move cursor back up to prompt line
-        if (this.renderedLines > 0) {
-            this.host.terminal.write(`\x1b[${this.renderedLines}A`);
-        }
-    }
-
-    /**
-     * Clear all lines we previously rendered (below the cursor).
-     */
-    private clearRenderedLines(): void {
-        if (this.renderedLines > 0) {
-            this.host.terminal.write('\x1b[s'); // save cursor
-            for (let i = 0; i < this.renderedLines; i++) {
-                this.host.terminal.write('\x1b[B\x1b[2K'); // down + clear line
-            }
-            this.host.terminal.write('\x1b[u'); // restore cursor
-            this.renderedLines = 0;
+        if (this.rows > 0) {
+            this.host.terminal.write(`\x1b[${this.rows}A`);
         }
     }
 
@@ -302,18 +265,12 @@ export class SelectInputMode extends InputModeBase<string> {
      */
     private renderPrompt(): void {
         this.host.terminal.write('\x1b[2K\r'); // Clear current line
+        const label = this.label(this.promptText);
         if (this.selectOptions?.searchable) {
-            if (this.filter.length > 0) {
-                this.host.terminal.write(
-                    this.fitLine(`\x1b[36m?\x1b[0m ${this.heading(this.promptText)} ${this.filter}`),
-                );
-            } else {
-                this.host.terminal.write(
-                    this.fitLine(`\x1b[36m?\x1b[0m ${this.heading(this.promptText)} \x1b[2mType to filter...\x1b[0m`),
-                );
-            }
+            const filter = this.filter.length > 0 ? this.filter : '\x1b[2mType to filter...\x1b[0m';
+            this.host.terminal.write(this.question(`${label} ${filter}`));
         } else {
-            this.host.terminal.write(this.fitLine(`\x1b[36m?\x1b[0m ${this.heading(this.promptText)}`));
+            this.host.terminal.write(this.question(label));
         }
     }
 
@@ -336,7 +293,7 @@ export class SelectInputMode extends InputModeBase<string> {
         // Show scroll-up indicator
         if (visibleStart > 0) {
             this.writeRow(`\x1b[2m  ↑ ${visibleStart} more above\x1b[0m`);
-            this.renderedLines++;
+            this.rows++;
         }
 
         // We render display items, tracking which selectable index we're on
@@ -349,7 +306,7 @@ export class SelectInputMode extends InputModeBase<string> {
                     this.writeRow(
                         `\x1b[35m── ${item.groupName} ──\x1b[0m`,
                     );
-                    this.renderedLines++;
+                    this.rows++;
                 }
             } else {
                 const opt = item.option!;
@@ -358,14 +315,14 @@ export class SelectInputMode extends InputModeBase<string> {
                     // Show if adjacent selectables are visible
                     if (this.isDisabledOptionVisible(items, item, visibleStart, visibleEnd)) {
                         this.renderOptionLine(opt, false, false);
-                        this.renderedLines++;
+                        this.rows++;
                     }
                 } else {
                     // Selectable option
                     if (selectableIdx >= visibleStart && selectableIdx < visibleEnd) {
                         const isSelected = selectableIdx === this.selectedIndex;
                         this.renderOptionLine(opt, isSelected, false);
-                        this.renderedLines++;
+                        this.rows++;
                     }
                     selectableIdx++;
                 }
@@ -376,7 +333,7 @@ export class SelectInputMode extends InputModeBase<string> {
         const remaining = selectables.length - visibleEnd;
         if (remaining > 0) {
             this.writeRow(`\x1b[2m  ↓ ${remaining} more below\x1b[0m`);
-            this.renderedLines++;
+            this.rows++;
         }
     }
 
@@ -481,21 +438,20 @@ export class SelectInputMode extends InputModeBase<string> {
      * Render the help bar at the bottom.
      */
     private renderHelpBar(): void {
-        let help: string;
+        let help: string[];
 
         if (this.selectOptions?.searchable) {
             if (this.filter.length > 0) {
                 const matchCount = this.filteredOptions.filter(o => !o.disabled).length;
                 const totalCount = this.options.filter(o => !o.disabled).length;
-                help = `${matchCount} of ${totalCount} matches \u00B7 backspace to clear filter \u00B7 enter to select \u00B7 esc to cancel`;
+                help = [`${matchCount} of ${totalCount} matches`, 'backspace to clear filter', 'enter to select', 'esc to cancel'];
             } else {
-                help = '\u2191/\u2193 navigate \u00B7 type to filter \u00B7 enter to select \u00B7 esc to cancel';
+                help = ['\u2191/\u2193 navigate', 'type to filter', 'enter to select', 'esc to cancel'];
             }
         } else {
-            help = '\u2191/\u2193 navigate \u00B7 enter to select \u00B7 esc to cancel';
+            help = ['\u2191/\u2193 navigate', 'enter to select', 'esc to cancel'];
         }
-
-        this.writeRow(`    \x1b[2m${help}\x1b[0m`);
-        this.renderedLines++;
+        this.hint(help);
+        this.writeFooterRows();
     }
 }

@@ -1,4 +1,4 @@
-import { CliLineOptions } from '@qodalis/cli-core';
+import { CliLineOptions, visibleLength } from '@qodalis/cli-core';
 import { InputModeHost } from '../input-mode';
 import { InputModeBase } from './input-mode-base';
 import { applyEditingKey, CliKillRing, CliLineBuffer } from '../cli-line-buffer';
@@ -19,26 +19,30 @@ export class LineInputMode extends InputModeBase<string> {
         private readonly promptText: string,
         private readonly options?: CliLineOptions,
     ) {
-        super(host, resolve);
+        super(host, resolve, promptText);
         this.buffer = options?.default ?? '';
         this.cursorPosition = this.buffer.length;
     }
 
     activate(): void {
-        const prompt = `\x1b[36m?\x1b[0m ${this.promptText}`;
-        this.host.writeToTerminal(prompt);
+        this.host.writeToTerminal(this.question(this.promptText));
         if (this.buffer) {
             this.host.writeToTerminal(this.buffer);
         } else if (this.options?.placeholder) {
             this.host.writeToTerminal(`\x1b[2m${this.options.placeholder}\x1b[0m`);
             this.host.terminal.write(`\x1b[${this.options.placeholder.length}D`);
         }
+        this.hint(['enter to submit', 'esc to cancel']);
+    }
+
+    protected override cursorColumn(): number {
+        return visibleLength(this.question(this.promptText)) + visibleLength(this.buffer.slice(0, this.cursorPosition));
     }
 
     async handleInput(data: string): Promise<void> {
         if (this.hasError) {
             this.hasError = false;
-            this.clearExtraLines();
+            this.error(null);
         }
 
         if (data === '\r') {
@@ -46,11 +50,11 @@ export class LineInputMode extends InputModeBase<string> {
                 const error = this.options.validate(this.buffer);
                 if (error) {
                     this.hasError = true;
-                    this.writeError(error);
+                    this.error(error);
                     return;
                 }
             }
-            this.resolveAndPop(this.buffer);
+            this.finish(this.buffer, this.buffer);
         } else if (data === '\u007F') {
             // Backspace
             if (this.cursorPosition > 0) {
@@ -89,7 +93,6 @@ export class LineInputMode extends InputModeBase<string> {
             // means buffer was empty before this insert, so placeholder needs clearing)
             if (
                 this.cursorPosition === this.buffer.length &&
-                this.extraLines === 0 &&
                 !this.hasError &&
                 !(this.options?.placeholder && this.buffer.length === text.length)
             ) {
@@ -116,7 +119,7 @@ export class LineInputMode extends InputModeBase<string> {
     }
 
     private renderLine(): void {
-        const prompt = `\x1b[36m?\x1b[0m ${this.promptText}`;
+        const prompt = this.question(this.promptText);
         if (this.buffer.length === 0 && this.options?.placeholder) {
             // redrawLine positions cursor at end; we need it at start of placeholder
             const placeholder = `\x1b[2m${this.options.placeholder}\x1b[0m`;

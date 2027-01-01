@@ -1,3 +1,4 @@
+import { visibleLength } from '@qodalis/cli-core';
 import { InputModeHost } from '../input-mode';
 import { InputModeBase } from './input-mode-base';
 
@@ -14,17 +15,21 @@ export class PasswordInputMode extends InputModeBase<string> {
         resolve: (value: string | null) => void,
         private readonly promptText: string,
     ) {
-        super(host, resolve);
+        super(host, resolve, promptText);
     }
 
     activate(): void {
-        const prompt = `\x1b[36m?\x1b[0m ${this.promptText}`;
-        this.host.writeToTerminal(prompt);
+        this.host.writeToTerminal(this.question(this.promptText));
+        this.hint(['enter to submit', 'esc to cancel']);
+    }
+
+    protected override cursorColumn(): number {
+        return visibleLength(this.question(this.promptText)) + this.buffer.length;
     }
 
     async handleInput(data: string): Promise<void> {
         if (data === '\r') {
-            this.resolveAndPop(this.buffer);
+            this.finish(this.buffer, '\u2022\u2022\u2022\u2022');
         } else if (data === '\u007F') {
             // Backspace — remove last character
             if (this.buffer.length > 0) {
@@ -37,11 +42,7 @@ export class PasswordInputMode extends InputModeBase<string> {
             const text = data.replace(/[\r\n]+/g, '');
             this.buffer += text;
             // Fast path: just write the mask characters (no cursor repositioning needed)
-            if (this.extraLines === 0) {
-                this.host.terminal.write('*'.repeat(text.length));
-            } else {
-                this.renderLine();
-            }
+            this.host.terminal.write('*'.repeat(text.length));
         }
     }
 
@@ -50,7 +51,7 @@ export class PasswordInputMode extends InputModeBase<string> {
     }
 
     private renderLine(): void {
-        const prompt = `\x1b[36m?\x1b[0m ${this.promptText}`;
+        const prompt = this.question(this.promptText);
         const masked = '*'.repeat(this.buffer.length);
         this.redrawLine(prompt, masked, masked.length);
     }

@@ -1,4 +1,4 @@
-import { CliDateOptions } from '@qodalis/cli-core';
+import { CliDateOptions, visibleLength } from '@qodalis/cli-core';
 import { InputModeHost } from '../input-mode';
 import { InputModeBase } from './input-mode-base';
 
@@ -20,7 +20,7 @@ export class DateInputMode extends InputModeBase<string> {
         private readonly promptText: string,
         private readonly options?: CliDateOptions,
     ) {
-        super(host, resolve);
+        super(host, resolve, promptText);
         this.format = options?.format ?? 'YYYY-MM-DD';
         this.separator = this.extractSeparator(this.format);
         this.buffer = options?.default ?? '';
@@ -33,22 +33,27 @@ export class DateInputMode extends InputModeBase<string> {
         if (this.buffer) {
             this.host.writeToTerminal(this.buffer);
         }
+        this.hint(['enter to submit', 'esc to cancel']);
+    }
+
+    protected override cursorColumn(): number {
+        return visibleLength(this.buildPrompt()) + visibleLength(this.buffer.slice(0, this.cursorPosition));
     }
 
     async handleInput(data: string): Promise<void> {
         if (this.hasError) {
             this.hasError = false;
-            this.clearExtraLines();
+            this.error(null);
         }
 
         if (data === '\r') {
             const error = this.validateBuffer();
             if (error) {
                 this.hasError = true;
-                this.writeError(error);
+                this.error(error);
                 return;
             }
-            this.resolveAndPop(this.buffer);
+            this.finish(this.buffer, this.buffer);
         } else if (data === '\u007F') {
             // Backspace
             if (this.cursorPosition > 0) {
@@ -92,7 +97,7 @@ export class DateInputMode extends InputModeBase<string> {
     }
 
     private buildPrompt(): string {
-        return `\x1b[36m?\x1b[0m ${this.promptText} \x1b[2m(${this.format})\x1b[0m`;
+        return this.question(`${this.promptText} \x1b[2m(${this.format})\x1b[0m`);
     }
 
     private renderLine(): void {
