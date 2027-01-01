@@ -8,7 +8,7 @@ import { inlineImageSequence } from './inline-image';
 // What an image that is not drawn shows (a private copy of the eager `imageFallback`: a shared module would be split
 // out of the entry chunk and cost eager bytes)
 const fallback = (o?: CliImageOptions) =>
-    o?.alt ? `[image: ${o.alt}]` : '[image]';
+    `[image${o?.alt ? ': ' + o.alt.replace(/[\0-\x1f\x7f-\x9f]/g, '') : ''}]`;
 
 const addons = new WeakMap<Terminal, Promise<ImageAddon>>();
 const loaded = new WeakMap<Terminal, ImageAddon>();
@@ -29,6 +29,7 @@ function addonFor(terminal: Terminal): Promise<ImageAddon> {
                 iipSupport: true,
                 storageLimit: 32,
                 iipSizeLimit: 8388608,
+            // `enableSizeReports` is missing from the 0.9.0 typings
             } as ConstructorParameters<typeof ImageAddon>[0]);
             terminal.loadAddon(addon);
             loaded.set(terminal, addon);
@@ -57,14 +58,62 @@ function metricsOf(terminal: Terminal): CellMetrics {
     };
 }
 
-/** A disposed (or detached) terminal: nothing is written to it. */
-const gone = (terminal: Terminal) => !terminal.element?.isConnected;
+/** Disposal of a terminal: its addons are disposed with it, so a sentinel addon tells. */
+interface Life {
+    disposed: boolean;
+    onDispose: Set<() => void>;
+}
+const lives = new WeakMap<Terminal, Life>();
 
+/**
+ * Disposed: the sentinel addon saw it, or (disposed before the sentinel was loaded, which xterm's public API cannot
+ * tell from a detached terminal) xterm's own flag says so.
+ */
+const gone = (terminal: Terminal, life: Life) =>
+    life.disposed ||
+    (life.disposed =
+        (
+            terminal as unknown as {
+                _core?: { _store?: { _isDisposed?: boolean } };
+            }
+        )._core?._store?._isDisposed === true);
+
+function lifeOf(terminal: Terminal): Life {
+    let life = lives.get(terminal);
+    if (!life) {
+        const l: Life = (life = { disposed: false, onDispose: new Set() });
+        lives.set(terminal, l);
+        try {
+            terminal.loadAddon({
+                activate: () => undefined,
+                dispose: () => {
+                    l.disposed = true;
+                    l.onDispose.forEach((f) => f());
+                },
+            });
+        } catch {
+            // Loading into a disposed terminal fails
+            l.disposed = true;
+        }
+    }
+    return life;
+}
+
+/** Writes and resolves when it is written, or when the terminal is disposed first (its callback may never come). */
 const put = (terminal: Terminal, text: string) =>
     new Promise<void>((resolve) => {
+        const life = lifeOf(terminal);
+        if (gone(terminal, life)) {
+            return resolve();
+        }
+        life.onDispose.add(resolve);
         try {
-            terminal.write(text, resolve);
+            terminal.write(text, () => {
+                life.onDispose.delete(resolve);
+                resolve();
+            });
         } catch {
+            life.onDispose.delete(resolve);
             resolve();
         }
     });
@@ -75,14 +124,15 @@ export async function writeImage(
     source: Blob | HTMLCanvasElement | string,
     options?: CliImageOptions,
 ): Promise<void> {
+    const life = lifeOf(terminal);
     try {
         const image = await loadImage(source);
-        if (gone(terminal)) {
+        if (gone(terminal, life)) {
             return;
         }
         const metrics = metricsOf(terminal);
         await addonFor(terminal);
-        if (gone(terminal)) {
+        if (gone(terminal, life)) {
             return;
         }
         await put(
@@ -93,7 +143,7 @@ export async function writeImage(
             ),
         );
     } catch {
-        if (!gone(terminal)) {
+        if (!gone(terminal, life)) {
             await put(terminal, `${fallback(options)}\r\n`);
         }
     }

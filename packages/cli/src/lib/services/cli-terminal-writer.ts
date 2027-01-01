@@ -19,7 +19,7 @@ export const imageChunks = { writer: () => import('../images') };
 
 /** What stands for an image that is not drawn. */
 export const imageFallback = (o?: CliImageOptions) =>
-    o?.alt ? `[image: ${o.alt}]` : '[image]';
+    `[image${o?.alt ? ': ' + o.alt.replace(/[\0-\x1f\x7f-\x9f]/g, '') : ''}]`;
 
 export class CliTerminalWriter implements ICliTerminalWriter {
     constructor(public readonly terminal: Terminal) {}
@@ -172,7 +172,13 @@ export class CliTerminalWriter implements ICliTerminalWriter {
             .writer()
             .then(
                 (m) => m.writeImage(this.terminal, source, options),
-                () => this.writeln(imageFallback(options)),
+                () => {
+                    try {
+                        this.writeln(imageFallback(options));
+                    } catch {
+                        // The terminal is gone: nothing to write, and the promise still resolves
+                    }
+                },
             );
     }
 

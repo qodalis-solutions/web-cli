@@ -1,5 +1,5 @@
 import { Terminal } from '@xterm/xterm';
-import { CliTerminalWriter, imageChunks } from '../lib/services/cli-terminal-writer';
+import { CliTerminalWriter, imageChunks, imageFallback } from '../lib/services/cli-terminal-writer';
 import { CapturingTerminalWriter } from '../lib/services/capturing-terminal-writer';
 import { addonOf } from '../lib/images';
 import { CliTestHarness } from '@qodalis/cli-testing';
@@ -130,5 +130,36 @@ describe('writeImage', () => {
         const result = await harness.execute('pic');
         expect(result.images[0]).toEqual({ alt: 'chart', width: 10 });
         expect(result.output).toContain('[image: chart]');
+    });
+
+    it('strips control characters from the alt text (M1)', () => {
+        const text = imageFallback({ alt: 'a\x1b]8;;http://x\x07b\nc\u0085d' });
+        expect(text).toBe('[image: a]8;;http://xbcd]');
+        expect(/[\u0000-\u001f\u007f-\u009f]/.test(text)).toBeFalse();
+    });
+
+    it('draws into a terminal that is detached but not disposed (M2)', async () => {
+        const t = open();
+        const w = new CliTerminalWriter(t);
+        const parent = t.element!.parentElement!;
+        parent.removeChild(t.element!);
+        await w.writeImage('javascript:alert(1)', { alt: 'x' });
+        parent.appendChild(t.element!);
+        await flush(t);
+        expect(lines(t)[0]).toBe('[image: x]');
+    });
+
+    it('resolves, writing nothing, when the terminal is disposed while writing (M6)', async () => {
+        const t = open();
+        const done = new CliTerminalWriter(t).writeImage(canvas(), { alt: 'x' });
+        t.dispose();
+        await expectAsync(done).toBeResolved();
+    });
+
+    it('never rejects even when the fallback cannot be written (M3)', async () => {
+        const t = open();
+        imageChunks.writer = () => Promise.reject(new Error('offline'));
+        spyOn(t, 'writeln').and.throwError('disposed');
+        await expectAsync(new CliTerminalWriter(t).writeImage(canvas())).toBeResolved();
     });
 });
