@@ -71,6 +71,15 @@ import {
 } from './panel-geometry';
 import { CliPanelStatusTracker, interruptCommand, killProcess } from './panel-status';
 import {
+    MAX_STORED_PANES,
+    StoredPanelTab,
+    StoredPanelTabs,
+    loadStoredTabs,
+    panelTabsStorageKey,
+    removeStoredTabs,
+    saveStoredTabs,
+} from './panel-tabs-store';
+import {
     CliPanelCallbacks,
     CliPanelControlledState,
     CliPanelControllerOptions,
@@ -78,6 +87,7 @@ import {
     CliPanelPane,
     CliPanelSnapshot,
     CliPanelTab,
+    CliPanelTabDrag,
     CliPanelTabStatus,
     CliPanelViewport,
     DEFAULT_GLOBAL_STATUS,
@@ -110,6 +120,23 @@ interface PanelResizeDrag {
     startHeight: number;
 }
 
+interface TabDrag {
+    tabId: number;
+    startIndex: number;
+    startX: number;
+    startY: number;
+    rects: () => ReadonlyArray<{ left: number; right: number }>;
+    dragging: boolean;
+}
+
+/** What is needed to bring a closed tab back. */
+interface ClosedTab {
+    title: string;
+    direction: CliPanelPaneDirection;
+    panes: { widthPercent: number; heightPercent: number }[];
+    index: number;
+}
+
 interface PaneResizeDrag {
     tabId: number;
     dividerIndex: number;
@@ -132,6 +159,10 @@ const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
 const HEADER_MENU_SELECTOR = '.cli-panel-header-menu';
 const THEME_DROPDOWN_SELECTOR = '.cli-panel-theme-dropdown';
 const SEND_KEY_MENU_SELECTOR = '.cli-panel-send-key-menu';
+const TAB_LIST_SELECTOR = '.cli-panel-tab-list';
+const TAB_DRAG_THRESHOLD = 4;
+const MAX_CLOSED_TABS = 10;
+const TABS_PERSIST_DELAY = 300;
 const HEADER_MENU_ITEM_SELECTOR = '[role^="menuitem"]:not(:disabled), input[type="color"]';
 
 /** The root element as an event target (view roots are elements; test doubles may not be). */
@@ -237,6 +268,16 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     private readonly viewport: () => CliPanelViewport;
     private readonly persistPosition: boolean;
     private readonly persistTheme: boolean;
+    private readonly persistTabs: boolean;
+    private readonly tabShortcuts: boolean;
+    private readonly tabsKey: string;
+    /** Tabs read from storage, waiting for the panel to open (which creates them). */
+    private restorable: StoredPanelTabs | null = null;
+    private tabsTimer?: ReturnType<typeof setTimeout>;
+    private lastWrittenTabs?: string;
+    private closedTabs: ClosedTab[] = [];
+    private tabDrag?: TabDrag;
+    private tabListAnchor: HTMLElement | null = null;
     /** The user has chosen custom colors before (now or on an earlier visit). */
     private customColorsSaved = false;
     /** Engines whose terminal exists but that have not finished starting (boot, first-run wizards). */
@@ -300,6 +341,10 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.viewport = options.viewport ?? defaultViewport;
         this.persistPosition = options.persistPosition ?? true;
         this.persistTheme = options.persistTheme ?? true;
+        this.persistTabs = options.persistTabs ?? false;
+        this.tabShortcuts = options.tabShortcuts ?? true;
+        this.tabsKey = panelTabsStorageKey(options.panelId);
+        if (this.persistTabs) this.restorable = loadStoredTabs(this.tabsKey);
         this.floatingSize = config.floating;
         this.hostTheme = config.theme;
         this.look = resolveLook(config.look, readLookCache());
@@ -381,6 +426,9 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             activeTabId: 0,
             activePaneId: 0,
             paneResizing: false,
+            closedTabCount: 0,
+            tabsOverflow: false,
+            tabDrag: null,
             contextMenu: { visible: false, x: 0, y: 0, tabId: 0 },
             positionDropdownOpen: false,
             positionDropdownStyle: {},
@@ -398,6 +446,8 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             serversDropdownStyle: {},
             headerMenuOpen: false,
             headerMenuStyle: {},
+            tabListOpen: false,
+            tabListStyle: {},
             status: DEFAULT_TAB_STATUS,
             tabStatuses: {},
             global: DEFAULT_GLOBAL_STATUS,
@@ -600,12 +650,15 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         previous?.removeEventListener(CLI_TERMINAL_READY_EVENT, this.onTerminalReady);
         previous?.removeEventListener(CLI_TERMINAL_THEME_RESET_EVENT, this.onTerminalThemeReset);
         previous?.removeEventListener('wheel', this.onPanelWheel);
+        previous?.removeEventListener('keydown', this.onPanelKeydown, true);
         this.rootElement = element;
         const next = asEventTarget(element);
         next?.addEventListener(CLI_TERMINAL_THEME_EVENT, this.onTerminalTheme);
         next?.addEventListener(CLI_TERMINAL_READY_EVENT, this.onTerminalReady);
         next?.addEventListener(CLI_TERMINAL_THEME_RESET_EVENT, this.onTerminalThemeReset);
         next?.addEventListener('wheel', this.onPanelWheel, { passive: false });
+        // Capture: a panel shortcut is handled before the terminal under it gets the key
+        if (this.tabShortcuts) next?.addEventListener('keydown', this.onPanelKeydown, true);
         if (element) this.watchStickyCtrl();
         else this.unwatchStickyCtrl();
         if (element && this.followsTerminalTheme) this.startThemeSync();
@@ -629,6 +682,8 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.endFloatingDrag();
         this.endPanelResize();
         this.endPaneResize();
+        this.endTabDrag(false);
+        this.flushTabs();
         this.unwatchStickyCtrl();
         this.detachDocumentListeners();
     }
@@ -745,6 +800,8 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     /* ─── Tabs ──────────────────────────────────────────────── */
 
     addTab(title?: string): number {
+        // A tab the user asked for replaces the layout that was waiting to be restored
+        this.restorable = null;
         const tabId = this.nextTabId++;
         const pane: CliPanelPane = { id: this.nextPaneId++, widthPercent: 100, heightPercent: 100 };
         const tab: CliPanelTab = { id: tabId, title: title ?? `Terminal ${tabId}`, isEditing: false, panes: [pane], direction: 'row' };
@@ -759,6 +816,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         const index = tabs.findIndex((t) => t.id === tabId);
         if (index === -1) return;
 
+        this.rememberClosed(tabs[index], index);
         this.releaseTab(tabs[index]);
         const remaining = tabs.filter((t) => t.id !== tabId);
         this.commit({ tabs: remaining, tabStatuses: omit(this.snapshot.tabStatuses, tabId) });
@@ -785,6 +843,55 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     renameTab(tabId: number, title: string): void {
         if (!this.findTab(tabId)) return;
         this.patchTab(tabId, { title });
+    }
+
+    /**
+     * Move a tab to `toIndex` of the new order (clamped). Ids, engines and running commands are untouched;
+     * nothing is emitted when the tab is already there.
+     */
+    moveTab(tabId: number, toIndex: number): void {
+        const tabs = this.snapshot.tabs;
+        const from = tabs.findIndex((t) => t.id === tabId);
+        if (from === -1) return;
+        const to = Math.max(0, Math.min(Math.trunc(toIndex) || 0, tabs.length - 1));
+        if (to === from) return;
+        const next = [...tabs];
+        const [tab] = next.splice(from, 1);
+        next.splice(to, 0, tab);
+        this.commit({ tabs: next });
+    }
+
+    /** Bring back the last closed tab (title and pane layout, not its content) at its old index, or at the end. */
+    reopenClosedTab(): boolean {
+        const closed = this.closedTabs.pop();
+        if (!closed) return false;
+        this.restorable = null;
+        const tabId = this.nextTabId++;
+        const panes: CliPanelPane[] = closed.panes.map((p) => ({
+            id: this.nextPaneId++,
+            widthPercent: p.widthPercent,
+            heightPercent: p.heightPercent,
+        }));
+        const tab: CliPanelTab = { id: tabId, title: closed.title, isEditing: false, panes, direction: closed.direction };
+        const tabs = [...this.snapshot.tabs];
+        tabs.splice(Math.min(closed.index, tabs.length), 0, tab);
+        const wasInitialized = this.snapshot.initialized;
+        this.commit({ tabs, initialized: true, closedTabCount: this.closedTabs.length, activePaneId: panes[0].id });
+        this.updateActiveTabId(tabId);
+        if (!wasInitialized && this.snapshot.collapsed) this.updateCollapsed(false);
+        this.callbacks.onTabAdded?.({ tabId });
+        this.focusPane(panes[0].id);
+        return true;
+    }
+
+    private rememberClosed(tab: CliPanelTab, index: number): void {
+        this.closedTabs.push({
+            title: tab.title,
+            direction: tab.direction,
+            panes: tab.panes.map((p) => ({ widthPercent: p.widthPercent, heightPercent: p.heightPercent ?? 100 })),
+            index,
+        });
+        if (this.closedTabs.length > MAX_CLOSED_TABS) this.closedTabs.splice(0, this.closedTabs.length - MAX_CLOSED_TABS);
     }
 
     /** Switch a tab's title into inline editing. */
@@ -843,6 +950,195 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.removeTabs(this.snapshot.tabs);
         this.commit({ initialized: false });
         this.updateCollapsed(true);
+    }
+
+    /** The view measured the tab strip: the `⌄` list button is shown only while the tabs do not fit. */
+    setTabsOverflow(overflow: boolean): void {
+        if (overflow === this.snapshot.tabsOverflow) return;
+        if (!overflow) this.tabListAnchor = null;
+        this.commit(overflow ? { tabsOverflow: true } : { tabsOverflow: false, tabListOpen: false });
+    }
+
+    /** The strip's `⌄` button: open or close the list of all tabs, next to `anchor`; focus moves into it. */
+    toggleTabList(anchor?: HTMLElement | null): void {
+        if (this.snapshot.tabListOpen) {
+            this.tabListAnchor = null;
+            this.commit({ tabListOpen: false });
+            return;
+        }
+        this.tabListAnchor = anchor ?? null;
+        this.headerMenuAnchor = null;
+        this.commit({
+            tabListOpen: true,
+            tabListStyle: anchor ? headerMenuAnchorStyle(anchor.getBoundingClientRect(), this.snapshot.effectivePosition, this.viewport()) : {},
+            contextMenu: { ...this.snapshot.contextMenu, visible: false },
+            positionDropdownOpen: false,
+            themeDropdownOpen: false,
+            sendKeyMenuOpen: false,
+            headerMenuOpen: false,
+            servicesDropdownOpen: false,
+            serversDropdownOpen: false,
+        });
+        // The views render the list on this change; focus the active tab's row after that
+        setTimeout(() => {
+            if (!this.snapshot.tabListOpen) return;
+            const items = this.openMenuElements();
+            (items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0])?.focus();
+        }, 0);
+    }
+
+    /** A row of the tab list: activate that tab and close the list. */
+    selectTabFromList(tabId: number): void {
+        this.tabListAnchor = null;
+        if (this.snapshot.tabListOpen) this.commit({ tabListOpen: false });
+        this.selectTab(tabId);
+    }
+
+    /* ─── Tab dragging ──────────────────────────────────────── */
+
+    /**
+     * Pointer down on a tab. Past a 4 px threshold it becomes a drag (`tabDrag.dragging`) whose `dropIndex` follows the
+     * pointer: `tabRects` returns the tabs' horizontal extents in the current order. Release moves the tab, Escape
+     * cancels.
+     */
+    startTabDrag(tabId: number, clientX: number, clientY: number, tabRects: () => ReadonlyArray<{ left: number; right: number }>): void {
+        const startIndex = this.snapshot.tabs.findIndex((t) => t.id === tabId);
+        if (startIndex === -1 || typeof document === 'undefined') return;
+        this.endTabDrag(false);
+        this.tabDrag = { tabId, startIndex, startX: clientX, startY: clientY, rects: tabRects, dragging: false };
+        this.commit({ tabDrag: { tabId, dragging: false, dropIndex: startIndex } });
+        document.addEventListener('pointermove', this.onTabDragMove);
+        document.addEventListener('pointerup', this.onTabDragEnd);
+        document.addEventListener('pointercancel', this.onTabDragCancel);
+        document.addEventListener('keydown', this.onTabDragKey, true);
+    }
+
+    /** Stop a drag in progress without moving the tab. */
+    cancelTabDrag(): void {
+        this.endTabDrag(false);
+    }
+
+    private readonly onTabDragMove = (event: PointerEvent | MouseEvent): void => {
+        const drag = this.tabDrag;
+        if (!drag) return;
+        if (!drag.dragging) {
+            if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < TAB_DRAG_THRESHOLD) return;
+            drag.dragging = true;
+        }
+        // The slot is the number of other tabs whose middle the pointer has passed
+        const rects = drag.rects();
+        const current = this.snapshot.tabs.findIndex((t) => t.id === drag.tabId);
+        let dropIndex = 0;
+        rects.forEach((rect, index) => {
+            if (index !== current && event.clientX > (rect.left + rect.right) / 2) dropIndex++;
+        });
+        const previous = this.snapshot.tabDrag;
+        if (previous?.dragging && previous.dropIndex === dropIndex) return;
+        this.commit({ tabDrag: { tabId: drag.tabId, dragging: true, dropIndex } });
+    };
+
+    private readonly onTabDragEnd = (): void => this.endTabDrag(true);
+    private readonly onTabDragCancel = (): void => this.endTabDrag(false);
+
+    private readonly onTabDragKey = (event: KeyboardEvent): void => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        this.endTabDrag(false);
+    };
+
+    private endTabDrag(drop: boolean): void {
+        const drag = this.tabDrag;
+        if (!drag) return;
+        this.tabDrag = undefined;
+        document.removeEventListener('pointermove', this.onTabDragMove);
+        document.removeEventListener('pointerup', this.onTabDragEnd);
+        document.removeEventListener('pointercancel', this.onTabDragCancel);
+        document.removeEventListener('keydown', this.onTabDragKey, true);
+        const state = this.snapshot.tabDrag;
+        this.commit({ tabDrag: null });
+        if (drop && state?.dragging) this.moveTab(drag.tabId, state.dropIndex);
+    }
+
+    /* ─── Tab shortcuts ─────────────────────────────────────── */
+
+    /** Alt+1…9, Alt+T, Alt+W, Alt+Shift+T, Alt+Shift+←/→ while focus is inside the panel. */
+    private readonly onPanelKeydown = (e: Event): void => {
+        const event = e as KeyboardEvent;
+        if (!event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+        const tabs = this.snapshot.tabs;
+        // `code` is the physical key: with Option held macOS types other characters in `key`
+        const code = event.code || '';
+        const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+        const digit = /^Digit([1-9])$/.exec(code)?.[1] ?? (/^[1-9]$/.test(key) ? key : undefined);
+        let handled = false;
+        if (!event.shiftKey && digit) {
+            const wanted = digit === '9' ? tabs.length - 1 : Number(digit) - 1;
+            if (tabs[wanted]) this.selectTab(tabs[wanted].id);
+            handled = !!tabs[wanted];
+        } else if (!event.shiftKey && (code === 'KeyT' || key === 't')) {
+            this.addTab();
+            handled = true;
+        } else if (!event.shiftKey && (code === 'KeyW' || key === 'w')) {
+            if (tabs.length > 0) this.closeTab(this.snapshot.activeTabId);
+            handled = tabs.length > 0;
+        } else if (event.shiftKey && (code === 'KeyT' || key === 't')) {
+            handled = this.reopenClosedTab();
+        } else if (event.shiftKey && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+            const index = tabs.findIndex((t) => t.id === this.snapshot.activeTabId);
+            const to = index + (key === 'ArrowLeft' ? -1 : 1);
+            if (index !== -1 && to >= 0 && to < tabs.length) this.moveTab(tabs[index].id, to);
+            handled = index !== -1;
+        }
+        if (!handled) return;
+        event.preventDefault();
+        event.stopPropagation();
+    };
+
+    /* ─── Restoring tabs ────────────────────────────────────── */
+
+    private restoreTabs(stored: StoredPanelTabs): void {
+        const tabs: CliPanelTab[] = stored.tabs.map((entry: StoredPanelTab) => {
+            const id = this.nextTabId++;
+            const panes: CliPanelPane[] = entry.panes
+                .slice(0, MAX_STORED_PANES)
+                .map((p) => ({ id: this.nextPaneId++, widthPercent: p.w, heightPercent: p.h }));
+            return { id, title: entry.title ?? `Terminal ${id}`, isEditing: false, panes, direction: entry.direction };
+        });
+        const active = tabs[stored.active] ?? tabs[0];
+        this.commit({ tabs, activePaneId: active.panes[0].id });
+        this.updateActiveTabId(active.id);
+        tabs.forEach((t) => this.callbacks.onTabAdded?.({ tabId: t.id }));
+    }
+
+    private scheduleTabsWrite(): void {
+        if (this.tabsTimer !== undefined) clearTimeout(this.tabsTimer);
+        this.tabsTimer = setTimeout(() => this.flushTabs(), TABS_PERSIST_DELAY);
+    }
+
+    /** Write the tabs now (the debounce timer, and destroy). */
+    private flushTabs(): void {
+        if (this.tabsTimer === undefined) return;
+        clearTimeout(this.tabsTimer);
+        this.tabsTimer = undefined;
+        const { tabs, activeTabId } = this.snapshot;
+        if (tabs.length === 0) {
+            this.lastWrittenTabs = undefined;
+            removeStoredTabs(this.tabsKey);
+            return;
+        }
+        const record: StoredPanelTabs = {
+            version: 1,
+            active: Math.max(0, tabs.findIndex((t) => t.id === activeTabId)),
+            tabs: tabs.map((t) => ({
+                ...(t.title !== `Terminal ${t.id}` ? { title: t.title.slice(0, 80) } : {}),
+                direction: t.direction,
+                panes: t.panes.slice(0, MAX_STORED_PANES).map((p) => ({ w: p.widthPercent, h: p.heightPercent ?? 100 })),
+            })),
+        };
+        const text = JSON.stringify(record);
+        if (text === this.lastWrittenTabs) return;
+        this.lastWrittenTabs = text;
+        saveStoredTabs(this.tabsKey, text);
     }
 
     /* ─── Panes ─────────────────────────────────────────────── */
@@ -944,6 +1240,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             headerMenuOpen: false,
             servicesDropdownOpen: false,
             serversDropdownOpen: false,
+            tabListOpen: false,
         });
     }
 
@@ -966,6 +1263,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             headerMenuOpen: false,
             servicesDropdownOpen: false,
             serversDropdownOpen: false,
+            tabListOpen: false,
         });
     }
 
@@ -991,6 +1289,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             headerMenuOpen: false,
             servicesDropdownOpen: false,
             serversDropdownOpen: false,
+            tabListOpen: false,
         });
         // The views render the picker on this change; focus the current choice after that
         setTimeout(() => {
@@ -1038,6 +1337,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.commit({
             servicesDropdownOpen: open,
             serversDropdownOpen: false,
+            tabListOpen: false,
             positionDropdownOpen: false,
             themeDropdownOpen: false,
             sendKeyMenuOpen: false,
@@ -1050,6 +1350,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         const open = !this.snapshot.serversDropdownOpen;
         this.commit({
             serversDropdownOpen: open,
+            tabListOpen: false,
             servicesDropdownOpen: false,
             positionDropdownOpen: false,
             themeDropdownOpen: false,
@@ -1080,6 +1381,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             themeListOpen: this.terminalThemeChosen,
             servicesDropdownOpen: false,
             serversDropdownOpen: false,
+            tabListOpen: false,
         });
         // The views render the menu on this change; focus its first item after that
         setTimeout(() => {
@@ -1106,10 +1408,12 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             !s.sendKeyMenuOpen &&
             !s.servicesDropdownOpen &&
             !s.serversDropdownOpen &&
-            !s.headerMenuOpen
+            !s.headerMenuOpen &&
+            !s.tabListOpen
         ) {
             return;
         }
+        this.tabListAnchor = null;
         this.headerMenuAnchor = null;
         this.themeDropdownAnchor = null;
         this.sendKeyMenuAnchor = null;
@@ -1120,6 +1424,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             sendKeyMenuOpen: false,
             servicesDropdownOpen: false,
             serversDropdownOpen: false,
+            tabListOpen: false,
             headerMenuOpen: false,
         });
     }
@@ -1189,6 +1494,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             headerMenuOpen: false,
             servicesDropdownOpen: false,
             serversDropdownOpen: false,
+            tabListOpen: false,
         });
         setTimeout(() => {
             if (this.snapshot.sendKeyMenuOpen) this.openMenuElements()[0]?.focus();
@@ -1411,7 +1717,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
 
     private readonly onDocumentKeydown = (event: KeyboardEvent): void => {
         const s = this.snapshot;
-        if ((s.headerMenuOpen || s.themeDropdownOpen || s.sendKeyMenuOpen) && this.moveMenuFocus(event)) return;
+        if ((s.headerMenuOpen || s.themeDropdownOpen || s.sendKeyMenuOpen || s.tabListOpen) && this.moveMenuFocus(event)) return;
         if (event.key !== 'Escape') return;
         const restoreFocus = s.headerMenuOpen
             ? this.headerMenuAnchor
@@ -1419,7 +1725,9 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
               ? this.themeDropdownAnchor
               : s.sendKeyMenuOpen
                 ? this.sendKeyMenuAnchor
-                : null;
+                : s.tabListOpen
+                  ? this.tabListAnchor
+                  : null;
         this.closeMenus();
         this.cancelRename();
         restoreFocus?.focus();
@@ -1429,7 +1737,13 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     private openMenuElements(): HTMLElement[] {
         if (typeof document === 'undefined') return [];
         const s = this.snapshot;
-        const selector = s.headerMenuOpen ? HEADER_MENU_SELECTOR : s.sendKeyMenuOpen ? SEND_KEY_MENU_SELECTOR : THEME_DROPDOWN_SELECTOR;
+        const selector = s.headerMenuOpen
+            ? HEADER_MENU_SELECTOR
+            : s.sendKeyMenuOpen
+              ? SEND_KEY_MENU_SELECTOR
+              : s.tabListOpen
+                ? TAB_LIST_SELECTOR
+                : THEME_DROPDOWN_SELECTOR;
         const menu = document.querySelector(selector);
         return menu ? Array.from(menu.querySelectorAll<HTMLElement>(HEADER_MENU_ITEM_SELECTOR)) : [];
     }
@@ -1476,6 +1790,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             s.servicesDropdownOpen ||
             s.serversDropdownOpen ||
             s.headerMenuOpen ||
+            s.tabListOpen ||
             s.tabs.some((t) => t.isEditing);
         if (needed && !this.documentListenersAttached) {
             document.addEventListener('click', this.onDocumentClick);
@@ -1706,7 +2021,10 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     private ensureInitialized(): void {
         if (this.snapshot.initialized) return;
         this.commit({ initialized: true });
-        this.addTab();
+        const stored = this.restorable;
+        this.restorable = null;
+        if (stored) this.restoreTabs(stored);
+        else this.addTab();
     }
 
     private updateCollapsed(value: boolean): void {
@@ -1758,6 +2076,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     private removeTabs(tabs: readonly CliPanelTab[]): void {
         if (tabs.length === 0) return;
         const ids = new Set(tabs.map((t) => t.id));
+        tabs.forEach((t) => this.rememberClosed(t, this.snapshot.tabs.findIndex((o) => o.id === t.id)));
         tabs.forEach((t) => this.releaseTab(t));
         let statuses = this.snapshot.tabStatuses;
         ids.forEach((id) => (statuses = omit(statuses, id)));
@@ -1853,13 +2172,19 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             activeTabId,
             isHorizontal: isHorizontalPosition(effectivePosition),
             showStatusIndicators: !isHorizontalPosition(effectivePosition),
+            closedTabCount: this.closedTabs.length,
             status: base.tabStatuses[activeTabId] ?? DEFAULT_TAB_STATUS,
             formattedUptime: formatUptime(global.uptime),
         };
     }
 
     private commit(patch: Partial<CliPanelSnapshot>): void {
+        const before = this.snapshot;
         this.snapshot = this.derive({ ...this.snapshot, ...patch });
+        // A layout waiting to be restored is not overwritten until the panel has opened
+        if (this.persistTabs && !this.restorable && (before?.tabs !== this.snapshot.tabs || before?.activeTabId !== this.snapshot.activeTabId)) {
+            this.scheduleTabsWrite();
+        }
         this.syncDocumentListeners();
         for (const listener of Array.from(this.listeners)) listener();
     }

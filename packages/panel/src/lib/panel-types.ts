@@ -34,6 +34,14 @@ export interface CliPanelTab {
     direction: CliPanelPaneDirection;
 }
 
+export interface CliPanelTabDrag {
+    tabId: number;
+    /** The pointer moved past the 4 px threshold: this is a drag, not a click. */
+    dragging: boolean;
+    /** Index the tab takes in the new order. */
+    dropIndex: number;
+}
+
 export interface CliPanelContextMenu {
     visible: boolean;
     x: number;
@@ -148,6 +156,20 @@ export interface CliPanelControllerOptions {
      * @default true
      */
     persistTheme?: boolean;
+    /**
+     * Restore the tabs (renamed titles, order, the active tab, pane layout) after a reload, and keep them in
+     * localStorage under `qodalis-cli-panel:tabs:<panelId>`. Running commands and the scrollback are not kept.
+     * @default false
+     */
+    persistTabs?: boolean;
+    /** Names the panel in storage keys, so several panels on one page keep their own tabs. Default `'default'`. */
+    panelId?: string;
+    /**
+     * Keyboard shortcuts while focus is inside the panel: Alt+1…8 and Alt+9 (last) activate a tab, Alt+T new tab,
+     * Alt+W close the active tab, Alt+Shift+T reopen the last closed one, Alt+Shift+←/→ move the active tab.
+     * @default true
+     */
+    tabShortcuts?: boolean;
 }
 
 /**
@@ -230,6 +252,12 @@ export interface CliPanelSnapshot {
     activeTabId: number;
     activePaneId: number;
     paneResizing: boolean;
+    /** Closed tabs that can be reopened (at most 10). */
+    closedTabCount: number;
+    /** The tab strip holds more tabs than it shows (set by the view, which measures it). */
+    tabsOverflow: boolean;
+    /** A tab is being dragged: `dragging` is set once the pointer moved past the threshold; `dropIndex` is where it lands. */
+    tabDrag: CliPanelTabDrag | null;
 
     // ── Menus ──
     contextMenu: CliPanelContextMenu;
@@ -252,6 +280,10 @@ export interface CliPanelSnapshot {
     headerMenuOpen: boolean;
     /** Fixed position of the ⋮ menu, next to its button. */
     headerMenuStyle: Record<string, string>;
+    /** The list of all tabs (the strip's `⌄` button) is open. */
+    tabListOpen: boolean;
+    /** Fixed position of the tab list, next to its button. */
+    tabListStyle: Record<string, string>;
 
     // ── Status ──
     /** Status of the active tab. */

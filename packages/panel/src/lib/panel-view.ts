@@ -65,6 +65,11 @@ export const PANEL_LABELS = {
     stopCommandTitle: 'Stop the running command (Ctrl+C)',
     serversHeader: 'Server Connections',
     serversEmpty: 'No servers configured',
+    moveLeft: 'Move Left',
+    moveRight: 'Move Right',
+    reopenClosedTab: 'Reopen Closed Tab',
+    allTabs: 'All tabs',
+    tabRunning: 'Running',
 } as const;
 
 /**
@@ -654,6 +659,9 @@ export type PanelContextMenuAction =
     | 'split-right'
     | 'split-down'
     | 'rotate-panes'
+    | 'move-left'
+    | 'move-right'
+    | 'reopen-closed'
     | 'close'
     | 'close-others'
     | 'close-right'
@@ -673,15 +681,19 @@ export function contextMenuItems(s: CliPanelSnapshot): PanelContextMenuItem[] {
     const tab = s.tabs.find((t) => t.id === s.contextMenu.tabId);
     const stacked = (tab?.panes.length ?? 0) >= 2;
     const direction = tab?.direction ?? 'row';
+    const index = s.tabs.findIndex((t) => t.id === s.contextMenu.tabId);
     return [
         { action: 'rename', label: 'Rename', disabled: false, destructive: false, separatorBefore: false },
         { action: 'duplicate', label: 'Duplicate', disabled: false, destructive: false, separatorBefore: false },
         { action: 'split-right', label: 'Split Right', disabled: stacked && direction !== 'row', destructive: false, separatorBefore: false },
         { action: 'split-down', label: 'Split Down', disabled: stacked && direction !== 'column', destructive: false, separatorBefore: false },
         { action: 'rotate-panes', label: 'Rotate Panes', disabled: !stacked, destructive: false, separatorBefore: false },
+        { action: 'move-left', label: PANEL_LABELS.moveLeft, disabled: index <= 0, destructive: false, separatorBefore: true },
+        { action: 'move-right', label: PANEL_LABELS.moveRight, disabled: index === -1 || index >= s.tabs.length - 1, destructive: false, separatorBefore: false },
         { action: 'close', label: 'Close', disabled: false, destructive: false, separatorBefore: true },
         { action: 'close-others', label: 'Close Others', disabled: single, destructive: false, separatorBefore: false },
         { action: 'close-right', label: 'Close to the Right', disabled: false, destructive: false, separatorBefore: false },
+        { action: 'reopen-closed', label: PANEL_LABELS.reopenClosedTab, disabled: s.closedTabCount === 0, destructive: false, separatorBefore: false },
         { action: 'close-all', label: 'Close All', disabled: false, destructive: true, separatorBefore: true },
     ];
 }
@@ -706,6 +718,15 @@ export function runContextMenuAction(controller: CliPanelController, action: Pan
         case 'rotate-panes':
             controller.rotatePanes(tabId);
             break;
+        case 'move-left':
+        case 'move-right': {
+            const at = controller.getSnapshot().tabs.findIndex((t) => t.id === tabId);
+            if (at !== -1) controller.moveTab(tabId, at + (action === 'move-left' ? -1 : 1));
+            break;
+        }
+        case 'reopen-closed':
+            controller.reopenClosedTab();
+            break;
         case 'close':
             controller.closeTab(tabId);
             break;
@@ -719,6 +740,63 @@ export function runContextMenuAction(controller: CliPanelController, action: Pan
             controller.closeAllTabs();
             break;
     }
+}
+
+/* ─── Tab strip: reordering and overflow ────────────────────── */
+
+/**
+ * Where the insertion marker of a tab drag is drawn against `tab`: `'before'` it, `'after'` it (the last tab), or
+ * null. No marker while nothing is dragged yet or where the dragged tab already is.
+ */
+export function tabDropMarker(s: CliPanelSnapshot, tab: CliPanelTab): 'before' | 'after' | null {
+    const drag = s.tabDrag;
+    if (!drag?.dragging) return null;
+    const startIndex = s.tabs.findIndex((t) => t.id === drag.tabId);
+    if (startIndex === -1 || drag.dropIndex === startIndex) return null;
+    const others = s.tabs.filter((t) => t.id !== drag.tabId);
+    if (drag.dropIndex < others.length) return others[drag.dropIndex].id === tab.id ? 'before' : null;
+    return others[others.length - 1]?.id === tab.id ? 'after' : null;
+}
+
+/** The dragged tab, for the class that dims it. */
+export function isTabDragged(s: CliPanelSnapshot, tab: CliPanelTab): boolean {
+    return !!s.tabDrag?.dragging && s.tabDrag.tabId === tab.id;
+}
+
+export interface PanelTabListItem {
+    tabId: number;
+    title: string;
+    /** The active tab (`aria-checked`). */
+    active: boolean;
+    /** A command runs in it. */
+    running: boolean;
+}
+
+export interface PanelTabOverflow {
+    /** The `⌄` button is drawn: the tabs do not fit and there is more than one. */
+    visible: boolean;
+    /** Accessible name and title of the button. */
+    label: string;
+    /** The list is open (`aria-expanded`). */
+    expanded: boolean;
+    items: PanelTabListItem[];
+    /** Fixed position and theme variables of the list, rendered outside the panel's clipping. */
+    style: Record<string, string>;
+}
+
+export function tabOverflowView(s: CliPanelSnapshot): PanelTabOverflow {
+    return {
+        visible: s.tabsOverflow && s.tabs.length > 1,
+        label: PANEL_LABELS.allTabs,
+        expanded: s.tabListOpen,
+        items: s.tabs.map((t) => ({
+            tabId: t.id,
+            title: t.title,
+            active: t.id === s.activeTabId,
+            running: s.tabStatuses[t.id]?.executionState === 'running',
+        })),
+        style: { ...s.themeStyles, ...s.tabListStyle },
+    };
 }
 
 /* ─── Input handlers ────────────────────────────────────────── */
