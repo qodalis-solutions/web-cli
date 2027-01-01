@@ -1738,6 +1738,14 @@ await context.view.error('Could not reach the server', &#123; detail: 'ECONNREFU
     </div>
     <p [innerHTML]="'docs.core-concepts.view.narrow' | translate"></p>
     <p [innerHTML]="'docs.core-concepts.view.pipes' | translate"></p>
+    <div class="code-block">
+      <pre><code>const list = await context.view.tasks(&#123; title: 'Installing 3 packages' &#125;);
+const task = list.add('cli-guid');
+task.start('fetching');
+task.succeed('3.7.0');
+await list.done();</code></pre>
+    </div>
+    <p [innerHTML]="'docs.core-concepts.view.tasks' | translate"></p>
     <p [innerHTML]="'docs.core-concepts.view.compat' | translate"></p>
     <h2>Try It</h2>
     <p>

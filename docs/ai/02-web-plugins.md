@@ -305,7 +305,7 @@ export const deployModule: ICliModule = {
 | Member | Use |
 |---|---|
 | `writer: ICliTerminalWriter` | Output (`writeln`, `writeSuccess`, `writeError`, tables, JSON, ...). |
-| `view: ICliOutputView` | Output helpers in the CLI's one style: `table`, `keyValue`, `tree`, `list`, `section`, `error`, `hint`, `badge`. See "Output helpers". |
+| `view: ICliOutputView` | Output helpers in the CLI's one style: `table`, `keyValue`, `tree`, `list`, `section`, `error`, `hint`, `tasks`, `badge`. See "Output helpers". |
 | `reader: ICliInputReader` | Interactive prompts (`readLine`, `readConfirm`, `readSelect`, ...). |
 | `progressBar: ICliPercentageProgressBar` | `show(text?)`, `update(percent, { type?: 'replace' \| 'increment' })`, `setText`, `complete()`, `hide()`. |
 | `spinner?: ICliSpinner` | `show(text?)`, `setText(text)`, `hide()`. |
@@ -423,6 +423,18 @@ await context.view.section('Details');
 await context.view.error('Could not reach the server', { detail: 'connect ECONNREFUSED', hint: 'Try: server health local' });
 await context.view.hint('Run help to see every command');
 
+// Task list: a live block, redrawn in place; always await tasks() and always call done()
+const list = await context.view.tasks({ title: 'Installing 3 packages' });
+const guid = list.add('cli-guid');                       // pending
+const files = list.add('cli-files');
+const users = list.add('cli-users');
+guid.start('fetching');                                  // running, with a spinner
+guid.succeed('3.7.0');                                   // done, the note is shown after the label
+files.progress(0.62, 'downloading');                     // running, with a bar (0 to 1)
+files.fail('not found');                                 // failed
+users.skip('already installed');                         // skipped
+const { succeeded, failed, skipped } = await list.done(); // final block; tasks still pending or running become skipped
+
 await context.view.ready();                              // loads the renderer; afterwards badge() answers synchronously
 context.view.badge('warning', 'slow');                   // "▲ slow" text for use inside a line or a cell
 ```
@@ -432,6 +444,8 @@ context.view.badge('warning', 'slow');                   // "▲ slow" text for 
 - **Narrow terminals:** a table shrinks the columns marked `truncate` (down to `minWidth`, default 6), then drops `optional` columns from the right, then folds every row into a record (`header  value` lines). Key/value wraps long values under their column, a tree shortens details before labels. Widths are visible widths; wide characters count as two cells.
 - **Never make a column `optional` or `truncate` if the user must type its value next** (an id, a name to pass to another command). Keep those columns whole.
 - **Pipes, files and `$(...)`:** the same calls write plain data for programs, no colour and no truncation: a table is its header line and one line per row with cells joined by two spaces (no rule, no padding, empty cells empty); key/value is `key: value` lines; a list is its items; a section is its title; a badge is `● label`; a link is `text (url)`. A `hint` writes nothing. `error` goes through the error channel like `writer.writeError`: never captured into pipe data, a file or `$(...)`, counted as an error, and written as plain text to `2>`.
+- **Task lists (`view.tasks`):** each task is pending (`○`), running (a spinner, or a 12-cell bar after `progress()`), done (`✓`), failed (`✕`) or skipped (`–`). Calls on a task after it finished, or after `done()`, are ignored. One live list per context: a second `tasks()` call returns the live one. While it is live, normal output (`writer.writeln`, `view.table`) goes above the block, and input is ignored as while a progress bar shows; write through `context.writer`, not to the terminal directly. Ctrl+C turns running tasks into failed ones with the note `cancelled` and drops pending ones. If a command ends without `done()` the list is finalised (unfinished tasks are skipped). When there are more tasks than the screen holds, finished ones scroll into the normal output and the block keeps the running and pending ones (`… and N more`). Pipes, files, `$(...)` and terminals narrower than 30 columns get one line per finished task (`✓ label  note`, no colour when captured) and no block. The call rejects with an `Error` when the output helpers cannot load (there is no fallback drawing); no `ICliOutputView` double may leave `tasks` out. In tests, `harness.tasks` lists each list with the final state of its tasks.
+- Use it for work on several items (`pkg add a b c` does); one item keeps `progressBar` or `spinner`, which are unchanged.
 - When a command has a better machine form than these lines, also call `context.process.output(data)`; it is what the next command in a pipe receives.
 - If the renderer cannot load (offline), the view falls back to the writer methods (`writeTable`, `writeKeyValue`, `writeList`, plain lines), so output is never lost.
 - The writer methods (`writeTable`, `writeKeyValue`, ...) are unchanged and still work.

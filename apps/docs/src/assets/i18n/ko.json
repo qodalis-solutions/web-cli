@@ -990,5 +990,6 @@
   "docs.core-concepts.view.intro": "<code>context.view</code>는 표, 키/값 블록, 트리, 목록, 섹션, 오류, 힌트를 하나의 스타일로 그립니다. 호출에는 항상 <code>await</code>를 사용하세요.",
   "docs.core-concepts.view.narrow": "좁은 터미널에서는 표가 <code>truncate</code> 열을 줄이고, <code>optional</code> 열을 빼고, 그래도 맞지 않으면 각 행을 레코드로 접습니다. 사용자가 다음에 값을 직접 입력해야 하는 열은 optional이나 truncate로 만들지 마세요.",
   "docs.core-concepts.view.pipes": "파이프, 파일, <code>$(...)</code>에서는 같은 호출이 일반 데이터를 씁니다. 머리글과 행은 공백 두 칸으로 이어지고, <code>key: value</code> 줄과 단순한 목록 항목이 됩니다. 힌트는 빠지고 오류는 캡처되지 않습니다. 명령에 기계용으로 더 나은 형태가 있으면 <code>context.process.output(...)</code>을 사용하세요.",
+  "docs.core-concepts.view.tasks": "<code>context.view.tasks({ title })</code>는 대기, 실행 중(스피너 또는 진행 막대), 완료, 실패, 건너뜀 상태의 작업을 실시간 목록으로 보여 줍니다. <code>list.add(label)</code>로 작업을 추가하고 <code>start</code>, <code>progress</code>, <code>succeed</code>, <code>fail</code>, <code>skip</code>으로 갱신하며, 마지막에는 항상 <code>await list.done()</code>을 호출하세요. 파이프, 파일, 30열보다 좁은 터미널에서는 끝난 작업마다 한 줄을 씁니다. 출력 도우미를 불러오지 못하면 reject됩니다.",
   "docs.core-concepts.view.compat": "writer 메서드는 그대로 동작하며 모양도 같습니다. <code>context.view</code>는 3.7 이상의 호스트가 필요합니다."
 }
