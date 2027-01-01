@@ -230,4 +230,23 @@ describe('readSteps', () => {
         expect(await result).toBeNull();
         expect(await host.screen()).toEqual(['✕ Name  cancelled']);
     });
+    it('a step that opens a form is not blocked by the one-prompt-at-a-time queue', async () => {
+        const steps = [
+            line('a', 'Name'),
+            {
+                name: 'f',
+                title: 'Form',
+                ask: (r: any) => r.readForm('User', [{ name: 'u', label: 'User', kind: 'text', default: 'ada' }]),
+            },
+        ];
+        const { result } = await start(steps);
+        await waitPrompt();
+        await host.type('q');
+        await host.key('\r');
+        await new Promise((r) => setTimeout(r, 30));
+        await waitPrompt();
+        await host.key('\x13');
+        expect(await result).toEqual({ a: 'q', f: { u: 'ada' } });
+        expect(host.stack.length).toBe(1);
+    });
 });
