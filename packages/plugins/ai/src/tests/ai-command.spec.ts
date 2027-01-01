@@ -284,6 +284,16 @@ describe('ai history, show and usage', () => {
         expect(JSON.stringify(rig.views[0].args[0])).toContain('Status');
     });
 
+    it('history marks a conversation that is restarting, waiting or interrupted, not as success (X7)', async () => {
+        const rig = new AiRig();
+        const item = (id: string, status: string) => ({ id, title: id, status, updatedAt: '2026-12-30T10:00:00Z' });
+        rig.on('GET /conversations', { json: { items: [item('a', 'restarting'), item('b', 'waiting_approval'), item('c', 'interrupted'), item('d', 'running'), item('e', 'failed'), item('f', 'idle')], total: 6 } });
+        await rig.run(['history']);
+        const rows = rig.views[0].args[1] as any[][];
+        const status = (id: string) => rows.find((r) => r[0] === id)![2].status;
+        expect(['a', 'b', 'c', 'd', 'e', 'f'].map(status)).toEqual(['running', 'warning', 'warning', 'running', 'error', 'off']);
+    });
+
     it('history with no conversations goes through the table empty state', async () => {
         const rig = new AiRig();
         rig.on('GET /conversations', { json: { items: [], total: 0 } });

@@ -138,10 +138,11 @@ class CliAiChatProcessor implements ICliCommandProcessor {
     }
 }
 
-/** A conversation status as a status cell: a running turn is running, a failed one an error, the rest is quiet. */
-function statusCell(status: string): { text: string; status: 'running' | 'error' | 'off' | 'success' } {
-    if (/^(running|busy|working)/i.test(status)) return { text: status, status: 'running' };
+/** A conversation status as a status cell: a running turn is running, a failed one an error, one that needs a person a warning, the rest is quiet. */
+function statusCell(status: string): { text: string; status: 'running' | 'error' | 'warning' | 'off' | 'success' } {
+    if (/^(running|busy|working|restarting)/i.test(status)) return { text: status, status: 'running' };
     if (/error|fail/i.test(status)) return { text: status, status: 'error' };
+    if (/^(waiting|interrupted)/i.test(status)) return { text: status, status: 'warning' };
     if (/^(idle|done|completed?)$/i.test(status)) return { text: status, status: 'off' };
     return { text: status, status: 'success' };
 }
