@@ -37,7 +37,7 @@ export function writeLookCache(look?: CliLook): void {
     }
 }
 
-/** For tests: forgets the value `readLookCache` kept, so the next read goes to the storage again. */
+/** @internal For tests only: forgets the value `readLookCache` kept, so the next read goes to the storage again. */
 export function resetLookCacheForSpecs(): void {
     loaded = undefined;
 }
