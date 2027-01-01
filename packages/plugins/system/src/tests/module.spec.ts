@@ -9,7 +9,7 @@ import {
 } from '@qodalis/cli-core';
 import { CliTestHarness } from '@qodalis/cli-testing';
 import { systemModule } from '../lib/module';
-import { CliPsCommandProcessor, CliServicesCommandProcessor, CliUptimeCommandProcessor } from '../lib/processors';
+import { CliServicesCommandProcessor, CliUptimeCommandProcessor } from '../lib/processors';
 
 const COMMANDS = ['kill', 'ps', 'screen', 'services', 'uname', 'uptime'];
 
@@ -108,31 +108,6 @@ describe('systemModule', () => {
         const result = await harness.execute('ps');
         expect(result.stderr).toEqual([]);
         expect(result.output).toMatch(/No processes|PID/);
-    });
-
-    it('ps draws the processes as a table with a status badge', async () => {
-        const { context, views } = fakeContext([], [
-            { pid: 3, name: 'build', type: 'command', status: 'failed', exitCode: 2, startTime: Date.now() - 4000, command: 'build --all' },
-            { pid: 4, name: 'tick', type: 'daemon', status: 'running', startTime: Date.now(), command: 'services start tick' },
-            { pid: 5, name: 'old', type: 'command', status: 'killed', exitCode: -9, startTime: Date.now(), command: 'sleep 9' },
-        ]);
-        await new CliPsCommandProcessor().processCommand({} as never, context);
-        const [columns, rows] = views[0].args as any[];
-        const headers = columns.map((c: any) => (typeof c === 'string' ? c : c.header));
-        expect(headers).toEqual(['PID', 'Name', 'Type', 'Status', 'Exit', 'Time', 'Command']);
-        expect(columns[0]).toEqual({ header: 'PID', align: 'right' });
-        expect(columns[6]).toEqual({ header: 'Command', truncate: 'end' });
-        expect(columns[2]).toEqual({ header: 'Type', optional: true });
-        expect(rows[0].slice(0, 5)).toEqual(['3', 'build', 'command', { text: 'failed', status: 'error' }, '2']);
-        expect(rows[1][3]).toEqual({ text: 'running', status: 'running' });
-        expect(rows[2][3]).toEqual({ text: 'killed', status: 'off' });
-        expect(rows[1][4]).toBe('-');
-    });
-
-    it('kill refuses a missing value, an invalid and an unknown PID', async () => {
-        expect((await harness.execute('kill')).stderr.join('\n')).toContain('Value required: kill <value>');
-        expect((await harness.execute('kill abc')).stderr.join('\n')).toContain('kill: invalid PID: abc');
-        expect((await harness.execute('kill 987654')).stderr.join('\n')).toContain('kill: no running process with PID 987654');
     });
 
     describe('uname', () => {

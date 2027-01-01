@@ -61,3 +61,6 @@ export function summarize(counts: [number, string][]): string {
         .map(([n, word]) => `${n} ${word}`)
         .join(' · ');
 }
+
+/** A muted line: the summary under a table. */
+export const muted = (text: string): string => `\x1b[90m${text}\x1b[0m`;

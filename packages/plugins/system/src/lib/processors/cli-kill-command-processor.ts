@@ -15,7 +15,7 @@ export class CliKillCommandProcessor implements ICliCommandProcessor {
     command = 'kill';
 
     version = LIBRARY_VERSION;
-    description = 'Terminate a running process by PID';
+    description = 'Terminate a running process by PID or name';
     author = DefaultLibraryAuthor;
     valueRequired = true;
     metadata = { module: 'system', icon: '💀', sealed: true };
@@ -30,38 +30,65 @@ export class CliKillCommandProcessor implements ICliCommandProcessor {
                 ICliProcessRegistry_TOKEN,
             );
         } catch {
-            context.writer.writeError('Process registry not available');
+            await context.view.error('Process registry not available');
             return;
         }
-        const pidStr = command.positionals?.[0];
-        if (!pidStr) {
-            context.writer.writeError('kill: missing PID');
+        const target = command.positionals?.[0];
+        if (!target) {
+            await context.view.error('kill: missing PID', {
+                hint: 'ps shows the PIDs',
+            });
+            context.process.exit(-1);
             return;
         }
-        const pid = parseInt(pidStr, 10);
-        if (isNaN(pid)) {
-            context.writer.writeError(`kill: invalid PID: ${pidStr}`);
+
+        const processes = registry.list();
+        const byPid = /^\d+$/.test(target);
+        const matches = processes.filter((p) =>
+            byPid
+                ? p.pid === parseInt(target, 10) && p.status === 'running'
+                : p.name === target && p.status === 'running',
+        );
+
+        if (matches.length > 1) {
+            await context.view.error(
+                `${matches.length} running processes are named "${target}": PIDs ${matches.map((p) => p.pid).join(', ')}`,
+                { hint: 'kill <pid> stops one of them' },
+            );
+            context.process.exit(-1);
             return;
         }
-        if (registry.kill(pid)) {
-            context.writer.writeSuccess(`Killed process ${pid}`);
-        } else {
-            context.writer.writeError(`kill: no running process with PID ${pid}`);
+
+        const found = matches[0];
+        if (!found || !registry.kill(found.pid)) {
+            await context.view.error(
+                byPid
+                    ? `No running process with PID ${target}`
+                    : `No running process named "${target}"`,
+                { hint: 'ps shows what is running' },
+            );
+            context.process.exit(-1);
+            return;
         }
+        context.writer.writeSuccess(`Killed ${found.pid} (${found.name})`);
     }
 
     writeDescription(context: ICliExecutionContext): void {
         const t = context.translator;
         writeWrapped(
             context,
-            t.t('cli.kill.help.stop_running_process_pid', 'Stop a running process by its PID, as shown by ps. A command is cancelled, a background service is stopped. Only running processes can be killed; they show as killed with exit code -9 afterwards.'),
+            t.t('cli.kill.help.stop_running_process_pid', 'Stop a running process by its PID, as shown by ps, or by its name when only one running process has it. A command is cancelled, a background service is stopped. Only running processes can be killed; they show as killed with exit code -9 afterwards.'),
         );
         context.writer.writeln();
-        writeUsage(context, [['kill <pid>', t.t('cli.kill.help.stop_process_pid', 'Stop the process with that PID')]]);
+        writeUsage(context, [
+            ['kill <pid>', t.t('cli.kill.help.stop_process_pid', 'Stop the process with that PID')],
+            ['kill <name>', 'Stop the only running process with that name'],
+        ]);
         context.writer.writeln();
         writeExamples(context, [
             ['ps', t.t('cli.kill.help.find_pid', 'Find the PID')],
             ['kill 3', t.t('cli.kill.help.stop_process_3', 'Stop process 3')],
+            ['kill ticker', 'Stop the service ticker'],
         ]);
     }
 }

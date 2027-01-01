@@ -12,10 +12,27 @@ export const manifest: CliLazyCommandManifest[] = [
             icon: '📋',
             sealed: true,
         },
+        parameters: [
+            {
+                name: 'all',
+                aliases: ['a'],
+                description:
+                    'Show every process, not only the last 10 finished',
+                type: 'boolean',
+                required: false,
+            },
+            {
+                name: 'running',
+                aliases: ['r'],
+                description: 'Show only the running processes',
+                type: 'boolean',
+                required: false,
+            },
+        ],
     },
     {
         command: 'kill',
-        description: 'Terminate a running process by PID',
+        description: 'Terminate a running process by PID or name',
         version: '3.6.1',
         valueRequired: true,
         metadata: {

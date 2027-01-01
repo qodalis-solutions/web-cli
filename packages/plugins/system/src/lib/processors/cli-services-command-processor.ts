@@ -18,12 +18,11 @@ import {
     formatClock,
     formatDuration,
     isCaptured,
+    muted,
     serviceStatusCell,
     summarize,
 } from './process-format';
 
-const MUTED = '\x1b[90m';
-const RESET = '\x1b[0m';
 
 /** Order of the groups of `services list`: running first. */
 const GROUP_ORDER = ['running', 'failed', 'done', 'stopped'];
@@ -101,7 +100,7 @@ const logLine = (
               ? CliForegroundColor.Yellow
               : undefined;
     const level = entry.level.padEnd(5);
-    return `${MUTED}${time}${RESET}  ${color ? writer.wrapInColor(level, color) : level}  ${entry.message}`;
+    return `${muted(time)}  ${color ? writer.wrapInColor(level, color) : level}  ${entry.message}`;
 };
 
 const NAME_HELP = 'The name of the service, as services list shows it';
@@ -209,12 +208,12 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                     services.filter((s) => s.status === status).length;
                 context.writer.writeln('');
                 context.writer.writeln(
-                    summarize([
+                    muted(summarize([
                         [count('running'), 'running'],
                         [count('done'), 'done'],
                         [count('failed'), 'failed'],
                         [count('stopped'), 'stopped'],
-                    ]),
+                    ])),
                 );
                 await context.view.hint(
                     'services info <name> for details, services logs <name> for its log',
