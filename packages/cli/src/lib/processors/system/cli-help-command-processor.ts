@@ -8,14 +8,23 @@ import {
 } from '@qodalis/cli-core';
 import { lazyBody } from '../lazy-body';
 import { LIBRARY_VERSION } from '../../version';
+import type { CliHelpRenderer } from './cli-help-renderer';
 
 /** Where the rendering of `help` loads from (replaceable for specs). */
 export const helpChunks = {
     renderer: () => import('./cli-help-renderer'),
 };
 
+/** The loader of the current `helpChunks.renderer`: a spec that replaces it gets a fresh load, not the cached renderer. */
+let source: { of: unknown; body: () => Promise<CliHelpRenderer> } | undefined;
 const help = lazyBody(
-    { body: () => helpChunks.renderer().then((m) => new m.CliHelpRenderer()) },
+    {
+        get body() {
+            const of = helpChunks.renderer;
+            if (source?.of !== of) source = { of, body: () => of().then((m) => new m.CliHelpRenderer()) };
+            return source.body;
+        },
+    },
     'the help',
 );
 
