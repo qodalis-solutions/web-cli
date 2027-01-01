@@ -75,6 +75,11 @@ export class CliLsCommandProcessor implements ICliCommandProcessor {
                 if (targets.length > 1) {
                     if (index > 0) context.writer.writeln();
                     context.writer.writeln(`${targetPath}:`);
+                    // The long listing went down a pipe as the lines written, headers and blank lines between listings included
+                    if (longFormat) {
+                        if (index > 0) piped.push('');
+                        piped.push(`${targetPath}:`);
+                    }
                 }
 
                 if (filtered.length === 0) {

@@ -224,6 +224,14 @@ describe('Files plugin integration: single commands', () => {
         expect(lines.some((l) => l.endsWith('  readme.md'))).toBeTrue();
     });
 
+    it('ls -l of several paths passes the headers and the blank line between the listings down a pipe, as 3.6 did', async () => {
+        const out = (await harness.execute('ls -l /home/user/docs /home/user/docs | cat')).output.split('\n');
+        expect(out[0]).toBe('/home/user/docs:');
+        const second = out.indexOf('/home/user/docs:', 1);
+        expect(second).toBeGreaterThan(1);
+        expect(out[second - 1]).toBe('');
+    });
+
     it('stat passes Key: value lines down a pipe', async () => {
         const result = await harness.execute('stat /home/user/hello.txt | grep Size:');
         expect(result.output).toMatch(/^Size: \d+/m);
