@@ -9,6 +9,8 @@ export interface QuietRun {
     hold(write: () => void): void;
     /** Remembers what the installer threw, for the note of a failed task. */
     caught(error: unknown): void;
+    /** The first error the installer reported, if any. */
+    error(): string | undefined;
 }
 
 /** The short word a progress text of the installer stands for, in the list. */
@@ -107,6 +109,7 @@ export function quietRun(context: ICliExecutionContext, task: CliViewTask, sink:
     return {
         context: quiet,
         hold,
+        error: () => report.error,
         caught: (e: any) => void (report.error ??= firstLine(e?.message ?? String(e))),
         settle(result) {
             // Ctrl+C: the list marks the running task cancelled

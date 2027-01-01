@@ -95,7 +95,7 @@ export class CliPsCommandProcessor implements ICliCommandProcessor {
                 String(p.pid),
                 p.name,
                 p.type,
-                processStatusCell(p.status),
+                processStatusCell(p.status, p.exitCode),
             ];
             if (withExit) {
                 cells.push(p.exitCode !== undefined ? String(p.exitCode) : '');

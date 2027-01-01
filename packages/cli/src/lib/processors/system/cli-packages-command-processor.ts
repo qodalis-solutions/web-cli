@@ -1416,12 +1416,53 @@ export class CliPackagesCommandProcessor implements ICliCommandProcessor {
                 type: 'job',
                 onStart: async (ctx) => {
                     ctx.log(`Installing ${spec}`);
+                    // The installer reports a failure by exiting the command with a code: watch for it, so the job
+                    // ends failed with the reason (the command itself prints and exits as before)
+                    let failed = false;
+                    const process = new Proxy(quiet.process, {
+                        get(target, prop) {
+                            const value = Reflect.get(target, prop, target);
+                            if (prop !== 'exit') return typeof value === 'function' ? value.bind(target) : value;
+                            return (code: number, options?: { silent?: boolean }) => {
+                                if (code) failed = true;
+                                return target.exit(code, options);
+                            };
+                        },
+                    });
+                    // ... and for the error it wrote, the reason when the run has no task list to collect it
+                    let written: string | undefined;
+                    const writer = new Proxy(quiet.writer, {
+                        get(target, prop) {
+                            const value = Reflect.get(target, prop, target);
+                            if (typeof value !== 'function') return value;
+                            if (prop === 'writeError') {
+                                return (message: string) => {
+                                    written ??= String(message).split('\n')[0].trim();
+                                    return value.call(target, message);
+                                };
+                            }
+                            if (prop === 'writeErrorBlock') {
+                                return (lines: string[], plain: string[]) => {
+                                    written ??= String(plain?.[0] ?? lines[0] ?? '').trim();
+                                    return value.call(target, lines, plain);
+                                };
+                            }
+                            return value.bind(target);
+                        },
+                    });
+                    const watched = Object.create(quiet, {
+                        process: { value: process },
+                        writer: { value: writer },
+                    }) as ICliExecutionContext;
                     await this.installer
-                        .install(name, quiet, signal, version, session)
+                        .install(name, watched, signal, version, session)
                         .catch((e: unknown) => {
                             run?.caught(e);
                             throw e;
                         });
+                    if (failed) {
+                        throw new Error(run?.error() ?? written ?? `Installation of ${spec} failed`);
+                    }
                     ctx.log(`Installation of ${spec} complete`);
                 },
             });

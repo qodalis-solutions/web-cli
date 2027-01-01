@@ -98,6 +98,20 @@ describe('pkg with several packages shows a task list', () => {
         expect(harness.views.map((v) => v.kind)).toEqual(['tasks']);
     });
 
+    it('a package whose install failed ends its pkg-install job failed with the reason, and the command still exits 1', async () => {
+        outcomes['bad'] = { other: true };
+        const result = await harness.execute('pkg add bad');
+        const job = harness.backgroundServices.getStatus('pkg-install:bad')!;
+        expect(job.status).toBe('failed');
+        expect(job.error).toBe('no luck');
+        expect(result.exitCode).toBe(1);
+    });
+
+    it('a package that installed ends its pkg-install job done', async () => {
+        await harness.execute('pkg add good');
+        expect(harness.backgroundServices.getStatus('pkg-install:good')!.status).toBe('done');
+    });
+
     it('pkg add with one package keeps the progress bar flow and records no list', async () => {
         const result = await harness.execute('pkg add a');
         expect(harness.tasks.length).toBe(0);

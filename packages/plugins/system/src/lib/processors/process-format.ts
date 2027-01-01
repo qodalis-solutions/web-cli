@@ -45,8 +45,11 @@ const PROCESS_BADGE: Record<string, [string, CliViewStatus]> = {
     killed: ['killed', 'off'],
 };
 
-export const processStatusCell = (status: string): CliViewCell =>
-    PROCESS_BADGE[status]
+export const processStatusCell = (status: string, exitCode?: number): CliViewCell =>
+    // A process that completed with a non-zero exit code failed
+    status === 'completed' && exitCode
+        ? { text: 'failed', status: 'error' }
+        : PROCESS_BADGE[status]
         ? { text: PROCESS_BADGE[status][0], status: PROCESS_BADGE[status][1] }
         : status;
 

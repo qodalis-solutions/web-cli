@@ -107,6 +107,16 @@ describe('ps', () => {
         expect((loud.views[0].args[1] as any[][])[0][6]).toBe('services logs x --limit 4');
     });
 
+    it('a process that completed with a non-zero exit code shows as failed, with its code', async () => {
+        const p = ps([entry({ pid: 2, name: 'pkg add', status: 'completed', exitCode: 1, endTime: Date.now() }), ...finished(1)]);
+        await p.run();
+        const headers = (p.views[0].args[0] as any[]).map((c) => (typeof c === 'string' ? c : c.header));
+        const rows = p.views[0].args[1] as any[][];
+        expect(rows.find((r) => r[1] === 'pkg add')![3]).toEqual({ text: 'failed', status: 'error' });
+        expect(rows.find((r) => r[1] === 'pkg add')![headers.indexOf('Exit')]).toBe('1');
+        expect(rows.find((r) => r[1] === 'job0')![3]).toEqual({ text: 'done', status: 'success' });
+    });
+
     it('shows how long a finished process ran, from its end time', async () => {
         const p = ps([entry({ pid: 2, name: 'x', status: 'completed', exitCode: 0, startTime: Date.now() - 600_000, endTime: Date.now() - 600_000 + 400 })]);
         await p.run();
