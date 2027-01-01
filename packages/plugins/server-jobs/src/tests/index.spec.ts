@@ -87,6 +87,27 @@ function createContext(
         error: [] as string[],
         lines: [] as string[],
         tables: [] as { headers: string[]; rows: string[][] }[],
+        /** The calls of `context.view`, as the test harness records them */
+        views: [] as { kind: string; args: unknown[] }[],
+    };
+    const cellText = (c: any): string => (c === null || c === undefined ? '' : typeof c === 'object' ? c.text : String(c));
+    const view = {
+        table: async (columns: any[], rows: any[][], options?: { title?: string; footer?: string }) => {
+            out.views.push({ kind: 'table', args: [columns, rows, options] });
+            if (options?.title) out.lines.push(options.title);
+            out.tables.push({
+                headers: columns.map((c) => (typeof c === 'string' ? c : c.header)),
+                rows: rows.map((row) => row.map(cellText)),
+            });
+            if (options?.footer) out.lines.push(options.footer);
+        },
+        keyValue: async (entries: any, options?: { title?: string }) => {
+            out.views.push({ kind: 'keyValue', args: [entries, options] });
+            if (options?.title) out.lines.push(options.title);
+            for (const [k, v] of Array.isArray(entries) ? entries : Object.entries(entries)) {
+                out.lines.push(`  ${k}  ${cellText(v)}`);
+            }
+        },
     };
     const readLines = [...(opts.readLines ?? [])];
     const onAbort = new Subject<void>();
@@ -94,6 +115,7 @@ function createContext(
 
     const context: any = {
         services: { get: resolve, getRequired: resolve },
+        view,
         writer: {
             writeln: (t = '') => out.lines.push(t),
             write: (t: string) => out.lines.push(t),
@@ -101,8 +123,6 @@ function createContext(
             writeSuccess: (t: string) => out.success.push(t),
             writeError: (t: string) => out.error.push(t),
             writeWarning: (t: string) => out.info.push(t),
-            writeTable: (headers: string[], rows: string[][]) =>
-                out.tables.push({ headers, rows }),
             wrapInColor: (t: string) => t,
         },
         reader: {
@@ -232,6 +252,14 @@ describe('server jobs sub-commands', () => {
         expect(out.tables[0].rows.map((r) => r[0])).toEqual(['Cleanup', 'Report']);
         expect(out.tables[0].rows[1][3]).toBe('every 1m');
         expect(out.info).toContain('  No jobs found.');
+        // job names are never optional or cut; the status is a badge; the durations are right-aligned
+        const [columns, rows] = out.views[0].args as [any[], any[][]];
+        const col = (h: string) => columns.map((c) => (typeof c === 'string' ? { header: c } : c)).find((c) => c.header === h);
+        expect(col('Name')).toEqual({ header: 'Name' });
+        expect(col('Duration').align).toBe('right');
+        expect(col('Group').optional).toBeTrue();
+        expect(rows[0][2]).toEqual({ text: 'active', status: 'success' });
+        expect(rows[1][2]).toEqual({ text: 'paused', status: 'off' });
     });
 
     it('list --server targets only the named server and --group filters', async () => {
@@ -309,6 +337,8 @@ describe('server jobs sub-commands', () => {
         expect(text).toContain('Removes temp files');
         expect(text).toContain('*/5 * * * *');
         expect(out.error.length).toBe(0);
+        expect(out.views[0].kind).toBe('keyValue');
+        expect((out.views[0].args[0] as [string, any][]).find((e) => e[0] === 'Status')![1]).toEqual({ text: 'active', status: 'success' });
     });
 
     it('info fetches a UUID-like id directly', async () => {
@@ -1106,6 +1136,12 @@ describe('server jobs runs', () => {
         expect(out.tables[0].rows[0]).toEqual(['Cleanup', 'aaaa1111', 'failed', '1m ago', '1.5s', '1', 'disk full']);
         expect(out.tables[0].rows[1][0]).toBe('Report');
         expect(out.error).toEqual([]);
+        const [columns, rows] = out.views[0].args as [any[], any[][]];
+        expect(columns[0]).toBe('Job');
+        expect(columns[1]).toBe('ID');
+        expect(columns.find((c: any) => c.header === 'Duration')).toEqual({ header: 'Duration', align: 'right' });
+        expect(rows[0][2]).toEqual({ text: 'failed', status: 'error' });
+        expect(rows[1][2]).toEqual({ text: 'completed', status: 'success' });
     });
 
     it('--job resolves the name to the ID, --status and -n go to the server', async () => {

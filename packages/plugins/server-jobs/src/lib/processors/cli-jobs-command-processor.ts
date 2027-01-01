@@ -7,6 +7,9 @@ import {
     CliIcon,
     DefaultLibraryAuthor,
     CliForegroundColor,
+    CliViewCell,
+    CliViewColumn,
+    CliViewStatus,
     ICliCommandChildProcessor,
     ICliCommandParameterDescriptor,
     resolveServerWebSocketUrl,
@@ -197,6 +200,29 @@ function formatDuration(ms?: number): string {
     if (ms < 1000) return `${ms}ms`;
     if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
     return `${(ms / 60_000).toFixed(1)}m`;
+}
+
+/** The badge of a job or run status (`active` and the finished ones are success, the waiting ones pending, the stopped ones off). */
+const STATUS_BADGES: Record<string, CliViewStatus> = {
+    running: 'running',
+    active: 'success',
+    succeeded: 'success',
+    completed: 'success',
+    failed: 'error',
+    timed_out: 'error',
+    queued: 'pending',
+    scheduled: 'pending',
+    waiting: 'pending',
+    pending: 'pending',
+    paused: 'off',
+    disabled: 'off',
+    stopped: 'off',
+    cancelled: 'warning',
+};
+
+function statusCell(status: string): CliViewCell {
+    const badge = STATUS_BADGES[status];
+    return badge ? { text: status, status: badge } : status;
 }
 
 function statusColor(
@@ -839,28 +865,28 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
 
                 // The Tags column only when a job has tags (older servers send none)
                 const showTags = jobs.some((j) => (j.tags?.length ?? 0) > 0);
-                const headers = [
+                const headers: (string | CliViewColumn)[] = [
                     'Name',
-                    'Group',
-                    ...(showTags ? ['Tags'] : []),
+                    { header: 'Group', optional: true },
+                    ...(showTags ? [{ header: 'Tags', truncate: 'end' as const, optional: true }] : []),
                     'Status',
-                    'Schedule',
-                    'Last Run',
-                    'Next Run',
-                    'Duration',
+                    { header: 'Schedule', truncate: 'end' },
+                    { header: 'Last Run', optional: true },
+                    { header: 'Next Run', optional: true },
+                    { header: 'Duration', align: 'right', optional: true },
                 ];
-                const rows: string[][] = jobs.map((j) => [
+                const rows: CliViewCell[][] = jobs.map((j) => [
                     j.name,
                     j.group ?? '-',
                     ...(showTags ? [formatTags(j.tags)] : []),
-                    statusColor(j.status, context.writer),
+                    statusCell(j.status),
                     j.schedule ?? (formatSpan(j.interval) ? `every ${formatSpan(j.interval)}` : '-'),
                     formatRelativeTime(j.lastRunAt),
                     formatRelativeTime(j.nextRunAt),
                     formatDuration(j.lastRunDuration),
                 ]);
 
-                context.writer.writeTable(headers, rows);
+                await context.view.table(headers, rows);
             } catch (e: any) {
                 context.writer.writeError(
                     `Failed to list jobs on ${name}: ${stripControlChars(e.message)}`,
@@ -893,13 +919,13 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                 writeServerHeader(context, name);
             }
 
-            const lines: [string, string][] = [
+            const lines: [string, CliViewCell][] = [
                 ['ID', job.id],
                 ['Name', stripControlChars(job.name)],
                 ['Description', job.description],
                 ['Group', job.group ?? '-'],
                 ['Tags', formatTags(job.tags)],
-                ['Status', statusColor(job.status, context.writer)],
+                ['Status', statusCell(job.status)],
                 [
                     'Schedule',
                     job.schedule ??
@@ -921,21 +947,12 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                 ['Last Run', formatRelativeTime(job.lastRunAt)],
                 [
                     'Last Run Status',
-                    job.lastRunStatus
-                        ? statusColor(job.lastRunStatus, context.writer)
-                        : '-',
+                    job.lastRunStatus ? statusCell(job.lastRunStatus) : '-',
                 ],
                 ['Last Run Duration', formatDuration(job.lastRunDuration)],
             ];
 
-            for (const [label, value] of lines) {
-                context.writer.writeln(
-                    `  ${context.writer.wrapInColor(
-                        label.padEnd(20),
-                        CliForegroundColor.Yellow,
-                    )} ${value}`,
-                );
-            }
+            await context.view.keyValue(lines);
         }
     }
 
@@ -1058,28 +1075,27 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                     continue;
                 }
 
-                context.writer.writeln(
-                    `Showing ${history.items.length} of ${history.total} executions for "${stripControlChars(job.name)}":`,
+                await context.view.table(
+                    [
+                        'ID',
+                        'Status',
+                        { header: 'Started', optional: true },
+                        { header: 'Duration', align: 'right' },
+                        { header: 'Retry', align: 'right', optional: true },
+                        'Error',
+                    ],
+                    history.items.map((exec) => [
+                        exec.id.substring(0, 8),
+                        statusCell(exec.status),
+                        formatRelativeTime(exec.startedAt),
+                        formatDuration(exec.duration),
+                        String(exec.retryAttempt),
+                        exec.error ? exec.error.substring(0, 40) : '-',
+                    ]),
+                    {
+                        title: `Showing ${history.items.length} of ${history.total} executions for "${stripControlChars(job.name)}":`,
+                    },
                 );
-
-                const headers = [
-                    'ID',
-                    'Status',
-                    'Started',
-                    'Duration',
-                    'Retry',
-                    'Error',
-                ];
-                const rows: string[][] = history.items.map((exec) => [
-                    exec.id.substring(0, 8),
-                    statusColor(exec.status, context.writer),
-                    formatRelativeTime(exec.startedAt),
-                    formatDuration(exec.duration),
-                    String(exec.retryAttempt),
-                    exec.error ? exec.error.substring(0, 40) : '-',
-                ]);
-
-                context.writer.writeTable(headers, rows);
             } catch (e: any) {
                 context.writer.writeError(
                     `Error on server ${name}: ${stripControlChars(e.message)}`,
@@ -1472,20 +1488,26 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                     context.writer.writeInfo('No runs found.');
                     continue;
                 }
-                context.writer.writeln(
-                    `Showing ${result.items.length} of ${result.total} runs:`,
-                );
-                context.writer.writeTable(
-                    ['Job', 'ID', 'Status', 'Started', 'Duration', 'Retry', 'Error'],
+                await context.view.table(
+                    [
+                        'Job',
+                        'ID',
+                        'Status',
+                        { header: 'Started', optional: true },
+                        { header: 'Duration', align: 'right' },
+                        { header: 'Retry', align: 'right', optional: true },
+                        'Error',
+                    ],
                     result.items.map((exec) => [
                         stripControlChars(exec.jobName ?? exec.jobId),
                         exec.id.substring(0, 8),
-                        statusColor(exec.status, context.writer),
+                        statusCell(exec.status),
                         formatRelativeTime(exec.startedAt),
                         formatDuration(exec.duration),
                         String(exec.retryAttempt ?? 0),
                         exec.error ? exec.error.substring(0, 40) : '-',
                     ]),
+                    { title: `Showing ${result.items.length} of ${result.total} runs:` },
                 );
             } catch (e: any) {
                 context.writer.writeError(`Failed to list runs on ${name}: ${stripControlChars(e.message)}`);
@@ -1527,17 +1549,20 @@ export class CliJobsCommandProcessor implements ICliCommandProcessor {
                     ['P95 Duration', formatDuration(totals.p95Duration ?? undefined)],
                     ['Last Failure', formatRelativeTime(totals.lastFailureAt ?? undefined)],
                 ];
-                context.writer.writeln('Last 24 hours:');
-                for (const [label, value] of lines) {
-                    context.writer.writeln(
-                        `  ${context.writer.wrapInColor(label.padEnd(14), CliForegroundColor.Yellow)} ${value}`,
-                    );
-                }
+                await context.view.keyValue(lines, { title: 'Last 24 hours:' });
                 const jobs = (stats.jobs ?? []).filter((j) => j.total > 0);
                 if (jobs.length > 0) {
-                    context.writer.writeln();
-                    context.writer.writeTable(
-                        ['Job', 'Runs', 'Succeeded', 'Failed', 'Cancelled', 'Success', 'Avg', 'P95'],
+                    await context.view.table(
+                        [
+                            'Job',
+                            { header: 'Runs', align: 'right' },
+                            { header: 'Succeeded', align: 'right', optional: true },
+                            { header: 'Failed', align: 'right' },
+                            { header: 'Cancelled', align: 'right', optional: true },
+                            { header: 'Success', align: 'right' },
+                            { header: 'Avg', align: 'right', optional: true },
+                            { header: 'P95', align: 'right', optional: true },
+                        ],
                         jobs.map((j) => statsRow(stripControlChars(j.jobName ?? j.jobId), j)),
                     );
                 }
