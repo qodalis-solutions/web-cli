@@ -261,6 +261,16 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                 }
                 try {
                     await context.backgroundServices[action](name);
+                    // start() swallows the error of a job that ran and failed: read the status
+                    const after = context.backgroundServices.getStatus(name);
+                    if (after?.status === 'failed') {
+                        await context.view.error(
+                            `Service '${name}' failed: ${after.error ?? 'unknown error'}`,
+                            { hint: `services logs ${name} shows its log` },
+                        );
+                        context.process.exit(-1);
+                        return;
+                    }
                     context.writer.writeSuccess(`Service '${name}' ${past}`);
                 } catch (err: any) {
                     await context.view.error(
@@ -302,8 +312,16 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                     await unknownService(context, name);
                     return;
                 }
-                const limit =
-                    Number(command.args['limit'] ?? command.args['n']) || 50;
+                const given = command.args['limit'] ?? command.args['n'];
+                const limit = given === undefined ? 50 : Number(given);
+                if (!Number.isInteger(limit) || limit < 1) {
+                    await context.view.error(
+                        `--limit must be a positive integer, got "${given}"`,
+                        { hint: `services logs ${name} -n 20` },
+                    );
+                    context.process.exit(-1);
+                    return;
+                }
                 const follow = !!(command.args['follow'] ?? command.args['f']);
                 const entries = backgroundServices.getLogs(name, limit);
 
@@ -320,7 +338,14 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                 const signal = context.signal;
                 await new Promise<void>((resolve) => {
                     const poll = () => {
-                        const all = backgroundServices.getLogs(name);
+                        let all: ICliServiceLogEntry[];
+                        try {
+                            all = backgroundServices.getLogs(name);
+                        } catch {
+                            // the service or its log is gone: stop following
+                            stop();
+                            return;
+                        }
                         const seen = last ? all.lastIndexOf(last) : -1;
                         // An entry that scrolled out of the buffer: print everything that is there
                         for (const entry of all.slice(seen + 1)) {

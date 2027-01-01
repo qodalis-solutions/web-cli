@@ -254,4 +254,58 @@ describe('services command', () => {
             expect(result.exitCode).not.toBe(0);
         });
     });
+
+    describe('review fixes', () => {
+        it('services start reports a job that failed, with its error, not "started"', async () => {
+            harness.backgroundServices.register(job('bad-job', true));
+            const result = await harness.execute('services start bad-job');
+            expect(result.output).not.toContain('started');
+            expect(said('error')).toContain('disk full');
+            expect(result.exitCode).not.toBe(0);
+        });
+
+        it('logs accepts --limit=4', async () => {
+            await seed();
+            const result = await harness.execute('services logs heartbeat --limit=4');
+            expect(result.output.split('\n').filter((l) => l.trim()).length).toBe(4);
+        });
+
+        it('logs refuses a limit that is not a positive integer, with a hint', async () => {
+            await seed();
+            for (const flag of ['--limit=-3', '-n 2.5', '-n 0', '-n abc']) {
+                harness.views.length = 0;
+                const result = await harness.execute(`services logs heartbeat ${flag}`);
+                expect(said('error')).withContext(flag).toContain('positive integer');
+                expect(said('error')).withContext(flag).toContain('services logs');
+                expect(result.exitCode).withContext(flag).not.toBe(0);
+            }
+        });
+
+        it('--follow stops quietly when the log can no longer be read', async () => {
+            await seed();
+            const abort = new AbortController();
+            let reads = 0;
+            const context = {
+                signal: abort.signal,
+                backgroundServices: {
+                    getStatus: () => ({ name: 'heartbeat' }),
+                    getLogs: () => {
+                        if (++reads > 1) throw new Error('gone');
+                        return [];
+                    },
+                },
+                writer: { writeln: () => undefined, wrapInColor: (t: string) => t },
+                view: { error: async () => undefined, hint: async () => undefined },
+                createInterval: (cb: () => void, ms: number) => {
+                    const id = setInterval(cb, ms);
+                    return { clear: () => clearInterval(id), setDelay: () => undefined };
+                },
+                process: { exit: () => undefined },
+            } as any;
+            const logs = new CliServicesCommandProcessor().processors!.find((p) => p.command === 'logs')!;
+            await expectAsync(
+                logs.processCommand({ value: 'heartbeat', args: { follow: true } } as any, context),
+            ).toBeResolved();
+        });
+    });
 });

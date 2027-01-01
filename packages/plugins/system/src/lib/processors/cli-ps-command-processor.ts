@@ -58,6 +58,10 @@ export class CliPsCommandProcessor implements ICliCommandProcessor {
         const self = registry.currentPid;
         const processes = registry.list().filter((p) => p.pid !== self);
 
+        if (onlyRunning && !processes.some((p) => p.status === 'running')) {
+            context.writer.writeInfo('No running processes');
+            return;
+        }
         if (processes.length === 0) {
             context.writer.writeInfo('No processes');
             return;
@@ -83,6 +87,8 @@ export class CliPsCommandProcessor implements ICliCommandProcessor {
         const withExit = shown.some(
             (p) => p.exitCode !== undefined && p.exitCode !== 0,
         );
+        // A command's name is usually its command text: then the column says nothing
+        const withCommand = shown.some((p) => p.command !== p.name);
         const row = (p: ICliProcessEntry): CliViewCell[] => {
             const cells: CliViewCell[] = [
                 String(p.pid),
@@ -93,10 +99,8 @@ export class CliPsCommandProcessor implements ICliCommandProcessor {
             if (withExit) {
                 cells.push(p.exitCode !== undefined ? String(p.exitCode) : '');
             }
-            cells.push(
-                formatDuration((p.endTime ?? now) - p.startTime),
-                p.command !== p.name ? p.command : '',
-            );
+            cells.push(formatDuration((p.endTime ?? now) - p.startTime));
+            if (withCommand) cells.push(p.command !== p.name ? p.command : '');
             return cells;
         };
 
@@ -108,7 +112,7 @@ export class CliPsCommandProcessor implements ICliCommandProcessor {
                 'Status',
                 ...(withExit ? [{ header: 'Exit', optional: true }] : []),
                 { header: 'Time', align: 'right', optional: true },
-                { header: 'Command', truncate: 'end' },
+                ...(withCommand ? [{ header: 'Command', truncate: 'end' as const }] : []),
             ],
             shown.map(row),
         );

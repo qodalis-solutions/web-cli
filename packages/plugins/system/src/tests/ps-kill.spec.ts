@@ -1,4 +1,6 @@
 import { ICliExecutionContext, ICliProcessEntry, ICliProcessRegistry_TOKEN } from '@qodalis/cli-core';
+import { CliTestHarness } from '@qodalis/cli-testing';
+import { systemModule } from '../lib/module';
 import { CliKillCommandProcessor, CliPsCommandProcessor } from '../lib/processors';
 
 type Entry = Partial<ICliProcessEntry> & { pid: number; name: string };
@@ -95,8 +97,8 @@ describe('ps', () => {
         const quiet = ps([entry({ pid: 2, name: 'ticker', type: 'daemon', command: 'ticker' }), ...finished(1)]);
         await quiet.run();
         let headers = (quiet.views[0].args[0] as any[]).map((c) => (typeof c === 'string' ? c : c.header));
-        expect(headers).toEqual(['PID', 'Name', 'Type', 'Status', 'Time', 'Command']);
-        expect((quiet.views[0].args[1] as any[][])[0][5]).toBe('');
+        expect(headers).toEqual(['PID', 'Name', 'Type', 'Status', 'Time']);
+        expect((quiet.views[0].args[1] as any[][])[0].length).toBe(5);
 
         const loud = ps([entry({ pid: 2, name: 'services logs', command: 'services logs x --limit 4', status: 'failed', exitCode: -1, endTime: Date.now() })]);
         await loud.run();
@@ -196,5 +198,103 @@ describe('kill', () => {
             expect(f.errors[0].hint).toContain('ps');
             expect(f.exit()).toBe(-1);
         }
+    });
+});
+
+describe('ps and kill on the real harness', () => {
+    let harness: CliTestHarness;
+    let sunk: string[] = [];
+    const said = (kind: 'hint' | 'error') =>
+        harness.views.filter((v) => v.kind === kind).map((v) => v.args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ')).join('\n');
+    const daemon = (name: string) => ({
+        name,
+        type: 'daemon',
+        onStart: (ctx: any) => new Promise<void>((r) => ctx.signal.addEventListener('abort', () => r())),
+    }) as any;
+
+    beforeEach(() => {
+        harness = new CliTestHarness();
+        harness.registerProcessors(systemModule.processors ?? []);
+        void harness.backgroundServices;
+        sunk = [];
+        harness.registerProcessor({
+            command: 'sink',
+            description: 'records its input',
+            processCommand: async (cmd: any) => {
+                sunk = Array.isArray(cmd.data) ? cmd.data.map(String) : String(cmd.data ?? '').split('\n');
+            },
+        } as any);
+    });
+
+    afterEach(async () => {
+        await harness.backgroundServices.destroyAll();
+    });
+
+    it('ps does not list itself', async () => {
+        await harness.backgroundServices.register(daemon('ticker'));
+        await harness.backgroundServices.start('ticker');
+        await harness.execute('ps');
+        const table = harness.views.find((v) => v.kind === 'table')!;
+        const names = (table.args[1] as any[][]).map((r) => r[1]);
+        expect(names).toContain('ticker');
+        expect(names).not.toContain('ps');
+    });
+
+    it('captured ps output has one row per line and no footer or hint', async () => {
+        harness.backgroundServices.register(daemon('ticker'));
+        await harness.backgroundServices.start('ticker');
+        harness.views.length = 0;
+        await harness.execute('ps | sink');
+        const lines = sunk.filter((l) => l.trim());
+        expect(lines.length).toBe(2);
+        expect(lines[1]).toContain('ticker');
+        expect(lines.join('\n')).not.toMatch(/finished|kill <pid>/);
+        expect(said('hint')).toBe('');
+    });
+
+    it('ps --running with nothing else running says so', async () => {
+        const result = await harness.execute('ps --running');
+        expect(result.output).toContain('No running processes');
+        expect(result.output).not.toMatch(/0 running|^\s*$/m);
+    });
+
+    it('kill <name> stops the service and names it', async () => {
+        harness.backgroundServices.register(daemon('ticker'));
+        await harness.backgroundServices.start('ticker');
+        const result = await harness.execute('kill ticker');
+        expect(result.output).toMatch(/Killed \d+ \(ticker\)/);
+        await new Promise((r) => setTimeout(r, 0));
+        expect(harness.backgroundServices.getStatus('ticker')!.status).toBe('stopped');
+    });
+
+    it('kill joins a name with spaces', async () => {
+        harness.backgroundServices.register(daemon('pkg-install:my pkg'));
+        await harness.backgroundServices.start('pkg-install:my pkg');
+        const result = await harness.execute('kill pkg-install:my pkg');
+        expect(result.output).toMatch(/Killed \d+ \(pkg-install:my pkg\)/);
+    });
+
+    it('kill tries an all-digit target as a name when no process has that PID', async () => {
+        harness.backgroundServices.register(daemon('2024'));
+        await harness.backgroundServices.start('2024');
+        const result = await harness.execute('kill 2024');
+        expect(result.output).toMatch(/Killed \d+ \(2024\)/);
+    });
+});
+
+describe('ps without a command column', () => {
+    it('drops the Command column when every cell is empty', async () => {
+        const f = fake([entry({ pid: 2, name: 'ticker', type: 'daemon', command: 'ticker' })]);
+        await new CliPsCommandProcessor().processCommand({ args: {} } as never, f.context);
+        const headers = (f.views[0].args[0] as any[]).map((c) => (typeof c === 'string' ? c : c.header));
+        expect(headers).not.toContain('Command');
+        expect((f.views[0].args[1] as any[][])[0].length).toBe(headers.length);
+    });
+
+    it('--running with only finished processes says "No running processes" and writes no summary', async () => {
+        const f = fake(finished(3));
+        await new CliPsCommandProcessor().processCommand({ args: { running: true } } as never, f.context);
+        expect(f.lines).toEqual(['No running processes']);
+        expect(f.views.length).toBe(0);
     });
 });

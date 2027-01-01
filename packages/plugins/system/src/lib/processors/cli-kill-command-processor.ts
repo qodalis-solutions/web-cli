@@ -33,7 +33,7 @@ export class CliKillCommandProcessor implements ICliCommandProcessor {
             await context.view.error('Process registry not available');
             return;
         }
-        const target = command.positionals?.[0];
+        const target = command.positionals?.join(' ').trim();
         if (!target) {
             await context.view.error('kill: missing PID', {
                 hint: 'ps shows the PIDs',
@@ -42,13 +42,16 @@ export class CliKillCommandProcessor implements ICliCommandProcessor {
             return;
         }
 
-        const processes = registry.list();
-        const byPid = /^\d+$/.test(target);
-        const matches = processes.filter((p) =>
-            byPid
-                ? p.pid === parseInt(target, 10) && p.status === 'running'
-                : p.name === target && p.status === 'running',
+        const processes = registry.list().filter((p) => p.status === 'running');
+        let byPid = /^\d+$/.test(target);
+        let matches = processes.filter((p) =>
+            byPid ? p.pid === parseInt(target, 10) : p.name === target,
         );
+        // A name made of digits: no process has that PID, so try it as a name
+        if (byPid && matches.length === 0) {
+            matches = processes.filter((p) => p.name === target);
+            if (matches.length > 0) byPid = false;
+        }
 
         if (matches.length > 1) {
             await context.view.error(
