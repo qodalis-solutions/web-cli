@@ -563,7 +563,8 @@ describe('server mode commands', () => {
             const r = await s.harness.execute('todo show demo-1');
             expect(calls.map(sig)).toEqual(['GET /tasks/DEMO-1', 'GET /tasks/DEMO-1/comments', 'GET /my-work/count']);
             expect(r.output).toContain('DEMO-1  Task DEMO-1');
-            expect(r.output).toContain('Status: To do');
+            // the status badge carries its symbol in the plain text
+            expect(r.output).toMatch(/Status: \S+ To do/);
             expect(r.output).toContain('Due: 2026-12-31 (in 3 days)');
             expect(r.output).toContain('Long text');
             expect(s.harness.views.find((v) => v.kind === 'keyValue')).toBeDefined();
