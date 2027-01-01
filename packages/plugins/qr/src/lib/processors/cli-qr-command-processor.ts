@@ -103,6 +103,11 @@ export class CliQrCommandProcessor implements ICliCommandProcessor {
                             type: 'svg',
                         });
 
+                        // A quiet zone of four modules on every side, so the code scans on a dark theme. The margin is
+                        // part of the width, so it is worked out from the module count (the PNG and `--download` are one image)
+                        const modules: number = (qrCode as any)._qr?.getModuleCount?.() ?? 29;
+                        qrCode.update({ margin: Math.round((4 * Math.min(width, height)) / (modules + 8)) });
+
                         const download = !!command.args['download'];
 
                         // Shown in the terminal, 12 rows high (only the height: the code stays square)
