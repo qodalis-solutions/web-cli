@@ -1,6 +1,7 @@
 import type { CliLook } from '@qodalis/cli-core';
 import { CliThemeCommandProcessor } from '../lib/processors/theme/cli-theme-command-processor';
 import { themeInfos } from '../lib/processors/theme/theme-data';
+import { createFakeView } from './fixtures/fake-view';
 import { CliThemeNameCompletionProvider } from '../lib/completion/cli-theme-name-completion-provider';
 
 const LEGACY_BLACK = '48;2;13;17;23m';
@@ -10,6 +11,7 @@ function ctx(look: CliLook, state: Record<string, unknown> = {}, labels: string[
     const lines: string[] = [];
     const terminal = { options: { theme: {} }, element: document.createElement('div') } as any;
     const context = {
+        view: createFakeView((l) => lines.push(l)),
         signal: { aborted: false },
         spinner: { hide: () => undefined },
         options: { look },
@@ -38,17 +40,17 @@ describe('theme command under the look option', () => {
         it(`theme list shows the ${look} palette for default and the legacy rows only under modern`, async () => {
             const { context, lines } = ctx(look);
             await run('list', context);
-            const defaultRow = lines.find((l) => /\sdefault\s/.test(l))!;
+            const defaultRow = lines.find((l) => /^default\t/.test(l))!;
             expect(defaultRow).toContain(look === 'legacy' ? LEGACY_BLACK : MODERN_BLACK);
-            expect(lines.some((l) => /\slegacy\s/.test(l))).toBe(look === 'modern');
-            expect(lines.some((l) => /\slegacyLight\s/.test(l))).toBe(look === 'modern');
+            expect(lines.some((l) => /^legacy\t/.test(l))).toBe(look === 'modern');
+            expect(lines.some((l) => /^legacyLight\t/.test(l))).toBe(look === 'modern');
         });
     }
 
     it('theme search uses the legacy palette for default under legacy', async () => {
         const { context, lines } = ctx('legacy');
         await run('search', context, 'default');
-        expect(lines.find((l) => /\sdefault\s/.test(l))).toContain(LEGACY_BLACK);
+        expect(lines.find((l) => /^default\t/.test(l))).toContain(LEGACY_BLACK);
     });
 
     it('theme random that draws default applies the 3.6 palette under legacy', async () => {
@@ -67,11 +69,16 @@ describe('theme command under the look option', () => {
     it('theme list marks default active under legacy when legacy is saved, and legacy under modern', async () => {
         const legacyLook = ctx('legacy', { selectedTheme: 'legacy' });
         await run('list', legacyLook.context);
-        expect(legacyLook.lines.find((l) => /\sdefault\s/.test(l))).toContain('(active)');
+        const active = (c: ReturnType<typeof ctx>) =>
+            c.context.view.views
+                .filter((v: any) => v.kind === 'table')
+                .flatMap((v: any) => v.args[1] as any[][])
+                .filter((row: any) => row[0].status === 'success')
+                .map((row: any) => row[0].text);
+        expect(active(legacyLook)).toEqual(['default']);
         const modernLook = ctx('modern', { selectedTheme: 'legacy' });
         await run('list', modernLook.context);
-        expect(modernLook.lines.find((l) => /\slegacy\s/.test(l))).toContain('(active)');
-        expect(modernLook.lines.find((l) => /\sdefault\s/.test(l))).not.toContain('(active)');
+        expect(active(modernLook)).toEqual(['legacy']);
     });
 
     it('the interactive picker of theme apply hides the legacy rows under legacy only', async () => {

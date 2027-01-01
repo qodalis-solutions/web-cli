@@ -8,6 +8,8 @@ import {
     ICliExecutionContext,
     CliLook,
     CliThemeInfo,
+    CliViewCell,
+    CliViewColumn,
     joinShellWords,
     themeForName,
 } from '@qodalis/cli-core';
@@ -58,6 +60,31 @@ function colorText(text: string, hex: string | undefined): string {
     const rgb = hexToRgb(hex);
     if (!rgb) return text;
     return `\x1b[38;2;${rgb.r};${rgb.g};${rgb.b}m${text}\x1b[0m`;
+}
+
+/** Columns of a theme table: the current theme gets a success badge, swatches and tags drop first on a narrow terminal. */
+const THEME_COLUMNS: (CliViewColumn | string)[] = [
+    { header: 'Theme', truncate: 'middle' },
+    'Kind',
+    { header: 'Colors', optional: true },
+    { header: 'Tags', optional: true },
+    { header: 'Description', truncate: 'end' },
+];
+
+/** The row of a theme in a theme table (`active`: the theme in use). */
+function themeRow(
+    name: string,
+    info: CliThemeInfo,
+    colors: ITheme,
+    active: boolean,
+): CliViewCell[] {
+    return [
+        active ? { text: name, status: 'success' } : { text: name, style: 'accent' },
+        info.category,
+        PALETTE_KEYS.map((k) => colorSwatch(colors[k] as string)).join(''),
+        info.tags.map((t) => `#${t}`).join(' '),
+        info.description,
+    ];
 }
 
 /** The subset of ITheme color keys displayed as palette swatches. */
@@ -153,54 +180,21 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                         ([, info]) => info.category === 'light',
                     );
 
-                    const renderGroup = (
-                        groupLabel: string,
-                        entries: [string, CliThemeInfo][],
-                    ) => {
-                        context.writer.writeln(
-                            context.writer.wrapInColor(
-                                `  ${groupLabel}`,
-                                CliForegroundColor.Yellow,
+                    for (const [groupLabel, entries] of [
+                        ['Dark themes', darkThemes],
+                        ['Light themes', lightThemes],
+                    ] as [string, [string, CliThemeInfo][]][]) {
+                        await context.view.table(
+                            THEME_COLUMNS,
+                            entries.map(([name, info]) =>
+                                themeRow(name, info, colorsOf(name, info, context), name === currentName),
                             ),
+                            { title: groupLabel },
                         );
-                        context.writer.writeln();
-                        // Narrow terminals (phones): description on its own line instead of wrapping mid-word
-                        const narrow = (context.terminal?.cols ?? 80) < 60;
-                        for (const [name, info] of entries) {
-                            const active =
-                                name === currentName ? ' (active)' : '';
-                            const swatches = PALETTE_KEYS.map((k) =>
-                                colorSwatch(colorsOf(name, info, context)[k] as string),
-                            ).join('');
-                            if (narrow) {
-                                // The 8 normal colors, one cell each, keep the line short
-                                const compact = PALETTE_KEYS.slice(0, 8)
-                                    .map((k) => colorSwatch(colorsOf(name, info, context)[k] as string, 1))
-                                    .join('');
-                                context.writer.writeln(
-                                    `  ${compact} ${context.writer.wrapInColor(name, CliForegroundColor.Cyan)}${active}`,
-                                );
-                                context.writer.writeln(`    ${info.description}`);
-                                continue;
-                            }
-                            const nameLabel = context.writer.wrapInColor(
-                                name.padEnd(22),
-                                CliForegroundColor.Cyan,
-                            );
-                            context.writer.writeln(
-                                `    ${swatches} ${nameLabel} ${info.description}${active}`,
-                            );
-                        }
-                        context.writer.writeln();
-                    };
+                    }
 
-                    context.writer.writeln('Available themes:');
-                    context.writer.writeln();
-                    renderGroup('Dark', darkThemes);
-                    renderGroup('Light', lightThemes);
-
-                    context.writer.writeInfo(
-                        `Use ${context.writer.wrapInColor('theme apply <name>', CliForegroundColor.Cyan)} or ${context.writer.wrapInColor('theme apply', CliForegroundColor.Cyan)} to select interactively`,
+                    await context.view.hint(
+                        'Use theme apply <name> or theme apply to select interactively',
                     );
                 },
             },
@@ -215,49 +209,32 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                     const themeName = state.selectedTheme || 'custom';
                     const currentTheme = context.terminal.options.theme!;
 
-                    context.writer.writeln(
-                        `Current theme: ${context.writer.wrapInColor(themeName, CliForegroundColor.Cyan)}`,
-                    );
-                    context.writer.writeln();
-
                     // Background and foreground
                     const bg = currentTheme.background as string | undefined;
                     const fg = currentTheme.foreground as string | undefined;
-                    context.writer.writeln(
-                        `  ${colorSwatch(bg)} background  ${bg || 'default'}`,
-                    );
-                    context.writer.writeln(
-                        `  ${colorSwatch(fg)} foreground  ${fg || 'default'}`,
-                    );
+                    const swatched = (hex: string | undefined): CliViewCell =>
+                        `${colorSwatch(hex)} ${hex || 'default'}`;
+                    const entries: [string, CliViewCell][] = [
+                        ['Theme', { text: themeName, style: 'accent' }],
+                        ['Background', swatched(bg)],
+                        ['Foreground', swatched(fg)],
+                    ];
                     if (currentTheme.cursor) {
-                        context.writer.writeln(
-                            `  ${colorSwatch(currentTheme.cursor as string)} cursor      ${currentTheme.cursor}`,
-                        );
+                        entries.push(['Cursor', swatched(currentTheme.cursor as string)]);
                     }
-                    context.writer.writeln();
+                    await context.view.keyValue(entries, { title: 'Current theme' });
 
                     // Color palette
-                    context.writer.writeln('  Normal colors:');
-                    const normal = PALETTE_KEYS.slice(0, 8);
-                    for (const key of normal) {
-                        const val = currentTheme[key] as string | undefined;
-                        if (val) {
-                            context.writer.writeln(
-                                `    ${colorSwatch(val)} ${String(key).padEnd(10)} ${val}`,
-                            );
+                    for (const [title, keys] of [
+                        ['Normal colors', PALETTE_KEYS.slice(0, 8)],
+                        ['Bright colors', PALETTE_KEYS.slice(8)],
+                    ] as [string, (keyof ITheme)[]][]) {
+                        const palette: [string, CliViewCell][] = [];
+                        for (const key of keys) {
+                            const val = currentTheme[key] as string | undefined;
+                            if (val) palette.push([String(key), swatched(val)]);
                         }
-                    }
-
-                    context.writer.writeln();
-                    context.writer.writeln('  Bright colors:');
-                    const bright = PALETTE_KEYS.slice(8);
-                    for (const key of bright) {
-                        const val = currentTheme[key] as string | undefined;
-                        if (val) {
-                            context.writer.writeln(
-                                `    ${colorSwatch(val)} ${String(key).padEnd(16)} ${val}`,
-                            );
-                        }
+                        await context.view.keyValue(palette, { title });
                     }
 
                     context.process.output({
@@ -277,9 +254,9 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                     const name = joinShellWords(command.value ?? '');
                     const t = themeForName(name, look(context), themes);
                     if (!t) {
-                        context.writer.writeError(
-                            `Theme not found: ${name}. Use ${context.writer.wrapInColor('theme list', CliForegroundColor.Cyan)} to see available themes.`,
-                        );
+                        await context.view.error(`Theme not found: ${name}`, {
+                            hint: 'Use theme list to see the available themes',
+                        });
                         return;
                     }
 
@@ -340,9 +317,9 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
 
                     const chosen = themeForName(themeName, look(context), themes);
                     if (!chosen) {
-                        context.writer.writeError(
-                            `Theme not found: ${themeName}. Use ${context.writer.wrapInColor('theme list', CliForegroundColor.Cyan)} to see available themes.`,
-                        );
+                        await context.view.error(`Theme not found: ${themeName}`, {
+                            hint: 'Use theme list to see the available themes',
+                        });
                         return;
                     }
 
@@ -480,31 +457,15 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                         return;
                     }
 
-                    context.writer.writeln(
-                        `Found ${matches.length} theme${matches.length > 1 ? 's' : ''} matching "${search}":`,
+                    await context.view.table(
+                        THEME_COLUMNS,
+                        matches.map(([name, info]) =>
+                            themeRow(name, info, colorsOf(name, info, context), false),
+                        ),
+                        {
+                            title: `Found ${matches.length} theme${matches.length > 1 ? 's' : ''} matching "${search}":`,
+                        },
                     );
-                    context.writer.writeln();
-
-                    for (const [name, info] of matches) {
-                        const swatches = PALETTE_KEYS.map((k) =>
-                            colorSwatch(colorsOf(name, info, context)[k] as string),
-                        ).join('');
-                        const nameLabel = context.writer.wrapInColor(
-                            name.padEnd(22),
-                            CliForegroundColor.Cyan,
-                        );
-                        const tags = info.tags
-                            .map((t) =>
-                                context.writer.wrapInColor(
-                                    `#${t}`,
-                                    CliForegroundColor.Magenta,
-                                ),
-                            )
-                            .join(' ');
-                        context.writer.writeln(
-                            `  ${swatches} ${nameLabel} ${info.description}  ${tags}`,
-                        );
-                    }
                 },
             },
             {
