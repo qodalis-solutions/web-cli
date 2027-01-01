@@ -164,8 +164,44 @@ describe('text-to-image preview', () => {
         expect(result.images.length).toBe(1);
         expect(result.images[0].alt).toContain('Hello World');
         expect(result.images[0].height).toBeLessThanOrEqual(12);
-        expect(result.images[0].width).toBeGreaterThan(0);
+        // only the height: the writer keeps the aspect of the canvas
+        expect(result.images[0].width).toBeUndefined();
         expect(click).toHaveBeenCalledTimes(1);
         expect(result.output).toContain('Image created successfully');
+    });
+});
+
+describe('text-to-image after Ctrl+C', () => {
+    it('draws and downloads nothing', async () => {
+        const click = spyOn(HTMLAnchorElement.prototype, 'click').and.stub();
+        const writeImage = jasmine.createSpy('writeImage').and.resolveTo();
+        const abort = new AbortController();
+        abort.abort();
+        const context: any = {
+            writer: { writeImage, writeError: () => undefined, writeInfo: () => undefined, writeln: () => undefined, writeSuccess: () => undefined, wrapInColor: (t: string) => t },
+            signal: abort.signal,
+            terminal: { cols: 80 },
+            options: {},
+        };
+        await new CliTextToImageCommandProcessor().processCommand({ value: 'hi', args: {} } as any, context);
+        expect(writeImage).not.toHaveBeenCalled();
+        expect(click).not.toHaveBeenCalled();
+    });
+
+    it('does not download when Ctrl+C comes while the preview is drawn', async () => {
+        const click = spyOn(HTMLAnchorElement.prototype, 'click').and.stub();
+        const abort = new AbortController();
+        const context: any = {
+            writer: {
+                writeImage: async () => abort.abort(),
+                writeError: () => undefined, writeInfo: () => undefined, writeln: () => undefined,
+                writeSuccess: () => undefined, wrapInColor: (t: string) => t,
+            },
+            signal: abort.signal,
+            terminal: { cols: 80 },
+            options: {},
+        };
+        await new CliTextToImageCommandProcessor().processCommand({ value: 'hi', args: {} } as any, context);
+        expect(click).not.toHaveBeenCalled();
     });
 });

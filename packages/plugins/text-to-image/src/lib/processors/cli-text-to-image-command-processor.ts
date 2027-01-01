@@ -190,6 +190,18 @@ export class CliTextToImageCommandProcessor implements ICliCommandProcessor {
             ctx.fillText(lines[i], x, startY + i * lineHeight);
         }
 
+        // Preview in the terminal, 12 rows high at most: only the height, the writer keeps the aspect of the canvas
+        if (context.signal?.aborted) {
+            return;
+        }
+        await context.writer.writeImage(canvas, {
+            alt: `image of the text: ${text}`,
+            height: Math.min(12, Math.max(1, Math.round(height / 20))),
+        });
+        if (context.signal?.aborted) {
+            return;
+        }
+
         // Trigger download
         const dataUrl = canvas.toDataURL('image/png');
         const link = document.createElement('a');
@@ -198,21 +210,6 @@ export class CliTextToImageCommandProcessor implements ICliCommandProcessor {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-
-        // Preview in the terminal: at most 12 rows high, in the proportion of the image (a cell is about twice as high as wide)
-        const previewRows = 12;
-        const maxCols = Math.max(8, (context.terminal?.cols ?? 80) - 2);
-        let previewCols = Math.max(1, Math.round((previewRows * 2 * width) / height));
-        let rows = previewRows;
-        if (previewCols > maxCols) {
-            previewCols = maxCols;
-            rows = Math.max(1, Math.round((maxCols * height) / (2 * width)));
-        }
-        await context.writer.writeImage(canvas, {
-            alt: `image of the text: ${text}`,
-            width: previewCols,
-            height: rows,
-        });
 
         // Report applied options
         const label = (name: string) =>
