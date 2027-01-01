@@ -103,6 +103,10 @@ describe('@qodalis/cli-encode', () => {
         expect(result.output).toContain('example.com');
         expect(result.output).toContain('8080');
         expect(result.output).toContain('/path');
+        expect(harness.views.length).toBe(1);
+        expect(harness.views[0].kind).toBe('keyValue');
+        expect(harness.views[0].args[0]).toContain(['hostname', 'example.com'] as any);
+        expect(harness.views[0].args[0]).toContain(['port', '8080'] as any);
     });
 
     // -----------------------------------------------------------------------

@@ -119,12 +119,7 @@ export class CliUrlCommandProcessor implements ICliCommandProcessor {
                             hash: url.hash || '(none)',
                             origin: url.origin,
                         };
-                        const { writer } = context;
-                        Object.entries(parts).forEach(([key, value]) => {
-                            writer.writeln(
-                                `  ${writer.wrapInColor(key.padEnd(12), CliForegroundColor.Cyan)} ${value}`,
-                            );
-                        });
+                        await context.view.keyValue(Object.entries(parts));
                         context.process.output(parts);
                     } catch {
                         context.writer.writeError('Invalid URL');
