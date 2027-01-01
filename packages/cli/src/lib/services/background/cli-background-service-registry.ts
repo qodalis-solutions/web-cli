@@ -29,6 +29,8 @@ interface ServiceEntry {
     runner: CliMainThreadServiceRunner | CliWorkerServiceRunner | null;
     /** PID assigned by the process registry */
     pid?: number;
+    /** Counts the runs; a result of an older run is ignored */
+    run?: number;
 }
 
 /** Background service source of events relayed from a server (`server-events:<name>`). */
@@ -116,6 +118,7 @@ export class CliBackgroundServiceRegistry implements ICliBackgroundServiceRegist
             typeof Worker !== 'undefined';
 
         const isDaemon = entry.service.type === 'daemon';
+        const run = (entry.run = (entry.run ?? 0) + 1);
 
         if (useWorker) {
             const workerRunner = new CliWorkerServiceRunner(
@@ -135,19 +138,18 @@ export class CliBackgroundServiceRegistry implements ICliBackgroundServiceRegist
                 // Fire-and-forget for daemons — onStart blocks until abort
                 workerRunner
                     .start()
-                    .catch((e) => this.handleStartError(entry, name, e));
+                    .catch((e) => this.handleStartError(entry, name, e, run));
             } else {
                 try {
                     await workerRunner.start();
                 } catch (e) {
-                    this.handleStartError(entry, name, e);
+                    this.handleStartError(entry, name, e, run);
                 }
             }
             this.emitLifecycleEvent('service-started', name, {
                 name,
                 mode: 'worker',
             });
-            this.completeJob(entry, name);
         } else {
             const mainRunner = new CliMainThreadServiceRunner(
                 entry.service,
@@ -166,19 +168,19 @@ export class CliBackgroundServiceRegistry implements ICliBackgroundServiceRegist
                 // Fire-and-forget for daemons — onStart blocks until abort
                 mainRunner
                     .start()
-                    .catch((e) => this.handleStartError(entry, name, e));
+                    .catch((e) => this.handleStartError(entry, name, e, run));
             } else {
                 try {
                     await mainRunner.start();
                 } catch (e) {
-                    this.handleStartError(entry, name, e);
+                    this.handleStartError(entry, name, e, run);
                 }
             }
             this.emitLifecycleEvent('service-started', name, {
                 name,
                 mode: 'main-thread',
             });
-            this.completeJob(entry, name);
+            this.completeJob(entry, name, run);
         }
     }
 
@@ -367,8 +369,12 @@ export class CliBackgroundServiceRegistry implements ICliBackgroundServiceRegist
     }
 
     /** A job that ran to the end is done (daemons run until stopped). */
-    private completeJob(entry: ServiceEntry, name: string): void {
-        if (entry.service.type === 'daemon' || entry.status !== 'running') {
+    private completeJob(entry: ServiceEntry, name: string, run: number): void {
+        if (
+            entry.service.type === 'daemon' ||
+            entry.status !== 'running' ||
+            entry.run !== run
+        ) {
             return;
         }
         const duration = entry.startedAt
@@ -385,7 +391,10 @@ export class CliBackgroundServiceRegistry implements ICliBackgroundServiceRegist
         entry: ServiceEntry,
         name: string,
         e: unknown,
+        run: number,
     ): void {
+        // A run that was stopped, killed or replaced does not fail the service
+        if (entry.run !== run || entry.status !== 'running') return;
         const error = e instanceof Error ? e : new Error(String(e));
         entry.status = 'failed';
         entry.error = error.message;

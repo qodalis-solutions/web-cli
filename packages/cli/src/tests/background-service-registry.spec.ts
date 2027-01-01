@@ -80,4 +80,107 @@ describe('CliBackgroundServiceRegistry jobs', () => {
         expect(registry.getStatus('d1')!.status).toBe('running');
         await registry.stop('d1');
     });
+
+    it('sets an end time on completed, failed and killed processes', async () => {
+        registry.register({ name: 'ok', type: 'job', onStart: async () => undefined } as any);
+        registry.register({ name: 'bad', type: 'job', onStart: async () => { throw new Error('x'); } } as any);
+        await registry.start('ok');
+        await registry.start('bad');
+        const killed = processes.register('sleep', {});
+        processes.kill(killed.pid);
+        for (const pid of [registry.getStatus('ok')!.pid!, registry.getStatus('bad')!.pid!, killed.pid]) {
+            expect(processes.list().find((p) => p.pid === pid)!.endTime).withContext(`pid ${pid}`).toBeDefined();
+        }
+    });
+
+    it('leaves a worker job running until the worker says otherwise', async () => {
+        const fake: any = { postMessage: () => undefined, terminate: () => undefined };
+        registry.register({
+            name: 'wj',
+            type: 'job',
+            workerCompatible: true,
+            workerFactory: () => fake,
+            onStart: async () => undefined,
+        } as any);
+        await registry.start('wj');
+        expect(registry.getStatus('wj')!.status).toBe('running');
+        expect(processes.list().find((p) => p.pid === registry.getStatus('wj')!.pid)!.status).toBe('running');
+        // the worker reports the end
+        fake.onmessage({ data: { type: 'status', status: 'done' } });
+        expect(registry.getStatus('wj')!.status).toBe('done');
+    });
+
+    it('a job that is stopped and then rejects stays stopped', async () => {
+        let reject!: (e: Error) => void;
+        registry.register({
+            name: 'slow',
+            type: 'job',
+            onStart: () => new Promise<void>((_, r) => (reject = r)),
+        } as any);
+        const started = registry.start('slow');
+        await flush();
+        await registry.stop('slow');
+        reject(new Error('aborted'));
+        await started;
+        expect(registry.getStatus('slow')!.status).toBe('stopped');
+        expect(registry.getStatus('slow')!.error).toBeUndefined();
+    });
+
+    it('a killed job ends stopped and its process is killed once', async () => {
+        let resolve!: () => void;
+        registry.register({
+            name: 'k',
+            type: 'job',
+            onStart: () => new Promise<void>((r) => (resolve = r)),
+        } as any);
+        const started = registry.start('k');
+        await flush();
+        const pid = registry.getStatus('k')!.pid!;
+        expect(processes.kill(pid)).toBeTrue();
+        await flush();
+        resolve();
+        await started;
+        expect(registry.getStatus('k')!.status).toBe('stopped');
+        const proc = processes.list().find((p) => p.pid === pid)!;
+        expect(proc.status).toBe('killed');
+        expect(proc.exitCode).toBe(-9);
+    });
+
+    it('a late result of the first run does not complete the second run', async () => {
+        const resolvers: Array<() => void> = [];
+        registry.register({
+            name: 'd',
+            type: 'daemon',
+            onStart: () => new Promise<void>((r) => resolvers.push(r)),
+        } as any);
+        void registry.start('d');
+        await flush();
+        await registry.restart('d');
+        await flush();
+        expect(registry.getStatus('d')!.status).toBe('running');
+        // the first run ends late
+        resolvers[0]();
+        await flush();
+        expect(registry.getStatus('d')!.status).toBe('running');
+    });
+
+    it('a job whose first run resolves late does not complete the second run', async () => {
+        const resolvers: Array<() => void> = [];
+        registry.register({
+            name: 'j',
+            type: 'job',
+            onStart: () => new Promise<void>((r) => resolvers.push(r)),
+        } as any);
+        const first = registry.start('j');
+        await flush();
+        await registry.stop('j');
+        const second = registry.start('j');
+        await flush();
+        resolvers[0]();
+        await first;
+        expect(registry.getStatus('j')!.status).toBe('running');
+        resolvers[1]();
+        await second;
+        expect(registry.getStatus('j')!.status).toBe('done');
+    });
 });
