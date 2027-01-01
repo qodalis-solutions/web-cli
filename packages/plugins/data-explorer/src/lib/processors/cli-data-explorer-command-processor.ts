@@ -31,6 +31,8 @@ import { msg } from '../automation/messages';
 import { say } from '../automation/outcome';
 import { sanitize, sanitizeLine } from '../sanitize';
 import { classifyQuery } from '../automation/write-guard';
+import { rowsOf, visibleWidth } from '../editor-layout';
+import { isSqlComplete } from '../sql-statement';
 import { firstStatementLine } from '../automation/render';
 import { ConsoleHost, dim, firstLine, formatCount, isSupported, termsOf, CapabilityName } from '../commands/support';
 import { objectsCommand } from '../commands/objects';
@@ -119,6 +121,15 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     private history: string[] = [];
     private historyIndex = -1;
     private executing = false;
+
+    /** Screen rows from the top of the drawn input to the row the cursor is on. */
+    private cursorRow = 0;
+    /** What was typed but not run when history navigation started (comes back when it returns past the newest entry). */
+    private draft: string | null = null;
+    /** Keys typed while a call runs, replayed when it ends. */
+    private typeAhead: string[] = [];
+    /** Terminal width told by `onResize` (the terminal's own `cols` until then). */
+    private termCols = 0;
 
     /** The last query run in this session (for \\explain, \\save and \\export). */
     private lastQuery: string | null = null;
@@ -221,6 +232,9 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         this.lastQuery = null;
         this.run = null;
         this.keyWaiter = null;
+        this.typeAhead = [];
+        this.draft = null;
+        this.termCols = 0;
         this.context = context;
 
         // Load persisted history for this source
@@ -241,25 +255,35 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
             return;
         }
 
-        // Ctrl+C while a call runs cancels it; it never leaves the console.
+        // Ctrl+C while a call runs cancels it, drops what was typed ahead and never leaves the console.
         if (data === '\x03' && this.run) {
+            this.typeAhead = [];
             this.run.cancel();
             return;
         }
 
-        if (this.executing) return;
+        // While a call runs, text and Enter are kept and replayed when it ends.
+        if (this.executing) {
+            if (!data.includes(ESC)) this.typeAhead.push(data);
+            return;
+        }
 
-        // Escape key — quit
+        // Escape: clear what is typed, or quit from an empty prompt
         if (data === ESC) {
-            this.quit(context);
+            if (this.isMultiLine) {
+                this.resetInput(true);
+                this.draft = null;
+                this.render(context);
+            } else {
+                this.quit(context);
+            }
             return;
         }
 
         // Up arrow
         if (data === `${ESC}[A`) {
             if (this.lineIndex > 0) {
-                // Move to previous line
-                this.moveToLine(this.lineIndex - 1, context);
+                this.moveTo(this.lineIndex - 1, this.cursorPos, context);
             } else {
                 // Navigate history (only when on line 0)
                 this.navigateHistory(-1, context);
@@ -270,75 +294,89 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         // Down arrow
         if (data === `${ESC}[B`) {
             if (this.lineIndex < this.lines.length - 1) {
-                // Move to next line
-                this.moveToLine(this.lineIndex + 1, context);
+                this.moveTo(this.lineIndex + 1, this.cursorPos, context);
             } else if (this.historyIndex >= 0) {
-                // Navigate history forward
                 this.navigateHistory(1, context);
             }
             return;
         }
 
-        // Left arrow — move cursor left
+        // Left arrow: at column 0 to the end of the previous line
         if (data === `${ESC}[D`) {
             if (this.cursorPos > 0) {
-                this.cursorPos--;
-                context.terminal.write(`${CSI}D`);
+                this.moveTo(this.lineIndex, this.cursorPos - 1, context);
+            } else if (this.lineIndex > 0) {
+                this.moveTo(this.lineIndex - 1, this.lines[this.lineIndex - 1].length, context);
             }
             return;
         }
 
-        // Right arrow — move cursor right
+        // Right arrow: at the end of a line to the start of the next
         if (data === `${ESC}[C`) {
             if (this.cursorPos < this.currentLine.length) {
-                this.cursorPos++;
-                context.terminal.write(`${CSI}C`);
+                this.moveTo(this.lineIndex, this.cursorPos + 1, context);
+            } else if (this.lineIndex < this.lines.length - 1) {
+                this.moveTo(this.lineIndex + 1, 0, context);
             }
             return;
         }
 
-        // Home — move to start of input
+        // Word moves: Ctrl+Left / Alt+B, Ctrl+Right / Alt+F
+        if (data === `${ESC}[1;5D` || data === `${ESC}b`) {
+            this.moveTo(this.lineIndex, wordStart(this.currentLine, this.cursorPos), context);
+            return;
+        }
+        if (data === `${ESC}[1;5C` || data === `${ESC}f`) {
+            this.moveTo(this.lineIndex, wordEnd(this.currentLine, this.cursorPos), context);
+            return;
+        }
+
+        // Home / Ctrl+A: start of the line
         if (data === `${ESC}[H` || data === '\x01') {
-            if (this.cursorPos > 0) {
-                context.terminal.write(`${CSI}${this.cursorPos}D`);
-                this.cursorPos = 0;
-            }
+            this.moveTo(this.lineIndex, 0, context);
             return;
         }
 
-        // End — move to end of input
+        // End / Ctrl+E: end of the line
         if (data === `${ESC}[F` || data === '\x05') {
-            const diff = this.currentLine.length - this.cursorPos;
-            if (diff > 0) {
-                context.terminal.write(`${CSI}${diff}C`);
-                this.cursorPos = this.currentLine.length;
+            this.moveTo(this.lineIndex, this.currentLine.length, context);
+            return;
+        }
+
+        // Ctrl+U: delete to the start of the line; Ctrl+K: to its end; Ctrl+W: the word before the cursor
+        if (data === '\x15' || data === '\x0b' || data === '\x17') {
+            const line = this.currentLine;
+            if (data === '\x15') {
+                this.currentLine = line.slice(this.cursorPos);
+                this.cursorPos = 0;
+            } else if (data === '\x0b') {
+                this.currentLine = line.slice(0, this.cursorPos);
+            } else {
+                const start = wordStart(line, this.cursorPos);
+                this.currentLine = line.slice(0, start) + line.slice(this.cursorPos);
+                this.cursorPos = start;
             }
+            this.render(context);
             return;
         }
 
         // Backspace
         if (data === '\x7f' || data === '\b') {
             if (this.cursorPos > 0) {
-                // Delete char before cursor on current line
                 const before = this.currentLine.slice(0, this.cursorPos - 1);
                 const after = this.currentLine.slice(this.cursorPos);
                 this.currentLine = before + after;
                 this.cursorPos--;
-                this.redrawLineContent(context);
+                this.render(context);
             } else if (this.lineIndex > 0) {
                 // At start of line: merge with previous line
                 const prevLine = this.lines[this.lineIndex - 1];
                 const thisLine = this.currentLine;
-                const newCursorPos = prevLine.length;
-
-                // Remove current line
                 this.lines.splice(this.lineIndex, 1);
                 this.lineIndex--;
                 this.currentLine = prevLine + thisLine;
-                this.cursorPos = newCursorPos;
-
-                // Redraw from current line down
-                this.redrawFromLine(this.lineIndex, context);
+                this.cursorPos = prevLine.length;
+                this.render(context);
             }
             return;
         }
@@ -349,14 +387,12 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                 const before = this.currentLine.slice(0, this.cursorPos);
                 const after = this.currentLine.slice(this.cursorPos + 1);
                 this.currentLine = before + after;
-                this.redrawLineContent(context);
+                this.render(context);
             } else if (this.lineIndex < this.lines.length - 1) {
                 // At end of line: merge with next line
-                const nextLine = this.lines[this.lineIndex + 1];
-                this.currentLine = this.currentLine + nextLine;
+                this.currentLine = this.currentLine + this.lines[this.lineIndex + 1];
                 this.lines.splice(this.lineIndex + 1, 1);
-                // Redraw from current line down
-                this.redrawFromLine(this.lineIndex, context);
+                this.render(context);
             }
             return;
         }
@@ -365,54 +401,57 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         if (data === '\x0c') {
             context.terminal.write(`${CSI}2J${CSI}H`);
             this.drawHeader(context);
-            this.redrawAllLines(context);
+            this.cursorRow = 0;
+            this.render(context);
             return;
         }
 
-        // Ctrl+C — cancel or quit
+        // Ctrl+C: discard what is typed; on an empty prompt only remind how to leave
         if (data === '\x03') {
             if (this.isMultiLine) {
-                context.terminal.write('\r\n');
+                this.leaveInput(context);
                 this.resetInput();
+                this.draft = null;
                 this.drawPrompt(context);
             } else {
-                this.quit(context);
+                context.writer.writeln(dim('\\q or Esc to quit'));
             }
+            return;
+        }
+
+        // Alt+Enter: run whatever is typed
+        if (data === `${ESC}\r` || data === `${ESC}\n`) {
+            const fullQuery = this.lines.join('\n').trim();
+            if (fullQuery) await this.runTyped(fullQuery, context);
             return;
         }
 
         // Enter
         if (data === '\r' || data === '\n') {
-            // Backslash or slash commands (only single-line, empty query)
-            if (
-                this.lines.length === 1 &&
-                (this.currentLine.trim().startsWith('\\') ||
-                    this.currentLine.trim().startsWith('/'))
-            ) {
-                const trimmed = this.currentLine.trim();
-                const normalized = trimmed.startsWith('/')
-                    ? '\\' + trimmed.slice(1)
-                    : trimmed;
-                context.terminal.write('\r\n');
+            // Backslash or slash commands (only single-line, empty query); `/*` starts a comment, not a command
+            const single = this.lines.length === 1 ? this.currentLine.trim() : '';
+            if (single.startsWith('\\') || (single.startsWith('/') && !single.startsWith('/*'))) {
+                const normalized = single.startsWith('/') ? '\\' + single.slice(1) : single;
+                this.leaveInput(context);
                 this.resetInput();
+                this.draft = null;
                 this.prefilled = false;
                 await this.handleBackslashCommand(normalized, context);
                 if (this.prefilled) {
                     this.prefilled = false;
-                    this.redrawAllLines(context);
+                    this.cursorRow = 0;
+                    this.render(context);
                 } else {
                     this.drawPrompt(context);
                 }
+                await this.replayTypeAhead(context);
                 return;
             }
 
             // Check if query is complete with current content
             const fullQuery = this.lines.join('\n').trim();
             if (fullQuery && this.isQueryComplete(fullQuery)) {
-                context.terminal.write('\r\n');
-                this.resetInput();
-                await this.executeQuery(fullQuery, context);
-                this.drawPrompt(context);
+                await this.runTyped(fullQuery, context);
                 return;
             }
 
@@ -422,9 +461,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
             this.lineIndex++;
             this.lines.splice(this.lineIndex, 0, afterCursor);
             this.cursorPos = 0;
-
-            // Redraw from the truncated line so highlighting updates
-            this.redrawFromLine(this.lineIndex - 1, context);
+            this.render(context);
             return;
         }
 
@@ -442,28 +479,51 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
             const after = this.currentLine.slice(this.cursorPos);
 
             if (pastedLines.length === 1) {
-                // Single line — simple insert
                 this.currentLine = before + pastedLines[0] + after;
                 this.cursorPos += pastedLines[0].length;
-                this.redrawLineContent(context);
             } else {
                 // Multi-line paste: splice new lines into the lines array
                 this.currentLine = before + pastedLines[0];
                 const newLines = pastedLines.slice(1, -1);
                 const lastPasted = pastedLines[pastedLines.length - 1];
-
-                // Insert middle lines and last line (with trailing content)
                 const insertAt = this.lineIndex + 1;
                 const toInsert = [...newLines, lastPasted + after];
                 this.lines.splice(insertAt, 0, ...toInsert);
-
                 // Move cursor to end of last pasted segment
                 this.lineIndex = insertAt + toInsert.length - 1;
                 this.cursorPos = lastPasted.length;
-
-                this.redrawFromLine(insertAt - 1, context);
             }
+            this.render(context);
         }
+    }
+
+    /** Runs the typed query: the input is left on screen, the result is written below it, then the prompt comes back. */
+    private async runTyped(fullQuery: string, context: ICliExecutionContext): Promise<void> {
+        this.leaveInput(context);
+        this.resetInput();
+        this.draft = null;
+        await this.executeQuery(fullQuery, context);
+        this.drawPrompt(context);
+        await this.replayTypeAhead(context);
+    }
+
+    /** Feeds the keys typed while a call ran to the editor, now that it is free. */
+    private async replayTypeAhead(context: ICliExecutionContext): Promise<void> {
+        while (this.typeAhead.length > 0 && !this.executing && this.context) {
+            await this.onData(this.typeAhead.shift()!, context);
+        }
+    }
+
+    /** The terminal resized: the input is drawn again for the new width. */
+        onResize(cols: number, _rows: number, context: ICliExecutionContext): void {
+        if (!this.source || this.executing) {
+            this.termCols = cols;
+            return;
+        }
+        this.termCols = cols;
+        // The terminal reflowed what was drawn: the cursor now stands where the new width puts it
+        this.cursorRow = this.layout().cursorRow;
+        this.render(context);
     }
 
     onDispose(): void {
@@ -494,10 +554,11 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
 
     // ── Private helpers ─────────────────────────────────────────────
 
-    private resetInput(): void {
+    private resetInput(keepRow = false): void {
         this.lines = [''];
         this.lineIndex = 0;
         this.cursorPos = 0;
+        if (!keepRow) this.cursorRow = 0;
     }
 
     private historyStateKey(): string {
@@ -919,9 +980,10 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         input: string,
         context: ICliExecutionContext,
     ): Promise<void> {
-        const parts = input.split(/\s+/);
-        const cmd = parts[0].toLowerCase();
-        const arg = parts.slice(1).join(' ');
+        const name = /^\S+/.exec(input)?.[0] ?? input;
+        const cmd = name.toLowerCase();
+        // The text after the command name, spacing kept
+        const arg = input.slice(name.length).trim();
 
         switch (cmd) {
             case '\\format': {
@@ -1229,34 +1291,88 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         }
     }
 
-    // ── Line navigation ─────────────────────────────────────────────
+    // ── The input on screen ─────────────────────────────────────────
+
+    /** Terminal width in columns. */
+    private cols(): number {
+        const cols = this.termCols || (this.context?.terminal as { cols?: number } | undefined)?.cols;
+        return cols && cols > 0 ? cols : 80;
+    }
+
+    /** What the prompt of a line draws (plain text; colour is added when it is written). */
+    private promptText(lineIdx: number): string {
+        const name = this.displayName;
+        return lineIdx === 0 ? `${name}> ` : `${' '.repeat(Math.max(0, visibleWidth(name) - 3))}...> `;
+    }
+
+    private promptWidth(lineIdx: number): number {
+        return visibleWidth(this.promptText(lineIdx));
+    }
 
     /**
-     * Move cursor to a different line. Handles terminal cursor movement
-     * and updates lineIndex/cursorPos.
+     * Where everything of the input lies on the screen, from the terminal's columns and the visible width of each
+     * line (wide characters count 2, the prompt included): rows in all, and the cursor's row and column.
      */
-    private moveToLine(
-        targetLine: number,
-        context: ICliExecutionContext,
-    ): void {
-        const delta = targetLine - this.lineIndex;
-        if (delta === 0) return;
+    private layout(): { rows: number; cursorRow: number; cursorCol: number; endCol: number } {
+        const cols = this.cols();
+        let rows = 0;
+        let cursorRow = 0;
+        let cursorCol = 0;
+        let endCol = 0;
+        this.lines.forEach((line, i) => {
+            const width = this.promptWidth(i) + visibleWidth(line);
+            if (i === this.lineIndex) {
+                const at = this.promptWidth(i) + visibleWidth(line.slice(0, this.cursorPos));
+                cursorRow = rows + Math.floor(at / cols);
+                cursorCol = at % cols;
+            }
+            rows += rowsOf(width, cols);
+            endCol = width % cols;
+        });
+        return { rows, cursorRow, cursorCol, endCol };
+    }
 
-        // Move terminal cursor up or down by |delta| lines
-        if (delta < 0) {
-            context.terminal.write(`${CSI}${-delta}A`);
-        } else {
-            context.terminal.write(`${CSI}${delta}B`);
-        }
+    /** Draws the whole input again from its top row and puts the cursor where `lineIndex`/`cursorPos` say. */
+    private render(context: ICliExecutionContext): void {
+        if (!this.source) return;
+        const cols = this.cols();
+        if (this.cursorRow > 0) context.terminal.write(`${CSI}${this.cursorRow}A`);
+        context.terminal.write(`\r${CSI}J`);
+        this.lines.forEach((line, i) => {
+            this.drawLinePrompt(i, context);
+            context.terminal.write(this.highlightText(line));
+            // A line that fills its last row exactly: wrap now, so the cursor can stand after its end
+            if ((this.promptWidth(i) + visibleWidth(line)) % cols === 0) context.terminal.write(' \r');
+            if (i < this.lines.length - 1) context.terminal.write('\r\n');
+        });
+        const layout = this.layout();
+        const up = layout.rows - 1 - layout.cursorRow;
+        if (up > 0) context.terminal.write(`${CSI}${up}A`);
+        context.terminal.write(`\r${layout.cursorCol > 0 ? `${CSI}${layout.cursorCol}C` : ''}`);
+        this.cursorRow = layout.cursorRow;
+    }
 
-        this.lineIndex = targetLine;
-        const targetLineText = this.currentLine;
-        // Clamp cursor to new line length
-        this.cursorPos = Math.min(this.cursorPos, targetLineText.length);
+    /** Moves the cursor to a place in the input without drawing anything again. */
+    private moveTo(lineIdx: number, pos: number, context: ICliExecutionContext): void {
+        this.lineIndex = lineIdx;
+        this.cursorPos = Math.min(pos, this.currentLine.length);
+        const layout = this.layout();
+        const delta = layout.cursorRow - this.cursorRow;
+        if (delta < 0) context.terminal.write(`${CSI}${-delta}A`);
+        else if (delta > 0) context.terminal.write(`${CSI}${delta}B`);
+        context.terminal.write(`\r${layout.cursorCol > 0 ? `${CSI}${layout.cursorCol}C` : ''}`);
+        this.cursorRow = layout.cursorRow;
+    }
 
-        // Position cursor at correct column (after the prompt)
-        const promptLen = this.getPromptLength(targetLine);
-        context.terminal.write(`\r${CSI}${promptLen + this.cursorPos}C`);
+    /**
+     * Moves below the last row of the input and starts a new line, so that whatever is written next (a result, a
+     * message, the next prompt) never lands over the input.
+     */
+    private leaveInput(context: ICliExecutionContext): void {
+        const down = this.layout().rows - 1 - this.cursorRow;
+        if (down > 0) context.terminal.write(`${CSI}${down}B`);
+        context.terminal.write('\r\n');
+        this.cursorRow = 0;
     }
 
     private navigateHistory(
@@ -1268,6 +1384,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         if (direction < 0) {
             // Up
             if (this.historyIndex === -1) {
+                this.draft = this.lines.join('\n');
                 this.historyIndex = this.history.length - 1;
             } else if (this.historyIndex > 0) {
                 this.historyIndex--;
@@ -1280,22 +1397,22 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
             if (this.historyIndex < this.history.length - 1) {
                 this.historyIndex++;
             } else {
+                // Past the newest entry: the draft comes back
                 this.historyIndex = -1;
-                this.clearDisplayedInput(context);
-                this.resetInput();
-                this.drawPrompt(context);
+                this.lines = (this.draft ?? '').split('\n');
+                this.draft = null;
+                this.lineIndex = this.lines.length - 1;
+                this.cursorPos = this.currentLine.length;
+                this.render(context);
                 return;
             }
         }
-
-        this.clearDisplayedInput(context);
 
         const entry = sanitize(this.history[this.historyIndex]);
         this.lines = entry.split('\n');
         this.lineIndex = this.lines.length - 1;
         this.cursorPos = this.currentLine.length;
-
-        this.redrawAllLines(context);
+        this.render(context);
     }
 
     // ── Syntax highlighting ─────────────────────────────────────────
@@ -1303,100 +1420,6 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     private highlightText(text: string): string {
         if (!this.source) return text;
         return highlightLine(text, this.source.language);
-    }
-
-    /**
-     * Redraw the content of the current line in-place with syntax highlighting.
-     * Preserves cursor position. Used after single-character edits.
-     */
-    private redrawLineContent(context: ICliExecutionContext): void {
-        const promptLen = this.getPromptLength(this.lineIndex);
-        const highlighted = this.highlightText(this.currentLine);
-        // Move to start of content (after prompt), clear to end of line, write highlighted
-        context.terminal.write(`\r${CSI}${promptLen}C${CSI}K${highlighted}`);
-        // Move cursor back to correct position
-        const tailLen = this.currentLine.length - this.cursorPos;
-        if (tailLen > 0) {
-            context.terminal.write(`${CSI}${tailLen}D`);
-        }
-    }
-
-    // ── Terminal drawing helpers ─────────────────────────────────────
-
-    /**
-     * Clear all currently displayed input lines from the terminal.
-     * After this call the cursor is at the beginning of where line 0's prompt was.
-     */
-    private clearDisplayedInput(context: ICliExecutionContext): void {
-        // Move from current lineIndex up to line 0
-        if (this.lineIndex > 0) {
-            context.terminal.write(`${CSI}${this.lineIndex}A`);
-        }
-        // Clear from line 0 down
-        context.terminal.write(`\r${CSI}J`);
-    }
-
-    /**
-     * Redraw all lines with prompts and position cursor on the current line.
-     */
-    private redrawAllLines(context: ICliExecutionContext): void {
-        for (let i = 0; i < this.lines.length; i++) {
-            this.drawLinePrompt(i, context);
-            context.terminal.write(this.highlightText(this.lines[i]));
-            if (i < this.lines.length - 1) {
-                context.terminal.write('\r\n');
-            }
-        }
-        // If cursor is not on the last line, move up
-        const linesBelow = this.lines.length - 1 - this.lineIndex;
-        if (linesBelow > 0) {
-            context.terminal.write(`${CSI}${linesBelow}A`);
-        }
-        // Position cursor at correct column
-        const promptLen = this.getPromptLength(this.lineIndex);
-        context.terminal.write(`\r${CSI}${promptLen + this.cursorPos}C`);
-    }
-
-    /**
-     * Redraw from a specific line index to the end.
-     * Cursor ends on `this.lineIndex` at `this.cursorPos`.
-     */
-    private redrawFromLine(
-        fromLine: number,
-        context: ICliExecutionContext,
-    ): void {
-        // Move to the target line if needed
-        const currentScreenLine = this.lineIndex;
-        const moveUp = currentScreenLine - fromLine;
-
-        // We're already positioned — just need to handle the redraw
-        // First, go to start of fromLine
-        if (moveUp > 0) {
-            context.terminal.write(`${CSI}${moveUp}A`);
-        } else if (moveUp < 0) {
-            context.terminal.write(`${CSI}${-moveUp}B`);
-        }
-
-        // Clear from here to end of screen
-        context.terminal.write(`\r${CSI}J`);
-
-        // Redraw from fromLine to end
-        for (let i = fromLine; i < this.lines.length; i++) {
-            this.drawLinePrompt(i, context);
-            context.terminal.write(this.highlightText(this.lines[i]));
-            if (i < this.lines.length - 1) {
-                context.terminal.write('\r\n');
-            }
-        }
-
-        // Move cursor back to current editing line
-        const linesBelow = this.lines.length - 1 - this.lineIndex;
-        if (linesBelow > 0) {
-            context.terminal.write(`${CSI}${linesBelow}A`);
-        }
-        // Position cursor
-        const promptLen = this.getPromptLength(this.lineIndex);
-        context.terminal.write(`\r${CSI}${promptLen + this.cursorPos}C`);
     }
 
     private drawHeader(context: ICliExecutionContext): void {
@@ -1417,37 +1440,16 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     }
 
     private drawPrompt(context: ICliExecutionContext): void {
-        if (!this.source) return;
-        context.terminal.write(
-            `${CSI}36m${this.displayName}> ${CSI}0m`,
-        );
+        this.drawLinePrompt(0, context);
     }
 
-    private drawContinuationPrompt(context: ICliExecutionContext): void {
-        if (!this.source) return;
-        const pad = ' '.repeat(Math.max(0, this.displayName.length - 3));
-        context.terminal.write(
-            `${CSI}36m${pad}...> ${CSI}0m`,
-        );
-    }
-
-    /** Draw the appropriate prompt for a given line index. */
+    /** Draw the prompt of a given line index. */
     private drawLinePrompt(
         lineIdx: number,
         context: ICliExecutionContext,
     ): void {
-        if (lineIdx === 0) {
-            this.drawPrompt(context);
-        } else {
-            this.drawContinuationPrompt(context);
-        }
-    }
-
-    /** Get the visible character length of the prompt for a given line. */
-    private getPromptLength(lineIdx: number): number {
-        if (!this.source) return 0;
-        // "name> " or "   ...> "
-        return this.displayName.length + 2; // both prompts have equal visible width
+        if (!this.source) return;
+        context.terminal.write(`${CSI}36m${this.promptText(lineIdx)}${CSI}0m`);
     }
 
     private isQueryComplete(query: string): boolean {
@@ -1455,7 +1457,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
 
         // SQL: must end with semicolon
         if (this.source?.language === DataExplorerLanguage.Sql) {
-            return query.endsWith(';');
+            return isSqlComplete(query);
         }
 
         // Redis: always single-line, always complete
@@ -1500,6 +1502,8 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     }
 
     private quit(context: ICliExecutionContext): void {
+        // Whatever the host writes next (its prompt) starts below the input
+        this.leaveInput(context);
         context.exitFullScreenMode();
         this.context = null;
     }
@@ -1562,4 +1566,20 @@ export function initialOutputFormat(
     return canUseFormat(source, source.defaultOutputFormat)
         ? source.defaultOutputFormat
         : DataExplorerOutputFormat.Table;
+}
+
+/** Where the word before `pos` starts (blanks before the cursor are skipped first). */
+function wordStart(line: string, pos: number): number {
+    let i = pos;
+    while (i > 0 && /\s/.test(line[i - 1])) i--;
+    while (i > 0 && !/\s/.test(line[i - 1])) i--;
+    return i;
+}
+
+/** Where the word after `pos` ends (blanks after the cursor are skipped first). */
+function wordEnd(line: string, pos: number): number {
+    let i = pos;
+    while (i < line.length && /\s/.test(line[i])) i++;
+    while (i < line.length && !/\s/.test(line[i])) i++;
+    return i;
 }

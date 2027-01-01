@@ -11,7 +11,7 @@
 export type QueryKind = 'read' | 'write';
 
 /** SQL: comments removed and string literals emptied, so keywords and `;` are only seen outside text. */
-function stripSql(text: string): string | undefined {
+export function stripSql(text: string): string | undefined {
     let out = '';
     for (let i = 0; i < text.length; i++) {
         const c = text[i];

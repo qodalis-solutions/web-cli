@@ -81,6 +81,15 @@ export async function settle(): Promise<void> {
  */
 export class FakeConsole {
     readonly out: string[] = [];
+    /** What reached the terminal as bytes (`terminal.write`, and `writeln` with its line end), for a screen model */
+    readonly raw: string[] = [];
+    /** Questions the console asked the reader, and the answers queued for them (null answers: the person aborted) */
+    readonly selects: { prompt: string; options: any[] }[] = [];
+    selectAnswers: (string | null | undefined)[] = [];
+    readonly forms: { title: string; fields: any[]; options?: unknown }[] = [];
+    formAnswers: (Record<string, unknown> | null)[] = [];
+    readonly searches: { prompt: string; options: any[]; source: (q: string, s: AbortSignal) => any }[] = [];
+    searchAnswers: (string | null)[] = [];
     /** The rows of every table drawn through the view, as the command passed the cells */
     readonly tableRows: unknown[][][] = [];
     readonly calls: FakeCall[] = [];
@@ -94,18 +103,22 @@ export class FakeConsole {
     constructor(options: { withFileTransfer?: boolean } = {}) {
         const withFileTransfer = options.withFileTransfer ?? true;
         const out = this.out;
+        const emit = (t: string): void => {
+            out.push(t);
+            this.raw.push(`${t}\r\n`);
+        };
         const writer: any = {
-            write: (t: string) => out.push(t),
-            writeln: (t = '') => out.push(t),
-            writeSuccess: (t: string) => out.push(t),
-            writeInfo: (t: string) => out.push(t),
-            writeError: (t: string) => out.push(`ERROR: ${t}`),
-            writeWarning: (t: string) => out.push(t),
+            write: (t: string) => (out.push(t), this.raw.push(t)),
+            writeln: (t = '') => (out.push(t), this.raw.push(`${t}\r\n`)),
+            writeSuccess: (t: string) => emit(t),
+            writeInfo: (t: string) => emit(t),
+            writeError: (t: string) => emit(`ERROR: ${t}`),
+            writeWarning: (t: string) => emit(t),
             wrapInColor: (t: string) => t,
-            writeJson: (j: unknown) => out.push(JSON.stringify(j)),
+            writeJson: (j: unknown) => emit(JSON.stringify(j)),
             writeTable: (headers: string[], rows: string[][]) => {
-                out.push(`TABLE ${headers.join(' | ')}`);
-                for (const row of rows) out.push(`ROW ${row.join(' | ')}`);
+                emit(`TABLE ${headers.join(' | ')}`);
+                for (const row of rows) emit(`ROW ${row.join(' | ')}`);
             },
         };
         // The view of the context: the data as plain lines, like the harness's view
@@ -113,20 +126,20 @@ export class FakeConsole {
         const view = {
             table: async (columns: any[], rows: any[][], options?: { title?: string; footer?: string }) => {
                 this.tableRows.push(rows);
-                if (options?.title) out.push(options.title);
-                out.push(`TABLE ${columns.map((c) => (typeof c === 'string' ? c : c.header)).join(' | ')}`);
-                for (const row of rows) out.push(`ROW ${row.map(cellText).join(' | ')}`);
-                if (options?.footer) out.push(options.footer);
+                if (options?.title) emit(options.title);
+                emit(`TABLE ${columns.map((c) => (typeof c === 'string' ? c : c.header)).join(' | ')}`);
+                for (const row of rows) emit(`ROW ${row.map(cellText).join(' | ')}`);
+                if (options?.footer) emit(options.footer);
             },
             keyValue: async (entries: any) => {
-                for (const [k, v] of Array.isArray(entries) ? entries : Object.entries(entries)) out.push(`${k}: ${cellText(v)}`);
+                for (const [k, v] of Array.isArray(entries) ? entries : Object.entries(entries)) emit(`${k}: ${cellText(v)}`);
             },
             list: async (items: any[], options?: { title?: string }) => {
-                if (options?.title) out.push(options.title);
-                for (const item of items) out.push(`- ${cellText(item)}`);
+                if (options?.title) emit(options.title);
+                for (const item of items) emit(`- ${cellText(item)}`);
             },
-            section: async (title: string) => void out.push(title),
-            hint: async (text: string) => void out.push(text),
+            section: async (title: string) => void emit(title),
+            hint: async (text: string) => void emit(text),
         };
         const fileTransfer = {
             downloadToBrowser: (name: string, content: string | Blob) => {
@@ -140,14 +153,26 @@ export class FakeConsole {
             },
             writer,
             view,
-            terminal: { write: (t: string) => out.push(t) },
+            terminal: { write: (t: string) => (out.push(t), this.raw.push(t)), cols: 80 },
             spinner: { show: () => undefined, hide: () => undefined },
             state: {
                 getState: () => ({ ...this.state }),
                 updateState: (s: Record<string, unknown>) => Object.assign(this.state, s),
             },
             reader: {
-                readSelect: async () => 'main',
+                readSelect: async (prompt: string, options: any[]) => {
+                    this.selects.push({ prompt, options });
+                    return this.selectAnswers.length > 0 ? this.selectAnswers.shift() : 'main';
+                },
+                readForm: async (title: string, fields: any[], options?: unknown) => {
+                    this.forms.push({ title, fields, options });
+                    return this.formAnswers.length > 0 ? this.formAnswers.shift() : null;
+                },
+                readSearch: async (prompt: string, source: (q: string, s: AbortSignal) => any, options?: unknown) => {
+                    const found = await source('', new AbortController().signal);
+                    this.searches.push({ prompt, options: found, source });
+                    return this.searchAnswers.length > 0 ? this.searchAnswers.shift() : null;
+                },
             },
             http: {
                 fetch: (url: string, init?: RequestInit) => this.fetch(url, init),

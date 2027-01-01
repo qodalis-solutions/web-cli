@@ -989,10 +989,11 @@ describe('data explorer workbench commands', () => {
             expect(fc.plain()).not.toContain('Unknown request');
         });
 
-        it('keeps today\'s Ctrl+C on an empty prompt with nothing running: it exits', async () => {
+        it('Ctrl+C on an empty prompt with nothing running stays and says how to leave', async () => {
             await fc.open();
             await fc.processor.onData('\x03', fc.context);
-            expect(fc.exited).toBeTrue();
+            expect(fc.exited).toBeFalse();
+            expect(fc.plain()).toContain('\\q or Esc to quit');
         });
 
         it('keeps today\'s Ctrl+C with text typed: it discards the input', async () => {
