@@ -93,7 +93,23 @@ describe('fullPreset against the 2.16 command list', () => {
         described = harness.registry.describe({ includeHidden: true });
     });
 
-    const expected = fixture as any[];
+    /**
+     * Where a command differs from the 2.16 list on purpose. `history search` takes its word as a value since 3.7:
+     * without that the registry answered "Command not found" for `history search <word>`.
+     */
+    const sinceThen = (commands: any[]): any[] =>
+        commands.map((c) =>
+            c.name !== 'history'
+                ? c
+                : {
+                      ...c,
+                      commands: (c.commands ?? []).map((s: any) =>
+                          s.name === 'search' ? { ...s, acceptsValue: true } : s,
+                      ),
+                  },
+        );
+
+    const expected = sinceThen(fixture as any[]);
 
     it('has every command of 2.16 and nothing else', () => {
         expect(described.map((c) => c.name).sort()).toEqual(expected.map((c) => c.name).sort());

@@ -21,9 +21,8 @@ describe('welcome banner', () => {
     });
     afterEach(() => {
         Object.assign(welcomeChunks, original);
-        saved === null
-            ? localStorage.removeItem(key)
-            : localStorage.setItem(key, saved);
+        if (saved === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, saved);
     });
 
     const boot = async (
