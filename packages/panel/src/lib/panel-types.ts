@@ -226,6 +226,8 @@ export interface CliPanelSnapshot {
     // ── Menus ──
     contextMenu: CliPanelContextMenu;
     positionDropdownOpen: boolean;
+    /** Side and height of the position list, from the button that opened it. */
+    positionDropdownStyle: Record<string, string>;
     /** The look the panel's themes follow (`'modern'` when not set). */
     look?: CliLook;
     /** The header's theme picker is open. */

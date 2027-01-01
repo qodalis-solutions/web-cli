@@ -1919,6 +1919,13 @@
   border-radius: var(--cli-panel-radius, 8px);
   box-shadow: 0 12px 40px var(--cli-panel-shadow, rgba(0, 0, 0, 0.4));
   flex-direction: column;
+  /* the 1px border stays inside the rectangle, also at the viewport edge and maximized */
+  box-sizing: border-box;
+}
+
+/* Open: the header is the top of the window; collapsed it is the whole window and keeps all four corners */
+.cli-panel-wrapper[data-position="floating"]:not(.collapsed) .cli-panel-header {
+  border-radius: var(--cli-panel-radius, 8px) var(--cli-panel-radius, 8px) 0 0;
 }
 
 /* Collapsed: the header only, where the window is (no slide off the edge) */

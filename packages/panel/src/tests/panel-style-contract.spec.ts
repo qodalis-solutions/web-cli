@@ -1,4 +1,4 @@
-import { CliPanelSnapshot, panelRootAttributes } from '../lib';
+import { CliPanelSnapshot, PANEL_POSITIONS, hideTabPosition, panelRootAttributes } from '../lib';
 
 /**
  * The styling contract of the panel: the variables and root attributes a host
@@ -107,6 +107,15 @@ describe('panel styling contract', () => {
             .map((line, i) => ({ line: i + 1, text: line.trim() }))
             .filter(({ text }) => /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(text));
         expect(literals).toEqual([]);
+    });
+
+    it('has placement rules for the hide tab at every edge hideTabPosition can return', () => {
+        const css = withoutComments(stylesheet);
+        for (const position of PANEL_POSITIONS) {
+            const edge = hideTabPosition(snapshot({ position, effectivePosition: position }));
+            expect(edge).not.toBe('floating');
+            expect(css).withContext(edge).toContain(`.cli-panel-hide-tab[data-position="${edge}"] {`);
+        }
     });
 
     it('names the internal part of the file as internal', () => {

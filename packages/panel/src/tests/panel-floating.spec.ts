@@ -1,4 +1,4 @@
-import { CliPanelController, CliPanelSnapshot, floatingStyle, isFloatingDragTarget, panelRootAttributes, panelWrapperClass, panelWrapperStyle, showFloatingGrip, floatingHeaderPointerDown } from '../lib';
+import { hideTabPosition, CliPanelController, CliPanelSnapshot, floatingStyle, isFloatingDragTarget, panelRootAttributes, panelWrapperClass, panelWrapperStyle, showFloatingGrip, floatingHeaderPointerDown } from '../lib';
 
 const RECT_KEY = 'cli-panel-floating-rect';
 
@@ -232,6 +232,97 @@ describe('floating panel', () => {
         spyOn(anchor, 'getBoundingClientRect').and.returnValue({ top: 700, bottom: 730, left: 400, right: 430 } as DOMRect);
         c.toggleHeaderMenu(anchor);
         expect(c.getSnapshot().headerMenuStyle['bottom']).toBeDefined();
+        c.destroy();
+    });
+});
+
+describe('floating panel: hide tab, position list, maximized', () => {
+    beforeEach(() => {
+        viewport = { width: 1440, height: 900 };
+        localStorage.clear();
+    });
+
+    it('sends the hide tab to the bottom edge for a floating panel', () => {
+        const c = create();
+        expect(hideTabPosition(c.getSnapshot())).toBe('bottom');
+        c.setPosition('left');
+        expect(hideTabPosition(c.getSnapshot())).toBe('left');
+        c.destroy();
+    });
+
+    function anchorAt(top: number) {
+        const anchor = document.createElement('button');
+        spyOn(anchor, 'getBoundingClientRect').and.returnValue({ top, bottom: top + 30, left: 1200, right: 1230 } as DOMRect);
+        return anchor;
+    }
+
+    it('opens the position list below the button of a floating panel near the top', () => {
+        const c = create();
+        c.togglePositionDropdown(anchorAt(30));
+        const style = c.getSnapshot().positionDropdownStyle;
+        expect(style['top']).toBe('calc(100% + 4px)');
+        expect(style['bottom']).toBe('auto');
+        c.destroy();
+    });
+
+    it('opens the position list above the button of a floating panel near the bottom', () => {
+        const c = create();
+        c.togglePositionDropdown(anchorAt(800));
+        const style = c.getSnapshot().positionDropdownStyle;
+        expect(style['bottom']).toBe('calc(100% + 4px)');
+        expect(style['top']).toBe('auto');
+        c.togglePositionDropdown();
+        expect(c.getSnapshot().positionDropdownOpen).toBe(false);
+        c.destroy();
+    });
+
+    it('restores a maximized floating panel before it docks', () => {
+        const c = create();
+        c.maximize();
+        c.setPosition('bottom');
+        const s = c.getSnapshot();
+        expect(s.maximized).toBe(false);
+        expect(s.height).toBe(600);
+        expect(s.effectivePosition).toBe('bottom');
+        c.destroy();
+    });
+
+    it('restores a maximized docked panel before it floats', () => {
+        const c = create({ position: 'bottom', isCollapsed: false });
+        c.maximize();
+        expect(c.getSnapshot().height).toBe(900);
+        c.setPosition('floating');
+        const s = c.getSnapshot();
+        expect(s.maximized).toBe(false);
+        expect(s.height).toBe(600);
+        expect(s.floatingRect).toEqual({ left: 696, top: 456, width: 720, height: 420 });
+        c.destroy();
+    });
+
+    it('keeps a maximized panel maximized when the position stays a dock', () => {
+        const c = create({ position: 'bottom', isCollapsed: false });
+        c.maximize();
+        c.setPosition('top');
+        expect(c.getSnapshot().maximized).toBe(true);
+        c.destroy();
+    });
+
+    it('restores a maximized floating panel when the window drops under 640px, and again when it is wide', () => {
+        const c = create();
+        c.maximize();
+        viewport = { width: 500, height: 800 };
+        window.dispatchEvent(new Event('resize'));
+        let s = c.getSnapshot();
+        expect(s.effectivePosition).toBe('bottom');
+        expect(s.maximized).toBe(false);
+        expect(s.height).toBe(600);
+        c.maximize();
+        viewport = { width: 900, height: 800 };
+        window.dispatchEvent(new Event('resize'));
+        s = c.getSnapshot();
+        expect(s.effectivePosition).toBe('floating');
+        expect(s.maximized).toBe(false);
+        expect(s.height).toBe(600);
         c.destroy();
     });
 });

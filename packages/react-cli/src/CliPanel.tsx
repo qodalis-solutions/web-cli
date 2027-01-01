@@ -33,6 +33,7 @@ import {
     headerMenuItems,
     headerMenuStyle,
     hideTabChevronIcon,
+    hideTabPosition,
     joinClasses,
     openStatusDropdown,
     paneClass,
@@ -203,7 +204,7 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
             {s.hidden && (
                 <button
                     className="cli-panel-hide-tab"
-                    data-position={s.effectivePosition}
+                    data-position={hideTabPosition(s)}
                     data-hide-align={s.hideAlignment}
                     style={asStyle(s.themeStyles)}
                     title={PANEL_LABELS.showCli}
@@ -215,7 +216,7 @@ export const CliPanel = React.forwardRef<ICliPanelRef<CliEngine>, CliPanelProps>
                         <Icon icon={HIDE_TAB_TERMINAL_ICON} className="cli-panel-hide-tab-icon" />
                     )}
                     <span className="cli-panel-hide-tab-label">{brand.title}</span>
-                    <Icon icon={hideTabChevronIcon(s.effectivePosition)} className="cli-panel-hide-tab-arrow" />
+                    <Icon icon={hideTabChevronIcon(hideTabPosition(s))} className="cli-panel-hide-tab-arrow" />
                 </button>
             )}
             <div
@@ -628,11 +629,11 @@ function PanelHeader({
                 ) : (
                     <div className="cli-panel-action-buttons">
                         <div className="cli-panel-btn-position-wrapper" onClick={(e) => e.stopPropagation()}>
-                            <button className="cli-panel-btn cli-panel-btn-position" title={PANEL_LABELS.movePanel} onClick={() => controller.togglePositionDropdown()}>
+                            <button className="cli-panel-btn cli-panel-btn-position" title={PANEL_LABELS.movePanel} onClick={(e) => controller.togglePositionDropdown(e.currentTarget)}>
                                 <Icon icon={positionIcon(s.position)} />
                             </button>
                             {s.positionDropdownOpen && (
-                                <div className="cli-panel-position-dropdown">
+                                <div className="cli-panel-position-dropdown" style={asStyle(s.positionDropdownStyle)}>
                                     {positionOptions(s).map((opt) => (
                                         <button key={opt.position} className={opt.className} onClick={() => controller.setPosition(opt.position)}>
                                             <Icon icon={positionIcon(opt.position, 16)} />

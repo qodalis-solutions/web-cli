@@ -373,6 +373,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             paneResizing: false,
             contextMenu: { visible: false, x: 0, y: 0, tabId: 0 },
             positionDropdownOpen: false,
+            positionDropdownStyle: {},
             themeDropdownOpen: false,
             sendKeyMenuOpen: false,
             sendKeyMenuStyle: {},
@@ -720,6 +721,10 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     }
 
     setPosition(position: CliPanelPosition): void {
+        // A maximized panel goes back to its size before it changes between a window and a dock
+        const floatsNow = this.snapshot.effectivePosition === 'floating';
+        const willFloat = position === 'floating' && isFloatingAllowed(this.viewport());
+        if (this.snapshot.maximized && floatsNow !== willFloat) this.restore();
         this.commit({ positionDropdownOpen: false, themeDropdownOpen: false, sendKeyMenuOpen: false, headerMenuOpen: false });
         this.internal.position = position;
         if (this.persistPosition) savePanelPosition(position);
@@ -926,9 +931,15 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.commit({ contextMenu: { ...this.snapshot.contextMenu, visible: false } });
     }
 
-    togglePositionDropdown(): void {
+    /** The header's position button; `anchor` places the list on the side of the button with room. */
+    togglePositionDropdown(anchor?: HTMLElement | null): void {
+        const open = !this.snapshot.positionDropdownOpen;
         this.commit({
-            positionDropdownOpen: !this.snapshot.positionDropdownOpen,
+            positionDropdownOpen: open,
+            positionDropdownStyle:
+                open && anchor
+                    ? themeDropdownAnchorStyle(anchor.getBoundingClientRect(), this.snapshot.effectivePosition, this.viewport())
+                    : {},
             themeDropdownOpen: false,
             sendKeyMenuOpen: false,
             headerMenuOpen: false,
@@ -1632,7 +1643,10 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
 
     private readonly onWindowResize = (): void => {
         // The stored rectangle stays as the user left it: the snapshot shows it clamped to the window
-        if (this.snapshot.position === 'floating') this.commit({});
+        if (this.snapshot.position !== 'floating') return;
+        // Crossing the breakpoint changes between a window and a dock: a maximized panel is restored first
+        if (this.snapshot.maximized && this.derive(this.snapshot).effectivePosition !== this.snapshot.effectivePosition) this.restore();
+        this.commit({});
     };
 
     private readonly onVisualViewportChange = (): void => {

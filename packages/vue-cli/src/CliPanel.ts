@@ -33,6 +33,7 @@ import {
     headerMenuItems,
     headerMenuStyle,
     hideTabChevronIcon,
+    hideTabPosition,
     joinClasses,
     openStatusDropdown,
     paneClass,
@@ -278,14 +279,14 @@ export const CliPanel = defineComponent({
                                 {
                                     class: 'cli-panel-btn cli-panel-btn-position',
                                     title: PANEL_LABELS.movePanel,
-                                    onClick: () => controller.togglePositionDropdown(),
+                                    onClick: (e: MouseEvent) => controller.togglePositionDropdown(e.currentTarget as HTMLElement),
                                 },
                                 [icon(positionIcon(s.position))],
                             ),
                             s.positionDropdownOpen
                                 ? h(
                                       'div',
-                                      { class: 'cli-panel-position-dropdown' },
+                                      { class: 'cli-panel-position-dropdown', style: s.positionDropdownStyle },
                                       positionOptions(s).map((opt) =>
                                           h(
                                               'button',
@@ -661,7 +662,7 @@ export const CliPanel = defineComponent({
                           'button',
                           {
                               class: 'cli-panel-hide-tab',
-                              'data-position': s.effectivePosition,
+                              'data-position': hideTabPosition(s),
                               'data-hide-align': s.hideAlignment,
                               style: s.themeStyles,
                               title: PANEL_LABELS.showCli,
@@ -672,7 +673,7 @@ export const CliPanel = defineComponent({
                                   ? h('img', { src: branding.value.iconUrl, alt: '', class: 'cli-panel-hide-tab-icon cli-panel-brand-icon' })
                                   : icon(HIDE_TAB_TERMINAL_ICON, 'cli-panel-hide-tab-icon'),
                               h('span', { class: 'cli-panel-hide-tab-label' }, branding.value.title),
-                              icon(hideTabChevronIcon(s.effectivePosition), 'cli-panel-hide-tab-arrow'),
+                              icon(hideTabChevronIcon(hideTabPosition(s)), 'cli-panel-hide-tab-arrow'),
                           ],
                       )
                     : null,

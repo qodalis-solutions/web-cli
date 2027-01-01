@@ -66,6 +66,7 @@ import {
     headerMenuItems,
     headerMenuStyle,
     hideTabChevronIcon,
+    hideTabPosition,
     paneClass,
     panelTabClass,
     panelTabDotClass,
@@ -95,6 +96,7 @@ export type CliPanelOptions = CliEngineOptions & CliPanelConfig;
 interface PanelView {
     wrapperClass: string;
     showFloatingGrip: boolean;
+    hideTabPosition: CliPanelPosition;
     rootAttributes: ReturnType<typeof panelRootAttributes>;
     wrapperStyle: Record<string, string>;
     indicators: PanelStatusIndicator[];
@@ -484,6 +486,7 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
         this.view = {
             wrapperClass: panelWrapperClass(s),
             showFloatingGrip: showFloatingGrip(s),
+            hideTabPosition: hideTabPosition(s),
             rootAttributes: panelRootAttributes(s),
             wrapperStyle: panelWrapperStyle(s),
             indicators: statusIndicators(s),
@@ -494,7 +497,7 @@ export class CliPanelComponent implements OnInit, OnChanges, AfterViewInit, OnDe
             sendKeyMenuItems: s.sendKeyMenuOpen ? sendKeyMenuItems(s) : [],
             sendKeyMenuStyle: sendKeyMenuStyle(s),
             collapseIcon: collapseChevronIcon(s.effectivePosition, s.collapsed),
-            hideTabArrowIcon: hideTabChevronIcon(s.effectivePosition),
+            hideTabArrowIcon: hideTabChevronIcon(hideTabPosition(s)),
             maximizeIcon: s.maximized ? RESTORE_ICON : MAXIMIZE_ICON,
             contextMenuItems: contextMenuItems(s),
             contextMenuStyle: contextMenuStyle(s),

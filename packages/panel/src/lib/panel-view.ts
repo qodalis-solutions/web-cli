@@ -202,6 +202,14 @@ export function floatingHeaderPointerDown(
     controller.startFloatingMove(event);
 }
 
+/**
+ * The edge the "show CLI" tab sits on while the panel is hidden: the panel's
+ * own, and the bottom one for a floating panel (a window has no edge).
+ */
+export function hideTabPosition(s: CliPanelSnapshot): CliPanelPosition {
+    return s.effectivePosition === 'floating' ? 'bottom' : s.effectivePosition;
+}
+
 /** Value of the root element's `data-state` attribute. */
 export type PanelRootState = 'open' | 'collapsed' | 'maximized' | 'hidden';
 

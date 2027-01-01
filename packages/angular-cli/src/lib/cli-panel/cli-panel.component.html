@@ -3,7 +3,7 @@
   @if (s.hidden) {
     <button
       class="cli-panel-hide-tab"
-      [attr.data-position]="s.effectivePosition"
+      [attr.data-position]="view.hideTabPosition"
       [attr.data-hide-align]="s.hideAlignment"
       [ngStyle]="s.themeStyles"
       [title]="labels.showCli"
@@ -150,12 +150,15 @@
               <button
                 class="cli-panel-btn cli-panel-btn-position"
                 [title]="labels.movePanel"
-                (click)="controller.togglePositionDropdown()"
+                (click)="controller.togglePositionDropdown($any($event.currentTarget))"
               >
                 <cli-panel-icon [icon]="view.positionIcon" />
               </button>
               @if (s.positionDropdownOpen) {
-                <div class="cli-panel-position-dropdown">
+                <div
+                  class="cli-panel-position-dropdown"
+                  [ngStyle]="s.positionDropdownStyle"
+                >
                   @for (
                     opt of view.positionOptions;
                     track trackByKey($index, opt)
