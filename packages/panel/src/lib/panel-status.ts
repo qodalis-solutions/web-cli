@@ -16,8 +16,10 @@ export const GLOBAL_POLL_MS = 2000;
 /** Status of a tab from all of its pane engines. */
 export function computeTabStatus(
     engines: Iterable<CliEngine>,
+    seen?: WeakSet<object>,
 ): CliPanelTabStatus {
     let running = false;
+    let failed = false;
     let lastResult: { command: string; success: boolean } | undefined;
     let notification: CliNotification | null = null;
 
@@ -25,11 +27,17 @@ export function computeTabStatus(
         const context = engine.getContext() as any;
         if (!context) continue;
         // A command is executing, or a context processor (raw/full-screen mode, e.g. a game) is active.
-        if (context.isExecuting || context.contextProcessor) {
+        const executing = !!(context.isExecuting || context.contextProcessor);
+        if (executing) {
             running = true;
         }
-        if (context.lastCommandResult) {
-            lastResult = context.lastCommandResult;
+        const result = context.lastCommandResult;
+        if (result) {
+            lastResult = result;
+            // An executing pane's old failure is cleared by the command that started
+            if (!context.isExecuting && result.success === false && !seen?.has(result)) {
+                failed = true;
+            }
         }
         const current = context.notifier?.current;
         if (current) {
@@ -43,6 +51,7 @@ export function computeTabStatus(
             ? { name: lastResult.command, success: lastResult.success }
             : null,
         notification,
+        failed,
     };
 }
 
@@ -178,6 +187,8 @@ export interface CliPanelStatusTrackerListener {
 export class CliPanelStatusTracker {
     private tabs = new Map<number, TabEntry>();
     private activeTabId?: number;
+    /** Results the user has looked at: the tab was selected after they were stored. */
+    private readonly seen = new WeakSet<object>();
     private globalStatus: CliPanelGlobalStatus = DEFAULT_GLOBAL_STATUS;
     private execTimer?: ReturnType<typeof setInterval>;
     private globalTimer?: ReturnType<typeof setInterval>;
@@ -248,6 +259,14 @@ export class CliPanelStatusTracker {
     setActiveTab(tabId: number): void {
         if (this.activeTabId === tabId) return;
         this.activeTabId = tabId;
+        const entry = this.tabs.get(tabId);
+        if (entry) {
+            for (const engine of entry.engines.values()) {
+                const result = (engine.getContext() as any)?.lastCommandResult;
+                if (result && typeof result === 'object') this.seen.add(result);
+            }
+            this.refreshTab(tabId);
+        }
         this.refreshGlobal();
     }
 
@@ -303,7 +322,7 @@ export class CliPanelStatusTracker {
     private refreshTab(tabId: number): void {
         const entry = this.tabs.get(tabId);
         if (!entry) return;
-        const next = computeTabStatus(entry.engines.values());
+        const next = computeTabStatus(entry.engines.values(), this.seen);
         if (sameJson(next, entry.status)) return;
         entry.status = next;
         this.listener.onTabStatus(tabId, next);

@@ -111,10 +111,10 @@ export function panelTabClass(s: CliPanelSnapshot, tab: CliPanelTab): string {
     return joinClasses('cli-panel-tab', tab.id === s.activeTabId && 'active');
 }
 
-/** Activity dot of a tab: running, last command failed, or idle. */
+/** Activity dot of a tab: running, a pane's command failed (not yet seen), or idle. */
 export function tabDotClass(status: CliPanelTabStatus | undefined): string {
     if (status?.executionState === 'running') return 'dot-running';
-    if (status?.lastCommand && !status.lastCommand.success) return 'dot-error';
+    if (status?.failed) return 'dot-error';
     return 'dot-idle';
 }
 

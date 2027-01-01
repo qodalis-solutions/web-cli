@@ -64,6 +64,8 @@ export interface CliPanelTabStatus {
     executionState: CliPanelExecutionState;
     lastCommand: { name: string; success: boolean } | null;
     notification: CliNotification | null;
+    /** A pane's last command failed and the user has not looked at the tab since. */
+    failed: boolean;
 }
 
 /** Status derived from the first engine of the active tab. */
@@ -80,6 +82,7 @@ export const DEFAULT_TAB_STATUS: CliPanelTabStatus = Object.freeze({
     executionState: 'idle',
     lastCommand: null,
     notification: null,
+    failed: false,
 }) as CliPanelTabStatus;
 
 export const DEFAULT_GLOBAL_STATUS: CliPanelGlobalStatus = Object.freeze({
