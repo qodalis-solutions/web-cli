@@ -309,7 +309,7 @@ export type CliServerOutput = (
 ) & { id?: string };
 
 /** The kind of question a server command asks (output v2 prompts). */
-export type CliServerPromptKind = 'confirm' | 'select' | 'multiselect' | 'input' | 'password' | 'number' | 'date' | 'text';
+export type CliServerPromptKind = 'confirm' | 'select' | 'multiselect' | 'input' | 'password' | 'number' | 'date' | 'text' | 'form';
 
 /** `event: prompt` on `/execute/stream` (requests with `interactive: true`). */
 export type CliServerPrompt = {
@@ -329,11 +329,28 @@ export type CliServerPrompt = {
     max?: number | string;
     /** number only: how much ↑/↓ change the value */
     step?: number;
+    /** form only: the fields (as `CliFormField`, without the functions) */
+    fields?: CliServerPromptField[];
+};
+
+/** A field of a `form` prompt: `CliFormField` without `validate` and `when`. */
+export type CliServerPromptField = {
+    name: string;
+    label: string;
+    kind: 'text' | 'password' | 'number' | 'confirm' | 'select' | 'multiselect' | 'date' | 'textarea';
+    required?: boolean;
+    default?: any;
+    placeholder?: string;
+    help?: string;
+    options?: { label: string; value: string }[];
+    min?: number | string;
+    max?: number | string;
+    step?: number;
 };
 
 /** Body of `POST <base>/execute/stream/answer`. */
 export type CliServerPromptAnswer =
-    | { streamId: string; id: string; value: boolean | number | string | string[] }
+    | { streamId: string; id: string; value: boolean | number | string | string[] | Record<string, unknown> }
     | { streamId: string; id: string; cancelled: true };
 
 /**

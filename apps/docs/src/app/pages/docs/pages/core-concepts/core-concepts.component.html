@@ -599,6 +599,7 @@ if [ -f notes.md ]; then cat notes.md; else echo "no notes"; fi</code></pre>
             <code>readSelect</code>, <code>readMultiSelect</code>,
             <code>readNumber</code>, <code>readDate</code>,
             <code>readText</code>, <code>readSearch</code>,
+            <code>readForm</code>, <code>readSteps</code>,
             <code>readFile</code>. See
             <a routerLink="/docs/core-concepts/input-reader">Input Reader</a>.
           </td>
@@ -1324,6 +1325,18 @@ theme current</code></pre>
           </td>
         </tr>
         <tr>
+          <td><code>readForm(title, fields, options?)</code></td>
+          <td>
+            {{ "docs.core-concepts.input-reader.readform-desc" | translate }}
+          </td>
+        </tr>
+        <tr>
+          <td><code>readSteps(steps, options?)</code></td>
+          <td>
+            {{ "docs.core-concepts.input-reader.readsteps-desc" | translate }}
+          </td>
+        </tr>
+        <tr>
           <td><code>readFile(prompt, options?)</code></td>
           <td>
             {{ "docs.core-concepts.input-reader.readfile-desc" | translate }}
@@ -1443,6 +1456,31 @@ const id = await reader.readSearch('User:', async (query, signal) =&gt; &#123;
     const res = await fetch(`/api/users?q=$&#123;encodeURIComponent(query)&#125;`, &#123; signal &#125;);
     return (await res.json()).map((u) =&gt; (&#123; label: u.name, value: u.id &#125;));
 &#125;, &#123; minChars: 2, debounceMs: 200 &#125;);</code></pre>
+    </div>
+    <h3>{{ "docs.core-concepts.input-reader.reading-form" | translate }}</h3>
+    <div class="code-block">
+      <span class="code-label">readForm</span>
+      <pre><code>// Tab/Shift+Tab move, Enter goes to the next field, Ctrl+S submits, Esc cancels (null)
+const user = await reader.readForm('New user', [
+    &#123; name: 'name', label: 'Name', kind: 'text', required: true, help: 'The sign-in name' &#125;,
+    &#123; name: 'role', label: 'Role', kind: 'select', default: 'user',
+      options: [&#123; label: 'User', value: 'user' &#125;, &#123; label: 'Admin', value: 'admin' &#125;] &#125;,
+    &#123; name: 'password', label: 'Password', kind: 'password', required: true,
+      when: (v) =&gt; v['role'] === 'admin' &#125;,
+    &#123; name: 'active', label: 'Active', kind: 'confirm', default: true &#125;,
+], &#123; submitLabel: 'Create' &#125;);
+// user: &#123; name, role, password?, active &#125; or null</code></pre>
+    </div>
+    <h3>{{ "docs.core-concepts.input-reader.reading-steps" | translate }}</h3>
+    <div class="code-block">
+      <span class="code-label">readSteps</span>
+      <pre><code>// "Step 2 of 3 · Pick a kind"; Esc on a step goes back, on the first step it cancels
+const answers = await reader.readSteps([
+    &#123; name: 'project', title: 'Name the project', ask: (r) =&gt; r.readLine('Project: ') &#125;,
+    &#123; name: 'kind', title: 'Pick a kind', ask: (r) =&gt; r.readSelect('Kind:', kinds) &#125;,
+    &#123; name: 'port', title: 'Choose a port', when: (v) =&gt; v['kind'] === 'server',
+      ask: (r, v) =&gt; r.readNumber('Port:', &#123; default: 8080 &#125;) &#125;,
+]);</code></pre>
     </div>
     <h3>{{ "docs.core-concepts.input-reader.reading-file" | translate }}</h3>
     <div class="code-block">

@@ -1,4 +1,4 @@
-import { CliServerPrompt, CliServerPromptAnswer, ICliExecutionContext } from '@qodalis/cli-core';
+import { CliFormField, CliServerPrompt, CliServerPromptAnswer, ICliExecutionContext } from '@qodalis/cli-core';
 import { escapeControl } from './text';
 
 /** `Name: ` for line prompts (a message ending in `:` or `?` keeps its own mark). */
@@ -26,7 +26,7 @@ export async function askServerPrompt(
         .map((o) => ({ label: escapeControl(o.label ?? o.value), value: o.value }));
     const reader = context.reader;
 
-    let value: boolean | number | string | string[] | null;
+    let value: boolean | number | string | string[] | Record<string, unknown> | null;
     switch (prompt.kind) {
         case 'confirm':
             value = await reader.readConfirm(message, typeof prompt.default === 'boolean' ? prompt.default : false);
@@ -74,6 +74,12 @@ export async function askServerPrompt(
                 placeholder: typeof prompt.placeholder === 'string' ? escapeControl(prompt.placeholder) : undefined,
             });
             break;
+        case 'form': {
+            const fields = formFields(prompt);
+            if (!fields.length) return cancelled();
+            value = await reader.readForm(message, fields);
+            break;
+        }
         case 'input':
         default:
             value = await reader.readLine(linePrompt(message), {
@@ -85,4 +91,30 @@ export async function askServerPrompt(
 
     if (value === null || value === undefined || context.signal?.aborted) return cancelled();
     return { ...base, value };
+}
+
+const FORM_KINDS = ['text', 'password', 'number', 'confirm', 'select', 'multiselect', 'date', 'textarea'];
+
+/** The fields of a `form` prompt for `readForm`: what a server sent, without anything that is not a known field (texts lose control characters). */
+function formFields(prompt: CliServerPrompt): CliFormField[] {
+    const list = Array.isArray(prompt.fields) ? prompt.fields : [];
+    const fields: CliFormField[] = [];
+    for (const f of list) {
+        if (!f || typeof f.name !== 'string' || !f.name || !FORM_KINDS.includes(f.kind)) continue;
+        const field: CliFormField = { name: f.name, label: escapeControl(typeof f.label === 'string' ? f.label : f.name), kind: f.kind };
+        if (f.required === true) field.required = true;
+        if (f.default !== undefined) field.default = f.default;
+        if (typeof f.placeholder === 'string') field.placeholder = escapeControl(f.placeholder);
+        if (typeof f.help === 'string') field.help = escapeControl(f.help);
+        if (Array.isArray(f.options)) {
+            field.options = f.options
+                .filter((o) => o && typeof o.value === 'string')
+                .map((o) => ({ label: escapeControl(o.label ?? o.value), value: o.value }));
+        }
+        if (typeof f.min === 'number' || typeof f.min === 'string') field.min = f.min;
+        if (typeof f.max === 'number' || typeof f.max === 'string') field.max = f.max;
+        if (typeof f.step === 'number') field.step = f.step;
+        fields.push(field);
+    }
+    return fields;
 }

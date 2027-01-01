@@ -140,9 +140,47 @@ export class ServerAddProcessor implements ICliCommandChildProcessor {
         const args = parseAddArgs(command.value);
 
         // 1. URL
-        const rawUrl = args.url ?? (await reader.readLine(t.t('cli.server.link.url_prompt', 'Server URL: '), { placeholder: 'https://my-server.example.com' }));
-        if (!rawUrl) return;
+        // Without a URL one form asks for it and, when the command line gave none, for the name
+        // (left empty, the name is taken from the URL without asking again)
         const pageProtocol = (globalThis as { location?: Location }).location?.protocol;
+        let formName: string | undefined;
+        let nameFromForm = false;
+        let rawUrl = args.url;
+        if (!rawUrl) {
+            const invalidName = t.t('cli.server.link.invalid_name', 'Letters, digits, - and _ (at most 32), starting with a letter or digit');
+            const answers = await reader.readForm(t.t('cli.server.link.form_title', 'Link a server'), [
+                {
+                    name: 'url',
+                    label: t.t('cli.server.link.form_url', 'URL'),
+                    kind: 'text',
+                    required: true,
+                    placeholder: 'https://my-server.example.com',
+                    validate: (value) => {
+                        const result = checkServerUrl(String(value ?? '').trim(), pageProtocol);
+                        return typeof result === 'string' ? result : null;
+                    },
+                },
+                ...(args.name
+                    ? []
+                    : [{
+                          name: 'name',
+                          label: t.t('cli.server.link.form_name', 'Name'),
+                          kind: 'text' as const,
+                          placeholder: t.t('cli.server.link.form_name_placeholder', 'from the URL'),
+                          validate: (value: unknown) => {
+                              const text = String(value ?? '').trim();
+                              return !text || SERVER_NAME_PATTERN.test(text) ? null : invalidName;
+                          },
+                      }]),
+            ], { submitLabel: t.t('cli.server.link.form_submit', 'Link') });
+            if (!answers) return;
+            rawUrl = String(answers['url'] ?? '').trim();
+            if (!args.name) {
+                formName = String(answers['name'] ?? '').trim() || undefined;
+                nameFromForm = true;
+            }
+        }
+        if (!rawUrl) return;
         const checked = checkServerUrl(rawUrl, pageProtocol);
         if (typeof checked === 'string') {
             writer.writeError(checked);
@@ -190,7 +228,7 @@ export class ServerAddProcessor implements ICliCommandChildProcessor {
         }
 
         // 3. Name (a linked server of that name is replaced after a confirmation; linking the same server again keeps its name)
-        let name = args.name ?? replacing;
+        let name = args.name ?? formName ?? replacing;
         if (name && name !== replacing) {
             if (!(await this.nameAvailable(context, manager, linked, name))) return;
         }
@@ -233,6 +271,10 @@ export class ServerAddProcessor implements ICliCommandChildProcessor {
         }
 
         // 5. Name, when not given
+        if (!name && nameFromForm) {
+            name = suggestServerName(url, (n) => manager.connections.has(n));
+            if (!(await this.nameAvailable(context, manager, linked, name))) return;
+        }
         if (!name) {
             const suggested = suggestServerName(url, (n) => manager.connections.has(n));
             const answer = await reader.readLine(t.t('cli.server.link.name_prompt', 'Name for this server: '), {

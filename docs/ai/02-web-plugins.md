@@ -480,7 +480,7 @@ const date = await context.reader.readDate('Due date:', { format: 'YYYY-MM-DD', 
 const files = await context.reader.readFile('Pick a file', { multiple: false });  // CliFileResult[] | null
 ```
 
-More options and two more controls (all optional, old calls keep working; the list below is the whole reader):
+More options and four more controls (all optional, old calls keep working; the list below is the whole reader):
 
 ```typescript
 // readLine: suggestions (Tab or → takes the ghost text), errors while typing, a length limit ("12/12")
@@ -506,6 +506,21 @@ const user = await context.reader.readSearch('User:', async (query, signal) => {
     const users = await context.http.get<{ id: string; name: string }[]>(`https://api.example.com/users?q=${encodeURIComponent(query)}`);
     return signal.aborted ? [] : users.map((u) => ({ label: u.name, value: u.id }));
 }, { minChars: 2, allowCustom: false });                // string | null (the typed text with allowCustom)
+// readForm: one form for several values (Tab / Shift+Tab move, Enter goes on, Ctrl+S submits, Esc cancels).
+// kinds: text, password, number, confirm, select, multiselect, date, textarea. A field has required, default, placeholder,
+// help (a dim line while current), options (select kinds), min / max (a number, or YYYY-MM-DD for date),
+// validate(value, values) => string | null, when(values) => boolean (a hidden field is not returned).
+// Values: string (text, password, textarea, date, select), number or null (number), boolean (confirm), string[] (multiselect)
+const user = await context.reader.readForm('New user', [
+    { name: 'name', label: 'Name', kind: 'text', required: true, help: 'The sign-in name' },
+    { name: 'role', label: 'Role', kind: 'select', default: 'user', options: [{ label: 'User', value: 'user' }, { label: 'Admin', value: 'admin' }] },
+    { name: 'password', label: 'Password', kind: 'password', required: true, when: (v) => v['role'] === 'admin' },
+], { submitLabel: 'Create' });                           // Record<string, unknown> | null
+// readSteps: a short wizard; each step asks with the reader. Esc goes back a step (the old answer is in `values`), on the first step it cancels
+const setup = await context.reader.readSteps([
+    { name: 'project', title: 'Name the project', ask: (r, v) => r.readLine('Project: ', { default: v['project'] as string | undefined }) },
+    { name: 'port', title: 'Choose a port', when: (v) => v['project'] !== 'none', ask: (r) => r.readNumber('Port:', { default: 8080 }) },
+]);                                                      // Record<string, unknown> | null
 ```
 
 Every prompt shows the same way: `? Question` with a hint line while open, `✔ Question  answer` when answered and `✕ Question  cancelled` when Esc or Ctrl+C cancelled it, and a prompt never wraps a line it redraws.

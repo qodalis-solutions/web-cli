@@ -646,6 +646,37 @@ describe('Server output v2: requests and prompts', () => {
         expect(reader.readLine).toHaveBeenCalled();
     });
 
+    it('asks a form prompt with one readForm and posts the record', async () => {
+        const reader = { readForm: jasmine.createSpy('readForm').and.resolveTo({ name: 'ada', admin: true }) };
+        const { context } = fakeContext({ interactive: true, reader });
+        const fields = [
+            { name: 'name', label: 'Name', kind: 'text', required: true, placeholder: 'who', help: 'The sign-in name' },
+            { name: 'admin', label: 'Admin', kind: 'confirm', default: false },
+            { name: 'role', label: 'Role', kind: 'select', options: [{ label: 'A', value: 'a' }, { label: 'B', value: 'b' }] },
+            { name: 'age', label: 'Age', kind: 'number', min: 0, max: 120, step: 1 },
+            { name: 'bad', label: 'Bad', kind: 'nonsense' },
+            { label: 'No name', kind: 'text' },
+        ];
+        const answer = await askServerPrompt({ streamId: 's', id: 'p1', kind: 'form', message: 'New user', fields } as any, context);
+        expect(answer).toEqual({ streamId: 's', id: 'p1', value: { name: 'ada', admin: true } } as any);
+        const [title, asked, options] = reader.readForm.calls.mostRecent().args as any[];
+        expect(title).toBe('New user');
+        expect(asked.map((f: any) => f.name)).toEqual(['name', 'admin', 'role', 'age']);
+        expect(asked[0]).toEqual(jasmine.objectContaining({ label: 'Name', kind: 'text', required: true, placeholder: 'who', help: 'The sign-in name' }));
+        expect(asked[3]).toEqual(jasmine.objectContaining({ min: 0, max: 120, step: 1 }));
+        expect(options).toBeUndefined();
+    });
+
+    it('cancels a form prompt without fields or cancelled by the user', async () => {
+        const reader = { readForm: jasmine.createSpy('readForm').and.resolveTo(null) };
+        const { context } = fakeContext({ interactive: true, reader });
+        expect(await askServerPrompt({ streamId: 's', id: 'p1', kind: 'form', message: 'F' } as any, context))
+            .toEqual({ streamId: 's', id: 'p1', cancelled: true });
+        expect(reader.readForm).not.toHaveBeenCalled();
+        expect(await askServerPrompt({ streamId: 's', id: 'p2', kind: 'form', message: 'F', fields: [{ name: 'a', label: 'A', kind: 'text' }] } as any, context))
+            .toEqual({ streamId: 's', id: 'p2', cancelled: true });
+    });
+
     it('cancels a number prompt the user cancelled', async () => {
         const reader = { readNumber: jasmine.createSpy().and.resolveTo(null) };
         const { context } = fakeContext({ interactive: true, reader });

@@ -161,8 +161,8 @@ describe('users commands (local mode)', () => {
     it('adduser without --email walks through every field', async () => {
         const { run, h } = await setup();
         await run('groupadd dev');
-        // name, email, full name, groups, home (Enter keeps the default), enabled?, password x2
-        const r = await run('adduser', 'carol', 'carol@x.io', 'Carol King', ['users', 'dev'], '', true, 'password1', 'password1');
+        // one form (name, email, full name, groups, home (empty keeps the default), enabled), then the password x2
+        const r = await run('adduser', { name: 'carol', email: 'carol@x.io', fullName: 'Carol King', groups: ['users', 'dev'], home: '', enabled: true }, 'password1', 'password1');
         expect(r.err).toBe('');
         expect(r.out).toContain("User 'carol' created (groups: users, dev)");
         const carol = await userNamed(h, 'carol');
@@ -179,15 +179,37 @@ describe('users commands (local mode)', () => {
         expect(carolRow[4]).toEqual({ text: 'active', status: 'success' });
     });
 
-    it('adduser re-asks for an invalid email before anything else', async () => {
+    it('adduser asks one form for what the name on the command line did not cover', async () => {
         const { run, h } = await setup();
-        const r = await run('adduser dave', 'not-an-email', 'dave@x.io', '', ['users'], '/srv/dave', false, 'password1', 'password1');
-        expect(r.err).toBe('Invalid email format');
+        const r = await run('adduser dave', { email: 'dave@x.io', fullName: '', groups: ['users'], home: '/srv/dave', enabled: false }, 'password1', 'password1');
+        expect(r.err).toBe('');
         expect(r.out).toContain("User 'dave' created");
         const dave = await userNamed(h, 'dave');
         expect(dave?.homeDir).toBe('/srv/dave');
         expect(dave?.disabled).toBeTrue();
         expect(dave?.data?.['fullName']).toBeUndefined();
+    });
+
+    it('adduser takes what flags gave and the form only the rest', async () => {
+        const { run, h } = await setup();
+        await run('groupadd dev');
+        // no --email: the form asks, but not for the name, full name, groups, home or status that flags gave
+        const r = await run('adduser eve --full-name="Eve A" --groups=dev --home=/srv/eve --disabled', { email: 'eve@x.io' }, 'password1', 'password1');
+        expect(r.err).toBe('');
+        const eve = await userNamed(h, 'eve');
+        expect(eve?.email).toBe('eve@x.io');
+        expect(eve?.data?.['fullName']).toBe('Eve A');
+        expect(eve?.groups).toEqual(['dev']);
+        expect(eve?.homeDir).toBe('/srv/eve');
+        expect(eve?.disabled).toBeTrue();
+    });
+
+    it('a cancelled adduser form creates nothing', async () => {
+        const { run, h } = await setup();
+        const r = await run('adduser', null, 'password1', 'password1');
+        expect(r.err).toBe('Aborted');
+        expect(await userNamed(h, 'nobody')).toBeUndefined();
+        expect(r.out).not.toContain('created');
     });
 
     it('usermod sets and clears the full name', async () => {
@@ -205,8 +227,8 @@ describe('users commands (local mode)', () => {
         // Given on the command line: fails at once, no password prompt
         let r = await run('adduser root', 'password1', 'password1');
         expect(r.err).toBe('user already exists: root');
-        // Interactive: the taken name and email are asked again
-        r = await run('adduser', 'root', 'mia', 'root@localhost', 'mia@x.io', '', ['users'], '', true, 'password1', 'password1');
+        // Interactive: the taken name and email are reported and the form opens again with the answers
+        r = await run('adduser', { name: 'root', email: 'root@localhost', fullName: '', groups: ['users'], home: '', enabled: true }, { name: 'mia', email: 'mia@x.io', fullName: '', groups: ['users'], home: '', enabled: true }, 'password1', 'password1');
         expect(r.err).toBe('user already exists: root\na user with email already exists: root@localhost');
         expect(r.out).toContain("User 'mia' created");
         // --email that is taken: fails before the password

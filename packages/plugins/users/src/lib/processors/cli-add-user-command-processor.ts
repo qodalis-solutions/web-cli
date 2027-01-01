@@ -1,6 +1,6 @@
-import { CliProcessCommand, ICliExecutionContext } from '@qodalis/cli-core';
+import { CliFormField, CliProcessCommand, ICliExecutionContext } from '@qodalis/cli-core';
 import { firstValueFrom } from 'rxjs';
-import { CliUsersCommand, listArg, readNewPassword, readValidated, usersServices, words, USERS_METADATA } from './base';
+import { CliUsersCommand, MAX_PROMPT_ATTEMPTS, listArg, readNewPassword, readValidated, usersServices, words, USERS_METADATA } from './base';
 import { CliProcessorMetadata } from '@qodalis/cli-core';
 import { EMAIL_PATTERN, NAME_PATTERN } from '../backend/validation';
 
@@ -45,16 +45,26 @@ export class CliAddUserCommandProcessor extends CliUsersCommand {
         const checkNewEmail = async (value: string) => checkEmail(value) ?? (await taken('a user with email')(value));
 
         const given = words(command)[0];
-        const name = given ?? (await readValidated(context, 'Username: ', checkNewName));
-        if (!name) return;
-        const nameError = given ? await checkNewName(name) : null;
-        if (nameError) {
-            context.writer.writeError(nameError);
-            return;
+        let name: string | undefined = given;
+        let email: string | undefined = a['email'] || undefined;
+        let fullName: string | undefined = a['full-name'] ? String(a['full-name']).trim() : undefined;
+        let groups = listArg(a['groups']);
+        let homeDir: string | undefined = a['home'] || undefined;
+        let disabled = !!a['disabled'];
+
+        if (given) {
+            const nameError = await checkNewName(given);
+            if (nameError) {
+                context.writer.writeError(nameError);
+                return;
+            }
         }
-        const email = a['email'] || (await readValidated(context, 'Email: ', checkNewEmail));
-        if (!email) return;
-        if (a['email']) {
+        if (email) {
+            // Taken emails fail at once: no question is asked about a command that cannot work
+            if (!name) {
+                name = await readValidated(context, 'Username: ', checkNewName) ?? undefined;
+                if (!name) return;
+            }
             const emailError = await taken('a user with email')(email);
             if (emailError) {
                 context.writer.writeError(emailError);
@@ -62,34 +72,41 @@ export class CliAddUserCommandProcessor extends CliUsersCommand {
             }
         }
 
-        let fullName: string | undefined = a['full-name'] ? String(a['full-name']).trim() : undefined;
-        let groups = listArg(a['groups']);
-        let homeDir: string = a['home'] || `/home/${name}`;
-        let disabled = !!a['disabled'];
-
         if (interactive) {
-            if (fullName === undefined) {
-                const entered = await context.reader.readLine('Full name (optional): ');
-                if (entered === null) return aborted(context);
-                fullName = entered.trim() || undefined;
+            // One form for every value the command line did not give
+            const availableGroups = groups ? [] : await firstValueFrom(groupsStore.getGroups()).catch(() => []);
+            let answers: Record<string, unknown> | undefined;
+            for (let attempt = 1; attempt <= MAX_PROMPT_ATTEMPTS; attempt++) {
+                const previous = answers ?? {};
+                const fields: CliFormField[] = [
+                    ...(given ? [] : [{ name: 'name', label: 'Username', kind: 'text' as const, required: true, default: previous['name'], validate: (v: unknown) => checkName(String(v ?? '').trim()) }]),
+                    { name: 'email', label: 'Email', kind: 'text', required: true, default: previous['email'], validate: (v) => checkEmail(String(v ?? '').trim()) },
+                    ...(fullName !== undefined ? [] : [{ name: 'fullName', label: 'Full name', kind: 'text' as const, placeholder: 'optional', default: previous['fullName'] }]),
+                    ...(groups ? [] : [groupsField(availableGroups, previous['groups'])]),
+                    ...(a['home'] ? [] : [{ name: 'home', label: 'Home directory', kind: 'text' as const, placeholder: `/home/${given ?? '<name>'}`, default: previous['home'] }]),
+                    ...(a['disabled'] ? [] : [{ name: 'enabled', label: 'Enabled', kind: 'confirm' as const, default: previous['enabled'] ?? true }]),
+                ];
+                answers = (await context.reader.readForm('New user', fields, { submitLabel: 'Create' })) ?? undefined;
+                if (!answers) return aborted(context);
+                const errors = [
+                    given ? null : await checkNewName(String(answers['name'] ?? '').trim()),
+                    await checkNewEmail(String(answers['email'] ?? '').trim()),
+                ].filter((e): e is string => !!e);
+                if (!errors.length) break;
+                errors.forEach((e) => context.writer.writeError(e));
+                if (attempt === MAX_PROMPT_ATTEMPTS) return;
             }
-            if (!groups) {
-                const picked = await readGroups(context, () => firstValueFrom(groupsStore.getGroups()));
-                if (picked === null) return aborted(context);
-                if (!picked.length) context.writer.writeInfo('No group picked: the user joins the default group "users"');
-                groups = picked;
-            }
-            if (!a['home']) {
-                const entered = await context.reader.readLine('Home directory: ', { default: homeDir });
-                if (entered === null) return aborted(context);
-                homeDir = entered.trim() || homeDir;
-            }
-            if (!a['disabled']) {
-                const enabled = await context.reader.readConfirm('Enable the account now?', true);
-                if (enabled === null) return aborted(context);
-                disabled = !enabled;
-            }
+            if (!answers) return;
+            name = given ?? String(answers['name']).trim();
+            email = String(answers['email']).trim();
+            if (fullName === undefined) fullName = String(answers['fullName'] ?? '').trim() || undefined;
+            if (!groups) groups = groupList(answers['groups']);
+            if (!a['home']) homeDir = String(answers['home'] ?? '').trim() || undefined;
+            if (!a['disabled']) disabled = answers['enabled'] === false;
+            if (groups && !groups.length) context.writer.writeInfo('No group picked: the user joins the default group "users"');
         }
+        if (!name || !email) return;
+        homeDir = homeDir ?? `/home/${name}`;
 
         let password: string | undefined;
         if (!a['no-password']) {
@@ -110,25 +127,23 @@ export class CliAddUserCommandProcessor extends CliUsersCommand {
     }
 }
 
-/** Multi-select over the existing groups; typed names when the caller may not list groups. */
-async function readGroups(
-    context: ICliExecutionContext,
-    loadGroups: () => Promise<{ name: string; description?: string }[]>,
-): Promise<string[] | null> {
-    const available = await loadGroups().catch(() => []);
+/** The groups field: a multi-select over the existing groups; typed names when the caller may not list groups. */
+function groupsField(available: { name: string; description?: string }[], previous: unknown): CliFormField {
     if (!available.length) {
-        const typed = await context.reader.readLine('Groups, comma separated (Enter for "users"): ');
-        return typed === null ? null : listArg(typed) ?? [];
+        return { name: 'groups', label: 'Groups', kind: 'text', placeholder: 'comma separated, Enter for "users"', default: Array.isArray(previous) ? previous.join(',') : previous };
     }
-    return context.reader.readMultiSelect(
-        'Groups',
-        available.map((g) => ({
-            label: g.name,
-            value: g.name,
-            description: g.description,
-            checked: g.name === 'users',
-        })),
-    );
+    return {
+        name: 'groups',
+        label: 'Groups',
+        kind: 'multiselect',
+        options: available.map((g) => ({ label: g.name, value: g.name, description: g.description })),
+        default: Array.isArray(previous) ? previous : ['users'].filter((g) => available.some((x) => x.name === g)),
+    };
+}
+
+/** The picked groups (an array) or the typed ones (comma separated). */
+function groupList(value: unknown): string[] {
+    return Array.isArray(value) ? value.map(String) : listArg(value) ?? [];
 }
 
 function aborted(context: ICliExecutionContext): void {

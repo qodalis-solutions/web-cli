@@ -330,11 +330,28 @@ describe('server add / edit / remove / forget-all', () => {
     });
 
     it('asks for everything that is missing: URL, method, token and name', async () => {
-        harness.setReaderResponses('cli.example.com', 'token', 'qd_pat_typed', '');
+        // one form (URL and name, left empty: taken from the URL), then the method and the token
+        harness.setReaderResponses({ url: 'cli.example.com', name: '' }, 'token', 'qd_pat_typed');
         const result = await harness.execute('server add');
         expect(result.stderr).toEqual([]);
         expect(result.output).toContain('Linked cli: 2 commands.');
         expect(secrets.data.get('server-token:cli')).toBe('qd_pat_typed');
+    });
+
+    it('takes the name the form gave, and asks the form only for the URL when the name is on the line', async () => {
+        harness.setReaderResponses({ url: 'https://cli.example.com', name: 'mine' }, 'token', 'qd_pat_a');
+        let result = await harness.execute('server add');
+        expect(result.output).toContain('Linked mine: 2 commands.');
+        harness.setReaderResponses({ url: 'https://cli2.example.com' }, 'token', 'qd_pat_b');
+        result = await harness.execute('server add other');
+        expect(result.output).toContain('Linked other: 2 commands.');
+    });
+
+    it('links nothing when the form is cancelled', async () => {
+        harness.setReaderResponses(null);
+        const result = await harness.execute('server add');
+        expect(result.output).not.toContain('Linked');
+        expect(added.length).toBe(0);
     });
 
     it('asks for the token, hidden, when --token has no value', async () => {

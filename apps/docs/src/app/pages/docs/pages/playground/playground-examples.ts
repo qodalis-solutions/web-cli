@@ -133,6 +133,51 @@ export class OrderProcessor implements ICliCommandProcessor {
 `,
     },
     {
+        id: 'form',
+        title: 'A form',
+        commands: 'signup',
+        code: `import {
+    CliProcessCommand,
+    ICliCommandProcessor,
+    ICliExecutionContext,
+} from '@qodalis/cli-core';
+
+// Run "signup": one form asks for everything, Tab moves, Ctrl+S submits
+export class SignupProcessor implements ICliCommandProcessor {
+    command = 'signup';
+    description = 'Create an account';
+
+    async processCommand(_command: CliProcessCommand, context: ICliExecutionContext) {
+        const values = await context.reader.readForm('New account', [
+            { name: 'name', label: 'Name', kind: 'text', required: true },
+            {
+                name: 'email',
+                label: 'Email',
+                kind: 'text',
+                required: true,
+                validate: (v) => (String(v).includes('@') ? null : 'Must be a valid email'),
+            },
+            {
+                name: 'plan',
+                label: 'Plan',
+                kind: 'select',
+                default: 'free',
+                options: [
+                    { label: 'Free', value: 'free' },
+                    { label: 'Pro', value: 'pro' },
+                ],
+            },
+            { name: 'card', label: 'Card note', kind: 'text', when: (v) => v['plan'] === 'pro' },
+            { name: 'news', label: 'Newsletter', kind: 'confirm', default: true },
+        ], { submitLabel: 'Create' });
+        if (values === null) return; // Esc
+
+        context.writer.writeSuccess(\`Created \${values['name']} (\${values['plan']}).\`);
+    }
+}
+`,
+    },
+    {
         id: 'progress',
         title: 'Progress and cancelling',
         commands: 'download',

@@ -257,5 +257,16 @@ if (city === null) return writer.writeWarning('Cancelled');
 const notes = await reader.readText('Notes:', { maxLines: 6, validate: (v) => (v.trim() ? null : 'Write something') });
 ```
 
-- In tests `CliTestHarness.setReaderResponses` queues the answer for every reader method, `readText` and `readSearch` included.
+- Several related values: one `readForm` instead of a run of prompts (`kind` per field, `required`, `validate(value, values)`, `when(values)` to show a field only for some answers); it resolves the record or `null`. Ask it only for what the command line did not give: build the `fields` from the missing arguments. A sequence where each answer decides the next question is `readSteps` (Esc goes back a step).
+
+```typescript
+const values = await reader.readForm('New user', [
+    ...(name ? [] : [{ name: 'name', label: 'Name', kind: 'text' as const, required: true }]),
+    { name: 'email', label: 'Email', kind: 'text', required: true, validate: (v) => (/^\S+@\S+$/.test(String(v)) ? null : 'Enter a valid email') },
+    { name: 'active', label: 'Active', kind: 'confirm', default: true },
+]);
+if (values === null) return writer.writeWarning('Cancelled');
+```
+
+- In tests `CliTestHarness.setReaderResponses` queues the answer for every reader method, `readText`, `readSearch`, `readForm` (queue the record) and `readSteps` included.
 - `readConfirm` resolves `boolean | null`; `!confirmed` treats abort as "no".

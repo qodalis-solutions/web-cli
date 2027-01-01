@@ -209,6 +209,55 @@ const DEMOS: { name: string; description: string; run: DemoRun }[] = [
             return true;
         },
     },
+    {
+        name: 'form',
+        description: 'readForm: several fields in one form, with a conditional field and validation',
+        run: async (context) => {
+            const value = await context.reader.readForm(
+                'New user',
+                [
+                    { name: 'name', label: 'Name', kind: 'text', required: true, help: 'The sign-in name', placeholder: 'ada' },
+                    { name: 'email', label: 'Email', kind: 'text', required: true, validate: (v) => (String(v).includes('@') ? null : 'Must be a valid email') },
+                    { name: 'role', label: 'Role', kind: 'select', default: 'user', options: [{ label: 'User', value: 'user' }, { label: 'Admin', value: 'admin' }] },
+                    { name: 'age', label: 'Age', kind: 'number', min: 18, max: 120 },
+                    { name: 'since', label: 'Since', kind: 'date', min: '2020-01-01' },
+                    { name: 'groups', label: 'Groups', kind: 'multiselect', options: [{ label: 'Finance', value: 'finance' }, { label: 'IT', value: 'it' }, { label: 'HR', value: 'hr' }] },
+                    { name: 'password', label: 'Password', kind: 'password', when: (values) => values['role'] === 'admin', required: true },
+                    { name: 'notes', label: 'Notes', kind: 'textarea' },
+                    { name: 'active', label: 'Active', kind: 'confirm', default: true },
+                ],
+                { submitLabel: 'Create' },
+            );
+            if (value === null) return cancelled(context);
+            await context.view.keyValue(
+                Object.entries(value).map(([k, v]): [string, string] => [k, k === 'password' ? '••••' : JSON.stringify(v)]),
+                { title: 'Form' },
+            );
+            return true;
+        },
+    },
+    {
+        name: 'steps',
+        description: 'readSteps: a short wizard; Esc goes back one step',
+        run: async (context) => {
+            const value = await context.reader.readSteps([
+                { name: 'project', title: 'Name the project', ask: (r, v) => r.readLine('Project: ', { default: String(v['project'] ?? '') || undefined }) },
+                {
+                    name: 'kind',
+                    title: 'Pick a kind',
+                    ask: (r) => r.readSelect('Kind:', [{ label: 'Web', value: 'web' }, { label: 'Server', value: 'server' }]),
+                },
+                { name: 'platforms', title: 'Server platforms', when: (v) => v['kind'] === 'server', ask: (r) => r.readMultiSelect('Platforms:', [{ label: 'Node', value: 'node', checked: true }, { label: 'Python', value: 'python' }, { label: '.NET', value: 'dotnet' }]) },
+                { name: 'go', title: 'Confirm', ask: (r) => r.readConfirm('Create it?', true) },
+            ]);
+            if (value === null) return cancelled(context);
+            await context.view.keyValue(
+                Object.entries(value).map(([k, v]): [string, string] => [k, JSON.stringify(v)]),
+                { title: 'Steps' },
+            );
+            return true;
+        },
+    },
 ];
 
 class CliInputDemoSubProcessor implements ICliCommandProcessor {
@@ -264,7 +313,7 @@ export class CliInputDemoCommandProcessor implements ICliCommandProcessor {
 
     writeDescription(context: ICliExecutionContext): void {
         context.writer.writeln(
-            'Interactive demo showcasing every input control, one sub-command each: line, password, confirm, select, inline, multi, number, slider, date, file, text, search; "all" runs them one after the other.',
+            'Interactive demo showcasing every input control, one sub-command each: line, password, confirm, select, inline, multi, number, slider, date, file, text, search, form, steps; "all" runs them one after the other.',
         );
     }
 }
