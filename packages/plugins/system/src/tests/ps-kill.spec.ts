@@ -39,7 +39,7 @@ function fake(processes: ICliProcessEntry[], options: { captured?: boolean; curr
             writeError: (t: string) => lines.push(t),
             wrapInColor: (t: string) => t,
         },
-        translator: { t: (_k: string, f: string) => f },
+        translator: { t: (_k: string, f: string, params?: Record<string, unknown>) => f.replace(/\{(\w+)\}/g, (_m, k) => String(params?.[k] ?? _m)) },
         view: {
             table: async (...args: unknown[]) => void views.push({ kind: 'table', args }),
             hint: async (t: string) => void hints.push(t),

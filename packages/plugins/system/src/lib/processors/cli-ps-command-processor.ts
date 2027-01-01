@@ -19,6 +19,7 @@ import {
     muted,
     processStatusCell,
     summarize,
+    tr,
 } from './process-format';
 
 /** How many finished processes `ps` shows unless `--all` is given. */
@@ -59,11 +60,11 @@ export class CliPsCommandProcessor implements ICliCommandProcessor {
         const processes = registry.list().filter((p) => p.pid !== self);
 
         if (onlyRunning && !processes.some((p) => p.status === 'running')) {
-            context.writer.writeInfo('No running processes');
+            context.writer.writeInfo(tr(context, 'cli.ps.none_running', 'No running processes'));
             return;
         }
         if (processes.length === 0) {
-            context.writer.writeInfo('No processes');
+            context.writer.writeInfo(tr(context, 'cli.ps.none', 'No processes'));
             return;
         }
 
@@ -120,36 +121,36 @@ export class CliPsCommandProcessor implements ICliCommandProcessor {
         if (isCaptured(context)) return;
         const hidden = done.length - shownDone.length;
         const counts = summarize([
-            [running.length, 'running'],
-            [shownDone.length + (onlyRunning ? 0 : hidden), 'finished'],
+            [running.length, tr(context, 'cli.procs.word.running', 'running')],
+            [shownDone.length + (onlyRunning ? 0 : hidden), tr(context, 'cli.procs.word.finished', 'finished')],
         ]);
         context.writer.writeln('');
         context.writer.writeln(
             muted(
                 hidden > 0 && !onlyRunning
-                    ? `${counts} (showing the last ${RECENT_FINISHED}; ps --all for every one)`
+                    ? `${counts} ${tr(context, 'cli.ps.summary_hidden', '(showing the last {count}; ps --all for every one)', { count: RECENT_FINISHED })}`
                     : counts,
             ),
         );
-        await context.view.hint('kill <pid> stops a running process');
+        await context.view.hint(tr(context, 'cli.ps.kill_hint', 'kill <pid> stops a running process'));
     }
 
     writeDescription(context: ICliExecutionContext): void {
         const t = context.translator;
         writeWrapped(
             context,
-            t.t('cli.ps.help.list_processes_terminal_commands', 'List the processes of this terminal: commands, background services, daemons and jobs. Running ones come first, then the last 10 finished, failed and killed ones, with how long they ran and their exit code when one failed.'),
+            t.t('cli.ps.help.long_description', 'List the processes of this terminal: commands, background services, daemons and jobs. Running ones come first, then the last 10 finished, failed and killed ones, with how long they ran and their exit code when one failed.'),
         );
         context.writer.writeln();
         writeUsage(context, [
-            ['ps', t.t('cli.ps.help.all_processes_oldest_first', 'The running processes and the last 10 finished ones')],
-            ['ps --all', 'Every process the terminal remembers (-a)'],
-            ['ps --running', 'Only the running ones (-r)'],
+            ['ps', t.t('cli.ps.help.usage_default', 'The running processes and the last 10 finished ones')],
+            ['ps --all', t.t('cli.ps.help.usage_all', 'Every process the terminal remembers (-a)')],
+            ['ps --running', t.t('cli.ps.help.usage_running', 'Only the running ones (-r)')],
         ]);
         context.writer.writeln();
         writeExamples(context, [
             ['ps', t.t('cli.ps.help.what_running_now', 'What is running now')],
-            ['ps | grep ticker', 'Find a process by name'],
+            ['ps | grep ticker', t.t('cli.ps.help.example_grep', 'Find a process by name')],
             ['kill 12', t.t('cli.ps.help.stop_process_12_pid', 'Stop process 12 from the PID column')],
         ]);
     }

@@ -21,6 +21,7 @@ import {
     muted,
     serviceStatusCell,
     summarize,
+    tr,
 } from './process-format';
 
 
@@ -78,10 +79,10 @@ async function unknownService(
     name: string,
 ): Promise<void> {
     const similar = similarNames(context, name);
-    await context.view.error(`No service named "${name}"`, {
+    await context.view.error(tr(context, 'cli.services.unknown', 'No service named "{name}"', { name }), {
         hint: similar.length
-            ? `Did you mean: ${similar.join(', ')}? (services list shows all)`
-            : 'services list shows every registered service',
+            ? tr(context, 'cli.services.did_you_mean', 'Did you mean: {names}? (services list shows all)', { names: similar.join(', ') })
+            : tr(context, 'cli.services.see_list', 'services list shows every registered service'),
     });
     context.process.exit(-1);
 }
@@ -103,7 +104,6 @@ const logLine = (
     return `${muted(time)}  ${color ? writer.wrapInColor(level, color) : level}  ${entry.message}`;
 };
 
-const NAME_HELP = 'The name of the service, as services list shows it';
 
 export class CliServicesCommandProcessor implements ICliCommandProcessor {
     command = 'services';
@@ -177,7 +177,7 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                     .sort(byListOrder);
 
                 if (services.length === 0) {
-                    await context.view.hint('No background services registered');
+                    await context.view.hint(tr(context, 'cli.services.none', 'No background services registered'));
                     return;
                 }
 
@@ -209,14 +209,14 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                 context.writer.writeln('');
                 context.writer.writeln(
                     muted(summarize([
-                        [count('running'), 'running'],
-                        [count('done'), 'done'],
-                        [count('failed'), 'failed'],
-                        [count('stopped'), 'stopped'],
+                        [count('running'), tr(context, 'cli.procs.word.running', 'running')],
+                        [count('done'), tr(context, 'cli.procs.word.done', 'done')],
+                        [count('failed'), tr(context, 'cli.procs.word.failed', 'failed')],
+                        [count('stopped'), tr(context, 'cli.procs.word.stopped', 'stopped')],
                     ])),
                 );
                 await context.view.hint(
-                    'services info <name> for details, services logs <name> for its log',
+                    tr(context, 'cli.services.list_hint', 'services info <name> for details, services logs <name> for its log'),
                 );
             },
             writeDescription: (context: ICliExecutionContext) => {
@@ -224,9 +224,9 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                     'List all registered background services with their status',
                 );
                 context.writer.writeln();
-                writeUsage(context, [['services [list]', 'List the services, running ones first']]);
+                writeUsage(context, [['services [list]', tr(context, 'cli.services.help.list', 'List the services, running ones first')]]);
                 context.writer.writeln();
-                writeExamples(context, [['services list | grep running', 'Only the running ones']]);
+                writeExamples(context, [['services list | grep running', tr(context, 'cli.services.help.list_example', 'Only the running ones')]]);
             },
         };
     }
@@ -236,7 +236,7 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
         action: 'start' | 'stop' | 'restart',
         description: string,
     ): ICliCommandProcessor {
-        const past = { start: 'started', stop: 'stopped', restart: 'restarted' }[action];
+        const pastKey = { start: 'started', stop: 'stopped', restart: 'restarted' }[action];
         return {
             command: action,
             description,
@@ -252,11 +252,11 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                     return;
                 }
                 if (action === 'start' && info.status === 'running') {
-                    await context.view.hint(`Service '${name}' is already running`);
+                    await context.view.hint(tr(context, 'cli.services.already_running', "Service '{name}' is already running", { name }));
                     return;
                 }
                 if (action === 'stop' && info.status !== 'running') {
-                    await context.view.hint(`Service '${name}' is not running`);
+                    await context.view.hint(tr(context, 'cli.services.not_running', "Service '{name}' is not running", { name }));
                     return;
                 }
                 try {
@@ -265,13 +265,15 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                     const after = context.backgroundServices.getStatus(name);
                     if (after?.status === 'failed') {
                         await context.view.error(
-                            `Service '${name}' failed: ${after.error ?? 'unknown error'}`,
-                            { hint: `services logs ${name} shows its log` },
+                            tr(context, 'cli.services.failed', "Service '{name}' failed: {error}", { name, error: after.error ?? '?' }),
+                            { hint: tr(context, 'cli.services.failed_hint', 'services logs {name} shows its log', { name }) },
                         );
                         context.process.exit(-1);
                         return;
                     }
-                    context.writer.writeSuccess(`Service '${name}' ${past}`);
+                    context.writer.writeSuccess(
+                        tr(context, `cli.services.${pastKey}`, `Service '{name}' ${pastKey}`, { name }),
+                    );
                 } catch (err: any) {
                     await context.view.error(
                         err?.message || `Failed to ${action} service '${name}'`,
@@ -285,7 +287,10 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                 writeUsage(context, [[`services ${action} <name>`, description]]);
                 context.writer.writeln();
                 writeExamples(context, [
-                    [`services ${action} heartbeat`, `${action[0].toUpperCase()}${action.slice(1)} the service heartbeat`],
+                    [
+                        `services ${action} heartbeat`,
+                        tr(context, `cli.services.help.${action}_example`, `${action[0].toUpperCase()}${action.slice(1)} the service heartbeat`),
+                    ],
                 ]);
             },
         };
@@ -316,7 +321,7 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                 const limit = given === undefined ? 50 : Number(given);
                 if (!Number.isInteger(limit) || limit < 1) {
                     await context.view.error(
-                        `--limit must be a positive integer, got "${given}"`,
+                        tr(context, 'cli.services.bad_limit', '--limit must be a positive integer, got "{value}"', { value: String(given) }),
                         { hint: `services logs ${name} -n 20` },
                     );
                     context.process.exit(-1);
@@ -326,7 +331,7 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                 const entries = backgroundServices.getLogs(name, limit);
 
                 if (entries.length === 0 && !follow) {
-                    await context.view.hint(`No log entries for service '${name}'`);
+                    await context.view.hint(tr(context, 'cli.services.no_logs', "No log entries for service '{name}'", { name }));
                     return;
                 }
                 for (const entry of entries) {
@@ -366,14 +371,14 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
                 context.writer.writeln('Display recent log entries for a background service');
                 context.writer.writeln();
                 writeUsage(context, [
-                    ['services logs <name>', 'The last 50 entries'],
-                    ['services logs <name> -n <count>', 'The last <count> entries (also --limit)'],
-                    ['services logs <name> -f', 'Keep printing new entries until Ctrl+C (also --follow)'],
+                    ['services logs <name>', tr(context, 'cli.services.help.logs_default', 'The last 50 entries')],
+                    ['services logs <name> -n <count>', tr(context, 'cli.services.help.logs_n', 'The last <count> entries (also --limit)')],
+                    ['services logs <name> -f', tr(context, 'cli.services.help.logs_follow', 'Keep printing new entries until Ctrl+C (also --follow)')],
                 ]);
                 context.writer.writeln();
                 writeExamples(context, [
-                    ['services logs heartbeat -n 4', 'The last four entries'],
-                    ['services logs heartbeat --follow', 'Watch the log'],
+                    ['services logs heartbeat -n 4', tr(context, 'cli.services.help.logs_example_n', 'The last four entries')],
+                    ['services logs heartbeat --follow', tr(context, 'cli.services.help.logs_example_follow', 'Watch the log')],
                 ]);
             },
         };
@@ -437,9 +442,9 @@ export class CliServicesCommandProcessor implements ICliCommandProcessor {
             writeDescription: (context: ICliExecutionContext) => {
                 context.writer.writeln('Show detailed information about a specific background service');
                 context.writer.writeln();
-                writeUsage(context, [['services info <name>', NAME_HELP]]);
+                writeUsage(context, [['services info <name>', tr(context, 'cli.services.help.info_name', 'The name of the service, as services list shows it')]]);
                 context.writer.writeln();
-                writeExamples(context, [['services info heartbeat', 'Status, PID, start time and last log of heartbeat']]);
+                writeExamples(context, [['services info heartbeat', tr(context, 'cli.services.help.info_example', 'Status, PID, start time and last log of heartbeat')]]);
             },
         };
     }

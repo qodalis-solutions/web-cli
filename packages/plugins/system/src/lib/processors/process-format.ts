@@ -64,3 +64,13 @@ export function summarize(counts: [number, string][]): string {
 
 /** A muted line: the summary under a table. */
 export const muted = (text: string): string => `\x1b[90m${text}\x1b[0m`;
+
+/** A translated text with an English fallback; `{name}` style placeholders are filled from `params`. */
+export function tr(
+    context: ICliExecutionContext,
+    key: string,
+    fallback: string,
+    params?: Record<string, string | number>,
+): string {
+    return context.translator.t(key, fallback, params);
+}
