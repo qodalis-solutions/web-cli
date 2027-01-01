@@ -77,7 +77,9 @@ export class CliCronCommandProcessor implements ICliCommandProcessor {
                         : textAfterWords(cmd.value ?? '', 2) || cmdParts.join(' ');
                 const intervalMs = parseInterval(intervalStr);
                 if (!intervalMs) {
-                    context.writer.writeError(`Invalid interval "${intervalStr}". Min 10s. Examples: 10s, 5m, 1h`);
+                    await context.view.error(`Invalid interval "${intervalStr}". Min 10s`, {
+                        hint: 'Examples: 10s, 5m, 1h',
+                    });
                     return;
                 }
                 const state = context.state.getState<CronState>();

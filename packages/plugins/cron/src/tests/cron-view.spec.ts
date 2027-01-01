@@ -48,4 +48,13 @@ describe('cron through context.view', () => {
         expect(usage.stderr.join('\n')).toContain('Usage: cron add');
         await harness.execute('cron remove ping');
     });
+
+    it('an invalid interval is an error with the limit in the message and examples as the hint', async () => {
+        const harness = new CliTestHarness();
+        harness.registerProcessor(new CliCronCommandProcessor());
+        const result = await harness.execute('cron add ping 5s echo a');
+        expect(harness.views[0].kind).toBe('error');
+        expect(harness.views[0].args).toEqual(['Invalid interval "5s". Min 10s', { hint: 'Examples: 10s, 5m, 1h' }]);
+        expect(result.stderr.join('\n')).toContain('Invalid interval');
+    });
 });
