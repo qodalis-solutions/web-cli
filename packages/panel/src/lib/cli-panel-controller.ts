@@ -135,6 +135,8 @@ interface ClosedTab {
     direction: CliPanelPaneDirection;
     panes: { widthPercent: number; heightPercent: number }[];
     index: number;
+    /** The title was the generated `Terminal <id>`: a reopened tab gets one for its new id. */
+    defaultTitle: boolean;
 }
 
 interface PaneResizeDrag {
@@ -270,7 +272,15 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     private readonly persistTheme: boolean;
     private readonly persistTabs: boolean;
     private readonly tabShortcuts: boolean;
-    private readonly tabsKey: string;
+    private readonly panelId?: string;
+    /** The storage key; settled (and the stored tabs read) the first time the panel is mounted, opened or given a tab. */
+    private tabsKey: string;
+    private storageResolved = false;
+    private slot?: string;
+    private slotClaimed = false;
+    private destroyed = false;
+    /** The only tab, when the panel made it on opening and nothing has touched it since. */
+    private freshTabId?: number;
     /** Tabs read from storage, waiting for the panel to open (which creates them). */
     private restorable: StoredPanelTabs | null = null;
     private tabsTimer?: ReturnType<typeof setTimeout>;
@@ -343,8 +353,10 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.persistTheme = options.persistTheme ?? true;
         this.persistTabs = options.persistTabs ?? false;
         this.tabShortcuts = options.tabShortcuts ?? true;
+        this.panelId = options.panelId;
         this.tabsKey = panelTabsStorageKey(options.panelId);
-        if (this.persistTabs) this.restorable = loadStoredTabs(this.tabsKey);
+        // A named panel owns its key from the start; without a name the key waits for the panel's first use
+        if (this.panelId !== undefined) this.ensureStorage();
         this.floatingSize = config.floating;
         this.hostTheme = config.theme;
         this.look = resolveLook(config.look, readLookCache());
@@ -659,8 +671,12 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         next?.addEventListener('wheel', this.onPanelWheel, { passive: false });
         // Capture: a panel shortcut is handled before the terminal under it gets the key
         if (this.tabShortcuts) next?.addEventListener('keydown', this.onPanelKeydown, true);
-        if (element) this.watchStickyCtrl();
-        else this.unwatchStickyCtrl();
+        if (element) {
+            this.ensureStorage();
+            this.destroyed = false;
+            this.watchPageHide();
+            this.watchStickyCtrl();
+        } else this.unwatchStickyCtrl();
         if (element && this.followsTerminalTheme) this.startThemeSync();
     }
 
@@ -684,6 +700,9 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         this.endPaneResize();
         this.endTabDrag(false);
         this.flushTabs();
+        this.destroyed = true;
+        this.unwatchPageHide();
+        this.releaseDefaultKey();
         this.unwatchStickyCtrl();
         this.detachDocumentListeners();
     }
@@ -800,8 +819,29 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     /* ─── Tabs ──────────────────────────────────────────────── */
 
     addTab(title?: string): number {
-        // A tab the user asked for replaces the layout that was waiting to be restored
+        this.openForTabs();
+        return this.createTab(title);
+    }
+
+    /**
+     * Before a tab is added to a panel that has not opened yet: it counts as opened, and the tabs waiting in storage
+     * come back first (the new tab goes after them).
+     */
+    private openForTabs(): void {
+        this.ensureStorage();
+        if (this.snapshot.initialized) return;
+        this.commit({ initialized: true });
+        this.restoreWaiting();
+    }
+
+    private restoreWaiting(): void {
+        const stored = this.restorable;
         this.restorable = null;
+        if (stored) this.restoreTabs(stored);
+    }
+
+    private createTab(title?: string): number {
+        if (this.freshTabId !== undefined) this.freshTabId = undefined;
         const tabId = this.nextTabId++;
         const pane: CliPanelPane = { id: this.nextPaneId++, widthPercent: 100, heightPercent: 100 };
         const tab: CliPanelTab = { id: tabId, title: title ?? `Terminal ${tabId}`, isEditing: false, panes: [pane], direction: 'row' };
@@ -818,6 +858,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
 
         this.rememberClosed(tabs[index], index);
         this.releaseTab(tabs[index]);
+        this.freshTabId = undefined;
         const remaining = tabs.filter((t) => t.id !== tabId);
         this.commit({ tabs: remaining, tabStatuses: omit(this.snapshot.tabStatuses, tabId) });
         this.callbacks.onTabClosed?.({ tabId });
@@ -863,25 +904,43 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
 
     /** Bring back the last closed tab (title and pane layout, not its content) at its old index, or at the end. */
     reopenClosedTab(): boolean {
-        const closed = this.closedTabs.pop();
-        if (!closed) return false;
-        this.restorable = null;
+        if (this.closedTabs.length === 0) return false;
+        const wasInitialized = this.snapshot.initialized;
+        this.openForTabs();
+        const closed = this.closedTabs.pop()!;
+        const only = this.snapshot.tabs.length === 1 ? this.snapshot.tabs[0] : undefined;
+        const replaced = only && only.id === this.freshTabId && this.isUnused(only) ? only : undefined;
+        this.freshTabId = undefined;
+        if (replaced) this.releaseTab(replaced);
         const tabId = this.nextTabId++;
         const panes: CliPanelPane[] = closed.panes.map((p) => ({
             id: this.nextPaneId++,
             widthPercent: p.widthPercent,
             heightPercent: p.heightPercent,
         }));
-        const tab: CliPanelTab = { id: tabId, title: closed.title, isEditing: false, panes, direction: closed.direction };
-        const tabs = [...this.snapshot.tabs];
+        const title = closed.defaultTitle ? `Terminal ${tabId}` : closed.title;
+        const tab: CliPanelTab = { id: tabId, title, isEditing: false, panes, direction: closed.direction };
+        const tabs = this.snapshot.tabs.filter((t) => t !== replaced);
         tabs.splice(Math.min(closed.index, tabs.length), 0, tab);
-        const wasInitialized = this.snapshot.initialized;
-        this.commit({ tabs, initialized: true, closedTabCount: this.closedTabs.length, activePaneId: panes[0].id });
+        this.commit({
+            tabs,
+            tabStatuses: replaced ? omit(this.snapshot.tabStatuses, replaced.id) : this.snapshot.tabStatuses,
+            initialized: true,
+            closedTabCount: this.closedTabs.length,
+            activePaneId: panes[0].id,
+        });
+        if (replaced) this.callbacks.onTabClosed?.({ tabId: replaced.id });
         this.updateActiveTabId(tabId);
         if (!wasInitialized && this.snapshot.collapsed) this.updateCollapsed(false);
         this.callbacks.onTabAdded?.({ tabId });
         this.focusPane(panes[0].id);
         return true;
+    }
+
+    /** A tab nobody has worked in: default title, one pane, no command running. */
+    private isUnused(tab: CliPanelTab): boolean {
+        if (tab.title !== `Terminal ${tab.id}` || tab.panes.length !== 1) return false;
+        return !this.engines.get(tab.panes[0].id)?.getContext?.().isExecuting;
     }
 
     private rememberClosed(tab: CliPanelTab, index: number): void {
@@ -890,6 +949,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             direction: tab.direction,
             panes: tab.panes.map((p) => ({ widthPercent: p.widthPercent, heightPercent: p.heightPercent ?? 100 })),
             index,
+            defaultTitle: tab.title === `Terminal ${tab.id}`,
         });
         if (this.closedTabs.length > MAX_CLOSED_TABS) this.closedTabs.splice(0, this.closedTabs.length - MAX_CLOSED_TABS);
     }
@@ -1006,7 +1066,6 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         if (startIndex === -1 || typeof document === 'undefined') return;
         this.endTabDrag(false);
         this.tabDrag = { tabId, startIndex, startX: clientX, startY: clientY, rects: tabRects, dragging: false };
-        this.commit({ tabDrag: { tabId, dragging: false, dropIndex: startIndex } });
         document.addEventListener('pointermove', this.onTabDragMove);
         document.addEventListener('pointerup', this.onTabDragEnd);
         document.addEventListener('pointercancel', this.onTabDragCancel);
@@ -1055,8 +1114,12 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         document.removeEventListener('pointercancel', this.onTabDragCancel);
         document.removeEventListener('keydown', this.onTabDragKey, true);
         const state = this.snapshot.tabDrag;
-        this.commit({ tabDrag: null });
-        if (drop && state?.dragging) this.moveTab(drag.tabId, state.dropIndex);
+        // A press that never became a drag changed nothing: no snapshots for a plain click
+        if (state) this.commit({ tabDrag: null });
+        if (drop && state?.dragging) {
+            this.moveTab(drag.tabId, state.dropIndex);
+            this.selectTab(drag.tabId);
+        }
     }
 
     /* ─── Tab shortcuts ─────────────────────────────────────── */
@@ -1065,23 +1128,24 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     private readonly onPanelKeydown = (e: Event): void => {
         const event = e as KeyboardEvent;
         if (!event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+        // AltGr (Option on some layouts) types characters: never a shortcut
+        if (event.getModifierState?.('AltGraph')) return;
+        if (isTextEntry(event.target)) return;
         const tabs = this.snapshot.tabs;
-        // `code` is the physical key: with Option held macOS types other characters in `key`
-        const code = event.code || '';
-        const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-        const digit = /^Digit([1-9])$/.exec(code)?.[1] ?? (/^[1-9]$/.test(key) ? key : undefined);
+        const key = shortcutKey(event);
+        const digit = /^[1-9]$/.test(key) ? key : undefined;
         let handled = false;
         if (!event.shiftKey && digit) {
             const wanted = digit === '9' ? tabs.length - 1 : Number(digit) - 1;
             if (tabs[wanted]) this.selectTab(tabs[wanted].id);
             handled = !!tabs[wanted];
-        } else if (!event.shiftKey && (code === 'KeyT' || key === 't')) {
+        } else if (!event.shiftKey && key === 't') {
             this.addTab();
             handled = true;
-        } else if (!event.shiftKey && (code === 'KeyW' || key === 'w')) {
+        } else if (!event.shiftKey && key === 'w') {
             if (tabs.length > 0) this.closeTab(this.snapshot.activeTabId);
             handled = tabs.length > 0;
-        } else if (event.shiftKey && (code === 'KeyT' || key === 't')) {
+        } else if (event.shiftKey && key === 't') {
             handled = this.reopenClosedTab();
         } else if (event.shiftKey && (key === 'ArrowLeft' || key === 'ArrowRight')) {
             const index = tabs.findIndex((t) => t.id === this.snapshot.activeTabId);
@@ -1096,12 +1160,68 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
 
     /* ─── Restoring tabs ────────────────────────────────────── */
 
+    /** Page hide (reload, navigation, tab close): write a change that is still waiting for its timer. */
+    private readonly onPageHide = (): void => this.flushTabs();
+    private pageHideWatched = false;
+
+    private watchPageHide(): void {
+        if (!this.persistTabs || this.pageHideWatched || typeof window === 'undefined') return;
+        this.pageHideWatched = true;
+        window.addEventListener('pagehide', this.onPageHide);
+    }
+
+    private unwatchPageHide(): void {
+        if (!this.pageHideWatched) return;
+        this.pageHideWatched = false;
+        window.removeEventListener('pagehide', this.onPageHide);
+    }
+
+    /**
+     * Settle the storage key and read the stored tabs, once. Without a `panelId` the first live panel uses `default`
+     * and later ones `default-2`, `default-3`, … so they do not share one record.
+     */
+    private ensureStorage(): void {
+        if (!this.persistTabs) return;
+        this.watchPageHide();
+        if (this.panelId === undefined && !this.slotClaimed) {
+            let slot = this.slot;
+            if (slot === undefined || liveDefaultSlots.has(slot)) {
+                let n = 1;
+                while (liveDefaultSlots.has(n === 1 ? 'default' : `default-${n}`)) n++;
+                slot = n === 1 ? 'default' : `default-${n}`;
+            }
+            this.slot = slot;
+            this.slotClaimed = true;
+            liveDefaultSlots.add(slot);
+            const key = panelTabsStorageKey(slot);
+            if (key !== this.tabsKey) {
+                this.tabsKey = key;
+                this.storageResolved = false;
+            }
+        }
+        if (this.storageResolved) return;
+        this.storageResolved = true;
+        this.restorable = loadStoredTabs(this.tabsKey);
+    }
+
+    private releaseDefaultKey(): void {
+        if (!this.slotClaimed || this.slot === undefined) return;
+        liveDefaultSlots.delete(this.slot);
+        this.slotClaimed = false;
+    }
+
     private restoreTabs(stored: StoredPanelTabs): void {
         const tabs: CliPanelTab[] = stored.tabs.map((entry: StoredPanelTab) => {
             const id = this.nextTabId++;
-            const panes: CliPanelPane[] = entry.panes
-                .slice(0, MAX_STORED_PANES)
-                .map((p) => ({ id: this.nextPaneId++, widthPercent: p.w, heightPercent: p.h }));
+            const sizes = entry.panes.slice(0, MAX_STORED_PANES);
+            const total = sizes.reduce((sum, p) => sum + (entry.direction === 'row' ? p.w : p.h), 0);
+            // Shares that do not add up to the whole panel are reset to equal shares
+            const even = Math.abs(total - 100) > 1;
+            const panes: CliPanelPane[] = sizes.map((p) => ({
+                id: this.nextPaneId++,
+                widthPercent: even && entry.direction === 'row' ? 100 / sizes.length : p.w,
+                heightPercent: even && entry.direction === 'column' ? 100 / sizes.length : p.h,
+            }));
             return { id, title: entry.title ?? `Terminal ${id}`, isEditing: false, panes, direction: entry.direction };
         });
         const active = tabs[stored.active] ?? tabs[0];
@@ -1111,6 +1231,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     }
 
     private scheduleTabsWrite(): void {
+        if (this.destroyed) return;
         if (this.tabsTimer !== undefined) clearTimeout(this.tabsTimer);
         this.tabsTimer = setTimeout(() => this.flushTabs(), TABS_PERSIST_DELAY);
     }
@@ -2020,11 +2141,12 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
 
     private ensureInitialized(): void {
         if (this.snapshot.initialized) return;
+        this.ensureStorage();
         this.commit({ initialized: true });
         const stored = this.restorable;
         this.restorable = null;
         if (stored) this.restoreTabs(stored);
-        else this.addTab();
+        else this.freshTabId = this.createTab();
     }
 
     private updateCollapsed(value: boolean): void {
@@ -2076,7 +2198,12 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     private removeTabs(tabs: readonly CliPanelTab[]): void {
         if (tabs.length === 0) return;
         const ids = new Set(tabs.map((t) => t.id));
-        tabs.forEach((t) => this.rememberClosed(t, this.snapshot.tabs.findIndex((o) => o.id === t.id)));
+        // Highest index first: the reopens then pop them in their original order, each at its own index
+        [...tabs]
+            .map((t) => ({ t, index: this.snapshot.tabs.findIndex((o) => o.id === t.id) }))
+            .sort((a, b) => b.index - a.index)
+            .forEach(({ t, index }) => this.rememberClosed(t, index));
+        this.freshTabId = undefined;
         tabs.forEach((t) => this.releaseTab(t));
         let statuses = this.snapshot.tabStatuses;
         ids.forEach((id) => (statuses = omit(statuses, id)));
@@ -2182,12 +2309,44 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         const before = this.snapshot;
         this.snapshot = this.derive({ ...this.snapshot, ...patch });
         // A layout waiting to be restored is not overwritten until the panel has opened
-        if (this.persistTabs && !this.restorable && (before?.tabs !== this.snapshot.tabs || before?.activeTabId !== this.snapshot.activeTabId)) {
+        if (this.persistTabs && this.storageResolved && !this.restorable && (before?.tabs !== this.snapshot.tabs || before?.activeTabId !== this.snapshot.activeTabId)) {
             this.scheduleTabsWrite();
         }
         this.syncDocumentListeners();
         for (const listener of Array.from(this.listeners)) listener();
     }
+}
+
+/** Storage ids of the live panels that were given no `panelId`. */
+const liveDefaultSlots = new Set<string>();
+
+/**
+ * The shortcut key of an Alt chord. A printable ASCII `event.key` is the answer (so Option+5 typing `[` on a German
+ * Mac is not Alt+5); only a non-ASCII character or a dead key (US Mac Option+1 → `¡`) falls back to the physical key.
+ */
+function shortcutKey(event: KeyboardEvent): string {
+    const key = event.key ?? '';
+    if (/^[\x20-\x7e]$/.test(key)) return key.toLowerCase();
+    if (key === 'Dead' || /[^\x00-\x7f]/.test(key)) {
+        const code = event.code ?? '';
+        const digit = /^Digit([1-9])$/.exec(code);
+        if (digit) return digit[1];
+        if (code === 'KeyT') return 't';
+        if (code === 'KeyW') return 'w';
+        return '';
+    }
+    return key;
+}
+
+/** Focus is in a box the person types into (not the terminal's own input), or in a menu: panel shortcuts stay out. */
+function isTextEntry(target: EventTarget | null): boolean {
+    const element = target as Element | null;
+    if (!element || typeof element.closest !== 'function') return false;
+    if (element.closest('[role="menu"]')) return true;
+    if (element.closest('[contenteditable]:not([contenteditable="false"])')) return true;
+    const tag = element.tagName;
+    if (tag === 'INPUT') return true;
+    return tag === 'TEXTAREA' && !element.classList.contains('xterm-helper-textarea');
 }
 
 function omit<T>(record: Readonly<Record<number, T>>, key: number): Record<number, T> {

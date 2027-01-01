@@ -37,8 +37,9 @@ export function validateStoredTabs(value: unknown): StoredPanelTabs | null {
     if (record['version'] !== PANEL_TABS_STORAGE_VERSION) return null;
     const tabs = record['tabs'];
     if (!Array.isArray(tabs) || tabs.length === 0 || tabs.length > MAX_STORED_TABS) return null;
-    const active = record['active'];
-    if (typeof active !== 'number' || !Number.isInteger(active) || active < 0 || active >= tabs.length) return null;
+    // An active index that points nowhere is recoverable: the first tab is active
+    const stored = record['active'];
+    const active = typeof stored === 'number' && Number.isInteger(stored) && stored >= 0 && stored < tabs.length ? stored : 0;
     const result: StoredPanelTab[] = [];
     for (const item of tabs) {
         if (!item || typeof item !== 'object') return null;

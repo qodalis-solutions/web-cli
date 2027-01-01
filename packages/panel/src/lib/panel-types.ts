@@ -159,10 +159,15 @@ export interface CliPanelControllerOptions {
     /**
      * Restore the tabs (renamed titles, order, the active tab, pane layout) after a reload, and keep them in
      * localStorage under `qodalis-cli-panel:tabs:<panelId>`. Running commands and the scrollback are not kept.
+     * Two browser tabs of one app share that record: the last write wins. The option is read once, at mount.
      * @default false
      */
     persistTabs?: boolean;
-    /** Names the panel in storage keys, so several panels on one page keep their own tabs. Default `'default'`. */
+    /**
+     * Names the panel in storage keys, so several panels on one page keep their own tabs. Without it the first live
+     * panel uses `default` and panels created while it is alive use `default-2`, `default-3`, … (in creation order, so
+     * give a panel an id when the order can change between visits). Read once, at mount.
+     */
     panelId?: string;
     /**
      * Keyboard shortcuts while focus is inside the panel: Alt+1…8 and Alt+9 (last) activate a tab, Alt+T new tab,

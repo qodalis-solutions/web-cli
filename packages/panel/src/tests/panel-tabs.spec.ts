@@ -117,10 +117,33 @@ describe('panel tabs: dragging', () => {
     it('does not drag before the 4 px threshold, so a click stays a click', () => {
         c.startTabDrag(1, 50, 5, rects);
         pointer('pointermove', 53);
-        expect(c.getSnapshot().tabDrag?.dragging).toBeFalse();
+        expect(c.getSnapshot().tabDrag).toBeNull();
         pointer('pointerup', 53);
         expect(ids(c)).toEqual([1, 2, 3]);
         expect(c.getSnapshot().tabDrag).toBeNull();
+    });
+
+    it('a plain click emits no snapshots', () => {
+        let changes = 0;
+        c.subscribe(() => changes++);
+        c.startTabDrag(1, 50, 5, rects);
+        pointer('pointermove', 52);
+        pointer('pointerup', 52);
+        expect(changes).toBe(0);
+    });
+
+    it('a drop activates the dragged tab, wherever it lands', () => {
+        c.selectTab(3);
+        c.startTabDrag(1, 50, 5, rects);
+        pointer('pointermove', 290);
+        pointer('pointerup', 290);
+        expect(c.getSnapshot().activeTabId).toBe(1);
+        expect(ids(c)).toEqual([2, 3, 1]);
+        c.selectTab(3);
+        c.startTabDrag(1, 290, 5, rects);
+        pointer('pointermove', 10);
+        pointer('pointerup', 10);
+        expect(c.getSnapshot().activeTabId).toBe(1);
     });
 
     it('shows where the tab will land and moves it on release', () => {
@@ -189,6 +212,7 @@ describe('panel tabs: keyboard shortcuts', () => {
         c.addTab();
         root = document.createElement('div');
         inside = document.createElement('textarea');
+        inside.className = 'xterm-helper-textarea';
         root.appendChild(inside);
         document.body.appendChild(root);
         c.setRootElement(root);
@@ -267,6 +291,117 @@ describe('panel tabs: keyboard shortcuts', () => {
         expect(c.getSnapshot().tabs.length).toBe(3);
     });
 
+    describe('keyboard layouts', () => {
+        it('US Mac: Option+1 types ¡ and still activates tab 1 (the physical key)', () => {
+            setup();
+            const e = press({ key: '¡', code: 'Digit1', altKey: true });
+            expect(c.getSnapshot().activeTabId).toBe(1);
+            expect(e.defaultPrevented).toBeTrue();
+        });
+
+        it('US Mac: a dead key falls back to the physical key', () => {
+            setup();
+            press({ key: 'Dead', code: 'Digit2', altKey: true });
+            expect(c.getSnapshot().activeTabId).toBe(2);
+        });
+
+        for (const [digit, typed] of [['5', '['], ['6', ']'], ['7', '|'], ['8', '{'], ['9', '}']] as const) {
+            it(`German Mac: Option+${digit} types ${typed}: the terminal gets it`, () => {
+                setup();
+                const e = press({ key: typed, code: `Digit${digit}`, altKey: true });
+                expect(c.getSnapshot().activeTabId).toBe(3);
+                expect(e.defaultPrevented).toBeFalse();
+                const seen = jasmine.createSpy('terminal');
+                inside.addEventListener('keydown', seen);
+                press({ key: typed, code: `Digit${digit}`, altKey: true });
+                expect(seen).toHaveBeenCalledTimes(1);
+            });
+        }
+
+        it('Windows: Alt+3 (key 3) activates tab 3', () => {
+            setup();
+            c.selectTab(1);
+            press({ key: '3', code: 'Digit3', altKey: true });
+            expect(c.getSnapshot().activeTabId).toBe(3);
+        });
+
+        it('AltGr+Q on a German PC layout (@, AltGraph on) is not handled', () => {
+            setup();
+            const event = new KeyboardEvent('keydown', { key: '@', code: 'KeyQ', altKey: true, bubbles: true, cancelable: true });
+            spyOn(event, 'getModifierState').and.callFake((name: string) => name === 'AltGraph');
+            inside.dispatchEvent(event);
+            expect(event.defaultPrevented).toBeFalse();
+            const t = new KeyboardEvent('keydown', { key: 't', code: 'KeyT', altKey: true, bubbles: true, cancelable: true });
+            spyOn(t, 'getModifierState').and.callFake((name: string) => name === 'AltGraph');
+            inside.dispatchEvent(t);
+            expect(c.getSnapshot().tabs.length).toBe(3);
+        });
+
+        it('AZERTY / Dvorak: the typed letter decides, not the physical key', () => {
+            setup();
+            // Alt+Z on AZERTY is the physical W key: it types z, so it does not close a tab
+            const e = press({ key: 'z', code: 'KeyW', altKey: true });
+            expect(e.defaultPrevented).toBeFalse();
+            expect(c.getSnapshot().tabs.length).toBe(3);
+        });
+
+        it('never prevents the terminal\'s own Alt chords', () => {
+            setup();
+            for (const init of [
+                { key: 'b', code: 'KeyB' },
+                { key: 'f', code: 'KeyF' },
+                { key: '.', code: 'Period' },
+                { key: 'Backspace', code: 'Backspace' },
+                { key: '∫', code: 'KeyB' },
+                { key: 'ƒ', code: 'KeyF' },
+                { key: '≥', code: 'Period' },
+            ]) {
+                const e = press({ ...init, altKey: true });
+                expect(e.defaultPrevented).withContext(init.key).toBeFalse();
+            }
+            expect(c.getSnapshot().tabs.length).toBe(3);
+        });
+    });
+
+    describe('inside a box or a menu', () => {
+        it('does nothing while the rename box has focus', () => {
+            setup();
+            const box = document.createElement('input');
+            root.appendChild(box);
+            const e = press({ key: 'w', code: 'KeyW', altKey: true }, box);
+            press({ key: 't', code: 'KeyT', altKey: true }, box);
+            press({ key: 'ArrowLeft', code: 'ArrowLeft', altKey: true, shiftKey: true }, box);
+            expect(e.defaultPrevented).toBeFalse();
+            expect(ids(c)).toEqual([1, 2, 3]);
+        });
+
+        it('does nothing in a contenteditable or another textarea, but works in the terminal\'s helper textarea', () => {
+            setup();
+            const editable = document.createElement('div');
+            editable.setAttribute('contenteditable', 'true');
+            root.appendChild(editable);
+            const other = document.createElement('textarea');
+            root.appendChild(other);
+            press({ key: 't', code: 'KeyT', altKey: true }, editable);
+            press({ key: 't', code: 'KeyT', altKey: true }, other);
+            expect(c.getSnapshot().tabs.length).toBe(3);
+            press({ key: 't', code: 'KeyT', altKey: true }, inside);
+            expect(c.getSnapshot().tabs.length).toBe(4);
+        });
+
+        it('does nothing inside a menu, the same in every wrapper', () => {
+            setup();
+            const menu = document.createElement('div');
+            menu.setAttribute('role', 'menu');
+            const item = document.createElement('button');
+            menu.appendChild(item);
+            root.appendChild(menu);
+            const e = press({ key: 'w', code: 'KeyW', altKey: true }, item);
+            expect(e.defaultPrevented).toBeFalse();
+            expect(ids(c)).toEqual([1, 2, 3]);
+        });
+    });
+
     it('closing a tab with Alt+W leaves a command in another tab alone', () => {
         setup();
         const engine = fakeEngine();
@@ -305,14 +440,18 @@ describe('panel tabs: reopening', () => {
     });
 
     it('comes back at the end when the old index no longer exists', () => {
-        c.closeOtherTabs(1);
-        expect(titles(c)).toEqual(['Terminal 1']);
-        // Terminal 3 sat at index 2, which a panel of one tab does not have: it goes to the end
+        c.renameTab(1, 'one');
+        c.renameTab(2, 'two');
+        c.renameTab(3, 'three');
+        c.closeTab(3);
+        c.closeTab(1);
+        expect(titles(c)).toEqual(['two']);
+        // 'one' sat at index 0
         expect(c.reopenClosedTab()).toBeTrue();
-        expect(titles(c)).toEqual(['Terminal 1', 'Terminal 3']);
-        // Terminal 2 sat at index 1, which exists
+        expect(titles(c)).toEqual(['one', 'two']);
+        // 'three' sat at index 2, which the panel now has only as its end
         expect(c.reopenClosedTab()).toBeTrue();
-        expect(titles(c)).toEqual(['Terminal 1', 'Terminal 2', 'Terminal 3']);
+        expect(titles(c)).toEqual(['one', 'two', 'three']);
         expect(c.reopenClosedTab()).toBeFalse();
     });
 
@@ -348,6 +487,97 @@ describe('panel tabs: reopening', () => {
         expect(item().disabled).toBeFalse();
         runContextMenuAction(c, 'reopen-closed');
         expect(c.getSnapshot().tabs.length).toBe(3);
+    });
+
+    it('brings tabs closed together back in their original order, one per reopen', () => {
+        c.closeAllTabs();
+        const back: string[][] = [];
+        for (let i = 0; i < 3; i++) {
+            c.reopenClosedTab();
+            back.push(titles(c));
+        }
+        expect(back).toEqual([['Terminal 4'], ['Terminal 4', 'Terminal 5'], ['Terminal 4', 'Terminal 5', 'Terminal 6']]);
+    });
+
+    it('keeps the order for Close Others and Close to the Right', () => {
+        c.renameTab(1, 'A');
+        c.renameTab(2, 'B');
+        c.renameTab(3, 'K');
+        c.addTab('D');
+        c.closeOtherTabs(3);
+        expect(titles(c)).toEqual(['K']);
+        c.reopenClosedTab();
+        c.reopenClosedTab();
+        c.reopenClosedTab();
+        expect(titles(c)).toEqual(['A', 'B', 'K', 'D']);
+        c.closeTabsToTheRight(ids(c)[1]);
+        c.reopenClosedTab();
+        c.reopenClosedTab();
+        expect(titles(c)).toEqual(['A', 'B', 'K', 'D']);
+    });
+
+    it('a reopened default-titled tab gets the default title of its new id', () => {
+        c.closeTab(1);
+        c.reopenClosedTab();
+        expect(titles(c)).toEqual(['Terminal 4', 'Terminal 2', 'Terminal 3']);
+        expect(ids(c)).toEqual([4, 2, 3]);
+    });
+
+    it('a reopened renamed tab keeps its title', () => {
+        c.renameTab(1, 'logs');
+        c.closeTab(1);
+        c.reopenClosedTab();
+        expect(titles(c)[0]).toBe('logs');
+    });
+
+    describe('after the panel emptied', () => {
+        it('Close All keeps the closed tabs, and the first new tab offers Reopen Closed Tab', () => {
+            c.closeAllTabs();
+            expect(c.getSnapshot().closedTabCount).toBe(3);
+            c.open();
+            expect(c.getSnapshot().tabs.length).toBe(1);
+            c.openContextMenu(c.getSnapshot().tabs[0].id, 0, 0);
+            const item = contextMenuItems(c.getSnapshot()).find((i) => i.action === 'reopen-closed')!;
+            expect(item.disabled).toBeFalse();
+        });
+
+        it('reopening while the panel holds only its fresh default tab replaces that tab', () => {
+            c.renameTab(1, 'one');
+            c.closeAllTabs();
+            c.open();
+            const fresh = c.getSnapshot().tabs[0].id;
+            expect(c.reopenClosedTab()).toBeTrue();
+            expect(titles(c)).toEqual(['one']);
+            expect(ids(c)).not.toContain(fresh);
+            expect(c.getSnapshot().activeTabId).toBe(ids(c)[0]);
+        });
+
+        it('does not replace a tab that was renamed, split or joined by another', () => {
+            c.closeAllTabs();
+            c.open();
+            c.renameTab(c.getSnapshot().tabs[0].id, 'mine');
+            c.reopenClosedTab();
+            expect(c.getSnapshot().tabs.length).toBe(2);
+
+            c.closeAllTabs();
+            c.open();
+            c.splitPane();
+            c.reopenClosedTab();
+            expect(c.getSnapshot().tabs.length).toBe(2);
+
+            c.closeAllTabs();
+            c.open();
+            c.addTab();
+            c.reopenClosedTab();
+            expect(c.getSnapshot().tabs.length).toBe(3);
+        });
+
+        it('Alt+Shift+T on the emptied panel reopens the last tab with no stray default tab', () => {
+            c.closeAllTabs();
+            expect(c.reopenClosedTab()).toBeTrue();
+            expect(c.getSnapshot().tabs.length).toBe(1);
+            expect(c.getSnapshot().collapsed).toBeFalse();
+        });
     });
 
     it('reopens into a panel whose last tab was closed', () => {
@@ -467,7 +697,6 @@ describe('panel tabs: persistence', () => {
         ['an older shape', JSON.stringify([{ title: 'a', panes: 1 }])],
         ['too many tabs', JSON.stringify({ version: 1, active: 0, tabs: Array.from({ length: 21 }, () => ({ direction: 'row', panes: [{ w: 100, h: 100 }] })) })],
         ['a title over 80 characters', JSON.stringify({ version: 1, active: 0, tabs: [{ title: 'x'.repeat(81), direction: 'row', panes: [{ w: 100, h: 100 }] }] })],
-        ['a bad active index', JSON.stringify({ version: 1, active: 4, tabs: [{ direction: 'row', panes: [{ w: 100, h: 100 }] }] })],
         ['a bad pane size', JSON.stringify({ version: 1, active: 0, tabs: [{ direction: 'row', panes: [{ w: 'x', h: 100 }] }] })],
         ['text that is too large', ' '.repeat(40000)],
     ] as const) {
@@ -479,6 +708,124 @@ describe('panel tabs: persistence', () => {
             expect(titles(c!)).toEqual(['Terminal 1']);
         });
     }
+
+    it('clamps an out-of-range active index instead of dropping the record', () => {
+        localStorage.setItem(
+            KEY,
+            JSON.stringify({
+                version: 1,
+                active: 5,
+                tabs: [
+                    { title: 'a', direction: 'row', panes: [{ w: 100, h: 100 }] },
+                    { title: 'b', direction: 'row', panes: [{ w: 100, h: 100 }] },
+                ],
+            }),
+        );
+        open();
+        expect(localStorage.getItem(KEY)).not.toBeNull();
+        c!.open();
+        expect(titles(c!)).toEqual(['a', 'b']);
+        expect(c!.getSnapshot().activeTabId).toBe(c!.getSnapshot().tabs[0].id);
+    });
+
+    it('resets pane sizes that do not add up to equal shares', () => {
+        const pane = { w: 1, h: 100 };
+        localStorage.setItem(
+            KEY,
+            JSON.stringify({ version: 1, active: 0, tabs: [{ direction: 'row', panes: Array.from({ length: 4 }, () => pane) }] }),
+        );
+        open();
+        c!.open();
+        expect(c!.getSnapshot().tabs[0].panes.map((p) => p.widthPercent)).toEqual([25, 25, 25, 25]);
+        c!.destroy();
+        localStorage.setItem(
+            KEY,
+            JSON.stringify({ version: 1, active: 0, tabs: [{ direction: 'column', panes: [{ w: 100, h: 30 }, { w: 100, h: 70 }] }] }),
+        );
+        open();
+        c!.open();
+        expect(c!.getSnapshot().tabs[0].panes.map((p) => p.heightPercent)).toEqual([30, 70]);
+    });
+
+    describe('a tab added before the panel opened', () => {
+        const store = () =>
+            localStorage.setItem(
+                KEY,
+                JSON.stringify({
+                    version: 1,
+                    active: 0,
+                    tabs: [
+                        { title: 'a', direction: 'row', panes: [{ w: 100, h: 100 }] },
+                        { title: 'b', direction: 'row', panes: [{ w: 100, h: 100 }] },
+                    ],
+                }),
+            );
+
+        it('addTab restores the stored tabs first, then adds after them and activates the new one', () => {
+            store();
+            open();
+            const id = c!.addTab('logs');
+            expect(titles(c!)).toEqual(['a', 'b', 'logs']);
+            expect(c!.getSnapshot().activeTabId).toBe(id);
+            c!.open();
+            expect(c!.getSnapshot().tabs.length).toBe(3);
+            jasmine.clock().tick(400);
+            expect(stored().tabs.length).toBe(3);
+        });
+
+        it('with nothing stored, the panel opens with that one tab and no second default', () => {
+            open();
+            c!.addTab('logs');
+            c!.open();
+            expect(titles(c!)).toEqual(['logs']);
+        });
+    });
+
+    it('flushes a pending change on pagehide', () => {
+        open();
+        c!.addTab();
+        expect(localStorage.getItem(KEY)).toBeNull();
+        window.dispatchEvent(new Event('pagehide'));
+        expect(stored()).not.toBeNull();
+    });
+
+    it('schedules no write after destroy', () => {
+        open();
+        c!.addTab();
+        c!.destroy();
+        localStorage.removeItem(KEY);
+        c!.addTab();
+        jasmine.clock().tick(1000);
+        expect(localStorage.getItem(KEY)).toBeNull();
+    });
+
+    it('gives a second panel without a panelId its own record', () => {
+        const keys = [KEY].concat(['default', 'default-2', 'default-3'].map((k) => panelTabsStorageKey(k)));
+        keys.forEach((k) => localStorage.removeItem(k));
+        const a = create({ persistTabs: true });
+        const b = create({ persistTabs: true });
+        const d = create({ persistTabs: true });
+        try {
+            [a, b, d].forEach((p) => {
+                p.addTab();
+                p.renameTab(1, 'x');
+            });
+            b.renameTab(1, 'second');
+            jasmine.clock().tick(400);
+            expect(JSON.parse(localStorage.getItem(keys[1])!).tabs[0].title).toBe('x');
+            expect(JSON.parse(localStorage.getItem(keys[2])!).tabs[0].title).toBe('second');
+            expect(localStorage.getItem(keys[3])).not.toBeNull();
+            b.destroy();
+            // the freed slot is used again by the next panel
+            const e = create({ persistTabs: true });
+            e.addTab();
+            expect(titles(e)).toEqual(['second', 'Terminal 2']);
+            e.destroy();
+        } finally {
+            [a, b, d].forEach((p) => p.destroy());
+            keys.forEach((k) => localStorage.removeItem(k));
+        }
+    });
 
     it('ignores storage that throws', () => {
         // Only the panel's tabs key is refused; other code reading the storage keeps working
