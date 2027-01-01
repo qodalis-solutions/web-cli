@@ -69,7 +69,7 @@ export class CliQrCommandProcessor implements ICliCommandProcessor {
                     },
                     {
                         name: 'fileName',
-                        description: 'the file name',
+                        description: 'The file name (implies --download)',
                         type: 'string',
                         required: false,
                     },
@@ -108,7 +108,8 @@ export class CliQrCommandProcessor implements ICliCommandProcessor {
                         const modules: number = (qrCode as any)._qr?.getModuleCount?.() ?? 29;
                         qrCode.update({ margin: Math.round((4 * Math.min(width, height)) / (modules + 8)) });
 
-                        const download = !!command.args['download'];
+                        // naming a file means saving it
+                        const download = !!command.args['download'] || !!command.args['fileName'];
 
                         // Shown in the terminal, 12 rows high (only the height: the code stays square)
                         const blob = await qrCode.getRawData('png');
@@ -139,7 +140,7 @@ export class CliQrCommandProcessor implements ICliCommandProcessor {
                             );
                         } else {
                             context.writer.writeSuccess(
-                                `QR Code for "${text}". Save it with --download`,
+                                `QR Code for "${text}". Save it with --download or --fileName`,
                             );
                         }
                     } catch (err) {

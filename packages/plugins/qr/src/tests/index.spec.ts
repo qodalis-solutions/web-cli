@@ -72,6 +72,13 @@ describe('qr generate shows the code', () => {
         expect(downloadSpy).toHaveBeenCalledTimes(1);
     });
 
+    it('downloads when --fileName names a file, without --download', async () => {
+        const result = await make().execute('qr generate --text hello --fileName my-qr');
+        expect(downloadSpy).toHaveBeenCalledTimes(1);
+        expect(downloadSpy.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ name: 'my-qr' }));
+        expect(result.output).toContain('my-qr.png');
+    });
+
     it('describes --download in the parameters', () => {
         const param = new CliQrCommandProcessor().processors![0].parameters!.find((p) => p.name === 'download');
         expect(param?.type).toBe('boolean');
