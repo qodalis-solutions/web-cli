@@ -5,11 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-Qodalis CLI gets a refreshed default look. It is on by default; `look: 'legacy'` keeps the 3.5 look.
+Qodalis CLI gets a refreshed default look. It is on by default; `look: 'legacy'` keeps the 3.6 look.
 
 - **`look` option** (`'modern'` default, `'legacy'`) on `CliOptions` and on the panel config (`CliPanelConfig`, handed to every pane). A user can switch with `configure set system.look modern|legacy`: the choice wins over the host's option, applies on reload and is cached in `localStorage` (`qodalis-cli:look`) so the look is known before the terminal exists. Unset shows as `(host default)`; `configure reset` clears it. `CliEngine.look` and `context.options.look` hold the resolved value. New in cli-core: `CliLook`, `DEFAULT_LOOK`, `resolveLook`, `readLookCache`, `writeLookCache`.
-- **Themes:** `default` and `light` have new palettes. The 3.5 palettes are the themes `legacy` and `legacyLight`; under `look: 'legacy'` the names `default` and `light` mean them. The constants `DefaultTheme` and `LightTheme` of cli-core changed values; `LegacyTheme` and `LegacyLightTheme` come from the lazy theme data. `CliPanelModernPalettes` sits beside `CliPanelPalettes`, which keeps its values (the legacy chrome); `resolvePanelTheme` takes a look. The first-paint theme cache is kept per look, so a cache written by 3.5 is not used under the modern look: the first load after the upgrade may repaint once.
-- **Welcome banner:** one line under the modern look (`Qodalis CLI <version> · type help to start`). The 3.5 banner (art, copyright, documentation link) is written under `look: 'legacy'`, from a lazy chunk. `welcome.message` and `show` work as before.
+- **Themes:** `default` and `light` have new palettes. The 3.6 palettes are the themes `legacy` and `legacyLight`; under `look: 'legacy'` the names `default` and `light` mean them. The constants `DefaultTheme` and `LightTheme` of cli-core changed values; `LegacyTheme` and `LegacyLightTheme` come from the lazy theme data. `CliPanelModernPalettes` sits beside `CliPanelPalettes`, which keeps its values (the legacy chrome); `resolvePanelTheme` takes a look. The first-paint theme cache is kept per look, so a cache written by 3.6 is not used under the modern look: the first load after the upgrade may repaint once.
+- **Welcome banner:** one line under the modern look (`Qodalis CLI <version> · type help to start`). The 3.6 banner (art, copyright, documentation link) is written under `look: 'legacy'`, from a lazy chunk. `welcome.message` and `show` work as before.
 - **Prompt:** `path ❯` under the modern look. The user name is muted (dropped under 60 columns), a context processor keeps its accent colour, and `❯` is red after a command that failed (its exit code; 130 after Ctrl+C or Esc). The legacy look keeps `user:path$ `. Scripts and tests that wait for `$ ` must wait for `❯` or set `look: 'legacy'`.
 
 **Changed**

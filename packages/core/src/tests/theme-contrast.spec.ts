@@ -37,7 +37,7 @@ describe('built-in default and light themes', () => {
         expect(LightTheme.background).toBe('#fbfbfd');
     });
 
-    it('should keep the 3.5 palettes as legacy and legacyLight in the theme chunk', async () => {
+    it('should keep the 3.6 palettes as legacy and legacyLight in the theme chunk', async () => {
         const { themes } = await loadBuiltInThemes();
         expect(themes['legacy'].background).toBe('#070b14');
         expect(themes['legacyLight'].background).toBe('#f7f8fa');

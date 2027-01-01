@@ -1,4 +1,4 @@
-/** The look of the CLI: `'modern'` is the refreshed one, `'legacy'` the 3.5 one. */
+/** The look of the CLI: `'modern'` is the refreshed one, `'legacy'` the 3.6 one. */
 export type CliLook = 'modern' | 'legacy';
 
 export const DEFAULT_LOOK: CliLook = 'modern';

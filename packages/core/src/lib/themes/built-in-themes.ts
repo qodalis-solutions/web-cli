@@ -2,7 +2,7 @@ import type { CliTheme } from './cli-theme';
 import type { CliThemeInfo } from './theme-info';
 import type { CliLook } from '../utils/look';
 
-/** The theme a fresh install shows (the 3.5 palette is `legacy`, in the theme chunk). */
+/** The theme a fresh install shows (the 3.6 palette is `legacy`, in the theme chunk). */
 export const DefaultTheme: CliTheme = {
         background: '#0d1117',
         foreground: '#d7dde6',
@@ -27,7 +27,7 @@ export const DefaultTheme: CliTheme = {
         brightWhite: '#f0f3f6',
     };
 
-/** The light counterpart of {@link DefaultTheme}; the panel's light palette uses it (the 3.5 palette is `legacyLight`). */
+/** The light counterpart of {@link DefaultTheme}; the panel's light palette uses it (the 3.6 palette is `legacyLight`). */
 export const LightTheme: CliTheme = {
         background: '#fbfbfd',
         foreground: '#1f2733',
@@ -93,7 +93,7 @@ export function getBuiltInThemes(): Record<string, CliTheme> {
 }
 
 /**
- * The colors of the built-in theme `name` under `look`: under `'legacy'` the names `default` and `light` give the 3.5
+ * The colors of the built-in theme `name` under `look`: under `'legacy'` the names `default` and `light` give the 3.6
  * palettes (`legacy`, `legacyLight`), which are in the theme chunk, so the modern ones stand in until it has loaded.
  */
 export function themeForName(name: string, look: CliLook, themes: Record<string, CliTheme>): CliTheme | undefined {
@@ -109,7 +109,7 @@ export function builtInThemesLoaded(): boolean {
     return !!loaded;
 }
 
-/** The 3.5 key keeps the legacy look's cache; the modern look has its own, so a 3.5 entry is never painted under it. */
+/** The 3.6 key keeps the legacy look's cache; the modern look has its own, so a 3.6 entry is never painted under it. */
 const themeCacheKey = (look: CliLook): string =>
     look === 'legacy' ? 'qodalis-cli:theme-cache:store-state-theme' : 'qodalis-cli:theme-cache:modern';
 

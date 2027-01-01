@@ -50,7 +50,7 @@ describe('theme command under the look option', () => {
         expect(lines.find((l) => /\sdefault\s/.test(l))).toContain(LEGACY_BLACK);
     });
 
-    it('theme random that draws default applies the 3.5 palette under legacy', async () => {
+    it('theme random that draws default applies the 3.6 palette under legacy', async () => {
         const first = ctx('legacy');
         await run('list', first.context);
         const dark = Object.entries(themeInfos)

@@ -200,6 +200,7 @@
   "docs.configuration.log-level-desc": "Уровень детализации логов (DEBUG, INFO, WARN, ERROR)",
   "docs.configuration.welcome-msg-desc": "Пользовательское приветственное сообщение, отображаемое при открытии терминала",
   "docs.configuration.theme-desc": "Цветовая тема терминала",
+  "docs.configuration.look-desc": "Внешний вид CLI: 'modern' (по умолчанию) или 'legacy' (внешний вид версии 3.6); см. «Внешний вид» ниже",
   "docs.configuration.server-url-desc": "URL подключения к серверу для удалённого выполнения команд",
   "docs.configuration.framework-config": "Конфигурация по Фреймворкам",
   "docs.configuration.angular-config": "Конфигурация Angular",

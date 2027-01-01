@@ -23,7 +23,7 @@ export class CliThemeNameCompletionProvider
 {
     priority = 50;
 
-    /** Under the legacy look `default` and `light` are the 3.5 palettes, so their rows (`legacy`, `legacyLight`) are not offered. */
+    /** Under the legacy look `default` and `light` are the 3.6 palettes, so their rows (`legacy`, `legacyLight`) are not offered. */
     private get themeNames(): readonly string[] {
         return BuiltInThemeNames.filter((name) => this.look !== 'legacy' || (name !== 'legacy' && name !== 'legacyLight'));
     }

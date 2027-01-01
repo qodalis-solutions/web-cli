@@ -200,6 +200,7 @@
   "docs.configuration.log-level-desc": "ログの詳細レベル（DEBUG、INFO、WARN、ERROR）",
   "docs.configuration.welcome-msg-desc": "ターミナル起動時に表示されるカスタムウェルカムメッセージ",
   "docs.configuration.theme-desc": "ターミナルのカラーテーマ",
+  "docs.configuration.look-desc": "CLI の外観: 'modern'(既定)または 'legacy'(3.6 の外観)。下の「外観」を参照",
   "docs.configuration.server-url-desc": "リモートコマンド実行用のサーバー接続URL",
   "docs.configuration.framework-config": "フレームワーク設定",
   "docs.configuration.angular-config": "Angular 設定",

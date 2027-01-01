@@ -117,7 +117,7 @@ export type CliOptions = Record<string, any> & {
 
     /**
      * The look of the CLI: `'modern'` (default) is the refreshed one, `'legacy'`
-     * is the 3.5 look. A look the user picked with `configure set system.look`
+     * is the 3.6 look. A look the user picked with `configure set system.look`
      * wins over this option.
      */
     look?: CliLook;
@@ -498,7 +498,7 @@ export interface CliPanelConfig {
 
     /**
      * The look of the CLI: `'modern'` (default) is the refreshed one, `'legacy'`
-     * is the 3.5 look. The panel hands it to the engine of every pane. A look the user picked with `configure set system.look`
+     * is the 3.6 look. The panel hands it to the engine of every pane. A look the user picked with `configure set system.look`
      * wins over this option.
      */
     look?: CliLook;

@@ -200,6 +200,7 @@
   "docs.configuration.log-level-desc": "Livello di verbosità del log (DEBUG, INFO, WARN, ERROR)",
   "docs.configuration.welcome-msg-desc": "Messaggio di benvenuto personalizzato mostrato all'apertura del terminale",
   "docs.configuration.theme-desc": "Tema dei colori del terminale",
+  "docs.configuration.look-desc": "L'aspetto della CLI: 'modern' (predefinito) o 'legacy' (l'aspetto della 3.6); vedi L'aspetto più sotto",
   "docs.configuration.server-url-desc": "URL di connessione al server per l'esecuzione remota dei comandi",
   "docs.configuration.framework-config": "Configurazione per Framework",
   "docs.configuration.angular-config": "Configurazione Angular",

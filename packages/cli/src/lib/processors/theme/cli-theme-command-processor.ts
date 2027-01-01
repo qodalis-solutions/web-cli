@@ -24,10 +24,10 @@ import {
 } from './terminal-theme';
 import { LIBRARY_VERSION } from '../../version';
 
-/** The look of the engine running the command (`default` and `light` mean the 3.5 palettes under `'legacy'`). */
+/** The look of the engine running the command (`default` and `light` mean the 3.6 palettes under `'legacy'`). */
 const look = (context: ICliExecutionContext): CliLook => context.options?.look ?? 'modern';
 
-/** Under the legacy look `default` and `light` are the 3.5 palettes, so the rows `legacy` and `legacyLight` would only repeat them. */
+/** Under the legacy look `default` and `light` are the 3.6 palettes, so the rows `legacy` and `legacyLight` would only repeat them. */
 const listedThemes = (context: ICliExecutionContext): [string, CliThemeInfo][] =>
     Object.entries(themeInfos).filter(([name]) => look(context) !== 'legacy' || (name !== 'legacy' && name !== 'legacyLight'));
 

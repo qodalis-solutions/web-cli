@@ -48,7 +48,7 @@ describe('themes under the look option', () => {
         expect(await boot(undefined)).toBe(MODERN_DARK);
     });
 
-    it('shows the 3.5 dark palette with look legacy', async () => {
+    it('shows the 3.6 dark palette with look legacy', async () => {
         expect(await boot('legacy')).toBe(LEGACY_DARK);
     });
 
@@ -56,11 +56,11 @@ describe('themes under the look option', () => {
         expect(await boot(undefined, 'light')).toBe(MODERN_LIGHT);
     });
 
-    it('resolves the host theme light to the 3.5 palette under legacy', async () => {
+    it('resolves the host theme light to the 3.6 palette under legacy', async () => {
         expect(await boot('legacy', 'light')).toBe(LEGACY_LIGHT);
     });
 
-    it('a 3.5 theme cache is not read under the modern look (no flash of the old palette)', async () => {
+    it('a 3.6 theme cache is not read under the modern look (no flash of the old palette)', async () => {
         const old = (await loadBuiltInThemes()).themes['legacy'];
         localStorage.setItem('qodalis-cli:theme-cache:store-state-theme', JSON.stringify({ name: '', theme: old }));
         let atCreation: string | undefined;
@@ -71,7 +71,7 @@ describe('themes under the look option', () => {
         expect(localStorage.getItem('qodalis-cli:theme-cache:store-state-theme')).toContain(LEGACY_DARK);
     });
 
-    it('a theme the user saved as light shows the 3.5 light palette under legacy', async () => {
+    it('a theme the user saved as light shows the 3.6 light palette under legacy', async () => {
         const kv = new CliKeyValueStore();
         await kv.initialize();
         await kv.set('store-state-theme', { selectedTheme: 'light', customOptions: null });

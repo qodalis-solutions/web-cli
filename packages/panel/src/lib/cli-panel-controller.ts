@@ -164,7 +164,7 @@ function themeChoiceOf(input: CliPanelThemeInput | undefined): string {
 /** The theme picker's choice for a terminal theme: a built-in one's name, or Custom for the user's own colors. */
 function terminalThemeChoice(theme: ITheme, look: CliLook): string {
     const themes: Record<string, ITheme> = getBuiltInThemes();
-    // Under the legacy look `default` and `light` are the 3.5 palettes, which are not offered under their own names there
+    // Under the legacy look `default` and `light` are the 3.6 palettes, which are not offered under their own names there
     const name = Object.keys(themes)
         .filter((key) => look !== 'legacy' || (key !== 'legacy' && key !== 'legacyLight'))
         .find((key) => sameTerminalTheme(themeForName(key, look, themes), theme));
@@ -228,7 +228,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     /** `config.theme` as the host last gave it. */
     private hostTheme?: CliPanelThemeInput;
 
-    /** The look the panel's engines resolve (the user's stored one wins over `config.look`); `default` and `light` mean the 3.5 palettes under `'legacy'`. */
+    /** The look the panel's engines resolve (the user's stored one wins over `config.look`); `default` and `light` mean the 3.6 palettes under `'legacy'`. */
     private readonly look: CliLook;
     /**
      * The theme in effect: the host's, or the one picked in the theme picker.
@@ -240,7 +240,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     /** Custom terminal colors the user set with the `theme` command; the Custom choice keeps the ones it has no picker for. */
     private customTerminal?: ITheme;
 
-    /** The look's own terminal theme for the Custom choice's other colors (`default` or `light`, the 3.5 ones under the legacy look). */
+    /** The look's own terminal theme for the Custom choice's other colors (`default` or `light`, the 3.6 ones under the legacy look). */
     private lookTerminal(colors: CliPanelCustomColors): ITheme {
         return themeForName(colorSchemeOf(colors.background) === 'light' ? 'light' : 'default', this.look, getBuiltInThemes())!;
     }

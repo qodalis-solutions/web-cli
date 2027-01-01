@@ -2,7 +2,7 @@ import type { CliTheme } from './cli-theme';
 import type { CliThemeInfo } from './theme-info';
 import { DefaultTheme, LightTheme } from './built-in-themes';
 
-/** The 3.5 dark palette: what `default` is under `look: 'legacy'`. */
+/** The 3.6 dark palette: what `default` is under `look: 'legacy'`. */
 export const LegacyTheme: CliTheme = {
     background: '#070b14',
     foreground: '#dee2ea',
@@ -27,7 +27,7 @@ export const LegacyTheme: CliTheme = {
     brightWhite: '#f1f5f9',
 };
 
-/** The 3.5 light palette: what `light` is under `look: 'legacy'`. */
+/** The 3.6 light palette: what `light` is under `look: 'legacy'`. */
 export const LegacyLightTheme: CliTheme = {
     background: '#f7f8fa',
     foreground: '#334155',
@@ -689,13 +689,13 @@ export const infos: Record<string, CliThemeInfo> = {
         theme: themes['legacy'],
         category: 'dark',
         tags: ['built-in'],
-        description: 'The dark default theme of version 3.5',
+        description: 'The dark default theme of version 3.6',
     },
     legacyLight: {
         theme: themes['legacyLight'],
         category: 'light',
         tags: ['built-in'],
-        description: 'The light theme of version 3.5',
+        description: 'The light theme of version 3.6',
     },
     classic: {
         theme: themes['classic'],

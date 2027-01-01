@@ -28,7 +28,7 @@ export const savedThemeSource = {
 
 /**
  * Whether the colors of the built-in theme `name` come from the themes chunk (`default`, `light`, modes and unknown names
- * do not). Under the `'legacy'` look `default` and `light` are the 3.5 palettes, which are in the chunk, and so is the
+ * do not). Under the `'legacy'` look `default` and `light` are the 3.6 palettes, which are in the chunk, and so is the
  * theme of no name at all (the look's own default).
  */
 export function needsThemeChunk(name: unknown, look: CliLook = 'modern'): boolean {

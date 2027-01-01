@@ -343,7 +343,7 @@ export function themeOptions(s: CliPanelSnapshot): PanelThemeOption[] {
         separatorBefore: true,
         className: 'cli-panel-theme-dropdown-item',
     });
-    // Under the legacy look `default` and `light` already are the 3.5 palettes: their rows would only repeat Dark and Light
+    // Under the legacy look `default` and `light` already are the 3.6 palettes: their rows would only repeat Dark and Light
     if (s.themeListOpen) {
         const legacy = s.look === 'legacy';
         options.push(...PANEL_TERMINAL_THEMES.filter((t) => !legacy || (t !== 'legacy' && t !== 'legacyLight')).map(option));

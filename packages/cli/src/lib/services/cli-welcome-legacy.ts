@@ -3,7 +3,7 @@ import { LIBRARY_VERSION } from '../version';
 import { resolveCliBranding } from '../constants';
 
 /**
- * The welcome banner of 3.5.0 (`look: 'legacy'`), finished: every line but the art is wrapped at words with `wrap`;
+ * The welcome banner of 3.6.0 (`look: 'legacy'`), finished: every line but the art is wrapped at words with `wrap`;
  * the art is drawn for the width already and is written as it is.
  */
 export function legacyWelcome(

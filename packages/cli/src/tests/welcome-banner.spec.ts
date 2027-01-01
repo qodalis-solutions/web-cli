@@ -50,7 +50,7 @@ describe('welcome banner', () => {
         return { written, context };
     };
 
-    // the lines of the 3.5.0 banner, colour markers from the stub writer above
+    // the lines of the 3.6.0 banner, colour markers from the stub writer above
     const legacyLines = (cols: number, name = 'Web CLI') => [
         `🚀 Welcome to ${name} [Version <\x1b[32m>${LIBRARY_VERSION}</>]`,
         `(c) ${new Date().getFullYear()} Qodalis Solutions. All rights reserved.`,
@@ -99,7 +99,7 @@ describe('welcome banner', () => {
     });
 
     describe('legacy', () => {
-        it('writes exactly the lines of 3.5.0', async () => {
+        it('writes exactly the lines of 3.6.0', async () => {
             const { written } = await boot({ look: 'legacy' });
             expect(written).toEqual(legacyLines(80).map((l) => l + '\r\n'));
         });

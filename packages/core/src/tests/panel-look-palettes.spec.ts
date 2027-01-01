@@ -11,7 +11,7 @@ describe('panel palettes by look', () => {
         expect(r.styles['--cli-panel-bg']).toBe(CliPanelModernPalettes.dark.background);
     });
 
-    it('uses the 3.5 terminal palette and chrome under the legacy look', () => {
+    it('uses the 3.6 terminal palette and chrome under the legacy look', () => {
         const r = resolvePanelTheme('dark', true, 'legacy');
         expect(r.terminal.background).toBe('#070b14');
         expect(r.styles['--cli-panel-bg']).toBe(CliPanelPalettes.dark.background);
@@ -29,7 +29,7 @@ describe('panel palettes by look', () => {
         expect(Object.isFrozen(CliPanelModernPalettes)).toBeTrue();
     });
 
-    it('keeps the 3.5 palettes exactly', () => {
+    it('keeps the 3.6 palettes exactly', () => {
         expect(CliPanelPalettes).toEqual({
             dark: {
                 background: '#070b14',

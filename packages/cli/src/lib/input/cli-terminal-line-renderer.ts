@@ -19,7 +19,7 @@ export interface PromptOptions {
     pathProvider?: () => string | null;
     /** The user's home directory, shown as `~` on a narrow terminal. */
     homeDir?: string;
-    /** The look; without it the legacy prompt (`user:path$ `), so direct callers keep the 3.5 string. */
+    /** The look; without it the legacy prompt (`user:path$ `), so direct callers keep the 3.6 string. */
     look?: CliLook;
     /** The last command failed: the modern prompt's `❯` is red. */
     failed?: boolean;

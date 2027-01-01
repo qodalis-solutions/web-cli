@@ -200,6 +200,7 @@
   "docs.configuration.log-level-desc": "日志详细级别（DEBUG、INFO、WARN、ERROR）",
   "docs.configuration.welcome-msg-desc": "终端打开时显示的自定义欢迎消息",
   "docs.configuration.theme-desc": "终端颜色主题",
+  "docs.configuration.look-desc": "CLI 的外观：'modern'（默认）或 'legacy'（3.6 的外观）；见下文“外观”",
   "docs.configuration.server-url-desc": "用于远程命令执行的服务器连接 URL",
   "docs.configuration.framework-config": "框架配置",
   "docs.configuration.angular-config": "Angular 配置",

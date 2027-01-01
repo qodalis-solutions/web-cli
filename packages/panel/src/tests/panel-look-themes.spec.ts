@@ -58,7 +58,7 @@ describe('panel under the legacy look', () => {
         ['light', LEGACY_LIGHT],
         ['auto', undefined],
     ] as const) {
-        it(`a host theme of "${theme}" ends with the 3.5 palette in the terminals`, async () => {
+        it(`a host theme of "${theme}" ends with the 3.6 palette in the terminals`, async () => {
             const c = panel({ theme, look: 'legacy' });
             const engine = fakeEngine();
             c.toggle();
@@ -73,7 +73,7 @@ describe('panel under the legacy look', () => {
         });
     }
 
-    it('a picker choice of light ends with the 3.5 palette', async () => {
+    it('a picker choice of light ends with the 3.6 palette', async () => {
         await loadBuiltInThemes();
         const c = panel({ theme: 'dark', look: 'legacy' });
         const engine = fakeEngine();
@@ -85,7 +85,7 @@ describe('panel under the legacy look', () => {
         c.destroy();
     });
 
-    it('shows the 3.5 palettes as Dark and Light in the picker, not as Legacy', async () => {
+    it('shows the 3.6 palettes as Dark and Light in the picker, not as Legacy', async () => {
         await loadBuiltInThemes();
         const c = panel({ theme: 'dark', look: 'legacy' });
         const root = document.createElement('div');

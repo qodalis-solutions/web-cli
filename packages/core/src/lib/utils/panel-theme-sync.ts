@@ -55,7 +55,7 @@ export function colorSchemeOf(color: string | undefined): CliPanelColorScheme {
     return luminance > 0.4 ? 'light' : 'dark';
 }
 
-/** The panel palettes of the legacy look (3.5), matching the `legacy` and `legacyLight` terminal themes. They never change. */
+/** The panel palettes of the legacy look (3.6), matching the `legacy` and `legacyLight` terminal themes. They never change. */
 export const CliPanelPalettes: Readonly<Record<CliPanelColorScheme, Readonly<CliPanelColors>>> = Object.freeze({
     dark: Object.freeze({
         background: '#070b14',
@@ -84,7 +84,7 @@ export const CliPanelPalettes: Readonly<Record<CliPanelColorScheme, Readonly<Cli
     }),
 });
 
-/** The terminal theme of a built-in palette: under the legacy look the 3.5 one (modern while the theme chunk is not loaded). */
+/** The terminal theme of a built-in palette: under the legacy look the 3.6 one (modern while the theme chunk is not loaded). */
 function paletteTerminal(scheme: CliPanelColorScheme, themes: Record<string, ITheme>, look: CliLook): ITheme {
     const name = scheme === 'dark' ? 'default' : 'light';
     return themeForName(name, look, themes) ?? (scheme === 'dark' ? DefaultTheme : LightTheme);

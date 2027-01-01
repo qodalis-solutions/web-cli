@@ -56,10 +56,10 @@ Since 3.0 the engine is small and everything else is a plugin. The engine `@qoda
 
 ### The look
 
-`look` (on `CliOptions`, and on `CliPanelOptions` for every pane) is `'modern'` (default) or `'legacy'`, the 3.5 look. Hosts pass it like any option: `options={{ look: 'legacy' }}`.
+`look` (on `CliOptions`, and on `CliPanelOptions` for every pane) is `'modern'` (default) or `'legacy'`, the 3.6 look. Hosts pass it like any option: `options={{ look: 'legacy' }}`.
 
-- **Themes:** `default` and `light` have new palettes. The 3.5 ones are the themes `legacy` and `legacyLight` (listed under the modern look); under `look: 'legacy'`, `default` and `light` are the 3.5 palettes. `DefaultTheme` and `LightTheme` (cli-core) hold the new values; `LegacyTheme` and `LegacyLightTheme` load lazily with the other themes. `CliPanelModernPalettes` sits beside `CliPanelPalettes` (unchanged, the legacy chrome), and `resolvePanelTheme(theme, prefersDark, look)` takes the look. The cached first-paint theme is kept per look: a cache from 3.5 is not used under the modern look.
-- **Welcome banner:** one line, `Qodalis CLI <version> · type help to start`. `look: 'legacy'` writes the 3.5 banner. `welcome.message` and `show` are unchanged.
+- **Themes:** `default` and `light` have new palettes. The 3.6 ones are the themes `legacy` and `legacyLight` (listed under the modern look); under `look: 'legacy'`, `default` and `light` are the 3.6 palettes. `DefaultTheme` and `LightTheme` (cli-core) hold the new values; `LegacyTheme` and `LegacyLightTheme` load lazily with the other themes. `CliPanelModernPalettes` sits beside `CliPanelPalettes` (unchanged, the legacy chrome), and `resolvePanelTheme(theme, prefersDark, look)` takes the look. The cached first-paint theme is kept per look: a cache from 3.6 is not used under the modern look.
+- **Welcome banner:** one line, `Qodalis CLI <version> · type help to start`. `look: 'legacy'` writes the 3.6 banner. `welcome.message` and `show` are unchanged.
 - **Prompt:** `path ❯`. The user name is muted and dropped under 60 columns, a context processor is shown in the accent colour, and `❯` is red after a failed command (130 after Ctrl+C or Esc). `look: 'legacy'` keeps `user:path$ `. A test or script that waits for `$ ` must wait for `❯`, or set `look: 'legacy'`.
 - **User setting:** `configure set system.look modern|legacy` wins over the host's option and applies on reload. Unset shows `(host default)`. The resolved look is `engine.look` and `context.options.look`.
 

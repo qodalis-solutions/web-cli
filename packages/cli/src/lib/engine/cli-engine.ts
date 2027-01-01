@@ -349,7 +349,7 @@ export class CliEngine implements ICliBootMetricsProvider {
                 this._look,
             ).terminal;
         } else if (this._look === 'legacy' && !this.options?.terminalOptions?.theme) {
-            // The 3.5 palette is in the theme chunk: it loads before the first paint
+            // The 3.6 palette is in the theme chunk: it loads before the first paint
             await this.loadThemeChunkForBoot();
             this.terminalOptions.theme = themeForName('default', this._look, savedThemeSource.themes()) ?? this.terminalOptions.theme;
         }
