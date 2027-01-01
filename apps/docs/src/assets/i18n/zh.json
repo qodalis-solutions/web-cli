@@ -982,5 +982,10 @@
   "docs.migration-v2.note": "本页介绍从 1.x 迁移到 2.0。更新的版本请参阅：",
   "docs.core-concepts.categories.title": "帮助类别",
   "docs.core-concepts.categories.p": "<code>help</code> 把命令归入固定的类别。请把 <code>metadata.module</code> 设为下面的 id 之一（类型 <code>CliCommandCategory</code>，来自 <code>@qodalis/cli-core</code>）：为你的命令选一个。未设置类别的命令列在其插件名称下，自定义字符串仍然可用，并显示为独立的分组。顺序为 Shell、Settings、其余类别按字母顺序、自定义分组，最后是已连接的服务器。",
-  "docs.core-concepts.categories.name": "名称"
+  "docs.core-concepts.categories.name": "名称",
+  "docs.core-concepts.view.title": "输出助手 (context.view)",
+  "docs.core-concepts.view.intro": "<code>context.view</code> 以统一的样式绘制表格、键/值块、树、列表、分节、错误和提示。调用时务必使用 <code>await</code>。",
+  "docs.core-concepts.view.narrow": "在窄终端中，表格会先缩短标记为 <code>truncate</code> 的列，再去掉 <code>optional</code> 列，最后把每一行折叠成记录。如果用户接下来必须输入某列的值，就不要把该列设为可选或截断。",
+  "docs.core-concepts.view.pipes": "在管道、文件或 <code>$(...)</code> 中，同样的调用写出纯数据：表头和各行以两个空格连接，<code>key: value</code> 行，以及简单的列表项。提示会被省略，错误从不被捕获。当命令有更适合机器的形式时，请使用 <code>context.process.output(...)</code>。",
+  "docs.core-concepts.view.compat": "writer 方法仍然可用，外观不变。<code>context.view</code> 需要 3.7 或更高版本的宿主。"
 }

@@ -982,5 +982,10 @@
   "docs.migration-v2.note": "Această pagină acoperă trecerea de la 1.x la 2.0. Pentru versiuni mai noi:",
   "docs.core-concepts.categories.title": "Categoriile din ajutor",
   "docs.core-concepts.categories.p": "<code>help</code> grupează comenzile în categorii fixe. Setați <code>metadata.module</code> la unul dintre id-urile de mai jos (tipul <code>CliCommandCategory</code> din <code>@qodalis/cli-core</code>): alegeți unul pentru comanda dvs. O comandă fără categorie apare sub numele pluginului ei, iar un șir propriu funcționează în continuare și este afișat ca grup separat. Ordinea este Shell, Settings, celelalte categorii în ordine alfabetică, grupurile proprii, apoi serverele conectate.",
-  "docs.core-concepts.categories.name": "Nume"
+  "docs.core-concepts.categories.name": "Nume",
+  "docs.core-concepts.view.title": "Ajutoare de ieșire (context.view)",
+  "docs.core-concepts.view.intro": "<code>context.view</code> desenează tabele, blocuri cheie/valoare, arbori, liste, secțiuni, erori și sugestii într-un singur stil. Folosiți întotdeauna <code>await</code> la un apel.",
+  "docs.core-concepts.view.narrow": "Într-un terminal îngust, un tabel micșorează coloanele marcate <code>truncate</code>, elimină coloanele <code>optional</code>, apoi pliază fiecare rând într-o înregistrare. Nu faceți niciodată o coloană opțională sau trunchiată dacă utilizatorul trebuie să-i tasteze valoarea în continuare.",
+  "docs.core-concepts.view.pipes": "Într-un pipe, într-un fișier sau în <code>$(...)</code>, aceleași apeluri scriu date simple: antete și rânduri unite prin două spații, linii <code>key: value</code>, elemente simple de listă. Sugestiile lipsesc, iar erorile nu sunt niciodată capturate. Folosiți <code>context.process.output(...)</code> când o comandă are o formă mai bună pentru mașini.",
+  "docs.core-concepts.view.compat": "Metodele writer funcționează în continuare și își păstrează aspectul. <code>context.view</code> cere o gazdă 3.7 sau mai nouă."
 }

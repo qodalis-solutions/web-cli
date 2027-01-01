@@ -125,33 +125,33 @@ The helpers' own words ("Try:", "waiting", "cancelled", the image placeholder, t
 
 Colours are roles mapped to the 16 theme slots, so every theme works without new tokens: strong = bold, muted = bright black, accent = cyan, success = green, running = blue, warning = yellow, error = red.
 
-Table: bold headers, a thin rule, two-space gutters, no vertical bars.
+Table: bold headers as given, a thin rule as wide as the table, two-space gutters, no vertical bars.
 
 ```
-NAME          VERSION   STATUS
-──────────────────────────────────
-cli-guid      3.7.0     ● loaded
-cli-files     3.7.0     ○ lazy
-cli-users     3.7.0     ✕ failed
+Name       Version  Status
+────────────────────────────
+cli-guid   3.7.0    ● loaded
+cli-files  3.7.0    ○ lazy
+cli-users  3.7.0    ✕ failed
 3 packages
 ```
 
 Key/value: muted keys, aligned values.
 
 ```
-Server     local
-URL        http://localhost:8047
-Status     ● connected
-Latency    12 ms
+Server   local
+URL      http://localhost:8047
+Status   ● connected
+Latency  12 ms
 ```
 
 Tree:
 
 ```
 server
-├─ list                 Linked servers
-├─ add <name> <url>     Link a server
-└─ health               Check every server
+├─ list              Linked servers
+├─ add <name> <url>  Link a server
+└─ health            Check every server
 ```
 
 Badges: `● ` success (green), `◐ ` running (blue), `○ ` pending or off (muted), `▲ ` warning (yellow), `✕ ` error (red). The label is always written, so colour is never the only signal.

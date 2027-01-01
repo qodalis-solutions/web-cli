@@ -982,5 +982,10 @@
   "docs.migration-v2.note": "Cette page couvre le passage de la 1.x à la 2.0. Pour les versions plus récentes :",
   "docs.core-concepts.categories.title": "Catégories de l'aide",
   "docs.core-concepts.categories.p": "<code>help</code> regroupe les commandes en catégories fixes. Mettez <code>metadata.module</code> à l'un des identifiants ci-dessous (type <code>CliCommandCategory</code> de <code>@qodalis/cli-core</code>) : choisissez-en un pour votre commande. Une commande sans catégorie est listée sous le nom de son plugin, et une chaîne personnalisée fonctionne toujours et forme son propre groupe. L'ordre est Shell, Settings, les autres catégories par ordre alphabétique, les groupes personnalisés, puis les serveurs connectés.",
-  "docs.core-concepts.categories.name": "Nom"
+  "docs.core-concepts.categories.name": "Nom",
+  "docs.core-concepts.view.title": "Aides de sortie (context.view)",
+  "docs.core-concepts.view.intro": "<code>context.view</code> dessine tableaux, blocs clé/valeur, arbres, listes, sections, erreurs et conseils dans un seul style. Faites toujours <code>await</code> sur un appel.",
+  "docs.core-concepts.view.narrow": "Dans un terminal étroit, un tableau réduit les colonnes marquées <code>truncate</code>, supprime les colonnes <code>optional</code>, puis replie chaque ligne en fiche. Ne rendez jamais une colonne optionnelle ou tronquée si l'utilisateur doit en saisir la valeur ensuite.",
+  "docs.core-concepts.view.pipes": "Dans un tube, un fichier ou <code>$(...)</code>, les mêmes appels écrivent des données simples : en-têtes et lignes séparés par deux espaces, lignes <code>key: value</code>, éléments de liste simples. Les conseils sont omis et les erreurs ne sont jamais capturées. Utilisez <code>context.process.output(...)</code> quand une commande a une meilleure forme pour les machines.",
+  "docs.core-concepts.view.compat": "Les méthodes du writer fonctionnent toujours et gardent leur apparence. <code>context.view</code> demande un hôte 3.7 ou plus récent."
 }

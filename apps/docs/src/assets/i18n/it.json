@@ -982,5 +982,10 @@
   "docs.migration-v2.note": "Questa pagina riguarda il passaggio da 1.x a 2.0. Per le versioni più recenti:",
   "docs.core-concepts.categories.title": "Categorie della guida",
   "docs.core-concepts.categories.p": "<code>help</code> raggruppa i comandi in categorie fisse. Imposta <code>metadata.module</code> su uno degli id seguenti (tipo <code>CliCommandCategory</code> di <code>@qodalis/cli-core</code>): scegline uno per il tuo comando. Un comando senza categoria è elencato sotto il nome del suo plugin, e una stringa personalizzata funziona ancora e forma un gruppo a sé. L'ordine è Shell, Settings, le altre categorie in ordine alfabetico, i gruppi personalizzati, poi i server connessi.",
-  "docs.core-concepts.categories.name": "Nome"
+  "docs.core-concepts.categories.name": "Nome",
+  "docs.core-concepts.view.title": "Helper di output (context.view)",
+  "docs.core-concepts.view.intro": "<code>context.view</code> disegna tabelle, blocchi chiave/valore, alberi, elenchi, sezioni, errori e suggerimenti in un unico stile. Usa sempre <code>await</code> su una chiamata.",
+  "docs.core-concepts.view.narrow": "In un terminale stretto una tabella riduce le colonne marcate <code>truncate</code>, toglie quelle <code>optional</code> e poi ripiega ogni riga in un record. Non rendere mai una colonna opzionale o troncata se l'utente deve digitarne il valore subito dopo.",
+  "docs.core-concepts.view.pipes": "In una pipe, in un file o in <code>$(...)</code> le stesse chiamate scrivono dati semplici: intestazioni e righe unite da due spazi, righe <code>key: value</code>, voci di elenco semplici. I suggerimenti sono omessi e gli errori non vengono mai catturati. Usa <code>context.process.output(...)</code> quando un comando ha una forma migliore per le macchine.",
+  "docs.core-concepts.view.compat": "I metodi del writer funzionano ancora e mantengono il loro aspetto. <code>context.view</code> richiede un host 3.7 o successivo."
 }

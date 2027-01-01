@@ -49,7 +49,7 @@ When you add a processor, put it in the module's \`processors\` array in **both*
 - \`ICliModule\`: \`apiVersion\` (must be \`API_VERSION\`), \`name\`, \`processors\`, \`services\`, \`translations\`, \`guards\`, \`permissions\`, and the \`onInit\`, \`onAfterBoot\` and \`onDestroy\` hooks.
 - \`ICliCommandProcessor\`: \`command\`, \`description\`, \`parameters\`, \`processors\` (sub-commands), \`acceptsRawInput\`/\`valueRequired\`, \`metadata\`, \`stateConfiguration\`, \`processCommand(command, context)\`.
 - \`CliProcessCommand\`: \`args\` (flags), \`positionals\` (shell-split arguments), \`value\`, \`data\` (piped input).
-- \`ICliExecutionContext\`: \`writer\` (output), \`reader\` (prompts; every method returns \`null\` when the user cancels), \`state\`, \`http\`, \`spinner\`, \`progressBar\`, \`services\`, \`translator\`, \`process.exit(code)\` and \`process.output(data)\`.
+- \`ICliExecutionContext\`: \`writer\` (output), \`view\` (tables, key/value blocks, errors: \`await context.view.table(...)\`), \`reader\` (prompts; every method returns \`null\` when the user cancels), \`state\`, \`http\`, \`spinner\`, \`progressBar\`, \`services\`, \`translator\`, \`process.exit(code)\` and \`process.output(data)\`.
 
 ## Rules
 

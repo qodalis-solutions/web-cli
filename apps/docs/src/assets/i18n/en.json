@@ -982,5 +982,10 @@
   "docs.migration-v2.note": "This page covers the move from 1.x to 2.0. For newer versions:",
   "docs.core-concepts.categories.title": "Help categories",
   "docs.core-concepts.categories.p": "<code>help</code> groups commands into fixed categories. Set <code>metadata.module</code> to one of the ids below (type <code>CliCommandCategory</code> from <code>@qodalis/cli-core</code>): pick one for your command. A command that sets none is listed under its plugin's name, and a custom string still works and is shown as its own group. The order is Shell, Settings, the other categories alphabetically, custom groups, then connected servers.",
-  "docs.core-concepts.categories.name": "Name"
+  "docs.core-concepts.categories.name": "Name",
+  "docs.core-concepts.view.title": "Output helpers (context.view)",
+  "docs.core-concepts.view.intro": "<code>context.view</code> draws tables, key/value blocks, trees, lists, sections, errors and hints in one style. Always <code>await</code> a call.",
+  "docs.core-concepts.view.narrow": "On a narrow terminal a table shrinks the columns marked <code>truncate</code>, drops the <code>optional</code> ones, then folds each row into a record. Never make a column optional or truncated if the user must type its value next.",
+  "docs.core-concepts.view.pipes": "In a pipe, a file or <code>$(...)</code> the same calls write plain data: headers and rows joined by two spaces, <code>key: value</code> lines, plain list items. Hints are left out and errors are never captured. Use <code>context.process.output(...)</code> when a command has a better machine form.",
+  "docs.core-concepts.view.compat": "The writer methods still work and keep their look. <code>context.view</code> needs a host on 3.7 or later."
 }

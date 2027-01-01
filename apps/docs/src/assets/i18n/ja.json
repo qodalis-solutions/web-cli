@@ -982,5 +982,10 @@
   "docs.migration-v2.note": "このページは 1.x から 2.0 への移行を扱います。より新しいバージョンについては:",
   "docs.core-concepts.categories.title": "ヘルプのカテゴリ",
   "docs.core-concepts.categories.p": "<code>help</code> はコマンドを固定のカテゴリに分けて表示します。<code>metadata.module</code> に下の id のいずれか（<code>@qodalis/cli-core</code> の型 <code>CliCommandCategory</code>）を設定し、コマンドに合うものを選んでください。設定しないコマンドはプラグイン名の下に表示され、独自の文字列も引き続き使えて独自のグループとして表示されます。順序は Shell、Settings、残りのカテゴリ（アルファベット順）、独自のグループ、接続中のサーバーです。",
-  "docs.core-concepts.categories.name": "名前"
+  "docs.core-concepts.categories.name": "名前",
+  "docs.core-concepts.view.title": "出力ヘルパー (context.view)",
+  "docs.core-concepts.view.intro": "<code>context.view</code> は、表、キーと値のブロック、ツリー、リスト、セクション、エラー、ヒントを 1 つのスタイルで描画します。呼び出しには必ず <code>await</code> を付けてください。",
+  "docs.core-concepts.view.narrow": "狭いターミナルでは、表は <code>truncate</code> の列を縮め、<code>optional</code> の列を外し、それでも収まらない行をレコードに折りたたみます。ユーザーが次にその値を入力する必要がある列は、optional や truncate にしないでください。",
+  "docs.core-concepts.view.pipes": "パイプ、ファイル、<code>$(...)</code> では、同じ呼び出しがプレーンなデータを書き出します。見出しと行は 2 つのスペースで区切られ、<code>key: value</code> の行、単純なリスト項目になります。ヒントは省かれ、エラーは取り込まれません。コマンドに機械向けのより良い形がある場合は <code>context.process.output(...)</code> を使ってください。",
+  "docs.core-concepts.view.compat": "writer のメソッドは引き続き動作し、見た目も変わりません。<code>context.view</code> にはホストのバージョン 3.7 以降が必要です。"
 }

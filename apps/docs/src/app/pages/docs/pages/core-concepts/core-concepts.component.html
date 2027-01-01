@@ -1706,6 +1706,20 @@ writer.writeColumns(
     <div class="code-block">
       <pre><code>writer.writeToFile('report.json', JSON.stringify(data, null, 2));</code></pre>
     </div>
+    <h2>{{ "docs.core-concepts.view.title" | translate }}</h2>
+    <p [innerHTML]="'docs.core-concepts.view.intro' | translate"></p>
+    <div class="code-block">
+      <pre><code>await context.view.table(
+    [&#123; header: 'Name', truncate: 'end' &#125;, &#123; header: 'Size', align: 'right' &#125;, &#123; header: 'Note', optional: true &#125;],
+    [['a.txt', 12, &#123; text: 'loaded', status: 'success' &#125;]],
+    &#123; title: 'Files' &#125;,
+);
+await context.view.keyValue(&#123; Server: 'local', Status: &#123; text: 'up', status: 'success' &#125; &#125;);
+await context.view.error('Could not reach the server', &#123; detail: 'ECONNREFUSED', hint: 'Try: server health' &#125;);</code></pre>
+    </div>
+    <p [innerHTML]="'docs.core-concepts.view.narrow' | translate"></p>
+    <p [innerHTML]="'docs.core-concepts.view.pipes' | translate"></p>
+    <p [innerHTML]="'docs.core-concepts.view.compat' | translate"></p>
     <h2>Try It</h2>
     <p>
       Open the terminal below and use the built-in <code>help</code> command to

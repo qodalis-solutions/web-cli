@@ -305,6 +305,7 @@ export const deployModule: ICliModule = {
 | Member | Use |
 |---|---|
 | `writer: ICliTerminalWriter` | Output (`writeln`, `writeSuccess`, `writeError`, tables, JSON, ...). |
+| `view: ICliOutputView` | Output helpers in the CLI's one style: `table`, `keyValue`, `tree`, `list`, `section`, `error`, `hint`, `badge`. See "Output helpers". |
 | `reader: ICliInputReader` | Interactive prompts (`readLine`, `readConfirm`, `readSelect`, ...). |
 | `progressBar: ICliPercentageProgressBar` | `show(text?)`, `update(percent, { type?: 'replace' \| 'increment' })`, `setText`, `complete()`, `hide()`. |
 | `spinner?: ICliSpinner` | `show(text?)`, `setText(text)`, `hide()`. |
@@ -351,7 +352,7 @@ async processCommand(command: CliProcessCommand, context: ICliExecutionContext):
 
 ### Writer API
 
-`context.writer` (`ICliTerminalWriter`) writes text, colors, tables, lists, JSON, boxes and links to the terminal.
+`context.writer` (`ICliTerminalWriter`) writes text, colors, tables, lists, JSON, boxes and links to the terminal. For tables, key/value blocks, trees, lists and errors prefer `context.view` (next section); these writer methods still work and keep their look.
 
 ```typescript
 import { CliForegroundColor } from '@qodalis/cli-core';
@@ -380,6 +381,44 @@ w.writeToFile('report.txt', 'content');              // browser download
 
 - Colors: `CliForegroundColor` / `CliBackgroundColor` enums (`Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `White`, `Reset`).
 - Use `\r\n` or `writeln` for new lines; xterm needs carriage returns with raw `write`.
+
+### Output helpers (`context.view`)
+
+`context.view` (`ICliOutputView`, from `@qodalis/cli-core`) draws tables, key/value blocks, trees, lists, sections, errors and hints in the CLI's one style. Needs a host on Qodalis CLI 3.7 or later. **Always `await` a call**: the view loads its renderer lazily, and a call writes all its lines before its promise resolves.
+
+```typescript
+// Table: columns are strings or { header, align?, truncate?, optional?, minWidth? }; cells are text, numbers or { text, status?, link?, style? }
+await context.view.table(
+    [
+        { header: 'Name', truncate: 'end' },             // shortened with … on a narrow terminal
+        { header: 'Size', align: 'right' },
+        'Status',
+        { header: 'Note', optional: true },              // dropped from the right when the table does not fit
+    ],
+    [
+        ['cli-guid', 1200, { text: 'loaded', status: 'success' }, 'core'],
+        ['cli-files', 5400, { text: 'failed', status: 'error' }, null],   // null, undefined and '' draw a muted –
+    ],
+    { title: 'Packages', footer: '2 packages', empty: 'No packages' },
+);
+await context.view.keyValue({ Server: 'local', Status: { text: 'connected', status: 'success' } }, { title: 'Server' });
+await context.view.tree([{ label: 'server', children: [{ label: 'list', detail: 'Linked servers' }, { label: 'health' }] }]);
+await context.view.list(['one', 'two'], { ordered: true });
+await context.view.section('Details');
+await context.view.error('Could not reach the server', { detail: 'connect ECONNREFUSED', hint: 'Try: server health local' });
+await context.view.hint('Run help to see every command');
+
+await context.view.ready();                              // loads the renderer; afterwards badge() answers synchronously
+context.view.badge('warning', 'slow');                   // "▲ slow" text for use inside a line or a cell
+```
+
+- Statuses: `success`, `running`, `pending`, `warning`, `error`, `off`. The label is always written, so colour is never the only signal.
+- **Narrow terminals:** a table shrinks the columns marked `truncate` (down to `minWidth`, default 6), then drops `optional` columns from the right, then folds every row into a record (`header  value` lines). Key/value wraps long values under their column, a tree shortens details before labels. Widths are visible widths; wide characters count as two cells.
+- **Never make a column `optional` or `truncate` if the user must type its value next** (an id, a name to pass to another command). Keep those columns whole.
+- **Pipes, files and `$(...)`:** the same calls write plain data for programs, no colour and no truncation: a table is its header line and one line per row with cells joined by two spaces (no rule, no padding, empty cells empty); key/value is `key: value` lines; a list is its items; a section is its title; a badge is `● label`; a link is `text (url)`. A `hint` writes nothing. `error` goes through the error channel like `writer.writeError`: never captured into pipe data, a file or `$(...)`, counted as an error, and written as plain text to `2>`.
+- When a command has a better machine form than these lines, also call `context.process.output(data)`; it is what the next command in a pipe receives.
+- If the renderer cannot load (offline), the view falls back to the writer methods (`writeTable`, `writeKeyValue`, `writeList`, plain lines), so output is never lost.
+- The writer methods (`writeTable`, `writeKeyValue`, ...) are unchanged and still work.
 
 ### Input reader
 
@@ -801,6 +840,7 @@ describe('notes', () => {
 });
 ```
 
+- `harness.views` lists every `context.view` call in order as `{ kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint', args }`, with `args` the arguments as the command passed them: `expect(harness.views[0]).toEqual({ kind: 'table', args: [['A'], [['1']], undefined] })`. The harness also writes the view's data as plain text, in the shapes a pipe gets (table: header line and one line per row, cells joined by two spaces; `key: value`; list items; no hints), so `result.output` assertions see it. `view.error` goes to `result.stderr` (`[error] ...` for the message, detail and hint), like `writeError`.
 - Result (`CliTestResult`): `stdout: string[]`, `stderr: string[]` (writeError/writeWarning), `output` (stdout joined by `\n`), `exitCode`, `data` (from `process.output`), `tables: { headers, rows }[]`, `lists: string[][]`.
 - Harness API: `registerProcessor(p)`, `registerProcessors([...])`, `registerService(token, value)`, `initializeProcessors()`, `setReaderResponses(...values)`, `setUserSession(session)`, `setUserSessionProvider(fn)`, `execute(line)`, plus `registry`, `executor`, `services`, `translator`.
 - Pipes work: `harness.execute('echo hello | grep hello')`. State is in memory per harness.

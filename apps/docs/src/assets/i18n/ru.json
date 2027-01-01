@@ -982,5 +982,10 @@
   "docs.migration-v2.note": "Эта страница описывает переход с 1.x на 2.0. Для более новых версий:",
   "docs.core-concepts.categories.title": "Категории справки",
   "docs.core-concepts.categories.p": "<code>help</code> группирует команды по фиксированным категориям. Задайте в <code>metadata.module</code> один из приведённых ниже id (тип <code>CliCommandCategory</code> из <code>@qodalis/cli-core</code>): выберите подходящий для своей команды. Команда без категории показывается под именем своего плагина, а собственная строка по-прежнему работает и показывается отдельной группой. Порядок: Shell, Settings, остальные категории по алфавиту, собственные группы, затем подключённые серверы.",
-  "docs.core-concepts.categories.name": "Название"
+  "docs.core-concepts.categories.name": "Название",
+  "docs.core-concepts.view.title": "Помощники вывода (context.view)",
+  "docs.core-concepts.view.intro": "<code>context.view</code> рисует таблицы, блоки ключ/значение, деревья, списки, разделы, ошибки и подсказки в одном стиле. Всегда используйте <code>await</code> при вызове.",
+  "docs.core-concepts.view.narrow": "В узком терминале таблица сжимает столбцы с <code>truncate</code>, убирает столбцы <code>optional</code>, а затем сворачивает каждую строку в запись. Не делайте столбец необязательным или усечённым, если пользователю дальше нужно ввести его значение.",
+  "docs.core-concepts.view.pipes": "В конвейере, файле или <code>$(...)</code> те же вызовы пишут простые данные: заголовки и строки через два пробела, строки <code>key: value</code>, простые элементы списка. Подсказки опускаются, ошибки никогда не перехватываются. Используйте <code>context.process.output(...)</code>, если у команды есть лучшая форма для машин.",
+  "docs.core-concepts.view.compat": "Методы writer по-прежнему работают и выглядят так же. Для <code>context.view</code> нужен хост версии 3.7 или новее."
 }

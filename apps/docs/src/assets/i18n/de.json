@@ -982,5 +982,10 @@
   "docs.migration-v2.note": "Diese Seite behandelt den Wechsel von 1.x auf 2.0. Für neuere Versionen:",
   "docs.core-concepts.categories.title": "Hilfekategorien",
   "docs.core-concepts.categories.p": "<code>help</code> gruppiert Befehle in feste Kategorien. Setzen Sie <code>metadata.module</code> auf eine der folgenden IDs (Typ <code>CliCommandCategory</code> aus <code>@qodalis/cli-core</code>): Wählen Sie eine für Ihren Befehl. Ein Befehl ohne Kategorie erscheint unter dem Namen seines Plugins, ein eigener String funktioniert weiter und wird als eigene Gruppe angezeigt. Die Reihenfolge: Shell, Settings, die übrigen Kategorien alphabetisch, eigene Gruppen, dann verbundene Server.",
-  "docs.core-concepts.categories.name": "Name"
+  "docs.core-concepts.categories.name": "Name",
+  "docs.core-concepts.view.title": "Ausgabe-Helfer (context.view)",
+  "docs.core-concepts.view.intro": "<code>context.view</code> zeichnet Tabellen, Schlüssel/Wert-Blöcke, Bäume, Listen, Abschnitte, Fehler und Hinweise in einem Stil. Ein Aufruf wird immer mit <code>await</code> erwartet.",
+  "docs.core-concepts.view.narrow": "In einem schmalen Terminal verkleinert eine Tabelle die mit <code>truncate</code> markierten Spalten, lässt die <code>optional</code>-Spalten weg und faltet dann jede Zeile zu einem Datensatz. Machen Sie eine Spalte nie optional oder gekürzt, wenn der Benutzer ihren Wert als Nächstes eintippen muss.",
+  "docs.core-concepts.view.pipes": "In einer Pipe, einer Datei oder <code>$(...)</code> schreiben dieselben Aufrufe einfache Daten: Kopfzeile und Zeilen mit zwei Leerzeichen getrennt, <code>key: value</code>-Zeilen, einfache Listeneinträge. Hinweise entfallen und Fehler werden nie erfasst. Nutzen Sie <code>context.process.output(...)</code>, wenn ein Befehl eine bessere maschinenlesbare Form hat.",
+  "docs.core-concepts.view.compat": "Die Writer-Methoden funktionieren weiter und behalten ihr Aussehen. <code>context.view</code> braucht einen Host ab 3.7."
 }
