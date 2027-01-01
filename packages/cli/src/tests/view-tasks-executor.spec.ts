@@ -705,6 +705,8 @@ describe('context.view.tasks through the executor', () => {
         await sleep(100);
         (r.ctx.onAbort as Subject<void>).next();
         const lines = await r.screen();
+        // the reader cleared its line: no blank line stands between it and the block
+        expect(lines[0]).toBe('Work');
         // never glued to the question (the real reader clears its own line on Ctrl+C; a line it leaves behind stays whole)
         expect(lines.filter((l) => l.includes('Proceed?') && (l.includes('Work') || l.includes('✕'))).length).toBe(0);
         expect(lines).toContain('Work');

@@ -255,7 +255,7 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         imageTimers.forEach(clearTimeout);
         undo.splice(0).reverse().forEach((fn) => fn());
         // The cursor is behind a question or a half line: the final block starts on its own line
-        if (midLine || paused > 0) out('\r\n');
+        if (midLine || (paused > 0 && (term.buffer?.active?.cursorX ?? 0) > 0)) out('\r\n');
         midLine = false;
         paint(true);
         if (cursorHidden) out('\x1b[?25h');

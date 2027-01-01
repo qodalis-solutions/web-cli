@@ -98,7 +98,7 @@ export class CommandLineMode implements IInputMode {
                 .suggestions()
                 .then((m) =>
                     this.loading === p
-                        ? (this.suggest = m.createSuggestions(this))
+                        ? ((this.failed = false), (this.suggest = m.createSuggestions(this)))
                         : undefined,
                 )
                 .catch(() => {
@@ -242,7 +242,7 @@ export class CommandLineMode implements IInputMode {
         const k = event.ctrlKey || event.metaKey ? event.code : '';
         if (
             !this.isExecutingCommand &&
-            (!this.failed || !!this.suggest) &&
+            !this.failed &&
             !event.altKey &&
             !event.shiftKey &&
             ((k === 'KeyR' && event.ctrlKey) ||

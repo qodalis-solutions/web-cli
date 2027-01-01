@@ -311,4 +311,19 @@ describe('history search and command palette keys', () => {
         expect(key('KeyR')).toBeFalse();
         await until(() => !!dialog(), 'the picker');
     });
+
+    it('Ctrl+R still opens the picker after a failed load, a later load and a deactivate (X5b)', async () => {
+        overlayChunks.suggestions = () => Promise.reject(new Error('offline'));
+        const mode = (context() as any).modeStack[0];
+        const key = (code: string) => mode.handleKeyEvent(new KeyboardEvent('keydown', { code, key: code.replace('Key', '').toLowerCase(), ctrlKey: true, cancelable: true }));
+        key('KeyR');
+        await pause();
+        overlayChunks.suggestions = realChunks;
+        await mode.handleInput('\t');
+        // a question pushes a mode: this one is deactivated and its overlay is cleared
+        mode.deactivate();
+        expect(mode.suggest).toBeUndefined();
+        expect(key('KeyR')).toBeFalse();
+        await until(() => !!dialog(), 'the picker');
+    });
 });
