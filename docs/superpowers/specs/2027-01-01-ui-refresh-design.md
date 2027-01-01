@@ -103,7 +103,13 @@ interface CliViewTreeNode { label: CliViewCell; detail?: string; children?: CliV
 
 The implementation is a lazy chunk in `packages/cli/src/lib/view/`, reached through a stub like `helpChunks`. The engine starts fetching it in idle time after the first prompt. If it fails to load, the stub writes the same data with the existing writer methods (`writeTable`, `writeKeyValue`, plain lines), so a command never loses output.
 
-`CapturingTerminalWriter` contexts (pipes, `$(...)`, tests) and `@qodalis/cli-testing` get the same member; when the output is captured the view writes without colour and without truncation.
+`CapturingTerminalWriter` contexts (pipes, `$(...)`, tests) and `@qodalis/cli-testing` get the same member. When the output is captured (a pipe, a file, `$(...)`, a captured run) the view writes text for programs, in the shapes the old writer methods captured, so `| wc -l`, `| grep` and scripts keep working:
+
+- table: the title line if any, one line of headers, one line per row, the footer if any; cells joined by two spaces, not padded, empty cells empty; no rule, no blank lines, nothing truncated, dropped or folded. A badge cell is its glyph and label.
+- key/value: `key: value` lines. Tree: as drawn, without colour. List: the items, without bullets or numbers. Section: the title line alone.
+- hint: nothing (a hint is advice for a person). Error: never captured; it goes through the error channel like `writeError`.
+
+An object cell draws its `text` as given, also when it is empty; only a bare `null`, `undefined` or `''` gets the muted `–` (on a terminal).
 
 The existing writer methods are unchanged, in behaviour and in look.
 
