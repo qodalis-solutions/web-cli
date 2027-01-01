@@ -368,6 +368,20 @@ describe('CliConfigureCommandProcessor', () => {
             expect(output).not.toContain('undefined');
         });
 
+        it('should show an unset suggestions setting as the host default', async () => {
+            await getProcessor.processCommand!(
+                {
+                    command: 'get',
+                    chainCommands: [],
+                    rawCommand: 'configure get system.suggestions',
+                    value: 'system.suggestions',
+                    args: {},
+                },
+                context,
+            );
+            expect(writer.written.join('\n')).toContain('(host default)');
+        });
+
         it('should error on unknown key', async () => {
             const cmd: CliProcessCommand = {
                 command: 'get',
@@ -424,6 +438,25 @@ describe('CliConfigureCommandProcessor', () => {
 
             const output = writer.written.join('\n');
             expect(output).toContain('[success]');
+        });
+
+        it('should set suggestions to list without asking for a reload', async () => {
+            await setProcessor.processCommand!(
+                {
+                    command: 'set',
+                    chainCommands: [],
+                    rawCommand: 'configure set system.suggestions list',
+                    value: 'system.suggestions list',
+                    args: {},
+                },
+                context,
+            );
+            const output = writer.written.join('\n');
+            expect(output).toContain('[success]');
+            expect(output).not.toContain('Reload');
+            expect(
+                context.state.getState<any>().system.suggestions,
+            ).toBe('list');
         });
 
         it('should cache the look and tell the user to reload', async () => {

@@ -12,6 +12,7 @@ import {
 import { CliCompletionEngine } from '../completion/cli-completion-engine';
 import { CliCommandHistory } from '../services/cli-command-history';
 import { Terminal } from '@xterm/xterm';
+import type { Suggestions } from '../overlays/suggestions';
 import {
     ICliCommandExecutorService,
     ICliExecutionContext,
@@ -41,11 +42,17 @@ export interface CommandLineModeHost {
     }): void;
 }
 
+/** Where the suggestion overlay loads from (replaceable for specs). */
+export const overlayChunks = { suggestions: () => import('../overlays') };
+
 export class CommandLineMode implements IInputMode {
+    private suggest?: Suggestions;
+    private loading?: Promise<Suggestions | undefined>;
     private historyIndex = 0;
     /** History generation `historyIndex` points into (another user's history may be loaded since) */
     private historyGeneration = 0;
-    private isExecutingCommand = false;
+    /** @internal a command started from this line is running */
+    isExecutingCommand = false;
     private selectionStart: { x: number; y: number } | null = null;
     private selectionEnd: { x: number; y: number } | null = null;
     private ghostText = '';
@@ -62,12 +69,32 @@ export class CommandLineMode implements IInputMode {
     private typeAhead: string[] = [];
     private readonly killRing: CliKillRing = { text: '' };
 
-    constructor(private readonly host: CommandLineModeHost) {}
+    constructor(readonly host: CommandLineModeHost) {}
 
     activate(): void {
         this.host.commandHistory.initialize().then(() => {
             this.historyIndex = this.host.commandHistory.getLastIndex();
         });
+    }
+
+    /** Another mode took over or the engine is gone: the overlay goes with it. */
+    deactivate(): void {
+        this.loading = undefined;
+        this.suggest?.destroy();
+        this.suggest = undefined;
+    }
+
+    /** Loads the overlay chunk on first use; a failed load gives `undefined` and is retried next time. */
+    private suggestions(): Promise<Suggestions | undefined> {
+        const p: Promise<Suggestions | undefined> = (this.loading ??=
+            overlayChunks.suggestions().then(
+                (m) =>
+                    this.loading === p
+                        ? (this.suggest = m.createSuggestions(this))
+                        : undefined,
+                () => (this.loading = undefined),
+            ));
+        return p;
     }
 
     async handleInput(data: string): Promise<void> {
@@ -76,11 +103,14 @@ export class CommandLineMode implements IInputMode {
             return;
         }
 
+        if (this.suggest?.handleKey(data)) return;
+
         const buffer = this.host.lineBuffer;
 
         if (data === '\u0009') {
             this.clearGhostText();
-            await this.handleTabCompletion();
+            const s = await this.suggestions();
+            if (!(s && (await s.tab()))) await this.handleTabCompletion();
             return;
         }
 
@@ -157,6 +187,11 @@ export class CommandLineMode implements IInputMode {
     }
 
     handleKeyEvent(event: KeyboardEvent): boolean {
+        if (event.code === 'Escape' && this.suggest?.open) {
+            this.suggest.close();
+            return false;
+        }
+
         if (event.code === 'KeyC' && event.ctrlKey) {
             // Ctrl+C also discards anything typed ahead of the prompt
             this.typeAhead = [];
@@ -224,6 +259,7 @@ export class CommandLineMode implements IInputMode {
      * The redraw also removes ghost text.
      */
     private leaveLine(): void {
+        this.suggest?.close();
         const buffer = this.host.lineBuffer;
         const hadGhostText = !!this.ghostText;
         this.clearGhostText();
@@ -242,6 +278,7 @@ export class CommandLineMode implements IInputMode {
         this.host.lineBuffer.insert(text);
         this.refreshLine();
         this.scheduleGhostText();
+        void this.suggestions().then((s) => s?.typed());
     }
 
     private clearGhostText(): void {
@@ -310,57 +347,53 @@ export class CommandLineMode implements IInputMode {
             case 'complete': {
                 const { replacement, tokenStart, token } = result;
                 if (
-                    replacement === undefined ||
-                    tokenStart === undefined ||
-                    token === undefined
+                    replacement !== undefined &&
+                    tokenStart !== undefined &&
+                    token !== undefined
                 ) {
-                    break;
+                    this.applyCompletion(replacement, tokenStart, token);
                 }
-
-                const before = buffer.text.slice(0, tokenStart);
-                const after = buffer.text.slice(tokenStart + token.length);
-                const suffix =
-                    after.length === 0 && !replacement.endsWith('/') ? ' ' : '';
-                buffer.setText(before + replacement + suffix + after);
-                buffer.cursorPosition =
-                    tokenStart + replacement.length + suffix.length;
-                this.refreshLine();
                 break;
             }
             case 'show-candidates': {
                 const candidates = result.candidates ?? [];
                 if (candidates.length === 0) break;
-
-                this.host.terminal.write('\r\n');
-
-                const maxLen = Math.max(...candidates.map((c) => c.length));
-                const cols = Math.max(
-                    1,
-                    Math.floor((this.host.terminal.cols || 80) / (maxLen + 2)),
-                );
-                let line = '';
-                for (let i = 0; i < candidates.length; i++) {
-                    line += candidates[i].padEnd(maxLen + 2);
-                    if ((i + 1) % cols === 0) {
-                        this.host.terminal.write(line + '\r\n');
-                        line = '';
-                    }
-                }
-                if (line) {
-                    this.host.terminal.write(line + '\r\n');
-                }
-
-                // A new prompt below the candidates
-                this.host.setPromptLength(
-                    this.host.lineRenderer.getPromptLength(
-                        this.host.getPromptOptions(),
-                    ),
-                );
-                this.host.lineRenderer.setCursorRow(0);
-                this.refreshLine();
+                if (this.suggest) this.suggest.printCandidates(candidates);
+                else this.printBelowPrompt(candidates);
                 break;
             }
         }
+    }
+
+    /** Replaces the token at `tokenStart`; a space follows unless it is a folder or a partial completion. */
+    /** @internal */
+    applyCompletion(
+        replacement: string,
+        tokenStart: number,
+        token: string,
+        partial = false,
+    ): void {
+        const buffer = this.host.lineBuffer;
+        const before = buffer.text.slice(0, tokenStart);
+        const after = buffer.text.slice(tokenStart + token.length);
+        const suffix =
+            !partial && after.length === 0 && !replacement.endsWith('/')
+                ? ' '
+                : '';
+        buffer.setText(before + replacement + suffix + after);
+        buffer.cursorPosition = tokenStart + replacement.length + suffix.length;
+        this.refreshLine();
+    }
+
+    /** Writes lines under the line, then a new prompt below them. */
+    /** @internal */
+    printBelowPrompt(lines: string[]): void {
+        this.host.terminal.write('\r\n' + lines.map((l) => l + '\r\n').join(''));
+        this.host.setPromptLength(
+            this.host.lineRenderer.getPromptLength(this.host.getPromptOptions()),
+        );
+        this.host.lineRenderer.setCursorRow(0);
+        this.refreshLine();
     }
 
     /** Start over at the end when another history was loaded (`su`, `exit`, login) */
@@ -475,7 +508,7 @@ export class CommandLineMode implements IInputMode {
     }
 
     private renderGhostText(): void {
-        if (!this.ghostText) return;
+        if (!this.ghostText || this.suggest?.hasSelection) return;
         const buffer = this.host.lineBuffer;
         // Only show ghost text when cursor is at end of input
         if (buffer.cursorPosition < buffer.text.length) return;

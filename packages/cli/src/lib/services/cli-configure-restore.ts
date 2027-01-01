@@ -59,6 +59,17 @@ export const SYSTEM_OPTIONS: ICliConfigurationOption[] = [
         ],
     },
     {
+        key: 'suggestions',
+        label: 'Suggestions',
+        description: 'Completions while typing: popover or list; unset: the host decides',
+        type: 'select',
+        defaultValue: undefined,
+        options: [
+            { label: 'Popover', value: 'popover' },
+            { label: 'List', value: 'list' },
+        ],
+    },
+    {
         key: 'language',
         label: 'Language',
         description: 'Display language for the CLI interface',

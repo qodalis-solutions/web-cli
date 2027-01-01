@@ -744,6 +744,7 @@ export class CliExecutionContext
 
         this.timerManager.clearAll();
         this.fullScreenManager.dispose();
+        this.modeStack[0]?.deactivate?.();
 
         if (this.windowKeydownListener) {
             window.removeEventListener(

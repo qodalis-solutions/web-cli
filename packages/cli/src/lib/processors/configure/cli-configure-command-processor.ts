@@ -325,7 +325,9 @@ export class CliConfigureCommandProcessor implements ICliCommandProcessor {
         key: string,
         value: unknown,
     ): string {
-        return value === undefined && stateKey === 'system' && key === 'look'
+        return value === undefined &&
+            stateKey === 'system' &&
+            (key === 'look' || key === 'suggestions')
             ? context.translator.t('cli.configure.look.unset', '(host default)')
             : String(value);
     }
