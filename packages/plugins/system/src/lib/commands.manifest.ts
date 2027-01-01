@@ -53,13 +53,29 @@ export const manifest: CliLazyCommandManifest[] = [
             },
             {
                 command: 'restart',
-                description: 'Restart a background service',
+                description: 'Restart a background service (stop then start)',
                 valueRequired: true,
             },
             {
                 command: 'logs',
                 description: 'Show logs for a background service',
                 valueRequired: true,
+                parameters: [
+                    {
+                        name: 'limit',
+                        aliases: ['n'],
+                        description: 'How many entries to show (default 50)',
+                        type: 'number',
+                        required: false,
+                    },
+                    {
+                        name: 'follow',
+                        aliases: ['f'],
+                        description: 'Keep printing new entries until Ctrl+C',
+                        type: 'boolean',
+                        required: false,
+                    },
+                ],
             },
             {
                 command: 'info',

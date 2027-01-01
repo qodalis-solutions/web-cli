@@ -90,6 +90,8 @@ export interface ICliProcessEntry {
     type: 'command' | 'daemon' | 'job' | 'service';
     command: string;
     startTime: number;
+    /** When the process finished, failed or was killed (absent while it runs). */
+    endTime?: number;
     status: 'running' | 'completed' | 'failed' | 'killed';
     exitCode?: number;
 }

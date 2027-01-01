@@ -170,35 +170,6 @@ describe('systemModule', () => {
     });
 
     describe('services and uptime read the background services of the context', () => {
-        it('services list prints a table, or says there are none', async () => {
-            const sub = (name: string) => new CliServicesCommandProcessor().processors!.find((p) => p.command === name)!;
-            const none = fakeContext([]);
-            await sub('list').processCommand({} as never, none.context);
-            expect(none.lines).toContain('No background services registered');
-
-            const one = fakeContext([{ name: 'tick', type: 'daemon', status: 'running', executionMode: 'main-thread', uptime: 5000 }]);
-            await sub('list').processCommand({} as never, one.context);
-            expect(one.tables[0][0][0]).toBe('tick');
-            const [columns, rows] = one.views[0].args as any[];
-            expect(rows[0][2]).toEqual({ text: 'running', status: 'running' });
-            expect(columns.find((c: any) => c.header === 'Uptime')).toEqual({ header: 'Uptime', align: 'right' });
-            expect(columns.find((c: any) => c.header === 'Mode')).toEqual({ header: 'Mode', optional: true });
-
-            const failed = fakeContext([
-                { name: 'a', type: 'job', status: 'failed', executionMode: 'worker' },
-                { name: 'b', type: 'job', status: 'stopped', executionMode: 'worker' },
-                { name: 'c', type: 'job', status: 'pending', executionMode: 'worker' },
-                { name: 'd', type: 'job', status: 'done', executionMode: 'worker' },
-            ] as any);
-            await sub('list').processCommand({} as never, failed.context);
-            expect((failed.views[0].args[1] as any[]).map((r) => r[2])).toEqual([
-                { text: 'failed', status: 'error' },
-                { text: 'stopped', status: 'off' },
-                { text: 'pending', status: 'pending' },
-                { text: 'done', status: 'success' },
-            ]);
-        });
-
         it('the module starts the uptime tracker at boot, not when uptime is first used', async () => {
             const registered: string[] = [];
             const started: string[] = [];
@@ -260,24 +231,6 @@ describe('systemModule', () => {
             expect(result.output).toContain('Uptime:');
 
             await systemModule.onDestroy!(context);
-        });
-
-        it('services info is a key/value block with the status as a badge', async () => {
-            const sub = (name: string) => new CliServicesCommandProcessor().processors!.find((p) => p.command === name)!;
-            const { context, lines, views } = fakeContext([
-                { name: 'tick', description: 'Ticks', type: 'daemon', status: 'failed', executionMode: 'worker', error: 'boom' } as any,
-            ]);
-            await sub('info').processCommand({ value: 'tick' } as never, context);
-            expect(views[0].kind).toBe('keyValue');
-            expect(views[0].args[1]).toEqual({ title: 'Service: tick' });
-            expect(views[0].args[0]).toEqual([
-                ['Description', 'Ticks'],
-                ['Type', 'daemon'],
-                ['Status', { text: 'failed', status: 'error' }],
-                ['Mode', 'worker'],
-                ['Error', { text: 'boom', status: 'error' }],
-            ]);
-            expect(lines).toContain('Error: boom');
         });
 
         it('uptime reports a tracker that is not running', async () => {

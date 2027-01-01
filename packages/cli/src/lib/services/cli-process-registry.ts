@@ -45,6 +45,7 @@ export class CliProcessRegistry implements ICliProcessRegistry {
         if (entry && entry.status === 'running') {
             entry.status = 'completed';
             entry.exitCode = exitCode;
+            entry.endTime = Date.now();
         }
         if (this._currentPid === pid) {
             this._currentPid = undefined;
@@ -56,6 +57,7 @@ export class CliProcessRegistry implements ICliProcessRegistry {
         if (entry && entry.status === 'running') {
             entry.status = 'failed';
             entry.exitCode = -1;
+            entry.endTime = Date.now();
         }
         if (this._currentPid === pid) {
             this._currentPid = undefined;
@@ -74,6 +76,7 @@ export class CliProcessRegistry implements ICliProcessRegistry {
         entry.abortController.abort();
         entry.status = 'killed';
         entry.exitCode = -9;
+        entry.endTime = Date.now();
         if (this._currentPid === pid) {
             this._currentPid = undefined;
         }
