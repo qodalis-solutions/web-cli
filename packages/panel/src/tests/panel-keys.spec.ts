@@ -71,6 +71,7 @@ describe('terminal keys', () => {
             'Ctrl+E',
             'Ctrl+U',
             'Ctrl+K',
+            'Ctrl+R',
             'Ctrl+W',
             'Ctrl+Y',
             'Ctrl+D',

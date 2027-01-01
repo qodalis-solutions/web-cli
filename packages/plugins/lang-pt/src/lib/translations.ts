@@ -1472,4 +1472,9 @@ export const ptTranslations: Record<string, string> = {
     'cli.view.status.off': 'desativado',
     'cli.view.status.warning': 'aviso',
     'cli.view.status.error': 'falhou',
+    'cli.overlay.history': 'Histórico',
+    'cli.overlay.commands': 'Comandos',
+    'cli.overlay.empty': 'Sem resultados',
+    'cli.overlay.hint': 'Enter inserir · Esc fechar',
+    'cli.overlay.filter': 'Filtrar',
 };

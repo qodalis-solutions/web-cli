@@ -1479,4 +1479,9 @@ export const esTranslations: Record<string, string> = {
     'cli.view.status.off': 'desactivado',
     'cli.view.status.warning': 'advertencia',
     'cli.view.status.error': 'fallido',
+    'cli.overlay.history': 'Historial',
+    'cli.overlay.commands': 'Comandos',
+    'cli.overlay.empty': 'Sin coincidencias',
+    'cli.overlay.hint': 'Intro insertar · Esc cerrar',
+    'cli.overlay.filter': 'Filtrar',
 };

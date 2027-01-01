@@ -387,6 +387,14 @@ export class CliExecutionContext
         if (termEl) {
             this.windowKeydownListener = (event: KeyboardEvent) => {
                 if (!termEl.contains(document.activeElement)) return;
+                if (
+                    event.metaKey &&
+                    !event.ctrlKey &&
+                    !event.altKey &&
+                    event.key.toLowerCase() === 'k'
+                ) {
+                    event.preventDefault();
+                }
                 if (event.ctrlKey && !event.altKey && !event.metaKey) {
                     const key = event.key.toLowerCase();
                     if (
@@ -503,6 +511,7 @@ export class CliExecutionContext
      * command, and shows a new prompt afterwards.
      */
     async submitCommand(command: string): Promise<void> {
+        (this.modeStack[0] as CommandLineMode | undefined)?.closeOverlays?.();
         // The cursor leaves the prompt; the next prompt sets its row again
         this.lineRenderer.endLine();
         // `2` right after a server command that offered numbered actions runs action 2

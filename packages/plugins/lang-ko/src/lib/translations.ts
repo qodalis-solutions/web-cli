@@ -1331,4 +1331,9 @@ export const koTranslations: Record<string, string> = {
     'cli.view.status.off': '꺼짐',
     'cli.view.status.warning': '경고',
     'cli.view.status.error': '실패',
+    'cli.overlay.history': '기록',
+    'cli.overlay.commands': '명령',
+    'cli.overlay.empty': '일치 항목 없음',
+    'cli.overlay.hint': 'Enter 삽입 · Esc 닫기',
+    'cli.overlay.filter': '필터',
 };

@@ -72,6 +72,8 @@ describe('Suggestions', () => {
             printBelowPrompt: (lines) => printed.push(lines),
             globals: () => globals,
             hideGhost: () => ghostHides++,
+            history: () => [],
+            setLine: () => {},
         }) as SuggestionsHost;
 
     beforeEach(() => {

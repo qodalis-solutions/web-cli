@@ -86,6 +86,11 @@ export class CommandLineMode implements IInputMode {
         this.suggest = undefined;
     }
 
+    /** @internal a command starts: the popover and the picker close */
+    closeOverlays(): void {
+        this.suggest?.close();
+    }
+
     /** Loads the overlay chunk on first use; a failed load or build gives `undefined`. */
     private suggestions(): Promise<Suggestions | undefined> {
         const p: Promise<Suggestions | undefined> = (this.loading ??=
@@ -234,6 +239,20 @@ export class CommandLineMode implements IInputMode {
             return false;
         }
 
+        const k = event.ctrlKey || event.metaKey ? event.code : '';
+        if (
+            !this.isExecutingCommand &&
+            !event.altKey &&
+            ((k === 'KeyR' && event.ctrlKey) ||
+                (k === 'KeyK' && !this.host.lineBuffer.text))
+        ) {
+            event.preventDefault();
+            void this.suggestions().then((s) =>
+                s?.openPicker(k === 'KeyR' ? 'history' : 'commands'),
+            );
+            return false;
+        }
+
         if (
             event.shiftKey &&
             (event.code === 'ArrowLeft' || event.code === 'ArrowRight')
@@ -276,7 +295,8 @@ export class CommandLineMode implements IInputMode {
         this.host.lineRenderer.endLine();
     }
 
-    private handleInputText(text: string): void {
+    /** @internal */
+    handleInputText(text: string): void {
         text = text.replace(/[\r\n\t]+/g, '');
         this.clearGhostText();
         this.clearHistorySearch();

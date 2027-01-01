@@ -1375,4 +1375,9 @@ export const roTranslations: Record<string, string> = {
     'cli.view.status.off': 'dezactivat',
     'cli.view.status.warning': 'avertisment',
     'cli.view.status.error': 'eșuat',
+    'cli.overlay.history': 'Istoric',
+    'cli.overlay.commands': 'Comenzi',
+    'cli.overlay.empty': 'Nicio potrivire',
+    'cli.overlay.hint': 'Enter inserează · Esc închide',
+    'cli.overlay.filter': 'Filtrează',
 };

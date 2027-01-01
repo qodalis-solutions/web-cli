@@ -1329,4 +1329,9 @@ export const jaTranslations: Record<string, string> = {
     'cli.view.status.off': 'オフ',
     'cli.view.status.warning': '警告',
     'cli.view.status.error': '失敗',
+    'cli.overlay.history': '履歴',
+    'cli.overlay.commands': 'コマンド',
+    'cli.overlay.empty': '一致なし',
+    'cli.overlay.hint': 'Enter 挿入 · Esc 閉じる',
+    'cli.overlay.filter': '絞り込み',
 };

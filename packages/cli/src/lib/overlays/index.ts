@@ -63,5 +63,10 @@ export function createSuggestions(mode: CommandLineMode): Suggestions {
             mode.applyCompletion(replacement, c.tokenStart, c.token, partial);
         },
         printBelowPrompt: (lines) => mode.printBelowPrompt(lines),
+        history: () => host.commandHistory.getHistory(),
+        setLine: (text) => {
+            host.lineBuffer.clear();
+            mode.handleInputText(text.replace(/[\r\n]+/g, ' '));
+        },
     });
 }

@@ -1309,4 +1309,9 @@ export const zhTranslations: Record<string, string> = {
     'cli.view.status.off': '已关闭',
     'cli.view.status.warning': '警告',
     'cli.view.status.error': '失败',
+    'cli.overlay.history': '历史',
+    'cli.overlay.commands': '命令',
+    'cli.overlay.empty': '无匹配项',
+    'cli.overlay.hint': 'Enter 插入 · Esc 关闭',
+    'cli.overlay.filter': '筛选',
 };

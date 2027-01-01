@@ -10,6 +10,8 @@ import { candidateLines } from './candidate-list';
 import { describeCandidates, resolvePath } from './describe-candidates';
 import { ListOverlay, OverlayItem } from './list-overlay';
 import { cursorCell, placeAtCell } from './overlay-position';
+import { Picker } from './picker';
+import { commandItems, historyItems } from './picker-sources';
 
 export interface SuggestionsHost {
     terminal: Terminal;
@@ -42,6 +44,10 @@ export interface SuggestionsHost {
     hideGhost(): void;
     /** Writes lines under the line and redraws the prompt. */
     printBelowPrompt(lines: string[]): void;
+    /** The command history, oldest first. */
+    history(): string[];
+    /** Puts `text` on the line (cursor at the end) as if it was typed. */
+    setLine(text: string): void;
 }
 
 const DEBOUNCE_MS = 120;
@@ -50,6 +56,7 @@ const MAX_ROWS = 8;
 /** The suggestion popover: opens by itself while typing a command or option, and on Tab. */
 export class Suggestions {
     private overlay?: ListOverlay;
+    private picker?: Picker;
     private timer?: ReturnType<typeof setTimeout>;
     private seq = 0;
     private dead = false;
@@ -62,7 +69,7 @@ export class Suggestions {
     constructor(private readonly host: SuggestionsHost) {
         this.subscriptions = [
             host.terminal.onResize(() => this.place()),
-            host.terminal.onScroll(() => this.close()),
+            host.terminal.onScroll(() => this.hide()),
         ];
     }
 
@@ -77,13 +84,13 @@ export class Suggestions {
     /** After text was typed: (re)opens or refreshes the popover once the typing paused. */
     typed(): void {
         clearTimeout(this.timer);
-        if (this.dead) {
+        if (this.dead || this.picker) {
             return;
         }
         this.timer = setTimeout(async () => {
             const { host } = this;
             if (host.mode() !== 'popover' || !host.isIdleAtPrompt()) {
-                this.close();
+                this.hide();
                 return;
             }
             if (!this.open && !this.suggestible()) {
@@ -105,7 +112,7 @@ export class Suggestions {
                   ) &&
                   (items.length > 1 || items[0].value !== context.token);
             if (!keep || !this.show(items, context, byTab)) {
-                this.close();
+                this.hide();
             }
         }, DEBOUNCE_MS);
     }
@@ -157,7 +164,7 @@ export class Suggestions {
             case '\u001B[A':
                 if (overlay.selectedIndex < 0) {
                     // Nothing chosen: Up walks the history
-                    this.close();
+                    this.hide();
                     return false;
                 }
                 overlay.move(-1);
@@ -168,17 +175,17 @@ export class Suggestions {
                 if (overlay.selectedIndex >= 0) {
                     return this.choose();
                 }
-                this.close();
+                this.hide();
                 return false;
             case '\u001B':
-                this.close();
+                this.hide();
                 return true;
             case '\u007F':
                 this.typed();
                 return false;
         }
         if (data < ' ' || data.startsWith('\u001B')) {
-            this.close();
+            this.hide();
         }
         return false;
     }
@@ -190,7 +197,54 @@ export class Suggestions {
         );
     }
 
+    /** Closes the popover and the picker. */
     close(): void {
+        this.hide();
+        this.picker?.close();
+    }
+
+    /** Opens the history search or the command palette (idle prompt only); again, Ctrl+R moves to the next entry. */
+    openPicker(kind: 'history' | 'commands'): void {
+        const { host } = this;
+        if (this.picker) {
+            if (kind === 'history') {
+                this.picker.next();
+            }
+            return;
+        }
+        if (this.dead || !host.isIdleAtPrompt()) {
+            return;
+        }
+        this.hide();
+        host.hideGhost();
+        const history = kind === 'history';
+        const t = (key: string, text: string) =>
+            host.translator.t(`cli.overlay.${key}`, text);
+        let accepted = false;
+        this.picker = new Picker({
+            container: host.container,
+            terminal: host.terminal,
+            title: history ? t('history', 'History') : t('commands', 'Commands'),
+            hint: t('hint', 'Enter insert \u00B7 Esc close'),
+            emptyText: t('empty', 'No matches'),
+            filterLabel: t('filter', 'Filter'),
+            items: history
+                ? historyItems(host.history())
+                : commandItems(host.registry, host.translator),
+            onAccept: (item) => {
+                accepted = true;
+                host.setLine(history ? item.label : `${item.label} `);
+            },
+            onClose: () => {
+                this.picker = undefined;
+                if (!accepted && !this.dead) {
+                    host.hideGhost();
+                }
+            },
+        });
+    }
+
+    private hide(): void {
         this.seq++;
         this.byTab = false;
         clearTimeout(this.timer);
@@ -198,8 +252,8 @@ export class Suggestions {
     }
 
     destroy(): void {
-        this.close();
         this.dead = true;
+        this.close();
         this.subscriptions.forEach((s) => s.dispose());
         this.overlay?.destroy();
         this.overlay = undefined;
@@ -214,7 +268,7 @@ export class Suggestions {
     /** Accepts the selected (or first) item; false when the line moved on since the list was made. */
     private choose(): boolean {
         if (!this.fresh()) {
-            this.close();
+            this.hide();
             return false;
         }
         this.overlay!.accept();
@@ -304,7 +358,7 @@ export class Suggestions {
             maxRows: MAX_ROWS,
             label: host.translator.t('cli.suggestions.label', 'Suggestions'),
             onAccept: (item) => this.accept(item),
-            onDismiss: () => this.close(),
+            onDismiss: () => this.hide(),
         });
         this.context = context;
         this.at = {
@@ -328,7 +382,7 @@ export class Suggestions {
         const { host } = this;
         const context = this.context;
         const fresh = this.fresh();
-        this.close();
+        this.hide();
         if (context && fresh) {
             host.applyCompletion(item.id, context);
         }
@@ -339,7 +393,7 @@ export class Suggestions {
         const { overlay, context, host } = this;
         const cell = cursorCell(host.terminal);
         if (!overlay?.visible || !context || !cell) {
-            this.close();
+            this.hide();
             return;
         }
         const back = context.cursor - context.tokenStart;
