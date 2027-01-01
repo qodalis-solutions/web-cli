@@ -2272,8 +2272,16 @@ await context.backgroundServices.start('heartbeat');</code></pre>
           <td>Stop a service</td>
         </tr>
         <tr>
+          <td><code>services restart &lt;name&gt;</code></td>
+          <td>Restart a service</td>
+        </tr>
+        <tr>
           <td><code>services logs &lt;name&gt;</code></td>
           <td>View service log buffer</td>
+        </tr>
+        <tr>
+          <td><code>services info &lt;name&gt;</code></td>
+          <td>Status, PID, start time and last log of a service; <code>--tabs</code> (<code>-t</code>) browses the details and the log as two tabs, <strong>Overview</strong> and <strong>Logs</strong></td>
         </tr>
       </tbody>
     </table>

@@ -693,6 +693,9 @@
   "docs.panel-api.prop-position": "面板位置：'top'、'bottom'、'left'、'right' 或 'floating'（窗口）。",
   "docs.panel-api.prop-floating": "浮动面板的初始大小。用户拖动或调整后的矩形会被保存，并优先于此值。",
   "docs.panel-api.prop-look": "面板中所有终端的外观：'modern'（默认）或 'legacy'（3.6 的外观）。",
+  "docs.panel-api.prop-persistTabs": "刷新后恢复标签页（标题、顺序、活动标签页、窗格布局）；正在运行的命令和回滚缓冲区不会保留。仅在挂载时读取一次。",
+  "docs.panel-api.prop-panelId": "在存储键中给面板命名，使同一页面上的多个面板各自保留自己的标签页。仅在挂载时读取一次。",
+  "docs.panel-api.prop-tabShortcuts": "焦点在面板内时的键盘快捷键：Alt+1…9（9 为最后一个标签页）、Alt+T 新建标签页、Alt+W 关闭、Alt+Shift+T 重新打开最近关闭的标签页、Alt+Shift+←/→ 移动活动标签页。",
   "docs.panel-api.prop-dimensions": "面板高度（top/bottom）或宽度（left/right），单位为像素。",
   "docs.panel-api.framework-usage": "各框架的用法",
   "docs.panel-api.angular-imperative": "Angular — 命令式（ViewChild）",
@@ -1020,6 +1023,6 @@
   "docs.core-concepts.view.pipes": "在管道、文件或 <code>$(...)</code> 中，同样的调用写出纯数据：表头和各行以两个空格连接，<code>key: value</code> 行，以及简单的列表项。提示会被省略，错误从不被捕获。当命令有更适合机器的形式时，请使用 <code>context.process.output(...)</code>。",
   "docs.core-concepts.view.tasks": "<code>context.view.tasks({ title })</code> 显示任务的实时列表，每个任务可以是等待、进行中（旋转图标或进度条）、完成、失败或跳过。用 <code>list.add(label)</code> 添加任务，用 <code>start</code>、<code>progress</code>、<code>succeed</code>、<code>fail</code> 和 <code>skip</code> 更新，并始终调用 <code>await list.done()</code>。在管道、文件或窄于 30 列的终端中，每完成一个任务写一行。输出辅助程序无法加载时会被拒绝。",
   "docs.core-concepts.view.compat": "writer 方法仍然可用，外观不变。<code>context.view</code> 需要 3.7 或更高版本的宿主。",
-  "docs.core-concepts.view.tabs": "<code>context.view.tabs(tabs, { title, initial, onChange })</code> 以标签页显示多个视图：←/→ 或 Tab 切换，1–9 跳转，↑/↓ 滚动，<code>q</code> 关闭。标签页是 <code>{ title, badge?, render(view, writer) }</code>；<code>render</code> 用相同的 <code>view</code> 方法绘制，在标签页第一次显示时运行（较慢的显示 <code>Loading…</code>，其他标签页仍可使用）。它返回关闭时所显示标签页的索引，按 Ctrl+C 后返回 <code>null</code>。关闭后该标签页留在回滚缓冲区中。在管道、文件中或只有一个标签页时，会在标题下输出每个标签页，不带边框。",
-  "docs.core-concepts.input-reader.form-sections": "给字段设置 <code>section</code>，表单会把各分区显示为标签页：Ctrl+←/→ 或 PageUp/PageDown 切换分区，在分区最后一个字段后按 Tab 进入下一个分区，提交时会验证所有分区，并用 <code>!</code> 标出有错误的分区。<code>generalLabel</code> 是没有分区的字段所在分区的名称（默认 <code>General</code>）。"
+  "docs.core-concepts.view.tabs": "<code>context.view.tabs(tabs, { title, initial, onChange })</code> 以标签页显示多个视图：←/→ 或 Tab 切换，1–9 跳转，↑/↓ 滚动，<code>q</code> 关闭。标签页是 <code>{ title, badge?, render(view, writer) }</code>；<code>render</code> 用相同的 <code>view</code> 方法绘制，在标签页第一次显示时运行（较慢的显示 <code>Loading…</code>，其他标签页仍可使用）。它返回关闭时所显示标签页的索引，按 Ctrl+C 后返回 <code>null</code>。视图像分页器一样在备用屏幕上打开，关闭时会把所显示的标签页输出到普通屏幕。在管道、文件中或只有一个标签页时，会在标题下输出每个标签页，不带边框。",
+  "docs.core-concepts.input-reader.form-sections": "给字段设置 <code>section</code>，表单会把各分区显示为标签页：Ctrl+←/→ 或 PageUp/PageDown 切换分区，在分区最后一个字段后按 Tab 进入下一个分区，提交时会验证所有分区，并用 <code>!</code> 标出有错误的分区。<code>generalLabel</code> 是没有分区的字段所在分区的名称（默认 <code>General</code>）。提示行显示为 <code>tab next · pgdn section · ctrl+s submit · esc cancel</code>。"
 }

@@ -693,6 +693,9 @@
   "docs.panel-api.prop-position": "パネルの位置：'top'、'bottom'、'left'、'right'、'floating'（ウィンドウ）のいずれか。",
   "docs.panel-api.prop-floating": "フローティングパネルの初期サイズ。ユーザーがドラッグまたはリサイズした矩形は保存され、こちらより優先されます。",
   "docs.panel-api.prop-look": "パネル内のすべてのターミナルの見た目：'modern'（既定）または 'legacy'（3.6 の見た目）。",
+  "docs.panel-api.prop-persistTabs": "再読み込みの後にタブ（タイトル、順序、アクティブなタブ、ペインの配置）を復元します。実行中のコマンドとスクロールバックは保持されません。マウント時に一度だけ読み取られます。",
+  "docs.panel-api.prop-panelId": "ストレージのキーにパネルの名前を付け、1 ページに複数のパネルがあっても各パネルが自分のタブを保てるようにします。マウント時に一度だけ読み取られます。",
+  "docs.panel-api.prop-tabShortcuts": "フォーカスがパネル内にあるときのキーボードショートカット：Alt+1…9（9 は最後のタブ）、Alt+T で新しいタブ、Alt+W で閉じる、Alt+Shift+T で最後に閉じたタブを開き直す、Alt+Shift+←/→ でアクティブなタブを移動。",
   "docs.panel-api.prop-dimensions": "パネルの高さ（top/bottom の場合）または幅（left/right の場合）。ピクセル単位。",
   "docs.panel-api.framework-usage": "フレームワークごとの使い方",
   "docs.panel-api.angular-imperative": "Angular — 命令型（ViewChild）",
@@ -1020,6 +1023,6 @@
   "docs.core-concepts.view.pipes": "パイプ、ファイル、<code>$(...)</code> では、同じ呼び出しがプレーンなデータを書き出します。見出しと行は 2 つのスペースで区切られ、<code>key: value</code> の行、単純なリスト項目になります。ヒントは省かれ、エラーは取り込まれません。コマンドに機械向けのより良い形がある場合は <code>context.process.output(...)</code> を使ってください。",
   "docs.core-concepts.view.tasks": "<code>context.view.tasks({ title })</code> は、待機中・実行中（スピナーまたは進捗バー）・完了・失敗・スキップのいずれかであるタスクのライブリストを表示します。<code>list.add(label)</code> でタスクを追加し、<code>start</code>、<code>progress</code>、<code>succeed</code>、<code>fail</code>、<code>skip</code> で更新し、最後に必ず <code>await list.done()</code> を呼びます。パイプ、ファイル、30 桁未満の端末では、終わったタスクごとに 1 行を書きます。出力ヘルパーを読み込めないときは reject されます。",
   "docs.core-concepts.view.compat": "writer のメソッドは引き続き動作し、見た目も変わりません。<code>context.view</code> にはホストのバージョン 3.7 以降が必要です。",
-  "docs.core-concepts.view.tabs": "<code>context.view.tabs(tabs, { title, initial, onChange })</code> は複数のビューをタブで表示します。←/→ または Tab で切り替え、1–9 でジャンプ、↑/↓ でスクロール、<code>q</code> で閉じます。タブは <code>{ title, badge?, render(view, writer) }</code> で、<code>render</code> は同じ <code>view</code> メソッドで描画し、タブが初めて表示されたときに実行されます（遅いタブは <code>Loading…</code> を表示し、他のタブは使えます）。閉じたときに表示していたタブの番号を返し、Ctrl+C の後は <code>null</code> を返します。閉じるとそのタブがスクロールバックに残ります。パイプ、ファイル、またはタブが 1 つのときは、枠なしで各タブをタイトルの下に出力します。",
-  "docs.core-concepts.input-reader.form-sections": "フィールドに <code>section</code> を付けると、フォームはセクションをタブで表示します。Ctrl+←/→ または PageUp/PageDown でセクションを切り替え、セクションの最後のフィールドの後で Tab を押すと次のセクションへ進み、送信時にすべてのセクションを検証してエラーのあるものに <code>!</code> を付けます。<code>generalLabel</code> はセクションのないフィールドのセクション名です（既定は <code>General</code>）。"
+  "docs.core-concepts.view.tabs": "<code>context.view.tabs(tabs, { title, initial, onChange })</code> は複数のビューをタブで表示します。←/→ または Tab で切り替え、1–9 でジャンプ、↑/↓ でスクロール、<code>q</code> で閉じます。タブは <code>{ title, badge?, render(view, writer) }</code> で、<code>render</code> は同じ <code>view</code> メソッドで描画し、タブが初めて表示されたときに実行されます（遅いタブは <code>Loading…</code> を表示し、他のタブは使えます）。閉じたときに表示していたタブの番号を返し、Ctrl+C の後は <code>null</code> を返します。ビューはページャーのように代替画面で開き、閉じると表示していたタブが通常の画面に出力されます。パイプ、ファイル、またはタブが 1 つのときは、枠なしで各タブをタイトルの下に出力します。",
+  "docs.core-concepts.input-reader.form-sections": "フィールドに <code>section</code> を付けると、フォームはセクションをタブで表示します。Ctrl+←/→ または PageUp/PageDown でセクションを切り替え、セクションの最後のフィールドの後で Tab を押すと次のセクションへ進み、送信時にすべてのセクションを検証してエラーのあるものに <code>!</code> を付けます。<code>generalLabel</code> はセクションのないフィールドのセクション名です（既定は <code>General</code>）。ヒント行には <code>tab next · pgdn section · ctrl+s submit · esc cancel</code> と表示されます。"
 }
