@@ -361,33 +361,18 @@ export class CliGuidCommandProcessor implements ICliCommandProcessor {
                         variant = 'Future (reserved)';
                     }
 
-                    writer.writeln(
-                        writer.wrapInColor(
-                            '── UUID Details ──',
-                            CliForegroundColor.Cyan,
-                        ),
+                    await context.view.keyValue(
+                        [
+                            ['Input', input],
+                            ['Version', isNil ? 'nil' : version !== null ? `v${version}` : 'unknown'],
+                            ['Variant', variant],
+                        ],
+                        { title: 'UUID Details' },
                     );
-                    writer.writeln();
-                    writer.writeln(
-                        `  ${writer.wrapInColor('Input:', CliForegroundColor.Yellow)}     ${input}`,
+                    await context.view.keyValue(
+                        GUID_FORMATS.map((fmt): [string, string] => [fmt, formatGUID(lower, fmt)]),
+                        { title: 'Formats' },
                     );
-                    writer.writeln(
-                        `  ${writer.wrapInColor('Version:', CliForegroundColor.Yellow)}   ${isNil ? 'nil' : version !== null ? `v${version}` : 'unknown'}`,
-                    );
-                    writer.writeln(
-                        `  ${writer.wrapInColor('Variant:', CliForegroundColor.Yellow)}   ${variant}`,
-                    );
-                    writer.writeln();
-                    writer.writeln(
-                        `  ${writer.wrapInColor('Formats:', CliForegroundColor.Yellow)}`,
-                    );
-
-                    for (const fmt of GUID_FORMATS) {
-                        const formatted = formatGUID(lower, fmt);
-                        writer.writeln(
-                            `    ${writer.wrapInColor(fmt.padEnd(14), CliForegroundColor.Cyan)} ${formatted}`,
-                        );
-                    }
 
                     context.process.output({
                         input,

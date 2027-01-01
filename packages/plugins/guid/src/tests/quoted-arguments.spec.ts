@@ -20,4 +20,15 @@ describe('guid with quoted arguments', () => {
         const result = await harness.execute(`guid compare '${uuid}' "${uuid.toUpperCase()}"`);
         expect(result.output).toContain('The UUIDs are equal');
     });
+
+    it('inspect shows the details and the formats as key/value blocks', async () => {
+        const result = await harness.execute(`guid inspect ${uuid}`);
+        expect(result.output).toContain('Version: v4');
+        const kinds = harness.views.map((v) => v.kind);
+        expect(kinds).toEqual(['keyValue', 'keyValue']);
+        expect((harness.views[0].args[0] as [string, string][]).map((e) => e[0])).toEqual(['Input', 'Version', 'Variant']);
+        expect(harness.views[0].args[1]).toEqual({ title: 'UUID Details' });
+        expect(harness.views[1].args[1]).toEqual({ title: 'Formats' });
+        expect((harness.views[1].args[0] as [string, string][]).length).toBeGreaterThan(2);
+    });
 });
