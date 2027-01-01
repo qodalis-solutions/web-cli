@@ -1163,17 +1163,21 @@ describe('data explorer workbench commands', () => {
             expect(fc.plain()).toContain('ROW <binary 4.2 KB>');
         });
 
-        it('shows nulls empty and cuts nested values to a compact JSON cell', async () => {
+        it('shows nulls as a muted NULL, empty strings empty, and cuts nested values to a compact JSON cell', async () => {
             const nested = { a: 'x'.repeat(100), b: [1, 2, 3] };
             fc.on('POST', '/execute', json(okResult({
-                columns: ['n', 'doc'],
-                rows: [[null, nested]],
+                columns: ['n', 'doc', 'e'],
+                rows: [[null, nested, '']],
             })));
             await fc.open();
             await fc.type('SELECT n, doc FROM t;');
             const row = fc.out.find((l) => l.startsWith('ROW '))!;
             const cells = row.slice(4).split(' | ');
-            expect(cells[0]).toBe('');
+            expect(cells[0]).toBe('NULL');
+            expect(cells[2]).toBe('');
+            const [raw] = fc.tableRows[fc.tableRows.length - 1];
+            expect(raw[0]).toEqual({ text: 'NULL', style: 'muted' });
+            expect(raw[2]).toEqual({ text: '' });
             expect(cells[1].length).toBe(50);
             expect(cells[1].startsWith('{"a":"xxxx')).toBeTrue();
             expect(cells[1].endsWith('...')).toBeTrue();

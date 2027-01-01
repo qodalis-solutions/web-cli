@@ -1,7 +1,6 @@
 import { CliViewColumn, ICliExecutionContext } from '@qodalis/cli-core';
 import { DataExplorerResult, DataExplorerResultSet } from '../models/data-explorer-types';
-import { csvCell, gridCell, hasDuplicateColumns } from '../formatters/cell';
-import { isNumericType } from '../formatters/cell';
+import { csvCell, hasDuplicateColumns, isNumericType, resultCell } from '../formatters/cell';
 import { sanitize, sanitizeLine } from '../sanitize';
 
 /** A number as `1,204`. */
@@ -84,7 +83,7 @@ export async function writeSet(context: ICliExecutionContext, set: DataExplorerR
             header: sanitizeLine(c),
             ...(isNumericType(set.columnTypes?.[i]) ? { align: 'right' as const } : {}),
         })),
-        rows.map((row) => columns.map((_, i) => gridCell(row[i]))),
+        rows.map((row) => columns.map((_, i) => resultCell(row[i]))),
     );
     writer.writeln(`${sanitizeLine(set.rowCount)} ${set.rowCount === 1 ? 'row' : 'rows'} (${sanitizeLine(set.executionTime)}ms)`);
     if (set.truncated) writer.writeln('(results truncated)');

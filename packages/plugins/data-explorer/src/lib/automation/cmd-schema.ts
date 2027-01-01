@@ -1,4 +1,3 @@
-import { CliForegroundColor } from '@qodalis/cli-core';
 import * as api from '../api';
 import {
     DataExplorerBrowseResult,
@@ -108,7 +107,7 @@ async function writeSource(inv: Invocation, s: DataExplorerSourceInfo): Promise<
     }
     if (s.templates?.length) {
         await heading(inv.context, 'Templates');
-        for (const t of s.templates) writer.writeln(`  ${sanitizeLine(t.name)}${t.description ? ` - ${sanitizeLine(t.description)}` : ''}`);
+        await inv.context.view.list(s.templates.map((t) => `${sanitizeLine(t.name)}${t.description ? ` - ${sanitizeLine(t.description)}` : ''}`));
     }
 }
 

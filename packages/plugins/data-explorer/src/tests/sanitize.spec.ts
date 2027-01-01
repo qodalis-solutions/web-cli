@@ -1,5 +1,5 @@
 import { sanitize, sanitizeLine } from '../lib/sanitize';
-import { cellText, csvCell, formatSize, gridCell, isBinaryValue, tableCell } from '../lib/formatters/cell';
+import { cellText, csvCell, formatSize, gridCell, isBinaryValue, resultCell, tableCell } from '../lib/formatters/cell';
 import { formatPlan } from '../lib/formatters/plan-formatter';
 import { formatTable } from '../lib/formatters/table-formatter';
 import { formatCsv } from '../lib/formatters/csv-formatter';
@@ -38,6 +38,15 @@ describe('cell formatting', () => {
         expect(cellText({ a: [1, 2] })).toBe('{"a":[1,2]}');
         expect(tableCell({ a: 'x'.repeat(80) }, 20).length).toBe(20);
         expect(gridCell('y'.repeat(80)).length).toBe(80);
+    });
+
+    it('result cells: null is a muted NULL, an empty string an empty cell, the rest as in the grid', () => {
+        expect(resultCell(null)).toEqual({ text: 'NULL', style: 'muted' });
+        expect(resultCell(undefined)).toEqual({ text: 'NULL', style: 'muted' });
+        expect(resultCell('')).toEqual({ text: '' });
+        expect(resultCell(0)).toBe('0');
+        expect(resultCell('abc')).toBe('abc');
+        expect(resultCell({ a: 1 })).toBe('{"a":1}');
     });
 
     it('csv: nested as JSON, bytes as text, quoting and control characters', () => {

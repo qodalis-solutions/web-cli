@@ -1,3 +1,4 @@
+import { CliViewCell } from '@qodalis/cli-core';
 import { sanitize, sanitizeLine } from '../sanitize';
 
 /** A binary value as the servers send it: the first bytes as base64 and the full size. */
@@ -41,6 +42,13 @@ export function tableCell(value: unknown, width = 50): string {
 /** A cell of the console's table: only nested values are cut (to the column width); the terminal fits the rest. */
 export function gridCell(value: unknown): string {
     return typeof value === 'object' && value !== null && !isBinaryValue(value) ? tableCell(value) : cellText(value);
+}
+
+/** A value of a result in the view: a null is the muted word NULL, an empty string an empty cell, the rest as in {@link gridCell}. */
+export function resultCell(value: unknown): CliViewCell {
+    if (value === null || value === undefined) return { text: 'NULL', style: 'muted' };
+    const text = gridCell(value);
+    return text === '' ? { text: '' } : text;
 }
 
 /**

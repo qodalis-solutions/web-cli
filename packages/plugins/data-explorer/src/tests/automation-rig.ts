@@ -45,6 +45,8 @@ export class Rig {
     /** The context of the last line run, to abort it. */
     lastContext: any;
     servers = [{ name: 'srv', url: SERVER }];
+    /** Calls of `writer.writeTable`: a command that still uses it was not moved to `context.view` */
+    legacyTables = 0;
 
     constructor(options: { sources?: DataExplorerSourceInfo[] | false; files?: boolean; transfer?: boolean } = {}) {
         const processor = new CliDataExplorerCommandProcessor();
@@ -54,6 +56,11 @@ export class Rig {
         harness.createContext = (writer: unknown) => {
             const context = original(writer);
             context.options = { servers: this.servers };
+            // A command that still draws a table with the writer is a table that was not moved to the view
+            const writeTable = writer as { writeTable?: (...args: unknown[]) => void };
+            writeTable.writeTable = () => {
+                this.legacyTables++;
+            };
             const reader = context.reader;
             context.reader = new Proxy(reader, {
                 get: (target, key: string) => (...args: unknown[]) => {
@@ -127,6 +134,9 @@ export class Rig {
     async run(line: string): Promise<CliTestResult> {
         const before = this.harness.views.length;
         const result = await this.harness.execute(line);
+        if (this.legacyTables > 0) {
+            throw new Error(`"${line}" called writer.writeTable: draw tables with context.view.table`);
+        }
         // The tables of the view (as headers and rows of plain text), where the specs read `tables`
         const text = (cell: any): string => (cell === null || cell === undefined ? '' : typeof cell === 'object' ? cell.text : String(cell));
         (result as any).tables = this.harness.views

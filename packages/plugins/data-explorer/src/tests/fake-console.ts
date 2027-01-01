@@ -81,6 +81,8 @@ export async function settle(): Promise<void> {
  */
 export class FakeConsole {
     readonly out: string[] = [];
+    /** The rows of every table drawn through the view, as the command passed the cells */
+    readonly tableRows: unknown[][][] = [];
     readonly calls: FakeCall[] = [];
     readonly downloads: { name: string; blob: Blob }[] = [];
     readonly state: Record<string, unknown> = {};
@@ -110,6 +112,7 @@ export class FakeConsole {
         const cellText = (c: any): string => (c === null || c === undefined ? '' : typeof c === 'object' ? c.text : String(c));
         const view = {
             table: async (columns: any[], rows: any[][], options?: { title?: string; footer?: string }) => {
+                this.tableRows.push(rows);
                 if (options?.title) out.push(options.title);
                 out.push(`TABLE ${columns.map((c) => (typeof c === 'string' ? c : c.header)).join(' | ')}`);
                 for (const row of rows) out.push(`ROW ${row.map(cellText).join(' | ')}`);

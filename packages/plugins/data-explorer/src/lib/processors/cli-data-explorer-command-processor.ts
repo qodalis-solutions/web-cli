@@ -23,7 +23,7 @@ import {
     DataExplorerSourceInfo,
 } from '../models/data-explorer-types';
 import { formatCsv } from '../formatters';
-import { gridCell, hasDuplicateColumns, isNumericType } from '../formatters/cell';
+import { hasDuplicateColumns, isNumericType, resultCell } from '../formatters/cell';
 import { highlightLine } from '../syntax/highlighter';
 import * as api from '../api';
 import { chooseServer, dataBackend } from '../server-command';
@@ -844,7 +844,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                         header: sanitizeLine(c),
                         ...(isNumericType(result.columnTypes?.[i]) ? { align: 'right' as const } : {}),
                     })),
-                    rows.map((row) => columns.map((_, i) => gridCell(row[i]))),
+                    rows.map((row) => columns.map((_, i) => resultCell(row[i]))),
                 );
                 break;
             }
