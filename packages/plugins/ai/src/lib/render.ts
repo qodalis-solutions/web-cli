@@ -5,7 +5,6 @@ import { BlockRenderEnv, renderBlock } from '@qodalis/cli-server/internals';
 const DIM = '\x1b[2m';
 const RESET = '\x1b[0m';
 const RED = '\x1b[31m';
-const CYAN = '\x1b[36m';
 const BOLD = '\x1b[1m';
 
 /**
@@ -94,35 +93,67 @@ export class MarkdownStream {
     }
 }
 
-/** A tool call as one dim line: what it does and its arguments, cut to the terminal width. */
-export function toolCallLine(call: { name?: unknown; title?: unknown; args?: unknown }, cols: number): string {
-    const title = cleanLine(call.title || call.name, 80);
-    let args: string;
+export type ToolState = 'running' | 'done' | 'failed' | 'stopped';
+
+/** The glyph and colour of each state: the view's (running blue, done green, failed red, stopped muted). */
+const TOOL_GLYPHS: Record<ToolState, [string, string]> = {
+    running: ['\x1b[34m', '◐'],
+    done: ['\x1b[32m', '✓'],
+    failed: ['\x1b[31m', '✕'],
+    stopped: ['\x1b[90m', '○'],
+};
+
+/**
+ * A tool call as one line of at most `cols - 1` characters, so it is one row and can be rewritten in place:
+ * `  ◐ <title>  <detail>`; the detail is dim (red for a failure).
+ */
+export function toolLine(state: ToolState, title: unknown, detail: unknown, cols: number): string {
+    const [color, glyph] = TOOL_GLYPHS[state];
+    const width = Math.max(20, cols - 1);
+    const name = cleanLine(title, Math.max(10, Math.min(80, width - 6)));
+    const room = width - (4 + name.length + 2);
+    const text = cleanLine(detail);
+    const tail = text && room > 4 ? `  ${state === 'failed' ? RED : DIM}${text.length > room ? `${text.slice(0, room - 1)}…` : text}${RESET}` : '';
+    return `  ${color}${glyph}${RESET} ${name}${tail}`;
+}
+
+/** The arguments of a call as compact JSON, for {@link toolLine}; nothing when there are none. */
+export function argsText(args: unknown): string {
     try {
-        args = call.args && Object.keys(call.args as object).length ? cleanLine(JSON.stringify(call.args)) : '';
+        return args && typeof args === 'object' && Object.keys(args).length ? JSON.stringify(args) : '';
     } catch {
-        args = '';
+        return '';
     }
-    const room = Math.max(0, cols - title.length - 6);
-    const tail = args && room > 8 ? ` ${args.length > room ? `${args.slice(0, room - 1)}…` : args}` : '';
-    return `${DIM}  › ${title}${tail}${RESET}`;
 }
 
-/** The first line of a failed tool result. */
-export function toolErrorLine(text: unknown, cols: number): string {
-    return `${RED}  ✗ ${cleanLine(text, Math.max(20, cols - 6))}${RESET}`;
+/** `0.8s`, `12.4s`, `1m 5s`. */
+export function formatElapsed(ms: number): string {
+    const seconds = Math.max(0, ms) / 1000;
+    if (seconds < 60) return `${seconds.toFixed(1)}s`;
+    return `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`;
 }
 
-/** The heading of an approval. */
-export function approvalHeading(approval: { tool?: unknown; class?: unknown; args?: unknown }, cols: number): string[] {
-    const lines = [`${BOLD}${CYAN}Approval needed:${RESET} ${cleanLine(approval.tool, 60)} ${DIM}(${cleanLine(approval.class, 20)})${RESET}`];
-    try {
-        if (approval.args && Object.keys(approval.args as object).length) {
-            lines.push(`${DIM}  ${cleanLine(JSON.stringify(approval.args), Math.max(20, cols - 4))}${RESET}`);
+const MAX_ARGUMENT_LINES = 8;
+
+/** The heading of an approval and its arguments, one aligned `key   value` line per top-level key (at most 8). */
+export function approvalLines(approval: { class?: unknown; args?: unknown }, title: unknown, cols: number, labels: { heading: string; more: (n: number) => string }): string[] {
+    const kind = cleanLine(approval.class, 20);
+    const coloredKind = kind === 'destructive' ? `${BOLD}${RED}${kind}${RESET}` : kind === 'change' ? `\x1b[33m${kind}${RESET}` : kind;
+    const lines = [`  \x1b[33m! ${labels.heading}${RESET}   ${cleanLine(title, 60)}   ${coloredKind}`];
+    const args = approval.args && typeof approval.args === 'object' && !Array.isArray(approval.args) ? Object.entries(approval.args as Record<string, unknown>) : [];
+    const shown = args.slice(0, MAX_ARGUMENT_LINES);
+    const keys = shown.map(([k]) => cleanLine(k, 30));
+    const width = keys.reduce((n, k) => Math.max(n, k.length), 0);
+    shown.forEach(([, value], i) => {
+        let text: string;
+        try {
+            text = typeof value === 'string' ? value : (JSON.stringify(value) ?? String(value));
+        } catch {
+            text = '';
         }
-    } catch {
-        // arguments that cannot be shown are left out
-    }
+        lines.push(`    ${DIM}${keys[i].padEnd(width)}${RESET}   ${cleanLine(text, Math.max(10, cols - 8 - width))}`);
+    });
+    if (args.length > shown.length) lines.push(`    ${DIM}${labels.more(args.length - shown.length)}${RESET}`);
     return lines;
 }
 

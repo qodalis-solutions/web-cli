@@ -56,6 +56,10 @@ export class AiRig {
     readonly abortController = new AbortController();
     servers: { name: string; url: string }[] = [{ name: 'node', url: 'http://node.test' }];
     locale = 'de';
+    /** Output goes into a pipe, a file or `$(...)`: the writer says so as the engine's capturing writer does. */
+    muted = false;
+    /** The prompts `readLine` was asked with. */
+    readonly prompts: string[] = [];
     private routes = new Map<string, Handler[]>();
     readonly processor = new CliAiCommandProcessor();
     readonly context: ICliExecutionContext;
@@ -67,6 +71,7 @@ export class AiRig {
             connections.set(name, { config: { name, url: c.url }, connected: c.connected ?? true });
         }
         const text = (value: unknown) => this.out.push(String(value ?? ''));
+        const rigMuted = () => this.muted;
         const fetchImpl = (url: string, init: RequestInit = {}) => this.fetch(url, init);
         this.context = {
             options: { servers: this.servers },
@@ -88,6 +93,9 @@ export class AiRig {
                 getLocale: () => this.locale,
             },
             writer: {
+                get muted() {
+                    return rigMuted();
+                },
                 write: text,
                 writeln: text,
                 writeError: (m: string) => this.errors.push(m),
@@ -103,7 +111,10 @@ export class AiRig {
                     this.selects.push({ prompt, options });
                     return this.selectAnswers.length ? this.selectAnswers.shift()! : null;
                 },
-                readLine: async () => (this.lineAnswers.length ? this.lineAnswers.shift()! : null),
+                readLine: async (prompt?: string) => {
+                    this.prompts.push(String(prompt ?? ''));
+                    return this.lineAnswers.length ? this.lineAnswers.shift()! : null;
+                },
             },
             view: {
                 table: async (...args: unknown[]) => void this.views.push({ kind: 'table', args }),
