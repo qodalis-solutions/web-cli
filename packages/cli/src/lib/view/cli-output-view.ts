@@ -83,6 +83,7 @@ export class CliOutputView implements ICliOutputView {
         return {
             cols: hidden ? Infinity : cols > 0 ? cols : 80,
             color: !hidden,
+            captured: hidden,
             t: (key, fallback) => this.context.translator?.t(key, fallback) ?? fallback,
         };
     }

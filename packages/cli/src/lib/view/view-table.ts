@@ -1,5 +1,5 @@
 import { CliViewCell, CliViewColumn, CliViewTableOptions, stripAnsi, visibleLength } from '@qodalis/cli-core';
-import { cellView, CellView, ESCAPES, muted, strong, ViewEnv } from './view-style';
+import { capturedCell, cellView, CellView, clean, ESCAPES, muted, strong, ViewEnv } from './view-style';
 
 const GUTTER = 2;
 
@@ -121,6 +121,15 @@ export function renderTable(
     env: ViewEnv,
 ): string[] {
     const cols = columns.map((c) => (typeof c === 'string' ? { header: c } : c));
+    if (env.captured) {
+        // For programs: title, headers, one line per row, footer; two spaces between cells, no padding, no rule
+        return [
+            ...(options?.title ? [clean(options.title, env)] : []),
+            cols.map((c) => clean(c.header, env)).join('  '),
+            ...rows.map((row) => cols.map((_c, i) => capturedCell(row[i], env)).join('  ')),
+            ...(options?.footer ? [clean(options.footer, env)] : []),
+        ];
+    }
     const out: string[] = [];
     if (options?.title) out.push('', strong(options.title, env));
     if (rows.length === 0) {

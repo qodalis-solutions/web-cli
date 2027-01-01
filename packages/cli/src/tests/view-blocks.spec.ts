@@ -120,4 +120,15 @@ describe('view blocks', () => {
         expect(kv).toEqual(['Key  one', '     two']);
         expect(renderList(['a\nb'], undefined, env).map(strip)).toEqual(['• a', '  b']);
     });
+
+    const cap: ViewEnv = { cols: Infinity, color: false, captured: true, t: (_k, f) => f };
+
+    it('captured: key/value lines, lists without bullets, section and hint for programs', () => {
+        expect(renderKeyValue([['Size', '12'], ['Note', 'a\nb'], ['Empty', null]], { title: 'T' }, cap)).toEqual(['T', 'Size: 12', 'Note: a', 'b', 'Empty: ']);
+        expect(renderList(['a', { text: 'b' }], { title: 'T', ordered: true }, cap)).toEqual(['T', 'a', 'b']);
+        expect(renderSection('Title', cap)).toEqual(['Title']);
+        expect(renderHint('advice', cap)).toEqual([]);
+        expect(renderTree(tree, undefined, cap)).toEqual(['server', '├─ list              Linked servers', '├─ add <name> <url>  Link a server', '└─ health']);
+        expect(renderError('bad', { detail: 'why' }, cap).map(strip)).toEqual(['✕ bad', '  why']);
+    });
 });

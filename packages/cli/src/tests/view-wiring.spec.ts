@@ -100,8 +100,8 @@ describe('context.view wiring', () => {
         expect(root.view).toBe(root.view);
         const scope = createRunScope(root, { capture: true });
         expect(scope.context.view).not.toBe(root.view);
-        await root.view.hint('root');
-        await scope.context.view.hint('scope');
+        await root.view.section('root');
+        await scope.context.view.section('scope');
         expect(lines.join('\n')).toContain('root');
         expect(lines.join('\n')).not.toContain('scope');
         expect(scope.capture!.getCapturedText()).toContain('scope');

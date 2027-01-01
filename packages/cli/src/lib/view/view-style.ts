@@ -9,6 +9,8 @@ export interface ViewEnv {
     cols: number;
     /** `false` for captured output: no escape codes at all. */
     color: boolean;
+    /** Output for programs (a pipe, a file, `$(...)`, a captured run): plain data lines in the shapes the writer methods captured. */
+    captured?: boolean;
     t(key: string, fallback: string): string;
 }
 
@@ -75,6 +77,16 @@ export function cellView(cell: CliViewCell, env: ViewEnv): CellView {
             return link ? `\x1b]8;;${link}\x07${styled}\x1b]8;;\x07` : styled;
         },
     };
+}
+
+/** A cell as text for programs: empty cells are empty, one line. */
+export function capturedCell(cell: CliViewCell, env: ViewEnv): string {
+    return cell === null || cell === undefined || cell === '' ? '' : cellView(cell, env).text.replace(/\s*\r?\n\s*/g, ' ');
+}
+
+/** A cell as text for programs, its own line breaks kept. */
+export function capturedLines(cell: CliViewCell, env: ViewEnv): string[] {
+    return cell === null || cell === undefined || cell === '' ? [''] : cellView(cell, env).text.split('\n');
 }
 
 /** A cell as one drawn string. */

@@ -205,4 +205,19 @@ describe('context.view in a command line', () => {
         expect(count(terminal.shown, 'Bad thing')).toBe(1);
         expect(terminal.shown.join('\n')).not.toContain('Process exited');
     });
+
+    it('piped, a table is headers and rows, a key/value is key: value lines, a hint is absent', async () => {
+        registry.registerProcessor(proc('t2', (_c, x) => x.view.table(['A', 'B'], [['1', '2'], ['3', '4']])));
+        registry.registerProcessor(proc('kv', (_c, x) => x.view.keyValue([['Size', '12']])));
+        registry.registerProcessor(proc('hn', async (_c, x) => {
+            await x.view.hint('advice');
+            await x.view.section('Title');
+        }));
+        await executor.executeCommand('t2 | sink', ctx);
+        expect(String(piped).split('\n')).toEqual(['A  B', '1  2', '3  4']);
+        await executor.executeCommand('kv | sink', ctx);
+        expect(String(piped)).toBe('Size: 12');
+        await executor.executeCommand('hn | sink', ctx);
+        expect(String(piped)).toBe('Title');
+    });
 });

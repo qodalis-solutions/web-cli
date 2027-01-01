@@ -432,41 +432,64 @@ export interface HarnessViewCall {
     args: unknown[];
 }
 
-const cellText = (cell: CliViewCell): string =>
-    cell === null || cell === undefined || cell === '' ? '–' : typeof cell === 'object' ? cell.text : String(cell);
+/** A cell as the captured output of the real view shows it: empty cells are empty, a badge is its glyph and label. */
+const GLYPHS: Record<CliViewStatus, [string, string]> = {
+    success: ['●', 'ok'],
+    running: ['◐', 'running'],
+    pending: ['○', 'pending'],
+    off: ['○', 'off'],
+    warning: ['▲', 'warning'],
+    error: ['✕', 'failed'],
+};
+
+const cellText = (cell: CliViewCell): string => {
+    if (cell === null || cell === undefined || cell === '') return '';
+    if (typeof cell !== 'object') return String(cell).replace(/\s*\r?\n\s*/g, ' ');
+    const text = cell.status ? `${GLYPHS[cell.status][0]} ${cell.text || GLYPHS[cell.status][1]}` : cell.text;
+    return (cell.link ? `${text} (${cell.link})` : text).replace(/\s*\r?\n\s*/g, ' ');
+};
+
+/** The lines of a value, its own line breaks kept. */
+const cellLines = (cell: CliViewCell): string[] => (typeof cell === 'string' ? cell.split('\n') : [cellText(cell)]);
 
 function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall[]): ICliOutputView & { withContext(context: ICliExecutionContext): ICliOutputView } {
+    // Writes the shapes the real view writes for captured output (pipes, files): data lines for programs
     const record = (kind: HarnessViewCall['kind'], ...args: unknown[]) => views.push({ kind, args });
     const out = (...lines: string[]) => lines.forEach((l) => context.writer.writeln(l));
-    const walk = (nodes: { label: CliViewCell; detail?: string; children?: any[] }[], depth: number) => {
-        for (const n of nodes) {
-            out(`${'  '.repeat(depth)}${cellText(n.label)}${n.detail ? `  ${n.detail}` : ''}`);
-            if (n.children) walk(n.children, depth + 1);
-        }
-    };
+    const flatten = (nodes: { label: CliViewCell; detail?: string; children?: any[] }[], indent: string, top: boolean, lines: { text: string; detail?: string }[]) =>
+        nodes.forEach((n, i) => {
+            const last = i === nodes.length - 1;
+            lines.push({ text: (top ? '' : indent + (last ? '└─ ' : '├─ ')) + cellText(n.label), detail: n.detail });
+            if (n.children) flatten(n.children, top ? '' : indent + (last ? '   ' : '│  '), false, lines);
+        });
     return {
         async table(columns, rows, options) {
             record('table', columns, rows, options);
             if (options?.title) out(options.title);
-            if (rows.length === 0) return out(options?.empty ?? 'Nothing to show');
-            out(columns.map((c) => (typeof c === 'string' ? c : c.header)).join('\t'));
-            for (const row of rows) out(columns.map((_c, i) => cellText(row[i])).join('\t'));
+            out(columns.map((c) => (typeof c === 'string' ? c : c.header)).join('  '));
+            for (const row of rows) out(columns.map((_c, i) => cellText(row[i])).join('  '));
             if (options?.footer) out(options.footer);
         },
         async keyValue(entries, options) {
             record('keyValue', entries, options);
             if (options?.title) out(options.title);
-            for (const [k, v] of Array.isArray(entries) ? entries : Object.entries(entries)) out(`${k}: ${cellText(v)}`);
+            for (const [k, v] of Array.isArray(entries) ? entries : Object.entries(entries)) {
+                const [first, ...rest] = cellLines(v);
+                out(`${k}: ${first}`, ...rest);
+            }
         },
         async tree(nodes, options) {
             record('tree', nodes, options);
-            if (options?.title) out(options.title);
-            walk(nodes, 0);
+            if (options?.title) out('', options.title);
+            const lines: { text: string; detail?: string }[] = [];
+            flatten(nodes, '', true, lines);
+            const column = Math.max(0, ...lines.map((l) => (l.detail ? l.text.length : 0))) + 2;
+            for (const l of lines) out((l.detail ? l.text.padEnd(column) + l.detail : l.text).trimEnd());
         },
         async list(items, options) {
             record('list', items, options);
             if (options?.title) out(options.title);
-            items.forEach((item, i) => out(options?.ordered ? `${i + 1}. ${cellText(item)}` : `- ${cellText(item)}`));
+            for (const item of items) out(...cellLines(item));
         },
         async section(title) {
             record('section', title);
@@ -480,7 +503,6 @@ function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall
         },
         async hint(text) {
             record('hint', text);
-            out(text);
         },
         badge: (status: CliViewStatus, label?: string) => label ?? status,
         ready: async () => {},

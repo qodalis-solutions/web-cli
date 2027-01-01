@@ -1,5 +1,5 @@
 import { CliViewCell, CliViewTreeNode, stripAnsi, visibleLength } from '@qodalis/cli-core';
-import { cellText, cellView, clean, muted, paintStatus, strong, ViewEnv } from './view-style';
+import { capturedLines, cellText, cellView, clean, muted, paintStatus, strong, ViewEnv } from './view-style';
 import { truncate, wrapLines } from './view-table';
 
 const pad = (n: number) => ' '.repeat(Math.max(0, n));
@@ -12,6 +12,13 @@ export function renderKeyValue(
     options: { title?: string } | undefined,
     env: ViewEnv,
 ): string[] {
+    if (env.captured) {
+        const lines = (Array.isArray(entries) ? entries : Object.entries(entries)).flatMap(([k, v]) => {
+            const [first, ...rest] = capturedLines(v, env);
+            return [`${clean(k, env)}: ${first}`, ...rest];
+        });
+        return [...(options?.title ? [clean(options.title, env)] : []), ...lines];
+    }
     const pairs = (Array.isArray(entries) ? entries : Object.entries(entries)).map(([k, v]) => [clean(k, env), v] as [string, CliViewCell]);
     const keyWidth = pairs.reduce((w, [k]) => Math.max(w, visibleLength(k)), 0);
     const room = env.cols - keyWidth - 2;
@@ -72,6 +79,7 @@ export function renderTree(nodes: CliViewTreeNode[], options: { title?: string }
 
 /** `• ` (muted) or `1. ` numbers right-aligned to the widest; a line break in an item keeps the text under it. */
 export function renderList(items: CliViewCell[], options: { ordered?: boolean; title?: string } | undefined, env: ViewEnv): string[] {
+    if (env.captured) return [...(options?.title ? [clean(options.title, env)] : []), ...items.flatMap((item) => capturedLines(item, env))];
     const width = String(items.length).length;
     const out = titled(options?.title, env);
     items.forEach((item, i) => {
@@ -85,6 +93,7 @@ export function renderList(items: CliViewCell[], options: { ordered?: boolean; t
 
 /** A strong line with a blank line before it. */
 export function renderSection(title: string, env: ViewEnv): string[] {
+    if (env.captured) return [clean(title, env)];
     return ['', strong(title, env)];
 }
 
@@ -100,5 +109,7 @@ export function renderError(message: string, options: { detail?: string | string
 
 /** A muted `→ text` line. */
 export function renderHint(text: string, env: ViewEnv): string[] {
+    // Advice for a person: nothing for a program
+    if (env.captured) return [];
     return [muted(`→ ${text}`, env)];
 }

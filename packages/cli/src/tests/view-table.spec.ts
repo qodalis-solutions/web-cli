@@ -163,4 +163,27 @@ describe('view table', () => {
         const records = renderTable(['Name', 'Note'], [['a', 'one\ntwo']], undefined, { ...env, cols: 8 }).map(strip);
         expect(records).toEqual(['Name  a', 'Note  one', '      two']);
     });
+
+    const cap: ViewEnv = { cols: Infinity, color: false, captured: true, t: (_k, f) => f };
+
+    it('captured: headers and rows for programs, not padded, no rule', () => {
+        const rows = [['1', null], [{ text: 'ok', status: 'success' as const }, { text: 'docs', link: 'https://x.test' }], ['', 'long value here']];
+        expect(renderTable(['A', 'B'], rows, { title: 'T', footer: 'F' }, cap)).toEqual([
+            'T',
+            'A  B',
+            '1  ',
+            '● ok  docs (https://x.test)',
+            '  long value here',
+            'F',
+        ]);
+        expect(renderTable(['A', { header: 'B', truncate: 'end' }], [['1', 'y'.repeat(100)]], undefined, cap)).toEqual(['A  B', '1  ' + 'y'.repeat(100)]);
+        expect(renderTable(['A'], [], { empty: 'none' }, cap)).toEqual(['A']);
+        expect(renderTable(['A', 'B'], [['one\ntwo', 'x']], undefined, cap)).toEqual(['A  B', 'one two  x']);
+    });
+
+    it('an object cell draws its text as given, also when empty; only a bare empty value gets the dash', () => {
+        const lines = renderTable(['A', 'B'], [[{ text: '' }, ''], ['x', { text: '' }]], undefined, env).map(strip);
+        expect(lines[2]).toBe('   –');
+        expect(lines[3]).toBe('x');
+    });
 });
