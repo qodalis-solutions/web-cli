@@ -278,18 +278,15 @@ export class Suggestions {
         const box = onRow
             ? { ...cell, left: cell.left - back * cell.width }
             : cell;
-        const { left, top, maxWidth } = placeAtCell(
+        const { left, top, maxWidth, maxHeight } = placeAtCell(
             box,
-            {
-                width: overlay.element.offsetWidth,
-                height: overlay.element.offsetHeight,
-            },
+            overlay.natural(),
             {
                 width: host.container.clientWidth,
                 height: host.container.clientHeight,
             },
         );
-        overlay.placeAt({ left, top, maxWidth });
+        overlay.placeAt({ left, top, maxWidth, maxHeight });
     }
 }
 

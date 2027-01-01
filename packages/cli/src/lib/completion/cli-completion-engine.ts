@@ -188,7 +188,7 @@ export class CliCompletionEngine {
             } catch {
                 /* falls back to getCompletions */
             }
-            if (!items?.length) {
+            if (!items) {
                 items = (await p.getCompletions(ctx)).map((value) => ({
                     value,
                 }));

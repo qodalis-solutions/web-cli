@@ -3,15 +3,15 @@ import type { ITheme } from '@xterm/xterm';
 const STYLE_ATTR = 'data-qodalis-cli-overlay';
 
 const CSS = `
-.qd-overlay{position:absolute;z-index:20;box-sizing:content-box;overflow-y:auto;overflow-x:hidden;
+.qd-overlay{position:absolute;z-index:20;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;
 background:var(--cli-overlay-bg,var(--_cli-overlay-bg));color:var(--cli-overlay-text,var(--_cli-overlay-text));
-border:1px solid var(--cli-overlay-border,var(--_cli-overlay-border));border-radius:6px;
-box-shadow:0 6px 20px rgba(0,0,0,.35);font:12px/18px ui-monospace,Menlo,Consolas,monospace;padding:0;display:none}
+border-radius:6px;box-shadow:0 0 0 1px var(--cli-overlay-border,var(--_cli-overlay-border)),0 6px 20px rgba(0,0,0,.35);
+font:12px/18px ui-monospace,Menlo,Consolas,monospace;padding:0;display:none}
 .qd-overlay[data-visible]{display:block}
 .qd-overlay-row{display:flex;gap:12px;align-items:baseline;height:18px;padding:0 8px;cursor:pointer;white-space:nowrap}
 .qd-overlay-row[aria-selected=true]{background:var(--cli-overlay-selected-bg,var(--_cli-overlay-selected-bg))}
-.qd-overlay-label{flex:0 0 auto;color:var(--cli-overlay-accent,var(--_cli-overlay-accent))}
-.qd-overlay-desc{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--cli-overlay-muted,var(--_cli-overlay-muted))}
+.qd-overlay-label{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--cli-overlay-accent,var(--_cli-overlay-accent))}
+.qd-overlay-desc{flex:1 10 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--cli-overlay-muted,var(--_cli-overlay-muted))}
 .qd-overlay-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 `;
 
@@ -26,18 +26,28 @@ export function ensureOverlayStyles(doc: Document): void {
     (doc.head ?? doc.documentElement).appendChild(style);
 }
 
-const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const FUNC = /^rgba?\(\s*\d{1,3}(?:\s*,\s*\d{1,3}){2}(?:\s*,\s*[\d.]+)?\s*\)$/i;
 
+/** A colour that is safe to use as it is: hex of 3, 4, 6 or 8 digits, or rgb()/rgba(). */
+const usable = (c: string | undefined): c is string =>
+    !!c && (HEX.test(c) || FUNC.test(c));
+
+/** The red, green and blue of a usable colour. */
 const rgb = (c: string | undefined): [number, number, number] | undefined => {
-    if (!c || !HEX.test(c)) {
+    if (!usable(c)) {
         return undefined;
     }
-    let h = c.slice(1);
-    if (h.length === 3) {
-        h = h.replace(/./g, '$&$&');
+    if (c.startsWith('#')) {
+        let h = c.slice(1);
+        if (h.length <= 4) {
+            h = h.replace(/./g, '$&$&');
+        }
+        const n = parseInt(h.slice(0, 6), 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
     }
-    const n = parseInt(h, 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    const [r, g, b] = c.match(/\d+(?:\.\d+)?/g)!.map(Number);
+    return [r, g, b].map((v) => Math.min(255, v)) as [number, number, number];
 };
 
 const mix = (
@@ -51,21 +61,21 @@ const mix = (
 export function themeVariables(
     theme: ITheme | undefined,
 ): Record<string, string> {
-    const bg = rgb(theme?.background) ?? [30, 30, 30];
-    const fg = rgb(theme?.foreground) ?? [212, 212, 212];
+    // Background and foreground are used as a pair: when one is not usable, both are the constants
+    const pair = rgb(theme?.background) && rgb(theme?.foreground);
+    const bg = (pair && rgb(theme!.background)) || [30, 30, 30];
+    const fg = (pair && rgb(theme!.foreground)) || [212, 212, 212];
     const border = rgb(theme?.brightBlack) ?? [128, 128, 128];
     return {
         '--_cli-overlay-bg': mix(bg, fg, 0.06),
-        '--_cli-overlay-text':
-            theme?.foreground && rgb(theme.foreground)
-                ? theme.foreground
-                : '#d4d4d4',
-        '--_cli-overlay-muted': rgb(theme?.brightBlack)
+        '--_cli-overlay-text': pair ? theme!.foreground! : '#d4d4d4',
+        '--_cli-overlay-muted': usable(theme?.brightBlack)
             ? theme!.brightBlack!
             : '#808080',
-        '--_cli-overlay-accent': rgb(theme?.cyan) ? theme!.cyan! : '#4ec9d4',
+        '--_cli-overlay-accent': usable(theme?.cyan) ? theme!.cyan! : '#4ec9d4',
         '--_cli-overlay-border': `rgba(${border.join(',')},.4)`,
-        '--_cli-overlay-selected-bg':
-            theme?.selectionBackground ?? 'rgba(128,128,128,.3)',
+        '--_cli-overlay-selected-bg': usable(theme?.selectionBackground)
+            ? theme!.selectionBackground!
+            : 'rgba(128,128,128,.3)',
     };
 }

@@ -1,5 +1,8 @@
 import { ListOverlay, OverlayItem } from '../lib/overlays/list-overlay';
-import { ensureOverlayStyles } from '../lib/overlays/overlay-style';
+import {
+    ensureOverlayStyles,
+    themeVariables,
+} from '../lib/overlays/overlay-style';
 
 const items = (n: number): OverlayItem[] =>
     Array.from({ length: n }, (_, i) => ({
@@ -30,10 +33,24 @@ describe('ListOverlay', () => {
         overlays.push(o);
         return o;
     };
-    const down = (target: Element) =>
-        target.dispatchEvent(
-            new Event('pointerdown', { bubbles: true, cancelable: true }),
-        );
+    const pointer = (
+        type: string,
+        target: Element,
+        pointerType = 'mouse',
+        x = 0,
+        y = 0,
+    ) => {
+        const event = new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            pointerType,
+            clientX: x,
+            clientY: y,
+        });
+        target.dispatchEvent(event);
+        return event;
+    };
+    const down = (target: Element) => pointer('pointerdown', target);
     const rows = (o: ListOverlay) =>
         Array.from(o.element.querySelectorAll('[role=option]'));
 
@@ -136,6 +153,83 @@ describe('ListOverlay', () => {
         expect(dismissed).toBe(1);
     });
 
+    it('accepts a touch only when it ends where it began', () => {
+        const o = make();
+        o.setItems(items(4));
+        o.show();
+        const row = rows(o)[1];
+        pointer('pointerdown', row, 'touch', 10, 10);
+        pointer('pointerup', row, 'touch', 10, 40);
+        expect(accepted.length).toBe(0);
+        pointer('pointerdown', row, 'touch', 10, 10);
+        pointer('pointerup', row, 'touch', 12, 11);
+        expect(accepted.map((i) => i.id)).toEqual(['i1']);
+    });
+
+    it('does not accept a cancelled touch', () => {
+        const o = make();
+        o.setItems(items(2));
+        o.show();
+        const row = rows(o)[0];
+        pointer('pointerdown', row, 'touch', 1, 1);
+        pointer('pointercancel', row, 'touch', 1, 1);
+        pointer('pointerup', row, 'touch', 1, 1);
+        expect(accepted.length).toBe(0);
+    });
+
+    it('keeps the focus where it was on a row click', () => {
+        const o = make();
+        const input = document.createElement('textarea');
+        containers[0].appendChild(input);
+        o.setItems(items(2));
+        o.show();
+        input.focus();
+        const row = rows(o)[0];
+        const downEvent = pointer('pointerdown', row);
+        const mouseDown = new MouseEvent('mousedown', {
+            bubbles: true,
+            cancelable: true,
+        });
+        row.dispatchEvent(mouseDown);
+        row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect(downEvent.defaultPrevented).toBeTrue();
+        expect(mouseDown.defaultPrevented).toBeTrue();
+        expect(document.activeElement).toBe(input);
+    });
+
+    it('shows control characters and escape sequences as nothing', () => {
+        const o = make();
+        o.setItems([
+            {
+                id: 'a',
+                label: '\x1b[31mred',
+                description: 'x\x07y\x1b]0;t\x07z',
+            },
+        ]);
+        expect(rows(o)[0].textContent).toBe('redxyz');
+    });
+
+    it('hides when the items are removed and keeps the live region outside the list', () => {
+        const o = make();
+        o.setItems(items(2));
+        o.show();
+        expect(o.element.querySelector('[aria-live]')).toBeNull();
+        expect(
+            o.element.parentElement!.querySelector('[aria-live]'),
+        ).not.toBeNull();
+        o.setItems([]);
+        expect(o.visible).toBeFalse();
+    });
+
+    it('limits its height to the room it is given', () => {
+        const o = make(8);
+        o.setItems(items(20));
+        o.show();
+        o.placeAt({ left: 0, top: 0, maxHeight: 54 });
+        expect(o.element.getBoundingClientRect().height).toBe(54);
+        expect(o.natural().height).toBe(144);
+    });
+
     it('removes everything on destroy', () => {
         const o = make();
         o.setItems(items(2));
@@ -167,5 +261,23 @@ describe('ListOverlay', () => {
         expect(
             document.querySelectorAll('style[data-qodalis-cli-overlay]').length,
         ).toBe(1);
+    });
+
+    it('uses theme colours only when they are hex or rgb()', () => {
+        const v = themeVariables({
+            background: 'red',
+            foreground: '#ffffff',
+            selectionBackground: 'url(x)',
+            cyan: 'rgba(1, 2, 3, 0.5)',
+        });
+        // background is not usable: the pair falls back
+        expect(v['--_cli-overlay-text']).toBe('#d4d4d4');
+        expect(v['--_cli-overlay-selected-bg']).toBe('rgba(128,128,128,.3)');
+        expect(v['--_cli-overlay-accent']).toBe('rgba(1, 2, 3, 0.5)');
+        expect(
+            themeVariables({ background: '#000', foreground: '#ffff' })[
+                '--_cli-overlay-text'
+            ],
+        ).toBe('#ffff');
     });
 });

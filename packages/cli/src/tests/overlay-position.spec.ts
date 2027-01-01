@@ -48,6 +48,50 @@ describe('overlay-position', () => {
         expect(r.maxWidth).toBe(600);
     });
 
+    it('stays inside a small container and keeps the cursor row free', () => {
+        const r = placeAtCell(
+            { left: 40, top: 60, width: 8, height: 16 },
+            { width: 200, height: 144 },
+            { width: 600, height: 100 },
+        );
+        expect(r.top).toBeGreaterThanOrEqual(0);
+        expect(r.top + r.maxHeight).toBeLessThanOrEqual(100);
+        // the cursor row is 60..76
+        expect(r.top + r.maxHeight).toBeLessThanOrEqual(60);
+        expect(r.above).toBeTrue();
+    });
+
+    it('takes the side with more room below when the content fits neither', () => {
+        const r = placeAtCell(
+            { left: 0, top: 10, width: 8, height: 16 },
+            { width: 200, height: 144 },
+            { width: 600, height: 100 },
+        );
+        expect(r.above).toBeFalse();
+        expect(r.top).toBe(26);
+        expect(r.maxHeight).toBe(74);
+    });
+
+    it('has no cursor cell when the cursor row is scrolled out of view', () => {
+        const el = document.createElement('div');
+        const screen = document.createElement('div');
+        screen.className = 'xterm-screen';
+        screen.style.cssText = 'width:800px;height:480px';
+        el.appendChild(screen);
+        document.body.appendChild(el);
+        const terminal: any = {
+            element: el,
+            cols: 80,
+            rows: 24,
+            buffer: {
+                active: { cursorX: 0, cursorY: 5, baseY: 100, viewportY: 0 },
+            },
+        };
+        const cell = cursorCell(terminal);
+        el.remove();
+        expect(cell).toBeUndefined();
+    });
+
     it('centres a box', () => {
         expect(
             placeCentred(

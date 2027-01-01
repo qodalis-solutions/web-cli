@@ -82,4 +82,21 @@ describe('CliCompletionEngine.candidates', () => {
         const { items } = await engine.candidates('s', 1);
         expect(items).toEqual([{ value: 'safe' }]);
     });
+
+    it('does not ask getCompletions again when getCompletionItems is empty', async () => {
+        let calls = 0;
+        engine.setProviders([
+            {
+                priority: 100,
+                getCompletions: () => {
+                    calls++;
+                    return ['x'];
+                },
+                getCompletionItems: () => [],
+            },
+        ]);
+        const { items } = await engine.candidates('x', 1);
+        expect(items).toEqual([]);
+        expect(calls).toBe(0);
+    });
 });
