@@ -48,6 +48,15 @@ export const deTranslations: Record<string, string> = {
     'cli.help.show_sub_details': 'Details zu einem Unterbefehl anzeigen',
     'cli.help.example_pkg': 'Hilfe zum Paketmanager',
     'cli.help.example_theme': 'Hilfe zum Unterbefehl theme apply',
+    'cli.help.column.command': 'Befehl',
+    'cli.help.column.description': 'Beschreibung',
+    'cli.help.column.option': 'Option',
+    'cli.help.column.type': 'Typ',
+    'cli.help.column.notes': 'Hinweise',
+    'cli.help.column.version': 'Version',
+    'cli.help.column.module': 'Modul',
+    'cli.help.column.author': 'Autor',
+    'cli.hotkeys.column.key': 'Taste',
 
     // ── Configure ────────────────────────────────────────────────────
     'cli.configure.description': 'System- und Plugin-Konfiguration verwalten',

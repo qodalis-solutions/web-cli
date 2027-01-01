@@ -1,6 +1,7 @@
 import { ICliCommandProcessor, ICliModule, ICliModuleRegistry_TOKEN } from '@qodalis/cli-core';
 import { CliHelpCommandProcessor } from '../lib/processors/system/cli-help-command-processor';
 import { CliProcessorsRegistry_TOKEN } from '../lib/tokens';
+import { createFakeView } from './fixtures/fake-view';
 
 const cmd = (command: string, module?: string): ICliCommandProcessor => ({
     command,
@@ -16,6 +17,7 @@ async function listing(
     const lines: string[] = [];
     const registry = { processors, findProcessor: () => processors.find((p) => p.command === options.on) };
     const context: any = {
+        view: createFakeView((t) => lines.push(t)),
         terminal: { cols: 120 },
         executor: { executeCommand: async () => {}, getGlobalParameters: () => [] },
         services: {

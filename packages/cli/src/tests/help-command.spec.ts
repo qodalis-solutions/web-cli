@@ -1,11 +1,13 @@
 import { ICliCommandProcessor } from '@qodalis/cli-core';
 import { CliHelpCommandProcessor } from '../lib/processors/system/cli-help-command-processor';
 import { CliProcessorsRegistry_TOKEN } from '../lib/tokens';
+import { createFakeView } from './fixtures/fake-view';
 
 function helpContext(cols: number, processor: ICliCommandProcessor) {
     const lines: string[] = [];
     const registry = { processors: [processor], findProcessor: () => processor };
     const context: any = {
+        view: createFakeView((t) => lines.push(t)),
         terminal: { cols },
         executor: {
             getGlobalParameters: () => [
@@ -52,16 +54,26 @@ describe('help on a narrow terminal', () => {
         ],
     };
 
-    it('wraps descriptions at word boundaries within the width', async () => {
+    it('gives the sub-commands as a tree and the options as a table of the view (the view fits them to the width)', async () => {
         const { context, lines } = helpContext(36, tool);
         await new CliHelpCommandProcessor().processCommand(
             { command: 'help tool', args: {}, chainCommands: [], rawCommand: 'help tool' } as any,
             context,
         );
-        const text = lines.map(plain);
-        expect(text.every((l) => l.length <= 36)).toBeTrue();
-        expect(text).toContain('      Check that servers are');
-        expect(text.join(' ')).toContain('reachable (all, or one in');
-        expect(text).toContain('      Choose how the tool runs when');
+        const views = context.view.views;
+        expect(views.map((v: any) => v.kind)).toEqual(['section', 'tree', 'table', 'table']);
+        const [nodes, treeOptions] = views[1].args;
+        expect(treeOptions.title).toBe('Subcommands');
+        expect(nodes).toEqual([
+            { label: { text: 'status', style: 'accent' }, detail: 'Check that servers are reachable (all, or one in detail)' },
+        ]);
+        const [columns, rows, options] = views[2].args;
+        expect(options.title).toBe('Options');
+        expect(columns.map((c: any) => c.header)).toEqual(['Option', 'Type', 'Description', 'Notes']);
+        expect(rows[0][0]).toEqual({ text: '--mode', style: 'accent' });
+        expect(rows[0][1]).toBe('<string>');
+        expect(rows[0][2]).toBe('Choose how the tool runs when several servers provide it');
+        expect(views[3].args[2].title).toBe('Global options');
+        expect(lines.map(plain)).toContain('  A tool');
     });
 });

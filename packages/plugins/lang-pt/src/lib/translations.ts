@@ -48,6 +48,15 @@ export const ptTranslations: Record<string, string> = {
     'cli.help.show_sub_details': 'Mostrar detalhes de um subcomando',
     'cli.help.example_pkg': 'Ajuda do gerenciador de pacotes',
     'cli.help.example_theme': 'Ajuda do subcomando theme apply',
+    'cli.help.column.command': 'Comando',
+    'cli.help.column.description': 'Descrição',
+    'cli.help.column.option': 'Opção',
+    'cli.help.column.type': 'Tipo',
+    'cli.help.column.notes': 'Notas',
+    'cli.help.column.version': 'Versão',
+    'cli.help.column.module': 'Módulo',
+    'cli.help.column.author': 'Autor',
+    'cli.hotkeys.column.key': 'Tecla',
 
     // ── Configure ────────────────────────────────────────────────────
     'cli.configure.description': 'Gerenciar configuração do sistema e plugins',

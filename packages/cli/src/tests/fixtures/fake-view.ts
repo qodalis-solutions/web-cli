@@ -11,7 +11,7 @@ const text = (cell: CliViewCell): string =>
 
 /**
  * A view for specs that build their own context: it records the calls in `views` and writes plain lines through
- * `writeln` (tab separated table rows), so assertions on the text still see the data.
+ * `writeln` (tab separated table rows, a section as an indented heading), so assertions on the text still see the data.
  */
 export function createFakeView(writeln: (line: string) => void, views: FakeViewCall[] = []): ICliOutputView & { views: FakeViewCall[] } {
     const record = (kind: FakeViewCall['kind'], ...args: unknown[]) => views.push({ kind, args });
@@ -47,7 +47,7 @@ export function createFakeView(writeln: (line: string) => void, views: FakeViewC
         },
         async section(title) {
             record('section', title);
-            writeln(title);
+            writeln(`  ${title}`);
         },
         async error(message, options) {
             record('error', message, options);

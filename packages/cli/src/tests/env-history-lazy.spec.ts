@@ -4,6 +4,7 @@ import { CliEnvCommandProcessor, CliExportCommandProcessor, CliUnsetCommandProce
 import { CliProcessorsRegistry_TOKEN } from '../lib/tokens';
 import { CliHelpCommandProcessor } from '../lib/processors/system/cli-help-command-processor';
 import { CliHistoryCommandProcessor, historyChunks } from '../lib/processors/system/cli-history-command-processor';
+import { createFakeView } from './fixtures/fake-view';
 
 function fakeContext(extra: Record<string, any> = {}) {
     const errors: string[] = [];
@@ -136,6 +137,7 @@ describe('help of the commands whose text is in a chunk', () => {
         const exits: number[] = [];
         const registry = { processors: [processor], findProcessor: () => processor };
         const context: any = {
+            view: createFakeView((t) => lines.push(t)),
             terminal: { cols: 100 },
             signal: { aborted: false },
             spinner: { hide: () => {} },

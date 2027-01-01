@@ -1,14 +1,16 @@
 import { ICliCommandProcessor } from '@qodalis/cli-core';
 import { CliHelpCommandProcessor } from '../lib/processors/system/cli-help-command-processor';
 import { CliProcessorsRegistry_TOKEN } from '../lib/tokens';
+import { createFakeView } from './fixtures/fake-view';
 
 const plain = (l: string) => l.replace(/\x1b\[[0-9;]*m/g, '');
 
 async function help(processor: ICliCommandProcessor) {
     const lines: string[] = [];
-    const titles: string[] = [];
+    const views: { kind: string; args: unknown[] }[] = [];
     const registry = { processors: [processor], findProcessor: () => processor };
     const context: any = {
+        view: createFakeView((t) => lines.push(t), views as any),
         terminal: { cols: 80 },
         executor: { getGlobalParameters: () => [] },
         services: {
@@ -20,7 +22,7 @@ async function help(processor: ICliCommandProcessor) {
             writeln: (t = '') => lines.push(t),
             write: (t: string) => lines.push(t),
             writeError: (t: string) => lines.push(t),
-            writeBox: (_: string[], options: { title?: string }) => titles.push(options.title ?? ''),
+            writeBox: () => {},
             wrapInColor: (t: string) => t,
         },
     };
@@ -28,27 +30,30 @@ async function help(processor: ICliCommandProcessor) {
         { command: `help ${processor.command}`, args: {}, chainCommands: [], rawCommand: `help ${processor.command}` } as any,
         context,
     );
-    return { titles: titles.map(plain), lines: lines.map(plain) };
+    const facts = views.filter((v) => v.kind === 'keyValue').flatMap((v) => v.args[0] as [string, any][]);
+    const chain = views.find((v) => v.kind === 'tree')?.args[0] as any[] | undefined;
+    return { views, facts, chain, lines: lines.map(plain) };
 }
 
 describe('help shows the version of a command', () => {
     it('shows the version the command declares', async () => {
-        const { titles } = await help({
+        const { facts, views } = await help({
             command: 'tool',
             description: 'A tool',
             version: '3.0.1',
             processCommand: async () => {},
         });
-        expect(titles).toEqual(['tool v3.0.1']);
+        expect(views[0]).toEqual({ kind: 'section', args: ['tool'] });
+        expect(facts).toContain(['Version', '3.0.1']);
     });
 
     it('shows no version for a command without one', async () => {
-        const { titles } = await help({
+        const { facts } = await help({
             command: 'tool',
             description: 'A tool',
             processCommand: async () => {},
         });
-        expect(titles).toEqual(['tool']);
+        expect(facts.map((f) => f[0])).not.toContain('Version');
     });
 
     it('lists the extended commands with and without a version', async () => {
@@ -59,16 +64,16 @@ describe('help shows the version of a command', () => {
             version: '2.1.0',
             processCommand: async () => {},
         };
-        const { lines } = await help({
+        const { chain, lines } = await help({
             command: 'tool',
             description: 'Extension',
             processCommand: async () => {},
             originalProcessor: { ...versioned, originalProcessor: base },
         });
-        const chain = lines.filter((l) => l.includes('└'));
-        expect(chain.length).toBe(2);
-        expect(chain[0]).toContain('tool v2.1.0 (');
-        expect(chain[1]).toMatch(/└ tool \(/);
+        expect(chain!.length).toBe(1);
+        expect(chain![0].detail).toMatch(/^v2\.1\.0 \(/);
+        expect(chain![0].children[0].label).toEqual({ text: 'tool', style: 'accent' });
+        expect(chain![0].children[0].detail).toMatch(/^\(/);
         expect(lines.join('\n')).not.toContain('1.0.0');
     });
 });

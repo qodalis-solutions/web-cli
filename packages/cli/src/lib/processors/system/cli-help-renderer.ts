@@ -21,11 +21,12 @@ import {
     CliCommandCategory,
     ICliTranslationService,
     isLazyCommand,
+    CliViewCell,
+    CliViewTreeNode,
 } from '@qodalis/cli-core';
 import { resolveWithSpinner } from '../../executor/lazy-resolve';
 import { CliProcessorsRegistry_TOKEN } from '../../tokens';
 
-const BOLD = '\x1b[1m';
 const DIM = '\x1b[2m';
 const RESET = '\x1b[0m';
 
@@ -101,46 +102,35 @@ export class CliHelpRenderer {
                 context,
             );
 
-            const narrow = isNarrow(context);
-            sortedModules.forEach(({ name: displayName, processors }) => {
-                writer.writeln(
-                    `  ${BOLD}${writer.wrapInColor(displayName, CliForegroundColor.Yellow)}${RESET}`,
+            for (const { name: displayName, processors } of sortedModules) {
+                await context.view.section(displayName);
+                await context.view.table(
+                    [
+                        { header: t.t('cli.help.column.command', 'Command'), truncate: 'middle' },
+                        { header: t.t('cli.help.column.aliases', 'Aliases'), optional: true },
+                        { header: t.t('cli.help.column.description', 'Description'), truncate: 'end' },
+                    ],
+                    processors.map((processor) => [
+                        {
+                            text: `${processor?.metadata?.icon || CliIcon.Extension} ${processor.command}`,
+                            style: 'accent',
+                        },
+                        processor.aliases?.join(', '),
+                        this.translateDescription(
+                            processor.description,
+                            processor.command,
+                            context,
+                            processor.descriptionKey,
+                        ),
+                    ]),
                 );
+            }
 
-                processors.forEach((processor) => {
-                    const icon = processor?.metadata?.icon || CliIcon.Extension;
-                    const name = writer.wrapInColor(
-                        narrow ? processor.command : processor.command.padEnd(20),
-                        CliForegroundColor.Cyan,
-                    );
-                    const aliasText = processor.aliases?.length
-                        ? `${DIM} ${processor.aliases.join(', ')}${RESET}`
-                        : '';
-                    const desc = this.translateDescription(
-                        processor.description,
-                        processor.command,
-                        context,
-                        processor.descriptionKey,
-                    );
-                    if (narrow) {
-                        writer.writeln(`  ${icon} ${name}${aliasText}`);
-                        writeWrapped(context, desc, 6);
-                        return;
-                    }
-                    writer.writeln(`    ${icon}  ${name} ${desc}${aliasText}`);
-                });
-
-                writer.writeln();
-            });
-
-            writer.writeln(
-                `  ${BOLD}${writer.wrapInColor(t.t('cli.help.shortcuts', 'Shortcuts'), CliForegroundColor.Yellow)}${RESET}`,
-            );
+            await context.view.section(t.t('cli.help.shortcuts', 'Shortcuts'));
             await context.executor.executeCommand('hotkeys', context);
 
-            writer.writeln();
-            writer.writeln(
-                `  ${DIM}${t.t('cli.help.type', 'Type')}${RESET} ${writer.wrapInColor(t.t('cli.help.help_command', 'help <command>'), CliForegroundColor.Cyan)} ${DIM}${t.t('cli.help.for_details', 'for detailed information')}${RESET}`,
+            await context.view.hint(
+                `${t.t('cli.help.type', 'Type')} ${t.t('cli.help.help_command', 'help <command>')} ${t.t('cli.help.for_details', 'for detailed information')}`,
             );
         } else {
             let processor = registry.findProcessor(
@@ -170,10 +160,9 @@ export class CliHelpRenderer {
                 // A command that moved to a package: where it lives, as when it is typed
                 moved.forEach((line) => writer.writeError(line));
             } else {
-                writer.writeError(t.t('cli.help.unknown_command', 'Unknown command: {command}', { command: commandsToHelp[0] }));
-                writer.writeln();
-                writer.writeln(
-                    `  ${DIM}${t.t('cli.help.type', 'Type')}${RESET} ${writer.wrapInColor('help', CliForegroundColor.Cyan)} ${DIM}${t.t('cli.help.see_all', 'to see all available commands')}${RESET}`,
+                await context.view.error(
+                    t.t('cli.help.unknown_command', 'Unknown command: {command}', { command: commandsToHelp[0] }),
+                    { hint: `${t.t('cli.help.type', 'Type')} help ${t.t('cli.help.see_all', 'to see all available commands')}` },
                 );
             }
         }
@@ -251,49 +240,51 @@ export class CliHelpRenderer {
         context: ICliExecutionContext,
         keyPath: string,
     ) {
-        const { writer } = context;
+        const { writer, view } = context;
         const t = context.translator;
 
-        // ── Header ───────────────────────────────────────────────
-        const version = processor.version ? ` ${DIM}v${processor.version}${RESET}` : '';
-
-        const headerLines: string[] = [];
-
+        // ── Header: the name, the short description, then the facts ──
+        await view.section(processor.command);
         if (processor.description) {
-            headerLines.push(
+            writeWrapped(
+                context,
                 this.translateDescription(processor.description, keyPath, context, processor.descriptionKey),
+                2,
             );
         }
-
+        const facts: [string, CliViewCell][] = [];
+        if (processor.version) {
+            facts.push([t.t('cli.help.column.version', 'Version'), processor.version]);
+        }
         if (processor.aliases?.length) {
-            headerLines.push(
-                `${DIM}${t.t('cli.help.aliases', 'Aliases:')}${RESET} ${processor.aliases.map((a: string) => writer.wrapInColor(a, CliForegroundColor.Magenta)).join(', ')}`,
-            );
+            facts.push([t.t('cli.help.aliases', 'Aliases:').replace(/[:：]$/, ''), processor.aliases.join(', ')]);
         }
-
-        writer.writeln();
-        writer.writeBox(headerLines, {
-            title: `${writer.wrapInColor(processor.command, CliForegroundColor.Cyan)}${version}`,
-            borderColor: CliForegroundColor.White,
-        });
+        if (processor.metadata?.module) {
+            facts.push([
+                t.t('cli.help.column.module', 'Module'),
+                this.categoryLabel(processor.metadata.module, t),
+            ]);
+        }
+        if (processor.author?.name) {
+            facts.push([t.t('cli.help.column.author', 'Author'), processor.author.name]);
+        }
+        if (facts.length > 0) await view.keyValue(facts);
 
         // ── Extension chain ──────────────────────────────────────
         if (processor.originalProcessor) {
-            writer.writeln();
-            writer.writeln(
-                `  ${BOLD}${writer.wrapInColor(t.t('cli.help.extension_chain', 'Extension chain'), CliForegroundColor.Yellow)}${RESET}`,
-            );
-            let current = processor.originalProcessor;
-            let depth = 1;
-            while (current) {
-                const module = this.categoryLabel(current.metadata?.module || 'unknown', t);
-                const ver = current.version ? ` ${DIM}v${current.version}${RESET}` : '';
-                writer.writeln(
-                    `  ${'└'.padStart(depth + 1, ' ')} ${writer.wrapInColor(current.command, CliForegroundColor.Cyan)}${ver} ${DIM}(${module})${RESET}`,
-                );
-                current = current.originalProcessor!;
-                depth++;
-            }
+            const chain = (current: ICliCommandProcessor): CliViewTreeNode => ({
+                label: { text: current.command, style: 'accent' },
+                detail: [
+                    current.version ? `v${current.version}` : '',
+                    `(${this.categoryLabel(current.metadata?.module || 'unknown', t)})`,
+                ]
+                    .filter(Boolean)
+                    .join(' '),
+                children: current.originalProcessor ? [chain(current.originalProcessor)] : undefined,
+            });
+            await view.tree([chain(processor.originalProcessor)], {
+                title: t.t('cli.help.extension_chain', 'Extension chain'),
+            });
         }
 
         // ── Description ──────────────────────────────────────────
@@ -313,46 +304,26 @@ export class CliHelpRenderer {
             else if (processor.description) writer.writeln(`  ${processor.description}`);
         }
         if (processor.examples?.length) {
-            writer.writeln();
-            writer.writeln(
-                `  ${BOLD}${writer.wrapInColor(t.t('cli.common.examples', 'Examples:').replace(/:$/, ''), CliForegroundColor.Yellow)}${RESET}`,
+            await view.list(
+                processor.examples.map((example, index) => translateExample(t, path, index, example)),
+                { title: t.t('cli.common.examples', 'Examples:').replace(/[:：]$/, '') },
             );
-            processor.examples.forEach((example, index) => {
-                writer.writeln(`    ${translateExample(t, path, index, example)}`);
-            });
         }
 
         // ── Subcommands ──────────────────────────────────────────
         if (processor.processors?.length) {
-            writer.writeln();
-            writer.writeln(
-                `  ${BOLD}${writer.wrapInColor(t.t('cli.help.subcommands', 'Subcommands'), CliForegroundColor.Yellow)}${RESET}`,
+            await view.tree(
+                processor.processors.map((sub) => ({
+                    label: { text: sub.command, style: 'accent' as const },
+                    detail: [
+                        this.translateDescription(sub.description, `${keyPath}.${sub.command}`, context, sub.descriptionKey),
+                        sub.aliases?.length ? `(${sub.aliases.join(', ')})` : '',
+                    ]
+                        .filter(Boolean)
+                        .join(' '),
+                })),
+                { title: t.t('cli.help.subcommands', 'Subcommands') },
             );
-
-            const narrow = isNarrow(context);
-            processor.processors.forEach((sub) => {
-                const subName = writer.wrapInColor(
-                    narrow ? sub.command : sub.command.padEnd(16),
-                    CliForegroundColor.Cyan,
-                );
-                const subAliases = sub.aliases?.length
-                    ? `${DIM} (${sub.aliases.join(', ')})${RESET}`
-                    : '';
-                const subDesc = this.translateDescription(
-                    sub.description,
-                    `${keyPath}.${sub.command}`,
-                    context,
-                    sub.descriptionKey,
-                );
-                if (narrow) {
-                    writer.writeln(`    ${subName}${subAliases}`);
-                    writeWrapped(context, subDesc, 6);
-                    return;
-                }
-                writer.writeln(
-                    `    ${subName} ${subDesc}${subAliases}`,
-                );
-            });
         }
 
         // ── Parameters ───────────────────────────────────────────
@@ -360,27 +331,24 @@ export class CliHelpRenderer {
         const globalParams = context.executor.getGlobalParameters();
 
         if (commandParams.length > 0) {
-            writer.writeln();
-            writer.writeln(
-                `  ${BOLD}${writer.wrapInColor(t.t('cli.help.options', 'Options'), CliForegroundColor.Yellow)}${RESET}`,
+            await this.writeParameters(
+                commandParams,
+                context,
+                t.t('cli.help.options', 'Options'),
+                path,
             );
-
-            commandParams.forEach((param) => {
-                this.writeParameter(param, context, isNarrow(context), path);
-            });
         }
 
         if (globalParams.length > 0) {
-            writer.writeln();
-            writer.writeln(
-                `  ${BOLD}${writer.wrapInColor(t.t('cli.help.global_options', 'Global options'), CliForegroundColor.Yellow)}${RESET}`,
+            // --help, --version, --context: translated by the language packs
+            await this.writeParameters(
+                globalParams.map((param) => ({
+                    ...param,
+                    description: t.t(`cli.help.global_${param.name}`, param.description),
+                })),
+                context,
+                t.t('cli.help.global_options', 'Global options'),
             );
-
-            globalParams.forEach((param) => {
-                // --help, --version, --context: translated by the language packs
-                const description = t.t(`cli.help.global_${param.name}`, param.description);
-                this.writeParameter({ ...param, description }, context, isNarrow(context));
-            });
         }
 
         // ── Server commands of the same name ─────────────────────
@@ -401,18 +369,12 @@ export class CliHelpRenderer {
         // ── Server notice ────────────────────────────────────────
         if (processor.metadata?.requireServer) {
             const server = processor.metadata.server as string | undefined;
-            writer.writeln();
-            writer.writeln(
-                `  ${writer.wrapInColor(
-                    server
-                        ? t.t('cli.help.runs_on_server', 'Runs on server {server}', { server })
-                        : t.t('cli.help.requires_server', 'Requires a connected server'),
-                    CliForegroundColor.Red,
-                )}`,
+            await view.hint(
+                server
+                    ? t.t('cli.help.runs_on_server', 'Runs on server {server}', { server })
+                    : t.t('cli.help.requires_server', 'Requires a connected server'),
             );
         }
-
-        writer.writeln();
     }
 
     /**
@@ -483,63 +445,66 @@ export class CliHelpRenderer {
         return module.charAt(0).toUpperCase() + module.slice(1);
     }
 
-    private writeParameter(
-        param: { name: string; aliases?: string[]; type: string; description: string; descriptionKey?: string; required: boolean; defaultValue?: any; allowedValues?: string[]; examples?: string[] },
+    /** The options of a command (or the global ones) as one table: option, type, description and what else is known of it. */
+    private async writeParameters(
+        params: {
+            name: string;
+            aliases?: string[];
+            type: string;
+            description: string;
+            descriptionKey?: string;
+            required: boolean;
+            defaultValue?: any;
+            allowedValues?: string[];
+            examples?: string[];
+        }[],
         context: ICliExecutionContext,
-        narrow = false,
+        title: string,
         path?: string[],
-    ) {
-        const { writer, translator } = context;
-        const aliases = param.aliases?.length
-            ? `, ${param.aliases.map((a) => `-${a}`).join(', ')}`
-            : '';
-        const nameStr = writer.wrapInColor(
-            `--${param.name}${aliases}`,
-            CliForegroundColor.Cyan,
+    ): Promise<void> {
+        const translator = context.translator;
+        const rows = params.map((param) => {
+            const aliases = param.aliases?.length ? `, ${param.aliases.map((a) => `-${a}`).join(', ')}` : '';
+            // Command options are translated (`cli.<path>.options.<name>.*`); global ones are passed translated
+            const description = path ? translateOptionDescription(translator, path, param) : param.description;
+            const notes: string[] = [];
+            if (param.required) notes.push(translator.t('cli.help.required', '(required)').replace(/^\((.*)\)$/, '$1'));
+            if (param.defaultValue !== undefined && !param.required) notes.push(`[${param.defaultValue}]`);
+            if (param.allowedValues?.length) {
+                notes.push(
+                    `${translator.t('cli.help.one_of', 'one of:')} ${param.allowedValues
+                        .map((v) => {
+                            const label = path ? translateChoiceLabel(translator, path, param.name, v) : undefined;
+                            return label ? `${v} (${label})` : v;
+                        })
+                        .join(', ')}`,
+                );
+            }
+            if (param.examples?.length) {
+                notes.push(
+                    `${translator.t('cli.help.for_example', 'e.g.')} ${param.examples
+                        .map((v, i) => (path ? translateOptionExample(translator, path, param.name, i, v) : v))
+                        .join(', ')}`,
+                );
+            }
+            return [
+                { text: `--${param.name}${aliases}`, style: 'accent' as const },
+                `<${param.type}>`,
+                description,
+                notes.join('; '),
+            ];
+        });
+        await context.view.table(
+            [
+                { header: translator.t('cli.help.column.option', 'Option'), truncate: 'middle' },
+                { header: translator.t('cli.help.column.type', 'Type'), optional: true },
+                { header: translator.t('cli.help.column.description', 'Description'), truncate: 'end' },
+                { header: translator.t('cli.help.column.notes', 'Notes'), optional: true },
+            ],
+            rows,
+            { title },
         );
-        // Command options are translated (`cli.<path>.options.<name>.*`); global ones are passed translated
-        const description = path
-            ? translateOptionDescription(translator, path, param)
-            : param.description;
-        const typeStr = `${DIM}<${param.type}>${RESET}`;
-        const required = param.required
-            ? writer.wrapInColor(` ${translator.t('cli.help.required', '(required)')}`, CliForegroundColor.Red)
-            : '';
-        const defaultVal =
-            param.defaultValue !== undefined && !param.required
-                ? `${DIM} [${param.defaultValue}]${RESET}`
-                : '';
-        const allowed = param.allowedValues?.length
-            ? `${DIM}${translator.t('cli.help.one_of', 'one of:')}${RESET} ${param.allowedValues.map((v) => {
-                const label = path ? translateChoiceLabel(translator, path, param.name, v) : undefined;
-                return writer.wrapInColor(label ? `${v} (${label})` : v, CliForegroundColor.Magenta);
-            }).join(', ')}`
-            : '';
-        const examples = param.examples?.length
-            ? `${DIM}${translator.t('cli.help.for_example', 'e.g.')}${RESET} ${param.examples.map((v, i) => writer.wrapInColor(path ? translateOptionExample(translator, path, param.name, i, v) : v, CliForegroundColor.Magenta)).join(', ')}`
-            : '';
-        if (narrow) {
-            writer.writeln(`    ${nameStr} ${typeStr}${required}${defaultVal}`);
-            writeWrapped(context, description, 6);
-            if (allowed) writer.writeln(`      ${allowed}`);
-            if (examples) writer.writeln(`      ${examples}`);
-            return;
-        }
-        writer.writeln(
-            `    ${nameStr} ${typeStr}  ${description}${required}${defaultVal}`,
-        );
-        if (allowed) {
-            writer.writeln(`      ${allowed}`);
-        }
-        if (examples) {
-            writer.writeln(`      ${examples}`);
-        }
     }
-}
-
-/** Narrow terminals (phones) put descriptions on their own line instead of wrapping mid-word. */
-function isNarrow(context: ICliExecutionContext): boolean {
-    return (context.terminal?.cols ?? 80) < 60;
 }
 
 /** A language tag `localeCompare` accepts (`en_US` is read as `en-US`); anything else (`''`) sorts by the default locale. */

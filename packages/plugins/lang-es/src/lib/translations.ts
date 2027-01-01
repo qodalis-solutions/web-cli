@@ -51,6 +51,15 @@ export const esTranslations: Record<string, string> = {
     'cli.help.show_sub_details': 'Mostrar detalles de un subcomando',
     'cli.help.example_pkg': 'Ayuda del gestor de paquetes',
     'cli.help.example_theme': 'Ayuda del subcomando theme apply',
+    'cli.help.column.command': 'Comando',
+    'cli.help.column.description': 'Descripción',
+    'cli.help.column.option': 'Opción',
+    'cli.help.column.type': 'Tipo',
+    'cli.help.column.notes': 'Notas',
+    'cli.help.column.version': 'Versión',
+    'cli.help.column.module': 'Módulo',
+    'cli.help.column.author': 'Autor',
+    'cli.hotkeys.column.key': 'Tecla',
 
     // ── Configure ────────────────────────────────────────────────────
     'cli.configure.description': 'Gestionar la configuraci\u00f3n del sistema y los plugins',

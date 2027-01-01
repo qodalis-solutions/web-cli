@@ -9,9 +9,6 @@ import { DefaultLibraryAuthor } from '@qodalis/cli-core';
 import { hotkeysInfo } from '../../constants';
 import { LIBRARY_VERSION } from '../../version';
 
-const DIM = '\x1b[2m';
-const RESET = '\x1b[0m';
-
 export class CliHotKeysCommandProcessor implements ICliCommandProcessor {
     command = 'hotkeys';
 
@@ -35,13 +32,13 @@ export class CliHotKeysCommandProcessor implements ICliCommandProcessor {
         _: CliProcessCommand,
         context: ICliExecutionContext,
     ): Promise<void> {
-        const { writer } = context;
-
-        hotkeysInfo.forEach((hotkey) => {
-            writer.writeln(
-                `    ${writer.wrapInColor(hotkey.key.padEnd(16), CliForegroundColor.Cyan)} ${DIM}${hotkey.description}${RESET}`,
-            );
-        });
+        await context.view.table(
+            [
+                { header: context.translator.t('cli.hotkeys.column.key', 'Key') },
+                { header: context.translator.t('cli.help.column.description', 'Description'), truncate: 'end' },
+            ],
+            hotkeysInfo.map((hotkey) => [{ text: hotkey.key, style: 'accent' }, hotkey.description]),
+        );
     }
 
     writeDescription(context: ICliExecutionContext): void {
