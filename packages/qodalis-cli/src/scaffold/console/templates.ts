@@ -1,10 +1,10 @@
 import { mdText, tsString } from '../templates/escape';
 import type { ConsoleAnswers } from '../names';
 
-/** The Console extension API (`consoleApi`) the page is written for: `apiVersion` of the kit's extension context. */
-export const CONSOLE_API = 1;
-/** The kit, as the Console's own modules pin it: a prerelease range, so later betas and 1.0.0 satisfy it. */
-export const KIT_VERSION = '^3.1.0';
+/** The Console extension API (`consoleApi`) the page is written for: 2 is the shared runtime (React and the kit come from the Console, Console 3.7.0). */
+export const CONSOLE_API = 2;
+/** The kit, as the Console's own modules pin it: the first version with the Vite plugin `@qodalis/console-kit/vite`. */
+export const KIT_VERSION = '^3.7.0';
 
 const json = (value: unknown): string => JSON.stringify(value, null, 4) + '\n';
 
@@ -59,17 +59,23 @@ export function packageJsonTemplate(a: ConsoleAnswers): string {
     });
 }
 
-export function viteConfigTemplate(): string {
+export function viteConfigTemplate(a: ConsoleAnswers): string {
     return `import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { qodalisConsoleRuntime } from '@qodalis/console-kit/vite';
 
 /**
- * The build of a Console plugin: one ES module, \`dist/extension.js\` (React, the kit and every lazy import bundled in),
- * and its stylesheet \`dist/extension.css\`. Exactly these two files: the plugin store records only them. An app
- * build rather than library mode, which leaves ES output unminified; the entry keeps its exports (the extension).
+ * The build of a Console plugin for the Console's shared runtime: one ES module, \`dist/extension.js\`, and its
+ * stylesheet \`dist/extension.css\`. React and the kit are not in it, the Console gives them (\`qodalisConsoleRuntime\`),
+ * so the file holds only your own code and libraries. Exactly these two files: the plugin store records only them. An
+ * app build rather than library mode, which leaves ES output unminified; the entry keeps its exports (the extension).
  */
 export default defineConfig(({ command }) => ({
-    plugins: [react()],
+    plugins: [
+        react(),
+        // The id in tailwind.config.js (\`extensionScope(...)\`): the kit puts it in \`data-qd-ext\` at run time. It is the id the server registers the page under.
+        ...(command === 'build' ? [qodalisConsoleRuntime({ ids: [${tsString(a.name)}] })] : []),
+    ],
     // The bundle runs in the Console's page, which has no \`process\`; tests keep React's development build
     define: command === 'build' ? { 'process.env.NODE_ENV': JSON.stringify('production') } : {},
     build: {
@@ -91,16 +97,18 @@ export default defineConfig(({ command }) => ({
 `;
 }
 
-export function tailwindConfigTemplate(): string {
-    return `import kit from '@qodalis/console-kit/tailwind-preset';
+export function tailwindConfigTemplate(a: ConsoleAnswers): string {
+    return `import kit, { extensionScope } from '@qodalis/console-kit/tailwind-preset';
 
 /** The kit's preset (the Console's theme tokens as colors); no preflight: the Console has its own base styles. */
 export default {
     presets: [kit],
     content: ['./src/**/*.{ts,tsx}', './node_modules/@qodalis/console-kit/dist/**/*.js'],
     corePlugins: { preflight: false },
-    // Utilities apply only inside the elements the Console mounts the page into, so they never override its own classes
-    important: '.qd-extension',
+    // Utilities apply only inside the elements the Console mounts this page into (the class \`qd-extension\` and the
+    // id \`data-qd-ext\`), so they never override the Console's own classes or another page's. Keep the id equal to
+    // the one in vite.config.ts.
+    important: extensionScope(${tsString(a.name)}),
 };
 `;
 }
@@ -298,6 +306,10 @@ npm run typecheck
 
 \`src/Page.tsx\` is a demo that lists the server's commands: replace it with your page. Texts live in \`src/messages.ts\` (add languages next to \`en\`). To try the build in a Console, register the files from a server plugin of your own (\`addConsoleExtension\`, \`AddConsoleExtension\`, \`add_console_extension\`) and serve \`dist/\`, or publish a prerelease and install it from the Plugin store.
 
+## How it is built
+
+The page is built for the Console's shared runtime: the Console gives React, React DOM and \`@qodalis/console-kit\` to every page, and \`qodalisConsoleRuntime\` (\`@qodalis/console-kit/vite\`, in \`vite.config.ts\`) leaves them out of \`dist/extension.js\`, which holds only your own code and libraries. Write \`import { useState } from 'react'\` and \`import { ... } from '@qodalis/console-kit'\` as usual. The page needs Console 3.7.0 or newer, and a Console at least as new as the kit version it was built with; an older one says so on the page. Keep the page id (\`${a.name}\`) the same in \`vite.config.ts\` and \`tailwind.config.js\`.
+
 ## Publish
 
 \`\`\`bash
@@ -309,7 +321,7 @@ qd publish
 \`package.json\` carries the \`qodalis\` block the Plugin store reads:
 
 - \`kind: "console"\` and the keyword \`qodalis-console-plugin\` make it a Console plugin.
-- \`consoleApi\` is the version of the Console extension API the page is written for (positive integer, currently ${CONSOLE_API}). The store only offers the plugin to Consoles that have it.
+- \`consoleApi\` is the version of the Console extension API the page is written for (positive integer; ${CONSOLE_API} is the shared runtime). The store only offers the plugin to Consoles that have it.
 - \`extension\` names the built files, at most 5 MB each. \`title\` and \`icon\` (one emoji) are shown in the store.
 - \`serverPackages\` (optional, not set here because this page needs no server plugin) lists the server packages the page depends on: a list, or \`{ "node", "dotnet", "python" }\`. Add it when your page calls a server plugin's API.
 - \`qodalis.config.entries\` (optional) declares settings with defaults, read in the page with \`useExtensionConfig()\`.
@@ -344,14 +356,15 @@ ${fence}
 | \`src/Page.tsx\` | The page (React), built from the kit's components |
 | \`src/messages.ts\` | The page's texts per language (\`defineMessages\`); only \`en\` to start |
 | \`src/styles.css\` | Tailwind layers; becomes \`dist/extension.css\` |
-| \`vite.config.ts\` | Build into the two files, and the vitest setup |
-| \`tailwind.config.js\` | The kit's preset, no preflight, utilities scoped under \`.qd-extension\` |
+| \`vite.config.ts\` | Build into the two files for the Console's shared runtime (\`qodalisConsoleRuntime\`), and the vitest setup |
+| \`tailwind.config.js\` | The kit's preset, no preflight, utilities scoped to the page (\`extensionScope\`) |
 | \`package.json\` | The \`qodalis\` block (\`kind\`, \`consoleApi\`, \`title\`, \`icon\`, \`extension\`) read by the Plugin store |
 
 ## Rules
 
 - Import components, hooks and the extension API only from \`@qodalis/console-kit\` (\`useConsole\`, \`useApi\`, \`useTranslations\`, \`useAsync\`, \`PageHeader\`, \`DataTable\`, ...). Tests use \`@qodalis/console-kit/testing\`.
-- Keep \`important: '.qd-extension'\` and \`preflight: false\` in \`tailwind.config.js\`: the Console loads every extension's stylesheet into its own page.
+- Keep \`important: extensionScope(...)\` and \`preflight: false\` in \`tailwind.config.js\`, and the same page id there and in \`qodalisConsoleRuntime({ ids })\` in \`vite.config.ts\`: the Console loads every extension's stylesheet into its own page.
+- React and \`@qodalis/console-kit\` are not bundled: the Console provides them at run time, so the page needs Console 3.7.0 or newer and one at least as new as the kit version in \`package.json\`. Do not bundle your own copy.
 - The build must stay two files: no extra chunks, no assets next to \`extension.js\`.
 - Show texts through \`useTranslations\`, not string literals; add languages in \`src/messages.ts\`.
 - Do not add \`publisher\` to package.json by hand: \`qd publish\` does. Do not raise \`consoleApi\` unless the page needs a newer Console API.
