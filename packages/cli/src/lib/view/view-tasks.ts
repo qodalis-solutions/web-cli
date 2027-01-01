@@ -110,7 +110,10 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
     const out = (text: string) => term.write(text);
     const cols = () => (term.cols > 0 ? term.cols : 80);
     const rows = () => (term.rows > 0 ? term.rows : 24);
-    const busy = () => midLine || writing > 0 || holds > 0 || closing;
+    /** A question or a full-screen program owns the terminal: the block is away and only records changes. */
+    let paused = 0;
+    let liftedInput: (() => void) | undefined;
+    const busy = () => midLine || writing > 0 || holds > 0 || closing || paused > 0;
     const erase = () => {
         if (!drawnRows) return '';
         const text = `\x1b[${Math.min(drawnRows, rows() - 1)}A\x1b[0J`;
@@ -152,6 +155,20 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
             text = `\x1b[?25l${text}`;
         }
         if (text) out(text);
+    };
+
+    const pause = () => {
+        if (paused++ > 0 || finished) return;
+        // The block goes away and the cursor comes back for the person to answer with
+        let text = erase();
+        if (cursorHidden) (text += '\x1b[?25h'), (cursorHidden = false);
+        if (text) out(text);
+    };
+    const resume = () => {
+        if (paused === 0 || --paused > 0 || finished) return;
+        // Whatever was written stays; the block is drawn again below it
+        if ((term.buffer?.active?.cursorX ?? 0) > 0) out('\r\n');
+        queueRepaint();
     };
 
     const touch = () => {
@@ -323,7 +340,7 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         if (bar && typeof bar === 'object') {
             const own = Object.getOwnPropertyDescriptor(bar, 'isRunning');
             let value = !!bar.isRunning;
-            Object.defineProperty(bar, 'isRunning', { configurable: true, enumerable: true, get: () => value || !finished, set: (v) => (value = v) });
+            Object.defineProperty(bar, 'isRunning', { configurable: true, enumerable: true, get: () => value || (!finished && paused === 0), set: (v) => (value = v) });
             undo.push(() => (own ? Object.defineProperty(bar, 'isRunning', own.get ? own : { ...own, value }) : delete bar.isRunning));
         }
 
@@ -334,6 +351,34 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
                 drawn = [];
                 drawnRows = 0;
                 queueRepaint();
+                return returned;
+            });
+        }
+
+        // A question (`context.reader.read*`) or a full-screen program owns the terminal while it runs
+        const reader = context.reader as any;
+        const names = new Set<string>();
+        for (let o = reader; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) Object.getOwnPropertyNames(o).forEach((n) => names.add(n));
+        for (const name of names) {
+            if (!/^read/.test(name)) continue;
+            hook(reader, name, (original) => (...a) => {
+                const returned = original(...a) as any;
+                if (typeof returned?.then !== 'function') return returned;
+                pause();
+                const end = () => resume();
+                returned.then(end, end);
+                return returned;
+            });
+        }
+        let inFullScreen = false;
+        for (const target of new Set([context as any, rootOf(context)])) {
+            hook(target, 'enterFullScreenMode', (original) => (...a) => {
+                if (!inFullScreen) ((inFullScreen = true), pause());
+                return original(...a);
+            });
+            hook(target, 'exitFullScreenMode', (original) => (...a) => {
+                const returned = original(...a);
+                if (inFullScreen) ((inFullScreen = false), resume());
                 return returned;
             });
         }

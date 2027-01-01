@@ -18,6 +18,8 @@ interface Rig {
     bar: { isRunning: boolean };
     /** Clears every interval made through `context.createInterval`, as the engine's dispose does. */
     clearIntervals(): void;
+    /** A key the person types: dropped while the engine counts progress as running, else it answers the pending question. */
+    type(key: string): boolean;
     writes: string[];
     screen(viewportOnly?: boolean): Promise<string[]>;
     dispose(): void;
@@ -52,6 +54,7 @@ function rig(options: { cols?: number; rows?: number } = {}): Rig {
     const store = { getState: () => ({}), initialize: async () => {}, updateState: () => {}, update: async () => {} };
     const bar = { isRunning: false };
     const intervals: ReturnType<typeof setInterval>[] = [];
+    let answer: ((key: string) => void) | undefined;
     const ctx: any = {
         createInterval: (cb: () => void, ms: number) => {
             const id = setInterval(cb, ms);
@@ -71,7 +74,15 @@ function rig(options: { cols?: number; rows?: number } = {}): Rig {
         spinner: { show() {}, hide() {} },
         progressBar: bar,
         onAbort: new Subject<void>(),
-        reader: {},
+        reader: {
+            readConfirm: (question: string) =>
+                new Promise<boolean>((resolve) => {
+                    writer.write(question);
+                    answer = (key) => resolve(key === 'y');
+                }),
+        },
+        enterFullScreenMode() {},
+        exitFullScreenMode() {},
         translator: { t: (_k: string, d: string) => d },
         logger: { log() {}, info() {}, warn() {}, error() {}, debug() {} },
         setContextProcessor() {},
@@ -98,7 +109,8 @@ function rig(options: { cols?: number; rows?: number } = {}): Rig {
         while (lines.length && !lines[lines.length - 1]) lines.pop();
         return lines;
     };
-    return { term, ctx, executor, registry, bar, writes, screen, clearIntervals: () => intervals.forEach(clearInterval), dispose: () => (term.dispose(), host.remove()) };
+    return { term, ctx, executor, registry, bar, writes, screen, clearIntervals: () => intervals.forEach(clearInterval),
+        type: (key: string) => (bar.isRunning || !answer ? false : (answer(key), (answer = undefined), true)), dispose: () => (term.dispose(), host.remove()) };
 }
 
 const proc = (command: string, run: (c: CliProcessCommand, x: ICliExecutionContext) => Promise<void>): ICliCommandProcessor =>
@@ -534,6 +546,46 @@ describe('context.view.tasks through the executor', () => {
             list.add('a').succeed();
             await list.done();
             expect([hidden(), shown()]).toEqual([0, 0]);
+        });
+    });
+
+    describe('prompts and full screen pause the list (E1)', () => {
+        it('a question asked during a live list is visible, is answered by a typed key, and the list comes back after it', async () => {
+            r = rig();
+            const list = await viewFor(r.ctx).tasks({ title: 'Work' });
+            list.add('a').start();
+            await sleep(120);
+            const answer = (r.ctx.reader as any).readConfirm('Proceed? ');
+            await sleep(250);
+            const asked = await r.screen();
+            expect(asked.some((l) => l.includes('Proceed?'))).toBeTrue();
+            expect(r.type('y')).toBeTrue();
+            expect(await answer).toBeTrue();
+            r.ctx.writer.writeln('');
+            await sleep(250);
+            const after = await r.screen();
+            expect(after.filter((l) => l.includes('Proceed?')).length).toBe(1);
+            expect(after.lastIndexOf('Work')).toBeGreaterThan(after.findIndex((l) => l.includes('Proceed?')));
+            expect(r.bar.isRunning).toBeTrue();
+            await list.done();
+            expect(r.bar.isRunning).toBeFalse();
+        });
+
+        it('the block does not draw while a full-screen program runs, and comes back after it', async () => {
+            r = rig();
+            const list = await viewFor(r.ctx).tasks({ title: 'Work' });
+            list.add('a').start();
+            await sleep(120);
+            (r.ctx as any).enterFullScreenMode({});
+            expect(r.bar.isRunning).toBeFalse();
+            const writes = r.writes.length;
+            await sleep(400);
+            expect(r.writes.length).toBe(writes);
+            (r.ctx as any).exitFullScreenMode();
+            await sleep(250);
+            expect(r.writes.length).toBeGreaterThan(writes);
+            expect(r.bar.isRunning).toBeTrue();
+            await list.done();
         });
     });
 });
