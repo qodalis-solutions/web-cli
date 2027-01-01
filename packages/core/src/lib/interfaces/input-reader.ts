@@ -41,6 +41,26 @@ export interface CliLineOptions {
     validate?: (value: string) => string | null;
     /** Placeholder text shown dimmed when the buffer is empty */
     placeholder?: string;
+    /** Run `validate` after every key (the error row follows the text); Enter still refuses an invalid value. */
+    validateOnType?: boolean;
+    /**
+     * Suggestions for the typed text. The best one that starts with it (case-insensitive) shows as dim
+     * ghost text after the cursor; Tab or → at the end of the line accepts it. A function may answer late:
+     * an answer for an older value is ignored.
+     */
+    suggestions?: string[] | ((value: string) => string[] | Promise<string[]>);
+    /** The most characters the line takes; further input is refused and `n/max` shows in the hint. */
+    maxLength?: number;
+}
+
+/**
+ * Options for readPassword input.
+ */
+export interface CliPasswordOptions {
+    /** Ctrl+R shows or hides the typed text. The answered line never shows it. */
+    reveal?: boolean;
+    /** Called on Enter: return an error message to refuse the password, or null to accept it. */
+    validate?: (value: string) => string | null;
 }
 
 /**
@@ -53,6 +73,8 @@ export interface CliSelectOptions {
     searchable?: boolean;
     /** Callback invoked each time the highlighted option changes */
     onChange?: (value: string) => void;
+    /** How many options the list shows at once (readSelect); a longer list scrolls. Default: what fits the terminal. */
+    pageSize?: number;
 }
 
 /**
@@ -63,6 +85,12 @@ export interface CliMultiSelectOptions {
     searchable?: boolean;
     /** Callback invoked each time the set of checked options changes */
     onChange?: (values: string[]) => void;
+    /** How many options the list shows at once; a longer list scrolls. Default: what fits the terminal. */
+    pageSize?: number;
+    /** The fewest options that may be checked; Enter below it shows an error. */
+    min?: number;
+    /** The most options that may be checked; checking beyond it shows an error. */
+    max?: number;
 }
 
 /**
@@ -73,10 +101,12 @@ export interface CliNumberOptions {
     min?: number;
     /** Maximum allowed value */
     max?: number;
-    /** How many options the list shows at once (readSelect); a longer list scrolls. Default: what fits the terminal. */
-    pageSize?: number;
     /** Pre-filled default value */
     default?: number;
+    /** How much ↑/↓ change the value. Default 1. */
+    step?: number;
+    /** Show a slider track under the input (needs `min` and `max`): ←/→ one step, Shift+←/→ or PageUp/PageDown ten. */
+    slider?: boolean;
 }
 
 /**
@@ -85,12 +115,6 @@ export interface CliNumberOptions {
 export interface CliDateOptions {
     /**
      * Date format string. Supported tokens: YYYY (4-digit year), MM (2-digit month),
-    /** How many options the list shows at once; a longer list scrolls. Default: what fits the terminal. */
-    pageSize?: number;
-    /** The fewest options that may be checked; Enter below it shows an error. */
-    min?: number;
-    /** The most options that may be checked; checking beyond it shows an error. */
-    max?: number;
      * DD (2-digit day). Separators can be `-`, `/`, or `.`.
      * @default 'YYYY-MM-DD'
      */
@@ -119,9 +143,10 @@ export interface ICliInputReader {
     /**
      * Read a password (masked input).
      * @param prompt - The prompt text displayed to the user
+     * @param options - Optional reveal toggle (Ctrl+R) and validation
      * @returns The entered password, or null if aborted
      */
-    readPassword(prompt: string): Promise<string | null>;
+    readPassword(prompt: string, options?: CliPasswordOptions): Promise<string | null>;
 
     /**
      * Read a yes/no confirmation.

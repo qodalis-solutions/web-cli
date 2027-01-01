@@ -7,6 +7,7 @@ import {
     CliMultiSelectOptions,
     CliNumberOptions,
     CliDateOptions,
+    CliPasswordOptions,
     CliFilePickerOptions,
     CliFileResult,
 } from '@qodalis/cli-core';
@@ -148,9 +149,9 @@ export class CliInputReader implements ICliInputReader {
             new m.LineInputMode(this.host, resolve, prompt, options));
     }
 
-    readPassword(prompt: string): Promise<string | null> {
+    readPassword(prompt: string, options?: CliPasswordOptions): Promise<string | null> {
         return this.readLazy('password', this.loaders.password, (m, resolve: (v: string | null) => void) =>
-            new m.PasswordInputMode(this.host, resolve, prompt));
+            new m.PasswordInputMode(this.host, resolve, prompt, options));
     }
 
     readConfirm(prompt: string, defaultValue: boolean = false): Promise<boolean | null> {

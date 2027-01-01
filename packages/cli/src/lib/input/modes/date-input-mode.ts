@@ -2,10 +2,23 @@ import { CliDateOptions, visibleLength } from '@qodalis/cli-core';
 import { InputModeHost } from '../input-mode';
 import { InputModeBase } from './input-mode-base';
 
+const UP = '\u001B[A';
+const DOWN = '\u001B[B';
+const RIGHT = '\u001B[C';
+const LEFT = '\u001B[D';
+const PAGE_UP = '\u001B[5~';
+const PAGE_DOWN = '\u001B[6~';
+const MONTHS = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+];
+
 /**
  * Input mode for reading a date string with format validation.
  * Supports YYYY, MM, DD tokens with configurable separators.
  * Validates calendar correctness (including leap years) and optional min/max range.
+ * A month grid sits under the input (when the terminal is at least 24 x 12): ←/→ one day,
+ * ↑/↓ one week, PageUp/PageDown one month, `t` today; typed digits edit the text and the grid follows.
  */
 export class DateInputMode extends InputModeBase<string> {
     private buffer: string;
@@ -13,6 +26,8 @@ export class DateInputMode extends InputModeBase<string> {
     private hasError = false;
     private readonly format: string;
     private readonly separator: string;
+    /** The month the grid shows. */
+    private view: { year: number; month: number };
 
     constructor(
         host: InputModeHost,
@@ -25,15 +40,13 @@ export class DateInputMode extends InputModeBase<string> {
         this.separator = this.extractSeparator(this.format);
         this.buffer = options?.default ?? '';
         this.cursorPosition = this.buffer.length;
+        const start = this.parseValid() ?? this.today();
+        this.view = { year: start.getFullYear(), month: start.getMonth() };
     }
 
     activate(): void {
-        const prompt = this.buildPrompt();
-        this.host.writeToTerminal(prompt);
-        if (this.buffer) {
-            this.host.writeToTerminal(this.buffer);
-        }
-        this.hint(['enter to submit', 'esc to cancel']);
+        this.renderLine();
+        this.hint(['\u2190/\u2192 day', '\u2191/\u2193 week', 'enter to submit', 'esc to cancel']);
     }
 
     protected override cursorColumn(): number {
@@ -61,20 +74,22 @@ export class DateInputMode extends InputModeBase<string> {
                     this.buffer.slice(0, this.cursorPosition - 1) +
                     this.buffer.slice(this.cursorPosition);
                 this.cursorPosition--;
-                this.renderLine();
+                this.changed();
             }
-        } else if (data === '\u001B[D') {
-            // Left arrow
-            if (this.cursorPosition > 0) {
-                this.cursorPosition--;
-                this.host.terminal.write(data);
-            }
-        } else if (data === '\u001B[C') {
-            // Right arrow
-            if (this.cursorPosition < this.buffer.length) {
-                this.cursorPosition++;
-                this.host.terminal.write(data);
-            }
+        } else if (data === LEFT) {
+            this.moveDays(-1);
+        } else if (data === RIGHT) {
+            this.moveDays(1);
+        } else if (data === UP) {
+            this.moveDays(-7);
+        } else if (data === DOWN) {
+            this.moveDays(7);
+        } else if (data === PAGE_UP) {
+            this.moveMonths(-1);
+        } else if (data === PAGE_DOWN) {
+            this.moveMonths(1);
+        } else if (data === 't') {
+            this.select(this.today());
         } else if (data.startsWith('\u001B')) {
             // Ignore other escape sequences
         } else {
@@ -88,12 +103,133 @@ export class DateInputMode extends InputModeBase<string> {
                 }
                 // Ignore all other characters
             }
-            this.renderLine();
+            this.changed();
         }
     }
 
     onResize(): void {
         this.renderLine();
+    }
+
+    /** Whether the terminal has room for the grid under the input: 24 x 12. */
+    private gridFits(): boolean {
+        return this.host.getTerminalCols() >= 24 && (this.host.getTerminalRows?.() ?? 24) >= 12;
+    }
+
+    protected override bodyLines(): string[] {
+        return this.gridFits() ? this.gridLines() : [];
+    }
+
+    /** After the text changed: the grid follows a valid date. */
+    private changed(): void {
+        const date = this.parseValid();
+        if (date) this.view = { year: date.getFullYear(), month: date.getMonth() };
+        this.renderLine();
+    }
+
+    private today(): Date {
+        const now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    /** The date in the buffer, or null when it is not a real calendar date. */
+    private parseValid(): Date | null {
+        const parsed = this.parseBuffer();
+        if (!parsed) return null;
+        const { year, month, day } = parsed;
+        if (month < 1 || month > 12 || day < 1 || day > this.daysInMonth(year, month)) return null;
+        const date = new Date(2000, 0, 1);
+        date.setFullYear(year, month - 1, day);
+        return date;
+    }
+
+    private moveDays(days: number): void {
+        const base = this.parseValid();
+        if (!base) return this.select(this.today());
+        const next = new Date(base);
+        next.setDate(next.getDate() + days);
+        this.select(next);
+    }
+
+    /** One month on: the same day, or the last day of a shorter month (31 Jan -> 28/29 Feb). */
+    private moveMonths(months: number): void {
+        const base = this.parseValid();
+        if (!base) return this.select(this.today());
+        const first = new Date(base);
+        first.setDate(1);
+        first.setMonth(first.getMonth() + months);
+        first.setDate(Math.min(base.getDate(), this.daysInMonth(first.getFullYear(), first.getMonth() + 1)));
+        this.select(first);
+    }
+
+    /** Make `date` the value, unless it is outside min/max: then the error row says so. */
+    private select(date: Date): void {
+        const refusal = this.rangeError(date);
+        if (refusal) {
+            this.hasError = true;
+            this.error(refusal);
+            return;
+        }
+        this.buffer = this.format_(date);
+        this.cursorPosition = this.buffer.length;
+        this.changed();
+    }
+
+    /** The date written in the format, e.g. `2024-02-29`. */
+    private format_(date: Date): string {
+        const parts = this.format.split(this.separator).map((token) => {
+            const t = token.toUpperCase();
+            if (t === 'YYYY') return String(date.getFullYear()).padStart(4, '0');
+            if (t === 'MM') return String(date.getMonth() + 1).padStart(2, '0');
+            if (t === 'DD') return String(date.getDate()).padStart(2, '0');
+            return token;
+        });
+        return parts.join(this.separator);
+    }
+
+    /** `Date must not be before ...` when `date` is outside min/max, else null. */
+    private rangeError(date: Date): string | null {
+        if (this.options?.min) {
+            const min = this.parseDate(this.options.min);
+            if (min && date < min) return `Date must not be before ${this.options.min}`;
+        }
+        if (this.options?.max) {
+            const max = this.parseDate(this.options.max);
+            if (max && date > max) return `Date must not be after ${this.options.max}`;
+        }
+        return null;
+    }
+
+    /** The month grid: title, weekday header and six week rows (Monday first). */
+    private gridLines(): string[] {
+        const { year, month } = this.view;
+        const selected = this.parseValid();
+        const today = this.today();
+        const lines = [`  \x1b[1m${MONTHS[month]} ${year}\x1b[0m`, '  \x1b[2mMo Tu We Th Fr Sa Su\x1b[0m'];
+        const first = new Date(2000, 0, 1);
+        first.setFullYear(year, month, 1);
+        const offset = (first.getDay() + 6) % 7;
+        const days = this.daysInMonth(year, month + 1);
+        for (let week = 0; week < 6; week++) {
+            const cells: string[] = [];
+            for (let column = 0; column < 7; column++) {
+                const day = week * 7 + column - offset + 1;
+                if (day < 1 || day > days) {
+                    cells.push('  ');
+                    continue;
+                }
+                const date = new Date(2000, 0, 1);
+                date.setFullYear(year, month, day);
+                let style = '';
+                if (this.rangeError(date)) style += '\x1b[2m';
+                if (date.getTime() === today.getTime()) style += '\x1b[4m';
+                if (selected && date.getTime() === selected.getTime()) style += '\x1b[7m';
+                const text = String(day).padStart(2, ' ');
+                cells.push(style ? `${style}${text}\x1b[0m` : text);
+            }
+            lines.push(`  ${cells.join(' ')}`);
+        }
+        return lines;
     }
 
     private buildPrompt(): string {
@@ -170,21 +306,10 @@ export class DateInputMode extends InputModeBase<string> {
         }
 
         // Min/max validation
-        if (this.options?.min) {
-            const minDate = this.parseDate(this.options.min);
-            const current = new Date(year, month - 1, day);
-            if (minDate && current < minDate) {
-                return `Date must not be before ${this.options.min}`;
-            }
-        }
-
-        if (this.options?.max) {
-            const maxDate = this.parseDate(this.options.max);
-            const current = new Date(year, month - 1, day);
-            if (maxDate && current > maxDate) {
-                return `Date must not be after ${this.options.max}`;
-            }
-        }
+        const current = new Date(2000, 0, 1);
+        current.setFullYear(year, month - 1, day);
+        const refusal = this.rangeError(current);
+        if (refusal) return refusal;
 
         return null;
     }
