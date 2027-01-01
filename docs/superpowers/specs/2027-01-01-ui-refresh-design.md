@@ -352,7 +352,7 @@ Installing 3 packages
 - Captured output or a terminal narrower than 30 columns: one line per task when it finishes, no redraw.
 - Ctrl+C marks running tasks as cancelled and ends the list. Input is ignored while a list is live, as with the progress bar. One live list per context; a nested `tasks()` call joins the current one.
 - `progressBar`, `spinner` and `textAnimator` are unchanged.
-- Used by `pkg add`/`pkg update`/`pkg remove` with several packages and the boot-time package restore when it reports, and by server-jobs where a command waits on runs (`jobs run --wait` and the like; the builder lists them).
+- Used by `pkg add`/`pkg update`/`pkg remove` with several packages and the boot-time package restore when it reports, not by server-jobs: the builder found no command there that waits on several runs (each makes one call per server, `watch` streams events), so the plugin is unchanged.
 
 ## 8. Stacked panes and status per tab
 
@@ -375,7 +375,7 @@ Installing 3 packages
 4. Overlay list component, completion items, popover, ghost text from history.
 5. Picker: Ctrl+R and the palette.
 6. `writeImage`, link handler, chart, qr, text-to-image.
-7. Task lists; `pkg` and server-jobs.
+7. Task lists; `pkg`.
 8. Stacked panes, tab status over all panes.
 9. Docs, demos (every demo shows the new look; `demo-minimal` stays core only), a final size and e2e run.
 
@@ -385,7 +385,6 @@ Each step is one or more commits that build and pass on their own.
 
 - Exact widths, spacing and glyph fallbacks, within the mock-ups above.
 - Which eager code moves to pay for stubs, as long as behaviour is unchanged.
-- The list of server-jobs commands that get task lists.
 
 ## Follow-ups outside this repository
 
