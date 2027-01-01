@@ -7,12 +7,13 @@ import { IInputMode, InputModeHost } from '../lib/input/input-mode';
 class ScreenHost implements InputModeHost {
     onAbort = new Subject<void>();
     stack: IInputMode[] = [];
+    commandLine: string[] = [];
     terminal: Terminal;
     filePickerProvider: any = { isSupported: false, pickFiles: async () => null, pickDirectory: async () => null };
 
     constructor(private cols = 80, private rows = 24) {
         this.terminal = new Terminal({ cols, rows, allowProposedApi: true });
-        this.stack.push({ handleInput: async () => undefined, handleKeyEvent: () => true });
+        this.stack.push({ handleInput: async (d: string) => void this.commandLine.push(d), handleKeyEvent: () => true });
     }
     writeToTerminal(text: string): void {
         this.terminal.write(text);
@@ -175,5 +176,46 @@ describe('the reader opens one prompt at a time', () => {
         expect(await reader.readFile('File: ')).toBeNull();
         expect(host.onAbort.observed).toBeFalse();
         host.onAbort.next();
+    });
+    it('keys typed while the steps code loads reach the first step (a password), not the command line', async () => {
+        const real = reader.loaders.steps;
+        let loading = false;
+        reader.loaders.steps = () => {
+            loading = true;
+            return new Promise((resolve) => setTimeout(() => resolve(real()), 60));
+        };
+        const result = reader.readSteps([
+            { name: 'pw', title: 'Password', ask: (r: any) => r.readPassword('Password: ') },
+        ]);
+        await until(() => loading);
+        await host.type('secret');
+        await host.key('\r');
+        expect(await result).toEqual({ pw: 'secret' });
+        expect(host.commandLine).toEqual([]);
+        expect(host.stack.length).toBe(1);
+    });
+
+    it('Esc or the abort while the steps code loads resolves null and asks nothing', async () => {
+        const real = reader.loaders.steps;
+        reader.loaders.steps = () => new Promise((resolve) => setTimeout(() => resolve(real()), 40));
+        const asked: string[] = [];
+        const steps = [{ name: 'a', title: 'A', ask: async () => (asked.push('a'), 'x') }];
+        let loading = false;
+        reader.loaders.steps = () => {
+            loading = true;
+            return new Promise((resolve) => setTimeout(() => resolve(real()), 60));
+        };
+        const first = reader.readSteps(steps);
+        await until(() => loading);
+        host.pressed({ code: 'Escape' } as any);
+        expect(await first).toBeNull();
+        loading = false;
+        await new Promise((r) => setTimeout(r, 80));
+        const second = reader.readSteps(steps);
+        await until(() => loading);
+        host.onAbort.next();
+        expect(await second).toBeNull();
+        expect(asked).toEqual([]);
+        expect(host.stack.length).toBe(1);
     });
 });

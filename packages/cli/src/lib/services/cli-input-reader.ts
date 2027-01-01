@@ -66,6 +66,11 @@ class LoadingMode implements IInputMode {
         this.typed.push(...ahead);
     }
 
+    /** The keys typed so far (they leave the placeholder). */
+    take(): string[] {
+        return this.typed.splice(0);
+    }
+
     /** Hand what was typed while loading to the prompt, in order; the keys left once it has answered come back. */
     async replayInto(mode: IInputMode): Promise<string[]> {
         const queue = this.typed.splice(0);
@@ -147,6 +152,57 @@ export class CliInputReader implements ICliInputReader {
         return run;
     }
 
+    /**
+     * Load a chunk. While it loads (first use only) a placeholder mode holds the keyboard and keeps what is
+     * typed (`ahead` first); Esc / Ctrl+C / the command's abort give up (`null`). The placeholder comes back
+     * with the keys so the caller can replay them.
+     */
+    private async loadHeld<M>(
+        what: string,
+        load: () => Promise<M>,
+        ahead: string[],
+    ): Promise<{ module: M; holder: LoadingMode | null } | null> {
+        if (this.loaded.has(load)) {
+            return { module: this.loaded.get(load) as M, holder: null };
+        }
+        const holder = new LoadingMode(ahead.splice(0));
+        this.host.pushMode(holder);
+        let left = false;
+        const leave = () => {
+            if (!left) {
+                left = true;
+                this.host.popMode();
+            }
+        };
+        let gaveUp = false;
+        let subscription: { unsubscribe(): void } | undefined;
+        const giveUp = new Promise<typeof GAVE_UP>((resolve) => {
+            const stop = () => {
+                gaveUp = true;
+                leave();
+                resolve(GAVE_UP);
+            };
+            holder.onCancel = stop;
+            subscription = this.host.onAbort?.subscribe(stop);
+        });
+        let module: M;
+        try {
+            const loaded = await Promise.race([loadMode(what, load), giveUp]);
+            if (loaded === GAVE_UP) return null;
+            module = loaded;
+            this.loaded.set(load, module);
+        } catch (e) {
+            leave();
+            // A prompt that was given up on does not report its failure into a command that has ended
+            if (gaveUp) return null;
+            throw e;
+        } finally {
+            subscription?.unsubscribe();
+        }
+        leave();
+        return { module, holder };
+    }
+
     private async open<M, T>(
         what: string,
         load: () => Promise<M>,
@@ -154,47 +210,9 @@ export class CliInputReader implements ICliInputReader {
     ): Promise<T | null> {
         const ahead = this.pendingKeys.splice(0);
         this.aheadAbort?.unsubscribe();
-        let module: M;
-        let holder: LoadingMode | null = null;
-        if (this.loaded.has(load)) {
-            module = this.loaded.get(load) as M;
-        } else {
-            holder = new LoadingMode(ahead.splice(0));
-            const loadingHolder = holder;
-            this.host.pushMode(loadingHolder);
-            let left = false;
-            const leave = () => {
-                if (!left) {
-                    left = true;
-                    this.host.popMode();
-                }
-            };
-            let gaveUp = false;
-            let subscription: { unsubscribe(): void } | undefined;
-            const giveUp = new Promise<typeof GAVE_UP>((resolve) => {
-                const stop = () => {
-                    gaveUp = true;
-                    leave();
-                    resolve(GAVE_UP);
-                };
-                loadingHolder.onCancel = stop;
-                subscription = this.host.onAbort?.subscribe(stop);
-            });
-            try {
-                const loaded = await Promise.race([loadMode(what, load), giveUp]);
-                if (loaded === GAVE_UP) return null;
-                module = loaded;
-                this.loaded.set(load, module);
-            } catch (e) {
-                leave();
-                // A prompt that was given up on does not report its failure into a command that has ended
-                if (gaveUp) return null;
-                throw e;
-            } finally {
-                subscription?.unsubscribe();
-            }
-            leave();
-        }
+        const held = await this.loadHeld(what, load, ahead);
+        if (!held) return null;
+        const { module, holder } = held;
         const keys = holder ?? new LoadingMode(ahead);
         let replayed: Promise<unknown> = Promise.resolve();
         const value = await new Promise<T | null>((resolve) => {
@@ -217,7 +235,7 @@ export class CliInputReader implements ICliInputReader {
     }
 
     /** Keys left after a prompt answered belong to the next prompt of this command, if it opens at once. */
-    private keepAhead(keys: string[]): void {
+    private keepAhead(keys: string[], dropAfterMs = 0): void {
         if (!keys.length) return;
         this.pendingKeys = keys;
         const drop = () => {
@@ -226,7 +244,7 @@ export class CliInputReader implements ICliInputReader {
         };
         // Thrown away when the command aborts or does not open another prompt at once
         this.aheadAbort = this.host.onAbort?.subscribe(drop);
-        setTimeout(drop, 0);
+        setTimeout(drop, dropAfterMs);
     }
 
     readLine(prompt: string, options?: CliLineOptions): Promise<string | null> {
@@ -294,18 +312,11 @@ export class CliInputReader implements ICliInputReader {
     }
 
     async readSteps(steps: CliStep[], _options?: CliStepsOptions): Promise<Record<string, unknown> | null> {
-        // An abort while the chunk loads: no step is asked for a command that has ended
-        let aborted = false;
-        const watch = this.host.onAbort?.subscribe(() => {
-            aborted = true;
-        });
-        let module: Awaited<ReturnType<typeof this.loaders.steps>>;
-        try {
-            module = await loadMode('steps', this.loaders.steps);
-        } finally {
-            watch?.unsubscribe();
-        }
-        if (aborted) return null;
+        // Keys typed while the code loads are held (a first step may ask for a password) and go to the first prompt
+        const held = await this.loadHeld('steps', this.loaders.steps, this.pendingKeys.splice(0));
+        if (!held) return null;
+        const { module, holder } = held;
+        if (holder) this.keepAhead(holder.take(), 500);
         return module.runSteps(this, this.host, steps);
     }
 
