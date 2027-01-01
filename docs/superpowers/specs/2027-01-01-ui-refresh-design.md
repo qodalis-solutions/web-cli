@@ -301,7 +301,7 @@ One lazy picker overlay (a filter line over a list, same list component and vari
 ```
 
 - **Ctrl+R: history search.** Newest first; fuzzy filter (characters in order, consecutive and word-start matches rank higher; about 40 lines, no dependency). Enter puts the entry on the line for editing; it does not run it. Ctrl+R again moves to the next match.
-- **Ctrl+K (Cmd+K on macOS): command palette**, only when the line is empty; with text on the line Ctrl+K still kills to the end of the line. Lists every command and sub-command with its description; Enter puts it on the line followed by a space. The command `palette` opens it too.
+- **Ctrl+K (Cmd+K on macOS): command palette**, only when the line is empty; with text on the line Ctrl+K still kills to the end of the line. Lists every command and sub-command with its description; Enter puts it on the line followed by a space. There is no `palette` command (it would cost eager bytes); on a phone the Send-key menu sends the keys.
 - The mobile Send-key list keeps "Delete to the end" for Ctrl+K and gains Ctrl+R. The window listener that blocks browser defaults gets a Cmd branch for Cmd+K.
 - Both keys are handled in `CommandLineMode.handleKeyEvent` with `preventDefault`, only while the terminal has focus and no full-screen program or input prompt is active.
 - Esc or a click outside closes and returns focus to the terminal. On a phone the picker sits at the top of the visible viewport so the keyboard does not cover it.
