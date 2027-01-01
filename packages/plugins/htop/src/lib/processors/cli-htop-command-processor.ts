@@ -20,6 +20,7 @@ import {
     nextSort,
     renderScreen,
     visibleRows,
+    windowStart,
 } from '../htop-render';
 
 const ESC = '\x1b';
@@ -115,13 +116,23 @@ export class CliHtopCommandProcessor implements ICliCommandProcessor {
         this.render();
 
         this.refreshTimer = context.createInterval(() => {
-            this.refreshData();
+            try {
+                this.refreshData();
+            } catch (e: any) {
+                this.say(`Refresh failed: ${e?.message ?? e}`, true);
+            }
             this.render();
         }, 1000);
     }
 
     async onData(data: string, context: ICliExecutionContext): Promise<void> {
         const state = this.state;
+
+        // Ctrl+C leaves htop from everywhere
+        if (data === '\x03') {
+            this.exit(context);
+            return;
+        }
 
         if (state.logs) {
             if (data === 'q' || data === ESC) {
@@ -174,7 +185,7 @@ export class CliHtopCommandProcessor implements ICliCommandProcessor {
                 this.selectIndex(this.indexOfSelected());
                 break;
             case 'k':
-                this.actionKill();
+                await this.actionKill();
                 return;
             case 's':
                 await this.actionStart();
@@ -229,13 +240,15 @@ export class CliHtopCommandProcessor implements ICliCommandProcessor {
 
         const rows: HtopRow[] = [];
         // Process entries that do not belong to a service
+        const self = this.registry.currentPid;
         for (const p of this.registry.list()) {
-            if (servicePids.has(p.pid)) continue;
+            // htop does not list itself
+            if (p.pid === self || servicePids.has(p.pid)) continue;
             rows.push({
                 pid: p.pid,
                 name: p.name,
                 type: p.type,
-                status: PROCESS_STATUS[p.status] ?? 'done',
+                status: p.status === 'completed' && p.exitCode ? 'failed' : (PROCESS_STATUS[p.status] ?? 'done'),
                 mode: 'main',
                 source: 'process',
                 startedAt: p.startTime,
@@ -359,13 +372,24 @@ export class CliHtopCommandProcessor implements ICliCommandProcessor {
         this.render();
     }
 
-    private actionKill(): void {
+    private async actionKill(): Promise<void> {
         const row = this.selectedRow;
-        if (!row || row.status !== 'running') return;
+        if (!row) return;
+        if (row.status !== 'running') {
+            this.say('Kill applies to a running process', true);
+            this.render();
+            return;
+        }
 
         // Killing self = exit
         if (row.name === 'htop' && row.source === 'process') {
             if (this.context) this.exit(this.context);
+            return;
+        }
+
+        // A service without a PID is stopped through the registry of services (kill(0) would find nothing)
+        if (row.source === 'service' && !row.pid) {
+            await this.runService(row, 'stop', 'Stopped');
             return;
         }
 
@@ -380,20 +404,39 @@ export class CliHtopCommandProcessor implements ICliCommandProcessor {
 
     private async actionStart(): Promise<void> {
         const row = this.selectedRow;
-        if (!row || row.source !== 'service') return;
-        if (row.status !== 'stopped' && row.status !== 'pending' && row.status !== 'failed') return;
+        if (!row) return;
+        if (row.source !== 'service' || !['stopped', 'pending', 'failed'].includes(row.status)) {
+            this.say('Start applies to a stopped service', true);
+            this.render();
+            return;
+        }
         await this.runService(row, 'start', 'Started');
     }
 
     private async actionStop(): Promise<void> {
         const row = this.selectedRow;
-        if (!row || row.source !== 'service' || row.status !== 'running') return;
+        if (!row) return;
+        if (row.source !== 'service') {
+            this.say('Stop and Restart apply to services', true);
+            this.render();
+            return;
+        }
+        if (row.status !== 'running') {
+            this.say('Stop applies to a running service', true);
+            this.render();
+            return;
+        }
         await this.runService(row, 'stop', 'Stopped');
     }
 
     private async actionRestart(): Promise<void> {
         const row = this.selectedRow;
-        if (!row || row.source !== 'service') return;
+        if (!row) return;
+        if (row.source !== 'service') {
+            this.say('Stop and Restart apply to services', true);
+            this.render();
+            return;
+        }
         await this.runService(row, 'restart', 'Restarted');
     }
 
@@ -409,7 +452,12 @@ export class CliHtopCommandProcessor implements ICliCommandProcessor {
 
     private actionLogs(): void {
         const row = this.selectedRow;
-        if (!row || row.source !== 'service' || !this.context) return;
+        if (!row || !this.context) return;
+        if (row.source !== 'service') {
+            this.say('Logs apply to services', true);
+            this.render();
+            return;
+        }
         this.state.logs = { name: row.name, entries: this.logEntries(row.name) };
         this.needsClear = true;
         this.render();
@@ -417,8 +465,28 @@ export class CliHtopCommandProcessor implements ICliCommandProcessor {
 
     // ── Rendering ────────────────────────────────────────────────────
 
+    /** Draws; a failure shows one message on the details line and is not repeated every second. */
     private render(): void {
         if (!this.context) return;
+        try {
+            this.draw();
+            this.lastRenderError = null;
+        } catch (e: any) {
+            const text = `Render failed: ${e?.message ?? e}`;
+            if (this.lastRenderError !== text) {
+                this.lastRenderError = text;
+                this.say(text, true);
+            }
+        }
+    }
+
+    private lastRenderError: string | null = null;
+
+    private draw(): void {
+        if (!this.context) return;
+        const visible = visibleRows(this.state);
+        // Keep the window where it is while the selection moves inside it
+        this.state.scroll = windowStart(this.state.scroll ?? 0, this.state.selected, visible.length, bodyHeight(this.termRows));
         const lines = renderScreen(this.state, {
             cols: this.termCols,
             rows: this.termRows,

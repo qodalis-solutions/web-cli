@@ -1,4 +1,4 @@
-import { stripAnsi } from '@qodalis/cli-core';
+import { stripAnsi, visibleLength } from '@qodalis/cli-core';
 import {
     HtopRow,
     HtopState,
@@ -28,6 +28,12 @@ const sample = (): HtopRow[] => [
     row({ pid: 7, name: 'old-sync', status: 'stopped', startedAt: NOW - 5000, endedAt: NOW - 1000 }),
 ];
 
+/** Names that are two cells wide per character: CJK and emoji. */
+const wideRows = (): HtopRow[] => [
+    row({ pid: 20, name: '日本語のサービス名前' }),
+    row({ pid: 21, name: '🚀 launch pad 🚀', type: 'job' }),
+];
+
 const state = (o: Partial<HtopState> = {}): HtopState => ({
     rows: sample(),
     selected: 0,
@@ -48,7 +54,12 @@ describe('htop renderer', () => {
             const lines = renderScreen(state(), { cols, rows });
             expect(lines.length).withContext(`${cols}x${rows}`).toBe(rows);
             for (const line of plain(lines)) {
-                expect([...line].length).withContext(`${cols}x${rows}: ${line}`).toBeLessThanOrEqual(cols);
+                expect(visibleLength(line)).withContext(`${cols}x${rows}: ${line}`).toBeLessThanOrEqual(cols);
+            }
+            const wide = renderScreen(state({ rows: [...sample(), ...wideRows()] }), { cols, rows });
+            expect(wide.length).toBe(rows);
+            for (const line of plain(wide)) {
+                expect(visibleLength(line)).withContext(`wide ${cols}x${rows}: ${line}`).toBeLessThanOrEqual(cols);
             }
         }
     });
@@ -309,6 +320,99 @@ describe('htop renderer', () => {
             expect(formatDuration(17_000)).toBe('17s');
             expect(formatDuration(77_000)).toBe('1m 17s');
             expect(formatDuration(2 * 3600_000 + 5 * 60_000)).toBe('2h 05m');
+        });
+    });
+
+    describe('review fixes', () => {
+        it('C2: the details line of a failed command shows the exit code', () => {
+            const out = plain(renderScreen(state({ selected: 2 }), { cols: 120, rows: 24 }));
+            expect(out[22]).toContain('exit -1');
+        });
+
+        it('C4: the Name column gets the room at 76, 64 and 50 columns', () => {
+            const long = row({ pid: 30, name: 'server-health:dotnet' });
+            const at = (cols: number) => plain(renderScreen(state({ rows: [long], memory: undefined }), { cols, rows: 15 }));
+            expect(at(76).join('\n')).toContain('server-health:dotnet');
+            expect(at(76)[3]).toContain('Mode');
+            expect(at(64)[3]).not.toContain('Mode');
+            expect(at(64)[3]).toContain('Type');
+            expect(at(64).join('\n')).toContain('server-health:dotnet');
+            expect(at(50)[3]).not.toContain('Type');
+            expect(at(50)[3]).toContain('Status');
+            expect(at(50)[3]).toContain('Time');
+            expect(at(50).join('\n')).toContain('server-health:dotnet');
+        });
+
+        it('C5: on a very wide terminal Name stops at 48 cells and the rule spans the width', () => {
+            const out = plain(renderScreen(state(), { cols: 200, rows: 24 }));
+            expect(out[3].indexOf('Type')).toBeLessThanOrEqual(1 + 4 + 2 + 48 + 2);
+            expect(out[2]).toBe('─'.repeat(200));
+        });
+
+        it('C7: wide characters are cut and padded by cells', () => {
+            const out = plain(renderScreen(state({ rows: [row({ pid: 20, name: '日本語のサービス名前とても長い名前です' })], selected: 99 }), { cols: 60, rows: 15 }));
+            const line = out.find((l) => l.includes('日本'))!;
+            expect(line).toContain('…');
+            expect(visibleLength(line)).toBeLessThanOrEqual(60);
+            expect(line).toContain('daemon');
+            expect(line).toContain('running');
+        });
+
+        it('C8: control characters in texts are replaced, no escape sequence reaches the terminal', () => {
+            const evil = row({
+                pid: 40,
+                name: 'bad\x1b[2Jname',
+                description: 'desc \x1b[2J with\nnewline',
+                lastLog: { time: NOW, level: 'error', message: 'line one\nline two\x1b[31m' },
+            });
+            const lines = renderScreen(state({ rows: [evil] }), { cols: 100, rows: 24 });
+            expect(lines.length).toBe(24);
+            const allowed = /\x1b\[(0|1|2|7|3[0-7]|9[0-7])m/g;
+            for (const line of lines) {
+                expect(line).not.toMatch(/[\n\r]/);
+                expect(line.replace(allowed, '')).not.toContain('\x1b');
+            }
+            const logs = renderScreen(state({ logs: { name: 'x', entries: [{ time: NOW, level: 'info', message: 'trace\n  at foo\x1b[2J' }] } }), { cols: 80, rows: 12 });
+            expect(logs.length).toBe(12);
+            for (const line of logs) {
+                expect(line).not.toMatch(/[\n\r]/);
+                expect(line.replace(allowed, '')).not.toContain('\x1b');
+            }
+        });
+
+        it('C9: the window stays while the selection moves inside it', () => {
+            const many = Array.from({ length: 40 }, (_, i) => row({ pid: i + 1, name: `svc${i + 1}` }));
+            const frame = (selected: number, scroll: number) =>
+                plain(renderScreen(state({ rows: many, selected, scroll, sort: 'pid' }), { cols: 80, rows: 17 }));
+            const a = frame(17, 11);
+            const b = frame(14, 11);
+            // same window (first body line is svc12), the highlight moved up
+            expect(a[4]).toContain('svc12');
+            expect(b[4]).toContain('svc12');
+            expect(a.findIndex((l) => l.startsWith('▌'))).toBe(4 + 6);
+            expect(b.findIndex((l) => l.startsWith('▌'))).toBe(4 + 3);
+        });
+
+        it('C11: the selected row is bold in every cell', () => {
+            const line = renderScreen(state({ selected: 0 }), { cols: 80, rows: 24 })[4];
+            const cells = ['ticker', 'daemon', 'running', 'worker'];
+            for (const cell of cells) {
+                const at = line.indexOf(cell);
+                expect(at).toBeGreaterThan(0);
+                // the last SGR before the cell must not be a reset
+                const before = [...line.slice(0, at).matchAll(/\x1b\[([0-9;]*)m/g)].pop()![1];
+                expect(before).not.toBe('0');
+            }
+        });
+
+        it('C13: the filter caret is written as _ and a long filter is cut from the left', () => {
+            const footer = plain(renderScreen(state({ editingFilter: true, filter: 'abc' }), { cols: 80, rows: 24 }))[23];
+            expect(footer).toContain('/ abc_');
+            expect(footer).not.toContain('█');
+            const long = 'x'.repeat(100) + 'end';
+            const cut = plain(renderScreen(state({ editingFilter: true, filter: long }), { cols: 40, rows: 24 }))[23];
+            expect(cut).toContain('end_');
+            expect(visibleLength(cut)).toBeLessThanOrEqual(40);
         });
     });
 });

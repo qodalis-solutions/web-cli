@@ -104,8 +104,6 @@ function durationOf(row: HtopRow, now: number): number | undefined {
     return row.endedAt !== undefined ? row.endedAt - row.startedAt : undefined;
 }
 
-const STATUS_RANK: Record<HtopStatus, number> = { running: 0, failed: 1, done: 2, stopped: 3, killed: 4, pending: 5 };
-
 /** The rows that are shown: filtered by name, the running ones only unless `showAll`, in the order of `sort`. */
 export function visibleRows(state: HtopState): HtopRow[] {
     const needle = state.filter.trim().toLowerCase();
@@ -149,10 +147,10 @@ const padEnd = (text: string, width: number): string => text + ' '.repeat(Math.m
 const padStart = (text: string, width: number): string => ' '.repeat(Math.max(0, width - visibleLength(text))) + text;
 
 /** Text cut to `width` cells with a trailing `…`. */
-const cut = (text: string, width: number): string => {
-    if (width < 1) return '';
-    return [...text].length <= width ? text : [...text].slice(0, width - 1).join('') + '\u2026';
-};
+const cut = (text: string, width: number): string => truncateToWidth(text, width);
+
+/** Control characters (a newline, an escape sequence) of a text from a process or a log become spaces. */
+const clean = (text: string | undefined): string => (text ?? '').replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
 
 function glyphOf(status: HtopStatus, ascii: boolean): string {
     const s = STATUS_STYLE[status];
@@ -207,7 +205,10 @@ interface Column {
     align: 'left' | 'right';
 }
 
-/** The columns that fit: Mode, then Type, then Time are dropped from a narrow terminal, Name takes what is left. */
+/** The widest the Name column gets on a very wide terminal. */
+const MAX_NAME = 48;
+
+/** The columns that fit: Mode goes under 70 columns, Type under 55; Name takes the room that is left. */
 function columnsFor(cols: number): Column[] {
     const all: Column[] = [
         { key: 'pid', header: 'PID', width: 4, align: 'right' },
@@ -217,24 +218,19 @@ function columnsFor(cols: number): Column[] {
         { key: 'mode', header: 'Mode', width: 7, align: 'left' },
         { key: 'time', header: 'Time', width: 7, align: 'right' },
     ];
-    const used = (cs: Column[]) => 1 + cs.reduce((n, c) => n + c.width, 0) + 2 * (cs.length - 1);
-    let chosen = all;
-    for (const drop of ['mode', 'type', 'time']) {
-        // Name needs at least 10 cells
-        if (cols - used(chosen) - 2 >= 10) break;
-        chosen = chosen.filter((c) => c.key !== drop);
-    }
+    const chosen = all.filter((c) => !(c.key === 'mode' && cols < 70) && !(c.key === 'type' && cols < 55));
+    const used = 1 + chosen.reduce((n, c) => n + c.width, 0) + 2 * (chosen.length - 1);
     const name = chosen.find((c) => c.key === 'name')!;
-    name.width = Math.max(4, cols - used(chosen) - 2);
+    name.width = Math.max(12, Math.min(MAX_NAME, cols - used - 2));
     return chosen;
 }
 
-function cellText(row: HtopRow, key: Column['key'], now: number, ascii: boolean, selected: boolean): string {
+function cellText(row: HtopRow, key: Column['key'], now: number, ascii: boolean): string {
     switch (key) {
         case 'pid':
             return String(row.pid);
         case 'name':
-            return row.name;
+            return clean(row.name);
         case 'type':
             return row.type;
         case 'mode':
@@ -248,7 +244,6 @@ function cellText(row: HtopRow, key: Column['key'], now: number, ascii: boolean,
             return `${ascii ? s.ascii : s.glyph} ${row.status}`;
         }
     }
-    void selected;
 }
 
 function tableHeader(columns: Column[]): string {
@@ -258,39 +253,41 @@ function tableHeader(columns: Column[]): string {
 
 function tableRow(row: HtopRow, columns: Column[], state: HtopState, selected: boolean, ascii: boolean): string {
     const cells = columns.map((c) => {
-        let text = cellText(row, c.key, state.now, ascii, selected);
+        let text = cellText(row, c.key, state.now, ascii);
         if (c.key === 'name' || c.key === 'type' || c.key === 'mode') text = cut(text, c.width);
         const padded = c.align === 'right' ? padStart(text, c.width) : padEnd(text, c.width);
+        // Bold is set per cell: a reset inside a cell would end a bold set for the whole row
+        const bolden = (cell: string) => (selected ? `${E}1m${cell}` : cell);
         if (c.key === 'status') {
             const style = STATUS_STYLE[row.status];
-            return sgr(style.color, padded);
+            return bolden(sgr(style.color, padded));
         }
         if (c.key === 'name' && selected) {
             // Inverse on the name cell only: readable on light and dark themes
-            return inverse(padded.replace(/ +$/, '')) + ' '.repeat(padded.length - padded.replace(/ +$/, '').length);
+            const trimmed = padded.replace(/ +$/, '');
+            return bolden(inverse(trimmed)) + ' '.repeat(visibleLength(padded) - visibleLength(trimmed));
         }
-        if (c.key === 'time') return muted(padded);
-        return padded;
+        if (c.key === 'time') return bolden(muted(padded));
+        return bolden(padded) + (selected ? RESET : '');
     });
     const mark = selected ? sgr('34', ascii ? '>' : '\u258C') : ' ';
-    const line = cells.join('  ');
-    return selected ? `${mark}${E}1m${line}${RESET}` : mark + line;
+    return mark + cells.join('  ');
 }
 
 function detailsLine(state: HtopState, selected: HtopRow | undefined, cols: number, ascii: boolean): string {
     const msg = state.message && state.now < state.message.until ? state.message : undefined;
     if (msg) {
-        const text = ` ${cut(msg.text, cols - 2)}`;
+        const text = ` ${cut(clean(msg.text), cols - 2)}`;
         return msg.error ? sgr('31', text) : sgr('32', text);
     }
     if (!selected) return '';
-    const parts: string[] = [selected.name];
+    const parts: string[] = [clean(selected.name)];
     if (selected.source === 'service') {
-        if (selected.description) parts.push(selected.description);
+        if (selected.description) parts.push(clean(selected.description));
         if (selected.startedAt !== undefined) parts.push(`started ${formatClock(selected.startedAt)}`);
-        if (selected.lastLog) parts.push(`last log: ${selected.lastLog.message}`);
+        if (selected.lastLog) parts.push(`last log: ${clean(selected.lastLog.message)}`);
     } else {
-        if (selected.command && selected.command !== selected.name) parts.push(selected.command);
+        if (selected.command && selected.command !== selected.name) parts.push(clean(selected.command));
         if (selected.exitCode !== undefined) parts.push(`exit ${selected.exitCode}`);
     }
     return muted(` ${cut(parts.join(ascii ? ' | ' : ' \u00B7 '), cols - 2)}`);
@@ -304,7 +301,15 @@ interface FooterItem {
 
 function footerLine(state: HtopState, selected: HtopRow | undefined, cols: number): string {
     if (state.editingFilter) {
-        return fit(` ${inverse('/')} ${state.filter}\u2588${muted('   Enter keeps  Esc clears')}`.replace('\u2588', '_'), cols);
+        const prefix = ` ${inverse('/')} `;
+        const hint = '   Enter keeps  Esc clears';
+        // The caret must stay visible: a long filter is cut from the left, and the hint goes first when there is no room
+        const room = (withHint: boolean) => cols - visibleLength(prefix) - 1 - (withHint ? hint.length : 0);
+        const withHint = room(true) >= 8;
+        const space = Math.max(1, room(withHint));
+        let text = clean(state.filter);
+        while (visibleLength(text) > space) text = [...text].slice(1).join('');
+        return fit(`${prefix}${text}_${withHint ? muted(hint) : ''}`, cols);
     }
     const service = selected?.source === 'service';
     const items: FooterItem[] = [
@@ -336,7 +341,7 @@ function logsScreen(state: HtopState, options: HtopScreenOptions): string[] {
     const { cols, rows, ascii } = options;
     const logs = state.logs!;
     const lines: string[] = [];
-    lines.push(fit(` ${bold(`Logs ${ascii ? '|' : '\u00B7'} ${logs.name}`)}`, cols));
+    lines.push(fit(` ${bold(`Logs ${ascii ? '|' : '\u00B7'} ${clean(logs.name)}`)}`, cols));
     lines.push(rule(cols, !!ascii));
     const room = Math.max(1, rows - 3);
     if (logs.entries.length === 0) {
@@ -346,13 +351,21 @@ function logsScreen(state: HtopState, options: HtopScreenOptions): string[] {
             const color = entry.level === 'error' ? '31' : entry.level === 'warn' ? '33' : undefined;
             const level = entry.level.padEnd(5);
             const head = ` ${muted(formatClock(entry.time))}  ${color ? sgr(color, level) : level}  `;
-            lines.push(fit(head + cut(entry.message, Math.max(1, cols - visibleLength(head))), cols));
+            lines.push(fit(head + cut(clean(entry.message), Math.max(1, cols - visibleLength(head))), cols));
         }
     }
     while (lines.length < rows - 1) lines.push('');
     lines.length = Math.min(lines.length, rows - 1);
     lines.push(fit(` ${inverse('q')} Back`, cols));
     return lines;
+}
+
+/** The first visible row: the old one, moved only when the selection would leave the window. */
+export function windowStart(scroll: number, selected: number, count: number, height: number): number {
+    let start = Math.max(0, Math.min(scroll, Math.max(0, count - height)));
+    if (selected < start) start = selected;
+    else if (selected >= start + height) start = selected - height + 1;
+    return start;
 }
 
 /** The whole screen: exactly `rows` lines, none wider than `cols` cells. */
@@ -373,9 +386,7 @@ export function renderScreen(state: HtopState, options: HtopScreenOptions): stri
     const f = frame(rows);
     const height = bodyHeight(rows);
 
-    let start = Math.max(0, Math.min(state.scroll ?? 0, Math.max(0, visible.length - height)));
-    if (selectedIndex < start) start = selectedIndex;
-    else if (selectedIndex >= start + height) start = selectedIndex - height + 1;
+    const start = windowStart(state.scroll ?? 0, selectedIndex, visible.length, height);
 
     const columns = columnsFor(cols);
     const lines: string[] = [titleLine(state, cols, ascii)];
