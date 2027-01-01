@@ -56,3 +56,11 @@ describe('stripControlChars', () => {
         expect(stripControlChars(42)).toBe('42');
     });
 });
+
+describe('visibleLength of symbols', () => {
+    it('counts text symbols as one cell and emoji presentation as two', () => {
+        for (const ch of ['✕', '✔', '❯', '●', '○', '▲', '→']) expect(visibleLength(ch)).withContext(ch).toBe(1);
+        for (const ch of ['✅', '⚡', '⌚', '❌']) expect(visibleLength(ch)).withContext(ch).toBe(2);
+        expect(visibleLength('日本')).toBe(4);
+    });
+});

@@ -76,10 +76,8 @@ export function truncateToWidth(text: string, width: number, ellipsis = '\u2026'
 function isWideCharacter(cp: number): boolean {
     // Surrogate-based emoji (most emoji above U+FFFF)
     if (cp >= 0x1f000) return true;
-    // Miscellaneous Symbols and Pictographs, Emoticons, etc.
-    if (cp >= 0x2600 && cp <= 0x27bf) return true;
-    // Dingbats
-    if (cp >= 0x2700 && cp <= 0x27bf) return true;
+    // Misc Technical, Misc Symbols and Dingbats: only the emoji-presentation code points are two cells (✕ ✔ ❯ are one)
+    if (cp >= 0x231a && cp <= 0x27bf && EMOJI_PRESENTATION.test(String.fromCharCode(cp))) return true;
     // CJK Unified Ideographs
     if (cp >= 0x4e00 && cp <= 0x9fff) return true;
     // CJK Compatibility Ideographs
@@ -98,10 +96,12 @@ function isWideCharacter(cp: number): boolean {
     if (cp >= 0x3300 && cp <= 0x33ff) return true;
     // Enclosed Alphanumeric Supplement (circled numbers etc.)
     if (cp >= 0x1f100 && cp <= 0x1f1ff) return true;
-    // Misc Symbols (some are wide in terminals)
-    if (cp >= 0x2300 && cp <= 0x23ff) return true;
     return false;
 }
+
+/** Emoji_Presentation code points of U+231A-U+27BF. */
+const EMOJI_PRESENTATION =
+    /[\u231a\u231b\u23e9-\u23ec\u23f0\u23f3\u2614\u2615\u2648-\u2653\u267f\u2693\u26a1\u26aa\u26ab\u26bd\u26be\u26c4\u26c5\u26ce\u26d4\u26ea\u26f2\u26f3\u26f5\u26fa\u26fd\u2705\u270a\u270b\u2728\u274c\u274e\u2753-\u2755\u2757\u2795-\u2797\u27b0\u27bf]/;
 
 /**
  * Everything that can move the cursor, change the screen or the terminal itself: CSI sequences (`ESC [ ... final`),
