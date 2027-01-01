@@ -2,6 +2,7 @@ import type { ITheme } from '@xterm/xterm';
 import type { CliModifierState } from '@qodalis/cli';
 import {
     CliEngineSnapshot,
+    CliLook,
     CliNotification,
     CliPanelConfig,
     CliPanelCustomColors,
@@ -217,6 +218,8 @@ export interface CliPanelSnapshot {
     // ── Menus ──
     contextMenu: CliPanelContextMenu;
     positionDropdownOpen: boolean;
+    /** The look the panel's themes follow (`'modern'` when not set). */
+    look?: CliLook;
     /** The header's theme picker is open. */
     themeDropdownOpen: boolean;
     /** Side and `max-height` of the theme picker, from the room around its button. */

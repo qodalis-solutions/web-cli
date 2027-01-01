@@ -2,6 +2,7 @@ import {
     ICliCompletionProvider,
     ICliCompletionContext,
     BuiltInThemeNames,
+    CliLook,
 } from '@qodalis/cli-core';
 
 const THEME_NAME_SUBCOMMANDS = new Set(['preview', 'apply']);
@@ -22,7 +23,12 @@ export class CliThemeNameCompletionProvider
 {
     priority = 50;
 
-    private readonly themeNames = BuiltInThemeNames;
+    /** Under the legacy look `default` and `light` are the 3.5 palettes, so their rows (`legacy`, `legacyLight`) are not offered. */
+    private get themeNames(): readonly string[] {
+        return BuiltInThemeNames.filter((name) => this.look !== 'legacy' || (name !== 'legacy' && name !== 'legacyLight'));
+    }
+
+    constructor(private readonly look: CliLook = 'modern') {}
 
     getCompletions(context: ICliCompletionContext): string[] {
         const { tokens, tokenIndex, token } = context;

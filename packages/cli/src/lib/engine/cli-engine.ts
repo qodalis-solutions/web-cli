@@ -241,6 +241,7 @@ export class CliEngine implements ICliBootMetricsProvider {
                 createCompletionProviders({
                     ...core,
                     registry: this.registry,
+                    look: this._look,
                     backgroundServices:
                         this.executionContext.backgroundServices,
                 }),

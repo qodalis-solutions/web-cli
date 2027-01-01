@@ -27,6 +27,14 @@ import { LIBRARY_VERSION } from '../../version';
 /** The look of the engine running the command (`default` and `light` mean the 3.5 palettes under `'legacy'`). */
 const look = (context: ICliExecutionContext): CliLook => context.options?.look ?? 'modern';
 
+/** Under the legacy look `default` and `light` are the 3.5 palettes, so the rows `legacy` and `legacyLight` would only repeat them. */
+const listedThemes = (context: ICliExecutionContext): [string, CliThemeInfo][] =>
+    Object.entries(themeInfos).filter(([name]) => look(context) !== 'legacy' || (name !== 'legacy' && name !== 'legacyLight'));
+
+/** The colors a theme's row shows and `theme random` applies: what `themeForName` gives under the look (the info holds the modern `default` and `light`). */
+const colorsOf = (name: string, info: CliThemeInfo, context: ICliExecutionContext): ITheme =>
+    themeForName(name, look(context), themes) ?? info.theme;
+
 /** Convert a hex color string (#RRGGBB) to {r, g, b}. Returns null on invalid input. */
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
     const m = /^#?([0-9A-Fa-f]{6})$/.exec(hex);
@@ -131,10 +139,10 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                     const state = context.state.getState<ThemeState>();
                     const currentName = state.selectedTheme || '';
 
-                    const darkThemes = Object.entries(themeInfos).filter(
+                    const darkThemes = listedThemes(context).filter(
                         ([, info]) => info.category === 'dark',
                     );
-                    const lightThemes = Object.entries(themeInfos).filter(
+                    const lightThemes = listedThemes(context).filter(
                         ([, info]) => info.category === 'light',
                     );
 
@@ -155,12 +163,12 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                             const active =
                                 name === currentName ? ' (active)' : '';
                             const swatches = PALETTE_KEYS.map((k) =>
-                                colorSwatch(info.theme[k] as string),
+                                colorSwatch(colorsOf(name, info, context)[k] as string),
                             ).join('');
                             if (narrow) {
                                 // The 8 normal colors, one cell each, keep the line short
                                 const compact = PALETTE_KEYS.slice(0, 8)
-                                    .map((k) => colorSwatch(info.theme[k] as string, 1))
+                                    .map((k) => colorSwatch(colorsOf(name, info, context)[k] as string, 1))
                                     .join('');
                                 context.writer.writeln(
                                     `  ${compact} ${context.writer.wrapInColor(name, CliForegroundColor.Cyan)}${active}`,
@@ -449,7 +457,7 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                 ) => {
                     const search = joinShellWords(command.value ?? '');
                     const query = search.toLowerCase();
-                    const matches = Object.entries(themeInfos).filter(
+                    const matches = listedThemes(context).filter(
                         ([name, info]) =>
                             name.toLowerCase().includes(query) ||
                             info.description.toLowerCase().includes(query) ||
@@ -472,7 +480,7 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
 
                     for (const [name, info] of matches) {
                         const swatches = PALETTE_KEYS.map((k) =>
-                            colorSwatch(info.theme[k] as string),
+                            colorSwatch(colorsOf(name, info, context)[k] as string),
                         ).join('');
                         const nameLabel = context.writer.wrapInColor(
                             name.padEnd(22),
@@ -504,7 +512,7 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                         | 'dark'
                         | 'light'
                         | undefined;
-                    let candidates = Object.entries(themeInfos);
+                    let candidates = listedThemes(context);
 
                     if (filter === 'dark' || filter === 'light') {
                         candidates = candidates.filter(
@@ -517,7 +525,7 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                             Math.floor(Math.random() * candidates.length)
                         ];
 
-                    applyUserTerminalTheme(context.terminal, info.theme);
+                    applyUserTerminalTheme(context.terminal, colorsOf(name, info, context));
 
                     context.state.updateState({
                         selectedTheme: name,

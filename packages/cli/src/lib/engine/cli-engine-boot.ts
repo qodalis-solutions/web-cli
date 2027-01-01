@@ -2,6 +2,7 @@ import { Terminal } from '@xterm/xterm';
 import {
     CLI_CONFIGURE_STORE_NAME,
     CliBootOptions,
+    CliLook,
     ICliCompletionProvider,
     ICliCompletionProvider_TOKEN,
 } from '@qodalis/cli-core';
@@ -76,6 +77,7 @@ export function createCompletionProviders(deps: {
     executor: CliCommandExecutor;
     stateStoreManager: InitializeServicesResult['stateStoreManager'];
     backgroundServices: CliExecutionContext['backgroundServices'];
+    look?: CliLook;
 }): ICliCompletionProvider[] {
     const {
         services,
@@ -83,12 +85,13 @@ export function createCompletionProviders(deps: {
         executor,
         stateStoreManager,
         backgroundServices,
+        look,
     } = deps;
 
     const builtIn: ICliCompletionProvider[] = [
         new CliServiceNameCompletionProvider(backgroundServices),
         new CliPackageNameCompletionProvider(services),
-        new CliThemeNameCompletionProvider(),
+        new CliThemeNameCompletionProvider(look),
         new CliAliasNameCompletionProvider(stateStoreManager),
         new CliConfigKeyCompletionProvider(registry),
         new CliCommandCompletionProvider(registry),

@@ -1,4 +1,4 @@
-import { DefaultTheme, LightTheme, loadBuiltInThemes } from '@qodalis/cli-core';
+import { CliPanelModernPalettes, DefaultTheme, LightTheme, loadBuiltInThemes } from '@qodalis/cli-core';
 import type { CliTheme } from '@qodalis/cli-core';
 
 function luminance(hex: string): number {
@@ -44,4 +44,26 @@ describe('built-in default and light themes', () => {
         expect(themes['default']).toBe(DefaultTheme);
         expect(themes['light']).toBe(LightTheme);
     });
+});
+
+/** `#rrggbb` or `rgba(r, g, b, a)` laid over the opaque `#rrggbb` color `over`, as `#rrggbb`. */
+function flatten(color: string, over: string): string {
+    const m = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(color);
+    if (!m) return color;
+    const base = parseInt(over.slice(1), 16);
+    const channel = (i: number, shift: number) => Math.round(+m[i] * +m[4] + ((base >> shift) & 255) * (1 - +m[4]));
+    return '#' + [channel(1, 16), channel(2, 8), channel(3, 0)].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+describe('modern panel palettes', () => {
+    for (const scheme of ['dark', 'light'] as const) {
+        const palette = CliPanelModernPalettes[scheme];
+        for (const surface of ['background', 'headerBackground'] as const) {
+            for (const key of ['text', 'textSecondary', 'accent'] as const) {
+                it(`${scheme}: ${key} has at least 4.5:1 against ${surface}`, () => {
+                    expect(contrast(flatten(palette[key], palette[surface]), palette[surface])).toBeGreaterThanOrEqual(4.5);
+                });
+            }
+        }
+    }
 });

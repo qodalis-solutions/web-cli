@@ -10,6 +10,8 @@ import {
     readLookCache,
     readThemeCache,
     resolveLook,
+    themeForName,
+    colorSchemeOf,
     writeThemeCache,
     getBuiltInThemes,
     ICliPanelRef,
@@ -142,10 +144,14 @@ function sameTerminalTheme(a: ITheme | undefined, b: ITheme | undefined): boolea
     return !!a && !!b && a.background === b.background && a.foreground === b.foreground && a.cursor === b.cursor;
 }
 
-/** Whether the colors of the built-in terminal theme `name` are not loaded yet (`default` and `light` always are, but not under the legacy look, whose palettes are in the chunk). */
+/**
+ * Whether the colors of the built-in terminal theme `name` are not loaded yet (`default` and `light` always are, but
+ * not under the legacy look: its palettes are in the chunk, so every input but a custom object that brings its own
+ * `terminal` colors waits for it).
+ */
 function needsBuiltInThemes(name: unknown, look: CliLook): boolean {
     if (panelThemeSource.isLoaded()) return false;
-    if (look === 'legacy' && (name === undefined || name === 'default' || name === 'light')) return true;
+    if (look === 'legacy' && (name === undefined || typeof name === 'string')) return true;
     return typeof name === 'string' && name !== 'default' && name !== 'light' && BuiltInThemeNames.includes(name);
 }
 
@@ -156,9 +162,12 @@ function themeChoiceOf(input: CliPanelThemeInput | undefined): string {
 }
 
 /** The theme picker's choice for a terminal theme: a built-in one's name, or Custom for the user's own colors. */
-function terminalThemeChoice(theme: ITheme): string {
+function terminalThemeChoice(theme: ITheme, look: CliLook): string {
     const themes: Record<string, ITheme> = getBuiltInThemes();
-    const name = Object.keys(themes).find((key) => sameTerminalTheme(themes[key], theme));
+    // Under the legacy look `default` and `light` are the 3.5 palettes, which are not offered under their own names there
+    const name = Object.keys(themes)
+        .filter((key) => look !== 'legacy' || (key !== 'legacy' && key !== 'legacyLight'))
+        .find((key) => sameTerminalTheme(themeForName(key, look, themes), theme));
     return name === 'default' ? 'dark' : (name ?? PANEL_CUSTOM_THEME);
 }
 
@@ -230,6 +239,11 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     private customPicked = false;
     /** Custom terminal colors the user set with the `theme` command; the Custom choice keeps the ones it has no picker for. */
     private customTerminal?: ITheme;
+
+    /** The look's own terminal theme for the Custom choice's other colors (`default` or `light`, the 3.5 ones under the legacy look). */
+    private lookTerminal(colors: CliPanelCustomColors): ITheme {
+        return themeForName(colorSchemeOf(colors.background) === 'light' ? 'light' : 'default', this.look, getBuiltInThemes())!;
+    }
     /** A pick is being applied to the terminals; their theme is read when it is done. */
     private pickingTheme = false;
     /** "Ctrl + key" of the Send key menu. */
@@ -266,17 +280,24 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         const customColors = normalizePanelCustomColors(savedColors, this.resolvedColors());
         if (picked === PANEL_CUSTOM_THEME) {
             this.customPicked = true;
-            this.themeInput = customPanelTheme(customColors);
+            this.themeInput = customPanelTheme(customColors, this.lookTerminal(customColors));
             this.resolvedTheme = this.resolveTheme(this.themeInput);
         }
         this.watchSystemScheme();
         this.watchVisualViewport();
         // A built-in theme named by the host or picked earlier: the palette stands in until its colors arrive
         const named = typeof this.themeInput === 'string' ? this.themeInput : typeof this.themeInput === 'object' ? this.themeInput.terminal : undefined;
-        if (needsBuiltInThemes(named, this.look)) {
+        if (needsBuiltInThemes(named, this.look) || (this.customPicked && this.look === 'legacy' && !panelThemeSource.isLoaded())) {
             const request = this.themeRequest;
             panelThemeSource.load().then(
-                () => request === this.themeRequest && this.applyTheme(),
+                () => {
+                    if (request !== this.themeRequest) return;
+                    // Custom colors started from the modern palette's other colors while the chunk was loading
+                    if (this.customPicked && !this.customTerminal && this.look === 'legacy') {
+                        this.themeInput = customPanelTheme(customColors, this.lookTerminal(customColors));
+                    }
+                    this.applyTheme();
+                },
                 (e) => console.warn(`Could not load the "${named}" theme:`, e),
             );
         }
@@ -314,6 +335,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             scheme: this.resolvedTheme.scheme,
             terminalTheme: this.themeInput === undefined ? undefined : this.resolvedTheme.terminal,
             themeChoice: this.ownThemeChoice,
+            look: this.look,
             customColors,
             ...visualViewportFields(),
             compactHeader: false,
@@ -439,7 +461,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             if (this.snapshot.themeDropdownOpen) this.commit({ themeDropdownOpen: false });
         }
         this.customPicked = custom;
-        this.themeInput = custom ? customPanelTheme(customColors, this.customTerminal) : theme;
+        this.themeInput = custom ? customPanelTheme(customColors, this.customTerminal ?? this.lookTerminal(customColors)) : theme;
         if (this.persistTheme) savePanelTheme(theme);
         this.watchSystemScheme();
         // The `theme` command's saved state says the same as the picker: Auto, Light
@@ -1330,7 +1352,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         // applied with the `theme` command restyles the panel and shows in the picker
         const own = sameTerminalTheme(theme, this.resolvedTheme.terminal);
         const styles = own ? this.resolvedTheme.styles : derivePanelThemeStyles(theme);
-        const themeChoice = own ? this.ownThemeChoice : terminalThemeChoice(theme);
+        const themeChoice = own ? this.ownThemeChoice : terminalThemeChoice(theme, this.look);
         // Colors set with `theme set` (or imported) show in the Custom choice's color pickers
         let customColors = this.snapshot.customColors;
         if (!own) this.customTerminal = themeChoice === PANEL_CUSTOM_THEME ? theme : undefined;

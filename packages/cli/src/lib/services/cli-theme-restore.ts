@@ -86,6 +86,7 @@ export async function applySavedTheme(
                 );
             }
         }
+        // A failed chunk leaves no theme: the modern stand-in for `default`/`light` cached under the legacy key would flash on the next load
         theme = failed ? undefined : themeForName(saved.selectedTheme, look, savedThemeSource.themes());
     } else {
         theme = saved.customOptions;
