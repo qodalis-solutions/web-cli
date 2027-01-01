@@ -30,6 +30,8 @@ import { chooseServer, dataBackend } from '../server-command';
 import { msg } from '../automation/messages';
 import { say } from '../automation/outcome';
 import { sanitize, sanitizeLine } from '../sanitize';
+import { classifyQuery } from '../automation/write-guard';
+import { firstStatementLine } from '../automation/render';
 import { ConsoleHost, dim, firstLine, formatCount, isSupported, termsOf, CapabilityName } from '../commands/support';
 import { objectsCommand } from '../commands/objects';
 import { describeCommand } from '../commands/describe';
@@ -428,14 +430,12 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
 
         // Printable character(s) — handles single keystrokes and paste
         if (data.length >= 1 && !data.includes('\x1b')) {
-            // Filter to printable characters only
-            const printable = data.replace(/[\x00-\x1f]/g, (ch) =>
-                ch === '\n' || ch === '\r' ? ch : '',
-            );
+            // Printable characters only (the plugin's unsafe set out); a tab becomes four spaces, CR and CRLF a newline
+            const printable = sanitize(data.replace(/\r\n|\r/g, '\n').replace(/\t/g, '    '));
             if (!printable) return;
 
             // Split pasted text by newlines
-            const pastedLines = printable.split(/\r\n|\r|\n/);
+            const pastedLines = printable.split('\n');
 
             // Insert first segment into current line at cursor
             const before = this.currentLine.slice(0, this.cursorPos);
@@ -508,7 +508,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         const state = context.state.getState<Record<string, unknown>>();
         const key = this.historyStateKey();
         const saved = state[key];
-        this.history = Array.isArray(saved) ? (saved as string[]) : [];
+        this.history = Array.isArray(saved) ? (saved as unknown[]).filter((q) => typeof q === 'string').map((q) => sanitize(q)) : [];
     }
 
     private saveHistory(context: ICliExecutionContext): void {
@@ -704,9 +704,11 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     }
 
     private async executeQuery(
-        query: string,
+        rawQuery: string,
         context: ICliExecutionContext,
     ): Promise<void> {
+        // Text from a server (a saved query) or a paste never reaches the history, the screen or the server with controls in it
+        const query = sanitize(rawQuery);
         // Add to history and persist
         if (
             this.history.length === 0 ||
@@ -722,6 +724,15 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         this.lastQuery = query;
 
         const writable = this.source!.readOnly !== true;
+        // A server that does not preview writes (no `capabilities`) would run a DELETE at once: ask first
+        if (writable && !this.source!.capabilities && classifyQuery(query, this.source!.language) !== 'read') {
+            context.writer.writeln(say(context.translator, msg('older_server_preview')));
+            context.writer.writeln(`  ${firstLine(query)}`);
+            if (!(await this.confirmYes(say(context.translator, msg('run_prompt'))))) {
+                context.writer.writeInfo(say(context.translator, msg('not_run')));
+                return;
+            }
+        }
         // What the second call sends once the person said yes: the token of the server's answer
         let confirmation: { token?: string } | undefined;
 
@@ -760,6 +771,10 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                     confirmation = { token: body.confirmation.token };
                     continue;
                 }
+                // A script that stopped partway: what finished, what did not run, then the error
+                if (body?.results && body.results.length > 0) {
+                    await this.writeRun({ ...(body as DataExplorerResult), executedQuery: undefined }, context);
+                }
                 writeQueryError(context, result.error, result.errorCode);
                 return;
             }
@@ -796,7 +811,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         const sets: DataExplorerResultSet[] =
             result.results && result.results.length > 0 ? result.results : [result];
         for (const set of sets) {
-            if (sets.length > 1 && set.statement) {
+            if (sets.length > 1 && set.statement && !set.error) {
                 context.writer.writeln(dim(firstLine(set.statement)));
             }
             await this.writeResult(set, context);
@@ -810,7 +825,14 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         result: DataExplorerResultSet,
         context: ICliExecutionContext,
     ): Promise<void> {
-        const rawRows = result.rows;
+        if (result.error) {
+            context.writer.writeln(
+                context.writer.wrapInColor(`✕ Not run: ${firstStatementLine(result.statement)}`, CliForegroundColor.Red),
+            );
+            return;
+        }
+        const rawRows = result.rows ?? [];
+        const time = typeof result.executionTime === 'number' ? ` (${result.executionTime}ms)` : '';
         // Derive columns: use server-provided columns, or extract keys from object rows
         let columns = result.columns ?? [];
         const isObjectRows = rawRows.length > 0 && !Array.isArray(rawRows[0]);
@@ -828,9 +850,9 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         if (columns.length === 0 && rawRows.length === 0) {
             if (result.affectedRows !== undefined && result.affectedRows !== null) {
                 const n = result.affectedRows;
-                context.writer.writeln(`${formatCount(n)} ${n === 1 ? 'row' : 'rows'} affected (${result.executionTime}ms)`);
+                context.writer.writeln(`${formatCount(n)} ${n === 1 ? 'row' : 'rows'} affected${time}`);
             } else {
-                context.writer.writeln(`(empty result set) (${result.executionTime}ms)`);
+                context.writer.writeln(`(empty result set)${time}`);
             }
             return;
         }
@@ -876,7 +898,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
 
         // Summary line
         const rowLabel = result.rowCount === 1 ? 'row' : 'rows';
-        context.writer.writeln(`${result.rowCount} ${rowLabel} (${result.executionTime}ms)`);
+        context.writer.writeln(`${sanitizeLine(result.rowCount ?? rawRows.length)} ${rowLabel}${time}`);
         if (result.truncated) {
             context.writer.writeln('(results truncated)');
         }
@@ -988,7 +1010,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                 );
                 this.history.forEach((q, i) => {
                     context.writer.writeln(
-                        `  ${context.writer.wrapInColor(String(i + 1), CliForegroundColor.Yellow)}. ${q}`,
+                        `  ${context.writer.wrapInColor(String(i + 1), CliForegroundColor.Yellow)}. ${sanitize(q)}`,
                     );
                 });
                 return;
@@ -1268,7 +1290,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
 
         this.clearDisplayedInput(context);
 
-        const entry = this.history[this.historyIndex];
+        const entry = sanitize(this.history[this.historyIndex]);
         this.lines = entry.split('\n');
         this.lineIndex = this.lines.length - 1;
         this.cursorPos = this.currentLine.length;

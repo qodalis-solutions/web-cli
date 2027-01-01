@@ -1,4 +1,4 @@
-import { CliViewColumn, ICliExecutionContext } from '@qodalis/cli-core';
+import { CliForegroundColor, CliViewColumn, ICliExecutionContext } from '@qodalis/cli-core';
 import { DataExplorerResult, DataExplorerResultSet } from '../models/data-explorer-types';
 import { csvCell, hasDuplicateColumns, isNumericType, resultCell } from '../formatters/cell';
 import { sanitize, sanitizeLine } from '../sanitize';
@@ -63,9 +63,18 @@ export function csvOfSet(set: DataExplorerResultSet, raw = false): string {
     return lines.join('\n');
 }
 
+/** The first non-blank line of a statement, on one line. */
+export function firstStatementLine(statement: string | undefined): string {
+    return sanitizeLine((statement ?? '').split('\n').find((l) => l.trim()) ?? '').trim();
+}
+
 /** One result set for a person: a table, or the affected-rows line, then the summary. */
 export async function writeSet(context: ICliExecutionContext, set: DataExplorerResultSet): Promise<void> {
     const writer = context.writer;
+    if (set.error) {
+        writer.writeln(writer.wrapInColor(`✕ Not run: ${firstStatementLine(set.statement)}`, CliForegroundColor.Red));
+        return;
+    }
     const columns = columnsOf(set);
     if (columns.length === 0 && set.rows.length === 0) {
         if (set.affectedRows !== undefined && set.affectedRows !== null) {
@@ -95,8 +104,8 @@ export async function writeRun(context: ICliExecutionContext, answer: DataExplor
     if (answer.executedQuery) writer.writeInfo(`Ran as: ${sanitizeLine(answer.executedQuery)}`);
     const sets = setsOf(answer);
     for (const set of sets) {
-        if (sets.length > 1 && set.statement) {
-            writer.writeln(`\x1b[2m${sanitizeLine(set.statement.split('\n').find((l) => l.trim()) ?? '')}\x1b[0m`);
+        if (sets.length > 1 && set.statement && !set.error) {
+            writer.writeln(`\x1b[2m${firstStatementLine(set.statement)}\x1b[0m`);
         }
         await writeSet(context, set);
     }

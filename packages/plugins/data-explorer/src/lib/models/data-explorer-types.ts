@@ -127,6 +127,8 @@ export interface DataExplorerResultSet {
     affectedRows?: number;
     statement?: string;
     executionTime: number;
+    /** Set on a statement that did not run (a script stopped before it, or it failed). */
+    error?: string | null;
 }
 
 export interface DataExplorerConfirmation {

@@ -1,6 +1,7 @@
 import { createSavedQuery, deleteSavedQuery, listSavedQueries } from '../api';
-import { DataExplorerLanguage, DataExplorerSavedQuery } from '../models/data-explorer-types';
+import { DataExplorerSavedQuery } from '../models/data-explorer-types';
 import { sanitizeLine } from '../sanitize';
+import { classifyQuery } from '../automation/write-guard';
 import { runPager } from './pager';
 import { ConsoleHost, firstLine, nameOf, reportFailure, requireCapability } from './support';
 
@@ -81,7 +82,7 @@ export async function runSavedCommand(host: ConsoleHost, arg: string, command = 
     const writer = host.context.writer;
     const hasParameters = !!saved.parameters && Object.keys(saved.parameters).length > 0;
     const writable = host.source.readOnly !== true;
-    if (hasParameters || (writable && looksLikeWrite(host.source.language, saved.query))) {
+    if (hasParameters || (writable && classifyQuery(saved.query, host.source.language) !== 'read')) {
         host.prefill(saved.query);
         writer.writeInfo(
             hasParameters
@@ -149,32 +150,4 @@ async function resolveSaved(host: ConsoleHost, arg: string, command: string): Pr
         return undefined;
     }
     return candidates[0];
-}
-
-const SQL_WRITE = /^\s*(insert|update|delete|drop|alter|create|truncate|merge|replace|grant|revoke|rename|call|exec|execute|set|vacuum|reindex|attach|detach|pragma)\b/i;
-const MONGO_WRITE = /\.(insert\w*|update\w*|delete\w*|remove|drop\w*|replace\w*|bulkWrite|create\w*|rename\w*|findAndModify|findOneAnd\w+|save)\s*\(/i;
-const REDIS_READ = new Set([
-    'get', 'mget', 'strlen', 'getrange', 'exists', 'type', 'ttl', 'pttl', 'keys', 'scan', 'dbsize', 'ping', 'info', 'hget', 'hgetall', 'hmget', 'hkeys', 'hvals', 'hlen', 'hexists', 'hscan', 'lrange', 'llen', 'lindex', 'smembers', 'scard', 'sismember', 'sscan', 'zrange', 'zrevrange', 'zrangebyscore', 'zcard', 'zscore', 'zscan', 'xrange', 'xrevrange', 'xlen', 'time', 'object', 'memory',
-]);
-
-/** Whether a query may change data, by a deliberately cautious reading (anything unknown counts as a write). */
-export function looksLikeWrite(language: DataExplorerLanguage | string | undefined, query: string): boolean {
-    switch (language) {
-        case DataExplorerLanguage.Sql:
-            return SQL_WRITE.test(query);
-        case DataExplorerLanguage.Json:
-        case DataExplorerLanguage.Shell:
-            return MONGO_WRITE.test(query);
-        case DataExplorerLanguage.Redis: {
-            const command = query.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
-            return !REDIS_READ.has(command);
-        }
-        case DataExplorerLanguage.Elasticsearch: {
-            const method = query.trim().split(/\s+/)[0]?.toUpperCase();
-            if (method === 'GET' || method === 'HEAD') return false;
-            return !/_search|_count|_validate|_mapping|_cat/i.test(query.split('\n')[0]);
-        }
-        default:
-            return true;
-    }
 }

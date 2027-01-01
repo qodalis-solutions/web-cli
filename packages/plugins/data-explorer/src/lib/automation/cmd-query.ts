@@ -177,7 +177,7 @@ export async function runQuery(
         if (partial && partial.length > 0) {
             outcome.human = async () => {
                 for (const set of partial) {
-                    if (set.statement) writer.writeln(`\x1b[2m${sanitizeLine(set.statement.split('\n')[0])}\x1b[0m`);
+                    if (set.statement && !set.error) writer.writeln(`\x1b[2m${sanitizeLine(set.statement.split('\n')[0])}\x1b[0m`);
                     await writeRun(inv.context, { ...(outcome.data as DataExplorerResult), results: [set] });
                 }
             };
@@ -346,7 +346,8 @@ export const exportCommand = defineCommand({
                 // The exported text is the output: no wrapper
                 raw: undefined,
                 human: () => writer.writeln(format === 'csv' ? sanitize(body).replace(/\r/g, '').replace(/\n$/, '') : terminalSafeJson(body).replace(/\n$/, '')),
-                lines: () => body.split('\n').filter((l) => l.length > 0),
+                // NDJSON records are objects; the lines of other formats stay text
+                lines: () => body.split('\n').filter((l) => l.length > 0).map((l) => (format === 'ndjson' ? parseJsonLine(l) : l)),
             });
         }
         if (out !== undefined) {
@@ -373,3 +374,12 @@ export const exportCommand = defineCommand({
         });
     },
 });
+
+/** A line of an NDJSON export as the object it holds (the text when it is not JSON). */
+function parseJsonLine(line: string): unknown {
+    try {
+        return JSON.parse(line);
+    } catch {
+        return line;
+    }
+}

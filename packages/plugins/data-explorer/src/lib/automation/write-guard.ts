@@ -32,6 +32,8 @@ function stripSql(text: string): string | undefined {
             let j = i + 1;
             for (;;) {
                 if (j >= text.length) return undefined;
+                // MySQL ends the string differently after a backslash than other SQL does: undecided
+                if (text[j] === '\\' && (text[j + 1] === "'" || text[j + 1] === '"' || text[j + 1] === '`')) return undefined;
                 if (text[j] === c) {
                     if (text[j + 1] === c) j += 2;
                     else break;
