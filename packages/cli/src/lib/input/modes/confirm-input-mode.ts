@@ -1,15 +1,15 @@
-import { visibleLength } from '@qodalis/cli-core';
 import { InputModeHost } from '../input-mode';
 import { InputModeBase } from './input-mode-base';
 
 /**
- * Input mode for reading a yes/no confirmation.
- * Shows a hint indicating the default choice (Y/n or y/N).
- * Accepts 'y' or 'n' (case-insensitive). Enter with empty buffer uses the default.
- * All other characters are ignored.
+ * Input mode for reading a yes/no confirmation, drawn as `? Question  ❯ Yes   No`.
+ *
+ * - `y` / `n` (any case) answer at once
+ * - Left/Right arrows and Tab move the choice, Enter takes the current one
+ * - `defaultValue` is the choice the prompt starts on
  */
 export class ConfirmInputMode extends InputModeBase<boolean> {
-    private buffer = '';
+    private current: boolean;
 
     constructor(
         host: InputModeHost,
@@ -18,60 +18,53 @@ export class ConfirmInputMode extends InputModeBase<boolean> {
         private readonly defaultValue: boolean = false,
     ) {
         super(host, resolve, promptText);
+        this.current = defaultValue;
     }
 
     activate(): void {
-        this.host.writeToTerminal(this.prompt());
-        this.hint(['y/n', 'enter to submit', 'esc to cancel']);
+        this.host.terminal.write('\x1b[?25l');
+        this.renderLine();
+        this.hint(['\u2190/\u2192 navigate', 'y/n', 'enter to select', 'esc to cancel']);
     }
 
-    private prompt(): string {
-        const suffix = this.defaultValue ? '(Y/n)' : '(y/N)';
-        return this.question(`${this.promptText} ${suffix}: `);
-    }
-
-    protected override cursorColumn(): number {
-        return visibleLength(this.prompt()) + this.buffer.length;
+    private choice(value: boolean): string {
+        const text = value ? 'Yes' : 'No';
+        return value === this.current ? `\x1b[36m\u276F\x1b[0m \x1b[1m${text}\x1b[0m` : text;
     }
 
     async handleInput(data: string): Promise<void> {
         if (data === '\r') {
-            if (this.buffer === '') {
-                // Echo the default so the transcript shows what was answered
-                this.finish(this.defaultValue, this.defaultValue ? 'Yes' : 'No');
-            } else {
-                const lower = this.buffer.toLowerCase();
-                if (lower === 'y') {
-                    this.finish(true, 'Yes');
-                } else if (lower === 'n') {
-                    this.finish(false, 'No');
-                }
-                // If something else was in buffer, ignore and wait
-            }
-        } else if (data === '\u007F') {
-            // Backspace
-            if (this.buffer.length > 0) {
-                this.buffer = this.buffer.slice(0, -1);
-                this.renderLine();
-            }
-        } else if (data.startsWith('\u001B')) {
-            // Ignore escape sequences
-        } else {
-            const lower = data.toLowerCase();
-            if (lower === 'y' || lower === 'n') {
-                // Accept only y/n; replace buffer (single char)
-                this.buffer = lower;
-                this.renderLine();
-            }
-            // Ignore all other characters
+            this.answer(this.current);
+        } else if (data === '\x1b[D') {
+            this.select(true);
+        } else if (data === '\x1b[C') {
+            this.select(false);
+        } else if (data === '\t' || data === '\x1b[Z') {
+            this.select(!this.current);
+        } else if (data === 'y' || data === 'Y') {
+            this.answer(true);
+        } else if (data === 'n' || data === 'N') {
+            this.answer(false);
         }
+        // Everything else is ignored
     }
 
     onResize(): void {
         this.renderLine();
     }
 
+    private answer(value: boolean): void {
+        this.finish(value, value ? 'Yes' : 'No');
+    }
+
+    private select(value: boolean): void {
+        if (value === this.current) return;
+        this.current = value;
+        this.renderLine();
+    }
+
     private renderLine(): void {
-        this.redrawLine(this.prompt(), this.buffer, this.buffer.length);
+        const text = `${this.label(this.promptText)}  ${this.choice(true)}   ${this.choice(false)}`;
+        this.host.terminal.write('\x1b[2K\r' + this.question(text));
     }
 }

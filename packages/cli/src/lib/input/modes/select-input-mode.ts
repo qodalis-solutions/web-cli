@@ -30,8 +30,6 @@ export class SelectInputMode extends InputModeBase<string> {
     private maxVisible: number;
     private filter = '';
     private filteredOptions: CliSelectOption[];
-    /** Number of lines rendered for the option list + help bar (for clearing) */
-    private renderedLines = 0;
 
     constructor(
         host: InputModeHost,
@@ -43,29 +41,20 @@ export class SelectInputMode extends InputModeBase<string> {
         super(host, resolve, promptText);
         this.deferFooter = true;
         this.filteredOptions = [...options];
-        this.maxVisible = Math.min(options.length, host.getTerminalRows() - 4);
+        this.maxVisible = this.windowSize();
     }
 
     activate(): void {
         // Hide cursor during selection
         this.host.terminal.write('\x1b[?25l');
 
-        // Set default selection if specified
-        if (this.selectOptions?.default) {
-            const idx = this.filteredOptions.findIndex(
-                o => o.value === this.selectOptions!.default,
-            );
-            if (idx >= 0) {
-                this.selectedIndex = idx;
-                // Adjust scroll so default is visible
-                if (this.selectedIndex >= this.maxVisible) {
-                    this.scrollOffset = this.selectedIndex - this.maxVisible + 1;
-                }
-            }
-        } else {
-            // Start on first non-disabled option
-            this.selectedIndex = this.findNextSelectable(-1, 1);
-        }
+        // The default is an index among the selectable options
+        const selectables = this.filteredOptions.filter(o => !o.disabled);
+        const idx = this.selectOptions?.default
+            ? selectables.findIndex(o => o.value === this.selectOptions!.default)
+            : -1;
+        this.selectedIndex = idx >= 0 ? idx : 0;
+        this.ensureVisible();
 
         this.renderAll();
     }
@@ -86,45 +75,46 @@ export class SelectInputMode extends InputModeBase<string> {
 
     async handleInput(data: string): Promise<void> {
         if (data === '\x1b[A') {
-            // Up arrow
             this.moveSelection(-1);
         } else if (data === '\x1b[B') {
-            // Down arrow
             this.moveSelection(1);
+        } else if (data === '\x1b[H' || data === '\x1b[1~' || data === '\x1bOH') {
+            this.jumpTo(0);
+        } else if (data === '\x1b[F' || data === '\x1b[4~' || data === '\x1bOF') {
+            this.jumpTo(this.getSelectableCount() - 1);
+        } else if (data === '\x1b[5~') {
+            this.jumpTo(Math.max(0, this.selectedIndex - this.maxVisible));
+        } else if (data === '\x1b[6~') {
+            this.jumpTo(Math.min(this.getSelectableCount() - 1, this.selectedIndex + this.maxVisible));
         } else if (data === '\r') {
-            // Enter — resolve with selected value
-            const items = this.buildDisplayList();
-            const selectableItems = items.filter(
-                i => i.type === 'option' && !i.option!.disabled,
-            );
-            if (selectableItems.length > 0 && this.selectedIndex < selectableItems.length) {
-                const selected = selectableItems[this.selectedIndex];
-                this.finish(selected.option!.value, selected.option!.label);
+            const selectables = this.filteredOptions.filter(o => !o.disabled);
+            if (this.selectedIndex < selectables.length) {
+                const selected = selectables[this.selectedIndex];
+                this.finish(selected.value, selected.label);
             }
         } else if (data === '\u007F') {
-            // Backspace
             if (this.selectOptions?.searchable && this.filter.length > 0) {
-                this.filter = this.filter.slice(0, -1);
+                this.filter = Array.from(this.filter).slice(0, -1).join('');
                 this.applyFilter();
                 this.renderAll();
             }
         } else if (data.startsWith('\x1b')) {
             // Ignore other escape sequences
-        } else if (this.selectOptions?.searchable && data.length === 1 && data >= ' ') {
-            // Printable character — add to filter
-            this.filter += data;
-            this.applyFilter();
-            this.renderAll();
+        } else if (this.selectOptions?.searchable) {
+            // Typed or pasted text: control characters are dropped, never run as keys
+            const text = data.replace(/[\u0000-\u001f\u007f]/g, '');
+            if (text.length > 0) {
+                this.filter += text;
+                this.applyFilter();
+                this.renderAll();
+            }
         }
         // When not searchable, ignore printable chars
     }
 
     onResize(cols: number, rows: number): void {
-        this.maxVisible = Math.min(this.filteredOptions.length, rows - 4);
-        // Adjust scroll offset
-        if (this.scrollOffset + this.maxVisible > this.getSelectableCount()) {
-            this.scrollOffset = Math.max(0, this.getSelectableCount() - this.maxVisible);
-        }
+        this.maxVisible = this.windowSize();
+        this.ensureVisible();
         this.renderAll();
     }
 
@@ -154,6 +144,41 @@ export class SelectInputMode extends InputModeBase<string> {
         return this.filteredOptions.filter(o => !o.disabled).length;
     }
 
+    /** How many selectable options the window shows: the page size, the terminal height, the list. */
+    private windowSize(): number {
+        const byRows = Math.max(1, this.host.getTerminalRows() - 4);
+        const page = this.selectOptions?.pageSize;
+        const size = page && page > 0 ? Math.min(Math.floor(page), byRows) : byRows;
+        return Math.max(0, Math.min(this.getSelectableCount(), size));
+    }
+
+    /** Scroll so the highlighted option is inside the window and the window stays inside the list. */
+    private ensureVisible(): void {
+        const count = this.getSelectableCount();
+        if (this.selectedIndex < this.scrollOffset) {
+            this.scrollOffset = this.selectedIndex;
+        } else if (this.selectedIndex >= this.scrollOffset + this.maxVisible) {
+            this.scrollOffset = this.selectedIndex - this.maxVisible + 1;
+        }
+        this.scrollOffset = Math.max(0, Math.min(this.scrollOffset, count - this.maxVisible));
+    }
+
+    /** Highlight the option at `index` (among the selectable ones), with onChange and a redraw. */
+    private jumpTo(index: number): void {
+        if (this.getSelectableCount() === 0) return;
+        this.selectedIndex = index;
+        this.ensureVisible();
+        this.notifyChange();
+        this.renderAll();
+    }
+
+    private notifyChange(): void {
+        const selectables = this.filteredOptions.filter(o => !o.disabled);
+        if (this.selectOptions?.onChange && selectables[this.selectedIndex]) {
+            this.selectOptions.onChange(selectables[this.selectedIndex].value);
+        }
+    }
+
     /**
      * Move selection in the given direction (+1 or -1), skipping disabled options.
      * Wraps around at boundaries.
@@ -163,44 +188,10 @@ export class SelectInputMode extends InputModeBase<string> {
         if (selectableCount === 0) return;
 
         let next = this.selectedIndex + direction;
-
-        // Wrap
         if (next < 0) next = selectableCount - 1;
         if (next >= selectableCount) next = 0;
 
-        this.selectedIndex = next;
-
-        // Adjust scroll
-        if (this.selectedIndex < this.scrollOffset) {
-            this.scrollOffset = this.selectedIndex;
-        } else if (this.selectedIndex >= this.scrollOffset + this.maxVisible) {
-            this.scrollOffset = this.selectedIndex - this.maxVisible + 1;
-        }
-
-        // Fire onChange
-        const selectables = this.filteredOptions.filter(o => !o.disabled);
-        if (this.selectOptions?.onChange && selectables[this.selectedIndex]) {
-            this.selectOptions.onChange(selectables[this.selectedIndex].value);
-        }
-
-        this.renderAll();
-    }
-
-    /**
-     * Find the next selectable (non-disabled) option index starting from `from`.
-     * Returns 0 if none found.
-     */
-    private findNextSelectable(from: number, direction: 1 | -1): number {
-        const len = this.filteredOptions.length;
-        if (len === 0) return 0;
-        let idx = from + direction;
-        for (let i = 0; i < len; i++) {
-            if (idx < 0) idx = len - 1;
-            if (idx >= len) idx = 0;
-            if (!this.filteredOptions[idx].disabled) return idx;
-            idx += direction;
-        }
-        return 0;
+        this.jumpTo(next);
     }
 
     /**
@@ -217,16 +208,7 @@ export class SelectInputMode extends InputModeBase<string> {
         }
         this.selectedIndex = 0;
         this.scrollOffset = 0;
-        this.maxVisible = Math.min(
-            this.filteredOptions.length,
-            this.host.getTerminalRows() - 4,
-        );
-
-        // Move to first non-disabled option
-        const selectables = this.filteredOptions.filter(o => !o.disabled);
-        if (selectables.length > 0) {
-            this.selectedIndex = 0;
-        }
+        this.maxVisible = this.windowSize();
     }
 
     /**
@@ -267,8 +249,10 @@ export class SelectInputMode extends InputModeBase<string> {
         this.host.terminal.write('\x1b[2K\r'); // Clear current line
         const label = this.label(this.promptText);
         if (this.selectOptions?.searchable) {
-            const filter = this.filter.length > 0 ? this.filter : '\x1b[2mType to filter...\x1b[0m';
-            this.host.terminal.write(this.question(`${label} ${filter}`));
+            const shown = this.filter.length > 0
+                ? `${label}  \x1b[2m/\x1b[0m ${this.filter}`
+                : `${label} \x1b[2mType to filter...\x1b[0m`;
+            this.host.terminal.write(this.question(shown));
         } else {
             this.host.terminal.write(this.question(label));
         }
@@ -290,9 +274,8 @@ export class SelectInputMode extends InputModeBase<string> {
             this.scrollOffset + this.maxVisible,
         );
 
-        // Show scroll-up indicator
-        if (visibleStart > 0) {
-            this.writeRow(`\x1b[2m  ↑ ${visibleStart} more above\x1b[0m`);
+        if (this.filter.length > 0 && this.filteredOptions.length === 0) {
+            this.writeRow('\x1b[2m  No matches\x1b[0m');
             this.rows++;
         }
 
@@ -329,10 +312,9 @@ export class SelectInputMode extends InputModeBase<string> {
             }
         }
 
-        // Show scroll-down indicator
-        const remaining = selectables.length - visibleEnd;
-        if (remaining > 0) {
-            this.writeRow(`\x1b[2m  ↓ ${remaining} more below\x1b[0m`);
+        // The window's place in a longer list
+        if (selectables.length > this.maxVisible) {
+            this.writeRow(`\x1b[2m  ${visibleStart + 1}\u2013${visibleEnd} of ${selectables.length}\x1b[0m`);
             this.rows++;
         }
     }
@@ -397,7 +379,6 @@ export class SelectInputMode extends InputModeBase<string> {
         isSelected: boolean,
         _isGroupHeader: boolean,
     ): void {
-        const label = this.highlightMatch(opt.label);
         const desc = opt.description
             ? ` \x1b[2;3m\u2014 ${opt.description}\x1b[0m`
             : '';
@@ -408,30 +389,32 @@ export class SelectInputMode extends InputModeBase<string> {
             );
         } else if (isSelected) {
             this.writeRow(
-                `  \x1b[48;5;24m\x1b[38;5;117m\u276F ${label}${desc}\x1b[0m`,
+                `  \x1b[36m\u276F\x1b[0m \x1b[1m${this.highlightMatch(opt.label, '\x1b[1m')}\x1b[0m${desc}`,
             );
         } else {
             this.writeRow(
-                `    ${label}${desc}`,
+                `    ${this.highlightMatch(opt.label, '')}${desc}`,
             );
         }
     }
 
     /**
-     * Highlight the matched filter text in yellow within the label.
+     * Underline the matched filter text within the label; `resume` restores the row's style after it.
      */
-    private highlightMatch(label: string): string {
+    private highlightMatch(label: string, resume: string): string {
         if (!this.filter || this.filter.length === 0) return label;
 
         const lower = label.toLowerCase();
         const filterLower = this.filter.toLowerCase();
+        // A case fold that changes the length would misplace the match
+        if (lower.length !== label.length) return label;
         const idx = lower.indexOf(filterLower);
         if (idx < 0) return label;
 
         const before = label.substring(0, idx);
         const match = label.substring(idx, idx + this.filter.length);
         const after = label.substring(idx + this.filter.length);
-        return `${before}\x1b[33m${match}\x1b[0m${after}`;
+        return `${before}\x1b[4m${match}\x1b[0m${resume}${after}`;
     }
 
     /**

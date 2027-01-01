@@ -49,9 +49,9 @@ describe('pickers in a narrow terminal', () => {
         mode.activate();
         for (const key of ['\x1b[B', '\x1b[B', '\x1b[A', ' ', '\x1b[A']) await mode.handleInput(key);
         expectRowsFit();
-        // Each redraw moves up exactly the rows it rendered: prompt + 3 options + help bar
+        // Each redraw moves up exactly the rows it rendered: prompt + 3 options + status row + help bar
         const ups = host.written.filter((s) => /^\x1b\[\d+A$/.test(s));
-        expect(ups.every((s) => s === '\x1b[4A')).toBeTrue();
+        expect(ups.every((s) => s === '\x1b[5A')).toBeTrue();
     });
 
     it('single select keeps every row within the width while navigating', async () => {

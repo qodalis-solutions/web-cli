@@ -73,6 +73,8 @@ export interface CliNumberOptions {
     min?: number;
     /** Maximum allowed value */
     max?: number;
+    /** How many options the list shows at once (readSelect); a longer list scrolls. Default: what fits the terminal. */
+    pageSize?: number;
     /** Pre-filled default value */
     default?: number;
 }
@@ -83,6 +85,12 @@ export interface CliNumberOptions {
 export interface CliDateOptions {
     /**
      * Date format string. Supported tokens: YYYY (4-digit year), MM (2-digit month),
+    /** How many options the list shows at once; a longer list scrolls. Default: what fits the terminal. */
+    pageSize?: number;
+    /** The fewest options that may be checked; Enter below it shows an error. */
+    min?: number;
+    /** The most options that may be checked; checking beyond it shows an error. */
+    max?: number;
      * DD (2-digit day). Separators can be `-`, `/`, or `.`.
      * @default 'YYYY-MM-DD'
      */

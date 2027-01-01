@@ -18,7 +18,8 @@ interface DisplayItem {
  * Features:
  * - Arrow key navigation with wrap-around
  * - Space to toggle checked state
- * - 'a' to select all / deselect all non-disabled options
+ * - 'a' to select all / deselect all visible, enabled options; 'i' inverts them
+ * - Home/End and PageUp/PageDown, a range row for long lists, min/max limits
  * - Disabled option skipping
  * - Group headers (non-selectable dividers)
  * - Optional type-to-filter search with highlighted matches
@@ -35,8 +36,10 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
     private filteredOptions: CliMultiSelectOption[];
     /** Tracks checked state by option value */
     private checkedState: Map<string, boolean>;
-    /** Number of lines rendered for the option list + help bar (for clearing) */
-    private renderedLines = 0;
+    /** The error row's text, cleared by the next key */
+    private errorText: string | null = null;
+    /** Set by every redraw, so a key that changed nothing still clears a shown error */
+    private redrawn = false;
 
     constructor(
         host: InputModeHost,
@@ -48,7 +51,7 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
         super(host, resolve, promptText);
         this.deferFooter = true;
         this.filteredOptions = [...options];
-        this.maxVisible = Math.min(options.length, host.getTerminalRows() - 4);
+        this.maxVisible = this.windowSize();
 
         // Initialize checked state from options
         this.checkedState = new Map();
@@ -61,12 +64,8 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
         // Hide cursor during selection
         this.host.terminal.write('\x1b[?25l');
 
-        // Start on first non-disabled option
         this.selectedIndex = 0;
-        const selectables = this.filteredOptions.filter(o => !o.disabled);
-        if (selectables.length > 0) {
-            this.selectedIndex = 0;
-        }
+        this.maxVisible = this.windowSize();
 
         this.renderAll();
     }
@@ -86,45 +85,55 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
     }
 
     async handleInput(data: string): Promise<void> {
+        const hadError = this.errorText !== null;
+        this.errorText = null;
+        this.redrawn = false;
+        const searchable = this.selectOptions?.searchable === true;
+
         if (data === '\x1b[A') {
-            // Up arrow
             this.moveSelection(-1);
         } else if (data === '\x1b[B') {
-            // Down arrow
             this.moveSelection(1);
+        } else if (data === '\x1b[H' || data === '\x1b[1~' || data === '\x1bOH') {
+            this.jumpTo(0);
+        } else if (data === '\x1b[F' || data === '\x1b[4~' || data === '\x1bOF') {
+            this.jumpTo(this.getSelectableCount() - 1);
+        } else if (data === '\x1b[5~') {
+            this.jumpTo(Math.max(0, this.selectedIndex - this.maxVisible));
+        } else if (data === '\x1b[6~') {
+            this.jumpTo(Math.min(this.getSelectableCount() - 1, this.selectedIndex + this.maxVisible));
         } else if (data === ' ') {
-            // Space — toggle checked state
             this.toggleCurrent();
-        } else if (data === 'a' && (!this.selectOptions?.searchable || this.filter.length === 0)) {
-            // 'a' — select all / deselect all (when not searchable, or searchable with no active filter)
+        } else if (data === (searchable ? '\x01' : 'a')) {
             this.toggleAll();
+        } else if (data === (searchable ? '\t' : 'i')) {
+            this.invertVisible();
         } else if (data === '\r') {
-            // Enter — resolve with checked values
-            const checked = this.getCheckedValues();
-            const labels = checked.map(v => this.options.find(o => o.value === v)?.label ?? v);
-            this.finish(checked, labels.length > 0 ? labels.join(', ') : 'none');
+            this.submit();
         } else if (data === '\u007F') {
-            // Backspace
-            if (this.selectOptions?.searchable && this.filter.length > 0) {
-                this.filter = this.filter.slice(0, -1);
+            if (searchable && this.filter.length > 0) {
+                this.filter = Array.from(this.filter).slice(0, -1).join('');
                 this.applyFilter();
                 this.renderAll();
             }
         } else if (data.startsWith('\x1b')) {
             // Ignore other escape sequences
-        } else if (this.selectOptions?.searchable && data.length === 1 && data >= ' ') {
-            // Printable character — add to filter
-            this.filter += data;
-            this.applyFilter();
-            this.renderAll();
+        } else if (searchable) {
+            // Typed or pasted text: control characters are dropped, never run as keys
+            const text = data.replace(/[\u0000-\u001f\u007f]/g, '');
+            if (text.length > 0) {
+                this.filter += text;
+                this.applyFilter();
+                this.renderAll();
+            }
         }
+
+        if (hadError && !this.redrawn && !this.isResolved) this.renderAll();
     }
 
     onResize(cols: number, rows: number): void {
-        this.maxVisible = Math.min(this.filteredOptions.length, rows - 4);
-        if (this.scrollOffset + this.maxVisible > this.getSelectableCount()) {
-            this.scrollOffset = Math.max(0, this.getSelectableCount() - this.maxVisible);
-        }
+        this.maxVisible = this.windowSize();
+        this.ensureVisible();
         this.renderAll();
     }
 
@@ -167,6 +176,32 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
         return result;
     }
 
+    /** How many selectable options the window shows: the page size, the terminal height, the list. */
+    private windowSize(): number {
+        const byRows = Math.max(1, this.host.getTerminalRows() - 4);
+        const page = this.selectOptions?.pageSize;
+        const size = page && page > 0 ? Math.min(Math.floor(page), byRows) : byRows;
+        return Math.max(0, Math.min(this.getSelectableCount(), size));
+    }
+
+    /** Scroll so the highlighted option is inside the window and the window stays inside the list. */
+    private ensureVisible(): void {
+        const count = this.getSelectableCount();
+        if (this.selectedIndex < this.scrollOffset) {
+            this.scrollOffset = this.selectedIndex;
+        } else if (this.selectedIndex >= this.scrollOffset + this.maxVisible) {
+            this.scrollOffset = this.selectedIndex - this.maxVisible + 1;
+        }
+        this.scrollOffset = Math.max(0, Math.min(this.scrollOffset, count - this.maxVisible));
+    }
+
+    private jumpTo(index: number): void {
+        if (this.getSelectableCount() === 0) return;
+        this.selectedIndex = index;
+        this.ensureVisible();
+        this.renderAll();
+    }
+
     /**
      * Move selection in the given direction (+1 or -1), skipping disabled options.
      * Wraps around at boundaries.
@@ -176,21 +211,20 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
         if (selectableCount === 0) return;
 
         let next = this.selectedIndex + direction;
-
-        // Wrap
         if (next < 0) next = selectableCount - 1;
         if (next >= selectableCount) next = 0;
+        this.jumpTo(next);
+    }
 
-        this.selectedIndex = next;
-
-        // Adjust scroll
-        if (this.selectedIndex < this.scrollOffset) {
-            this.scrollOffset = this.selectedIndex;
-        } else if (this.selectedIndex >= this.scrollOffset + this.maxVisible) {
-            this.scrollOffset = this.selectedIndex - this.maxVisible + 1;
-        }
-
+    private showError(message: string): void {
+        this.errorText = message;
         this.renderAll();
+    }
+
+    /** Whether checking `extra` more options would go past `max`. */
+    private exceedsMax(extra: number): boolean {
+        const max = this.selectOptions?.max;
+        return max !== undefined && this.getCheckedValues().length + extra > max;
     }
 
     /**
@@ -202,33 +236,68 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
 
         const opt = selectables[this.selectedIndex];
         const current = this.checkedState.get(opt.value) === true;
-        this.checkedState.set(opt.value, !current);
-
-        // Fire onChange
-        if (this.selectOptions?.onChange) {
-            this.selectOptions.onChange(this.getCheckedValues());
+        if (!current && this.exceedsMax(1)) {
+            this.showError(`Select at most ${this.selectOptions!.max}`);
+            return;
         }
-
-        this.renderAll();
+        this.checkedState.set(opt.value, !current);
+        this.changed();
     }
 
     /**
-     * Toggle all non-disabled options: if all are checked, uncheck all; otherwise check all.
+     * Toggle the visible, enabled options: if all are checked, uncheck them; otherwise check them.
      */
     private toggleAll(): void {
-        const nonDisabled = this.options.filter(o => !o.disabled);
-        const allChecked = nonDisabled.every(o => this.checkedState.get(o.value) === true);
-
-        for (const opt of nonDisabled) {
+        const visible = this.filteredOptions.filter(o => !o.disabled);
+        if (visible.length === 0) return;
+        const allChecked = visible.every(o => this.checkedState.get(o.value) === true);
+        const adding = allChecked ? 0 : visible.filter(o => this.checkedState.get(o.value) !== true).length;
+        if (this.exceedsMax(adding)) {
+            this.showError(`Select at most ${this.selectOptions!.max}`);
+            return;
+        }
+        for (const opt of visible) {
             this.checkedState.set(opt.value, !allChecked);
         }
+        this.changed();
+    }
 
-        // Fire onChange
+    /** Flip every visible, enabled option. */
+    private invertVisible(): void {
+        const visible = this.filteredOptions.filter(o => !o.disabled);
+        if (visible.length === 0) return;
+        const checked = visible.filter(o => this.checkedState.get(o.value) === true).length;
+        if (this.exceedsMax(visible.length - checked - checked)) {
+            this.showError(`Select at most ${this.selectOptions!.max}`);
+            return;
+        }
+        for (const opt of visible) {
+            this.checkedState.set(opt.value, this.checkedState.get(opt.value) !== true);
+        }
+        this.changed();
+    }
+
+    private changed(): void {
         if (this.selectOptions?.onChange) {
             this.selectOptions.onChange(this.getCheckedValues());
         }
-
         this.renderAll();
+    }
+
+    /** Enter: resolve with the checked values, unless fewer than `min` or more than `max` are checked. */
+    private submit(): void {
+        const checked = this.getCheckedValues();
+        const { min, max } = this.selectOptions ?? {};
+        if (min !== undefined && checked.length < min) {
+            this.showError(`Select at least ${min}`);
+            return;
+        }
+        if (max !== undefined && checked.length > max) {
+            this.showError(`Select at most ${max}`);
+            return;
+        }
+        const labels = checked.map(v => this.options.find(o => o.value === v)?.label ?? v);
+        this.finish(checked, labels.length > 0 ? labels.join(', ') : 'none');
     }
 
     /**
@@ -245,10 +314,7 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
         }
         this.selectedIndex = 0;
         this.scrollOffset = 0;
-        this.maxVisible = Math.min(
-            this.filteredOptions.length,
-            this.host.getTerminalRows() - 4,
-        );
+        this.maxVisible = this.windowSize();
     }
 
     /**
@@ -264,6 +330,7 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
      * Clear all previously rendered lines and re-render everything.
      */
     private renderAll(): void {
+        this.redrawn = true;
         this.clearExtraLines();
         this.renderPrompt();
         this.renderOptions();
@@ -282,8 +349,10 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
         this.host.terminal.write('\x1b[2K\r'); // Clear current line
         const label = this.label(this.promptText);
         if (this.selectOptions?.searchable) {
-            const filter = this.filter.length > 0 ? this.filter : '\x1b[2mType to filter...\x1b[0m';
-            this.host.terminal.write(this.question(`${label} ${filter}`));
+            const shown = this.filter.length > 0
+                ? `${label}  \x1b[2m/\x1b[0m ${this.filter}`
+                : `${label} \x1b[2mType to filter...\x1b[0m`;
+            this.host.terminal.write(this.question(shown));
         } else {
             this.host.terminal.write(this.question(label));
         }
@@ -302,9 +371,8 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
             this.scrollOffset + this.maxVisible,
         );
 
-        // Show scroll-up indicator
-        if (visibleStart > 0) {
-            this.writeRow(`\x1b[2m  \u2191 ${visibleStart} more above\x1b[0m`);
+        if (this.filter.length > 0 && this.filteredOptions.length === 0) {
+            this.writeRow('\x1b[2m  No matches\x1b[0m');
             this.rows++;
         }
 
@@ -336,12 +404,13 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
             }
         }
 
-        // Show scroll-down indicator
-        const remaining = selectables.length - visibleEnd;
-        if (remaining > 0) {
-            this.writeRow(`\x1b[2m  \u2193 ${remaining} more below\x1b[0m`);
-            this.rows++;
+        // How many are checked, and the window's place in a longer list
+        const status = [`${this.getCheckedValues().length} selected`];
+        if (selectables.length > this.maxVisible) {
+            status.push(`${visibleStart + 1}\u2013${visibleEnd} of ${selectables.length}`);
         }
+        this.writeRow(`\x1b[2m  ${status.join(' \u00B7 ')}\x1b[0m`);
+        this.rows++;
     }
 
     /**
@@ -397,7 +466,6 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
      */
     private renderOptionLine(opt: CliMultiSelectOption, isSelected: boolean): void {
         const isChecked = this.checkedState.get(opt.value) === true;
-        const label = this.highlightMatch(opt.label);
         const desc = opt.description
             ? ` \x1b[2;3m\u2014 ${opt.description}\x1b[0m`
             : '';
@@ -416,50 +484,54 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
             );
         } else if (isSelected) {
             this.writeRow(
-                `  \x1b[48;5;24m\x1b[38;5;117m\u276F ${checkbox} ${label}${desc}\x1b[0m`,
+                `  \x1b[36m\u276F\x1b[0m ${checkbox} \x1b[1m${this.highlightMatch(opt.label, '\x1b[1m')}\x1b[0m${desc}`,
             );
         } else {
             this.writeRow(
-                `    ${checkbox} ${label}${desc}`,
+                `    ${checkbox} ${this.highlightMatch(opt.label, '')}${desc}`,
             );
         }
     }
 
     /**
-     * Highlight the matched filter text in yellow within the label.
+     * Underline the matched filter text within the label; `resume` restores the row's style after it.
      */
-    private highlightMatch(label: string): string {
+    private highlightMatch(label: string, resume: string): string {
         if (!this.filter || this.filter.length === 0) return label;
 
         const lower = label.toLowerCase();
         const filterLower = this.filter.toLowerCase();
+        // A case fold that changes the length would misplace the match
+        if (lower.length !== label.length) return label;
         const idx = lower.indexOf(filterLower);
         if (idx < 0) return label;
 
         const before = label.substring(0, idx);
         const match = label.substring(idx, idx + this.filter.length);
         const after = label.substring(idx + this.filter.length);
-        return `${before}\x1b[33m${match}\x1b[0m${after}`;
+        return `${before}\x1b[4m${match}\x1b[0m${resume}${after}`;
     }
 
     /**
      * Render the help bar at the bottom.
      */
     private renderHelpBar(): void {
-        const selected = `${this.getCheckedValues().length} selected`;
+        const all = this.selectOptions?.searchable ? 'ctrl+a all' : 'a all';
+        const invert = this.selectOptions?.searchable ? 'tab invert' : 'i invert';
         let help: string[];
 
         if (this.selectOptions?.searchable) {
             if (this.filter.length > 0) {
                 const matchCount = this.filteredOptions.filter(o => !o.disabled).length;
                 const totalCount = this.options.filter(o => !o.disabled).length;
-                help = [selected, `${matchCount} of ${totalCount} matches`, 'space to toggle', 'enter to submit', 'esc to cancel'];
+                help = [`${matchCount} of ${totalCount} matches`, 'space to toggle', all, invert, 'enter to submit', 'esc to clear filter'];
             } else {
-                help = [selected, 'space to toggle', 'a to select all', 'type to filter', 'enter to submit', 'esc to cancel'];
+                help = ['space to toggle', all, invert, 'type to filter', 'enter to submit', 'esc to cancel'];
             }
         } else {
-            help = [selected, 'space to toggle', 'a to select all', 'enter to submit', 'esc to cancel'];
+            help = ['space to toggle', all, invert, 'enter to submit', 'esc to cancel'];
         }
+        this.error(this.errorText);
         this.hint(help);
         this.writeFooterRows();
     }

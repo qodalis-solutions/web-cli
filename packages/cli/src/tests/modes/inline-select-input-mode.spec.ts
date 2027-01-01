@@ -120,7 +120,7 @@ describe('InlineSelectInputMode', () => {
 
     it('should show overflow indicators when options exceed terminal width', () => {
         // Set very narrow terminal
-        host.terminal.cols = 30;
+        host.terminal.cols = 40;
         const opts: CliSelectOption[] = [
             { label: 'Option One', value: '1' },
             { label: 'Option Two', value: '2' },
@@ -137,7 +137,7 @@ describe('InlineSelectInputMode', () => {
 
     it('should scroll visible window to follow selection', async () => {
         // Set very narrow terminal
-        host.terminal.cols = 30;
+        host.terminal.cols = 40;
         const opts: CliSelectOption[] = [
             { label: 'Option One', value: '1' },
             { label: 'Option Two', value: '2' },
@@ -179,7 +179,7 @@ describe('InlineSelectInputMode', () => {
     });
 
     it('should recalculate on resize', async () => {
-        host.terminal.cols = 30;
+        host.terminal.cols = 40;
         const opts: CliSelectOption[] = [
             { label: 'Option One', value: '1' },
             { label: 'Option Two', value: '2' },

@@ -1,4 +1,4 @@
-import { CliSelectOption, CliSelectOptions } from '@qodalis/cli-core';
+import { CliSelectOption, CliSelectOptions, visibleLength } from '@qodalis/cli-core';
 import { InputModeHost } from '../input-mode';
 import { InputModeBase } from './input-mode-base';
 
@@ -6,7 +6,7 @@ import { InputModeBase } from './input-mode-base';
  * Input mode for selecting a single option from a horizontal inline list.
  *
  * Features:
- * - Left/Right arrow navigation with wrap-around
+ * - Left/Right arrow and Tab / Shift+Tab navigation with wrap-around
  * - Disabled option skipping
  * - Default value sets initial selection
  * - onChange callback on navigation
@@ -57,11 +57,11 @@ export class InlineSelectInputMode extends InputModeBase<string> {
     }
 
     async handleInput(data: string): Promise<void> {
-        if (data === '\x1b[C') {
-            // Right arrow
+        if (data === '\x1b[C' || data === '\t') {
+            // Right arrow, Tab
             this.moveSelection(1);
-        } else if (data === '\x1b[D') {
-            // Left arrow
+        } else if (data === '\x1b[D' || data === '\x1b[Z') {
+            // Left arrow, Shift+Tab
             this.moveSelection(-1);
         } else if (data === '\r') {
             // Enter — resolve with selected value
@@ -120,20 +120,25 @@ export class InlineSelectInputMode extends InputModeBase<string> {
 
     /**
      * Calculate the width needed for a single option.
-     * Selected option: `[ label ]` (label.length + 4)
-     * Unselected option: ` label ` (label.length + 2)
+     * Selected option: `[ label ]` (label width + 4)
+     * Unselected option: ` label ` (label width + 2)
+     * Widths are terminal cells, so wide characters count twice.
      */
     private getOptionWidth(opt: CliSelectOption, isSelected: boolean): number {
-        return isSelected ? opt.label.length + 4 : opt.label.length + 2;
+        const width = visibleLength(opt.label);
+        return isSelected ? width + 4 : width + 2;
+    }
+
+    /** Cells left for the options: the row may not reach the last column. */
+    private availableWidth(): number {
+        return this.host.getTerminalCols() - 1 - visibleLength(this.getPromptPrefix());
     }
 
     /**
      * Calculate how many options fit in the visible window starting from a given index.
      */
     private calculateVisibleWindow(): void {
-        const cols = this.host.getTerminalCols();
-        const promptWidth = this.getPromptPrefix().length;
-        const available = cols - promptWidth;
+        const available = this.availableWidth();
 
         if (this.selectableOptions.length === 0) {
             this.visibleStart = 0;
@@ -162,9 +167,7 @@ export class InlineSelectInputMode extends InputModeBase<string> {
      * Accounts for scroll indicator widths.
      */
     private adjustVisibleWindow(): void {
-        const cols = this.host.getTerminalCols();
-        const promptWidth = this.getPromptPrefix().length;
-        const available = cols - promptWidth;
+        const available = this.availableWidth();
 
         if (this.selectableOptions.length === 0) return;
 
@@ -268,37 +271,32 @@ export class InlineSelectInputMode extends InputModeBase<string> {
         this.clearExtraLines();
         this.host.terminal.write('\x1b[2K\r');
 
-        // Prompt prefix
-        this.host.terminal.write(this.getRenderedPromptPrefix());
+        let line = this.getRenderedPromptPrefix();
 
-        if (this.selectableOptions.length === 0) return;
+        if (this.selectableOptions.length > 0) {
+            // Left overflow indicator
+            if (this.visibleStart > 0) {
+                line += '\x1b[2m\u25C2\x1b[0m ';
+            }
 
-        const hasLeftOverflow = this.visibleStart > 0;
-        const hasRightOverflow = this.visibleEnd < this.selectableOptions.length;
+            for (let i = this.visibleStart; i < this.visibleEnd; i++) {
+                const opt = this.selectableOptions[i];
+                line += i === this.selectedIndex
+                    ? `\x1b[36m[ ${opt.label} ]\x1b[0m`
+                    : ` ${opt.label} `;
+            }
 
-        // Left overflow indicator
-        if (hasLeftOverflow) {
-            this.host.terminal.write('\x1b[2m\u25C2\x1b[0m ');
-        }
-
-        // Render visible options
-        for (let i = this.visibleStart; i < this.visibleEnd; i++) {
-            const opt = this.selectableOptions[i];
-            const isSelected = i === this.selectedIndex;
-
-            if (isSelected) {
-                this.host.terminal.write(`\x1b[36m[ ${opt.label} ]\x1b[0m`);
-            } else {
-                this.host.terminal.write(` ${opt.label} `);
+            // Right overflow indicator
+            if (this.visibleEnd < this.selectableOptions.length) {
+                line += ' \x1b[2m\u25B8\x1b[0m';
             }
         }
 
-        // Right overflow indicator
-        if (hasRightOverflow) {
-            this.host.terminal.write(' \x1b[2m\u25B8\x1b[0m');
-        }
+        // One row: what does not fit is cut with an ellipsis
+        this.host.terminal.write(this.fitLine(line));
 
-        // Help bar
+        if (this.selectableOptions.length === 0) return;
+
         this.hint(['\u2190/\u2192 navigate', 'enter to select', 'esc to cancel']);
         this.writeFooterRows();
         this.host.terminal.write(`\x1b[${this.rows}A`);
