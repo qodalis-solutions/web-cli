@@ -1649,6 +1649,25 @@ writer.writeObjectsAsTable([
           </td>
         </tr>
         <tr>
+          <td><code>writeImage(source, options?)</code></td>
+          <td>
+            <code
+              >source: Blob | HTMLCanvasElement | string, &#123; alt?: string,
+              width?: number, height?: number &#125;</code
+            >
+          </td>
+          <td>
+            Draws an image in the terminal (it scrolls and clears with the
+            text). <code>source</code> is a Blob, a canvas, or a
+            <code>data:</code>, <code>blob:</code> or http(s) URL;
+            <code>width</code> and <code>height</code> are in terminal cells.
+            Returns a promise that never rejects: always
+            <code>await</code> it. Where no image can be drawn (a pipe, a
+            file, <code>$(...)</code>, a failed load) the text
+            <code>[image: alt]</code> is written instead.
+          </td>
+        </tr>
+        <tr>
           <td><code>writeBox(content, options?)</code></td>
           <td>
             <code

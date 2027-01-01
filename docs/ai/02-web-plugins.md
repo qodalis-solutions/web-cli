@@ -379,6 +379,21 @@ w.writeIndented('indented', 2);                      // 2 spaces per level
 w.writeToFile('report.txt', 'content');              // browser download
 ```
 
+**Images and links**
+
+```typescript
+await w.writeImage(canvas, { alt: 'bar chart of 3 values', width: 64, height: 16 });  // width and height in terminal cells
+await w.writeImage(blob);                      // a Blob, a canvas, or a data:, blob: or http(s) URL
+w.writeLink('Docs', 'https://cli.qodalis.com');
+```
+
+- `writeImage(source, options?)` draws the image in the terminal (it scrolls and clears with the text). Without `width` and `height` the image has its natural size, at most the terminal's width and 20 rows; one of them given, the other follows the aspect. Limits: 4 MiB per image, about 16 million pixels (bigger ones are scaled down); other formats than PNG, GIF and JPEG are converted through a canvas.
+- **Always `await` it.** It never rejects: where the image cannot be drawn (a pipe, a file, `$(...)`, a terminal without a pixel size, a failed load) it writes the text `[image: <alt>]` (`[image]` without an alt) instead. Give every image an `alt`.
+- **What a pipe receives:** the fallback text, unless the command calls `context.process.output(data)`: explicit output replaces what was captured and does not print. So a command with "data for programs, a picture for people" calls `context.process.output(text)` and writes only the image to the terminal (`chart bar` does it, and `--text` writes the characters).
+- The terminal loads the image addon when the first image is written. Once a terminal has shown an image, later output from any source can draw inline images within the limits: 8 MiB per image sequence, 32 MB kept per terminal.
+- Hand-written writers (`ICliTerminalWriter` doubles) must implement `writeImage`; in specs `CliTestHarness` records `harness.images` (`{ alt?, width?, height? }`) and writes the fallback text.
+- Links: `writeLink` (OSC 8) and plain URLs open on click in a new tab without a confirm dialog; only `http`, `https` and `mailto` open, other schemes are ignored. Hovering an OSC 8 link shows where it goes.
+
 - Colors: `CliForegroundColor` / `CliBackgroundColor` enums (`Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `White`, `Reset`).
 - Use `\r\n` or `writeln` for new lines; xterm needs carriage returns with raw `write`.
 

@@ -44,6 +44,17 @@ Qodalis CLI gets a refreshed default look. The look is resolved once per page lo
 - **Breaking for hand-written doubles:** `ICliExecutionContext.view` is a required member. Code that implements the whole interface by hand (a test double without a cast) must add it.
 - Words of the view (`cli.view.empty`, `cli.view.status.*`) are translated in the ten language plugins.
 
+**Images and links**
+
+- **`writeImage(source, options?)`** on `ICliTerminalWriter` draws an image in the terminal: it scrolls, reflows and clears with the text. `source` is a `Blob`, an `HTMLCanvasElement`, or a `data:`, `blob:` or http(s) URL; `options` are `alt`, `width` and `height` (terminal cells; by default the natural size, at most the terminal's width and 20 rows, aspect kept). It returns a promise that never rejects: always `await` it. Where no image can be drawn (a pipe, a file, `$(...)`, a terminal without a pixel size, a failed load, an image over 4 MiB or with too many pixels) the text `[image: <alt>]` (`[image]` without an alt) is written instead, and that is what a program downstream of a pipe reads, so a command that has data for pipes should also call `context.process.output(...)`. Once a terminal has shown an image, later output from any source can draw inline images within the limits: 8 MiB per image sequence and 32 MB kept per terminal.
+- **`@xterm/addon-image`** is a regular dependency of `@qodalis/cli` (`^0.9.0`), loaded only when the first image is written: a terminal that never shows an image does not fetch it.
+- **`chart bar` and `chart line`** draw an image (own canvas code, the terminal's theme colours, 64 columns by 16 rows at most). `--text` writes the character chart as before; a pipe always gets the character chart.
+- **`qr generate`** shows the code in the terminal and no longer downloads by default (a changed default: it used to always save the PNG). `--download` saves the PNG as before, and the result line says `Save it with --download`.
+- **`text-to-image`** shows a preview (at most 12 rows) and still downloads the file.
+- **Links:** a click on a link opens it at once, without xterm's confirm dialog, in a new tab (`noopener,noreferrer`). Only `http`, `https` and `mailto` open; every other scheme is ignored. Hovering an OSC 8 link shows a tooltip with where it really goes. A plain URL in the text opens as before.
+- **`OverlayAddon`** is deprecated and no longer loaded.
+- **Breaking for hand-written writers:** `ICliTerminalWriter.writeImage` is a required member. A class that implements the whole interface (a test double, a wrapper) must add it; `@qodalis/cli-testing` records the calls in `harness.images` and writes the fallback text.
+
 **Fixed**
 
 - `history search <word>` answered "Command not found" (present since 3.5): its sub-command did not accept arguments.
