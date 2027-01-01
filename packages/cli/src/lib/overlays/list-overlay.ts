@@ -162,6 +162,8 @@ export class ListOverlay {
 
     hide(): void {
         this.element.removeAttribute('data-visible');
+        // A popover that opens again starts with nothing selected
+        this.select(-1);
     }
 
     destroy(): void {

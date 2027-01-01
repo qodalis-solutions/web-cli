@@ -7,55 +7,138 @@ import type {
     ICliTranslationService,
 } from '@qodalis/cli-core';
 
-const bare = (s: string) => s.replace(/^-+/, '');
-const MISSING = '\u0000';
+// Copies of eager logic (`resolveCompletionPath`, `flagTakesNextWord`, `translateCommandDescription`, ...), kept here
+// on purpose: a module a lazy chunk shares with the entry is split out of it, which costs bytes on the critical
+// path. `describe-parity.spec.ts` feeds both the same input and compares.
 
-/** A translation, or the literal text when no language pack has it (keys as in `translateCommandDescription`). */
-const translate = (
+const bare = (s: string) => s.replace(/^-+/, '');
+const MISSING = '\u0000missing\u0000';
+
+/** The first translation a language pack has for `keys`, else `literal` (an empty translation is a translation). */
+export function textOf(
     translator: ICliTranslationService,
     keys: (string | undefined)[],
     literal: string,
-): string => {
+): string {
     for (const key of keys) {
-        const value = key && translator.t(key, MISSING);
-        if (value && value !== MISSING) return value;
+        if (!key) continue;
+        const value = translator.t(key, MISSING);
+        if (value !== MISSING) return value;
     }
     return literal;
+}
+
+const find = (
+    name: string,
+    descriptors: ICliCommandParameterDescriptor[],
+): ICliCommandParameterDescriptor | undefined =>
+    descriptors.find(
+        (d) => d.name === name || d.aliases?.some((a) => a === name),
+    );
+
+interface Flag {
+    name: string;
+    hasEquals: boolean;
+    short: boolean;
+}
+
+const asFlag = (text: string): Flag | undefined => {
+    const m = /^(--?)([a-zA-Z0-9_][^\s=]*)(=.*)?$/.exec(text);
+    return m
+        ? { name: m[2], hasEquals: m[3] !== undefined, short: m[1] === '-' }
+        : undefined;
 };
 
+/** Whether `flag` takes the word after it as its value (`--sides 6`, `-rn 5`). */
+const takesNextWord = (
+    flag: Flag,
+    descriptors: ICliCommandParameterDescriptor[],
+): boolean => {
+    if (flag.hasEquals) return false;
+    const descriptor = find(flag.name, descriptors);
+    if (descriptor) return descriptor.type !== 'boolean';
+    if (!flag.short || flag.name.length < 2 || !/^[a-zA-Z]+$/.test(flag.name)) {
+        return false;
+    }
+    const letters = [...flag.name].map((l) => find(l, descriptors));
+    return (
+        letters.every(
+            (d, i) => d && (i === letters.length - 1 || d.type === 'boolean'),
+        ) && letters[letters.length - 1]!.type !== 'boolean'
+    );
+};
+
+/** What the words before the cursor resolve to, read left to right like the executor reads them. */
+export function resolvePath(
+    tokens: string[],
+    tokenIndex: number,
+    processors: ICliCommandProcessor[],
+    currentToken = '',
+): {
+    chain: ICliCommandProcessor[];
+    descriptors: ICliCommandParameterDescriptor[];
+    subCommands?: ICliCommandProcessor[];
+    isFlagValue: boolean;
+} {
+    const words = tokens.slice(0, tokenIndex);
+    const chain: ICliCommandProcessor[] = [];
+    let descriptors: ICliCommandParameterDescriptor[] = [];
+    let candidates: ICliCommandProcessor[] | undefined = processors;
+    let isFlagValue = false;
+    for (let i = 0; i < words.length; i++) {
+        const flag = asFlag(words[i]);
+        if (flag) {
+            if (!takesNextWord(flag, descriptors)) continue;
+            if (i + 1 < words.length) {
+                if (!asFlag(words[i + 1])) i++;
+            } else if (!currentToken.startsWith('-')) {
+                isFlagValue = true;
+            }
+            continue;
+        }
+        const name = words[i].toLowerCase();
+        const match: ICliCommandProcessor | undefined = candidates?.find(
+            (p) =>
+                p.command.toLowerCase() === name ||
+                p.aliases?.some((a) => a.toLowerCase() === name),
+        );
+        if (match) {
+            chain.push(match);
+            descriptors = [...(match.parameters ?? []), ...descriptors];
+        }
+        candidates = match?.processors?.length ? match.processors : undefined;
+    }
+    return { chain, descriptors, subCommands: candidates, isFlagValue };
+}
+
 /**
- * Adds the description and kind of commands, sub-commands and options to items that carry none, from what the
- * registry holds in memory (a lazy stub describes itself from its manifest entry; no chunk is loaded).
- * Written without the eager path resolver and translation helpers: sharing modules with the entry would split them out of it.
+ * Adds the description and kind of commands, sub-commands and options (the global ones included) to items that
+ * carry none, from what the registry holds in memory (a lazy stub describes itself from its manifest entry; no chunk
+ * is loaded).
  */
 export function describeCandidates(
     items: CliCompletionItem[],
     context: ICliCompletionContext,
     registry: ICliCommandProcessorRegistry,
     translator: ICliTranslationService,
+    globals: ICliCommandParameterDescriptor[] = [],
 ): CliCompletionItem[] {
     const { token, tokens, tokenIndex } = context;
-    // The command the words before the cursor name, word by word (flags are skipped)
-    const chain: ICliCommandProcessor[] = [];
-    let level: ICliCommandProcessor[] | undefined = registry.processors;
-    for (const word of tokens.slice(0, tokenIndex)) {
-        if (word.startsWith('-')) continue;
-        const w = word.toLowerCase();
-        const match: ICliCommandProcessor | undefined = level?.find(
-            (p) =>
-                p.command.toLowerCase() === w ||
-                p.aliases?.some((a) => a.toLowerCase() === w),
-        );
-        if (match) chain.push(match);
-        level = match?.processors;
-    }
-    const path = chain.map((p) => p.command);
+    const at = resolvePath(tokens, tokenIndex, registry.processors, token);
+    const path = at.chain.map((p) => p.command);
     const isOption = token.startsWith('-');
-    // After a flag the word is its value, not a command
-    const candidates =
-        isOption || tokens[tokenIndex - 1]?.startsWith('-') ? undefined : level;
-    const options: ICliCommandParameterDescriptor[] = isOption
-        ? chain.flatMap((p) => p.parameters ?? [])
+    const commands =
+        tokenIndex === 0
+            ? registry.processors
+            : isOption || at.isFlagValue
+              ? undefined
+              : at.subCommands;
+    // Nearest command first, then the global ones, each name once
+    const seen = new Set<string>();
+    const options = isOption
+        ? [...at.descriptors, ...globals].filter(
+              (d) => !seen.has(d.name) && !!seen.add(d.name),
+          )
         : [];
 
     return items.map((item) => {
@@ -63,7 +146,7 @@ export function describeCandidates(
             return item;
         }
         const value = item.value.toLowerCase();
-        const command = candidates?.find(
+        const command = commands?.find(
             (p) =>
                 p.command.toLowerCase() === value ||
                 p.aliases?.some((a) => a.toLowerCase() === value),
@@ -73,7 +156,7 @@ export function describeCandidates(
                 ...item,
                 kind: 'command',
                 description:
-                    translate(
+                    textOf(
                         translator,
                         [
                             `cli.${[...path, command.command].join('.')}.description`,
@@ -99,7 +182,7 @@ export function describeCandidates(
                 ...item,
                 kind: 'option',
                 description:
-                    translate(
+                    textOf(
                         translator,
                         [...keys, option.descriptionKey],
                         option.description,

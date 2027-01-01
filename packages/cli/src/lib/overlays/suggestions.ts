@@ -1,12 +1,13 @@
 import type { Terminal } from '@xterm/xterm';
 import type {
     CliCompletionItem,
+    ICliCommandParameterDescriptor,
     ICliCommandProcessorRegistry,
     ICliCompletionContext,
     ICliTranslationService,
 } from '@qodalis/cli-core';
 import { candidateLines } from './candidate-list';
-import { describeCandidates } from './describe-candidates';
+import { describeCandidates, resolvePath } from './describe-candidates';
 import { ListOverlay, OverlayItem } from './list-overlay';
 import { cursorCell, placeAtCell } from './overlay-position';
 
@@ -35,6 +36,10 @@ export interface SuggestionsHost {
         context: ICliCompletionContext,
         partial?: boolean,
     ): void;
+    /** The global parameters (`--help`, ...), described in the popover. */
+    globals(): ICliCommandParameterDescriptor[];
+    /** Removes the ghost text from the line (a selection began). */
+    hideGhost(): void;
     /** Writes lines under the line and redraws the prompt. */
     printBelowPrompt(lines: string[]): void;
 }
@@ -48,6 +53,8 @@ export class Suggestions {
     private timer?: ReturnType<typeof setTimeout>;
     private seq = 0;
     private dead = false;
+    /** Opened by Tab: it then also lists values and files, and stays while they are typed */
+    private byTab = false;
     private context?: ICliCompletionContext;
     private at = { text: '', cursor: 0 };
     private readonly subscriptions: { dispose(): void }[];
@@ -70,10 +77,16 @@ export class Suggestions {
     /** After text was typed: (re)opens or refreshes the popover once the typing paused. */
     typed(): void {
         clearTimeout(this.timer);
+        if (this.dead) {
+            return;
+        }
         this.timer = setTimeout(async () => {
             const { host } = this;
             if (host.mode() !== 'popover' || !host.isIdleAtPrompt()) {
                 this.close();
+                return;
+            }
+            if (!this.open && !this.suggestible()) {
                 return;
             }
             const found = await this.query();
@@ -81,21 +94,25 @@ export class Suggestions {
                 return;
             }
             const { items, context } = found;
-            const worthy =
-                context.token.length > 0 &&
-                items.length > 0 &&
-                items.every(
-                    (i) => i.kind === 'command' || i.kind === 'option',
-                ) &&
-                (items.length > 1 || items[0].value !== context.token);
-            if (!worthy || !this.show(items, context)) {
+            const byTab = this.open && this.byTab;
+            // Opening needs a command or option the user started to type; an open popover just follows the line
+            const keep = byTab
+                ? items.length > 0
+                : context.token.length > 0 &&
+                  items.length > 0 &&
+                  items.every(
+                      (i) => i.kind === 'command' || i.kind === 'option',
+                  ) &&
+                  (items.length > 1 || items[0].value !== context.token);
+            if (!keep || !this.show(items, context, byTab)) {
                 this.close();
             }
         }, DEBOUNCE_MS);
     }
 
-    /** Tab: true when the popover handled it (several candidates, or an open popover). */
+    /** Tab: true when the popover handled it (several candidates, or an open popover, or a stale answer). */
     async tab(): Promise<boolean> {
+        clearTimeout(this.timer);
         const { host } = this;
         if (host.mode() !== 'popover' || !host.isIdleAtPrompt()) {
             return false;
@@ -104,6 +121,10 @@ export class Suggestions {
             return this.handleKey('\t');
         }
         const found = await this.query();
+        if (found === null) {
+            // The line changed while the providers answered: this Tab belongs to a line that is gone
+            return true;
+        }
         if (!found || found.items.length < 2 || !cursorCell(host.terminal)) {
             return false;
         }
@@ -117,7 +138,7 @@ export class Suggestions {
                 cursor: context.tokenStart + common.length,
             };
         }
-        return this.show(found.items, context);
+        return this.show(found.items, context, true);
     }
 
     /** Keys while open: true when the key was consumed. */
@@ -128,6 +149,9 @@ export class Suggestions {
         }
         switch (data) {
             case '\u001B[B':
+                if (overlay.selectedIndex < 0) {
+                    this.host.hideGhost();
+                }
                 overlay.move(1);
                 return true;
             case '\u001B[A':
@@ -139,12 +163,10 @@ export class Suggestions {
                 overlay.move(-1);
                 return true;
             case '\t':
-                overlay.accept();
-                return true;
+                return this.choose();
             case '\r':
                 if (overlay.selectedIndex >= 0) {
-                    overlay.accept();
-                    return true;
+                    return this.choose();
                 }
                 this.close();
                 return false;
@@ -170,6 +192,7 @@ export class Suggestions {
 
     close(): void {
         this.seq++;
+        this.byTab = false;
         clearTimeout(this.timer);
         this.overlay?.hide();
     }
@@ -182,9 +205,54 @@ export class Suggestions {
         this.overlay = undefined;
     }
 
-    /** Candidates for the line as it is now; undefined when the answer is stale or nothing is asked for. */
+    /** The open list still belongs to the line as it is. */
+    private fresh(): boolean {
+        const { text, cursorPosition } = this.host.lineBuffer;
+        return this.at.text === text && this.at.cursor === cursorPosition;
+    }
+
+    /** Accepts the selected (or first) item; false when the line moved on since the list was made. */
+    private choose(): boolean {
+        if (!this.fresh()) {
+            this.close();
+            return false;
+        }
+        this.overlay!.accept();
+        return true;
+    }
+
+    /** Whether the word at the cursor may be a command or option: no provider is asked for values and files. */
+    private suggestible(): boolean {
+        const { text, cursorPosition } = this.host.lineBuffer;
+        const before = text.slice(0, cursorPosition);
+        if (/["'\\]/.test(before)) {
+            // Quoting: the engine knows better
+            return true;
+        }
+        if (!/\S$/.test(before)) {
+            return false;
+        }
+        const words = before.split(/\s+/);
+        const token = words.pop()!;
+        const at = resolvePath(
+            words,
+            words.length,
+            this.host.registry.processors,
+            token,
+        );
+        return (
+            !at.isFlagValue &&
+            (!words.length || token.startsWith('-') || !!at.subCommands?.length)
+        );
+    }
+
+    /**
+     * Candidates for the line as it is now. `null`: the answer is stale (the line changed or a command started);
+     * `undefined`: a provider failed.
+     */
     private async query(): Promise<
         | { items: CliCompletionItem[]; context: ICliCompletionContext }
+        | null
         | undefined
     > {
         const { host } = this;
@@ -206,7 +274,7 @@ export class Suggestions {
             cursorPosition !== host.lineBuffer.cursorPosition ||
             !host.isIdleAtPrompt()
         ) {
-            return undefined;
+            return null;
         }
         return {
             items: describeCandidates(
@@ -214,6 +282,7 @@ export class Suggestions {
                 found.context,
                 host.registry,
                 host.translator,
+                host.globals(),
             ),
             context: found.context,
         };
@@ -222,11 +291,13 @@ export class Suggestions {
     private show(
         items: CliCompletionItem[],
         context: ICliCompletionContext,
+        byTab: boolean,
     ): boolean {
         const { host } = this;
         if (!cursorCell(host.terminal)) {
             return false;
         }
+        this.byTab = byTab;
         this.overlay ??= new ListOverlay({
             container: host.container,
             terminal: host.terminal,
@@ -256,9 +327,7 @@ export class Suggestions {
     private accept(item: OverlayItem): void {
         const { host } = this;
         const context = this.context;
-        const fresh =
-            this.at.text === host.lineBuffer.text &&
-            this.at.cursor === host.lineBuffer.cursorPosition;
+        const fresh = this.fresh();
         this.close();
         if (context && fresh) {
             host.applyCompletion(item.id, context);

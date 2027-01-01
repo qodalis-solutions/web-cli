@@ -189,4 +189,50 @@ describe('CommandLineMode suggestion hooks', () => {
         mode.deactivate();
         expect(container.querySelector('[role=listbox]')).toBeNull();
     });
+
+    it('I1: no ghost text is left behind after the popover accepted a single candidate', async () => {
+        const ghosts: string[] = [];
+        (mode as any).host.lineRenderer.renderGhostText = (t: string) =>
+            ghosts.push(t);
+        await mode.handleInput('p');
+        await mode.handleInput('k');
+        await mode.handleInput('i');
+        await flush();
+        await flush();
+        expect(popover()).not.toBeNull();
+        expect(ghosts).toEqual(['ll']);
+        ghosts.length = 0;
+        await mode.handleInput('\t');
+        expect(line.text).toBe('pkill ');
+        expect(ghosts).toEqual([]);
+        expect((mode as any).ghostText).toBe('');
+    });
+
+    it('I3: a controller that fails to build falls back to the 3.6 Tab path and logs nothing', async () => {
+        overlayChunks.suggestions = () =>
+            Promise.resolve({
+                createSuggestions: () => {
+                    throw new Error('broken');
+                },
+            }) as any;
+        await mode.handleInput('p');
+        await mode.handleInput('k');
+        await flush();
+        await mode.handleInput('\t');
+        await mode.handleInput('\t');
+        expect(writes.join('')).toContain('pkill');
+    });
+
+    it('M1: after a failed load only Tab tries again', async () => {
+        let loads = 0;
+        overlayChunks.suggestions = () => {
+            loads++;
+            return Promise.reject(new Error('offline'));
+        };
+        for (const ch of 'pkg') await mode.handleInput(ch);
+        await flush();
+        expect(loads).toBe(1);
+        await mode.handleInput('\t');
+        expect(loads).toBe(2);
+    });
 });

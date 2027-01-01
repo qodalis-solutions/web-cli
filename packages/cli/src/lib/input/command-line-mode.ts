@@ -48,6 +48,8 @@ export const overlayChunks = { suggestions: () => import('../overlays') };
 export class CommandLineMode implements IInputMode {
     private suggest?: Suggestions;
     private loading?: Promise<Suggestions | undefined>;
+    /** The overlay chunk failed to load: only Tab tries again */
+    private failed = false;
     private historyIndex = 0;
     /** History generation `historyIndex` points into (another user's history may be loaded since) */
     private historyGeneration = 0;
@@ -84,16 +86,20 @@ export class CommandLineMode implements IInputMode {
         this.suggest = undefined;
     }
 
-    /** Loads the overlay chunk on first use; a failed load gives `undefined` and is retried next time. */
+    /** Loads the overlay chunk on first use; a failed load or build gives `undefined`. */
     private suggestions(): Promise<Suggestions | undefined> {
         const p: Promise<Suggestions | undefined> = (this.loading ??=
-            overlayChunks.suggestions().then(
-                (m) =>
+            overlayChunks
+                .suggestions()
+                .then((m) =>
                     this.loading === p
                         ? (this.suggest = m.createSuggestions(this))
                         : undefined,
-                () => (this.loading = undefined),
-            ));
+                )
+                .catch(() => {
+                    this.failed = true;
+                    return (this.loading = undefined);
+                }));
         return p;
     }
 
@@ -278,10 +284,13 @@ export class CommandLineMode implements IInputMode {
         this.host.lineBuffer.insert(text);
         this.refreshLine();
         this.scheduleGhostText();
-        void this.suggestions().then((s) => s?.typed());
+        if (this.suggest || !this.failed) {
+            void this.suggestions().then((s) => s?.typed());
+        }
     }
 
-    private clearGhostText(): void {
+    /** @internal */
+    clearGhostText(): void {
         this.ghostText = '';
         if (this.ghostDebounceTimer !== null) {
             clearTimeout(this.ghostDebounceTimer);
@@ -504,7 +513,8 @@ export class CommandLineMode implements IInputMode {
         this.refreshLine(previousContentLength);
     }
 
-    private refreshLine(previousContentLength?: number): void {
+    /** @internal */
+    refreshLine(previousContentLength?: number): void {
         const promptStr = this.host.lineRenderer.getPromptString(
             this.host.getPromptOptions(),
         );

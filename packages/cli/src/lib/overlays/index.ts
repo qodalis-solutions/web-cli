@@ -12,6 +12,14 @@ export type { SuggestionsHost } from './suggestions';
 // The service names and the store name are literals: importing their constants would share modules with the eager
 // code, and every module shared with a lazy chunk is split out of the entry (more bytes on the critical path).
 
+/** The names of the services and the store the controller reads (literals, see above; a spec compares them with the constants). */
+export const SERVICE_NAMES = {
+    registry: 'cli-processors-registry',
+    translator: 'cli-translation-service',
+    stateStores: 'cli-state-store-manager',
+    configureStore: 'configure',
+};
+
 /** The suggestions of one command line; the registry, translator and the setting come from its execution context. */
 export function createSuggestions(mode: CommandLineMode): Suggestions {
     const { host } = mode;
@@ -23,15 +31,15 @@ export function createSuggestions(mode: CommandLineMode): Suggestions {
         lineBuffer: host.lineBuffer,
         completionEngine: host.completionEngine,
         registry: services.getRequired<ICliCommandProcessorRegistry>(
-            'cli-processors-registry',
+            SERVICE_NAMES.registry,
         ),
         translator: services.getRequired<ICliTranslationService>(
-            'cli-translation-service',
+            SERVICE_NAMES.translator,
         ),
         mode: () => {
             const stored = services
-                .get<ICliStateStoreManager>('cli-state-store-manager')
-                ?.getStateStore('configure')
+                .get<ICliStateStoreManager>(SERVICE_NAMES.stateStores)
+                ?.getStateStore(SERVICE_NAMES.configureStore)
                 .getState<{ system?: { suggestions?: string } }>()
                 ?.system?.suggestions;
             return (stored ?? context.options?.suggestions) === 'list'
@@ -42,8 +50,15 @@ export function createSuggestions(mode: CommandLineMode): Suggestions {
             !mode.isExecutingCommand &&
             !host.isRawModeActive() &&
             !host.isProgressRunning(),
-        applyCompletion: (replacement, c, partial) =>
-            mode.applyCompletion(replacement, c.tokenStart, c.token, partial),
+        globals: () => context.executor?.getGlobalParameters() ?? [],
+        hideGhost: () => {
+            mode.clearGhostText();
+            mode.refreshLine();
+        },
+        applyCompletion: (replacement, c, partial) => {
+            mode.clearGhostText();
+            mode.applyCompletion(replacement, c.tokenStart, c.token, partial);
+        },
         printBelowPrompt: (lines) => mode.printBelowPrompt(lines),
     });
 }
