@@ -63,7 +63,9 @@ export class AiRig {
     locale = 'de';
     /** Output goes into a pipe, a file or `$(...)`: the writer says so as the engine's capturing writer does. */
     muted = false;
-    readonly terminal = { cols: 100, rows: 30 };
+    /** What went straight to the terminal (as the engine's own echo does), past the writer and any capture. */
+    readonly shown: string[] = [];
+    readonly terminal = { cols: 100, rows: 30, writeln: (t: string) => void this.shown.push(t) };
     /** The prompts `readLine` was asked with. */
     readonly prompts: string[] = [];
     private routes = new Map<string, Handler[]>();

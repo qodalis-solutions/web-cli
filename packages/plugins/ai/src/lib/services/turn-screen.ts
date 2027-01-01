@@ -96,8 +96,15 @@ export class TurnScreen {
 
     /** A message about the turn (stopped, reconnecting...): a line in the terminal, and on the error channel when output is captured. */
     notice(text: string): void {
-        if (this.captured) this.writer.writeError(text);
+        if (this.captured) this.direct(text);
         else this.line(text);
+    }
+
+    /** Straight to the terminal, past the writer: the path of the engine's own echo, which no pipe or file takes. */
+    private direct(text: string): void {
+        const terminal = this.context.terminal as { writeln?: (text: string) => void } | undefined;
+        if (terminal?.writeln) terminal.writeln(text);
+        else this.writer.writeError(text);
     }
 
     private gap(): void {
@@ -129,7 +136,7 @@ export class TurnScreen {
     /** The call's line is the last line written, still one row at this width, and nothing else writes after it. */
     private rewritable(id: string): boolean {
         const call = this.calls.get(id);
-        return !this.aborted && !!call && this.lastCall === id && call.cols === this.cols;
+        return !this.aborted && !!call && this.lastCall === id && call.cols === this.cols && call.cols > 20;
     }
 
     /** Finishes the line of a call: in place when it is the last line written, else as a new line below. */
@@ -147,7 +154,8 @@ export class TurnScreen {
     }
 
     result(data: Record<string, any>, truncatedNote: string): void {
-        if (this.captured) return;
+        // A result still in flight after Ctrl+C has no line to finish and must not print a bare detail line
+        if (this.captured || this.aborted) return;
         this.idle();
         const id = String(data['callId']);
         const call = this.calls.get(id);
@@ -212,8 +220,15 @@ export class TurnScreen {
             heading: this.tr('cli.ai.approval_needed', 'Approval needed'),
             more: (n: number) => this.tr('cli.ai.more', '… {n} more', { n }),
         };
-        for (const l of approvalLines(approval as { class?: unknown; args?: unknown }, title, this.cols, labels)) this.line(l, 'other', true);
-        for (const l of renderBlocks(approval.preview, blockEnv(this.context))) this.line(`  ${l}`, 'other', true);
+        const shown = [
+            ...approvalLines(approval as { class?: unknown; args?: unknown }, title, this.cols, labels),
+            ...renderBlocks(approval.preview, blockEnv(this.context)).map((l) => `  ${l}`),
+        ];
+        // Captured: the block goes to the terminal, not into the pipe; the question below is asked as before
+        for (const l of shown) {
+            if (this.captured) this.direct(l);
+            else this.line(l, 'other');
+        }
     }
 
     /** `┄ 2 tools · 4.1s`, after a turn that used tools or took a while. */

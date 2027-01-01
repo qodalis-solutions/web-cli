@@ -510,7 +510,8 @@ describe('ai: the screen after the fix round', () => {
         expect(all).toContain('Answer');
         expect(all).not.toContain('limit');
         expect(all).not.toContain('Stopped.');
-        expect(rig.errors.join('\n')).toContain('limit');
+        expect(rig.errors).toEqual([]);
+        expect(rig.shown.join('\n')).toContain('limit');
     });
 
     it('A5: captured output still asks for an approval', async () => {
@@ -526,7 +527,12 @@ describe('ai: the screen after the fix round', () => {
         rig.on('POST /conversations/:id/approvals/:aid', { status: 202, json: {} });
         rig.selectAnswers = ['deny'];
         await rig.run([], { value: 'x' });
-        expect(rig.out.some((l) => l.includes('Approval needed'))).toBeTrue();
+        // the block goes to the terminal, not into the pipe
+        expect(rig.out.join('\n')).not.toContain('Approval needed');
+        const shown = rig.shown.join('\n');
+        expect(shown).toContain('Approval needed');
+        expect(shown).toContain('fs_rm');
+        expect(shown).toContain('/x');
         expect(rig.selects.length).toBe(1);
     });
 
@@ -564,5 +570,30 @@ describe('ai: the screen after the fix round', () => {
         await rig.run([], { value: 'x' });
         const frame = rig.out.find((l) => l.includes('⠋'))!;
         expect(plain(frame).replace(ERASE, '').length).toBeLessThanOrEqual(8 - 1);
+    });
+
+    it('a tool result in flight after Ctrl+C is not written', async () => {
+        const rig = rigWith([TURN, call(2, 'k1', 'Slow job'), result(3, 'k1', { text: 'x'.repeat(200) }), DONE]);
+        rig.on('POST /conversations/:id/stop', { status: 202, json: {} });
+        const writeln = rig.context.writer.writeln;
+        let pressed = false;
+        rig.context.writer.writeln = (t: string) => {
+            writeln.call(rig.context.writer, t);
+            if (!pressed && t.includes('◐')) {
+                pressed = true;
+                rig.ctrlC();
+            }
+        };
+        await rig.run([], { value: 'x' });
+        expect(pressed).toBeTrue();
+        expect(rig.out.some((l) => l.includes('↳'))).toBeFalse();
+    });
+
+    it('a call line is not rewritten in place on a terminal of 20 columns or fewer', async () => {
+        const rig = rigWith([TURN, call(2, 'k1', 'List jobs'), result(3, 'k1'), DONE]);
+        rig.terminal.cols = 20;
+        await rig.run([], { value: 'x' });
+        expect(rig.out.some((l) => l.includes(UP))).toBeFalse();
+        expect(rig.out.some((l) => l.includes('✓'))).toBeTrue();
     });
 });

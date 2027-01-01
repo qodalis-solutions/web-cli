@@ -233,6 +233,7 @@ class CliAiShowProcessor implements ICliCommandProcessor {
                     failedCalls.set(String(message['callId'] ?? parts[0]?.['callId'] ?? ''), cleanLine(first, 200));
                 }
             }
+            // The Markdown renderer takes no width, so a long line is wrapped by the terminal and the indent may wrap with it
             const indent = (line: string) => `  ${line}`;
             for (const message of items) {
                 const parts: Record<string, any>[] = Array.isArray(message['parts']) ? message['parts'] : [];
