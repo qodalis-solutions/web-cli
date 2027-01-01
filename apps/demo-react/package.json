@@ -32,6 +32,7 @@
     "@qodalis/cli-minesweeper": "^3.0.0",
     "@qodalis/cli-password-generator": "workspace:*",
     "@qodalis/cli-preset-full": "workspace:*",
+    "@qodalis/cli-chart": "workspace:*",
     "@qodalis/cli-qr": "workspace:*",
     "@qodalis/cli-regex": "workspace:*",
     "@qodalis/cli-scp": "workspace:*",

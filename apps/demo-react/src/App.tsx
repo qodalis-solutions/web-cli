@@ -15,6 +15,7 @@ import { fullPreset } from "@qodalis/cli-preset-full";
 import { todoModule } from "@qodalis/cli-todo";
 import { curlModule } from "@qodalis/cli-curl";
 import { passwordGeneratorModule } from "@qodalis/cli-password-generator";
+import { chartModule } from "@qodalis/cli-chart";
 import { qrModule } from "@qodalis/cli-qr";
 import { yesnoModule } from "@qodalis/cli-yesno";
 import { serverLogsModule } from "@qodalis/cli-server-logs";
@@ -117,6 +118,7 @@ const modules: ICliModule[] = [
   todoModule,
   curlModule,
   passwordGeneratorModule,
+  chartModule,
   qrModule,
   yesnoModule,
   serverLogsModule,

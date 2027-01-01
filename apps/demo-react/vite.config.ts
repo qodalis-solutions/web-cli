@@ -77,6 +77,10 @@ export default defineConfig({
                 import.meta.dirname,
                 '../../dist/password-generator/public-api.mjs',
             ),
+            '@qodalis/cli-chart': path.resolve(
+                import.meta.dirname,
+                '../../dist/chart/public-api.mjs',
+            ),
             '@qodalis/cli-qr': path.resolve(
                 import.meta.dirname,
                 '../../dist/qr/public-api.mjs',

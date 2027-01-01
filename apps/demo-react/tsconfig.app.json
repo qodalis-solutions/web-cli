@@ -25,6 +25,7 @@
       "@qodalis/cli-todo": ["../../dist/todo"],
       "@qodalis/cli-curl": ["../../dist/curl"],
       "@qodalis/cli-password-generator": ["../../dist/password-generator"],
+      "@qodalis/cli-chart": ["../../dist/chart"],
       "@qodalis/cli-qr": ["../../dist/qr"],
       "@qodalis/cli-yesno": ["../../dist/yesno"],
       "@qodalis/cli-server-logs": ["../../dist/server-logs"],

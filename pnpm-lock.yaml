@@ -374,6 +374,9 @@ importers:
       '@qodalis/cli-browser-storage':
         specifier: workspace:*
         version: link:../../packages/plugins/browser-storage
+      '@qodalis/cli-chart':
+        specifier: workspace:*
+        version: link:../../packages/plugins/chart
       '@qodalis/cli-core':
         specifier: workspace:*
         version: link:../../packages/core
