@@ -11,6 +11,7 @@ import {
     defaultFloatingRect,
     headerMenuAnchorStyle,
     isFloatingAllowed,
+    MENU_Z_INDEX,
     movedFloatingRect,
     resizedFloatingRect,
     themeDropdownAnchorStyle,
@@ -196,5 +197,27 @@ describe('menu placement for a floating panel', () => {
         const low = themeDropdownAnchorStyle({ top: 600, bottom: 630, left: 1200, right: 1230 }, 'floating', vp);
         expect(low['bottom']).toBe('calc(100% + 4px)');
         expect(parseInt(low['maxHeight'], 10)).toBeLessThanOrEqual(420);
+    });
+});
+
+describe('menu stacking', () => {
+    const vp = { width: 1440, height: 900 };
+    const anchor = { top: 300, bottom: 330, left: 200, right: 230 };
+    const positions = ['bottom', 'top', 'left', 'right', 'floating'] as const;
+
+    it('stacks menus 100 above the panel through --cli-panel-z-index, for every position', () => {
+        expect(MENU_Z_INDEX).toBe('calc(var(--cli-panel-z-index, 1000) + 100)');
+        for (const position of positions) {
+            expect(dropdownAnchorStyle(anchor, position, vp)['zIndex']).withContext(position).toBe(MENU_Z_INDEX);
+            expect(headerMenuAnchorStyle(anchor, position, vp)['zIndex']).withContext(position).toBe(MENU_Z_INDEX);
+        }
+    });
+
+    it('sets no numeric z-index inline (the theme dropdown takes the stylesheet one)', () => {
+        for (const position of positions) {
+            for (const style of [dropdownAnchorStyle(anchor, position, vp), headerMenuAnchorStyle(anchor, position, vp), themeDropdownAnchorStyle(anchor, position, vp)]) {
+                expect(/^\d+$/.test(style['zIndex'] ?? 'x')).withContext(position).toBe(false);
+            }
+        }
     });
 });

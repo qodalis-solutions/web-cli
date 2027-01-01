@@ -8,6 +8,8 @@
  * CliPanelConfig.theme). Without that option a stylesheet can set them on
  * `.cli-panel-wrapper, .cli-panel-hide-tab, .cli-panel-context-menu,
  * .cli-panel-header-menu, .cli-panel-send-key-menu, .cli-panel-services-dropdown`.
+ * Menus, dropdowns, the context menu and the hide tab sit outside `.cli-panel-wrapper`, so a variable set
+ * only on the wrapper does not reach them: set it on `:root` (or on the whole selector list above).
  * A variable that is not set keeps today's look (each new one falls back to the
  * variable or value that was there before it existed).
  *

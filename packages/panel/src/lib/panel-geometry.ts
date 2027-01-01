@@ -178,6 +178,9 @@ export function resizedPanelSize(
     }
 }
 
+/** Menus stack 100 above the panel; a host raises both with `--cli-panel-z-index`. */
+export const MENU_Z_INDEX = 'calc(var(--cli-panel-z-index, 1000) + 100)';
+
 export interface AnchorRect {
     top: number;
     bottom: number;
@@ -194,7 +197,7 @@ export function dropdownAnchorStyle(
     position: CliPanelPosition,
     viewport: CliPanelViewport,
 ): Record<string, string> {
-    const base = { position: 'fixed', zIndex: '1100' };
+    const base = { position: 'fixed', zIndex: MENU_Z_INDEX };
     switch (position) {
         case 'floating': {
             // Toward the side of the viewport with room, and inside it horizontally
@@ -230,7 +233,7 @@ export function headerMenuAnchorStyle(
     position: CliPanelPosition,
     viewport: CliPanelViewport,
 ): Record<string, string> {
-    const base = { position: 'fixed', zIndex: '1100' };
+    const base = { position: 'fixed', zIndex: MENU_Z_INDEX };
     const gap = 4;
     const margin = 8;
 

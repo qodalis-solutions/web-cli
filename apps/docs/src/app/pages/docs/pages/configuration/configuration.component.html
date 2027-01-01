@@ -678,10 +678,13 @@
   (<code>open</code>, <code>collapsed</code>, <code>maximized</code>,
   <code>hidden</code>) and <code>data-theme</code> (<code>dark</code>,
   <code>light</code>). Everything else in the stylesheet (class names, markup,
-  element order) is internal and may change in any release.
+  element order) is internal and may change in any release. Menus, dropdowns,
+  the context menu and the hide tab sit outside the wrapper, so set the
+  variables on <code>:root</code> (as below) and not only on
+  <code>.cli-panel-wrapper</code>.
 </p>
 <div class="code-block">
-  <pre><code>.cli-panel-wrapper &#123;
+  <pre><code>:root &#123;
     --cli-panel-tab-active-bg: #1f2937;
     --cli-panel-tab-active-text: #fff;
     --cli-panel-divider: transparent;

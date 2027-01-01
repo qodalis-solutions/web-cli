@@ -1466,10 +1466,17 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
                 customColors,
             );
         }
-        if (sameRecord(styles, this.snapshot.themeStyles) && themeChoice === this.snapshot.themeChoice && customColors === this.snapshot.customColors) {
+        // `data-theme` follows the chrome: a light terminal theme turns the panel light
+        const scheme = own ? this.resolvedTheme.scheme : colorSchemeOf(theme.background);
+        if (
+            sameRecord(styles, this.snapshot.themeStyles) &&
+            themeChoice === this.snapshot.themeChoice &&
+            customColors === this.snapshot.customColors &&
+            scheme === this.snapshot.scheme
+        ) {
             return;
         }
-        this.commit({ themeStyles: styles, themeChoice, customColors });
+        this.commit({ themeStyles: styles, themeChoice, customColors, scheme });
     }
 
     /**

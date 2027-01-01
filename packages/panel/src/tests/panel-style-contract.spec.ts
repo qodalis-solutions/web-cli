@@ -89,7 +89,7 @@ describe('panel styling contract', () => {
     for (const name of CONTRACT_VARIABLES) {
         it(`uses ${name}`, () => {
             // `var(` may be followed by a line break (the font stack is long)
-            expect(withoutComments(stylesheet)).toMatch(new RegExp(`var\\(\\s*${name}\\b`));
+            expect(withoutComments(stylesheet)).toMatch(new RegExp(`var\\(\\s*${name}(?![\\w-])`));
         });
     }
 
@@ -99,6 +99,7 @@ describe('panel styling contract', () => {
         expect(css).toContain('[data-state=');
     });
 
+    // Covers `#` hex, `rgb()`/`rgba()` and `hsl()`/`hsla()` literals only: not named colours or newer colour functions (oklch, color-mix, ...)
     it('has no colour literal outside a var() fallback', () => {
         const rest = withoutVarCalls(withoutComments(stylesheet));
         const literals = rest
