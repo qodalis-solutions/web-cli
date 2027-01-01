@@ -85,7 +85,10 @@ function rig(options: { cols?: number; rows?: number } = {}): Rig {
                 }),
         },
         enterFullScreenMode() {},
-        exitFullScreenMode() {},
+        // Leaving full screen brings the prompt back, as the engine does
+        exitFullScreenMode() {
+            (ctx as any).showPrompt();
+        },
         translator: { t: (_k: string, d: string) => d },
         logger: { log() {}, info() {}, warn() {}, error() {}, debug() {} },
         setContextProcessor() {},
@@ -666,6 +669,23 @@ describe('context.view.tasks through the executor', () => {
         expect(lines.filter((l) => l.includes('Your name:')).length).toBe(1);
         expect(lines.lastIndexOf('Work')).toBeGreaterThan(lines.findIndex((l) => l.includes('Your name:')));
         expect(r.bar.isRunning).toBeTrue();
+        await list.done();
+    });
+
+    it('leaving full screen shows the prompt and the list goes on, not skipped (X2)', async () => {
+        r = rig();
+        const list = await viewFor(r.ctx).tasks({ title: 'Work' });
+        list.add('a').start();
+        const b = list.add('b');
+        await sleep(100);
+        (r.ctx as any).enterFullScreenMode({});
+        (r.ctx as any).exitFullScreenMode();
+        expect(r.bar.isRunning).toBeTrue();
+        b.succeed('late');
+        await sleep(250);
+        const lines = await r.screen();
+        expect(lines).toContain('✓ b  late');
+        expect(lines.join('\n')).not.toContain('– a');
         await list.done();
     });
 });

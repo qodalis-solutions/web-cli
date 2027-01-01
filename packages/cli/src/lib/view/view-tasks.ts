@@ -115,6 +115,8 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
     const rows = () => (term.rows > 0 ? term.rows : 24);
     /** A question or a full-screen program owns the terminal: the block is away and only records changes. */
     let paused = 0;
+    /** A full-screen program runs: leaving it shows the prompt, which must not end the list. */
+    let inFullScreen = false;
     let liftedInput: (() => void) | undefined;
     const busy = () => midLine || writing > 0 || holds > 0 || closing || paused > 0;
     const erase = () => {
@@ -327,7 +329,10 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
             return original(...a);
         });
         // A silent exit ends no run: the prompt coming back ends the list
-        hook(rootOf(context), 'showPrompt', (original) => (...a) => (finish(false), original(...a)));
+        hook(rootOf(context), 'showPrompt', (original) => (...a) => {
+            if (!inFullScreen) finish(false);
+            return original(...a);
+        });
     }
 
     if (!plainLines) {
@@ -383,7 +388,6 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
                 return returned;
             });
         }
-        let inFullScreen = false;
         for (const target of new Set([context as any, rootOf(context)])) {
             hook(target, 'enterFullScreenMode', (original) => (...a) => {
                 if (!inFullScreen) {
