@@ -39,29 +39,34 @@ function loadRenderer(): Promise<Renderer | undefined> {
 
 type ViewKind = 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint';
 
-/** Text of a cell for the writer's own methods. */
-const plain = (cell: CliViewCell): string => (cell === null || cell === undefined || cell === '' ? '–' : typeof cell === 'object' ? cell.text : String(cell));
+/** Text of a cell for the writer's own methods (`captured`: what a program gets, empty cells stay empty). */
+const plain = (cell: CliViewCell, captured: boolean): string =>
+    cell === null || cell === undefined || cell === '' ? (captured ? '' : '–') : typeof cell === 'object' ? (captured && cell.plain !== undefined ? cell.plain : cell.text) : String(cell);
+
+/** The message, then each detail line, then the hint: what an error block is as plain text. */
+const errorLines = ([message, o]: any[]): string[] => [message, ...[o?.detail ?? []].flat(), ...(o?.hint ? [o.hint] : [])];
 
 /** When the chunk cannot load: the same data through the writer's own methods (`a` are the method's arguments). */
-const FALLBACK: Record<ViewKind, (w: ICliTerminalWriter, a: any[], empty: string) => void> = {
-    table: (w, [columns, rows, o], empty) => {
-        const headers: string[] = columns.map((c: CliViewColumn | string) => (typeof c === 'string' ? c : c.header));
+const FALLBACK: Record<ViewKind, (w: ICliTerminalWriter, a: any[], empty: string, captured: boolean) => void> = {
+    table: (w, [columns, rows, o], empty, c) => {
+        const headers: string[] = columns.map((h: CliViewColumn | string) => (typeof h === 'string' ? h : h.header));
         say(w, o?.title);
-        if (rows[0]) w.writeTable(headers, rows.map((row: CliViewCell[]) => headers.map((_h, i) => plain(row[i]))));
+        if (rows[0]) w.writeTable(headers, rows.map((row: CliViewCell[]) => headers.map((_h, i) => plain(row[i], c))));
         else w.writeln(o?.empty ?? empty);
         if (rows[0] && o?.footer) w.writeln(o.footer);
     },
-    keyValue: (w, [entries, o]) => (say(w, o?.title), w.writeKeyValue((Array.isArray(entries) ? entries : Object.entries(entries)).map(([k, v]: [string, CliViewCell]) => [k, plain(v)] as [string, string]))),
-    tree: (w, [nodes, o]) => {
+    keyValue: (w, [entries, o], _e, c) => (say(w, o?.title), w.writeKeyValue((Array.isArray(entries) ? entries : Object.entries(entries)).map(([k, v]: [string, CliViewCell]) => [k, plain(v, c)] as [string, string]))),
+    tree: (w, [nodes, o], _e, c) => {
         say(w, o?.title);
         const walk = (list: CliViewTreeNode[], depth: number) =>
-            list.forEach((n) => (w.writeln(`${'  '.repeat(depth)}${plain(n.label)} ${n.detail ?? ''}`.trimEnd()), n.children && walk(n.children, depth + 1)));
+            list.forEach((n) => (w.writeln(`${'  '.repeat(depth)}${plain(n.label, c)} ${n.detail ?? ''}`.trimEnd()), n.children && walk(n.children, depth + 1)));
         walk(nodes, 0);
     },
-    list: (w, [items, o]) => (say(w, o?.title), w.writeList(items.map(plain), { ordered: o?.ordered })),
+    list: (w, [items, o], _e, c) => (say(w, o?.title), w.writeList(items.map((i: CliViewCell) => plain(i, c)), { ordered: o?.ordered })),
     section: (w, [title]) => say(w, title),
-    error: (w, [message, o]) => [message, ...[o?.detail ?? [], o?.hint ? `→ ${o.hint}` : []].flat().map((d) => `  ${d}`)].forEach((l) => w.writeError(l)),
-    hint: (w, [text]) => w.writeln(`→ ${text}`),
+    // One call, so the terminal shows one error mark
+    error: (w, a) => w.writeError(errorLines(a).join('\n')),
+    hint: (w, [text], _e, c) => !c && w.writeln(`→ ${text}`),
 };
 
 /** A blank line and a title line, when there is a title. */
@@ -92,10 +97,10 @@ export class CliOutputView implements ICliOutputView {
         const renderer = await loadRenderer();
         const env = this.env(kind === 'error');
         const w = this.context.writer;
-        if (!renderer) return FALLBACK[kind](w, args as any[], env.t('cli.view.empty', 'Nothing to show'));
+        if (!renderer) return FALLBACK[kind](w, args as any[], env.t('cli.view.empty', 'Nothing to show'), !!env.captured);
         const lines = renderer.render(kind, args, env);
         // The error block goes where `writeError` goes: never into the captured output, counted as an error
-        if (kind === 'error' && w instanceof CapturingTerminalWriter) w.writeErrorBlock(lines);
+        if (kind === 'error' && w instanceof CapturingTerminalWriter) w.writeErrorBlock(lines, errorLines(args));
         else lines.forEach((line) => w.writeln(line));
     }
 

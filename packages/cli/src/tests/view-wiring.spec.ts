@@ -138,13 +138,16 @@ describe('context.view wiring', () => {
     it('keyValue and error fall back to the writer when the chunk fails', async () => {
         const calls: string[][] = [];
         const { writer, lines } = recordingWriter();
+        const errors: string[] = [];
+        (writer as any).writeError = (t: string) => errors.push(t);
         (writer as any).writeKeyValue = (pairs: string[][]) => calls.push(...pairs);
         const context = new FakeRoot(writer);
         viewChunks.renderer = () => Promise.reject(new Error('offline'));
         await context.view.keyValue({ A: 'b' });
         expect(calls).toEqual([['A', 'b']]);
         await context.view.error('bad', { detail: 'why', hint: 'try' });
-        expect(lines).toEqual(['bad', '  why', '  → try']);
+        expect(lines).toEqual([]);
+        expect(errors).toEqual(['bad\nwhy\ntry']);
     });
 
     it('ready() loads the renderer, after which badge() draws', async () => {

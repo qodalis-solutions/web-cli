@@ -186,4 +186,16 @@ describe('view table', () => {
         expect(lines[2]).toBe('   –');
         expect(lines[3]).toBe('x');
     });
+
+    it('plain: a cell draws its text on a terminal and its plain text to a program', () => {
+        const cell = { text: 'NULL', style: 'muted' as const, plain: '' };
+        expect(renderTable(['A'], [[cell]], undefined, env).map(strip)[2]).toBe('NULL');
+        expect(renderTable(['A', 'B'], [['x', cell]], undefined, cap)).toEqual(['A  B', 'x  ']);
+    });
+
+    it('a raw string that fits keeps its link in a record', () => {
+        const cell = '\x1b]8;;http://x.test\x07name\x1b]8;;\x07';
+        const lines = renderTable(['Name', 'Note'], [['aaaaaaaaaa', cell]], undefined, { ...env, cols: 12 });
+        expect(lines.join('')).toContain('\x1b]8;;http://x.test');
+    });
 });

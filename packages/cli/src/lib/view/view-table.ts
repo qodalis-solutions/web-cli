@@ -55,10 +55,15 @@ export function wrap(text: string, width: number): string[] {
     return lines;
 }
 
-/** `wrap`, but a coloured text that needs several lines loses its colours first (they would run into the indent and the next header); a link's address is never counted or split. */
+const OSC8 = /\x1b\]8;[^\x07\x1b]*(?:\x07|\x1b\\)/g;
+
+/**
+ * `wrap`, but a text that fits keeps its colours and links; one that needs several lines loses every escape sequence first
+ * (they would run into the indent and the next header, and a link's address is never counted or split).
+ */
 export function wrapCell(text: string, width: number): string[] {
-    const parts = /\x1b[\]PX^_]/.test(text) ? [text, ''] : wrap(text, width);
-    return parts.length > 1 && text.includes('\x1b') ? wrap(text.replace(ESCAPES, ''), width) : parts;
+    if (visibleLength(text.replace(OSC8, '')) <= width) return [text];
+    return wrap(text.replace(ESCAPES, ''), width);
 }
 
 /** `wrapCell` per line of `text` (a value may hold `\n`). */

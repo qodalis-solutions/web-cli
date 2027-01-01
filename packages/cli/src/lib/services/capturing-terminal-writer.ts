@@ -111,13 +111,14 @@ export class CapturingTerminalWriter implements ICliTerminalWriter {
     }
 
     /**
-     * An error block drawn by the caller (`context.view.error`): the lines go where `writeError` goes. They are kept as
-     * plain stderr text and counted, and the drawn lines reach the terminal (or whatever shows errors) beneath.
+     * An error block drawn by the caller (`context.view.error`): the lines go where `writeError` goes. `plain` (the
+     * message, then the detail and hint lines) is the collected stderr text and the block counts as one error; the
+     * drawn `lines` reach the terminal (or whatever shows errors) beneath.
      */
-    writeErrorBlock(lines: string[]): void {
-        this._stderrLines.push(...lines.map(stripAnsi));
+    writeErrorBlock(lines: string[], plain: string[]): void {
+        this._stderrLines.push(stripAnsi(plain.join('\n')));
         this._errorCount++;
-        if (this.inner instanceof CapturingTerminalWriter) this.inner.writeErrorBlock(lines);
+        if (this.inner instanceof CapturingTerminalWriter) this.inner.writeErrorBlock(lines, plain);
         else lines.forEach((line) => this.inner.writeln(line));
     }
 

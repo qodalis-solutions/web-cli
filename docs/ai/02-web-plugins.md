@@ -412,6 +412,7 @@ await context.view.ready();                              // loads the renderer; 
 context.view.badge('warning', 'slow');                   // "▲ slow" text for use inside a line or a cell
 ```
 
+- A cell object can carry `plain`, what programs receive when the output is captured (default: `text`): `{ text: 'NULL', style: 'muted', plain: '' }` draws a muted `NULL` on a terminal and an empty field in a pipe.
 - Statuses: `success`, `running`, `pending`, `warning`, `error`, `off`. The label is always written, so colour is never the only signal.
 - **Narrow terminals:** a table shrinks the columns marked `truncate` (down to `minWidth`, default 6), then drops `optional` columns from the right, then folds every row into a record (`header  value` lines). Key/value wraps long values under their column, a tree shortens details before labels. Widths are visible widths; wide characters count as two cells.
 - **Never make a column `optional` or `truncate` if the user must type its value next** (an id, a name to pass to another command). Keep those columns whole.

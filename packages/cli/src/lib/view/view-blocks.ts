@@ -58,11 +58,12 @@ function flatten(nodes: CliViewTreeNode[], indent: string, top: boolean, out: Tr
 export function renderTree(nodes: CliViewTreeNode[], options: { title?: string } | undefined, env: ViewEnv): string[] {
     const lines: TreeLine[] = [];
     flatten(nodes, '', true, lines);
-    const views = lines.map((l) => cellView(l.label, env));
+    // A tree line is one line: a line break in a label is a space
+    const views = lines.map((l) => cellView(l.label, env)).map((v) => ({ ...v, text: v.text.replace(/\s*\r?\n\s*/g, ' ') }));
     const widths = lines.map((l, i) => visibleLength(l.prefix) + visibleLength(views[i].text));
     // One column for the details, from the lines that have one (a long label without a detail does not push them away)
     const column = Math.max(0, ...lines.map((l, i) => (l.detail ? widths[i] : 0))) + 2;
-    const out = titled(options?.title, env);
+    const out = env.captured ? (options?.title ? [clean(options.title, env)] : []) : titled(options?.title, env);
     lines.forEach((l, i) => {
         const labelRoom = Math.max(1, env.cols - visibleLength(l.prefix));
         const cut = visibleLength(views[i].text) > labelRoom;

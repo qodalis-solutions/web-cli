@@ -60,6 +60,7 @@ export function cellView(cell: CliViewCell, env: ViewEnv): CellView {
         const text = String(cell);
         return { text: env.color ? text : text.replace(ESCAPES, ''), paint: identity };
     }
+    if (env.captured && cell.plain !== undefined) return { text: cell.plain, paint: identity };
     if (cell.status) {
         const glyph = STATUS[cell.status].glyph;
         const text = `${glyph} ${cell.text || env.t(`cli.view.status.${cell.status}`, STATUS[cell.status].label)}`;

@@ -10,7 +10,14 @@ export type CliViewCell =
     | number
     | null
     | undefined
-    | { text: string; status?: CliViewStatus; link?: string; style?: CliViewStyle };
+    | {
+          text: string;
+          status?: CliViewStatus;
+          link?: string;
+          style?: CliViewStyle;
+          /** What programs receive when the output is captured (a pipe, a file, `$(...)`); defaults to `text`. */
+          plain?: string;
+      };
 
 export interface CliViewColumn {
     header: string;

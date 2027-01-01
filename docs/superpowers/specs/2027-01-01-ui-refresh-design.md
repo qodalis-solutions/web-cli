@@ -89,7 +89,8 @@ interface ICliOutputView {
 }
 
 type CliViewStatus = 'success' | 'running' | 'pending' | 'warning' | 'error' | 'off';
-type CliViewCell = string | number | null | undefined | { text: string; status?: CliViewStatus; link?: string; style?: CliViewStyle };
+type CliViewCell = string | number | null | undefined
+    | { text: string; status?: CliViewStatus; link?: string; style?: CliViewStyle; plain?: string /* what programs receive when output is captured; default text */ };
 type CliViewStyle = 'default' | 'muted' | 'accent' | 'strong';
 interface CliViewColumn { header: string; align?: 'left' | 'right'; optional?: boolean; truncate?: 'end' | 'middle'; minWidth?: number }
 interface CliViewTableOptions { title?: string; empty?: string; footer?: string }

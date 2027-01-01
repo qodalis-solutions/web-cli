@@ -76,6 +76,12 @@ describe('context.view in a command line', () => {
                 x.process.exit(1);
             }),
         );
+        registry.registerProcessor(
+            proc('boomfail', async (_c, x) => {
+                await x.view.error('Boom', { detail: 'because', hint: 'try again' });
+                x.process.exit(1);
+            }),
+        );
         piped = undefined;
         registry.registerProcessor(
             proc('sink', async (c) => {
@@ -183,9 +189,7 @@ describe('context.view in a command line', () => {
         const files: Record<string, string> = {};
         fsInto(ctx, files);
         await executor.executeCommand('boom 2> err.txt', ctx);
-        expect(files['err.txt']).toContain('Boom happened');
-        expect(files['err.txt']).toContain('because');
-        expect(files['err.txt']).not.toContain('\x1b');
+        expect(files['err.txt']).toBe('Boom happened\nbecause\ntry again');
     });
 
     it('$(...) does not take the error block, run() reports it as plain error text', async () => {
@@ -197,6 +201,7 @@ describe('context.view in a command line', () => {
         const result = await executor.run!('boom', undefined, ctx);
         expect(result.output).toContain('Boom happened');
         expect(result.output).not.toContain('\x1b');
+        expect(result.output).not.toContain('✕');
         expect(terminal.shown).toEqual([]);
     });
 
@@ -219,5 +224,13 @@ describe('context.view in a command line', () => {
         expect(String(piped)).toBe('Size: 12');
         await executor.executeCommand('hn | sink', ctx);
         expect(String(piped)).toBe('Title');
+    });
+
+    it('a failed run() carries the plain error text as its message', async () => {
+        const result = await executor.run!('boomfail', undefined, ctx);
+        expect(result.exitCode).toBe(1);
+        expect(result.error?.message.startsWith('Boom')).toBeTrue();
+        expect(result.error?.message).not.toContain('✕');
+        expect(result.error?.message).not.toContain('→');
     });
 });

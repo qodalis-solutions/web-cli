@@ -1,4 +1,4 @@
-import { cliAccessMetadataGuards, ICliCommandOffers_TOKEN, ICliCommandGuard_TOKEN, ICliEventBus_TOKEN, ICliPermissionRegistry_TOKEN } from '@qodalis/cli-core';
+import { visibleLength, cliAccessMetadataGuards, ICliCommandOffers_TOKEN, ICliCommandGuard_TOKEN, ICliEventBus_TOKEN, ICliPermissionRegistry_TOKEN } from '@qodalis/cli-core';
 import { Subject } from 'rxjs';
 import {
     CliBackgroundColor,
@@ -432,7 +432,10 @@ export interface HarnessViewCall {
     args: unknown[];
 }
 
-/** A cell as the captured output of the real view shows it: empty cells are empty, a badge is its glyph and label. */
+/**
+ * The view's data lines, in the shapes the real view writes when output is captured (a pipe, a file). Kept in step with
+ * the renderer of `@qodalis/cli` by the spec `view-parity.spec.ts`. Status words are the English defaults.
+ */
 const GLYPHS: Record<CliViewStatus, [string, string]> = {
     success: ['●', 'ok'],
     running: ['◐', 'running'],
@@ -442,64 +445,73 @@ const GLYPHS: Record<CliViewStatus, [string, string]> = {
     error: ['✕', 'failed'],
 };
 
-const cellText = (cell: CliViewCell): string => {
+const ESCAPES = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b[\]PX^_][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-Z\\-_]/g;
+const SGR = /\x1b\[[0-9;]*m/g;
+const strip = (text: string): string => text.replace(ESCAPES, '');
+const oneLine = (text: string): string => text.replace(/\s*\r?\n\s*/g, ' ');
+
+/** A cell as the text a program gets (empty cells are empty). */
+function cellString(cell: CliViewCell): string {
     if (cell === null || cell === undefined || cell === '') return '';
-    if (typeof cell !== 'object') return String(cell).replace(/\s*\r?\n\s*/g, ' ');
-    const text = cell.status ? `${GLYPHS[cell.status][0]} ${cell.text || GLYPHS[cell.status][1]}` : cell.text;
-    return (cell.link ? `${text} (${cell.link})` : text).replace(/\s*\r?\n\s*/g, ' ');
-};
+    if (typeof cell !== 'object') return strip(String(cell));
+    if (cell.plain !== undefined) return cell.plain;
+    if (cell.status) return `${GLYPHS[cell.status][0]} ${(cell.text || GLYPHS[cell.status][1]).replace(SGR, '')}`;
+    return cell.link ? `${cell.text} (${cell.link})` : cell.text;
+}
+
+const cellText = (cell: CliViewCell): string => oneLine(cellString(cell));
 
 /** The lines of a value, its own line breaks kept. */
-const cellLines = (cell: CliViewCell): string[] => (typeof cell === 'string' ? cell.split('\n') : [cellText(cell)]);
+const cellLines = (cell: CliViewCell): string[] => cellString(cell).split('\n');
 
 function createHarnessView(context: ICliExecutionContext, views: HarnessViewCall[]): ICliOutputView & { withContext(context: ICliExecutionContext): ICliOutputView } {
-    // Writes the shapes the real view writes for captured output (pipes, files): data lines for programs
     const record = (kind: HarnessViewCall['kind'], ...args: unknown[]) => views.push({ kind, args });
     const out = (...lines: string[]) => lines.forEach((l) => context.writer.writeln(l));
-    const flatten = (nodes: { label: CliViewCell; detail?: string; children?: any[] }[], indent: string, top: boolean, lines: { text: string; detail?: string }[]) =>
+    const flatten = (nodes: { label: CliViewCell; detail?: string; children?: any[] }[], indent: string, top: boolean, lines: { text: string; width: number; detail?: string }[]) =>
         nodes.forEach((n, i) => {
             const last = i === nodes.length - 1;
-            lines.push({ text: (top ? '' : indent + (last ? '└─ ' : '├─ ')) + cellText(n.label), detail: n.detail });
+            const text = (top ? '' : indent + (last ? '└─ ' : '├─ ')) + cellText(n.label);
+            lines.push({ text, width: visibleLength(text), detail: n.detail });
             if (n.children) flatten(n.children, top ? '' : indent + (last ? '   ' : '│  '), false, lines);
         });
     return {
         async table(columns, rows, options) {
             record('table', columns, rows, options);
-            if (options?.title) out(options.title);
-            out(columns.map((c) => (typeof c === 'string' ? c : c.header)).join('  '));
+            if (options?.title) out(strip(options.title));
+            out(columns.map((c) => strip(typeof c === 'string' ? c : c.header)).join('  '));
             for (const row of rows) out(columns.map((_c, i) => cellText(row[i])).join('  '));
-            if (options?.footer) out(options.footer);
+            if (options?.footer) out(strip(options.footer));
         },
         async keyValue(entries, options) {
             record('keyValue', entries, options);
-            if (options?.title) out(options.title);
+            if (options?.title) out(strip(options.title));
             for (const [k, v] of Array.isArray(entries) ? entries : Object.entries(entries)) {
                 const [first, ...rest] = cellLines(v);
-                out(`${k}: ${first}`, ...rest);
+                out(`${strip(k)}: ${first}`, ...rest);
             }
         },
         async tree(nodes, options) {
             record('tree', nodes, options);
-            if (options?.title) out('', options.title);
-            const lines: { text: string; detail?: string }[] = [];
+            if (options?.title) out(strip(options.title));
+            const lines: { text: string; width: number; detail?: string }[] = [];
             flatten(nodes, '', true, lines);
-            const column = Math.max(0, ...lines.map((l) => (l.detail ? l.text.length : 0))) + 2;
-            for (const l of lines) out((l.detail ? l.text.padEnd(column) + l.detail : l.text).trimEnd());
+            const column = Math.max(0, ...lines.map((l) => (l.detail ? l.width : 0))) + 2;
+            for (const l of lines) out((l.detail ? l.text + ' '.repeat(column - l.width) + strip(l.detail) : l.text).replace(/ +$/, ''));
         },
         async list(items, options) {
             record('list', items, options);
-            if (options?.title) out(options.title);
+            if (options?.title) out(strip(options.title));
             for (const item of items) out(...cellLines(item));
         },
         async section(title) {
             record('section', title);
-            out(title);
+            out(strip(title));
         },
         async error(message, options) {
             record('error', message, options);
             const detail = options?.detail === undefined ? [] : Array.isArray(options.detail) ? options.detail : [options.detail];
             // Through the writer's error path, like `writeError`
-            for (const line of [message, ...detail, ...(options?.hint ? [options.hint] : [])]) context.writer.writeError(line);
+            for (const line of [message, ...detail, ...(options?.hint ? [options.hint] : [])]) context.writer.writeError(strip(line));
         },
         async hint(text) {
             record('hint', text);
