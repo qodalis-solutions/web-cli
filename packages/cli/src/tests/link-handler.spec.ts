@@ -1,5 +1,6 @@
 import {
     initializeTerminal,
+    linkChunks,
     openTerminalLink,
 } from '../lib/engine/cli-terminal-setup';
 import { OverlayAddon } from '../lib/addons';
@@ -96,6 +97,40 @@ describe('terminal links', () => {
             handler.leave!(new MouseEvent('mouseout'), 'https://evil.example', range);
             await until(() => !tip());
             expect(tip()).toBeNull();
+        });
+
+        it('lets OSC 8 links of any scheme reach the handler, which is the only gate', () => {
+            result = initializeTerminal(host, { allowProposedApi: true }, false);
+            const handler = result.terminal.options.linkHandler!;
+            expect(handler.allowNonHttpProtocols).toBeTrue();
+            handler.activate(click(), 'mailto:a@b.c', {} as any);
+            expect(open).toHaveBeenCalledOnceWith(
+                'mailto:a@b.c',
+                '_blank',
+                'noopener,noreferrer',
+            );
+            open.calls.reset();
+            handler.activate(click(), 'javascript:alert(1)', {} as any);
+            expect(open).not.toHaveBeenCalled();
+        });
+
+        it('shows no tooltip, and throws nothing, when the chunk cannot load', async () => {
+            const real = linkChunks.overlays;
+            linkChunks.overlays = () => Promise.reject(new Error('offline'));
+            try {
+                result = initializeTerminal(host, { allowProposedApi: true }, false);
+                expect(() =>
+                    result.terminal.options.linkHandler!.hover!(
+                        new MouseEvent('mousemove'),
+                        'https://example.com',
+                        {} as any,
+                    ),
+                ).not.toThrow();
+                await new Promise((r) => setTimeout(r, 50));
+                expect(tip()).toBeNull();
+            } finally {
+                linkChunks.overlays = real;
+            }
         });
     });
 });

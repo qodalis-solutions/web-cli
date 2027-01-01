@@ -10,6 +10,9 @@ import { SerializeAddon } from '@xterm/addon-serialize';
 import { DefaultTheme } from '@qodalis/cli-core';
 import { CliDragDropService } from '../services/cli-drag-drop.service';
 
+/** Where the link tooltip loads from (replaceable for specs). */
+export const linkChunks = { overlays: () => import('../overlays') };
+
 /** Opens http, https and mailto links in a new tab; ignores every other scheme. */
 export function openTerminalLink(_event: MouseEvent, uri: string): void {
     if (/^(https?|mailto):/i.test(uri)) {
@@ -77,12 +80,15 @@ export function initializeTerminal(
     terminal.loadAddon(fitAddon);
     // The tooltip shows where a link really goes; without its chunk there is none
     const tip = (on: boolean) => (e: MouseEvent, uri: string) =>
-        void import('../overlays')
+        void linkChunks
+            .overlays()
             .then((m) => m.linkTip(terminal, on, e, uri), () => 0);
     terminal.options.linkHandler = {
         activate: openTerminalLink,
         hover: tip(true),
         leave: tip(false),
+        // Every scheme reaches `openTerminalLink`, which is the only gate
+        allowNonHttpProtocols: true,
     };
     // The text of a plain URL is its target: only OSC 8 links need the tooltip
     terminal.loadAddon(new WebLinksAddon(openTerminalLink));
