@@ -13,17 +13,11 @@ export const historyBody = {
             writer.writeInfo('📜 No command history yet');
             return;
         } else {
-            writer.writeln(
-                writer.wrapInColor(
-                    `📜 Command history (${history.length} entries):`,
-                    CliForegroundColor.Yellow,
-                ),
+            await context.view.table(
+                [{ header: '#', align: 'right' }, { header: 'Command', truncate: 'end' }],
+                history.map((command, index) => [index + 1, command]),
+                { title: `📜 Command history (${history.length} entries):` },
             );
-            history.forEach((command, index) => {
-                writer.writeln(
-                    `  ${writer.wrapInColor(String(index + 1).padStart(3), CliForegroundColor.Yellow)}  ${command}`,
-                );
-            });
         }
     },
 
@@ -52,25 +46,11 @@ export const historyBody = {
         const displayed = limit > 0 ? matches.slice(-limit) : matches;
         const startOffset = limit > 0 ? matches.length - displayed.length : 0;
 
-        context.writer.writeln(
-            context.writer.wrapInColor(
-                `📜 ${matches.length} match${matches.length !== 1 ? 'es' : ''}${query ? ` for "${query}"` : ''}:`,
-                CliForegroundColor.Yellow,
-            ),
+        await context.view.table(
+            [{ header: '#', align: 'right' }, { header: 'Command', truncate: 'end' }],
+            displayed.map((command, i) => [startOffset + i + 1, command]),
+            { title: `📜 ${matches.length} match${matches.length !== 1 ? 'es' : ''}${query ? ` for "${query}"` : ''}:` },
         );
-
-        displayed.forEach((command, i) => {
-            const globalIndex = startOffset + i;
-            const highlighted = query
-                ? command.replace(
-                      new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'),
-                      (m) => context.writer.wrapInColor(m, CliForegroundColor.Cyan),
-                  )
-                : command;
-            context.writer.writeln(
-                `  ${context.writer.wrapInColor(String(globalIndex + 1).padStart(3), CliForegroundColor.Yellow)}  ${highlighted}`,
-            );
-        });
     },
 
     writeClearDescription(context: ICliExecutionContext): void {
