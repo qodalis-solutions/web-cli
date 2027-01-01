@@ -42,8 +42,9 @@ function rig(options: { cols?: number; rows?: number } = {}): Rig {
         writeInfo: line,
         writeSuccess: line,
         writeWarning: line,
-        writeImage: async () => {
+        writeImage: async (_s: unknown, o?: { drop?: () => boolean }) => {
             await sleep(150);
+            if (o?.drop?.()) return;
             term.write('[image]\r\n');
         },
         wrapInColor: (t: string) => t,
@@ -587,5 +588,25 @@ describe('context.view.tasks through the executor', () => {
             expect(r.bar.isRunning).toBeTrue();
             await list.done();
         });
+    });
+
+    it('an image still loading when its command ended is not drawn (E2)', async () => {
+        r = rig();
+        r.registry.registerProcessor(proc('pic', async (_c, x) => void x.writer.writeImage('x')));
+        await r.executor.executeCommand('pic', r.ctx);
+        await sleep(400);
+        expect(await r.screen()).not.toContain('[image]');
+    });
+
+    it('an image of a running command is drawn (E2)', async () => {
+        r = rig();
+        r.registry.registerProcessor(proc('pic', async (_c, x) => x.writer.writeImage('x')));
+        await r.executor.executeCommand('pic', r.ctx);
+        expect(await r.screen()).toContain('[image]');
+    });
+
+    it('the block stays away for as long as an image may download, 15 s and a second over (E2)', async () => {
+        const { timing } = await import('../lib/view/view-tasks');
+        expect(timing.hold).toBe(16000);
     });
 });

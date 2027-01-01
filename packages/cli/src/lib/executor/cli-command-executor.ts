@@ -975,6 +975,7 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
                 context.process.exit(-1);
             }
         } finally {
+            capturingWriter.ended = true;
             abortSub.unsubscribe();
             outerSignal?.removeEventListener('abort', onOuterAbort);
         }

@@ -6,8 +6,8 @@ import { liveBlock, taskLine, TaskState, TaskView, titleLine } from './view-task
 /** The redraw interval, the spinner's frame time. */
 const TICK = 80;
 
-/** How long a pending `writeImage` keeps the block away (replaceable for specs). */
-export const timing = { hold: 5000 };
+/** How long a pending `writeImage` keeps the block away: the image download's 15 s and a second (replaceable for specs). */
+export const timing = { hold: 16000 };
 
 /** Below this many columns a list does not redraw: it writes one line per finished task. */
 const NARROW = 30;

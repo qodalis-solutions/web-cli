@@ -656,7 +656,9 @@ function createTestWriter(): TestWriter {
             stdout.push(text);
         },
         async writeImage(_source: unknown, options?: { alt?: string; width?: number; height?: number }) {
-            images.push({ ...options });
+            // The engine's own `drop` check is not part of what the command passed
+            const { drop: _drop, ...given } = (options ?? {}) as { drop?: unknown };
+            images.push(given);
             stdout.push(options?.alt ? `[image: ${options.alt.replace(/\p{Cc}/gu, '')}]` : '[image]');
         },
         writeBox(content: string | string[], _options?: any) {

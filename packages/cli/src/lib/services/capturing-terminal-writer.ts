@@ -39,6 +39,9 @@ export class CapturingTerminalWriter implements ICliTerminalWriter {
 
     private readonly hidden: boolean;
 
+    /** Set by the executor when the command ends: an image still loading is then dropped. */
+    ended = false;
+
     constructor(
         private readonly inner: ICliTerminalWriter,
         options: { muted?: boolean } = {},
@@ -182,7 +185,7 @@ export class CapturingTerminalWriter implements ICliTerminalWriter {
         this._lines.push(imageFallback(options));
         return this.hidden
             ? Promise.resolve()
-            : this.inner.writeImage(source, options);
+            : this.inner.writeImage(source, { ...options, drop: () => this.ended } as CliImageOptions);
     }
 
     writeLink(text: string, url: string): void {

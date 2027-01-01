@@ -118,6 +118,9 @@ const put = (terminal: Terminal, text: string) =>
         }
     });
 
+/** The command that asked for the image has ended: nothing is drawn, not even the fallback text. */
+const dropped = (options?: CliImageOptions) => !!(options as { drop?: () => boolean } | undefined)?.drop?.();
+
 /** Draws an image at the cursor; the text `[image: alt]` when it cannot be drawn. Never rejects. */
 export async function writeImage(
     terminal: Terminal,
@@ -127,12 +130,12 @@ export async function writeImage(
     const life = lifeOf(terminal);
     try {
         const image = await loadImage(source);
-        if (gone(terminal, life)) {
+        if (gone(terminal, life) || dropped(options)) {
             return;
         }
         const metrics = metricsOf(terminal);
         await addonFor(terminal);
-        if (gone(terminal, life)) {
+        if (gone(terminal, life) || dropped(options)) {
             return;
         }
         await put(
@@ -143,7 +146,7 @@ export async function writeImage(
             ),
         );
     } catch {
-        if (!gone(terminal, life)) {
+        if (!gone(terminal, life) && !dropped(options)) {
             await put(terminal, `${fallback(options)}\r\n`);
         }
     }

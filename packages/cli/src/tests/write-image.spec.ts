@@ -176,4 +176,28 @@ describe('writeImage', () => {
         spyOn(t, 'writeln').and.throwError('disposed');
         await expectAsync(new CliTerminalWriter(t).writeImage(canvas())).toBeResolved();
     });
+
+    it('a command\'s writer drops an image whose command has ended (E2)', async () => {
+        const t = open();
+        const w = new CapturingTerminalWriter(new CliTerminalWriter(t));
+        const late = w.writeImage(canvas(), { alt: 'chart' });
+        w.ended = true;
+        await late;
+        await flush(t);
+        expect(lines(t).join('').trim()).toBe('');
+        expect(addonOf(t)?.storageUsage ?? 0).toBe(0);
+        // the fallback text is not written either
+        const bad = w.writeImage('javascript:alert(1)');
+        await bad;
+        await flush(t);
+        expect(lines(t).join('').trim()).toBe('');
+    });
+
+    it('a writer whose command is running still draws', async () => {
+        const t = open();
+        const w = new CapturingTerminalWriter(new CliTerminalWriter(t));
+        await w.writeImage(canvas(), { alt: 'chart' });
+        await flush(t);
+        expect(addonOf(t)!.storageUsage).toBeGreaterThan(0);
+    });
 });
