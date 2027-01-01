@@ -23,6 +23,8 @@ export class BuiltInCommandsComponent {
         { keys: 'Ctrl+E, End', action: 'k-end' },
         { keys: 'Ctrl+U', action: 'k-cut-start' },
         { keys: 'Ctrl+K', action: 'k-cut-end' },
+        { keys: 'Ctrl+R', action: 'k-search-history' },
+        { keys: 'Ctrl+K / Cmd+K, empty line', action: 'k-palette' },
         { keys: 'Ctrl+W, Alt+Backspace', action: 'k-cut-word' },
         { keys: 'Ctrl+Y', action: 'k-paste' },
         { keys: 'Ctrl+D, Delete', action: 'k-delete' },

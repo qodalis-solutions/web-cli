@@ -491,6 +491,21 @@
   </li>
 </ul>
 
+<h2 id="command-palette">Command palette and history search</h2>
+<p>
+  <strong>Ctrl+R</strong> opens a fuzzy search over the command history, newest
+  first. <strong>Ctrl+K</strong> (<strong>Cmd+K</strong> on macOS) on an empty
+  line opens a palette of every command and sub-command with its description;
+  with text on the line Ctrl+K still deletes to the end of the line. Type to
+  filter, Down and Up move (Ctrl+R again moves to the next entry), Enter puts
+  the choice on the line without running it (a command is followed by a space),
+  Esc or a click outside closes it and the line stays as it was. The keys act
+  only at an idle prompt: not while a command runs or an input prompt is open.
+  On a phone, Ctrl+K and Ctrl+R are in the Send key menu. The picker is drawn by
+  the same lazy chunk as the suggestion list, takes the terminal's font and
+  colours, and honours the <code>--cli-overlay-*</code> variables.
+</p>
+
 <h2 id="suggestions">Suggestions</h2>
 <p>
   While you type a command, a sub-command or an option, a small list with
@@ -680,7 +695,7 @@
   Phone keyboards have no Ctrl, Esc, Tab or arrow keys. The panel's keyboard
   button (on a narrow panel, <em>Send key</em> in the ⋮ menu) lists them:
   Ctrl+C, Ctrl+L, the line editing shortcuts (Ctrl+A, Ctrl+E, Ctrl+U, Ctrl+K,
-  Ctrl+W, Ctrl+Y, Ctrl+D), Esc, Tab, Shift+Tab and ↑/↓ for the command
+  Ctrl+W, Ctrl+Y, Ctrl+D), Ctrl+R (history search), Esc, Tab, Shift+Tab and ↑/↓ for the command
   history. <strong>Ctrl + key</strong> gives the next letter typed on the
   keyboard Ctrl; the button shows it until then. While a full-screen command
   runs, its own keys come first (nano's Save, Exit, Find, ...). A key is sent

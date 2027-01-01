@@ -189,6 +189,8 @@
   "docs.built-in-commands.k-cut-word": "Taie cuvântul dinaintea cursorului",
   "docs.built-in-commands.k-paste": "Lipește ultimul text tăiat",
   "docs.built-in-commands.k-delete": "Șterge caracterul de sub cursor",
+  "docs.built-in-commands.k-search-history": "Caută în istoric; Enter pune intrarea pe linie",
+  "docs.built-in-commands.k-palette": "Pe o linie goală: paleta de comenzi; Enter pune comanda pe linie",
   "docs.configuration.title": "Configurare",
   "docs.configuration.intro": "Qodalis CLI poate fi configurat la compilare prin proprietățile componentei sau la runtime folosind comenzi de configurare integrate.",
   "docs.configuration.cli-options": "CliOptions",

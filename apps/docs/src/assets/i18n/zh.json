@@ -189,6 +189,8 @@
   "docs.built-in-commands.k-cut-word": "剪切光标前的单词",
   "docs.built-in-commands.k-paste": "粘贴最后剪切的文本",
   "docs.built-in-commands.k-delete": "删除光标处的字符",
+  "docs.built-in-commands.k-search-history": "搜索历史记录；按 Enter 将条目放入当前行",
+  "docs.built-in-commands.k-palette": "在空行上：命令面板；按 Enter 将命令放入当前行",
   "docs.configuration.title": "配置",
   "docs.configuration.intro": "Qodalis CLI 可以在构建时通过组件属性配置，也可以在运行时使用内置配置命令进行配置。",
   "docs.configuration.cli-options": "CliOptions",

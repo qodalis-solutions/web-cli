@@ -189,6 +189,8 @@
   "docs.built-in-commands.k-cut-word": "Taglia la parola prima del cursore",
   "docs.built-in-commands.k-paste": "Incolla l'ultimo testo tagliato",
   "docs.built-in-commands.k-delete": "Elimina il carattere sotto il cursore",
+  "docs.built-in-commands.k-search-history": "Cerca nella cronologia; Invio mette la voce sulla riga",
+  "docs.built-in-commands.k-palette": "Su una riga vuota: la palette dei comandi; Invio mette il comando sulla riga",
   "docs.configuration.title": "Configurazione",
   "docs.configuration.intro": "Qodalis CLI può essere configurato a tempo di compilazione tramite le proprietà del componente o a runtime usando i comandi di configurazione integrati.",
   "docs.configuration.cli-options": "CliOptions",

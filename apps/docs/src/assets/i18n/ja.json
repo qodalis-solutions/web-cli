@@ -189,6 +189,8 @@
   "docs.built-in-commands.k-cut-word": "カーソルの前の単語を切り取り",
   "docs.built-in-commands.k-paste": "最後に切り取ったテキストを貼り付け",
   "docs.built-in-commands.k-delete": "カーソル位置の文字を削除",
+  "docs.built-in-commands.k-search-history": "履歴を検索します。Enter で項目を行に入力します",
+  "docs.built-in-commands.k-palette": "空の行で: コマンドパレット。Enter でコマンドを行に入力します",
   "docs.configuration.title": "設定",
   "docs.configuration.intro": "Qodalis CLI はコンポーネントプロパティによるビルド時の設定、または組み込みの config コマンドによるランタイム設定が可能です。",
   "docs.configuration.cli-options": "CliOptions",

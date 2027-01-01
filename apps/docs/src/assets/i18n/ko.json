@@ -189,6 +189,8 @@
   "docs.built-in-commands.k-cut-word": "커서 앞의 단어 잘라내기",
   "docs.built-in-commands.k-paste": "마지막으로 잘라낸 텍스트 붙여넣기",
   "docs.built-in-commands.k-delete": "커서 위치의 문자 삭제",
+  "docs.built-in-commands.k-search-history": "기록을 검색합니다. Enter를 누르면 항목이 줄에 들어갑니다",
+  "docs.built-in-commands.k-palette": "빈 줄에서: 명령 팔레트. Enter를 누르면 명령이 줄에 들어갑니다",
   "docs.configuration.title": "설정",
   "docs.configuration.intro": "Qodalis CLI는 컴포넌트 프로퍼티를 통한 빌드 타임 설정 또는 기본 제공 config 명령을 통한 런타임 설정이 가능합니다.",
   "docs.configuration.cli-options": "CliOptions",

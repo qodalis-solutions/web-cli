@@ -189,6 +189,8 @@
   "docs.built-in-commands.k-cut-word": "Das Wort vor dem Cursor ausschneiden",
   "docs.built-in-commands.k-paste": "Den zuletzt ausgeschnittenen Text einfügen",
   "docs.built-in-commands.k-delete": "Das Zeichen unter dem Cursor löschen",
+  "docs.built-in-commands.k-search-history": "Verlauf durchsuchen; Enter übernimmt den Eintrag in die Zeile",
+  "docs.built-in-commands.k-palette": "In einer leeren Zeile: die Befehlspalette; Enter übernimmt den Befehl in die Zeile",
   "docs.configuration.title": "Konfiguration",
   "docs.configuration.intro": "Qodalis CLI kann zur Kompilierungszeit über Komponenteneigenschaften oder zur Laufzeit mit eingebauten Konfigurationsbefehlen konfiguriert werden.",
   "docs.configuration.cli-options": "CliOptions",

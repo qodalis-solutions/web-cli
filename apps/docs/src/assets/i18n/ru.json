@@ -189,6 +189,8 @@
   "docs.built-in-commands.k-cut-word": "Вырезать слово перед курсором",
   "docs.built-in-commands.k-paste": "Вставить последний вырезанный текст",
   "docs.built-in-commands.k-delete": "Удалить символ под курсором",
+  "docs.built-in-commands.k-search-history": "Поиск по истории; Enter помещает запись в строку",
+  "docs.built-in-commands.k-palette": "В пустой строке: палитра команд; Enter помещает команду в строку",
   "docs.configuration.title": "Конфигурация",
   "docs.configuration.intro": "Qodalis CLI можно настроить во время сборки через свойства компонента или во время выполнения с помощью встроенных команд конфигурации.",
   "docs.configuration.cli-options": "CliOptions",
