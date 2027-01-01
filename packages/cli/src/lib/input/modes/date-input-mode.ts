@@ -109,6 +109,7 @@ export class DateInputMode extends InputModeBase<string> {
 
     onResize(): void {
         this.renderLine();
+        this.refit();
     }
 
     /** Whether the terminal has room for the grid under the input: 24 x 12. */

@@ -139,6 +139,7 @@ export class NumberInputMode extends InputModeBase<number> {
 
     onResize(): void {
         this.renderLine();
+        this.refit();
     }
 
     /** The slider's keys; true when `data` was one of them. */

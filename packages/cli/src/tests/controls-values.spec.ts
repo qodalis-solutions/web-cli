@@ -57,6 +57,12 @@ class ScreenHost implements InputModeHost {
         }
         return lines;
     }
+    resize(cols: number, rows: number): void {
+        this.cols = cols;
+        this.rows = rows;
+        this.terminal.resize(cols, rows);
+        this.top.onResize?.(cols, rows);
+    }
     async cursorX(): Promise<number> {
         await new Promise<void>((r) => this.terminal.write('', r));
         return this.terminal.buffer.active.cursorX;
@@ -356,6 +362,42 @@ describe('the value prompts (number, slider, date, line, password)', () => {
             expect((await host.screen()).some((l) => l.includes('Too short'))).toBeFalse();
             await host.key('\r');
             expect(await result).toBe('abcd');
+        });
+    });
+
+    describe('wrapping and resizing', () => {
+        it('at 40 columns a 60-character line keeps the hint below the input and answers on one row', async () => {
+            open(40);
+            const result = reader.readLine('Name: ');
+            await until(() => host.ready);
+            const text = 'x'.repeat(60);
+            await host.type(text);
+            const screen = await host.screen();
+            const hint = screen.findIndex((l) => l.includes('esc to cancel'));
+            const last = screen.findIndex((l) => l.includes('xxxx') && l.length < 40 && !l.startsWith('?'));
+            expect(hint).toBeGreaterThan(-1);
+            expect(hint).toBeGreaterThan(screen.length - 2 - 1 > last ? last : 0);
+            expect(screen.slice(0, hint).join('').replace(/\s|\?|Name:/g, '')).toBe(text);
+            await host.key('\r');
+            await result;
+            const done = await host.screen();
+            expect(done.length).toBe(1 + Math.floor(done.join('').length / 40));
+            expect(done[0].startsWith('✔ Name')).toBeTrue();
+        });
+
+        it('an error row at 80 columns, resized to 40x10, cancels into exactly one cancelled line', async () => {
+            open(80, 24);
+            const result = reader.readNumber('Count:', { max: 5 });
+            await until(() => host.ready);
+            await host.key('9');
+            await host.key('\r');
+            expect((await host.screen()).some((l) => l.includes('✕ Value must be at most 5'))).toBeTrue();
+            host.resize(40, 10);
+            host.top.handleKeyEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+            expect(await result).toBeNull();
+            const screen = await host.screen();
+            expect(screen.length).toBe(1);
+            expect(screen[0]).toMatch(/^✕ Count {2}cancelled$/);
         });
     });
 });

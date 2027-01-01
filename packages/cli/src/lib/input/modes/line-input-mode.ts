@@ -117,6 +117,7 @@ export class LineInputMode extends InputModeBase<string> {
 
     onResize(): void {
         this.renderLine();
+        this.refit();
     }
 
     /** Insert typed or pasted text at the cursor: one line, control characters dropped, cut to `maxLength`. */

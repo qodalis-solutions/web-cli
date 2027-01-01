@@ -70,6 +70,7 @@ export class PasswordInputMode extends InputModeBase<string> {
 
     onResize(): void {
         this.renderLine();
+        this.refit();
     }
 
     private showHint(): void {
