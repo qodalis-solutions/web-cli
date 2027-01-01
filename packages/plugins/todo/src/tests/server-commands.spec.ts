@@ -1,4 +1,4 @@
-import { Call, Setup, installApi, notFound, page, projectView, resetNow, serverMode, setNow, setup, STATUSES, taskView } from './helpers';
+import { Call, Setup, installApi, notFound, page, projectView, resetNow, serverMode, setNow, setup, STATUSES, taskView, tablesOf } from './helpers';
 
 const sig = (c: Call) => `${c.method} ${c.path}`;
 
@@ -66,11 +66,17 @@ describe('server mode commands', () => {
             expect(r.exitCode).toBe(0);
             expect(calls.map(sig)).toEqual(['GET /tasks', 'GET /my-work/count']);
             expect(calls[0].query).toEqual({ assignee: 'me', category: 'open', sort: 'due' });
-            expect(r.tables[0].headers).toEqual(['Ref', 'Title', 'Status', 'Priority', 'Assignees', 'Labels', 'Due']);
-            expect(r.tables[0].rows[0]).toEqual(['DEMO-1', 'Late one', 'To do', 'high', '', '', 'yesterday (overdue)']);
-            expect(r.tables[0].rows[1][6]).toBe('tomorrow');
+            expect(tablesOf(s.harness)[0].headers).toEqual(['Ref', 'Title', 'Status', 'Priority', 'Assignees', 'Labels', 'Due']);
+            expect(tablesOf(s.harness)[0].rows[0]).toEqual(['DEMO-1', 'Late one', 'To do', 'high', '', '', 'yesterday (overdue)']);
+            expect(tablesOf(s.harness)[0].rows[1][6]).toBe('tomorrow');
+            const t = tablesOf(s.harness)[0];
+            expect(t.columns.find((c) => c.header === 'Title')).toEqual({ header: 'Title', truncate: 'end' });
+            expect(t.columns.find((c) => c.header === 'Labels').optional).toBeTrue();
+            expect(t.columns.find((c) => c.header === 'Ref').optional).toBeFalsy();
+            expect(t.raw[0][2]).toEqual({ text: 'To do', status: 'pending' });
+            expect(t.raw[0][6]).toEqual({ text: 'yesterday (overdue)', status: 'error' });
             // a done task is never overdue
-            expect(r.tables[0].rows[2][6]).toBe('8 days ago');
+            expect(tablesOf(s.harness)[0].rows[2][6]).toBe('8 days ago');
             expect(r.output).toContain('3 of 3 tasks');
         });
 
@@ -87,7 +93,7 @@ describe('server mode commands', () => {
                 'GET /my-work/count': { total: 0, totals: {}, timeZone: 'Pacific/Kiritimati', today: '2026-12-29' },
             });
             const r = await s.harness.execute('todo ls');
-            expect(r.tables[0].rows.map((x) => x[6])).toEqual(['yesterday (overdue)', 'tomorrow']);
+            expect(tablesOf(s.harness)[0].rows.map((x) => x[6])).toEqual(['yesterday (overdue)', 'tomorrow']);
             await s.harness.execute('todo ls');
             expect(calls.filter((c) => c.path === '/my-work/count').length).toBe(1);
         });
@@ -99,7 +105,7 @@ describe('server mode commands', () => {
                 'GET /my-work/count': { total: 0, totals: {} },
             });
             const r = await s.harness.execute('todo ls');
-            expect(r.tables[0].rows[0][6]).toBe('tomorrow');
+            expect(tablesOf(s.harness)[0].rows[0][6]).toBe('tomorrow');
         });
 
         it('still lists when the count cannot be read', async () => {
@@ -110,7 +116,7 @@ describe('server mode commands', () => {
             });
             const r = await s.harness.execute('todo ls');
             expect(r.exitCode).toBe(0);
-            expect(r.tables[0].rows[0][6]).toBe('tomorrow');
+            expect(tablesOf(s.harness)[0].rows[0][6]).toBe('tomorrow');
         });
 
         it('passes every filter as the server command does', async () => {
@@ -178,7 +184,7 @@ describe('server mode commands', () => {
             installApi({ 'GET /tasks': body });
             const r = await s.harness.execute('todo ls --json');
             expect(JSON.parse(r.stdout[0])).toEqual(body);
-            expect(r.tables.length).toBe(0);
+            expect(tablesOf(s.harness).length).toBe(0);
         });
 
         it('says so when there is nothing', async () => {
@@ -560,7 +566,8 @@ describe('server mode commands', () => {
             expect(r.output).toContain('Status: To do');
             expect(r.output).toContain('Due: 2026-12-31 (in 3 days)');
             expect(r.output).toContain('Long text');
-            expect(r.tables[0].rows[0]).toEqual(['ann', '2026-12-22 09:30', 'First line']);
+            expect(s.harness.views.find((v) => v.kind === 'keyValue')).toBeDefined();
+            expect(tablesOf(s.harness)[0].rows[0]).toEqual(['ann', '2026-12-22 09:30', 'First line']);
         });
 
         it('show prints JSON with the comments', async () => {
@@ -606,8 +613,11 @@ describe('server mode commands', () => {
             const calls = installApi({ 'GET /projects': page([projectView('DEMO'), projectView('OLD', { archived: true, private: true })]) });
             const r = await s.harness.execute('todo projects --archived --page 2 --size 5');
             expect(calls[0].query).toEqual({ size: '5', archived: 'all', page: '2' });
-            expect(r.tables[0].rows[0]).toEqual(['DEMO', 'Project DEMO', 'admin', '3', '5', 'public', 'active']);
-            expect(r.tables[0].rows[1][5]).toBe('private');
+            expect(tablesOf(s.harness)[0].rows[0]).toEqual(['DEMO', 'Project DEMO', 'admin', '3', '5', 'public', 'active']);
+            expect(tablesOf(s.harness)[0].rows[1][5]).toBe('private');
+            expect(tablesOf(s.harness)[0].raw[0][6]).toEqual({ text: 'active', status: 'success' });
+            expect(tablesOf(s.harness)[0].raw[1][6]).toEqual({ text: 'archived', status: 'off' });
+            expect(tablesOf(s.harness)[0].options.footer).toBe('2 of 2 projects');
             expect(r.output).toContain('2 of 2 projects');
             await s.harness.execute('todo projects');
             expect(calls[1].query).toEqual({ size: '100' });

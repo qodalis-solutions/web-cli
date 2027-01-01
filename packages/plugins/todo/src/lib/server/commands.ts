@@ -1,4 +1,4 @@
-import { CliForegroundColor, ICliExecutionContext } from '@qodalis/cli-core';
+import { CliForegroundColor, CliViewCell, CliViewStatus, ICliExecutionContext } from '@qodalis/cli-core';
 import { clean, cleanLines } from './text';
 import { Day, relativeDue } from './days';
 import { serverToday } from './today';
@@ -62,28 +62,39 @@ function json(run: Run, value: unknown): void {
     run.context.process.output(value);
 }
 
-function dueText(context: ICliExecutionContext, task: Pick<TaskView, 'dueAt' | 'status'>, today?: Day): string {
+function dueCell(task: Pick<TaskView, 'dueAt' | 'status'>, today?: Day): CliViewCell {
     const { text, overdue } = relativeDue(task.dueAt, task.status?.category === 'done', today);
     if (!text) return '';
-    return color(context, text, overdue ? CliForegroundColor.Red : text === 'today' ? CliForegroundColor.Yellow : undefined);
+    return overdue ? { text, status: 'error' } : text === 'today' ? { text, status: 'warning' } : text;
 }
 
-const statusText = (context: ICliExecutionContext, s: StatusView): string => color(context, clean(s.name), CATEGORY_COLOR[s.category]);
-const priorityText = (context: ICliExecutionContext, p: string): string => color(context, clean(p), PRIORITY_COLOR[p]);
+const CATEGORY_STATUS: Record<string, CliViewStatus> = { todo: 'pending', active: 'running', done: 'success' };
+const PRIORITY_STATUS: Record<string, CliViewStatus> = { urgent: 'error', high: 'warning' };
 
-function taskTable(run: Run, tasks: TaskView[], today?: Day): void {
-    const { context } = run;
-    context.writer.writeTable(
-        ['Ref', 'Title', 'Status', 'Priority', 'Assignees', 'Labels', 'Due'],
+const statusCell = (s: StatusView): CliViewCell => ({ text: clean(s.name), status: CATEGORY_STATUS[s.category] });
+const priorityCell = (p: string): CliViewCell => (PRIORITY_STATUS[p] ? { text: clean(p), status: PRIORITY_STATUS[p] } : clean(p));
+
+async function taskTable(run: Run, tasks: TaskView[], today?: Day, footer?: string): Promise<void> {
+    await run.context.view.table(
+        [
+            'Ref',
+            { header: 'Title', truncate: 'end' },
+            'Status',
+            'Priority',
+            { header: 'Assignees', truncate: 'end', optional: true },
+            { header: 'Labels', truncate: 'end', optional: true },
+            'Due',
+        ],
         tasks.map((t) => [
             clean(t.ref),
             clean(t.title),
-            statusText(context, t.status),
-            priorityText(context, clean(t.priority)),
+            statusCell(t.status),
+            priorityCell(clean(t.priority)),
             people(t.assignees),
             t.labels.map((l) => clean(l.name)).join(', '),
-            dueText(context, t, today),
+            dueCell(t, today),
         ]),
+        { footer },
     );
 }
 
@@ -219,12 +230,11 @@ export async function ls(run: Run): Promise<void> {
     }
     // Days are labelled from the server's today, read only when a task has one
     const today = result.items.some((t) => t.dueAt) ? await serverToday(client) : undefined;
-    taskTable(run, result.items, today);
     const size = Number(line.values['size']) > 0 ? Math.min(Number(line.values['size']), 100) : 20;
     const page = Number(line.values['page']) > 0 ? Number(line.values['page']) : 1;
     let footer = `${result.items.length} of ${result.total} tasks`;
     if (result.total > page * size) footer += ` (page ${page}; next: --page ${page + 1}, rows per page: --size N)`;
-    context.writer.writeln(color(context, footer, CliForegroundColor.Cyan));
+    await taskTable(run, result.items, today, footer);
     context.process.output(result.items);
 }
 
@@ -367,10 +377,10 @@ export async function show(run: Run): Promise<void> {
     const { writer } = context;
     writer.writeln(writer.wrapInColor(`${clean(task.ref)}  ${clean(task.title)}`, CliForegroundColor.Cyan));
     const due = relativeDue(task.dueAt, task.status.category === 'done', task.dueAt ? await serverToday(client) : undefined);
-    writer.writeKeyValue({
+    await context.view.keyValue({
         Project: clean(task.projectKey),
-        Status: statusText(context, task.status),
-        Priority: priorityText(context, task.priority),
+        Status: statusCell(task.status),
+        Priority: priorityCell(task.priority),
         Assignees: people(task.assignees),
         Reporter: task.reporter ? clean(task.reporter.name) : '',
         Labels: task.labels.map((l) => clean(l.name)).join(', '),
@@ -387,15 +397,15 @@ export async function show(run: Run): Promise<void> {
     }
     if (comments.items.length) {
         writer.writeln();
-        writer.writeTable(
-            ['Author', 'When', 'Comment'],
+        await context.view.table(
+            ['Author', 'When', { header: 'Comment', truncate: 'end' }],
             comments.items.map((c) => [
                 clean(c.author.name),
                 clean(String(c.createdAt).slice(0, 16).replace('T', ' ')),
                 c.body === null ? '(deleted)' : clean(c.body.replace(/\s+/g, ' ')).slice(0, 120),
             ]),
+            { footer: comments.total > comments.items.length ? `${comments.items.length} of ${comments.total} comments` : undefined },
         );
-        if (comments.total > comments.items.length) writer.writeln(`${comments.items.length} of ${comments.total} comments`);
     }
     context.process.output({ ...task, comments });
 }
@@ -411,8 +421,16 @@ export async function projects(run: Run): Promise<void> {
         context.writer.writeInfo('No projects.');
         return;
     }
-    context.writer.writeTable(
-        ['Key', 'Name', 'Role', 'Open', 'Tasks', 'Visibility', 'State'],
+    await context.view.table(
+        [
+            'Key',
+            { header: 'Name', truncate: 'end' },
+            { header: 'Role', optional: true },
+            { header: 'Open', align: 'right' },
+            { header: 'Tasks', align: 'right' },
+            { header: 'Visibility', optional: true },
+            'State',
+        ],
         result.items.map((p) => [
             clean(p.key),
             clean(p.name),
@@ -420,10 +438,10 @@ export async function projects(run: Run): Promise<void> {
             clean(p.openCount ?? 0),
             clean(p.taskCount ?? 0),
             p.private ? 'private' : 'public',
-            p.archived ? color(context, 'archived', undefined) : color(context, 'active', CliForegroundColor.Green),
+            p.archived ? { text: 'archived', status: 'off' as const } : { text: 'active', status: 'success' as const },
         ]),
+        { footer: `${result.items.length} of ${result.total} projects` },
     );
-    context.writer.writeln(color(context, `${result.items.length} of ${result.total} projects`, CliForegroundColor.Cyan));
     context.process.output(result.items);
 }
 

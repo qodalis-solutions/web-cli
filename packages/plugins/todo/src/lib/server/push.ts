@@ -221,8 +221,8 @@ async function pushLocked(context: ICliExecutionContext, client: TasksClient, li
             ? `a new private project "${PERSONAL_NAME}" (key ${clean(target.key)})`
             : `${clean(target.key)} (${clean(target.project?.name)})`;
         writer.writeln(writer.wrapInColor(`Copy ${pending.length} local task${pending.length === 1 ? '' : 's'} to ${where} on ${clean(server)}:`, CliForegroundColor.Cyan));
-        writer.writeTable(
-            ['#', 'Task', 'Goes to', 'Due'],
+        await context.view.table(
+            [{ header: '#', align: 'right' }, { header: 'Task', truncate: 'end' }, 'Goes to', 'Due'],
             pending.map((t) => [String(t.id), clean(t.text.length > 60 ? `${t.text.slice(0, 59)}…` : t.text), t.completed ? doneTarget : todoTarget, localDayOfInstant(t.dueDate) ?? '']),
         );
         if (!(await confirm(context, line, `Copy ${pending.length} task${pending.length === 1 ? '' : 's'} to ${clean(target.key)}?`, `this copies ${pending.length} tasks to ${clean(server)}: add --yes to confirm`))) {
@@ -360,7 +360,7 @@ async function removeLocalTasks(context: ICliExecutionContext, client: TasksClie
         return;
     }
     writer.writeln(writer.wrapInColor(`Remove ${removable.length} task${removable.length === 1 ? '' : 's'} from the local list (they are on ${clean(server)} and unchanged):`, CliForegroundColor.Cyan));
-    writer.writeTable(['#', 'Task', 'On the server'], removable.map((t) => [String(t.id), clean(t.text.length > 60 ? `${t.text.slice(0, 59)}…` : t.text), clean(t.pushed!.ref)]));
+    await context.view.table([{ header: '#', align: 'right' }, { header: 'Task', truncate: 'end' }, 'On the server'], removable.map((t) => [String(t.id), clean(t.text.length > 60 ? `${t.text.slice(0, 59)}…` : t.text), clean(t.pushed!.ref)]));
     if (await confirm(context, line, `Remove ${removable.length} task${removable.length === 1 ? '' : 's'} from the local list?`, `this removes ${removable.length} tasks from the local list: add --yes to confirm`)) {
         // Only what was shown: a task re-added under the same id meanwhile is another task
         await removeLocal(context.state, removable);

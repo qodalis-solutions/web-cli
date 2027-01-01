@@ -1,4 +1,4 @@
-import { Call, Setup, installApi, localMode, notFound, page, projectView, serverMode, sessionAs, setup, STATUSES, taskView } from './helpers';
+import { Call, Setup, installApi, localMode, notFound, page, projectView, serverMode, sessionAs, setup, STATUSES, taskView, tablesOf } from './helpers';
 import { personalKeyBase, personalKeyCandidates } from '../lib/server/push';
 import { pushLocks } from '../lib/server/push-lock';
 import { resetIdentity } from '../lib/server/identity';
@@ -119,7 +119,7 @@ describe('todo push', () => {
         const calls = installApi(personalRoutes());
         const r = await s.harness.execute('todo push');
         expect(r.exitCode).toBe(1);
-        expect(r.tables[0].rows[0].slice(0, 2)).toEqual(['1', 'One']);
+        expect(tablesOf(s.harness)[0].rows[0].slice(0, 2)).toEqual(['1', 'One']);
         expect(r.stderr.join('\n')).toContain('add --yes to confirm');
         expect(calls.some((c) => c.method === 'POST')).toBe(false);
     });
@@ -644,7 +644,7 @@ describe('todo push', () => {
             const no = await interactive.harness.execute('todo push -p DEMO --remove-local');
             expect(no.output).toContain('Pushed 1 of 1 to DEMO.');
             expect(no.output).toContain('The local list is unchanged.');
-            expect(no.tables.some((t) => t.rows.some((row) => row.includes('Keep me')))).toBe(true);
+            expect(tablesOf(interactive.harness).some((t) => t.rows.some((row) => row.includes('Keep me')))).toBe(true);
             expect(interactive.processor.getTodos().length).toBe(1);
             interactive.harness.setReaderResponses(true);
             const yes = await interactive.harness.execute('todo push -p DEMO --remove-local');

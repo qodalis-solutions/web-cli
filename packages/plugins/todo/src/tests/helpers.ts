@@ -170,3 +170,20 @@ export async function localMode(s: Setup): Promise<void> {
 
 /** The server's own answer to "who am I" (the users plugin's current session). */
 export const sessionAs = (id: string, name: string) => ({ user: { id, name, email: `${name}@x.test`, groups: [], createdAt: 0, updatedAt: 0 } });
+
+/** The tables the commands drew through `context.view`, with headers and cells as plain text (cells as the view got them: `raw`). */
+export function tablesOf(harness: CliTestHarness): { headers: string[]; rows: string[][]; raw: any[][]; columns: any[]; options: any }[] {
+    const text = (cell: any): string => (cell === null || cell === undefined ? '' : typeof cell === 'object' ? cell.text : String(cell));
+    return harness.views
+        .filter((v) => v.kind === 'table')
+        .map((v) => {
+            const [columns, rows, options] = v.args as [any[], any[][], any];
+            return {
+                headers: columns.map((c) => (typeof c === 'string' ? c : c.header)),
+                rows: rows.map((row) => row.map(text)),
+                raw: rows,
+                columns: columns.map((c) => (typeof c === 'string' ? { header: c } : c)),
+                options,
+            };
+        });
+}
