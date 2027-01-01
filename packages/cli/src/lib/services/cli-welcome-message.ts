@@ -91,7 +91,7 @@ export const welcomeChunks = {
 function modernWelcomeLines(context: ICliExecutionContext): string[] {
     const branding = resolveCliBranding(context.options?.branding);
     return [
-        `\x1b[1m${branding.name}\x1b[22m ${LIBRARY_VERSION} · type ${context.writer.wrapInColor('help', CliForegroundColor.Cyan)} to start`,
+        `\x1b[1m${branding.custom ? branding.name : 'Qodalis CLI'}\x1b[22m ${LIBRARY_VERSION} · type ${context.writer.wrapInColor('help', CliForegroundColor.Cyan)} to start`,
         '',
     ];
 }

@@ -128,6 +128,17 @@ describe('panel under the legacy look', () => {
         c.destroy();
     });
 
+    it('counts a theme of legacy as Dark and legacyLight as Light in the picker under the legacy look', () => {
+        for (const [theme, choice] of [['legacy', 'dark'], ['legacyLight', 'light']] as const) {
+            const c = panel({ theme, look: 'legacy' });
+            expect(c.getSnapshot().themeChoice).toBe(choice);
+            c.destroy();
+        }
+        const modern = panel({ theme: 'legacy' });
+        expect(modern.getSnapshot().themeChoice).toBe('legacy');
+        modern.destroy();
+    });
+
     it('lists the legacy rows under the modern look only', async () => {
         await loadBuiltInThemes();
         const keys = (look: 'modern' | 'legacy') => {

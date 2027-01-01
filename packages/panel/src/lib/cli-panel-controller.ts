@@ -511,7 +511,10 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
 
     /** The picker's choice for the theme in effect, when the terminals show it. */
     private get ownThemeChoice(): string {
-        return this.customPicked ? PANEL_CUSTOM_THEME : themeChoiceOf(this.themeInput);
+        if (this.customPicked) return PANEL_CUSTOM_THEME;
+        const choice = themeChoiceOf(this.themeInput);
+        // Under the legacy look the themes `legacy` and `legacyLight` are the picker's Dark and Light
+        return this.look === 'legacy' ? (choice === 'legacy' ? 'dark' : choice === 'legacyLight' ? 'light' : choice) : choice;
     }
 
     /** Background, text and accent of the theme in effect, as colors a color picker takes. */

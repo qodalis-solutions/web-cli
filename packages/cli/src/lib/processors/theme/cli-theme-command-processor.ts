@@ -137,7 +137,14 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                     context: ICliExecutionContext,
                 ) => {
                     const state = context.state.getState<ThemeState>();
-                    const currentName = state.selectedTheme || '';
+                    // Under the legacy look the themes `legacy` and `legacyLight` are what `default` and `light` are
+                    const saved = state.selectedTheme || '';
+                    const currentName =
+                        look(context) === 'legacy' && (saved === 'legacy' || saved === 'legacyLight')
+                            ? saved === 'legacy'
+                                ? 'default'
+                                : 'light'
+                            : saved;
 
                     const darkThemes = listedThemes(context).filter(
                         ([, info]) => info.category === 'dark',
@@ -295,7 +302,7 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                         const originalTheme = {
                             ...context.terminal.options.theme,
                         };
-                        const options = Object.keys(themes).map((name) => ({
+                        const options = listedThemes(context).map(([name]) => ({
                             label: name,
                             value: name,
                         }));

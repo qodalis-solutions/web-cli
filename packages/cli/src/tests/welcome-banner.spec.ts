@@ -69,7 +69,7 @@ describe('welcome banner', () => {
             const visible = lines.filter((l) => plain(l).trim() !== '');
             expect(visible.length).toBe(1);
             expect(plain(visible[0])).toBe(
-                `Web CLI ${LIBRARY_VERSION} · type help to start`,
+                `Qodalis CLI ${LIBRARY_VERSION} · type help to start`,
             );
             const text = written.join('');
             expect(text).not.toContain('Welcome');
@@ -127,7 +127,7 @@ describe('welcome banner', () => {
             const { written } = await boot({ look: 'legacy' });
             const text = plain(written.join(''));
             expect(text).toContain(
-                `Web CLI ${LIBRARY_VERSION} · type help to start`,
+                `Qodalis CLI ${LIBRARY_VERSION} · type help to start`,
             );
             expect(text).not.toContain('Welcome to');
         });

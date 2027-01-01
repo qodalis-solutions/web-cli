@@ -6,7 +6,7 @@ import { CliThemeNameCompletionProvider } from '../lib/completion/cli-theme-name
 const LEGACY_BLACK = '48;2;13;17;23m';
 const MODERN_BLACK = '48;2;27;34;48m';
 
-function ctx(look: CliLook) {
+function ctx(look: CliLook, state: Record<string, unknown> = {}, labels: string[] = []) {
     const lines: string[] = [];
     const terminal = { options: { theme: {} }, element: document.createElement('div') } as any;
     const context = {
@@ -23,7 +23,8 @@ function ctx(look: CliLook) {
             wrapInColor: (t: string) => t,
         },
         process: { exit: jasmine.createSpy('exit') },
-        state: { getState: () => ({}), updateState: () => undefined, persist: () => Promise.resolve() },
+        reader: { readSelect: (_q: string, options: { label: string }[]) => (labels.push(...options.map((o) => o.label)), Promise.resolve(undefined)) },
+        state: { getState: () => state, updateState: () => undefined, persist: () => Promise.resolve() },
     } as any;
     return { context, lines, terminal: context.terminal };
 }
@@ -61,6 +62,29 @@ describe('theme command under the look option', () => {
         await run('random', context, undefined, ['dark']);
         expect(context.writer.writeSuccess).toHaveBeenCalledWith('Random theme "default" applied');
         expect(terminal.options.theme.background).toBe('#070b14');
+    });
+
+    it('theme list marks default active under legacy when legacy is saved, and legacy under modern', async () => {
+        const legacyLook = ctx('legacy', { selectedTheme: 'legacy' });
+        await run('list', legacyLook.context);
+        expect(legacyLook.lines.find((l) => /\sdefault\s/.test(l))).toContain('(active)');
+        const modernLook = ctx('modern', { selectedTheme: 'legacy' });
+        await run('list', modernLook.context);
+        expect(modernLook.lines.find((l) => /\slegacy\s/.test(l))).toContain('(active)');
+        expect(modernLook.lines.find((l) => /\sdefault\s/.test(l))).not.toContain('(active)');
+    });
+
+    it('the interactive picker of theme apply hides the legacy rows under legacy only', async () => {
+        const labels: string[][] = [];
+        for (const look of ['modern', 'legacy'] as const) {
+            const offered: string[] = [];
+            await run('apply', ctx(look, {}, offered).context);
+            labels.push(offered);
+        }
+        expect(labels[0]).toContain('legacy');
+        expect(labels[1]).not.toContain('legacy');
+        expect(labels[1]).not.toContain('legacyLight');
+        expect(labels[1]).toContain('default');
     });
 
     it('name completion leaves out legacy and legacyLight under legacy only', () => {
