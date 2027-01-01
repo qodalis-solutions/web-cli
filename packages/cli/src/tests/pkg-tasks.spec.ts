@@ -107,6 +107,16 @@ describe('pkg with several packages shows a task list', () => {
         expect(result.exitCode).toBe(1);
     });
 
+    it('pkg add after a failed install shows the new run in the services', async () => {
+        outcomes['again'] = { other: true };
+        await harness.execute('pkg add again');
+        expect(harness.backgroundServices.getStatus('pkg-install:again')!.status).toBe('failed');
+        outcomes['again'] = { ok: '1.0.0' };
+        await harness.execute('pkg add again');
+        expect(harness.backgroundServices.list().filter((s) => s.name === 'pkg-install:again').length).toBe(1);
+        expect(harness.backgroundServices.getStatus('pkg-install:again')!.status).toBe('done');
+    });
+
     it('a package that installed ends its pkg-install job done', async () => {
         await harness.execute('pkg add good');
         expect(harness.backgroundServices.getStatus('pkg-install:good')!.status).toBe('done');

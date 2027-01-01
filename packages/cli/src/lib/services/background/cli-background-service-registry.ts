@@ -72,7 +72,8 @@ export class CliBackgroundServiceRegistry implements ICliBackgroundServiceRegist
     }
 
     register(service: ICliBackgroundService): void {
-        if (this.entries.has(service.name)) {
+        // A service that is not running is replaced by the new registration
+        if (this.entries.get(service.name)?.status === 'running') {
             throw new Error(`Service "${service.name}" is already registered`);
         }
 

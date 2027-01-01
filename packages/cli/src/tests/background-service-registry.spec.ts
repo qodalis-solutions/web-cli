@@ -183,4 +183,25 @@ describe('CliBackgroundServiceRegistry jobs', () => {
         await second;
         expect(registry.getStatus('j')!.status).toBe('done');
     });
+
+    it('register replaces a service that is not running, with a fresh state', async () => {
+        registry.register({ name: 'r', type: 'job', onStart: async () => { throw new Error('first'); } } as any);
+        await registry.start('r');
+        expect(registry.getStatus('r')!.status).toBe('failed');
+        registry.register({ name: 'r', type: 'job', description: 'second', onStart: async () => undefined } as any);
+        const fresh = registry.getStatus('r')!;
+        expect(fresh.status).toBe('pending');
+        expect(fresh.description).toBe('second');
+        expect(fresh.error).toBeUndefined();
+        expect(registry.list().filter((s) => s.name === 'r').length).toBe(1);
+        await registry.start('r');
+        expect(registry.getStatus('r')!.status).toBe('done');
+    });
+
+    it('register over a running service still throws', async () => {
+        registry.register({ name: 'run', type: 'daemon', onStart: () => new Promise<void>(() => undefined) } as any);
+        await registry.start('run');
+        expect(() => registry.register({ name: 'run', type: 'daemon', onStart: async () => undefined } as any)).toThrowError(/already registered/);
+        await registry.stop('run');
+    });
 });
