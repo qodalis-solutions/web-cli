@@ -46,6 +46,7 @@ export const jaTranslations: Record<string, string> = {
     'cli.help.example_pkg': 'パッケージマネージャーのヘルプ',
     'cli.help.example_theme': 'theme applyサブコマンドのヘルプ',
     'cli.help.column.command': 'コマンド',
+    'cli.help.column.aliases': 'エイリアス',
     'cli.help.column.description': '説明',
     'cli.help.column.option': 'オプション',
     'cli.help.column.type': '型',

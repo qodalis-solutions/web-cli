@@ -14,6 +14,8 @@ export interface PackageListRow {
     /** Plain extra detail, such as the source (`[jsdelivr]`) */
     detail?: string;
     description?: string;
+    /** The publisher of a store plugin (`acme`, `qodalis ✓`) */
+    publisher?: string;
 }
 
 /** `guid` for `@qodalis/cli-guid`; other packages keep their full name. */
@@ -59,6 +61,11 @@ export async function writePackageList(
         { header: 'Description', truncate: 'end' },
         (row) => row.description,
         has((r) => r.description),
+    );
+    add(
+        { header: 'Publisher', optional: true, truncate: 'end' },
+        (row) => row.publisher,
+        has((r) => r.publisher),
     );
     await context.view.table(
         columns,

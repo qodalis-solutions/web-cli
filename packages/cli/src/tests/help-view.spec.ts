@@ -14,7 +14,7 @@ async function help(processors: ICliCommandProcessor[], word?: string) {
         executor: { executeCommand: async (c: string) => executed.push(c), getGlobalParameters: () => [] },
         services: { getRequired: (t: any) => (t === CliProcessorsRegistry_TOKEN ? registry : undefined), get: () => undefined },
         translator: { t: (_: string, fallback: string, params?: any) => fallback.replace(/\{(\w+)\}/g, (_m, k) => params?.[k] ?? _m), getLocale: () => 'en' },
-        writer: { writeln: (t = '') => lines.push(t), write: (t: string) => lines.push(t), writeError: (t: string) => lines.push(t), writeBox: () => {}, wrapInColor: (t: string) => t },
+        writer: { writeln: (t = '') => lines.push(t), write: (t: string) => lines.push(t), writeError: (t: string) => lines.push(t), writeWarning: (t: string) => lines.push(`[warn] ${t}`), writeBox: () => {}, wrapInColor: (t: string) => t },
     };
     const command = word ? `help ${word}` : 'help';
     await new CliHelpCommandProcessor().processCommand({ command, args: {}, chainCommands: [], rawCommand: command } as any, context);
@@ -57,7 +57,7 @@ describe('help through context.view', () => {
     });
 
     it('a command with examples, options with notes and a required server', async () => {
-        const { views } = await help(
+        const { views, lines } = await help(
             [
                 cmd('deploy', {
                     examples: ['deploy now'],
@@ -69,12 +69,12 @@ describe('help through context.view', () => {
             'deploy',
         );
 
-        expect(views.map((v) => v.kind)).toEqual(['section', 'keyValue', 'list', 'table', 'hint']);
+        expect(views.map((v) => v.kind)).toEqual(['section', 'keyValue', 'list', 'table']);
         expect((views[1].args[0] as any[]).map((f) => f[0])).toEqual(['Module', 'Author']);
         expect(views[2].args[0]).toEqual(['deploy now']);
         const [, rows] = views[3].args as any[];
         expect(rows[0][0]).toEqual({ text: '--mode, -m', style: 'accent' });
         expect(rows[0][3]).toBe('required; one of: fast, safe');
-        expect(views[4].args[0]).toBe('Runs on server prod');
+        expect(lines).toContain('[warn] Runs on server prod');
     });
 });

@@ -5,6 +5,7 @@ import {
     ICliModule,
     LIBRARY_VERSION,
     Package,
+    minVersionOfRange,
     satisfiesRangeOffline,
 } from '@qodalis/cli-core';
 import { CliPackageRestorer } from '../../../services/cli-installed-packages-restore';
@@ -51,18 +52,20 @@ export interface PackageCheck {
  * A package installed without Plugin store metadata says which CLI it needs in its `peerDependencies`: refuse it
  * (exit code 1) when this host is outside the range. A prerelease host counts as its base version. No range: no check.
  */
-async function refusedByPeerRange(
+export async function refusedByPeerRange(
     info: PackageInfo,
     context: ICliExecutionContext,
+    hostVersion: string = LIBRARY_VERSION,
 ): Promise<boolean> {
     const range = info.peerDependencies?.['@qodalis/cli-core'];
     if (!range) return false;
-    if (await satisfiesRangeOffline(LIBRARY_VERSION.split('-')[0], range)) {
-        return false;
-    }
+    const host = hostVersion.split('-')[0];
+    if (await satisfiesRangeOffline(host, range)) return false;
+    // A range that does not parse is no requirement: the install goes on
+    if ((await minVersionOfRange(range)) === undefined) return false;
     context.progressBar.complete();
     await context.view.error(`${info.name} needs Qodalis CLI ${range}`, {
-        detail: `This host runs ${LIBRARY_VERSION}.`,
+        detail: `This host runs ${hostVersion}.`,
         hint: `Install an older version: pkg add ${info.name}@<version>`,
     });
     context.process?.exit(1, { silent: true });

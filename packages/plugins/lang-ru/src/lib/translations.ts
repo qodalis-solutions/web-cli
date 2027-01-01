@@ -46,6 +46,7 @@ export const ruTranslations: Record<string, string> = {
     'cli.help.example_pkg': 'Справка менеджера пакетов',
     'cli.help.example_theme': 'Справка подкоманды theme apply',
     'cli.help.column.command': 'Команда',
+    'cli.help.column.aliases': 'Псевдонимы',
     'cli.help.column.description': 'Описание',
     'cli.help.column.option': 'Опция',
     'cli.help.column.type': 'Тип',

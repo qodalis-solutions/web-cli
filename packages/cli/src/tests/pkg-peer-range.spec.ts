@@ -1,5 +1,5 @@
 import { ICliExecutionContext, LIBRARY_VERSION } from '@qodalis/cli-core';
-import { CliPackageInstaller, PackageInfo } from '../lib/processors/system/packages/package-installer';
+import { CliPackageInstaller, PackageInfo, refusedByPeerRange } from '../lib/processors/system/packages/package-installer';
 import { applyMarketplaceOptions } from '../lib/processors/system/packages/marketplace';
 import { ScriptLoaderService } from '../lib/services/script-loader';
 import { createFakeView, FakeViewCall } from './fixtures/fake-view';
@@ -53,7 +53,7 @@ describe('pkg add: peer range of a package without Plugin store metadata', () =>
         expect(added).toEqual([]);
     });
 
-    it('installs a package whose range the host satisfies (a prerelease host counts by its base version)', async () => {
+    it('installs a package whose range the host satisfies', async () => {
         const base = LIBRARY_VERSION.split('-')[0];
         const [major] = base.split('.');
         await installWith({ peerDependencies: { '@qodalis/cli-core': `^${major}.0.0` } });
@@ -62,6 +62,23 @@ describe('pkg add: peer range of a package without Plugin store metadata', () =>
         expect(exits).toEqual([]);
         expect(added.length).toBe(1);
         expect(errors).toEqual([]);
+    });
+
+    it('installs a package whose range does not parse', async () => {
+        await installWith({ peerDependencies: { '@qodalis/cli-core': 'not a range' } });
+
+        expect(views.length).toBe(0);
+        expect(added.length).toBe(1);
+    });
+
+    it('a prerelease host counts as its base version', async () => {
+        const info = { name: '@acme/cli-x', peerDependencies: { '@qodalis/cli-core': '^3.7.0' } } as PackageInfo;
+        expect(await refusedByPeerRange(info, context, '3.7.0-rc.1')).toBeFalse();
+        expect(views.length).toBe(0);
+
+        const older = { name: '@acme/cli-x', peerDependencies: { '@qodalis/cli-core': '^99.0.0' } } as PackageInfo;
+        expect(await refusedByPeerRange(older, context, '3.7.0-rc.1')).toBeTrue();
+        expect(views[0].args[1]).toEqual(jasmine.objectContaining({ detail: 'This host runs 3.7.0-rc.1.' }));
     });
 
     it('installs a package with no peer range', async () => {

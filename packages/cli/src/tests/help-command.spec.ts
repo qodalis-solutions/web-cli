@@ -69,11 +69,36 @@ describe('help on a narrow terminal', () => {
         ]);
         const [columns, rows, options] = views[2].args;
         expect(options.title).toBe('Options');
-        expect(columns.map((c: any) => c.header)).toEqual(['Option', 'Type', 'Description', 'Notes']);
+        expect(columns.map((c: any) => (typeof c === 'string' ? c : c.header))).toEqual(['Option', 'Type', 'Description', 'Notes']);
+        // Notes never drops: a narrow terminal folds the table into records instead
+        expect(columns[3]).toBe('Notes');
         expect(rows[0][0]).toEqual({ text: '--mode', style: 'accent' });
         expect(rows[0][1]).toBe('<string>');
         expect(rows[0][2]).toBe('Choose how the tool runs when several servers provide it');
         expect(views[3].args[2].title).toBe('Global options');
         expect(lines.map(plain)).toContain('  A tool');
+    });
+
+    it('keeps the required and default notes at 30 columns: the table folds into records', async () => {
+        const withNotes: ICliCommandProcessor = {
+            command: 'tool',
+            description: 'A tool',
+            processCommand: async () => {},
+            parameters: [
+                { name: 'mode', type: 'string', required: true, description: 'Choose how the tool runs when several servers provide it' },
+                { name: 'level', type: 'number', required: false, defaultValue: 3, description: 'How deep the tool goes into every directory it finds' },
+            ],
+        };
+        const { context } = helpContext(30, withNotes);
+        await new CliHelpCommandProcessor().processCommand(
+            { command: 'help tool', args: {}, chainCommands: [], rawCommand: 'help tool' } as any,
+            context,
+        );
+        const [columns, rows, options] = context.view.views.find((v: any) => v.kind === 'table')!.args as any[];
+        const { renderTable } = await import('../lib/view/view-renderer');
+        const text = renderTable(columns, rows, options, { cols: 30, color: false, t: (_k: string, f: string) => f }).join('\n');
+        expect(text).toContain('required');
+        expect(text).toContain('[3]');
+        expect(text.split('\n').every((l) => l.length <= 30)).toBeTrue();
     });
 });

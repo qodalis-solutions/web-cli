@@ -46,6 +46,7 @@ export const koTranslations: Record<string, string> = {
     'cli.help.example_pkg': '패키지 관리자 도움말',
     'cli.help.example_theme': 'theme apply 하위 명령어 도움말',
     'cli.help.column.command': '명령',
+    'cli.help.column.aliases': '별칭',
     'cli.help.column.description': '설명',
     'cli.help.column.option': '옵션',
     'cli.help.column.type': '유형',

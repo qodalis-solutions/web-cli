@@ -46,6 +46,7 @@ export const zhTranslations: Record<string, string> = {
     'cli.help.example_pkg': '包管理器帮助',
     'cli.help.example_theme': 'theme apply 子命令帮助',
     'cli.help.column.command': '命令',
+    'cli.help.column.aliases': '别名',
     'cli.help.column.description': '描述',
     'cli.help.column.option': '选项',
     'cli.help.column.type': '类型',

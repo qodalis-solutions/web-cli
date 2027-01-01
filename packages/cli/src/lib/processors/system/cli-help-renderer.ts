@@ -369,7 +369,7 @@ export class CliHelpRenderer {
         // ── Server notice ────────────────────────────────────────
         if (processor.metadata?.requireServer) {
             const server = processor.metadata.server as string | undefined;
-            await view.hint(
+            writer.writeWarning(
                 server
                     ? t.t('cli.help.runs_on_server', 'Runs on server {server}', { server })
                     : t.t('cli.help.requires_server', 'Requires a connected server'),
@@ -499,7 +499,7 @@ export class CliHelpRenderer {
                 { header: translator.t('cli.help.column.option', 'Option'), truncate: 'middle' },
                 { header: translator.t('cli.help.column.type', 'Type'), optional: true },
                 { header: translator.t('cli.help.column.description', 'Description'), truncate: 'end' },
-                { header: translator.t('cli.help.column.notes', 'Notes'), optional: true },
+                translator.t('cli.help.column.notes', 'Notes'),
             ],
             rows,
             { title },

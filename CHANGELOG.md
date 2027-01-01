@@ -12,6 +12,10 @@ Qodalis CLI gets a refreshed default look. The look is resolved once per page lo
 - **Welcome banner:** one line under the modern look (`Qodalis CLI <version> · type help to start`). The 3.6 banner (art, copyright, documentation link) is written under `look: 'legacy'`, from a lazy chunk. `welcome.message` and `show` work as before.
 - **Prompt:** `path ❯` under the modern look. The user name is muted (dropped under 60 columns), a context processor keeps its accent colour, and `❯` is red after a command that failed (its exit code; 130 after Ctrl+C or Esc). The legacy look keeps `user:path$ `. Scripts and tests that wait for `$ ` must wait for `❯` or set `look: 'legacy'`.
 
+**Fixed**
+
+- `history search <word>` answered "Command not found" (present since 3.5): its sub-command did not accept arguments.
+
 **Changed**
 
 - The commands `history`, `env`, `export` and `unset` load their code on first use. Their classes are still exported; `historyChunks` and `envChunks` can be replaced in specs. Saved variables still restore at boot.

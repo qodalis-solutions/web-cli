@@ -49,6 +49,7 @@ export const deTranslations: Record<string, string> = {
     'cli.help.example_pkg': 'Hilfe zum Paketmanager',
     'cli.help.example_theme': 'Hilfe zum Unterbefehl theme apply',
     'cli.help.column.command': 'Befehl',
+    'cli.help.column.aliases': 'Aliase',
     'cli.help.column.description': 'Beschreibung',
     'cli.help.column.option': 'Option',
     'cli.help.column.type': 'Typ',

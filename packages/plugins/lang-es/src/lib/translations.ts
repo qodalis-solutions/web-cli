@@ -52,6 +52,7 @@ export const esTranslations: Record<string, string> = {
     'cli.help.example_pkg': 'Ayuda del gestor de paquetes',
     'cli.help.example_theme': 'Ayuda del subcomando theme apply',
     'cli.help.column.command': 'Comando',
+    'cli.help.column.aliases': 'Alias',
     'cli.help.column.description': 'Descripción',
     'cli.help.column.option': 'Opción',
     'cli.help.column.type': 'Tipo',

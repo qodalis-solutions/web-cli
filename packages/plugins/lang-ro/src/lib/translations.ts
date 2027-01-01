@@ -46,6 +46,7 @@ export const roTranslations: Record<string, string> = {
     'cli.help.example_pkg': 'Ajutor manager de pachete',
     'cli.help.example_theme': 'Ajutor subcomandă theme apply',
     'cli.help.column.command': 'Comandă',
+    'cli.help.column.aliases': 'Alias-uri',
     'cli.help.column.description': 'Descriere',
     'cli.help.column.option': 'Opțiune',
     'cli.help.column.type': 'Tip',

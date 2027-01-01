@@ -46,6 +46,7 @@ export const itTranslations: Record<string, string> = {
     'cli.help.example_pkg': 'Guida del gestore pacchetti',
     'cli.help.example_theme': 'Guida del sottocomando theme apply',
     'cli.help.column.command': 'Comando',
+    'cli.help.column.aliases': 'Alias',
     'cli.help.column.description': 'Descrizione',
     'cli.help.column.option': 'Opzione',
     'cli.help.column.type': 'Tipo',

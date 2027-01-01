@@ -59,6 +59,14 @@ describe('theme commands through context.view', () => {
         expect(rows.some((r: any[]) => r[0].text === 'dracula')).toBeTrue();
     });
 
+    it('theme search marks the current theme like theme list', async () => {
+        const { context, view } = ctx({ selectedTheme: 'dracula' });
+        await run('search', context, 'dracula');
+
+        const [, rows] = view.views[0].args as any[];
+        expect(rows.find((r: any[]) => r[0].text === 'dracula')[0].status).toBe('success');
+    });
+
     it('theme preview of an unknown theme is an error with the next step', async () => {
         const { context, view } = ctx();
         await run('preview', context, 'nope');

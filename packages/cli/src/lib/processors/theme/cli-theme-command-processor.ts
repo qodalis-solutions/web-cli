@@ -62,6 +62,16 @@ function colorText(text: string, hex: string | undefined): string {
     return `\x1b[38;2;${rgb.r};${rgb.g};${rgb.b}m${text}\x1b[0m`;
 }
 
+/** The saved theme; under the legacy look the themes `legacy` and `legacyLight` are what `default` and `light` are. */
+function currentThemeName(context: ICliExecutionContext): string {
+    const saved = context.state.getState<ThemeState>().selectedTheme || '';
+    return look(context) === 'legacy' && (saved === 'legacy' || saved === 'legacyLight')
+        ? saved === 'legacy'
+            ? 'default'
+            : 'light'
+        : saved;
+}
+
 /** Columns of a theme table: the current theme gets a success badge, swatches and tags drop first on a narrow terminal. */
 const THEME_COLUMNS: (CliViewColumn | string)[] = [
     { header: 'Theme', truncate: 'middle' },
@@ -163,15 +173,7 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                     _: CliProcessCommand,
                     context: ICliExecutionContext,
                 ) => {
-                    const state = context.state.getState<ThemeState>();
-                    // Under the legacy look the themes `legacy` and `legacyLight` are what `default` and `light` are
-                    const saved = state.selectedTheme || '';
-                    const currentName =
-                        look(context) === 'legacy' && (saved === 'legacy' || saved === 'legacyLight')
-                            ? saved === 'legacy'
-                                ? 'default'
-                                : 'light'
-                            : saved;
+                    const currentName = currentThemeName(context);
 
                     const darkThemes = listedThemes(context).filter(
                         ([, info]) => info.category === 'dark',
@@ -460,7 +462,7 @@ export class CliThemeCommandProcessor implements ICliCommandProcessor {
                     await context.view.table(
                         THEME_COLUMNS,
                         matches.map(([name, info]) =>
-                            themeRow(name, info, colorsOf(name, info, context), false),
+                            themeRow(name, info, colorsOf(name, info, context), name === currentThemeName(context)),
                         ),
                         {
                             title: `Found ${matches.length} theme${matches.length > 1 ? 's' : ''} matching "${search}":`,

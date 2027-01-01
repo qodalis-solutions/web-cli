@@ -54,6 +54,7 @@ export function marketplaceRows(
             detail: `[${plugin.category}]`,
             status,
             description: plugin.description,
+            publisher: `${plugin.publisher.name}${plugin.publisher.verified ? ' ✓' : ''}`,
         };
     });
 }
@@ -138,7 +139,7 @@ export async function writeMarketplaceInfo(
                 'Version',
                 'Requires',
                 { header: 'Fits', truncate: 'end' },
-                { header: 'Notes', optional: true },
+                'Notes',
             ],
             rows,
             {

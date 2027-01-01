@@ -74,6 +74,7 @@ export class CliHistoryCommandProcessor implements ICliCommandProcessor {
             command: 'search',
             description: 'Search command history for a pattern',
             parameters: searchParameters,
+            acceptsRawInput: true,
             processCommand: history.run('search'),
             writeDescription: history.describe('writeSearchDescription'),
             loadBody: history.loadBody,

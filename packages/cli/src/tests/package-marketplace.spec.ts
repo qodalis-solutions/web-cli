@@ -87,6 +87,8 @@ function version(
     };
 }
 
+const row0Publisher = (rows: any[][]) => rows[0][rows[0].length - 1];
+
 function summary(
     name: string,
     extra: Partial<MarketplacePluginSummary> = {},
@@ -1114,7 +1116,10 @@ describe('pkg marketplace', () => {
             expect(output).toContain('Plugins matching "chart" (2)');
             expect(views.map((v) => v.kind)).toEqual(['table']);
             const [columns, rows, options] = views[0].args as any[];
-            expect(columns.map((c: any) => c.header).slice(0, 4)).toEqual(['Package', 'Version', 'Status', 'Details']);
+            expect(columns.map((c: any) => c.header)).toEqual(['Package', 'Version', 'Status', 'Details', 'Description', 'Publisher']);
+            expect(row0Publisher(rows)).toBe('qodalis ✓');
+            expect(rows[1][rows[1].length - 1]).toBe('acme');
+            expect(columns[columns.length - 1]).toEqual({ header: 'Publisher', optional: true, truncate: 'end' });
             expect(options.title).toContain('Plugins matching "chart" (2)');
             const row = (name: string) => rows.find((r: any[]) => r[0].text === name);
             expect(row('chart ✓').slice(1, 4)).toEqual(['v2.8.0', { text: 'not installed', status: 'pending' }, '[tools]']);
@@ -1229,6 +1234,7 @@ describe('pkg marketplace', () => {
             const [, versionRows, versionOptions] = views[1].args as any[];
             expect(versionOptions.title).toBe('Versions (2):');
             expect(versionRows[0][0]).toBe('v2.0.0');
+            expect((views[1].args[0] as any[]).at(-1)).toBe('Notes');
             expect(versionRows[0][2].status).toBe('error');
             expect(versionRows[1][2]).toEqual({ text: 'fits', status: 'success' });
             expect((views[2].args[1] as any[][])[0]).toEqual(['npm', { text: 'npm install @acme/server-x', style: 'accent' }]);
