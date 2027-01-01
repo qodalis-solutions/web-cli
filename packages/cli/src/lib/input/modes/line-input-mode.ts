@@ -37,8 +37,9 @@ export class LineInputMode extends InputModeBase<string> {
         if (this.buffer) {
             this.host.writeToTerminal(this.buffer);
         } else if (this.options?.placeholder) {
-            this.host.writeToTerminal(`\x1b[2m${this.options.placeholder}\x1b[0m`);
-            this.host.terminal.write(`\x1b[${visibleLength(this.options.placeholder)}D`);
+            const placeholder = this.placeholder();
+            this.host.writeToTerminal(`\x1b[2m${placeholder}\x1b[0m`);
+            this.host.terminal.write(`\x1b[${visibleLength(placeholder)}D`);
         }
         this.hint(this.hints);
         void this.updateSuggestion();
@@ -103,9 +104,8 @@ export class LineInputMode extends InputModeBase<string> {
                     this.cursorPosition += codePoints(this.buffer.slice(this.cursorPosition))[0].length;
                     this.renderLine();
                 }
-            } else if (!this.options?.suggestions) {
-                this.insert(data);
             }
+            // a Tab without a suggestion is ignored: it never goes into the text
         } else if (this.applyEditingKey(data)) {
             // Home/End, Ctrl+A/E/U/K/W/Y, Delete
         } else if (data.startsWith('\u001B')) {
@@ -122,7 +122,7 @@ export class LineInputMode extends InputModeBase<string> {
 
     /** Insert typed or pasted text at the cursor: one line, control characters dropped, cut to `maxLength`. */
     private insert(data: string): void {
-        let text = data.replace(/[\u0000-\u001f\u007f]+/g, data === '\t' ? '\t' : '');
+        let text = data.replace(/[\u0000-\u001f\u007f]+/g, '');
         const max = this.options?.maxLength;
         if (max != null) {
             text = codePoints(text).slice(0, Math.max(0, max - codePoints(this.buffer).length)).join('');
@@ -207,12 +207,17 @@ export class LineInputMode extends InputModeBase<string> {
         this.renderLine();
     }
 
+    /** The placeholder, cut to the room left on the row so the hint below never overwrites it. */
+    private placeholder(): string {
+        const room = this.host.getTerminalCols() - 1 - visibleLength(this.question(this.promptText));
+        return room >= 1 ? truncateToWidth(this.options!.placeholder!, room) : '';
+    }
+
     private renderLine(): void {
         const prompt = this.question(this.promptText);
         if (this.buffer.length === 0 && this.options?.placeholder) {
             // redrawLine positions cursor at end; we need it at start of placeholder
-            const placeholder = `\x1b[2m${this.options.placeholder}\x1b[0m`;
-            this.redrawLine(prompt, placeholder, 0);
+            this.redrawLine(prompt, `\x1b[2m${this.placeholder()}\x1b[0m`, 0);
             return;
         }
         let display = this.buffer;

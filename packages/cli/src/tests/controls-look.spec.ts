@@ -2,7 +2,6 @@ import { Terminal } from '@xterm/xterm';
 import { Subject } from 'rxjs';
 import { CliInputReader } from '../lib/services/cli-input-reader';
 import { IInputMode, InputModeHost } from '../lib/input/input-mode';
-import { InputModeBase } from '../lib/input/modes/input-mode-base';
 
 /** A host on a real xterm.js terminal, so the specs read what is on the screen. */
 class ScreenHost implements InputModeHost {
@@ -77,25 +76,6 @@ class ScreenHost implements InputModeHost {
             if (text.length > 0) lines.push(text);
         }
         return lines;
-    }
-}
-
-/** A one-line input built on the base's helpers, typing at the end as the line and password modes do. */
-class TypingMode extends InputModeBase<string> {
-    private text = '';
-    private readonly prompt: string;
-    constructor(host: InputModeHost, resolve: (v: string | null) => void) {
-        super(host, resolve, 'Text');
-        this.prompt = this.question('Text: ');
-    }
-    activate(): void {
-        this.host.writeToTerminal(this.prompt);
-        this.hint(['enter to submit']);
-    }
-    async handleInput(data: string): Promise<void> {
-        if (data === '\r') return this.finish(this.text, this.text);
-        this.typeAtEnd(data, this.prompt, this.text);
-        this.text += data;
     }
 }
 
@@ -434,28 +414,6 @@ describe('the look of every prompt (D0)', () => {
             lines = await host.screen();
             expect(lines.length).toBe(1);
             expect(lines[0].length).toBeLessThanOrEqual(19);
-        });
-    });
-
-    describe('typing at the end of an input line', () => {
-        it('keeps the hint row below the last row when the text wraps, and again when it fits', async () => {
-            open(20);
-            let answer: string | null | undefined;
-            host.pushMode(new TypingMode(host, (v) => (answer = v)));
-            for (const ch of 'abcdefghijklmn') await host.key(ch);
-            expect(await host.screen()).toEqual(['? Text: abcdefghijkl', 'mn', '  enter to submit']);
-            await host.key('\r');
-            expect(await host.screen()).toEqual(['✔ Text  abcdefghij…']);
-            expect(answer).toBe('abcdefghijklmn');
-        });
-
-        it('writes the characters as they are while the line stays on its row', async () => {
-            open(40);
-            host.pushMode(new TypingMode(host, () => undefined));
-            await host.key('a');
-            host.written.length = 0;
-            await host.key('b');
-            expect(host.written).toEqual(['b']);
         });
     });
 

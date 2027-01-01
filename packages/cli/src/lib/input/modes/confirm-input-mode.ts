@@ -50,24 +50,9 @@ export class ConfirmInputMode extends InputModeBase<boolean> {
     }
 
     onResize(): void {
-        // The terminal re-wrapped the old row: go back to where it began, clear it and what follows
-        const up = this.firstRowUp();
-        this.host.terminal.write((up > 0 ? `\x1b[${up}A` : '') + '\r\x1b[J');
+        this.clearFromFirstRow();
         this.renderLine();
         this.refit();
-    }
-
-    /** How many rows above the cursor the question's first row is, read from the terminal's buffer. */
-    private firstRowUp(): number {
-        const buffer = (this.host.terminal as { buffer?: { active?: any } } | undefined)?.buffer?.active;
-        if (!buffer) return 0;
-        const key = `? ${this.label(this.promptText)}`.slice(0, 12);
-        for (let up = 0; up <= Math.min(buffer.cursorY, 200); up++) {
-            const line = buffer.getLine(buffer.baseY + buffer.cursorY - up);
-            if (!line) break;
-            if (!line.isWrapped && line.translateToString(true).startsWith(key)) return up;
-        }
-        return 0;
     }
 
     private answer(value: boolean): void {

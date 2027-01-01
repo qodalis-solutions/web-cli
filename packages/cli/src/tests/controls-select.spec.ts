@@ -106,7 +106,7 @@ describe('select, multi-select, inline select and confirm (D1)', () => {
             expect(lines.filter((l) => l.includes('Item')).length).toBe(7);
             await host.key(PAGE_DOWN);
             lines = await host.screen();
-            expect(lines[lines.length - 2]).toBe('  2–8 of 42');
+            expect(lines[lines.length - 2]).toBe('  8–14 of 42');
             expect(lines.some((l) => l.startsWith('  ❯ Item 8'))).toBeTrue();
             await host.key(PAGE_UP);
             lines = await host.screen();
@@ -247,7 +247,7 @@ describe('select, multi-select, inline select and confirm (D1)', () => {
             expect(lines[lines.length - 2]).toBe('  3 selected · 1–7 of 42');
             await host.key(PAGE_DOWN);
             lines = await host.screen();
-            expect(lines[lines.length - 2]).toBe('  3 selected · 4–10 of 42');
+            expect(lines[lines.length - 2]).toBe('  3 selected · 8–14 of 42');
         });
 
         it('`a` toggles all enabled options and `i` inverts them', async () => {

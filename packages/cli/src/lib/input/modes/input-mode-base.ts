@@ -10,7 +10,7 @@ import { IInputMode, InputModeHost } from '../input-mode';
 export abstract class InputModeBase<T> implements IInputMode {
     private _resolved = false;
     /** Whether this mode has already resolved (prevents double-resolve from async operations) */
-    protected get isResolved(): boolean { return this._resolved; }
+    get isResolved(): boolean { return this._resolved; }
     /**
      * Rows the control drew below its first row (its own rows, the error row, the
      * hint row). The cursor rests on the first row, so `finish`, `cancel` and a
@@ -289,22 +289,30 @@ export abstract class InputModeBase<T> implements IInputMode {
     }
 
     /**
-     * Typed text at the end of an input line: written as it is while it stays on the row the
-     * line ends on, else the whole line is redrawn so the error and hint rows move below the
-     * new last row. `displayBefore` is the text on the line before `text`.
+     * The terminal was resized while a mode that draws all its own rows is open: the terminal
+     * re-wrapped the question row, so go back up to where the control began, clear it and
+     * everything below. The mode then redraws from there.
      */
-    protected typeAtEnd(text: string, promptText: string, displayBefore: string): void {
-        const cols = Math.max(1, this.host.getTerminalCols());
-        const before = visibleLength(promptText + displayBefore);
-        const display = displayBefore + text;
-        const after = visibleLength(promptText + display);
-        const sameRow = this.rowOfColumn(after) === this.rowOfColumn(before) && after % cols !== 0;
-        if (this.lastLine && sameRow && this.cursorRowOffset === this.rowOfColumn(before)) {
-            this.lastLine = { prompt: promptText, display, cursorPosition: display.length };
-            this.host.terminal.write(text);
-        } else {
-            this.redrawLine(promptText, display, display.length);
+    protected clearFromFirstRow(): void {
+        const up = this.findQuestionRow();
+        this.host.terminal.write((up > 0 ? `\x1b[${up}A` : '') + '\r\x1b[J');
+        this.rows = 0;
+        this.bodyRows = 0;
+        this.footerRows = 0;
+        this.cursorRowOffset = 0;
+    }
+
+    /** How many rows above the cursor the question's first row is, read from the terminal's buffer (0: unknown). */
+    private findQuestionRow(): number {
+        const buffer = (this.host.terminal as { buffer?: { active?: any } } | undefined)?.buffer?.active;
+        if (!buffer) return 0;
+        const key = `? ${this.label(this.questionText)}`.slice(0, 12);
+        for (let up = 0; up <= Math.min(buffer.cursorY, 200); up++) {
+            const line = buffer.getLine(buffer.baseY + buffer.cursorY - up);
+            if (!line) break;
+            if (!line.isWrapped && line.translateToString(true).startsWith(key)) return up;
         }
+        return 0;
     }
 
     /** A prompt label without a trailing colon, for modes that append their own ": ". */

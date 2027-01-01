@@ -28,6 +28,8 @@ export class DateInputMode extends InputModeBase<string> {
     private readonly separator: string;
     /** The month the grid shows. */
     private view: { year: number; month: number };
+    /** The last valid date the text held (or the default): the arrows start from it while the text is not a date. */
+    private lastValid: Date | null = null;
 
     constructor(
         host: InputModeHost,
@@ -40,7 +42,8 @@ export class DateInputMode extends InputModeBase<string> {
         this.separator = this.extractSeparator(this.format);
         this.buffer = options?.default ?? '';
         this.cursorPosition = this.buffer.length;
-        const start = this.parseValid() ?? this.today();
+        this.lastValid = this.parseValid();
+        const start = this.lastValid ?? this.today();
         this.view = { year: start.getFullYear(), month: start.getMonth() };
     }
 
@@ -124,7 +127,10 @@ export class DateInputMode extends InputModeBase<string> {
     /** After the text changed: the grid follows a valid date. */
     private changed(): void {
         const date = this.parseValid();
-        if (date) this.view = { year: date.getFullYear(), month: date.getMonth() };
+        if (date) {
+            this.lastValid = date;
+            this.view = { year: date.getFullYear(), month: date.getMonth() };
+        }
         this.renderLine();
     }
 
@@ -144,18 +150,30 @@ export class DateInputMode extends InputModeBase<string> {
         return date;
     }
 
+    /** Where the arrows start: the date in the text, else the last valid one, else today kept inside min/max (`fresh`). */
+    private anchor(): { date: Date; fresh: boolean } {
+        const valid = this.parseValid() ?? this.lastValid;
+        if (valid) return { date: valid, fresh: false };
+        let date = this.today();
+        const min = this.options?.min ? this.parseDate(this.options.min) : null;
+        const max = this.options?.max ? this.parseDate(this.options.max) : null;
+        if (min && date < min) date = min;
+        if (max && date > max) date = max;
+        return { date, fresh: true };
+    }
+
     private moveDays(days: number): void {
-        const base = this.parseValid();
-        if (!base) return this.select(this.today());
-        const next = new Date(base);
+        const { date, fresh } = this.anchor();
+        if (fresh) return this.select(date);
+        const next = new Date(date);
         next.setDate(next.getDate() + days);
         this.select(next);
     }
 
     /** One month on: the same day, or the last day of a shorter month (31 Jan -> 28/29 Feb). */
     private moveMonths(months: number): void {
-        const base = this.parseValid();
-        if (!base) return this.select(this.today());
+        const { date: base, fresh } = this.anchor();
+        if (fresh) return this.select(base);
         const first = new Date(base);
         first.setDate(1);
         first.setMonth(first.getMonth() + months);

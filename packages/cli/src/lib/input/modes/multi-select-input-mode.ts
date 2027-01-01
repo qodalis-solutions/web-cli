@@ -99,9 +99,9 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
         } else if (data === '\x1b[F' || data === '\x1b[4~' || data === '\x1bOF') {
             this.jumpTo(this.getSelectableCount() - 1);
         } else if (data === '\x1b[5~') {
-            this.jumpTo(Math.max(0, this.selectedIndex - this.maxVisible));
+            this.page(-1);
         } else if (data === '\x1b[6~') {
-            this.jumpTo(Math.min(this.getSelectableCount() - 1, this.selectedIndex + this.maxVisible));
+            this.page(1);
         } else if (data === ' ') {
             this.toggleCurrent();
         } else if (data === (searchable ? '\x01' : 'a')) {
@@ -132,6 +132,7 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
     }
 
     onResize(cols: number, rows: number): void {
+        this.clearFromFirstRow();
         this.maxVisible = this.windowSize();
         this.ensureVisible();
         this.renderAll();
@@ -177,12 +178,33 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
         return result;
     }
 
-    /** How many selectable options the window shows: the page size, the terminal height, the list. */
+    /**
+     * How many selectable options the window shows: the page size, the terminal height and the list,
+     * less the group headers and disabled rows that sit among them, so the control never outgrows the screen.
+     */
     private windowSize(): number {
         const byRows = Math.max(1, this.host.getTerminalRows() - 4);
         const page = this.selectOptions?.pageSize;
-        const size = page && page > 0 ? Math.min(Math.floor(page), byRows) : byRows;
-        return Math.max(0, Math.min(this.getSelectableCount(), size));
+        let size = page && page > 0 ? Math.min(Math.floor(page), byRows) : byRows;
+        size = Math.min(this.getSelectableCount(), size);
+        const groups = new Set(this.filteredOptions.filter((o) => o.group).map((o) => o.group)).size;
+        const disabled = this.filteredOptions.filter((o) => o.disabled).length;
+        while (size > 1 && size + Math.min(groups, size) + Math.min(disabled, size) > byRows) size--;
+        return Math.max(0, size);
+    }
+
+    /** PageUp/PageDown: the window and the highlight move one page (at the end of the list the highlight goes to the end). */
+    private page(direction: 1 | -1): void {
+        const count = this.getSelectableCount();
+        if (count === 0) return;
+        const offset = Math.max(0, Math.min(this.scrollOffset + direction * this.maxVisible, count - this.maxVisible));
+        const moved = offset - this.scrollOffset;
+        this.scrollOffset = offset;
+        this.selectedIndex = moved === 0
+            ? (direction > 0 ? count - 1 : 0)
+            : Math.max(0, Math.min(count - 1, this.selectedIndex + moved));
+        this.ensureVisible();
+        this.renderAll();
     }
 
     /** Scroll so the highlighted option is inside the window and the window stays inside the list. */
@@ -372,7 +394,7 @@ export class MultiSelectInputMode extends InputModeBase<string[]> {
             this.scrollOffset + this.maxVisible,
         );
 
-        if (this.filter.length > 0 && this.filteredOptions.length === 0) {
+        if (this.filter.length > 0 && selectables.length === 0) {
             this.writeRow('\x1b[2m  No matches\x1b[0m');
             this.rows++;
         }

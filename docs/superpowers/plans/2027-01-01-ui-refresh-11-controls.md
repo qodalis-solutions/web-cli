@@ -63,9 +63,9 @@ words `navigate`, `select`, `toggle`, `submit`, `cancel`, `filter`, `back`.
 ### D1. Existing controls
 
 - **readSelect / readMultiSelect** (options `searchable`, plus new `pageSize?: number`): when the list is longer than the window, a dim
-  row `  3–9 of 42` above the hint. Keys: Home/End first/last, PageUp/PageDown one window. While filtering, the matching part of a
+  row `  8–14 of 42` above the hint. Keys: Home/End first/last, PageUp/PageDown one window. While filtering, the matching part of a
   label is underlined (SGR 4) and the question row shows `/ <filter>`; `No matches` when empty. Multi-select: `a` toggles all
-  (visible, enabled) options, `i` inverts, and the dim row shows `3 selected` (with the range when scrolled: `3 selected · 3–9 of 42`);
+  (visible, enabled) options, `i` inverts, and the dim row shows `3 selected` (with the range when scrolled: `3 selected · 8–14 of 42`);
   new options `min?: number`, `max?: number` (Enter below `min` → error `Select at least 2`; toggling beyond `max` → error
   `Select at most 3`). When `searchable` is on, `a`/`i` are typed into the filter and the toggles are Ctrl+A / Ctrl+I.
 - **readSelectInline:** same answered line; ←/→ and Tab move; cut to the width with `…` when the options do not fit.
@@ -172,7 +172,7 @@ nine `modes/*-input-mode.ts`; specs `packages/cli/src/tests/input-reader.spec.ts
 **Files:** `modes/select-input-mode.ts`, `modes/multi-select-input-mode.ts`, `modes/inline-select-input-mode.ts`,
 `modes/confirm-input-mode.ts`, core `interfaces/input-reader.ts` (`pageSize`, `min`, `max`); new spec `controls-select.spec.ts`.
 
-- [ ] Specs (exact texts from D1): range row `3–9 of 42` after PageDown in a 42-option list with a 7-row window; Home/End;
+- [ ] Specs (exact texts from D1): range row `8–14 of 42` after PageDown in a 42-option list with a 7-row window; Home/End;
   filter underlines the match and shows `No matches`; multi-select `a`, `i`, `3 selected`, `Select at least 2`, `Select at most 3`,
   Ctrl+A with `searchable`; confirm `y`/`n` at once, ←/→ then Enter, default selects the start; inline select cut with `…` at 20
   columns; 500 options + filter: every match reachable with ↓ only; a CJK label keeps the columns aligned.

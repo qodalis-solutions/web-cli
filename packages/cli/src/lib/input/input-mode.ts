@@ -31,6 +31,12 @@ export interface IInputMode {
      */
     deactivate?(): void;
 
+    /** Whether the mode has already answered (set by the input modes). */
+    readonly isResolved?: boolean;
+
+    /** The command was aborted while the mode is open: cancel it like Esc. */
+    cancelPrompt?(): void;
+
     /** Called when the terminal is resized while this mode is active. */
     onResize?(cols: number, rows: number): void;
 }
