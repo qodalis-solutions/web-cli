@@ -245,6 +245,12 @@ interface CliTableOptions {
     /** Expand columns to fill the full terminal width. Default: false */
     fullWidth?: boolean;
 }
+/** Options of `ICliTerminalWriter.writeImage`; `width` and `height` are in terminal cells. */
+interface CliImageOptions {
+    alt?: string;
+    width?: number;
+    height?: number;
+}
 interface ICliTerminalWriter {
     /**
      * Write text to the terminal
@@ -358,6 +364,13 @@ interface ICliTerminalWriter {
      * @param url The URL to link to
      */
     writeLink(text: string, url: string): void;
+    /**
+     * Draws an image in the terminal (it scrolls, reflows and clears with the text). `source`: a Blob, a canvas, or a
+     * `data:`, `blob:` or http(s) URL. Where the image cannot be drawn (a pipe, a file, a capture, no pixel size, a
+     * failed load) the text `[image: <alt>]` (`[image]` without an alt) is written instead. Resolves when it is
+     * written; never rejects.
+     */
+    writeImage(source: Blob | HTMLCanvasElement | string, options?: CliImageOptions): Promise<void>;
     /**
      * Write text inside a bordered box.
      * Useful for callouts, notices, and highlighted information.
@@ -672,6 +685,8 @@ interface ICliProcessEntry {
     type: 'command' | 'daemon' | 'job' | 'service';
     command: string;
     startTime: number;
+    /** When the process finished, failed or was killed (absent while it runs). */
+    endTime?: number;
     status: 'running' | 'completed' | 'failed' | 'killed';
     exitCode?: number;
 }
@@ -1038,6 +1053,12 @@ interface ICliCompletionContext {
     /** All tokens parsed from the input */
     tokens: string[];
 }
+/** A completion candidate with optional display details. */
+interface CliCompletionItem {
+    value: string;
+    description?: string;
+    kind?: 'command' | 'option' | 'value' | 'file' | 'history';
+}
 /**
  * Provides tab-completion candidates for CLI input.
  * Plugins can register providers to extend completion (e.g. file paths, custom values).
@@ -1054,6 +1075,11 @@ interface ICliCompletionProvider {
      * Return an empty array if this provider does not apply.
      */
     getCompletions(context: ICliCompletionContext): string[] | Promise<string[]>;
+    /**
+     * Like `getCompletions`, with a description and kind per candidate. Asked first when present;
+     * when it throws, `getCompletions` is used.
+     */
+    getCompletionItems?(context: ICliCompletionContext): CliCompletionItem[] | Promise<CliCompletionItem[]>;
 }
 
 /** A service of the engine's container, as `debug services` lists it. */
@@ -1677,6 +1703,25 @@ interface CliLineOptions {
     validate?: (value: string) => string | null;
     /** Placeholder text shown dimmed when the buffer is empty */
     placeholder?: string;
+    /** Run `validate` after every key (the error row follows the text); Enter still refuses an invalid value. */
+    validateOnType?: boolean;
+    /**
+     * Suggestions for the typed text. The best one that starts with it (case-insensitive) shows as dim
+     * ghost text after the cursor; Tab or → at the end of the line accepts it. A function may answer late:
+     * an answer for an older value is ignored.
+     */
+    suggestions?: string[] | ((value: string) => string[] | Promise<string[]>);
+    /** The most characters the line takes; further input is refused and `n/max` shows in the hint. */
+    maxLength?: number;
+}
+/**
+ * Options for readPassword input.
+ */
+interface CliPasswordOptions {
+    /** Ctrl+R shows or hides the typed text. The answered line never shows it. */
+    reveal?: boolean;
+    /** Called on Enter: return an error message to refuse the password, or null to accept it. */
+    validate?: (value: string) => string | null;
 }
 /**
  * Options for readSelect and readSelectInline.
@@ -1688,6 +1733,8 @@ interface CliSelectOptions {
     searchable?: boolean;
     /** Callback invoked each time the highlighted option changes */
     onChange?: (value: string) => void;
+    /** How many options the list shows at once (readSelect); a longer list scrolls. Default: what fits the terminal. */
+    pageSize?: number;
 }
 /**
  * Options for readMultiSelect.
@@ -1697,6 +1744,12 @@ interface CliMultiSelectOptions {
     searchable?: boolean;
     /** Callback invoked each time the set of checked options changes */
     onChange?: (values: string[]) => void;
+    /** How many options the list shows at once; a longer list scrolls. Default: what fits the terminal. */
+    pageSize?: number;
+    /** The fewest options that may be checked; Enter below it shows an error. */
+    min?: number;
+    /** The most options that may be checked; checking beyond it shows an error. */
+    max?: number;
 }
 /**
  * Options for readNumber input.
@@ -1708,6 +1761,10 @@ interface CliNumberOptions {
     max?: number;
     /** Pre-filled default value */
     default?: number;
+    /** How much ↑/↓ change the value. Default 1. */
+    step?: number;
+    /** Show a slider track under the input (needs `min` and `max`): ←/→ one step, Shift+←/→ or PageUp/PageDown ten. */
+    slider?: boolean;
 }
 /**
  * Options for readDate input.
@@ -1727,6 +1784,108 @@ interface CliDateOptions {
     default?: string;
 }
 /**
+ * Options for readText (multi-line text).
+ */
+interface CliTextOptions {
+    /** Pre-filled text (may have several lines); the cursor starts at its end. */
+    default?: string;
+    /** Placeholder shown dimmed while the text is empty */
+    placeholder?: string;
+    /** Called on submit: return an error message to refuse the text, or null to accept it. */
+    validate?: (value: string) => string | null;
+    /** How many rows of text show at once (default 10); more lines scroll with `↑ n more` / `↓ n more`. */
+    maxLines?: number;
+    /**
+     * `'enter'` (default): Enter submits, Shift+Enter, Alt+Enter or Ctrl+J add a line.
+     * `'ctrl-enter'`: Enter adds a line, Ctrl+Enter or Ctrl+D submits.
+     */
+    submit?: 'enter' | 'ctrl-enter';
+}
+/**
+ * The source of readSearch: the options that match `query`. A newer query aborts the `signal`
+ * of the call for an older one, and its late answer is dropped.
+ */
+type CliSearchSource = (query: string, signal: AbortSignal) => CliSelectOption[] | Promise<CliSelectOption[]>;
+/**
+ * Options for readSearch (search select).
+ */
+interface CliSearchOptions {
+    /** The initial query */
+    default?: string;
+    /** Placeholder shown dimmed while the query is empty */
+    placeholder?: string;
+    /** The fewest characters before the source is asked (default 0) */
+    minChars?: number;
+    /** Milliseconds to wait after the last key before asking the source (default 150) */
+    debounceMs?: number;
+    /** Enter on no match returns the typed text */
+    allowCustom?: boolean;
+    /** How many results show at once (default: what fits the terminal) */
+    pageSize?: number;
+}
+/** The kind of a form field: how it is edited and what value it gives. */
+type CliFormFieldKind = 'text' | 'password' | 'number' | 'confirm' | 'select' | 'multiselect' | 'date' | 'textarea';
+/**
+ * A field of readForm. The value is a string for `text`, `password`, `textarea`, `date` (`YYYY-MM-DD`)
+ * and `select`, a number (or `null` when left empty) for `number`, a boolean for `confirm`,
+ * and a string array for `multiselect`.
+ */
+interface CliFormField {
+    /** The key of the value in the result */
+    name: string;
+    /** The label shown in the aligned column */
+    label: string;
+    kind: CliFormFieldKind;
+    /** The field must not be empty (an empty text, no selected option, an empty number or date) */
+    required?: boolean;
+    /** The starting value (of the kind's value type) */
+    default?: unknown;
+    /** Dim text shown while a text-like field is empty */
+    placeholder?: string;
+    /** A dim line shown under the form while this field is current */
+    help?: string;
+    /** The options of a `select` or `multiselect` field */
+    options?: CliSelectOption[];
+    /** Lowest number (`number`) or earliest date `YYYY-MM-DD` (`date`) */
+    min?: number | string;
+    /** Highest number (`number`) or latest date `YYYY-MM-DD` (`date`) */
+    max?: number | string;
+    /** Reserved for numbers: the step of the value (kept for the answer's shape; typing is free) */
+    step?: number;
+    /** Called on submit with the field's value and every shown field's value: an error message, or null */
+    validate?: (value: unknown, values: Record<string, unknown>) => string | null;
+    /** The field is shown (and returned) only while this is true for the current values */
+    when?: (values: Record<string, unknown>) => boolean;
+    /** The section (shown as a tab) the field belongs to; fields without one are in the general section */
+    section?: string;
+}
+/**
+ * Options for readForm.
+ */
+interface CliFormOptions {
+    /** The name of the section of fields without a `section`, once any field has one (default `General`) */
+    generalLabel?: string;
+    /** The text of the submit row (default `Submit`) */
+    submitLabel?: string;
+}
+/**
+ * A step of readSteps.
+ */
+interface CliStep {
+    /** The key of the answer in the result */
+    name: string;
+    /** Shown in the dim line `Step 2 of 4 · <title>` */
+    title: string;
+    /** Asks the step; `null` (Esc) goes back to the previous step. `values` holds the answers so far (also this step's old one). */
+    ask: (reader: ICliInputReader, values: Record<string, unknown>) => Promise<unknown | null>;
+    /** The step is asked (and counted) only while this is true for the answers so far */
+    when?: (values: Record<string, unknown>) => boolean;
+}
+/**
+ * Options for readSteps (none yet).
+ */
+type CliStepsOptions = Record<string, never>;
+/**
  * Provides interactive input reading from the terminal.
  * All methods resolve with `null` when the user aborts (Ctrl+C or Escape).
  */
@@ -1741,9 +1900,10 @@ interface ICliInputReader {
     /**
      * Read a password (masked input).
      * @param prompt - The prompt text displayed to the user
+     * @param options - Optional reveal toggle (Ctrl+R) and validation
      * @returns The entered password, or null if aborted
      */
-    readPassword(prompt: string): Promise<string | null>;
+    readPassword(prompt: string, options?: CliPasswordOptions): Promise<string | null>;
     /**
      * Read a yes/no confirmation.
      * @param prompt - The prompt text displayed to the user
@@ -1790,12 +1950,154 @@ interface ICliInputReader {
      */
     readDate(prompt: string, options?: CliDateOptions): Promise<string | null>;
     /**
+     * Read multi-line text.
+     * @param prompt - The prompt text displayed to the user
+     * @param options - Optional default, placeholder, validation, visible rows and submit key
+     * @returns The entered text (lines joined with `\n`), or null if aborted
+     */
+    readText(prompt: string, options?: CliTextOptions): Promise<string | null>;
+    /**
+     * Read a selection from options a source finds for the typed query.
+     * @param prompt - The prompt text displayed to the user
+     * @param source - Called (debounced) with the query; may be asynchronous
+     * @param options - Optional initial query, placeholder, minimum characters, debounce, custom values
+     * @returns The chosen option's value (or the typed text with `allowCustom`), or null if aborted
+     */
+    readSearch(prompt: string, source: CliSearchSource, options?: CliSearchOptions): Promise<string | null>;
+    /**
+     * Read several values in one form.
+     * @param title - The title of the form
+     * @param fields - The fields, in order
+     * @param options - Optional submit label
+     * @returns The value of every shown field by name, or null if aborted
+     */
+    readForm(title: string, fields: CliFormField[], options?: CliFormOptions): Promise<Record<string, unknown> | null>;
+    /**
+     * Ask a short series of steps; Esc goes back one step.
+     * @param steps - The steps, in order
+     * @param options - Reserved
+     * @returns The answer of every asked step by name, or null if the first step was cancelled or the command aborted
+     */
+    readSteps(steps: CliStep[], options?: CliStepsOptions): Promise<Record<string, unknown> | null>;
+    /**
      * Read file(s) via the environment's file picker dialog.
      * @param prompt - The prompt text displayed to the user
      * @param options - Optional configuration for multiple, accept filter, directory mode
      * @returns Array of selected files with content, or null if cancelled/unsupported
      */
     readFile(prompt: string, options?: CliFilePickerOptions): Promise<CliFileResult[] | null>;
+}
+
+/** The state a badge shows. */
+type CliViewStatus = 'success' | 'running' | 'pending' | 'warning' | 'error' | 'off';
+/** How a cell or a line is drawn. */
+type CliViewStyle = 'default' | 'muted' | 'accent' | 'strong';
+/** A value of a table, list or key/value block: plain text, or text with a status, a link or a style. */
+type CliViewCell = string | number | null | undefined | {
+    text: string;
+    status?: CliViewStatus;
+    link?: string;
+    style?: CliViewStyle;
+    /** What programs receive when the output is captured (a pipe, a file, `$(...)`); defaults to `text`. */
+    plain?: string;
+};
+interface CliViewColumn {
+    header: string;
+    align?: 'left' | 'right';
+    /** Dropped, from the right, when the table does not fit the terminal. */
+    optional?: boolean;
+    /** Shortened with an ellipsis when the table does not fit the terminal. */
+    truncate?: 'end' | 'middle';
+    /** The narrowest a truncated column gets (default 6). */
+    minWidth?: number;
+}
+interface CliViewTableOptions {
+    title?: string;
+    /** Shown instead of the table when there are no rows. */
+    empty?: string;
+    footer?: string;
+}
+interface CliViewTreeNode {
+    label: CliViewCell;
+    detail?: string;
+    children?: CliViewTreeNode[];
+}
+/** One task of a task list. Calls after the task finished, or after the list did, are ignored. */
+interface CliViewTask {
+    /** Running, with a spinner; `note` is shown after the label. */
+    start(note?: string): void;
+    /** Running, with a bar; `value` from 0 to 1. */
+    progress(value: number, note?: string): void;
+    succeed(note?: string): void;
+    fail(note?: string): void;
+    skip(note?: string): void;
+}
+/** A live list of tasks (`context.view.tasks`). */
+interface CliViewTaskList {
+    /** Adds a task, pending. */
+    add(label: string): CliViewTask;
+    /** Finalises the block (tasks still pending or running become skipped) and resolves with the counts. Safe to call twice. */
+    done(): Promise<{
+        succeeded: number;
+        failed: number;
+        skipped: number;
+    }>;
+}
+/** One tab of `context.view.tabs`. */
+interface CliViewTab {
+    title: string;
+    /** Short text after the title, dim: a count or a state. */
+    badge?: string;
+    /**
+     * Draws the tab with the same view methods a command uses; called the first time the tab is shown (and again when the
+     * terminal's width changed). Use only the `view` and `writer` it is given: anything written elsewhere, and prompts, are not part of the tab.
+     */
+    render: (view: ICliOutputView, writer: ICliTerminalWriter) => void | Promise<void>;
+}
+interface CliViewTabsOptions {
+    title?: string;
+    /** The tab shown first (default 0). */
+    initial?: number;
+    /** Called with the index of the tab each time another one is shown. */
+    onChange?: (index: number) => void;
+}
+/**
+ * The output helpers of `context.view`: one style for tables, key/value blocks, trees, lists, sections, errors and hints.
+ * A call writes all its lines before its promise resolves, so `await` every call.
+ * Captured output (pipes, `$(...)`) gets the same text without colour, truncation or folding.
+ */
+interface ICliOutputView {
+    table(columns: (CliViewColumn | string)[], rows: CliViewCell[][], options?: CliViewTableOptions): Promise<void>;
+    keyValue(entries: [string, CliViewCell][] | Record<string, CliViewCell>, options?: {
+        title?: string;
+    }): Promise<void>;
+    tree(nodes: CliViewTreeNode[], options?: {
+        title?: string;
+    }): Promise<void>;
+    list(items: CliViewCell[], options?: {
+        ordered?: boolean;
+        title?: string;
+    }): Promise<void>;
+    section(title: string): Promise<void>;
+    error(message: string, options?: {
+        detail?: string | string[];
+        hint?: string;
+    }): Promise<void>;
+    hint(text: string): Promise<void>;
+    /** A live list of tasks, each pending, running (spinner or bar), done, failed or skipped. One live list per context: a second call returns it. */
+    tasks(options?: {
+        title?: string;
+    }): Promise<CliViewTaskList>;
+    /**
+     * Tabs in the terminal: ←/→ switch, ↑/↓ scroll, `q` closes. Closing leaves the tab that was showing in the scrollback.
+     * Resolves with the index of the tab shown when it closed, `null` when cancelled (Ctrl+C) or without tabs.
+     * Captured output, and a single tab, print the content without a frame (every tab under its title) and resolve `0`.
+     */
+    tabs(tabs: CliViewTab[], options?: CliViewTabsOptions): Promise<number | null>;
+    /** Text of a badge, for use inside a cell or a line. Synchronous once the view is loaded; see `ready()`. */
+    badge(status: CliViewStatus, label?: string): string;
+    /** Loads the renderer; afterwards `badge()` answers with the drawn badge. */
+    ready(): Promise<void>;
 }
 
 interface ICliProgressBar {
@@ -2397,6 +2699,22 @@ type CliWorkerOutboundMessage = {
     stack?: string;
 };
 
+/** The look of the CLI: `'modern'` is the refreshed one, `'legacy'` the 3.6 one. */
+type CliLook = 'modern' | 'legacy';
+declare const DEFAULT_LOOK: CliLook;
+/**
+ * The look the user chose with `configure`, kept in `localStorage` (the state store is not available before the terminal exists).
+ * The key is shared by every terminal of the origin, as the theme cache is. The value is read once per page load and kept:
+ * `writeLookCache` changes the storage for the next load, so every engine and panel of one page shows the same look.
+ */
+declare function readLookCache(): CliLook | undefined;
+/** Without a value the key is removed. Writes the storage only (read by the next page load); never throws. */
+declare function writeLookCache(look?: CliLook): void;
+/** @internal For tests only: forgets the value `readLookCache` kept, so the next read goes to the storage again. */
+declare function resetLookCacheForSpecs(): void;
+/** The look the user stored wins over the host's option; `'modern'` by default. */
+declare function resolveLook(hostLook: CliLook | undefined, stored: CliLook | undefined): CliLook;
+
 /**
  * Represents a package source for the CLI package manager
  */
@@ -2456,13 +2774,15 @@ interface CliBootOptions {
 }
 /**
  * The name and icon an application ships the CLI under. Anything left out
- * keeps Qodalis CLI's; the copyright line, the docs link and `version` stay
- * Qodalis CLI's.
+ * keeps Qodalis CLI's; `version` stays Qodalis CLI's, and so do the copyright
+ * line and the docs link of the legacy look's welcome banner.
  */
 interface CliBranding {
     /**
-     * The product name: the welcome banner ("Welcome to RateBell CLI", shown
-     * instead of the Qodalis CLI art), the panel's title and the startup log.
+     * The product name: the welcome banner (modern look: "RateBell CLI 3.7.0 ·
+     * type help to start" instead of "Qodalis CLI ..."; legacy look: "Welcome to
+     * RateBell CLI", shown instead of the Qodalis CLI art), the panel's title and
+     * the startup log.
      * `version` adds it to the Qodalis CLI details.
      * @default 'Web CLI' (panel title 'CLI')
      */
@@ -2493,6 +2813,17 @@ type CliOptions = Record<string, any> & {
      * `theme reset`. In a panel, this is the panel's `theme`.
      */
     theme?: CliPanelThemeInput;
+    /**
+     * The look of the CLI: `'modern'` (default) is the refreshed one, `'legacy'`
+     * is the 3.6 look. A look the user picked with `configure set system.look`
+     * wins over this option.
+     */
+    look?: CliLook;
+    /**
+     * How completion candidates are offered while typing: `'popover'` (default) is a
+     * small list at the cursor; `'list'` is the 3.6 behaviour, a printed listing on Tab.
+     */
+    suggestions?: 'popover' | 'list';
     /**
      * Custom terminal options
      */
@@ -2729,8 +3060,17 @@ type CliState = Record<string, any>;
  * - `'top'` — anchored to the top
  * - `'left'` — anchored to the left (vertical layout)
  * - `'right'` — anchored to the right (vertical layout)
+ * - `'floating'` — a draggable, resizable window (below 640 px of viewport
+ *   width the panel is docked at the bottom instead)
  */
-type CliPanelPosition = 'bottom' | 'top' | 'left' | 'right';
+type CliPanelPosition = 'bottom' | 'top' | 'left' | 'right' | 'floating';
+/** A rectangle in viewport pixels (the floating panel's place and size). */
+interface CliPanelRect {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}
 /**
  * Alignment of the hidden-mode tab along its viewport edge.
  * - `'start'` — left for horizontal panels, top for vertical panels
@@ -2757,6 +3097,15 @@ interface CliPanelConfig {
      * @default 'bottom'
      */
     position?: CliPanelPosition;
+    /**
+     * Initial size (px) of the panel when its position is `'floating'`; a
+     * rectangle the user dragged or resized and that was saved wins over it.
+     * @default { width: 720, height: 420 }
+     */
+    floating?: {
+        width?: number;
+        height?: number;
+    };
     /**
      * Whether the close button is shown.
      * @default true
@@ -2802,6 +3151,12 @@ interface CliPanelConfig {
      * @default 'dark'
      */
     theme?: CliPanelThemeInput;
+    /**
+     * The look of the CLI: `'modern'` (default) is the refreshed one, `'legacy'`
+     * is the 3.6 look. The panel hands it to the engine of every pane. A look the user picked with `configure set system.look`
+     * wins over this option.
+     */
+    look?: CliLook;
     /**
      * Whether the panel offers a theme picker (a header button, and a Theme group
      * in the ⋮ menu of a narrow panel): Auto, Light, Dark, Custom (the user's own
@@ -2939,9 +3294,13 @@ interface ICliPanelRef<TEngine = unknown> {
     renameTab(tabId: number, title: string): void;
     /**
      * Split the active pane (or a pane within the specified tab) to create
-     * a new pane to the right. Returns the new pane's ID.
+     * a new pane to the right (`row`, the default) or below (`column`).
+     * Returns the new pane's ID. `direction` is used only when the tab has a
+     * single pane; later splits follow the tab.
      */
-    splitPane(tabId?: number): number;
+    splitPane(tabId?: number, direction?: CliPanelPaneDirection): number;
+    /** Side by side becomes stacked and back; the panes keep their shares. No-op with one pane. */
+    rotatePanes(tabId?: number): void;
     /**
      * Close a pane by ID. Searches all tabs for the pane.
      * No-op if the ID does not exist.
@@ -2962,14 +3321,18 @@ interface CliPanelState {
     activePaneId: number;
     tabs: CliPanelTabState[];
 }
+/** How the panes of a tab are laid out: side by side (`row`) or stacked (`column`). */
+type CliPanelPaneDirection = 'row' | 'column';
 interface CliPanelTabState {
     id: number;
     title: string;
+    direction: CliPanelPaneDirection;
     panes: CliPanelPaneState[];
 }
 interface CliPanelPaneState {
     id: number;
     widthPercent: number;
+    heightPercent: number;
 }
 
 type CliNotificationLevel = 'info' | 'success' | 'warn' | 'error';
@@ -3175,6 +3538,10 @@ interface ICliExecutionContext {
      * The reader to use for interactive input prompts (text, password, confirm, select)
      */
     reader: ICliInputReader;
+    /**
+     * Output helpers in the CLI's one style (tables, key/value blocks, trees, lists, errors). `await` every call.
+     */
+    readonly view: ICliOutputView;
     /**
      * The command executor to use for executing commands
      */
@@ -4345,7 +4712,7 @@ type CliServerOutput = ({
     id?: string;
 };
 /** The kind of question a server command asks (output v2 prompts). */
-type CliServerPromptKind = 'confirm' | 'select' | 'multiselect' | 'input' | 'password';
+type CliServerPromptKind = 'confirm' | 'select' | 'multiselect' | 'input' | 'password' | 'number' | 'date' | 'text' | 'form';
 /** `event: prompt` on `/execute/stream` (requests with `interactive: true`). */
 type CliServerPrompt = {
     /** The same for every prompt of one request */
@@ -4361,12 +4728,37 @@ type CliServerPrompt = {
         value: string;
     }[];
     placeholder?: string;
+    /** number and date only: the lowest value (a number, or a `YYYY-MM-DD` date) */
+    min?: number | string;
+    /** number and date only: the highest value */
+    max?: number | string;
+    /** number only: how much ↑/↓ change the value */
+    step?: number;
+    /** form only: the fields (as `CliFormField`, without the functions) */
+    fields?: CliServerPromptField[];
+};
+/** A field of a `form` prompt: `CliFormField` without `validate` and `when`. */
+type CliServerPromptField = {
+    name: string;
+    label: string;
+    kind: 'text' | 'password' | 'number' | 'confirm' | 'select' | 'multiselect' | 'date' | 'textarea';
+    required?: boolean;
+    default?: any;
+    placeholder?: string;
+    help?: string;
+    options?: {
+        label: string;
+        value: string;
+    }[];
+    min?: number | string;
+    max?: number | string;
+    step?: number;
 };
 /** Body of `POST <base>/execute/stream/answer`. */
 type CliServerPromptAnswer = {
     streamId: string;
     id: string;
-    value: boolean | string | string[];
+    value: boolean | number | string | string[] | Record<string, unknown>;
 } | {
     streamId: string;
     id: string;
@@ -4910,10 +5302,12 @@ interface ThemeLike {
 }
 /** Light or dark, from a color's relative luminance; unknown formats count as dark. */
 declare function colorSchemeOf(color: string | undefined): CliPanelColorScheme;
-/** The built-in panel palettes, matching the `default` and `light` terminal themes. */
+/** The panel palettes of the legacy look (3.6), matching the `legacy` and `legacyLight` terminal themes. They never change. */
 declare const CliPanelPalettes: Readonly<Record<CliPanelColorScheme, Readonly<CliPanelColors>>>;
 /** Panel colors that match a terminal theme. */
-declare function derivePanelColors(theme: ThemeLike): CliPanelColors;
+declare function derivePanelColors(theme: ThemeLike, palettes?: Readonly<Record<CliPanelColorScheme, Readonly<CliPanelColors>>>): CliPanelColors;
+/** The panel palettes of the modern look, derived from the new `default` and `light` terminal themes. */
+declare const CliPanelModernPalettes: Readonly<Record<CliPanelColorScheme, Readonly<CliPanelColors>>>;
 /** CSS custom properties of the panel for a set of colors. */
 declare function panelColorStyles(colors: CliPanelColors): Record<string, string>;
 /**
@@ -4932,9 +5326,10 @@ interface CliResolvedPanelTheme {
 /**
  * Resolve `CliPanelConfig.theme`. `prefersDark` decides `'auto'`;
  * `themes` are the terminal themes a name can refer to (default: the built-in ones loaded so far; `await
- * loadBuiltInThemes()` first to resolve any built-in name).
+ * loadBuiltInThemes()` first to resolve any built-in name). `look` (default `'modern'`) picks the palettes and what
+ * `default` and `light` mean; it may be given in place of `themes`.
  */
-declare function resolvePanelTheme(input: CliPanelThemeInput | undefined, prefersDark: boolean, themes?: Record<string, ITheme>): CliResolvedPanelTheme;
+declare function resolvePanelTheme(input: CliPanelThemeInput | undefined, prefersDark: boolean, themesOrLook?: Record<string, ITheme> | CliLook, lookArg?: CliLook): CliResolvedPanelTheme;
 /** Whether the system prefers dark colors (true without a browser). */
 declare function prefersDarkScheme(): boolean;
 
@@ -4948,9 +5343,17 @@ declare function loadPanelPosition(): CliPanelPosition | null;
  */
 declare function savePanelPosition(position: CliPanelPosition): void;
 /**
- * Get the next position in the cycle: bottom -> right -> top -> left -> bottom
+ * Get the next position in the cycle: bottom -> right -> top -> left -> floating -> bottom
  */
 declare function nextPanelPosition(current: CliPanelPosition): CliPanelPosition;
+/**
+ * Load the floating panel's saved rectangle. Returns null when nothing is
+ * saved, the data is corrupt (not JSON, not four finite numbers) or
+ * localStorage is unavailable. The caller clamps it to the viewport.
+ */
+declare function loadPanelFloatingRect(): CliPanelRect | null;
+/** Save the floating panel's rectangle to localStorage. */
+declare function savePanelFloatingRect(rect: CliPanelRect): void;
 
 /** The theme picker's choice for the user's own colors. */
 declare const PANEL_CUSTOM_THEME = "custom";
@@ -5120,7 +5523,12 @@ declare function writeExamples(context: ICliExecutionContext, rows: readonly Cli
  * most 100 columns), so long help text never breaks inside a word.
  */
 declare function writeWrapped(context: ICliExecutionContext, text: string, indent?: number): void;
-/** `💡 Use <command> to <action>` hint. */
+/**
+ * A hint line: a dim `→` and the text, wrapped at words on a narrow terminal
+ * with the continuation lines under the text (two cells in).
+ */
+declare function writeHintLine(context: ICliExecutionContext, text: string): void;
+/** `→ Use <command> to <action>` hint. */
 declare function writeHint(context: ICliExecutionContext, command: string, action: string): void;
 
 /**
@@ -5392,9 +5800,9 @@ interface CliThemeInfo {
     description: string;
 }
 
-/** The theme a fresh install shows. */
+/** The theme a fresh install shows (the 3.6 palette is `legacy`, in the theme chunk). */
 declare const DefaultTheme: CliTheme;
-/** The light counterpart of {@link DefaultTheme}; the panel's light palette uses it. */
+/** The light counterpart of {@link DefaultTheme}; the panel's light palette uses it (the 3.6 palette is `legacyLight`). */
 declare const LightTheme: CliTheme;
 /** Names of every built-in theme (aliases included), in listing order. Their colors load with {@link loadBuiltInThemes}. */
 declare const BuiltInThemeNames: readonly string[];
@@ -5411,20 +5819,25 @@ interface CliBuiltInThemes {
 declare function loadBuiltInThemes(): Promise<CliBuiltInThemes>;
 /** The built-in themes known right now: all of them once loaded, else `default` and `light`. */
 declare function getBuiltInThemes(): Record<string, CliTheme>;
+/**
+ * The colors of the built-in theme `name` under `look`: under `'legacy'` the names `default` and `light` give the 3.6
+ * palettes (`legacy`, `legacyLight`), which are in the theme chunk, so the modern ones stand in until it has loaded.
+ */
+declare function themeForName(name: string, look: CliLook, themes: Record<string, CliTheme>): CliTheme | undefined;
 /** Whether `loadBuiltInThemes()` has finished. */
 declare function builtInThemesLoaded(): boolean;
 /**
  * The theme last applied, kept in `localStorage` so the next page load can paint it before anything loads (the saved
  * state itself is read asynchronously). `undefined` when nothing is cached, the cache is corrupt or storage is unavailable.
  */
-declare function readThemeCache(): {
+declare function readThemeCache(look?: CliLook): {
     name: string;
     theme: CliTheme;
 } | undefined;
 /** Remember the applied theme (`name` is empty for custom colors); without `theme` the cache is cleared. */
-declare function writeThemeCache(name: string, theme?: CliTheme): void;
+declare function writeThemeCache(name: string, theme?: CliTheme, look?: CliLook): void;
 
-declare const LIBRARY_VERSION = "3.6.1";
+declare const LIBRARY_VERSION = "3.7.0";
 declare const API_VERSION = 3;
 
 /**
@@ -5526,5 +5939,5 @@ interface ICliLazyCommandProcessor extends ICliCommandProcessor {
 declare function lazyCommands(manifest: CliLazyCommandManifest[], load: () => Promise<CliLazyCommandsModule>): ICliLazyCommandProcessor[];
 declare function isLazyCommand(p: ICliCommandProcessor): p is ICliLazyCommandProcessor;
 
-export { API_VERSION, BrowserFileTransferService, BuiltInThemeAliases, BuiltInThemeNames, CANCELLATION_ERROR_MESSAGE, CLI_CONFIGURE_STORE_NAME, CLI_JSON_OPTION, CLI_WS_TICKET_PATH, CancellablePromise, CliAccessDeniedError, CliBackgroundColor, CliFileSystemError, CliForegroundColor, CliHttpError, CliIcon, CliKeyData, CliLogLevel, CliMemoryFileSystem, CliModuleRegistry, CliPanelPalettes, CliRunExitCode, CliServerPermissions, CliUsersPermissions, DEFAULT_DIR_PERMISSIONS, DEFAULT_FILE_PERMISSIONS, DefaultLibraryAuthor, DefaultTheme, ICliAuditService_TOKEN, ICliAuthService_TOKEN, ICliAuthorizationService_TOKEN, ICliBootLog_TOKEN, ICliBootMetrics_TOKEN, ICliCommandGuard_TOKEN, ICliCommandOffers_TOKEN, ICliCommandProcessorRegistry_TOKEN, ICliCompletionProvider_TOKEN, ICliDiagnostics_TOKEN, ICliDragDropService_TOKEN, ICliEventBus_TOKEN, ICliFilePickerProvider_TOKEN, ICliFileSystem_TOKEN, ICliFileTransferService_TOKEN, ICliGroupsStoreService_TOKEN, ICliHistoryRedactors_TOKEN, ICliHttpClient_TOKEN, ICliKeyValueStore_TOKEN, ICliModuleRegistry_TOKEN, ICliPermissionRegistry_TOKEN, ICliPermissionService_TOKEN, ICliProcessRegistry_TOKEN, ICliSecretStore_TOKEN, ICliServerAuthService_TOKEN, ICliServerAuthTokenProvider_TOKEN, ICliServerManager_TOKEN, ICliSessionsService_TOKEN, ICliSyntaxHighlighterRegistry_TOKEN, ICliTranslationService_TOKEN, ICliUserEventService_TOKEN, ICliUserSessionService_TOKEN, ICliUsersStoreService_TOKEN, ICliWasmAccelerator_TOKEN, LIBRARY_VERSION, LightTheme, OLD_SERVER_MESSAGE, ObjectDescriber, PANEL_CUSTOM_COLOR_KEYS, PANEL_CUSTOM_THEME, PANEL_THEME_MODES, ServerVersionNegotiator, apiVersionRefusal, appendQueryParams, bootCliModule, buildServerWebSocketUrl, builtInThemesLoaded, clearTerminalLine, cliAccessMetadataGuards, cliAuthorize, cliCanAccess, cliDefaultServer, cliEvaluateAccess, cliHasPermission, cliMergePermissions, cliMissingPermissions, cliPermissionMatches, cliRequireAuthGuard, cliRequiredGroupsGuard, cliRequiredPermissionsGuard, colorFirstWord, colorSchemeOf, colorizeJson, compareVersions, constants, createCliToken, createInjectionToken, createWorkerService, currentInjection, customPanelTheme, delay, derivePanelColors, derivePanelThemeStyles, dropInjectionTargets, enums, escapeControl, escapeJsonForTerminal, formatJson, getBuiltInThemes, getConfigValue, getFileSystem, getParameterValue, getPluginConfigValue, getRightOfWord, highlightTextWithBg, holdPageRegistry, initializeBrowserEnvironment, isApiVersionRefused, isCliAccessDeniedError, isCliFileSystemError, isJsonOutput, isLazyCommand, isPanelThemeChoice, joinShellWords, lazyCommands, loadBuiltInThemes, loadPanelCustomColors, loadPanelPosition, loadPanelTheme, matchesEventPattern, minVersionOfRange, nextPanelPosition, normalizeHexColor, normalizePanelCustomColors, normalizePath, panelColorStyles, prefersDarkScheme, quoteShellWord, readThemeCache, registerInjectionTarget, requireFileSystem, resolveConfigurationCategories, resolveHeaders, resolvePanelTheme, resolveServerHeaders, resolveServerWebSocketUrl, runCommand, satisfiesMinVersion, satisfiesRangeOffline, satisfiesVersionRange, savePanelCustomColors, savePanelPosition, savePanelTheme, setPageRegistry, splitShellWords, stripAnsi, stripControlChars, toQueryString, translateChoiceLabel, translateCommandDescription, translateExample, translateLongDescription, translateOptionDescription, translateOptionExample, translatorForLocale, truncateAnsi, truncateToWidth, unquoteRawArgument, utils, visibleLength, withLocale, writeExamples, writeHint, writeJsonResult, writeThemeCache, writeUsage, writeWrapped };
-export type { CliAccessAction, CliAddUser, CliBackgroundServiceStatus, CliBackgroundServiceType, CliBootMetrics, CliBootOptions, CliBranding, CliBuiltInThemes, CliCommandCategory, CliCommandDescription, CliCommandGuardResult, CliCommandResult, CliDateOptions, CliDescribeOptions, CliDiagnosticsService, CliDiagnosticsSnapshot, CliEmitOptions, CliEngineSnapshot, CliEvent, CliEventData, CliEventHandler, CliEventMap, CliEventType, CliFactoryProvider, CliFileEntry, CliFileKind, CliFilePickerOptions, CliFileResult, CliFileStat, CliFileSystemErrorCode, CliFileWriteOptions, CliFullScreenOptions, CliHeadersProvider, CliHelpRow, CliHiddenServerCommand, CliHttpRequestOptions, CliLazyCommandManifest, CliLazyCommandsModule, CliLineOptions, CliMultiSelectOption, CliMultiSelectOptions, CliNotification, CliNotificationLevel, CliNumberOptions, CliOptions, CliPackageSource, CliPanelColorScheme, CliPanelColors, CliPanelConfig, CliPanelCustomColors, CliPanelHideAlignment, CliPanelPaneState, CliPanelPosition, CliPanelState, CliPanelTabState, CliPanelTheme, CliPanelThemeChange, CliPanelThemeInput, CliParameterDescription, CliPercentageProgressBarUpdateValueOptions, CliPermissionDefinition, CliProcessCommand, CliProcessorMetadata, CliProvider, CliResolvedPanelTheme, CliRunCommand, CliRunOptions, CliSelectOption, CliSelectOptions, CliServerAction, CliServerCapabilities, CliServerCellValue, CliServerColumn, CliServerColumnType, CliServerCommandDescriptor, CliServerConfig, CliServerHealthCheckOptions, CliServerIconName, CliServerKeyValueEntry, CliServerOutput, CliServerPrompt, CliServerPromptAnswer, CliServerPromptKind, CliServerResponse, CliServerSpan, CliServerTablePage, CliServerTone, CliServerTreeNode, CliServiceEventHandler, CliServiceExecutionMode, CliServiceLogLevel, CliState, CliStateConfiguration, CliStateScope, CliStateStoreOptions, CliTableOptions, CliTextAnimatorOptions, CliTheme, CliThemeCategory, CliThemeInfo, CliToken, CliTypeProvider, CliUpdateUser, CliValueProvider, CliWorkerInboundMessage, CliWorkerOutboundMessage, CustomEventType, ICliAuditEntry, ICliAuditService, ICliAuthService, ICliAuthorizationService, ICliBackgroundService, ICliBackgroundServiceInfo, ICliBackgroundServiceRegistry, ICliBootLog, ICliBootMetricsProvider, ICliClipboard, ICliCommandAuthor, ICliCommandChildProcessor, ICliCommandControls, ICliCommandExecutorService, ICliCommandGuard, ICliCommandKey, ICliCommandOffers, ICliCommandParameterDescriptor, ICliCommandProcessor, ICliCommandProcessorRegistry, ICliCompletionContext, ICliCompletionProvider, ICliConfigurableModule, ICliConfigurationOption, ICliDiagnostics, ICliDragDropService, ICliEventBus, ICliExecutionContext, ICliExecutionProcess, ICliFileEntry, ICliFilePickerProvider, ICliFileSystem, ICliFileTransferService, ICliGlobalParameterHandler, ICliGroup, ICliGroupsStoreService, ICliHistoryRedactors, ICliHttpClient, ICliInputReader, ICliKeyValueStore, ICliLazyCommandProcessor, ICliLogger, ICliManagedInterval, ICliManagedTimer, ICliModule, ICliModuleRegistry, ICliNotifier, ICliOwnership, ICliPanelRef, ICliPercentageProgressBar, ICliPermissionRegistry, ICliPermissionService, ICliPingServerService, ICliPrincipal, ICliProcessEntry, ICliProcessRegisterOptions, ICliProcessRegistry, ICliProcessorHook, ICliProgressBar, ICliProtectedResource, ICliSecretStore, ICliServerAuthService, ICliServerAuthTokenProvider, ICliServerConnection, ICliServerManager, ICliServiceContext, ICliServiceEvent, ICliServiceLogEntry, ICliServiceProvider, ICliSessionInfo, ICliSessionsService, ICliSpinner, ICliStateStore, ICliSyntaxHighlightEngine, ICliSyntaxHighlighterRegistry, ICliTerminalWriter, ICliTextAnimator, ICliTranslationService, ICliUser, ICliUserCredentials, ICliUserEvent, ICliUserEventService, ICliUserSession, ICliUserSessionService, ICliUsersStoreService, ICliWasmAccelerator, ISyntaxHighlightRule, ISyntaxHighlighter, ISyntaxTheme, LineState, Package, ServerVersionInfo, WorkerServiceContext };
+export { API_VERSION, BrowserFileTransferService, BuiltInThemeAliases, BuiltInThemeNames, CANCELLATION_ERROR_MESSAGE, CLI_CONFIGURE_STORE_NAME, CLI_JSON_OPTION, CLI_WS_TICKET_PATH, CancellablePromise, CliAccessDeniedError, CliBackgroundColor, CliFileSystemError, CliForegroundColor, CliHttpError, CliIcon, CliKeyData, CliLogLevel, CliMemoryFileSystem, CliModuleRegistry, CliPanelModernPalettes, CliPanelPalettes, CliRunExitCode, CliServerPermissions, CliUsersPermissions, DEFAULT_DIR_PERMISSIONS, DEFAULT_FILE_PERMISSIONS, DEFAULT_LOOK, DefaultLibraryAuthor, DefaultTheme, ICliAuditService_TOKEN, ICliAuthService_TOKEN, ICliAuthorizationService_TOKEN, ICliBootLog_TOKEN, ICliBootMetrics_TOKEN, ICliCommandGuard_TOKEN, ICliCommandOffers_TOKEN, ICliCommandProcessorRegistry_TOKEN, ICliCompletionProvider_TOKEN, ICliDiagnostics_TOKEN, ICliDragDropService_TOKEN, ICliEventBus_TOKEN, ICliFilePickerProvider_TOKEN, ICliFileSystem_TOKEN, ICliFileTransferService_TOKEN, ICliGroupsStoreService_TOKEN, ICliHistoryRedactors_TOKEN, ICliHttpClient_TOKEN, ICliKeyValueStore_TOKEN, ICliModuleRegistry_TOKEN, ICliPermissionRegistry_TOKEN, ICliPermissionService_TOKEN, ICliProcessRegistry_TOKEN, ICliSecretStore_TOKEN, ICliServerAuthService_TOKEN, ICliServerAuthTokenProvider_TOKEN, ICliServerManager_TOKEN, ICliSessionsService_TOKEN, ICliSyntaxHighlighterRegistry_TOKEN, ICliTranslationService_TOKEN, ICliUserEventService_TOKEN, ICliUserSessionService_TOKEN, ICliUsersStoreService_TOKEN, ICliWasmAccelerator_TOKEN, LIBRARY_VERSION, LightTheme, OLD_SERVER_MESSAGE, ObjectDescriber, PANEL_CUSTOM_COLOR_KEYS, PANEL_CUSTOM_THEME, PANEL_THEME_MODES, ServerVersionNegotiator, apiVersionRefusal, appendQueryParams, bootCliModule, buildServerWebSocketUrl, builtInThemesLoaded, clearTerminalLine, cliAccessMetadataGuards, cliAuthorize, cliCanAccess, cliDefaultServer, cliEvaluateAccess, cliHasPermission, cliMergePermissions, cliMissingPermissions, cliPermissionMatches, cliRequireAuthGuard, cliRequiredGroupsGuard, cliRequiredPermissionsGuard, colorFirstWord, colorSchemeOf, colorizeJson, compareVersions, constants, createCliToken, createInjectionToken, createWorkerService, currentInjection, customPanelTheme, delay, derivePanelColors, derivePanelThemeStyles, dropInjectionTargets, enums, escapeControl, escapeJsonForTerminal, formatJson, getBuiltInThemes, getConfigValue, getFileSystem, getParameterValue, getPluginConfigValue, getRightOfWord, highlightTextWithBg, holdPageRegistry, initializeBrowserEnvironment, isApiVersionRefused, isCliAccessDeniedError, isCliFileSystemError, isJsonOutput, isLazyCommand, isPanelThemeChoice, joinShellWords, lazyCommands, loadBuiltInThemes, loadPanelCustomColors, loadPanelFloatingRect, loadPanelPosition, loadPanelTheme, matchesEventPattern, minVersionOfRange, nextPanelPosition, normalizeHexColor, normalizePanelCustomColors, normalizePath, panelColorStyles, prefersDarkScheme, quoteShellWord, readLookCache, readThemeCache, registerInjectionTarget, requireFileSystem, resetLookCacheForSpecs, resolveConfigurationCategories, resolveHeaders, resolveLook, resolvePanelTheme, resolveServerHeaders, resolveServerWebSocketUrl, runCommand, satisfiesMinVersion, satisfiesRangeOffline, satisfiesVersionRange, savePanelCustomColors, savePanelFloatingRect, savePanelPosition, savePanelTheme, setPageRegistry, splitShellWords, stripAnsi, stripControlChars, themeForName, toQueryString, translateChoiceLabel, translateCommandDescription, translateExample, translateLongDescription, translateOptionDescription, translateOptionExample, translatorForLocale, truncateAnsi, truncateToWidth, unquoteRawArgument, utils, visibleLength, withLocale, writeExamples, writeHint, writeHintLine, writeJsonResult, writeLookCache, writeThemeCache, writeUsage, writeWrapped };
+export type { CliAccessAction, CliAddUser, CliBackgroundServiceStatus, CliBackgroundServiceType, CliBootMetrics, CliBootOptions, CliBranding, CliBuiltInThemes, CliCommandCategory, CliCommandDescription, CliCommandGuardResult, CliCommandResult, CliCompletionItem, CliDateOptions, CliDescribeOptions, CliDiagnosticsService, CliDiagnosticsSnapshot, CliEmitOptions, CliEngineSnapshot, CliEvent, CliEventData, CliEventHandler, CliEventMap, CliEventType, CliFactoryProvider, CliFileEntry, CliFileKind, CliFilePickerOptions, CliFileResult, CliFileStat, CliFileSystemErrorCode, CliFileWriteOptions, CliFormField, CliFormFieldKind, CliFormOptions, CliFullScreenOptions, CliHeadersProvider, CliHelpRow, CliHiddenServerCommand, CliHttpRequestOptions, CliImageOptions, CliLazyCommandManifest, CliLazyCommandsModule, CliLineOptions, CliLook, CliMultiSelectOption, CliMultiSelectOptions, CliNotification, CliNotificationLevel, CliNumberOptions, CliOptions, CliPackageSource, CliPanelColorScheme, CliPanelColors, CliPanelConfig, CliPanelCustomColors, CliPanelHideAlignment, CliPanelPaneDirection, CliPanelPaneState, CliPanelPosition, CliPanelRect, CliPanelState, CliPanelTabState, CliPanelTheme, CliPanelThemeChange, CliPanelThemeInput, CliParameterDescription, CliPasswordOptions, CliPercentageProgressBarUpdateValueOptions, CliPermissionDefinition, CliProcessCommand, CliProcessorMetadata, CliProvider, CliResolvedPanelTheme, CliRunCommand, CliRunOptions, CliSearchOptions, CliSearchSource, CliSelectOption, CliSelectOptions, CliServerAction, CliServerCapabilities, CliServerCellValue, CliServerColumn, CliServerColumnType, CliServerCommandDescriptor, CliServerConfig, CliServerHealthCheckOptions, CliServerIconName, CliServerKeyValueEntry, CliServerOutput, CliServerPrompt, CliServerPromptAnswer, CliServerPromptField, CliServerPromptKind, CliServerResponse, CliServerSpan, CliServerTablePage, CliServerTone, CliServerTreeNode, CliServiceEventHandler, CliServiceExecutionMode, CliServiceLogLevel, CliState, CliStateConfiguration, CliStateScope, CliStateStoreOptions, CliStep, CliStepsOptions, CliTableOptions, CliTextAnimatorOptions, CliTextOptions, CliTheme, CliThemeCategory, CliThemeInfo, CliToken, CliTypeProvider, CliUpdateUser, CliValueProvider, CliViewCell, CliViewColumn, CliViewStatus, CliViewStyle, CliViewTab, CliViewTableOptions, CliViewTabsOptions, CliViewTask, CliViewTaskList, CliViewTreeNode, CliWorkerInboundMessage, CliWorkerOutboundMessage, CustomEventType, ICliAuditEntry, ICliAuditService, ICliAuthService, ICliAuthorizationService, ICliBackgroundService, ICliBackgroundServiceInfo, ICliBackgroundServiceRegistry, ICliBootLog, ICliBootMetricsProvider, ICliClipboard, ICliCommandAuthor, ICliCommandChildProcessor, ICliCommandControls, ICliCommandExecutorService, ICliCommandGuard, ICliCommandKey, ICliCommandOffers, ICliCommandParameterDescriptor, ICliCommandProcessor, ICliCommandProcessorRegistry, ICliCompletionContext, ICliCompletionProvider, ICliConfigurableModule, ICliConfigurationOption, ICliDiagnostics, ICliDragDropService, ICliEventBus, ICliExecutionContext, ICliExecutionProcess, ICliFileEntry, ICliFilePickerProvider, ICliFileSystem, ICliFileTransferService, ICliGlobalParameterHandler, ICliGroup, ICliGroupsStoreService, ICliHistoryRedactors, ICliHttpClient, ICliInputReader, ICliKeyValueStore, ICliLazyCommandProcessor, ICliLogger, ICliManagedInterval, ICliManagedTimer, ICliModule, ICliModuleRegistry, ICliNotifier, ICliOutputView, ICliOwnership, ICliPanelRef, ICliPercentageProgressBar, ICliPermissionRegistry, ICliPermissionService, ICliPingServerService, ICliPrincipal, ICliProcessEntry, ICliProcessRegisterOptions, ICliProcessRegistry, ICliProcessorHook, ICliProgressBar, ICliProtectedResource, ICliSecretStore, ICliServerAuthService, ICliServerAuthTokenProvider, ICliServerConnection, ICliServerManager, ICliServiceContext, ICliServiceEvent, ICliServiceLogEntry, ICliServiceProvider, ICliSessionInfo, ICliSessionsService, ICliSpinner, ICliStateStore, ICliSyntaxHighlightEngine, ICliSyntaxHighlighterRegistry, ICliTerminalWriter, ICliTextAnimator, ICliTranslationService, ICliUser, ICliUserCredentials, ICliUserEvent, ICliUserEventService, ICliUserSession, ICliUserSessionService, ICliUsersStoreService, ICliWasmAccelerator, ISyntaxHighlightRule, ISyntaxHighlighter, ISyntaxTheme, LineState, Package, ServerVersionInfo, WorkerServiceContext };

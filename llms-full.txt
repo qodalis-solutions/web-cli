@@ -54,9 +54,18 @@ Since 3.0 the engine is small and everything else is a plugin. The engine `@qoda
 <CliPanel options={{ branding: { name: 'RateBell CLI', icon: '/favicon.svg' }, servers: [...] }} />
 ```
 
-- `name` replaces "Web CLI" and the Qodalis CLI art in the welcome banner and the startup log, and "CLI" in the panel's header and hide tab (React, Vue, Angular).
+- `name` replaces "Web CLI" in the welcome banner and the startup log (under `look: 'legacy'` also the Qodalis CLI art), and "CLI" in the panel's header and hide tab (React, Vue, Angular).
 - `icon` (an image URL: http(s), a path, or a `data:image` URL) replaces the panel's terminal glyph.
-- The copyright line, the documentation link and `version` stay Qodalis CLI's; `version` adds the name as an `App` row.
+- The copyright line and the documentation link of the legacy banner, and `version`, stay Qodalis CLI's; `version` adds the name as an `App` row.
+
+### The look
+
+`look` (on `CliOptions`, and on `CliPanelConfig`, the wrappers' `CliPanelOptions`, for every pane) is `'modern'` (default) or `'legacy'`, the 3.6 look. Hosts pass it like any option: `options={{ look: 'legacy' }}`.
+
+- **Themes:** `default` and `light` have new palettes. The 3.6 ones are the themes `legacy` and `legacyLight` (listed under the modern look); under `look: 'legacy'`, `default` and `light` are the 3.6 palettes. `DefaultTheme` and `LightTheme` (cli-core) hold the new values. The themes `legacy` and `legacyLight` come from `loadBuiltInThemes()` (they are not package exports); `themeForName(name, look, themes)` gives the colors of a built-in name under a look. `CliPanelModernPalettes` sits beside `CliPanelPalettes` (unchanged, the legacy chrome), and `resolvePanelTheme(theme, prefersDark, look)` takes the look; under the legacy look it needs `await loadBuiltInThemes()` first for `default`, `light`, `dark` and `auto` too. The cached first-paint theme is kept per look: a cache from 3.6 is not used under the modern look.
+- **Welcome banner:** one line, `Qodalis CLI <version> · type help to start` (the host's `branding.name` replaces "Qodalis CLI"). `look: 'legacy'` writes the 3.6 banner. `welcome.message` and `show` are unchanged.
+- **Prompt:** `path ❯`. The user name is muted and dropped under 60 columns, a context processor is shown in the accent colour, and `❯` is red after a failed command (130 after Ctrl+C or Esc). `look: 'legacy'` keeps `user:path$ `. A test or script that waits for `$ ` must wait for `❯`, or set `look: 'legacy'`.
+- **User setting:** `configure set system.look modern|legacy` wins over the host's option and applies on reload. Unset shows `(host default)`. The resolved look is `engine.look` and `context.options.look`.
 
 ### Panel and terminal themes
 
@@ -85,9 +94,20 @@ const { dark } = useAppSettings();
 
 - The host's `theme` is the default. A theme the user applies with the `theme` command (`theme apply dracula`, `theme set`, `theme import`) wins over it, is saved, and restyles the panel too; `theme reset` returns to the host's theme, which follows the host again from then on. Without a host `theme`, the terminals keep the user's saved theme and the panel uses the dark palette (or, with `syncTheme: true`, colors derived from the terminal).
 - **Theme picker**: the panel's header has a theme button (a Theme group in the ⋮ menu of a narrow panel) with Auto, Light, Dark, Custom and, under "More themes", the terminal themes. A pick restyles the panel and all its terminals, is remembered in `localStorage` and wins over the host's `theme` on the next load; the host's next `theme` change (or `setTheme()`) applies again and forgets it. **Custom** shows color pickers for background, text and accent (starting from the current look, kept for the next time). The picker and the `theme` command share the command's saved state: a terminal theme is saved as `theme apply <name>`, Custom as custom colors, Auto/Light/Dark clear it as `theme reset` does; `theme apply` checks that theme in the picker, `theme set` shows its colors under Custom, `theme reset` returns the panel to the host's theme. The panel reports a pick as `{ theme, scheme, colors? }`: `(themeChange)` in Angular, `onThemeChange` in React, `@theme-change` in Vue, `callbacks.onThemeChange` on `CliPanelController` (`controller.pickTheme(name, colors?)` and `setCustomThemeColor(key, '#rrggbb')` pick from code). The host's own theme changes do not fire it. `themePicker: false` hides the picker.
-- **Send key** (phones): the panel's keyboard button (Send key in the ⋮ menu of a narrow panel) lists the keys phone keyboards lack: Ctrl+C, Ctrl+L, Ctrl+A/E/U/K/W/Y/D, Esc, Tab, Shift+Tab, ↑/↓ (history), and "Ctrl + key" (the next letter typed gets Ctrl; the button shows it). The keys of the full-screen command running (its `controls.keys`, e.g. nano's Save and Exit) come first. Keys are sent as real keydowns to the active terminal, which keeps the focus. `sendKeys: false` hides it. The same helpers are exported for hosts with their own key bars: `sendTerminalKey`, `sendTerminalKeyPress`, `CLI_SEND_KEYS`, `CLI_KEY_PRESSES`, `ctrlLetterPress`, `CliStickyModifier`, `applyStickyCtrlToKeyboard`.
+- **Send key** (phones): the panel's keyboard button (Send key in the ⋮ menu of a narrow panel) lists the keys phone keyboards lack: Ctrl+C, Ctrl+L, Ctrl+A/E/U/K/R/W/Y/D (Ctrl+K deletes to the end, or opens the command palette on an empty line; Ctrl+R searches the history), Esc, Tab, Shift+Tab, ↑/↓ (history), and "Ctrl + key" (the next letter typed gets Ctrl; the button shows it). The keys of the full-screen command running (its `controls.keys`, e.g. nano's Save and Exit) come first. Keys are sent as real keydowns to the active terminal, which keeps the focus. `sendKeys: false` hides it. The same helpers are exported for hosts with their own key bars: `sendTerminalKey`, `sendTerminalKeyPress`, `CLI_SEND_KEYS`, `CLI_KEY_PRESSES`, `ctrlLetterPress`, `CliStickyModifier`, `applyStickyCtrlToKeyboard`.
 - The dropdowns and the context menu use the theme too. Stylesheets can override the CSS variables (`--cli-panel-bg`, `--cli-panel-accent`, `--cli-panel-font`, `--cli-panel-radius`, ... listed at the top of `@qodalis/cli-panel/assets/cli-panel.css`).
-- `resolvePanelTheme(theme, prefersDark)` and `CliPanelPalettes` (from `@qodalis/cli-core`) give the resolved CSS variables and terminal theme, for hosts that style other parts of the page to match. Only the default and light themes ship in the first download: `await loadBuiltInThemes()` (cli-core) before `resolvePanelTheme` resolves any other built-in name, and `getBuiltInThemes()`, `BuiltInThemeNames` and `DefaultTheme`/`LightTheme` replace the removed `DefaultThemes`/`DefaultThemeInfos`. The last applied theme's colours are cached in `localStorage`, so a saved theme shows from the first paint.
+- **Floating dock**: `position: 'floating'` (`CliPanelConfig.position`, also in the panel's position menu and `setPosition('floating')`) makes the panel a window: drag it by the bare header (not from a button, tab or menu), resize it from the grip in the bottom-right corner, 720 × 420 px at the bottom right with a 24 px margin at first (`floating: { width, height }` sets the initial size). The rectangle is remembered in `localStorage` (`cli-panel-floating-rect`, next to `cli-panel-position`), clamped to the viewport (also after a window resize; a corrupt or oversized saved rectangle is clamped or ignored). Collapse shows the header only, in place; maximize covers the viewport and restore returns to the rectangle. Under 640 px of viewport width it behaves as `bottom`. `CliPanelSnapshot.position` keeps `'floating'`, `effectivePosition` says where the panel is laid out, `floatingRect` is its rectangle. The position cycle is bottom, right, top, left, floating. `'floating'` joins the type `CliPanelPosition`: code that switches over every position needs a case.
+- **Stacked panes**: a tab's panes are side by side (`row`, the default) or stacked (`column`), one direction per tab (no grids). The tab menu has `Split Right`, `Split Down` and `Rotate Panes`; in code `splitPane(tabId, 'column')` (the direction counts only for the first split, later splits follow the tab) and `rotatePanes(tabId)` (flips the direction, each pane keeps its share). `getState()` reports `CliPanelTabState.direction` and `CliPanelPaneState.heightPercent`. The tab's dot covers every pane: running when any pane runs, red when the last command of any pane failed (`CliPanelTabStatus.failed`); the red stays until the next command starts in that pane, or until the tab is selected or left.
+- **Styling contract** (what a host may rely on; everything else in the stylesheet, such as class names, markup and element order, is internal and may change in any release): the variables `--cli-panel-bg`, `-header-bg`, `-border`, `-text`, `-text-secondary`, `-accent`, `-danger`, `-shadow`, `-font`, `-radius`, `-header-size`, `-bottom-offset`, `--cli-btn-hover-bg`, `--cli-btn-active-bg`, `--cli-status-idle|running|error|neutral|glow`, and the newer `--cli-panel-tab-bg`, `-tab-text`, `-tab-active-bg`, `-tab-active-text` (tabs), `--cli-panel-divider` (separators inside the panel), `--cli-panel-overlay-bg` (menus and dropdowns), `--cli-panel-focus-ring`, `--cli-panel-z-index` (panel and hide tab; menus sit 100 above) and `--cli-status-glow-tint`. An unset new variable falls back to what the panel used before (the tab text to `--cli-panel-text-secondary`, the divider to `--cli-panel-border`, ...). The root element `.cli-panel-wrapper` carries `data-position` (`bottom|top|left|right|floating`; a floating panel on a viewport under 640 px wide is docked at the bottom and reads `bottom`), `data-state` (`open|collapsed|maximized|hidden`; the wrapper stays in the page, hidden, while the hide tab shows) and `data-theme` (`dark|light`); `panelRootAttributes(snapshot)` of `@qodalis/cli-panel` returns them, and the Angular, React and Vue panels bind it. Menus, dropdowns, the context menu and the hide tab are rendered outside `.cli-panel-wrapper`, so a variable set only on the wrapper does not reach them: set it on `:root` (or on the whole selector list of the stylesheet header). Example: `:root { --cli-panel-tab-active-bg: #1f2937; --cli-panel-tab-active-text: #fff; --cli-panel-divider: transparent; --cli-panel-z-index: 5000; }` and `.cli-panel-wrapper[data-state='collapsed'] { opacity: .9; }`. Inline theme values win over a stylesheet.
+- `resolvePanelTheme(theme, prefersDark, look?)` and `CliPanelModernPalettes` / `CliPanelPalettes` (modern and legacy look; from `@qodalis/cli-core`) give the resolved CSS variables and terminal theme, for hosts that style other parts of the page to match. Only the default and light themes ship in the first download: `await loadBuiltInThemes()` (cli-core) before `resolvePanelTheme` resolves any other built-in name, and `getBuiltInThemes()`, `BuiltInThemeNames` and `DefaultTheme`/`LightTheme` replace the removed `DefaultThemes`/`DefaultThemeInfos`. The last applied theme's colours are cached in `localStorage`, so a saved theme shows from the first paint.
+
+### Panel tabs
+
+The panel's tabs drag to reorder, reopen after closing (`Reopen Closed Tab`, the last 10) and, when they do not fit, scroll with a `⌄` button that lists them all. Three props of `CliPanel` / `<cli-panel>` (not part of `options`) control them: `persistTabs` (default `false`) restores the tabs (titles, order, active tab, pane layout) after a reload from `localStorage` (`qodalis-cli-panel:tabs:<panelId>`; running commands and the scrollback are not kept), `panelId` (default `default`) names the panel in that key so several panels on one page keep their own tabs, and `tabShortcuts` (default `true`) turns on the keys while focus is in the panel: Alt+1…8 activate a tab, Alt+9 the last one, Alt+T opens a tab, Alt+W closes the active one, Alt+Shift+T reopens the last closed one, Alt+Shift+←/→ move the active tab. Each is read once, at mount.
+
+```tsx
+<CliPanel persistTabs panelId="main" options={{ position: 'bottom' }} />
+```
 
 ### Phones
 
@@ -406,6 +426,7 @@ export const deployModule: ICliModule = {
 | Member | Use |
 |---|---|
 | `writer: ICliTerminalWriter` | Output (`writeln`, `writeSuccess`, `writeError`, tables, JSON, ...). |
+| `view: ICliOutputView` | Output helpers in the CLI's one style: `table`, `keyValue`, `tree`, `list`, `section`, `error`, `hint`, `tasks`, `badge`. See "Output helpers". |
 | `reader: ICliInputReader` | Interactive prompts (`readLine`, `readConfirm`, `readSelect`, ...). |
 | `progressBar: ICliPercentageProgressBar` | `show(text?)`, `update(percent, { type?: 'replace' \| 'increment' })`, `setText`, `complete()`, `hide()`. |
 | `spinner?: ICliSpinner` | `show(text?)`, `setText(text)`, `hide()`. |
@@ -452,7 +473,7 @@ async processCommand(command: CliProcessCommand, context: ICliExecutionContext):
 
 ### Writer API
 
-`context.writer` (`ICliTerminalWriter`) writes text, colors, tables, lists, JSON, boxes and links to the terminal.
+`context.writer` (`ICliTerminalWriter`) writes text, colors, tables, lists, JSON, boxes and links to the terminal. For tables, key/value blocks, trees, lists and errors prefer `context.view` (next section); these writer methods still work and keep their look.
 
 ```typescript
 import { CliForegroundColor } from '@qodalis/cli-core';
@@ -479,8 +500,84 @@ w.writeIndented('indented', 2);                      // 2 spaces per level
 w.writeToFile('report.txt', 'content');              // browser download
 ```
 
+**Images and links**
+
+```typescript
+await w.writeImage(canvas, { alt: 'bar chart of 3 values', width: 64, height: 16 });  // width and height in terminal cells
+await w.writeImage(blob);                      // a Blob, a canvas, or a data:, blob: or http(s) URL
+w.writeLink('Docs', 'https://cli.qodalis.com');
+```
+
+- `writeImage(source, options?)` draws the image in the terminal (it scrolls and clears with the text). Without `width` and `height` the image has its natural size, at most the terminal's width and 20 rows; one of them given, the other follows the aspect. Limits: a blob or download over 4 MiB is refused (the text is written instead); a picture with 16 million pixels or more, or a side over 4096 px, is scaled down, and a scaled or re-encoded picture over 4 MiB is retried at half the size (four times at most); a header that claims over 100 million pixels is refused before anything is decoded. PNG, GIF and JPEG bytes are sent as they are (a JPEG's Exif orientation is respected); other formats (WebP, AVIF, ...) are decoded and re-encoded, a JPEG as a JPEG and the rest as PNG. A canvas is scaled the same way.
+- **Always `await` it.** It never rejects: where the image cannot be drawn (a pipe, a file, `$(...)`, a terminal without a pixel size, a failed load) it writes the text `[image: <alt>]` (`[image]` without an alt) instead. Give every image an `alt`.
+- **What a pipe receives:** the fallback text, unless the command calls `context.process.output(data)`: explicit output replaces what was captured and does not print. So a command with "data for programs, a picture for people" calls `context.process.output(text)` and writes only the image to the terminal (`chart bar` does it, and `--text` writes the characters).
+- The terminal loads the image addon when the first image is written. Once a terminal has shown an image, later output from any source can draw inline images within the limits: 8 MiB per image sequence, 32 MB kept per terminal.
+- Hand-written writers (`ICliTerminalWriter` doubles) must implement `writeImage`; in specs `CliTestHarness` records `harness.images` (`{ alt?, width?, height? }`) and writes the fallback text.
+- Links: `writeLink` (OSC 8) and plain URLs open on click in a new tab without a confirm dialog; only `http`, `https` and `mailto` open, other schemes are ignored. Hovering an OSC 8 link shows where it goes.
+
 - Colors: `CliForegroundColor` / `CliBackgroundColor` enums (`Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `White`, `Reset`).
 - Use `\r\n` or `writeln` for new lines; xterm needs carriage returns with raw `write`.
+
+### Output helpers (`context.view`)
+
+`context.view` (`ICliOutputView`, from `@qodalis/cli-core`) draws tables, key/value blocks, trees, lists, sections, errors and hints in the CLI's one style. Needs a host on Qodalis CLI 3.7 or later. **Always `await` a call**: the view loads its renderer lazily, and a call writes all its lines before its promise resolves.
+
+```typescript
+// Table: columns are strings or { header, align?, truncate?, optional?, minWidth? }; cells are text, numbers or { text, status?, link?, style? }
+await context.view.table(
+    [
+        { header: 'Name', truncate: 'end' },             // shortened with … on a narrow terminal
+        { header: 'Size', align: 'right' },
+        'Status',
+        { header: 'Note', optional: true },              // dropped from the right when the table does not fit
+    ],
+    [
+        ['cli-guid', 1200, { text: 'loaded', status: 'success' }, 'core'],
+        ['cli-files', 5400, { text: 'failed', status: 'error' }, null],   // null, undefined and '' draw a muted –
+    ],
+    { title: 'Packages', footer: '2 packages', empty: 'No packages' },
+);
+await context.view.keyValue({ Server: 'local', Status: { text: 'connected', status: 'success' } }, { title: 'Server' });
+await context.view.tree([{ label: 'server', children: [{ label: 'list', detail: 'Linked servers' }, { label: 'health' }] }]);
+await context.view.list(['one', 'two'], { ordered: true });
+await context.view.section('Details');
+await context.view.error('Could not reach the server', { detail: 'connect ECONNREFUSED', hint: 'Try: server health local' });
+await context.view.hint('Run help to see every command');
+
+// Task list: a live block, redrawn in place; always await tasks() and always call done()
+const list = await context.view.tasks({ title: 'Installing 3 packages' });
+const guid = list.add('cli-guid');                       // pending
+const files = list.add('cli-files');
+const users = list.add('cli-users');
+guid.start('fetching');                                  // running, with a spinner
+guid.succeed('3.7.0');                                   // done, the note is shown after the label
+files.progress(0.62, 'downloading');                     // running, with a bar (0 to 1)
+files.fail('not found');                                 // failed
+users.skip('already installed');                         // skipped
+const { succeeded, failed, skipped } = await list.done(); // final block; tasks still pending or running become skipped
+
+await context.view.ready();                              // loads the renderer; afterwards badge() answers synchronously
+context.view.badge('warning', 'slow');                   // "▲ slow" text for use inside a line or a cell
+
+// Tabs: several views, one shown at a time (←/→ or Tab switch, 1–9 jump, ↑/↓ scroll, q closes)
+const shown = await context.view.tabs([
+    { title: 'Overview', render: (view) => view.keyValue({ Status: 'running', Mode: 'worker' }) },
+    { title: 'Logs', badge: '12', render: (view, writer) => lines.forEach((l) => writer.writeln(l)) },
+], { title: 'services · ticker', initial: 0, onChange: (index) => {} });   // number (the tab shown when it closed) | null (Ctrl+C)
+```
+
+- **Tabs** (`context.view.tabs`): a tab is `{ title, badge?, render(view, writer) }`; `render` draws with the same `view` methods (and the terminal's own writer: text, colours, tables, lists, key/values, links) and runs once, the first time the tab is shown and again when the terminal's width changed (never two renders of a tab at once; the old lines stay until the new ones are ready). The view is drawn on the alternate screen (a full-screen program, like a pager), so while it is open `context.reader.read*` and a nested `view.tabs` reject with `Not available while a tabbed view is open`. While it runs the tab shows `◐ Loading…` and the other tabs stay usable; a `render` that throws shows `✕ <message>` in that tab only. `writeImage`, `writeToFile` and `tasks()` are not available inside a tab. Closing with `q`, Enter or Esc prints the tab that was showing on the normal screen as if the command had printed it; Ctrl+C prints `✕ <title>  cancelled` and resolves `null`. Captured output (a pipe, a file, `$(...)`) and a single tab print every tab under `view.section(title)` with no frame and resolve `0`; no tabs resolves `null`. Always `await` it.
+
+- A cell object can carry `plain`, what programs receive when the output is captured (default: `text`): `{ text: 'NULL', style: 'muted', plain: '' }` draws a muted `NULL` on a terminal and an empty field in a pipe.
+- Statuses: `success`, `running`, `pending`, `warning`, `error`, `off`. The label is always written, so colour is never the only signal.
+- **Narrow terminals:** a table shrinks the columns marked `truncate` (down to `minWidth`, default 6), then drops `optional` columns from the right, then folds every row into a record (`header  value` lines). Key/value wraps long values under their column, a tree shortens details before labels. Widths are visible widths; wide characters count as two cells.
+- **Never make a column `optional` or `truncate` if the user must type its value next** (an id, a name to pass to another command). Keep those columns whole.
+- **Pipes, files and `$(...)`:** the same calls write plain data for programs, no colour and no truncation: a table is its header line and one line per row with cells joined by two spaces (no rule, no padding, empty cells empty); key/value is `key: value` lines; a list is its items; a section is its title; a badge is `● label`; a link is `text (url)`. A `hint` writes nothing. `error` goes through the error channel like `writer.writeError`: never captured into pipe data, a file or `$(...)`, counted as an error, and written as plain text to `2>`.
+- **Task lists (`view.tasks`):** each task is pending (`○`), running (a spinner, or a 12-cell bar after `progress()`), done (`✓`), failed (`✕`) or skipped (`–`). Calls on a task after it finished, or after `done()`, are ignored. One live list per context: a second `tasks()` call returns the live one. One live block per terminal: a list another context starts meanwhile writes one line per finished task. While it is live, normal output (`writer.writeln`, `view.table`) goes above the block, and input is ignored as while a progress bar shows; write through `context.writer`, not to the terminal directly. Ctrl+C turns running tasks into failed ones with the note `cancelled` and drops pending ones. If a command ends without `done()` the list is finalised (unfinished tasks are skipped). After a resize that shrinks a tall list, rows that had already wrapped off the top may remain in the scrollback. When there are more tasks than the screen holds, finished ones scroll into the normal output and the block keeps the running and pending ones (`… and N more`). Pipes, files, `$(...)` and terminals narrower than 30 columns get one line per finished task (`✓ label  note`, no colour when captured) and no block. The call rejects with an `Error` when the output helpers cannot load (there is no fallback drawing); no `ICliOutputView` double may leave `tasks` out. In tests, `harness.tasks` lists each list with the final state of its tasks.
+- Use it for work on several items (`pkg add a b c` does); one item keeps `progressBar` or `spinner`, which are unchanged.
+- When a command has a better machine form than these lines, also call `context.process.output(data)`; it is what the next command in a pipe receives.
+- If the renderer cannot load (offline), the view falls back to the writer methods (`writeTable`, `writeKeyValue`, `writeList`, plain lines), so output is never lost.
+- The writer methods (`writeTable`, `writeKeyValue`, ...) are unchanged and still work.
 
 ### Input reader
 
@@ -511,6 +608,53 @@ const count = await context.reader.readNumber('Count:', { min: 1, max: 10, defau
 const date = await context.reader.readDate('Due date:', { format: 'YYYY-MM-DD', min: '2026-01-01' });
 const files = await context.reader.readFile('Pick a file', { multiple: false });  // CliFileResult[] | null
 ```
+
+More options and four more controls (all optional, old calls keep working; the list below is the whole reader):
+
+```typescript
+// readLine: suggestions (Tab or → takes the ghost text), errors while typing, a length limit ("12/12")
+const fw = await context.reader.readLine('Framework: ', {
+    suggestions: ['Angular', 'React', 'Vue'],      // or (value) => string[] | Promise<string[]>
+    validateOnType: true,
+    maxLength: 12,
+});
+// readPassword: Ctrl+R shows or hides the text; validate runs on Enter
+const secret = await context.reader.readPassword('Secret: ', { reveal: true, validate: (v) => (v.length < 6 ? 'At least 6 characters' : null) });
+// readSelect / readMultiSelect: pageSize (window), Home/End/PageUp/PageDown, "8–14 of 42";
+// multi-select: min / max, `a` toggles all, `i` inverts (Ctrl+A / Ctrl+I while searchable)
+const tools = await context.reader.readMultiSelect('Tools:', options, { min: 2, max: 4, pageSize: 7 });
+// readNumber: step for ↑/↓, slider: true draws a track (needs min and max)
+const volume = await context.reader.readNumber('Volume:', { min: 0, max: 100, default: 40, slider: true });
+// readDate shows a month grid (←/→ day, ↑/↓ week, PageUp/PageDown month, `t` today); min and max dim the days outside
+// readText: several lines. submit 'enter' (default): Enter sends, Shift+Enter / Alt+Enter / Ctrl+J add a line;
+// 'ctrl-enter': Enter adds a line, Ctrl+Enter or Ctrl+D sends. maxLines (default 10) scrolls the rest
+const notes = await context.reader.readText('Notes:', { placeholder: 'What happened?', maxLines: 6, submit: 'enter' });
+// readSearch: the options come from a function called as the person types (debounced, default 150 ms).
+// A newer query aborts the older signal; a late answer is dropped; a rejection shows as the error row
+const user = await context.reader.readSearch('User:', async (query, signal) => {
+    const users = await context.http.get<{ id: string; name: string }[]>(`https://api.example.com/users?q=${encodeURIComponent(query)}`);
+    return signal.aborted ? [] : users.map((u) => ({ label: u.name, value: u.id }));
+}, { minChars: 2, allowCustom: false });                // string | null (the typed text with allowCustom)
+// readForm: one form for several values (Tab / Shift+Tab move, Enter goes on, Ctrl+S submits, Esc cancels).
+// kinds: text, password, number, confirm, select, multiselect, date, textarea. A field has required, default, placeholder,
+// help (a dim line while current), options (select kinds), min / max (a number, or YYYY-MM-DD for date),
+// validate(value, values) => string | null, when(values) => boolean (a hidden field is not returned).
+// section: 'Account' groups fields as tabs (Ctrl+← / Ctrl+→ or PageUp / PageDown switch; Tab past the last field goes to the next
+// section; submit validates every section and marks those with an error with "!"); fields without one belong to options.generalLabel ('General').
+// Values: string (text, password, textarea, date, select), number or null (number), boolean (confirm), string[] (multiselect)
+const user = await context.reader.readForm('New user', [
+    { name: 'name', label: 'Name', kind: 'text', required: true, help: 'The sign-in name' },
+    { name: 'role', label: 'Role', kind: 'select', default: 'user', options: [{ label: 'User', value: 'user' }, { label: 'Admin', value: 'admin' }] },
+    { name: 'password', label: 'Password', kind: 'password', required: true, when: (v) => v['role'] === 'admin' },
+], { submitLabel: 'Create' });                           // Record<string, unknown> | null
+// readSteps: a short wizard; each step asks with the reader. Esc goes back a step (the old answer is in `values`), on the first step it cancels
+const setup = await context.reader.readSteps([
+    { name: 'project', title: 'Name the project', ask: (r, v) => r.readLine('Project: ', { default: v['project'] as string | undefined }) },
+    { name: 'port', title: 'Choose a port', when: (v) => v['project'] !== 'none', ask: (r) => r.readNumber('Port:', { default: 8080 }) },
+]);                                                      // Record<string, unknown> | null
+```
+
+Every prompt shows the same way: `? Question` with a hint line while open, `✔ Question  answer` when answered and `✕ Question  cancelled` when Esc or Ctrl+C cancelled it, and a prompt never wraps a line it redraws.
 
 ### State store and persistence
 
@@ -734,6 +878,31 @@ controls: ICliCommandControls = {
 - List the most used keys first; `repeat: true` repeats a held key.
 - Without `textInput`, touch hosts close the on-screen keyboard so the command gets the screen (a hardware keyboard keeps working).
 
+### Completion and suggestions
+
+A module may provide an `ICliCompletionProvider` (`priority`, `getCompletions(context)` returning strings). Add the optional `getCompletionItems(context)` to return `CliCompletionItem` objects (`value`, optional `description`, optional `kind`: `'command' | 'option' | 'value' | 'file' | 'history'`); it is asked first, and `getCompletions` is used when it is absent or throws. The first provider with results wins.
+
+```ts
+const provider: ICliCompletionProvider = {
+    priority: 50,
+    getCompletions: (c) => ['prod', 'stage'].filter((v) => v.startsWith(c.token)),
+    getCompletionItems: (c) => {
+        const items: CliCompletionItem[] = [
+            { value: 'prod', description: 'Production', kind: 'value' },
+            { value: 'stage', description: 'Staging', kind: 'value' },
+        ];
+        return items.filter((i) => i.value.startsWith(c.token));
+    },
+};
+```
+
+- **The suggestion list:** while typing a command, sub-command or option (120 ms after the last key, at least one character typed) a small list with descriptions opens at the cursor; Tab opens it for any token with several candidates, values and files included. Keys: Down/Up move, Tab accepts (the first when nothing is selected), Enter accepts only after the selection moved (otherwise the line runs), Esc closes. Descriptions of commands and options come from the registry (translated); give other items a `description` in `getCompletionItems`.
+- **Command palette and history search:** Ctrl+R opens a fuzzy search over the history (newest first); Ctrl+K (Cmd+K on macOS) on an empty line opens a palette of every command and sub-command with its description (`registry.describe()`, translated). Enter puts the choice on the line without running it (a command is followed by a space); Ctrl+R again moves to the next entry; Esc or a click outside closes it. Idle prompt only (no command running, also one started from code; no Shift); Ctrl+K with text still deletes to the end; newlines and tabs of an entry become one space each on the line; hidden server commands appear as `server:command`; with the keyboard up the picker sits at the top of the visible part. `hotkeys` lists both keys. Labels are the keys `cli.overlay.history|commands|empty|hint|filter`.
+- **Setting:** `CliOptions.suggestions` (`'popover'` default, `'list'` for the 3.6 Tab listing) and `configure set system.suggestions popover|list`, which wins over the option and applies at once.
+- **Ghost text:** without a single completion, the dim ghost text is the rest of the newest history entry that starts with the typed text (Right arrow or End accepts).
+- **Look:** the list takes its font from the terminal and its colours from the terminal theme; a host overrides `--cli-overlay-bg`, `--cli-overlay-text`, `--cli-overlay-muted`, `--cli-overlay-accent`, `--cli-overlay-border`, `--cli-overlay-selected-bg`.
+- Text of items is shown as text (no markup, control characters stripped).
+
 ### Extending an existing command
 
 Set `extendsProcessor = true` to wrap a processor registered with the same `command` and delegate to `originalProcessor`.
@@ -896,12 +1065,14 @@ describe('notes', () => {
     it('answers prompts', async () => {
         harness.registerProcessor(new CliGreetCommandProcessor());   // calls readLine then readConfirm
         harness.setReaderResponses('Ada', true);     // consumed in order by readLine, readConfirm, ...
+        // harness.setReaderValidation();             // optional: a `validate` option refuses an answer like the real control (its message goes to stderr, the next answer is tried)
         const result = await harness.execute('greet');
         expect(result.output).toContain('Ada');
     });
 });
 ```
 
+- `harness.views` lists every `context.view` call in order as `{ kind: 'table' | 'keyValue' | 'tree' | 'list' | 'section' | 'error' | 'hint' | 'tasks' | 'tabs', args }`, with `args` the arguments as the command passed them: `expect(harness.views[0]).toEqual({ kind: 'table', args: [['A'], [['1']], undefined] })`. The harness also writes the view's data as plain text, in the shapes a pipe gets (table: header line and one line per row, cells joined by two spaces; `key: value`; list items; no hints), so `result.output` assertions see it. `view.error` goes to `result.stderr` (`[error] ...` for the message, detail and hint), like `writeError`.
 - Result (`CliTestResult`): `stdout: string[]`, `stderr: string[]` (writeError/writeWarning), `output` (stdout joined by `\n`), `exitCode`, `data` (from `process.output`), `tables: { headers, rows }[]`, `lists: string[][]`.
 - Harness API: `registerProcessor(p)`, `registerProcessors([...])`, `registerService(token, value)`, `initializeProcessors()`, `setReaderResponses(...values)`, `setUserSession(session)`, `setUserSessionProvider(fn)`, `execute(line)`, plus `registry`, `executor`, `services`, `translator`.
 - Pipes work: `harness.execute('echo hello | grep hello')`. State is in memory per harness.
@@ -987,7 +1158,7 @@ Everything a command shows is looked up in the language packs (`lang-*` packages
 
 - **Order**: the derived key, then the descriptor's optional `descriptionKey` (also on commands), then the literal `description`.
 - **Option keys are inherited**: `cli.data.options.source.description` serves every sub-command of `data` with a `--source`; `cli.data.saved.options.size.description` serves the `saved` sub-commands; the most specific key wins. Put a key at a parent only when the option means the same thing in every sub-command below it (`--source`, `--json`); an option whose text depends on the command (`--name`, `--version`, `--format`) gets its key on the command that owns it, so a future sub-command with an option of that name cannot pick up the wrong text. Sub-command names `options`, `examples`, `description` and `long_description` are reserved: they would collide with the keys.
-- **Where it shows**: `help`, `help <command>` (description, long description, examples, options, choice labels as `value (label)`), the missing-required-parameter message, `registry.describe()` and `help --json`. Names, aliases, types and values are never translated. Option names in completion are plain identifiers (completion offers no descriptions).
+- **Where it shows**: `help`, `help <command>` (description, long description, examples, options, choice labels as `value (label)`), the missing-required-parameter message, `registry.describe()` and `help --json`. Names, aliases, types and values are never translated. Option names in completion are plain identifiers; the suggestion list shows their (translated) descriptions next to them.
 - **`describe({ locale })`**: by default the current language; `describe({ locale: 'en' })` is always English, which is what an AI plugin should ask for. A language other than the current one is read from the packs already registered, without switching the translator's language: the translation service has an optional `tIn(locale, key, default, params?)` and core exports `translatorForLocale(translator, locale)`, which returns a translator for that language (`undefined` when it is the current language or the service has no `tIn`: use the current translator, or `withLocale(translator, locale, fn)` as the fallback).
 - **Messages of your own** (errors, prompts, confirmations): `context.translator.t('cli.<plugin>.messages.<id>', 'English text with {placeholders}', { placeholder: value })`. Keep the ids and English texts in one table (data-explorer: `automation/messages.ts`) so a spec can check every language pack has every key with the same placeholders (`translations.spec.ts`). Keep `errorCode` and other identifiers untranslated.
 - **Packs**: the ten language packs (`de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `ro`, `ru`, `zh`) hold the strings of plugins that ship with the CLI; a third-party plugin ships its own with `ICliModule.translations`. Technical tokens (`--json`, `@name`, CSV, NDJSON, code) stay in English.
@@ -2888,7 +3059,71 @@ expect(result.stderr.join('\n')).toContain('Not created');      // writeWarning 
 ```
 
 - Every `reader` method resolves `null` on Ctrl+C/Escape: check it before using the value.
+- Pick the control by the shape of the answer: a short value `readLine` (`suggestions`, `validateOnType`, `maxLength`), a secret `readPassword` (`reveal`), a choice `readSelect` / `readSelectInline` / `readConfirm`, several choices `readMultiSelect` (`min`, `max`), a quantity `readNumber` (`step`, or `slider: true` with `min` and `max`), a day `readDate` (month grid), a message or description `readText` (several lines; `submit: 'enter'` for a chat line, `'ctrl-enter'` when Enter should add a line), a choice from a list that is long or lives elsewhere `readSearch`.
+- A search select: give `readSearch` a function `(query, signal) => options`. Return `[]` for a query you stopped caring about when `signal.aborted`; a rejection shows its message under the input and keeps the previous results. `minChars` holds the first call back, `allowCustom: true` accepts the typed text when nothing matches.
+
+```typescript
+const city = await reader.readSearch('City:', async (query) => {
+    const hits = await context.http.get<{ id: string; name: string }[]>(`https://api.example.com/cities?q=${encodeURIComponent(query)}`);
+    return hits.map((c) => ({ label: c.name, value: c.id }));
+}, { minChars: 2, placeholder: 'start typing' });
+if (city === null) return writer.writeWarning('Cancelled');
+
+const notes = await reader.readText('Notes:', { maxLines: 6, validate: (v) => (v.trim() ? null : 'Write something') });
+```
+
+- Several related values: one `readForm` instead of a run of prompts (`kind` per field, `required`, `validate(value, values)`, `when(values)` to show a field only for some answers); it resolves the record or `null`. Ask it only for what the command line did not give: build the `fields` from the missing arguments. A sequence where each answer decides the next question is `readSteps` (Esc goes back a step).
+
+```typescript
+const values = await reader.readForm('New user', [
+    ...(name ? [] : [{ name: 'name', label: 'Name', kind: 'text' as const, required: true }]),
+    { name: 'email', label: 'Email', kind: 'text', required: true, validate: (v) => (/^\S+@\S+$/.test(String(v)) ? null : 'Enter a valid email') },
+    { name: 'active', label: 'Active', kind: 'confirm', default: true },
+]);
+if (values === null) return writer.writeWarning('Cancelled');
+```
+
+- In tests `CliTestHarness.setReaderResponses` queues the answer for every reader method, `readText`, `readSearch`, `readForm` (queue the record) and `readSteps` included.
 - `readConfirm` resolves `boolean | null`; `!confirmed` treats abort as "no".
+
+### Recipe: a command that shows details and a log as tabs
+
+`context.view.tabs` shows several views, one at a time. A tab draws with the same `context.view` methods a command uses; its `render` runs the first time the tab is shown, so a slow tab does not delay the others. Always `await` it. Captured output (a pipe) gets every tab under its title.
+
+```typescript
+import {
+    CliProcessCommand,
+    ICliCommandProcessor,
+    ICliExecutionContext,
+} from '@qodalis/cli-core';
+
+export class CliStatusCommandProcessor implements ICliCommandProcessor {
+    command = 'status';
+    description = 'Show a service as tabs';
+
+    async processCommand(_: CliProcessCommand, context: ICliExecutionContext): Promise<void> {
+        const logs = ['12:00:01 started', '12:00:05 ready'];
+        // ←/→ or Tab switch, 1–9 jump, ↑/↓ scroll, q closes and leaves the shown tab in the scrollback
+        const shown = await context.view.tabs(
+            [
+                {
+                    title: 'Overview',
+                    render: (view) => view.keyValue({ Status: { text: 'running', status: 'running' }, Mode: 'worker' }),
+                },
+                {
+                    title: 'Logs',
+                    badge: String(logs.length),
+                    render: (_view, writer) => logs.forEach((line) => writer.writeln(line)),
+                },
+            ],
+            { title: 'status' },
+        );
+        if (shown === null) context.writer.writeWarning('Cancelled');
+    }
+}
+```
+
+A form groups its fields as tabs with `section` (`{ name: 'email', section: 'Account', label: 'Email', kind: 'text' }`): Ctrl+← / Ctrl+→ switch section, submit checks every section and marks the ones with an error with `!`.
 
 ## Reports
 
