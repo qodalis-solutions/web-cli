@@ -10,6 +10,7 @@ import {
     ICliGlobalParameterHandler,
     CancellablePromise,
     CliForegroundColor,
+    writeHintLine,
     ICliCommandProcessorRegistry,
     ICliProcessRegistry,
     ICliCommandGuard,
@@ -662,14 +663,9 @@ export class CliCommandExecutor implements ICliCommandExecutorService {
                 `Command not found: ${context.writer.wrapInColor(commandName, CliForegroundColor.Cyan)}`,
             );
 
-            context.writer.writeln();
-
-            context.writer.writeInfo(
-                `💡 Type ${context.writer.wrapInColor('help', CliForegroundColor.Cyan)} for a list of available commands`,
-            );
-            context.writer.writeInfo(
-                `📦 Use ${context.writer.wrapInColor('pkg add <name>', CliForegroundColor.Cyan)} to install additional commands`,
-            );
+            const cyan = (text: string) => context.writer.wrapInColor(text, CliForegroundColor.Cyan);
+            writeHintLine(context, `Type ${cyan('help')} for a list of available commands`);
+            writeHintLine(context, `Use ${cyan('pkg add <name>')} to install additional commands`);
 
             this.failProcess(processEntry, context);
 

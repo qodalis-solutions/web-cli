@@ -82,24 +82,12 @@ function visibleLength(text: string): number {
     return text.replace(/\x1b\[[0-9;]*m/g, '').length;
 }
 
-/** `💡 Use <command> to <action>` hint. */
-export function writeHint(
-    context: ICliExecutionContext,
-    command: string,
-    action: string,
-): void {
-    const { writer, translator } = context;
-    const text = `💡 ${translator.t('cli.common.use_hint', 'Use {command} {action}', {
-        command: writer.wrapInColor(command, CliForegroundColor.Cyan),
-        action,
-    })}`;
-    // "ℹ " prefix + the emoji's double width
-    const width = Math.min((context.terminal?.cols ?? 80) - 1, 100) - 3;
-    if (visibleLength(text) + 1 <= width) {
-        writer.writeInfo(text);
-        return;
-    }
-    // Narrow terminal: wrap at words, continuation lines under the text
+/**
+ * A hint line: a dim `→` and the text, wrapped at words on a narrow terminal
+ * with the continuation lines under the text (two cells in).
+ */
+export function writeHintLine(context: ICliExecutionContext, text: string): void {
+    const width = Math.min((context.terminal?.cols ?? 80) - 1, 100) - 2;
     const lines: string[] = [];
     let line = '';
     for (const word of text.split(' ')) {
@@ -111,8 +99,23 @@ export function writeHint(
         }
     }
     if (line) lines.push(line);
-    writer.writeInfo(lines[0]);
-    for (const rest of lines.slice(1)) {
-        writer.writeln(`   ${rest}`);
-    }
+    lines.forEach((l, i) =>
+        context.writer.writeln(i ? `  ${l}` : `\x1b[2m→\x1b[0m ${l}`),
+    );
+}
+
+/** `→ Use <command> to <action>` hint. */
+export function writeHint(
+    context: ICliExecutionContext,
+    command: string,
+    action: string,
+): void {
+    const { writer, translator } = context;
+    writeHintLine(
+        context,
+        translator.t('cli.common.use_hint', 'Use {command} {action}', {
+            command: writer.wrapInColor(command, CliForegroundColor.Cyan),
+            action,
+        }),
+    );
 }

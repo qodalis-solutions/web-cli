@@ -41,6 +41,15 @@ describe('a command that moved to a package', () => {
         expect(text(result)).toContain('pkg add server');
     });
 
+    it('follows an unknown command with two hint lines in the new look', async () => {
+        const result = await harness.execute('zzz');
+        const lines = text(result).split('\n');
+        const at = lines.findIndex((l) => l.includes('Command not found: zzz'));
+        expect(lines[at + 1]).toBe('→ Type help for a list of available commands');
+        expect(lines[at + 2]).toBe('→ Use pkg add <name> to install additional commands');
+        expect(text(result)).not.toMatch(/💡|📦|ℹ/);
+    });
+
     it('leaves an unknown command with the generic message', async () => {
         const result = await harness.execute('zzz');
         expect(text(result)).toContain('Command not found: zzz');
