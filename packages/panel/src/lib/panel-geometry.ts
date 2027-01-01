@@ -1,4 +1,4 @@
-import { CliPanelPosition, CliPanelRect } from '@qodalis/cli-core';
+import { CliPanelPaneDirection, CliPanelPosition, CliPanelRect } from '@qodalis/cli-core';
 import { CliPanelPane, CliPanelViewport } from './panel-types';
 
 export const MIN_PANE_WIDTH_PERCENT = 10;
@@ -106,19 +106,46 @@ export function isCompactHeaderWidth(width: number): boolean {
     return width > 0 && width < COMPACT_HEADER_BREAKPOINT;
 }
 
-/** Scale pane widths so they add up to 100. Returns new pane objects. */
-export function normalizePaneWidths(panes: readonly CliPanelPane[]): CliPanelPane[] {
-    const total = panes.reduce((s, p) => s + p.widthPercent, 0);
+export type PaneSizeKey = 'widthPercent' | 'heightPercent';
+
+/** The property holding a pane's share along a tab's direction. */
+export function paneSizeKey(direction: CliPanelPaneDirection): PaneSizeKey {
+    return direction === 'column' ? 'heightPercent' : 'widthPercent';
+}
+
+/** Scale the shares along `direction` so they add up to 100. Returns new pane objects. */
+export function normalizePaneSizes(panes: readonly CliPanelPane[], direction: CliPanelPaneDirection): CliPanelPane[] {
+    const key = paneSizeKey(direction);
+    const total = panes.reduce((s, p) => s + p[key], 0);
     if (total === 0) return panes.map((p) => ({ ...p }));
     const scale = 100 / total;
-    return panes.map((p) => ({ ...p, widthPercent: p.widthPercent * scale }));
+    return panes.map((p) => ({ ...p, [key]: p[key] * scale }));
+}
+
+/** Give every pane the same share along `direction`. Returns new pane objects. */
+export function distributePaneSizes(panes: readonly CliPanelPane[], direction: CliPanelPaneDirection): CliPanelPane[] {
+    if (panes.length === 0) return [];
+    const key = paneSizeKey(direction);
+    const even = 100 / panes.length;
+    return panes.map((p) => ({ ...p, [key]: even }));
+}
+
+/** Turn a tab to direction `to`: each pane's share moves to the new direction, the cross size becomes 100. */
+export function rotatePaneSizes(panes: readonly CliPanelPane[], to: CliPanelPaneDirection): CliPanelPane[] {
+    const from = paneSizeKey(to === 'column' ? 'row' : 'column');
+    const key = paneSizeKey(to);
+    const cross = from;
+    return panes.map((p) => ({ ...p, [key]: p[from], [cross]: 100 }));
+}
+
+/** Scale pane widths so they add up to 100. Returns new pane objects. */
+export function normalizePaneWidths(panes: readonly CliPanelPane[]): CliPanelPane[] {
+    return normalizePaneSizes(panes, 'row');
 }
 
 /** Give every pane the same width. Returns new pane objects. */
 export function distributePaneWidths(panes: readonly CliPanelPane[]): CliPanelPane[] {
-    if (panes.length === 0) return [];
-    const even = 100 / panes.length;
-    return panes.map((p) => ({ ...p, widthPercent: even }));
+    return distributePaneSizes(panes, 'row');
 }
 
 /**

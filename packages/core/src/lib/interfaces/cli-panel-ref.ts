@@ -52,9 +52,13 @@ export interface ICliPanelRef<TEngine = unknown> {
 
     /**
      * Split the active pane (or a pane within the specified tab) to create
-     * a new pane to the right. Returns the new pane's ID.
+     * a new pane to the right (`row`, the default) or below (`column`).
+     * Returns the new pane's ID. `direction` is used only when the tab has a
+     * single pane; later splits follow the tab.
      */
-    splitPane(tabId?: number): number;
+    splitPane(tabId?: number, direction?: CliPanelPaneDirection): number;
+    /** Side by side becomes stacked and back; the panes keep their shares. No-op with one pane. */
+    rotatePanes(tabId?: number): void;
     /**
      * Close a pane by ID. Searches all tabs for the pane.
      * No-op if the ID does not exist.
@@ -83,13 +87,18 @@ export interface CliPanelState {
     tabs: CliPanelTabState[];
 }
 
+/** How the panes of a tab are laid out: side by side (`row`) or stacked (`column`). */
+export type CliPanelPaneDirection = 'row' | 'column';
+
 export interface CliPanelTabState {
     id: number;
     title: string;
+    direction: CliPanelPaneDirection;
     panes: CliPanelPaneState[];
 }
 
 export interface CliPanelPaneState {
     id: number;
     widthPercent: number;
+    heightPercent: number;
 }

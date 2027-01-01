@@ -7,6 +7,7 @@ import {
     CliPanelConfig,
     CliPanelCustomColors,
     CliPanelHideAlignment,
+    CliPanelPaneDirection,
     CliPanelPosition,
     CliPanelRect,
     CliPanelThemeChange,
@@ -17,16 +18,19 @@ import {
 export interface CliPanelPane {
     id: number;
     widthPercent: number;
+    heightPercent: number;
     /** Snapshot to restore when the pane's engine starts (used by "Duplicate"). */
     snapshot?: CliEngineSnapshot;
 }
 
-/** One tab of the panel: a title and one or more panes side by side. */
+/** One tab of the panel: a title and one or more panes, side by side or stacked. */
 export interface CliPanelTab {
     id: number;
     title: string;
     isEditing: boolean;
     panes: CliPanelPane[];
+    /** Side by side (`row`) or stacked (`column`). */
+    direction: CliPanelPaneDirection;
 }
 
 export interface CliPanelContextMenu {

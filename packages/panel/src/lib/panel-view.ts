@@ -1,6 +1,7 @@
 import {
     CliOptions,
     CliPanelCustomColors,
+    CliPanelPaneDirection,
     CliPanelPosition,
     BuiltInThemeAliases,
     BuiltInThemeNames,
@@ -9,7 +10,7 @@ import {
     PANEL_THEME_MODES,
 } from '@qodalis/cli-core';
 import { CliPanelController } from './cli-panel-controller';
-import { PANEL_POSITIONS } from './panel-geometry';
+import { PANEL_POSITIONS, paneSizeKey } from './panel-geometry';
 import {
     CLOSE_ICON,
     HIDE_ICON,
@@ -22,7 +23,7 @@ import {
     themeIcon,
 } from './panel-icons';
 import { CLI_SEND_KEYS, CliSendKey } from '@qodalis/cli';
-import { CliPanelSnapshot, CliPanelTab, CliPanelTabStatus } from './panel-types';
+import { CliPanelPane, CliPanelSnapshot, CliPanelTab, CliPanelTabStatus } from './panel-types';
 
 /**
  * View helpers shared by the React, Vue and Angular panels: class names,
@@ -121,8 +122,8 @@ export function panelTabDotClass(s: CliPanelSnapshot, tab: CliPanelTab): string 
     return joinClasses('cli-panel-tab-dot', tabDotClass(s.tabStatuses[tab.id]));
 }
 
-export function panesContainerClass(s: CliPanelSnapshot): string {
-    return joinClasses('cli-panel-panes-container', s.paneResizing && 'resizing');
+export function panesContainerClass(s: CliPanelSnapshot, tab?: CliPanelTab): string {
+    return joinClasses('cli-panel-panes-container', s.paneResizing && 'resizing', tab?.direction === 'column' && 'column');
 }
 
 export function paneClass(s: CliPanelSnapshot, tabId: number, paneId: number): string {
@@ -228,8 +229,9 @@ export function panelRootAttributes(s: CliPanelSnapshot): {
     return { 'data-position': s.effectivePosition, 'data-state': state, 'data-theme': s.scheme };
 }
 
-export function paneStyle(widthPercent: number): Record<string, string> {
-    return { flex: `${widthPercent} 1 0` };
+export function paneStyle(pane: number | CliPanelPane, direction: CliPanelPaneDirection = 'row'): Record<string, string> {
+    const share = typeof pane === 'number' ? pane : pane[paneSizeKey(direction)];
+    return { flex: `${share} 1 0` };
 }
 
 /** Menus render outside the panel element, so they carry the theme's variables themselves. */
@@ -650,6 +652,8 @@ export type PanelContextMenuAction =
     | 'rename'
     | 'duplicate'
     | 'split-right'
+    | 'split-down'
+    | 'rotate-panes'
     | 'close'
     | 'close-others'
     | 'close-right'
@@ -666,10 +670,15 @@ export interface PanelContextMenuItem {
 
 export function contextMenuItems(s: CliPanelSnapshot): PanelContextMenuItem[] {
     const single = s.tabs.length <= 1;
+    const tab = s.tabs.find((t) => t.id === s.contextMenu.tabId);
+    const stacked = (tab?.panes.length ?? 0) >= 2;
+    const direction = tab?.direction ?? 'row';
     return [
         { action: 'rename', label: 'Rename', disabled: false, destructive: false, separatorBefore: false },
         { action: 'duplicate', label: 'Duplicate', disabled: false, destructive: false, separatorBefore: false },
-        { action: 'split-right', label: 'Split Right', disabled: false, destructive: false, separatorBefore: false },
+        { action: 'split-right', label: 'Split Right', disabled: stacked && direction !== 'row', destructive: false, separatorBefore: false },
+        { action: 'split-down', label: 'Split Down', disabled: stacked && direction !== 'column', destructive: false, separatorBefore: false },
+        { action: 'rotate-panes', label: 'Rotate Panes', disabled: !stacked, destructive: false, separatorBefore: false },
         { action: 'close', label: 'Close', disabled: false, destructive: false, separatorBefore: true },
         { action: 'close-others', label: 'Close Others', disabled: single, destructive: false, separatorBefore: false },
         { action: 'close-right', label: 'Close to the Right', disabled: false, destructive: false, separatorBefore: false },
@@ -689,7 +698,13 @@ export function runContextMenuAction(controller: CliPanelController, action: Pan
             controller.duplicateTab(tabId);
             break;
         case 'split-right':
-            controller.splitPane(tabId);
+            controller.splitPane(tabId, 'row');
+            break;
+        case 'split-down':
+            controller.splitPane(tabId, 'column');
+            break;
+        case 'rotate-panes':
+            controller.rotatePanes(tabId);
             break;
         case 'close':
             controller.closeTab(tabId);
@@ -718,6 +733,11 @@ export function handleRenameKey(controller: CliPanelController, tabId: number, k
 export function panesContainerWidth(target: EventTarget | null): number {
     const container = (target as Element | null)?.closest?.('.cli-panel-panes-container');
     return container ? container.clientWidth : 1;
+}
+
+export function panesContainerHeight(target: EventTarget | null): number {
+    const container = (target as Element | null)?.closest?.('.cli-panel-panes-container');
+    return container ? container.clientHeight : 1;
 }
 
 /* ─── Status dropdowns ──────────────────────────────────────── */

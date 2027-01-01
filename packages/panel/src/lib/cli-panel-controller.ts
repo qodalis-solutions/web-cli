@@ -2,6 +2,7 @@ import {
     CliLook,
     CliPanelConfig,
     CliPanelCustomColors,
+    CliPanelPaneDirection,
     CliPanelPosition,
     CliPanelState,
     CliPanelThemeInput,
@@ -48,7 +49,9 @@ import {
 import {
     DEFAULT_PANEL_HEIGHT,
     DEFAULT_PANEL_WIDTH,
-    distributePaneWidths,
+    distributePaneSizes,
+    paneSizeKey,
+    rotatePaneSizes,
     dropdownAnchorStyle,
     formatUptime,
     headerMenuAnchorStyle,
@@ -60,7 +63,7 @@ import {
     movedFloatingRect,
     resizedFloatingRect,
     PanelRect,
-    normalizePaneWidths,
+    normalizePaneSizes,
     resizePaneWidths,
     resizedPanelSize,
     themeDropdownAnchorStyle,
@@ -109,12 +112,18 @@ interface PanelResizeDrag {
 interface PaneResizeDrag {
     tabId: number;
     dividerIndex: number;
+    direction: CliPanelPaneDirection;
     startX: number;
-    startWidths: number[];
+    startY: number;
+    startSizes: number[];
     containerWidth: number;
+    containerHeight: number;
+    /** A `clientY` was given: without it a column drag has no delta. */
+    hasY: boolean;
 }
 
 const PANE_RESIZING_BODY_CLASS = 'cli-pane-resizing';
+const PANE_RESIZING_COLUMN_BODY_CLASS = 'cli-pane-resizing-column';
 const FLOATING_DRAGGING_BODY_CLASS = 'cli-panel-floating-dragging';
 
 const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
@@ -736,8 +745,8 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
 
     addTab(title?: string): number {
         const tabId = this.nextTabId++;
-        const pane: CliPanelPane = { id: this.nextPaneId++, widthPercent: 100 };
-        const tab: CliPanelTab = { id: tabId, title: title ?? `Terminal ${tabId}`, isEditing: false, panes: [pane] };
+        const pane: CliPanelPane = { id: this.nextPaneId++, widthPercent: 100, heightPercent: 100 };
+        const tab: CliPanelTab = { id: tabId, title: title ?? `Terminal ${tabId}`, isEditing: false, panes: [pane], direction: 'row' };
         this.commit({ tabs: [...this.snapshot.tabs, tab], activePaneId: pane.id });
         this.updateActiveTabId(tabId);
         this.callbacks.onTabAdded?.({ tabId });
@@ -805,8 +814,8 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         const snapshot = this.engines.get(source.panes[0]?.id)?.snapshot();
 
         const newTabId = this.nextTabId++;
-        const pane: CliPanelPane = { id: this.nextPaneId++, widthPercent: 100, snapshot };
-        const tab: CliPanelTab = { id: newTabId, title: `${source.title} (copy)`, isEditing: false, panes: [pane] };
+        const pane: CliPanelPane = { id: this.nextPaneId++, widthPercent: 100, heightPercent: 100, snapshot };
+        const tab: CliPanelTab = { id: newTabId, title: `${source.title} (copy)`, isEditing: false, panes: [pane], direction: 'row' };
         const next = [...tabs];
         next.splice(index + 1, 0, tab);
         this.commit({ tabs: next, activePaneId: pane.id });
@@ -837,16 +846,26 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
 
     /* ─── Panes ─────────────────────────────────────────────── */
 
-    splitPane(tabId?: number): number {
+    splitPane(tabId?: number, direction?: CliPanelPaneDirection): number {
         const targetTabId = tabId ?? this.snapshot.activeTabId;
         const tab = this.findTab(targetTabId);
         if (!tab) return -1;
         const paneId = this.nextPaneId++;
-        const panes = distributePaneWidths([...tab.panes, { id: paneId, widthPercent: 0 }]);
-        this.patchTab(targetTabId, { panes });
+        const next = tab.panes.length === 1 ? direction ?? 'row' : tab.direction;
+        const base = next === tab.direction ? tab.panes : rotatePaneSizes(tab.panes, next);
+        const panes = distributePaneSizes([...base, { id: paneId, widthPercent: 100, heightPercent: 100 }], next);
+        this.patchTab(targetTabId, { panes, direction: next });
         this.commit({ activePaneId: paneId });
         this.callbacks.onPaneSplit?.({ paneId, tabId: targetTabId });
         return paneId;
+    }
+
+    /** Side by side becomes stacked and back; the panes keep their shares. No-op with one pane. */
+    rotatePanes(tabId?: number): void {
+        const tab = this.findTab(tabId ?? this.snapshot.activeTabId);
+        if (!tab || tab.panes.length < 2) return;
+        const direction: CliPanelPaneDirection = tab.direction === 'row' ? 'column' : 'row';
+        this.patchTab(tab.id, { direction, panes: rotatePaneSizes(tab.panes, direction) });
     }
 
     closePane(paneId: number): void {
@@ -858,7 +877,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         }
         const index = tab.panes.findIndex((p) => p.id === paneId);
         this.releasePane(paneId);
-        const panes = normalizePaneWidths(tab.panes.filter((p) => p.id !== paneId));
+        const panes = normalizePaneSizes(tab.panes.filter((p) => p.id !== paneId), tab.direction);
         this.patchTab(tab.id, { panes });
         if (this.snapshot.activePaneId === paneId) {
             this.commit({ activePaneId: panes[Math.min(index, panes.length - 1)].id });
@@ -906,7 +925,8 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
             tabs: s.tabs.map((t) => ({
                 id: t.id,
                 title: t.title,
-                panes: t.panes.map((p) => ({ id: p.id, widthPercent: p.widthPercent })),
+                direction: t.direction,
+                panes: t.panes.map((p) => ({ id: p.id, widthPercent: p.widthPercent, heightPercent: p.heightPercent })),
             })),
         };
     }
@@ -1301,18 +1321,31 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     }
 
     /** Pointer down on the divider before pane `dividerIndex + 1` of a tab. */
-    startPaneResize(tabId: number, dividerIndex: number, clientX: number, containerWidth: number): void {
+    startPaneResize(
+        tabId: number,
+        dividerIndex: number,
+        clientX: number,
+        containerWidth: number,
+        clientY?: number,
+        containerHeight?: number,
+    ): void {
         const tab = this.findTab(tabId);
         if (!tab || typeof document === 'undefined') return;
+        const key = paneSizeKey(tab.direction);
         this.paneDrag = {
             tabId,
             dividerIndex,
+            direction: tab.direction,
             startX: clientX,
-            startWidths: tab.panes.map((p) => p.widthPercent),
+            startY: clientY ?? 0,
+            startSizes: tab.panes.map((p) => p[key]),
             containerWidth: containerWidth > 0 ? containerWidth : 1,
+            containerHeight: containerHeight !== undefined && containerHeight > 0 ? containerHeight : 1,
+            hasY: clientY !== undefined,
         };
         this.commit({ paneResizing: true });
         document.body.classList.add(PANE_RESIZING_BODY_CLASS);
+        if (tab.direction === 'column') document.body.classList.add(PANE_RESIZING_COLUMN_BODY_CLASS);
         document.addEventListener('pointermove', this.onPaneResizeMove);
         document.addEventListener('pointerup', this.onPaneResizeEnd);
         document.addEventListener('pointercancel', this.onPaneResizeEnd);
@@ -1348,9 +1381,15 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
         if (!drag) return;
         const tab = this.findTab(drag.tabId);
         if (!tab) return;
-        const deltaPercent = ((event.clientX - drag.startX) / drag.containerWidth) * 100;
-        const widths = resizePaneWidths(drag.startWidths, drag.dividerIndex, deltaPercent);
-        this.patchTab(tab.id, { panes: tab.panes.map((p, i) => ({ ...p, widthPercent: widths[i] ?? p.widthPercent })) });
+        const key = paneSizeKey(drag.direction);
+        const deltaPercent =
+            drag.direction === 'column'
+                ? drag.hasY
+                    ? ((event.clientY - drag.startY) / drag.containerHeight) * 100
+                    : 0
+                : ((event.clientX - drag.startX) / drag.containerWidth) * 100;
+        const sizes = resizePaneWidths(drag.startSizes, drag.dividerIndex, deltaPercent);
+        this.patchTab(tab.id, { panes: tab.panes.map((p, i) => ({ ...p, [key]: sizes[i] ?? p[key] })) });
     };
 
     private readonly onPaneResizeEnd = (): void => this.endPaneResize();
@@ -1358,7 +1397,7 @@ export class CliPanelController implements ICliPanelRef<CliEngine> {
     private endPaneResize(): void {
         if (!this.paneDrag) return;
         this.paneDrag = undefined;
-        document.body.classList.remove(PANE_RESIZING_BODY_CLASS);
+        document.body.classList.remove(PANE_RESIZING_BODY_CLASS, PANE_RESIZING_COLUMN_BODY_CLASS);
         document.removeEventListener('pointermove', this.onPaneResizeMove);
         document.removeEventListener('pointerup', this.onPaneResizeEnd);
         document.removeEventListener('pointercancel', this.onPaneResizeEnd);

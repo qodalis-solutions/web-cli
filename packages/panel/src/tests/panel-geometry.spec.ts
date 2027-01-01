@@ -5,6 +5,10 @@ import {
     formatUptime,
     normalizePaneWidths,
     resizePaneWidths,
+    paneSizeKey,
+    normalizePaneSizes,
+    distributePaneSizes,
+    rotatePaneSizes,
     resizedPanelSize,
     MIN_PANE_WIDTH_PERCENT,
     clampFloatingRect,
@@ -20,22 +24,22 @@ import {
 describe('panel geometry', () => {
     it('normalizes pane widths to 100', () => {
         const panes = normalizePaneWidths([
-            { id: 1, widthPercent: 30 },
-            { id: 2, widthPercent: 30 },
+            { id: 1, widthPercent: 30, heightPercent: 100 },
+            { id: 2, widthPercent: 30, heightPercent: 100 },
         ]);
         expect(panes.map((p) => p.widthPercent)).toEqual([50, 50]);
     });
 
     it('keeps zero-width panes untouched instead of dividing by zero', () => {
-        const panes = normalizePaneWidths([{ id: 1, widthPercent: 0 }]);
+        const panes = normalizePaneWidths([{ id: 1, widthPercent: 0, heightPercent: 100 }]);
         expect(panes[0].widthPercent).toBe(0);
     });
 
     it('distributes widths evenly', () => {
         const panes = distributePaneWidths([
-            { id: 1, widthPercent: 100 },
-            { id: 2, widthPercent: 0 },
-            { id: 3, widthPercent: 0 },
+            { id: 1, widthPercent: 100, heightPercent: 100 },
+            { id: 2, widthPercent: 0, heightPercent: 100 },
+            { id: 3, widthPercent: 0, heightPercent: 100 },
         ]);
         expect(panes.map((p) => Math.round(p.widthPercent))).toEqual([33, 33, 33]);
     });
@@ -219,5 +223,36 @@ describe('menu stacking', () => {
                 expect(/^\d+$/.test(style['zIndex'] ?? 'x')).withContext(position).toBe(false);
             }
         }
+    });
+    describe('pane sizes along a direction', () => {
+        const pane = (id: number, w: number, h: number) => ({ id, widthPercent: w, heightPercent: h });
+
+        it('paneSizeKey maps the direction to the size property', () => {
+            expect(paneSizeKey('row')).toBe('widthPercent');
+            expect(paneSizeKey('column')).toBe('heightPercent');
+        });
+
+        it('normalizePaneSizes rescales the heights of a column to 100', () => {
+            const panes = normalizePaneSizes([pane(1, 100, 20), pane(2, 100, 60)], 'column');
+            expect(panes.map((p) => p.heightPercent)).toEqual([25, 75]);
+            expect(panes.map((p) => p.widthPercent)).toEqual([100, 100]);
+        });
+
+        it('distributePaneSizes shares the heights of a column evenly', () => {
+            const panes = distributePaneSizes([pane(1, 100, 70), pane(2, 100, 30), pane(3, 100, 0)], 'column');
+            expect(panes.map((p) => Math.round(p.heightPercent))).toEqual([33, 33, 33]);
+        });
+
+        it('rotatePaneSizes carries 30/70 from a row to a column and the cross size becomes 100', () => {
+            const panes = rotatePaneSizes([pane(1, 30, 100), pane(2, 70, 100)], 'column');
+            expect(panes.map((p) => p.heightPercent)).toEqual([30, 70]);
+            expect(panes.map((p) => p.widthPercent)).toEqual([100, 100]);
+        });
+
+        it('rotatePaneSizes carries the shares back to a row', () => {
+            const panes = rotatePaneSizes([pane(1, 100, 30), pane(2, 100, 70)], 'row');
+            expect(panes.map((p) => p.widthPercent)).toEqual([30, 70]);
+            expect(panes.map((p) => p.heightPercent)).toEqual([100, 100]);
+        });
     });
 });
