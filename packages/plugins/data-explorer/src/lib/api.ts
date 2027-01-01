@@ -572,13 +572,35 @@ export async function exportRows(
     }
 }
 
+/**
+ * The file name a Content-Disposition suggests: `filename*=UTF-8''…` (percent-encoded) before `filename=`, with any
+ * directory part and control characters taken out, so a server cannot point the save outside the folder or hide text.
+ */
+export function downloadName(disposition: string | null): string | undefined {
+    if (!disposition) return undefined;
+    let name: string | undefined;
+    const extended = /filename\*\s*=\s*[^']*'[^']*'([^;]+)/i.exec(disposition);
+    if (extended) {
+        const raw = extended[1].trim().replace(/^"|"$/g, '');
+        try {
+            name = decodeURIComponent(raw);
+        } catch {
+            name = raw;
+        }
+    } else {
+        name = /filename\s*=\s*"?([^";]+)"?/i.exec(disposition)?.[1];
+    }
+    if (name === undefined) return undefined;
+    const cleaned = (name.split(/[\\/]/).pop() ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim();
+    return cleaned === '' ? undefined : cleaned;
+}
+
 function exportedFile(response: Response, bytes: ArrayBuffer, contentType: string, disposition: string | null): ExportedFile {
     const max = Number(response.headers.get('X-Qd-Export-Max-Rows'));
-    const named = disposition ? /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition) : null;
     return {
         bytes,
         contentType,
-        fileName: named ? named[1] : undefined,
+        fileName: downloadName(disposition),
         maxRows: Number.isFinite(max) && max > 0 ? max : undefined,
     };
 }

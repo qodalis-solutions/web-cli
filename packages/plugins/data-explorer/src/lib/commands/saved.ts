@@ -1,4 +1,5 @@
 import { createSavedQuery, deleteSavedQuery, listSavedQueries } from '../api';
+import { CliFormField } from '@qodalis/cli-core';
 import { DataExplorerSavedQuery } from '../models/data-explorer-types';
 import { sanitizeLine } from '../sanitize';
 import { classifyQuery } from '../automation/write-guard';
@@ -74,25 +75,92 @@ export async function saveCommand(host: ConsoleHost, arg: string, command = '\\s
     writer.writeSuccess(`Saved "${sanitizeLine(name)}".`);
 }
 
-/** `\run <name>`: runs a saved query, or loads it into the prompt when running it blindly would be unsafe. */
+/**
+ * `\run [name]`: runs a saved query. A saved query with parameters asks for them in a form (the saved values are the
+ * defaults) and runs with the answers; one that may write is loaded into the prompt instead of run blindly. Without a
+ * name a search over the saved names opens.
+ */
 export async function runSavedCommand(host: ConsoleHost, arg: string, command = '\\run'): Promise<void> {
     if (!requireCapability(host, 'savedQueries', command)) return;
-    const saved = await resolveSaved(host, arg, command);
+    const saved = nameOf(arg) ? await resolveSaved(host, arg, command) : await pickSaved(host, command);
     if (!saved) return;
     const writer = host.context.writer;
-    const hasParameters = !!saved.parameters && Object.keys(saved.parameters).length > 0;
-    const writable = host.source.readOnly !== true;
-    if (hasParameters || (writable && classifyQuery(saved.query, host.source.language) !== 'read')) {
-        host.prefill(saved.query);
-        writer.writeInfo(
-            hasParameters
-                ? `"${sanitizeLine(saved.name)}" has parameters: it is in the prompt, edit it and press Enter to run it.`
-                : `"${sanitizeLine(saved.name)}" may write: it is in the prompt, press Enter to run it.`,
+    const parameters = saved.parameters && Object.keys(saved.parameters).length > 0 ? saved.parameters : undefined;
+    if (parameters) {
+        const answers = await host.context.reader.readForm(
+            `Parameters of ${sanitizeLine(saved.name)}`,
+            Object.entries(parameters).map(([name, value]) => parameterField(name, value)),
         );
+        if (!answers) {
+            writer.writeInfo('Not run.');
+            return;
+        }
+        writer.writeInfo(`Running "${sanitizeLine(saved.name)}": ${firstLine(saved.query)}`);
+        await host.runQuery(saved.query, answersOf(parameters, answers));
+        return;
+    }
+    const writable = host.source.readOnly !== true;
+    if (writable && classifyQuery(saved.query, host.source.language) !== 'read') {
+        host.prefill(saved.query);
+        writer.writeInfo(`"${sanitizeLine(saved.name)}" may write: it is in the prompt, press Enter to run it.`);
         return;
     }
     writer.writeInfo(`Running "${sanitizeLine(saved.name)}": ${firstLine(saved.query)}`);
     await host.runQuery(saved.query);
+}
+
+/** The form field of one parameter: a number, a yes/no or a text, with the saved value as its default. */
+function parameterField(name: string, value: unknown): CliFormField {
+    const label = sanitizeLine(name);
+    const hasDefault = value !== null && value !== undefined;
+    const base = { name, label, required: !hasDefault };
+    if (typeof value === 'number') return { ...base, kind: 'number', default: value };
+    if (typeof value === 'boolean') return { ...base, kind: 'confirm', default: value };
+    if (value !== null && typeof value === 'object') return { ...base, kind: 'text', default: JSON.stringify(value) };
+    return { ...base, kind: 'text', ...(hasDefault ? { default: String(value) } : {}) };
+}
+
+/** The answers as the values to send: a parameter that was saved as JSON comes back as JSON. */
+function answersOf(saved: Record<string, unknown>, answers: Record<string, unknown>): Record<string, unknown> {
+    const values: Record<string, unknown> = {};
+    for (const [name, value] of Object.entries(answers)) {
+        const was = saved[name];
+        if (was !== null && typeof was === 'object' && typeof value === 'string') {
+            try {
+                values[name] = JSON.parse(value);
+                continue;
+            } catch {
+                // not JSON: sent as the text it is
+            }
+        }
+        values[name] = value;
+    }
+    return values;
+}
+
+/** A search over the saved names of the source; the chosen one, or undefined when the person left. */
+async function pickSaved(host: ConsoleHost, command: string): Promise<DataExplorerSavedQuery | undefined> {
+    if (host.context.interactive === false) {
+        host.context.writer.writeError(`Usage: ${command} <name>`);
+        return undefined;
+    }
+    const found = new Map<string, DataExplorerSavedQuery>();
+    const id = await host.context.reader.readSearch('Saved query', async (query, signal) => {
+        const result = await listSavedQueries(
+            host.env(),
+            { source: host.source.name, q: query || undefined, page: 1, size: PAGE_SIZE },
+            signal,
+        );
+        if (result.kind !== 'ok') return [];
+        const items = result.data.items ?? [];
+        for (const q of items) found.set(q.id, q);
+        return items.map((q) => ({
+            label: sanitizeLine(q.name),
+            value: q.id,
+            ...(q.shared ? { description: `shared${q.ownerName ? ', ' + sanitizeLine(q.ownerName) : ''}` } : {}),
+        }));
+    });
+    return id ? found.get(id) : undefined;
 }
 
 /** `\unsave <name>`: deletes a saved query after a question. */

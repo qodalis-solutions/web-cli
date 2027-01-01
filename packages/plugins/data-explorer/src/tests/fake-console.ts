@@ -92,6 +92,8 @@ export class FakeConsole {
     searchAnswers: (string | null)[] = [];
     /** The rows of every table drawn through the view, as the command passed the cells */
     readonly tableRows: unknown[][][] = [];
+    /** The columns of every table drawn through the view, as the command passed them */
+    readonly tableColumns: any[][] = [];
     readonly calls: FakeCall[] = [];
     readonly downloads: { name: string; blob: Blob }[] = [];
     readonly state: Record<string, unknown> = {};
@@ -126,6 +128,7 @@ export class FakeConsole {
         const view = {
             table: async (columns: any[], rows: any[][], options?: { title?: string; footer?: string }) => {
                 this.tableRows.push(rows);
+                this.tableColumns.push(columns);
                 if (options?.title) emit(options.title);
                 emit(`TABLE ${columns.map((c) => (typeof c === 'string' ? c : c.header)).join(' | ')}`);
                 for (const row of rows) emit(`ROW ${row.map(cellText).join(' | ')}`);

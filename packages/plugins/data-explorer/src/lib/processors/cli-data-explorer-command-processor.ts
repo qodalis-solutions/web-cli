@@ -759,7 +759,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
             readKey: () => this.readKey(),
             confirm: (question) => this.confirmYes(question),
             prefill: (text) => this.prefill(text),
-            runQuery: (query) => this.executeQuery(query, this.context!),
+            runQuery: (query, parameters) => this.executeQuery(query, this.context!, parameters),
             writeResultSet: (set) => this.writeResult(set, this.context!),
         };
     }
@@ -767,6 +767,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
     private async executeQuery(
         rawQuery: string,
         context: ICliExecutionContext,
+        parameters: Record<string, unknown> = {},
     ): Promise<void> {
         // Text from a server (a saved query) or a paste never reaches the history, the screen or the server with controls in it
         const query = sanitize(rawQuery);
@@ -804,7 +805,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                     {
                         source: this.source!.name,
                         query,
-                        parameters: {},
+                        parameters,
                         requestId,
                         ...(writable ? { confirmWrites: true } : {}),
                         ...(confirmation?.token ? { confirmationToken: confirmation.token } : confirmation ? { confirmed: true } : {}),
@@ -921,11 +922,14 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
         switch (this.outputFormat) {
             case DataExplorerOutputFormat.Table: {
                 const rows = this.toArrayRows(rawRows, columns);
-                // Every value of a result is shown: no optional column, no truncation
+                // A long text is cut in the table (\\format json shows it whole)
                 await context.view.table(
                     columns.map((c, i): CliViewColumn => ({
                         header: sanitizeLine(c),
-                        ...(isNumericType(result.columnTypes?.[i]) ? { align: 'right' as const } : {}),
+                        // A number keeps its whole width; a text is cut at the end when the table would not fit
+                        ...(isNumericType(result.columnTypes?.[i])
+                            ? { align: 'right' as const }
+                            : { truncate: 'end' as const, minWidth: 12 }),
                     })),
                     rows.map((row) => columns.map((_, i) => resultCell(row[i]))),
                 );
@@ -1028,22 +1032,31 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
             }
 
             case '\\use': {
-                if (!arg) {
-                    context.writer.writeError(
-                        'Usage: \\use <template-name>',
+                const templates = this.source?.templates ?? [];
+                let name = arg;
+                if (!name) {
+                    if (templates.length === 0) {
+                        context.writer.writeInfo('No templates available.');
+                        return;
+                    }
+                    const chosen = await context.reader.readSelect(
+                        'Template:',
+                        templates.map((t) => ({
+                            label: sanitizeLine(t.name),
+                            value: t.name,
+                            ...(t.description ? { description: sanitizeLine(t.description) } : {}),
+                        })),
                     );
-                    return;
+                    if (!chosen) return;
+                    name = chosen;
                 }
-                const template = this.source?.templates?.find(
-                    (t) => t.name.toLowerCase() === arg.toLowerCase(),
-                );
+                const template = templates.find((t) => t.name.toLowerCase() === name.toLowerCase());
                 if (!template) {
                     context.writer.writeError(
-                        `Template "${sanitizeLine(arg)}" not found.`,
+                        `Template "${sanitizeLine(name)}" not found.`,
                     );
                     return;
                 }
-                context.writer.writeln('');
                 context.writer.writeln(
                     context.writer.wrapInColor(
                         `Template: ${sanitizeLine(template.name)}`,
@@ -1053,8 +1066,8 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                 if (template.description) {
                     context.writer.writeln(`  ${sanitizeLine(template.description)}`);
                 }
-                context.writer.writeln('');
-                context.writer.writeln(sanitize(template.query));
+                // The query is in the prompt, ready to edit or run
+                this.prefill(template.query);
                 return;
             }
 
@@ -1063,18 +1076,30 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                     context.writer.writeInfo('No query history.');
                     return;
                 }
-                context.writer.writeln('');
-                context.writer.writeln(
-                    context.writer.wrapInColor(
-                        'Query history:',
-                        CliForegroundColor.Cyan,
-                    ),
-                );
-                this.history.forEach((q, i) => {
+                if (context.interactive === false) {
+                    context.writer.writeln('');
                     context.writer.writeln(
-                        `  ${context.writer.wrapInColor(String(i + 1), CliForegroundColor.Yellow)}. ${sanitize(q)}`,
+                        context.writer.wrapInColor('Query history:', CliForegroundColor.Cyan),
                     );
+                    this.history.forEach((q, i) => {
+                        context.writer.writeln(
+                            `  ${context.writer.wrapInColor(String(i + 1), CliForegroundColor.Yellow)}. ${sanitize(q)}`,
+                        );
+                    });
+                    return;
+                }
+                // Newest first; Enter puts the choice in the prompt, Esc goes back to it
+                const chosen = await context.reader.readSearch('History', (query) => {
+                    const wanted = query.trim().toLowerCase();
+                    return this.history
+                        .map((q, i) => ({ q: sanitize(q), i }))
+                        .reverse()
+                        .filter(({ q }) => wanted === '' || q.toLowerCase().includes(wanted))
+                        .map(({ q, i }) => ({ label: firstLine(q, 100), value: String(i) }));
                 });
+                if (chosen !== null && this.history[Number(chosen)] !== undefined) {
+                    this.prefill(this.history[Number(chosen)]);
+                }
                 return;
             }
 
@@ -1151,10 +1176,10 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                     `  ${context.writer.wrapInColor('\\templates', CliForegroundColor.Yellow)}                      List available templates`,
                 );
                 context.writer.writeln(
-                    `  ${context.writer.wrapInColor('\\use <name>', CliForegroundColor.Yellow)}                     Show template query`,
+                    `  ${context.writer.wrapInColor('\\use [name]', CliForegroundColor.Yellow)}                     Put a template's query in the prompt`,
                 );
                 context.writer.writeln(
-                    `  ${context.writer.wrapInColor('\\history', CliForegroundColor.Yellow)}                        Show query history`,
+                    `  ${context.writer.wrapInColor('\\history', CliForegroundColor.Yellow)}                        Search the query history (Enter puts the choice in the prompt)`,
                 );
                 context.writer.writeln(
                     `  ${context.writer.wrapInColor('\\schema [table]', CliForegroundColor.Yellow)}                  Show database schema`,
@@ -1172,13 +1197,13 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
                 context.writer.writeln('');
                 context.writer.writeln(
                     context.writer.wrapInColor(
-                        'Multi-line: SQL queries execute on ";". Other queries execute when brackets are balanced.',
+                        'Multi-line: a SQL statement runs on the ";" that ends it (a BEGIN ... END block runs after its END;). Other queries run when brackets are balanced. Alt+Enter runs whatever is typed.',
                         CliForegroundColor.White,
                     ),
                 );
                 context.writer.writeln(
                     context.writer.wrapInColor(
-                        'Use Up/Down arrows to navigate between lines. Ctrl+C cancels a running query (or discards the current input).',
+                        'Up/Down move between lines and through the history; Ctrl+U, Ctrl+K and Ctrl+W cut text, Ctrl+Left/Right move by words. Ctrl+C cancels a running query or discards the input; Esc clears the input, and on an empty prompt leaves.',
                         CliForegroundColor.White,
                     ),
                 );
@@ -1209,7 +1234,7 @@ export class CliDataExplorerCommandProcessor implements ICliCommandProcessor {
             ['\\explain [query]', 'Show the plan of a query (default: the last one)', 'explain'],
             ['\\saved [filter]', 'List saved queries', 'savedQueries'],
             ['\\save <name>', 'Save the last query', 'savedQueries'],
-            ['\\run <name>', 'Run a saved query (or load it into the prompt)', 'savedQueries'],
+            ['\\run [name]', 'Run a saved query (asks for its parameters; a write is loaded into the prompt)', 'savedQueries'],
             ['\\unsave <name>', 'Delete a saved query', 'savedQueries'],
             ['\\export <csv|json|ndjson> [file]', 'Export the last query from the server', 'export'],
         ];
@@ -1529,6 +1554,8 @@ export function queryErrorHint(code: string | null | undefined): string | null {
         case 'masked_column':
         case 'object_not_allowed':
             return 'This source restricts what may be read. Rewrite the query in a simpler form (name the columns, add AS before aliases), or ask an administrator.';
+        case 'missing_parameter':
+            return 'This query has parameters. Save it with \\save <name> and run it with \\run <name>: it asks for them.';
         default:
             return null;
     }

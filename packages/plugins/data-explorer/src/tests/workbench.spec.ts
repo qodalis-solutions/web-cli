@@ -643,20 +643,18 @@ describe('data explorer workbench commands', () => {
             expect(fc.callsTo('/execute')[0].body.query).toBe('SELECT * FROM users;');
         });
 
-        it('loads a saved query with parameters into the prompt without running it', async () => {
+        it('asks for the parameters of a saved query in a form instead of loading it blind', async () => {
             fc.on('GET', '/saved-queries', json({
                 items: [saved({ query: 'SELECT * FROM users WHERE id = @id;', parameters: { id: 1 } })],
                 total: 1,
             }));
             fc.on('POST', '/execute', json(okResult()));
             await fc.open();
+            fc.formAnswers = [{ id: 1 }];
             await fc.type('\\run top users');
-            expect(fc.callsTo('/execute').length).toBe(0);
-            expect(fc.plain()).toContain('has parameters');
-            expect(fc.plain()).toContain('SELECT * FROM users WHERE id = @id;');
-            // Enter runs what is in the prompt
-            await fc.processor.onData('\r', fc.context);
+            expect(fc.forms.length).toBe(1);
             expect(fc.callsTo('/execute')[0].body.query).toBe('SELECT * FROM users WHERE id = @id;');
+            expect(fc.callsTo('/execute')[0].body.parameters).toEqual({ id: 1 });
         });
 
         it('loads a write on a writable source into the prompt without running it', async () => {

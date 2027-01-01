@@ -29,8 +29,8 @@ export interface ConsoleHost {
     confirm(question: string): Promise<boolean>;
     /** Puts text into the prompt without running it. */
     prefill(text: string): void;
-    /** Runs a query as if it had been typed. */
-    runQuery(query: string): Promise<void>;
+    /** Runs a query as if it had been typed (with the values of its parameters, when it has any). */
+    runQuery(query: string, parameters?: Record<string, unknown>): Promise<void>;
     /** Writes one result set in the current output format. */
     writeResultSet(set: DataExplorerResultSet): Promise<void>;
 }
