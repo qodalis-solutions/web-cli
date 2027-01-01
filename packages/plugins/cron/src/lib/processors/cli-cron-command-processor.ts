@@ -64,8 +64,9 @@ export class CliCronCommandProcessor implements ICliCommandProcessor {
             processCommand: async (cmd: CliProcessCommand, context: ICliExecutionContext) => {
                 const parts = cmd.positionals ?? [];
                 if (parts.length < 3) {
-                    context.writer.writeError('Usage: cron add <name> <interval> <command>');
-                    context.writer.writeln('  Example: cron add ping 5m echo heartbeat');
+                    await context.view.error('Usage: cron add <name> <interval> <command>', {
+                        hint: 'Example: cron add ping 5m echo heartbeat',
+                    });
                     return;
                 }
                 // The command: one quoted argument, or else the rest as typed
@@ -81,7 +82,9 @@ export class CliCronCommandProcessor implements ICliCommandProcessor {
                 }
                 const state = context.state.getState<CronState>();
                 if (state.jobs.find((j) => j.name === name)) {
-                    context.writer.writeError(`Job "${name}" already exists. Remove it first: cron remove ${name}`);
+                    await context.view.error(`Job "${name}" already exists`, {
+                        hint: `Remove it first: cron remove ${name}`,
+                    });
                     return;
                 }
                 const job: CronJob = {
@@ -111,16 +114,23 @@ export class CliCronCommandProcessor implements ICliCommandProcessor {
                     context.writer.writeInfo('No cron jobs. Use: cron add <name> <interval> <command>');
                     return;
                 }
-                context.writer.writeln(context.writer.wrapInColor('Cron Jobs:', CliForegroundColor.Yellow));
-                for (const job of jobs) {
-                    const status = job.enabled
-                        ? context.writer.wrapInColor('enabled ', CliForegroundColor.Green)
-                        : context.writer.wrapInColor('disabled', CliForegroundColor.Red);
-                    context.writer.writeln(
-                        `  ${context.writer.wrapInColor(job.name.padEnd(12), CliForegroundColor.Cyan)}` +
-                        `[${status}]  every ${formatInterval(job.intervalMs)}  \u2192 ${job.command}  (ran ${job.runCount}x)`,
-                    );
-                }
+                await context.view.table(
+                    [
+                        'Name',
+                        'Status',
+                        'Every',
+                        { header: 'Command', truncate: 'end' },
+                        { header: 'Runs', align: 'right' },
+                    ],
+                    jobs.map((job) => [
+                        job.name,
+                        job.enabled ? { text: 'enabled', status: 'success' as const } : { text: 'disabled', status: 'off' as const },
+                        formatInterval(job.intervalMs),
+                        job.command,
+                        job.runCount,
+                    ]),
+                    { title: 'Cron Jobs:' },
+                );
             },
         },
         {
