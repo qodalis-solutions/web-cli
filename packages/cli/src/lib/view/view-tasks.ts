@@ -164,7 +164,10 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         if (paused++ > 0 || finished) return;
         // The block goes away and the cursor comes back for the person to answer with
         let text = erase();
-        if (cursorHidden) (text += '\x1b[?25h'), (cursorHidden = false);
+        if (cursorHidden) {
+            text += '\x1b[?25h';
+            cursorHidden = false;
+        }
         if (text) out(text);
     };
     const resume = () => {
@@ -377,12 +380,18 @@ export function taskList(context: ICliExecutionContext, env: ViewEnv, options?: 
         let inFullScreen = false;
         for (const target of new Set([context as any, rootOf(context)])) {
             hook(target, 'enterFullScreenMode', (original) => (...a) => {
-                if (!inFullScreen) ((inFullScreen = true), pause());
+                if (!inFullScreen) {
+                    inFullScreen = true;
+                    pause();
+                }
                 return original(...a);
             });
             hook(target, 'exitFullScreenMode', (original) => (...a) => {
                 const returned = original(...a);
-                if (inFullScreen) ((inFullScreen = false), resume());
+                if (inFullScreen) {
+                    inFullScreen = false;
+                    resume();
+                }
                 return returned;
             });
         }
