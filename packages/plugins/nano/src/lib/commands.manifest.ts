@@ -7,7 +7,7 @@ export const manifest: CliLazyCommandManifest[] = [
         command: 'nano',
         aliases: ['edit'],
         description: 'Open the built-in text editor',
-        version: '3.6.1',
+        version: '3.7.0',
         acceptsRawInput: true,
         metadata: {
             icon: '📝',

@@ -3,7 +3,7 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## v3.7.0
 
 Qodalis CLI gets a refreshed default look. The look is resolved once per page load: a change made with `configure` applies to the next load. It is on by default; `look: 'legacy'` keeps the 3.6 look.
 
