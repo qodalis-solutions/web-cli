@@ -31,6 +31,12 @@ export class TextInputMode extends InputModeBase<string> {
     private readonly killRing: CliKillRing = { text: '' };
     private hasError = false;
     private readonly ctrlEnter: boolean;
+    /**
+     * A chord handled on keydown that the browser still reports as a keypress:
+     * xterm turns Shift+Enter's keypress into a plain `\r` even after the key
+     * handler returned false, so that one `\r` must not act a second time.
+     */
+    private swallowEnter = false;
 
     constructor(
         host: InputModeHost,
@@ -60,12 +66,17 @@ export class TextInputMode extends InputModeBase<string> {
     }
 
     override handleKeyEvent(event: KeyboardEvent): boolean {
+        // Each keydown starts clean: a swallowed `\r` that never came must not eat a later Enter
+        this.swallowEnter = false;
         if (event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter') {
             if (event.ctrlKey && this.ctrlEnter) {
                 this.submit();
                 return false;
             }
             if (event.shiftKey && !this.ctrlEnter) {
+                // Acts here, once: cancel the keypress and drop a `\r` that still arrives
+                event.preventDefault?.();
+                this.swallowEnter = true;
                 this.newLine();
                 return false;
             }
@@ -78,7 +89,12 @@ export class TextInputMode extends InputModeBase<string> {
             this.hasError = false;
             this.error(null);
         }
-        if (data === '\r') {
+        const swallow = this.swallowEnter && data === '\r';
+        // Only the very next data can be the chord's own keypress
+        this.swallowEnter = false;
+        if (swallow) {
+            // the chord already acted on keydown
+        } else if (data === '\r') {
             if (this.ctrlEnter) this.newLine();
             else this.submit();
         } else if (NEWLINE_KEYS.includes(data)) {
