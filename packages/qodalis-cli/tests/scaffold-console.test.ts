@@ -82,7 +82,7 @@ test('writes the project: file list, package.json block, scripts and referenced 
         ]);
         assert.match(
             pkg.devDependencies['@qodalis/console-kit'],
-            /^\^3\.7\.0$/,
+            /^\^3\.8\.0$/,
         );
         assert.deepEqual(pkg.qodalis, {
             kind: 'console',

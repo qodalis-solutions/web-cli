@@ -1,10 +1,10 @@
 import { mdText, tsString } from '../templates/escape';
 import type { ConsoleAnswers } from '../names';
 
-/** The Console extension API (`consoleApi`) the page is written for: 2 is the shared runtime (React and the kit come from the Console, Console 3.7.0). */
+/** The Console extension API (`consoleApi`) the page is written for: 2 is the shared runtime (React and the kit come from the Console, Console 3.8.0). */
 export const CONSOLE_API = 2;
 /** The kit, as the Console's own modules pin it: the first version with the Vite plugin `@qodalis/console-kit/vite`. */
-export const KIT_VERSION = '^3.7.0';
+export const KIT_VERSION = '^3.8.0';
 
 const json = (value: unknown): string => JSON.stringify(value, null, 4) + '\n';
 
@@ -308,7 +308,7 @@ npm run typecheck
 
 ## How it is built
 
-The page is built for the Console's shared runtime: the Console gives React, React DOM and \`@qodalis/console-kit\` to every page, and \`qodalisConsoleRuntime\` (\`@qodalis/console-kit/vite\`, in \`vite.config.ts\`) leaves them out of \`dist/extension.js\`, which holds only your own code and libraries. Write \`import { useState } from 'react'\` and \`import { ... } from '@qodalis/console-kit'\` as usual. The page needs Console 3.7.0 or newer, and a Console at least as new as the kit version it was built with; an older one says so on the page. Keep the page id (\`${a.name}\`) the same in \`vite.config.ts\` and \`tailwind.config.js\`.
+The page is built for the Console's shared runtime: the Console gives React, React DOM and \`@qodalis/console-kit\` to every page, and \`qodalisConsoleRuntime\` (\`@qodalis/console-kit/vite\`, in \`vite.config.ts\`) leaves them out of \`dist/extension.js\`, which holds only your own code and libraries. Write \`import { useState } from 'react'\` and \`import { ... } from '@qodalis/console-kit'\` as usual. The page needs Console 3.8.0 or newer, and a Console at least as new as the kit version it was built with; an older one says so on the page. Keep the page id (\`${a.name}\`) the same in \`vite.config.ts\` and \`tailwind.config.js\`.
 
 ## Publish
 
@@ -364,7 +364,7 @@ ${fence}
 
 - Import components, hooks and the extension API only from \`@qodalis/console-kit\` (\`useConsole\`, \`useApi\`, \`useTranslations\`, \`useAsync\`, \`PageHeader\`, \`DataTable\`, ...). Tests use \`@qodalis/console-kit/testing\`.
 - Keep \`important: extensionScope(...)\` and \`preflight: false\` in \`tailwind.config.js\`, and the same page id there and in \`qodalisConsoleRuntime({ ids })\` in \`vite.config.ts\`: the Console loads every extension's stylesheet into its own page.
-- React and \`@qodalis/console-kit\` are not bundled: the Console provides them at run time, so the page needs Console 3.7.0 or newer and one at least as new as the kit version in \`package.json\`. Do not bundle your own copy.
+- React and \`@qodalis/console-kit\` are not bundled: the Console provides them at run time, so the page needs Console 3.8.0 or newer and one at least as new as the kit version in \`package.json\`. Do not bundle your own copy.
 - The build must stay two files: no extra chunks, no assets next to \`extension.js\`.
 - Show texts through \`useTranslations\`, not string literals; add languages in \`src/messages.ts\`.
 - Do not add \`publisher\` to package.json by hand: \`qd publish\` does. Do not raise \`consoleApi\` unless the page needs a newer Console API.
