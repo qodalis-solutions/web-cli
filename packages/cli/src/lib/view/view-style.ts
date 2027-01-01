@@ -63,7 +63,9 @@ export function cellView(cell: CliViewCell, env: ViewEnv): CellView {
     if (env.captured && cell.plain !== undefined) return { text: cell.plain, paint: identity };
     if (cell.status) {
         const glyph = STATUS[cell.status].glyph;
-        const text = `${glyph} ${cell.text || env.t(`cli.view.status.${cell.status}`, STATUS[cell.status].label)}`;
+        const label = cell.text || env.t(`cli.view.status.${cell.status}`, STATUS[cell.status].label);
+        // Programs get the label alone
+        const text = env.captured ? label : `${glyph} ${label}`;
         return {
             text: stripAnsi(text),
             paint: (t) => (t.startsWith(glyph) ? STATUS[cell.status!].paint(glyph, env) + t.slice(glyph.length) : t),

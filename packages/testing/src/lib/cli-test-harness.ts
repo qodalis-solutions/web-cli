@@ -469,7 +469,7 @@ function cellString(cell: CliViewCell): string {
     if (cell === null || cell === undefined || cell === '') return '';
     if (typeof cell !== 'object') return strip(String(cell));
     if (cell.plain !== undefined) return cell.plain;
-    if (cell.status) return `${GLYPHS[cell.status][0]} ${(cell.text || GLYPHS[cell.status][1]).replace(SGR, '')}`;
+    if (cell.status) return (cell.text || GLYPHS[cell.status][1]).replace(SGR, '');
     return cell.link ? `${cell.text} (${cell.link})` : cell.text;
 }
 

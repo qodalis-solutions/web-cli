@@ -179,13 +179,18 @@ describe('view table', () => {
 
     const cap: ViewEnv = { cols: Infinity, color: false, captured: true, t: (_k, f) => f };
 
+    it('captured: a status cell is its label, not its glyph (E5)', () => {
+        const lines = renderTable(['S'], [[{ text: 'active', status: 'success' as const }], [{ text: '', status: 'error' as const }]], undefined, cap);
+        expect(lines).toEqual(['S', 'active', 'failed']);
+    });
+
     it('captured: headers and rows for programs, not padded, no rule', () => {
         const rows = [['1', null], [{ text: 'ok', status: 'success' as const }, { text: 'docs', link: 'https://x.test' }], ['', 'long value here']];
         expect(renderTable(['A', 'B'], rows, { title: 'T', footer: 'F' }, cap)).toEqual([
             'T',
             'A  B',
             '1  ',
-            '● ok  docs (https://x.test)',
+            'ok  docs (https://x.test)',
             '  long value here',
             'F',
         ]);

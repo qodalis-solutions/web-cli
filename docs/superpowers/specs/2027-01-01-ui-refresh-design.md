@@ -106,7 +106,7 @@ The implementation is a lazy chunk in `packages/cli/src/lib/view/`, reached thro
 
 `CapturingTerminalWriter` contexts (pipes, `$(...)`, tests) and `@qodalis/cli-testing` get the same member. When the output is captured (a pipe, a file, `$(...)`, a captured run) the view writes text for programs, in the shapes the old writer methods captured, so `| wc -l`, `| grep` and scripts keep working:
 
-- table: the title line if any, one line of headers, one line per row, the footer if any; cells joined by two spaces, not padded, empty cells empty; no rule, no blank lines, nothing truncated, dropped or folded. A badge cell is its glyph and label.
+- table: the title line if any, one line of headers, one line per row, the footer if any; cells joined by two spaces, not padded, empty cells empty; no rule, no blank lines, nothing truncated, dropped or folded. A status cell is its label alone (`active`, not `● active`).
 - key/value: `key: value` lines. Tree: as drawn, without colour. List: the items, without bullets or numbers. Section: the title line alone.
 - hint: nothing (a hint is advice for a person). Error: never captured; it goes through the error channel like `writeError`.
 
