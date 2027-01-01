@@ -41,8 +41,8 @@ describe('cell formatting', () => {
     });
 
     it('result cells: null is a muted NULL, an empty string an empty cell, the rest as in the grid', () => {
-        expect(resultCell(null)).toEqual({ text: 'NULL', style: 'muted' });
-        expect(resultCell(undefined)).toEqual({ text: 'NULL', style: 'muted' });
+        expect(resultCell(null)).toEqual({ text: 'NULL', style: 'muted', plain: '' });
+        expect(resultCell(undefined)).toEqual({ text: 'NULL', style: 'muted', plain: '' });
         expect(resultCell('')).toEqual({ text: '' });
         expect(resultCell(0)).toBe('0');
         expect(resultCell('abc')).toBe('abc');

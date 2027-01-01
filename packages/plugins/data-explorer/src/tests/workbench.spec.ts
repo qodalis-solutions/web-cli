@@ -1176,7 +1176,7 @@ describe('data explorer workbench commands', () => {
             expect(cells[0]).toBe('NULL');
             expect(cells[2]).toBe('');
             const [raw] = fc.tableRows[fc.tableRows.length - 1];
-            expect(raw[0]).toEqual({ text: 'NULL', style: 'muted' });
+            expect(raw[0]).toEqual({ text: 'NULL', style: 'muted', plain: '' });
             expect(raw[2]).toEqual({ text: '' });
             expect(cells[1].length).toBe(50);
             expect(cells[1].startsWith('{"a":"xxxx')).toBeTrue();

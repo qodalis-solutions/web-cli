@@ -132,6 +132,7 @@ export class Rig {
 
     /** Runs a line through the real engine. */
     async run(line: string): Promise<CliTestResult> {
+        this.legacyTables = 0;
         const before = this.harness.views.length;
         const result = await this.harness.execute(line);
         if (this.legacyTables > 0) {

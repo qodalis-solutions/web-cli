@@ -39,6 +39,16 @@ describe('data query, explain, cancel, export', () => {
             expect(typeof rig.callsTo('/execute')[0].body.requestId).toBe('string');
         });
 
+        it('a NULL is an empty field in captured output (a command substitution)', async () => {
+            rig = new Rig();
+            rig.on('POST', '/execute', '{"success":true,"source":"main","executionTime":1,"columns":["id","name"],"rows":[[1,null]],"rowCount":1,"truncated":false,"error":null}');
+            rig.harness.registerProcessor({ command: 'echo', description: 'prints its arguments', acceptsRawInput: true, processCommand: async (cmd: any, ctx: any) => ctx.writer.writeln(String(cmd.value ?? '')) } as any);
+            const text = (await rig.run('echo $(data query "SELECT id, name FROM t")')).output;
+            expect(text).toContain('id');
+            expect(text).not.toContain('NULL');
+            expect(text).not.toMatch(/\x1b/);
+        });
+
         it('keeps several result sets, messages and columnTypes as sent', async () => {
             rig = new Rig();
             const body = '{"success":true,"source":"main","executionTime":1,"columns":["a"],"rows":[[1]],"rowCount":1,"truncated":false,"results":[{"columns":["a"],"columnTypes":["integer"],"rows":[[1]],"rowCount":1,"truncated":false,"statement":"SELECT 1 AS a","executionTime":1},{"columns":["b"],"rows":[["x"]],"rowCount":1,"truncated":false,"statement":"SELECT \'x\' AS b","executionTime":1}],"messages":["NOTICE: hi"],"error":null}';

@@ -46,7 +46,7 @@ export function gridCell(value: unknown): string {
 
 /** A value of a result in the view: a null is the muted word NULL, an empty string an empty cell, the rest as in {@link gridCell}. */
 export function resultCell(value: unknown): CliViewCell {
-    if (value === null || value === undefined) return { text: 'NULL', style: 'muted' };
+    if (value === null || value === undefined) return { text: 'NULL', style: 'muted', plain: '' };
     const text = gridCell(value);
     return text === '' ? { text: '' } : text;
 }
