@@ -29,9 +29,9 @@ Its parts:
 
 Qodalis Console is the web interface for the same servers. It is a separate product by Qodalis with its own documentation at [console.qodalis.com](https://console.qodalis.com).
 
-![Qodalis CLI 3.7 terminal showing the services and ps tables and a command not found error with hints](https://raw.githubusercontent.com/qodalis-solutions/web-cli/main/assets/look-output.png)
+![Qodalis CLI terminal showing the services and ps tables and a command not found error with hints](https://raw.githubusercontent.com/qodalis-solutions/web-cli/main/assets/look-output.png)
 
-Tables, status badges and errors with a hint, as the 3.7 terminal draws them.
+Tables, status badges and errors with a hint, as the terminal draws them.
 
 **This repository is the terminal**: the engine, the Angular, React and Vue components, the plugins and the docs site. Qodalis CLI renders an [xterm.js](https://xtermjs.org/) terminal in your app with a shell-like command line, built-in commands, themes and a runtime package manager. You add commands as **modules** (`ICliModule`): the 40 official plugins (34 here, 6 games in [cli-games](https://github.com/qodalis-solutions/cli-games)), your own commands, or packages installed at runtime with `pkg add`. It can also connect to a Qodalis CLI server (Node.js, .NET or Python) to run server-side commands.
 
