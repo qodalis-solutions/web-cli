@@ -1,6 +1,6 @@
 # Commerce: one plugin family that sells anything
 
-Date: 2027-01-02. Issue: server-node#96 (server-dotnet#121, server-python#101). Status: design, not approved yet.
+Date: 2027-01-02. Issue: server-node#96 (server-dotnet#121, server-python#101). Status: direction approved by the user on 2027-01-02 with the changes recorded in §15.
 
 ## 1. Intent
 
@@ -81,7 +81,7 @@ commerce/
 | `commerce-subscriptions` | `…-commerce-subscriptions` | Subscriptions (buying a plan with a recurring price), trials, renewals and failed payments, usage meters and limits |
 | `commerce-goods` | `…-commerce-goods` | Stock, stock locations, reservations, shipping zones and rates, fulfilments, returns |
 | `commerce-marketplace` | `…-commerce-marketplace` | Sellers, commissions, seller balances, payouts |
-| `commerce-<provider>` | `…-commerce-paddle`, `-google-play`, `-app-store`, `-huawei`, `-manual`, `-test` | One payment provider each |
+| `commerce-<provider>` | `…-commerce-stripe`, `-paypal`, `-paddle`, `-google-play`, `-app-store`, `-huawei`, `-manual`, `-test` | One payment provider each |
 
 .NET names: `Qodalis.Server.Plugin.Commerce[.Subscriptions|.Goods|.Marketplace|.<Provider>]`, with `.EfCore` beside each plugin that stores data. Python names: `qodalis-server-plugin-commerce[-…]`. Each feature and provider plugin requires `commerce`; `commerce-marketplace` works with or without the other two.
 
@@ -272,18 +272,25 @@ Decided by the user on 2027-01-02: a person has one account for the Plugin store
 
 ## 15. Order of work
 
-Each step is released on its own. Node is written first and fixes the vectors; .NET and Python are ported from it and must pass the same vectors before a release.
+Each step is released on its own. Node is written first and fixes the vectors; .NET and Python are ported from it and must pass the same vectors before a release. Changed by the user on 2027-01-02: real payment providers are part of the first step, and the Plugin store and Cloud integrations are a second step kept in the backlog.
 
-1. **Repository and core:** the repository, CI and release tooling; `commerce` (everything in §6 except physical fulfilment), `commerce-subscriptions`, `commerce-test`, `commerce-manual`; the Console module; commands and MCP tools; on the three platforms. Release 3.0.0.
-2. **Real providers and RateBell:** Google Play, App Store and Huawei (ported from RateBell's clients), Paddle (ported; its account question is separate), then RateBell's migration.
-3. **Plugin store:** paid items, account linking, the Console's Plugins page (own spec).
-4. **Goods and the site builder blocks** (own spec).
-5. **Marketplace and payouts** (own spec), then other publishers' paid items in the Plugin store.
-6. **Cloud.**
+1. **Repository, core and providers (release 3.0.0):**
+   - the repository, CI and release tooling;
+   - `commerce` (everything in §6 except physical fulfilment) and `commerce-subscriptions`;
+   - providers on the three platforms: `commerce-stripe`, `commerce-paypal`, `commerce-paddle` (web checkout), `commerce-manual` and `commerce-test`;
+   - app-store providers `commerce-google-play`, `commerce-app-store`, `commerce-huawei`, ported from RateBell's clients: .NET first, since RateBell is their first user, then Node and Python;
+   - the Console module, where the whole of commerce is managed (§8);
+   - the `commerce ...` commands and the MCP tools.
+2. **Backlog, in this order** (each with its own design):
+   - RateBell's migration to commerce (plan in the RateBell repository);
+   - Plugin store: paid items, account linking, the Console's Plugins page (plugins-store and qodalis-console issues);
+   - `commerce-goods` and the site builder blocks;
+   - `commerce-marketplace` and payouts, then other publishers' paid items in the Plugin store;
+   - Qodalis Cloud (qodalis-console#106), with the shared Qodalis account.
 
 ## 16. Open business questions (not blocking step 1)
 
-- **No web payment provider has accepted the account** (Paddle and FastSpring declined; Dodo Payments and 2Checkout have not answered, ratebell#158). Step 1 needs none. Step 2's web provider is whichever is approved; without a merchant of record, tax mode `own` and an EU one-stop-shop registration are needed.
+- **No web payment provider has accepted the account** (Paddle and FastSpring declined; Dodo Payments and 2Checkout have not answered, ratebell#158). The provider plugins are built and tested against the providers' sandboxes; which one a host turns on depends on the account it gets. Stripe and PayPal are not merchants of record, so a shop using them runs tax mode `own`.
 - Paying out other publishers: who the legal seller is, the commission, the holding period, the minimum payout.
 - What the Plugin store's monthly subscription includes (the user decides later).
 - Licence scope of a paid plugin: per account with a number of servers (proposed default: unlimited servers of the same account for a one-time purchase) or per server.
