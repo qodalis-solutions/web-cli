@@ -29,7 +29,9 @@ Its parts:
 
 Qodalis Console is the web interface for the same servers. It is a separate product by Qodalis with its own documentation at [console.qodalis.com](https://console.qodalis.com).
 
-![Help command](https://raw.githubusercontent.com/qodalis-solutions/web-cli/main/assets/help_command.gif)
+![Qodalis CLI 3.7 terminal showing the services and ps tables and a command not found error with hints](https://raw.githubusercontent.com/qodalis-solutions/web-cli/main/assets/look-output.png)
+
+Tables, status badges and errors with a hint, as the 3.7 terminal draws them.
 
 **This repository is the terminal**: the engine, the Angular, React and Vue components, the plugins and the docs site. Qodalis CLI renders an [xterm.js](https://xtermjs.org/) terminal in your app with a shell-like command line, built-in commands, themes and a runtime package manager. You add commands as **modules** (`ICliModule`): the 40 official plugins (34 here, 6 games in [cli-games](https://github.com/qodalis-solutions/cli-games)), your own commands, or packages installed at runtime with `pkg add`. It can also connect to a Qodalis CLI server (Node.js, .NET or Python) to run server-side commands.
 
@@ -201,6 +203,14 @@ const values = await context.reader.readForm('New server', [
 ]);
 if (values === null) return; // cancelled
 ```
+
+![A New user form in the terminal with the Account, Access and Notes sections as tabs and a row of key hints](https://raw.githubusercontent.com/qodalis-solutions/web-cli/main/assets/look-controls.png)
+
+`readForm` shows fields with a `section` as tabs, with a row of key hints below.
+
+![A full-screen tabbed view with the Overview, Rows and Slow tabs, the Rows tab selected and scrolled](https://raw.githubusercontent.com/qodalis-solutions/web-cli/main/assets/look-tabs.png)
+
+A tabbed view switches between tabs with the arrow keys and scrolls long ones.
 
 See [Core concepts](https://cli.qodalis.com/docs/core-concepts) for every view method and control.
 
