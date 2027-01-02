@@ -5837,7 +5837,7 @@ declare function readThemeCache(look?: CliLook): {
 /** Remember the applied theme (`name` is empty for custom colors); without `theme` the cache is cleared. */
 declare function writeThemeCache(name: string, theme?: CliTheme, look?: CliLook): void;
 
-declare const LIBRARY_VERSION = "3.7.0";
+declare const LIBRARY_VERSION = "3.8.0";
 declare const API_VERSION = 3;
 
 /**
