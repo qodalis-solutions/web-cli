@@ -147,6 +147,7 @@ Whoever owns a purchase or an entitlement is a **subject**: a string `kind:id`. 
 A provider plugin registers an `ICommerceProvider` with the core:
 
 ```ts
+interface ProviderItem { ref: string; quantity: number }         // the provider's own sellable id and how many
 interface ICommerceProvider {
     id: string;                       // 'paddle', 'google-play', ...
     capabilities: {
@@ -160,11 +161,13 @@ interface ICommerceProvider {
     };
     channels: string[];               // where it can sell: 'web', 'android', 'ios', 'huawei'
     configured(): boolean;
-    createCheckout(intent): Promise<CheckoutStart>;              // a URL, a script payload or client parameters
-    verifyPurchase?(payload): Promise<ProviderState>;            // app stores: what the app sends after a purchase
+    createCheckout(intent): Promise<CheckoutStart>;              // a URL, a script payload or client parameters, plus the provider's own id of the checkout when it has one; the intent carries an idempotency key and the expected items
+    completeCheckout?(input): Promise<ProviderState>;            // the buyer came back from a hosted checkout (PayPal capture)
+    verifyPurchase?(payload, context): Promise<ProviderState>;   // app stores: what the app sends after a purchase; the context has the subject, the order and the expected items
     parseWebhook(request): Promise<ProviderEvent[]>;             // verifies the signature; throws when it fails
     fetchState?(externalId): Promise<ProviderState>;
-    change?(...); cancel?(...); resume?(...); refund?(...); portalUrl?(...); syncCatalog?(...); payout?(...);
+    refund?(payment, amount, reason, idempotencyKey): Promise<{ externalId }>;
+    change?(...); cancel?(...); resume?(...); portalUrl?(...); syncCatalog?(...); payout?(...);
 }
 ```
 
@@ -172,6 +175,11 @@ interface ICommerceProvider {
 - **Screens and APIs offer only what the capabilities allow.** A Google Play subscription shows "cancel" but no "change plan"; an App Store one shows neither and says where to do it.
 - **Several providers at once.** An offer (§8) names the provider for the buyer's channel; a shop orders its providers per channel.
 - **The webhook receiver** is `POST /api/v1/qd/commerce/webhooks/{provider}`, public. Every event is stored before it is handled (`QdCommerceProviderEvents`: provider, event id unique, received, handled, attempts, error), so a repeated event is a no-op and a failed one is retried by a job and can be replayed by an administrator. State older than what is stored (by the provider's timestamp) is ignored. When the provider has `refetch`, the event only triggers a read of the real state.
+- **A provider state reports** the subject, the charged amount and currency, the tax the provider computed (merchant of record), the cumulative amount refunded, and the items bought (the provider's own sellable ids). A record's reference for a provider (`providerRefs[<provider>].ref`) is that sellable id.
+- **An order is paid only on proof.** A state attaches only to an order of the same shop that was started with that provider. The order is marked paid when the state shows an amount and currency that cover the order's total, or items equal to what the order expects; a state with neither is refused. (Found in review: without this a cheap app-store purchase could pay an expensive order, since app stores often report no price.)
+- **A successful payment is final** except through refunds: a later failed or pending report never undoes it. A second successful payment for an already paid order is kept, flagged as a duplicate, and refunding it does not refund the order.
+- **A checkout can be started again** while the order is unpaid (the buyer closed the page); each attempt has its own idempotency key, and a late success of an abandoned attempt still pays the order.
+- **Refunds:** the core's refund id is the provider's idempotency key; pending refunds are reconciled against the cumulative amount the provider reports; an administrator can resolve one by hand; refund tax is allocated cumulatively so a fully refunded order nets to exactly zero against its invoice.
 - **A purchase is never trusted from a client.** The app sends what the store gave it, the provider plugin verifies with the store, and the subject comes from the value the purchase carries (Google `obfuscatedAccountId`, Apple `appAccountToken`, Huawei `developerPayload`, Paddle custom data), set by commerce when the purchase started. A purchase that belongs to another subject is refused.
 - **An event whose owner is not known yet** (a store notification that arrives before the app's verification call) is parked as `waiting-owner`, not failed; it is handled when the owner arrives and given up after a set time (7 days). `ProviderState.subject` may therefore be empty.
 - **One purchase replacing another** (Google's `linkedPurchaseToken` on an upgrade): `ProviderState.supersedes` names the provider id it replaces, and the core ends the replaced subscription.
@@ -245,7 +253,7 @@ A subject may hold several subscriptions, also from different providers; entitle
 
 ## 10. Events
 
-`commerce:plan-ending`, `-plan-changed`, `commerce:order-created`, `-order-paid`, `-order-canceled`, `-order-refunded`, `-payment-failed`, `-fulfilment-changed`, `-subscription-started`, `-subscription-changed`, `-subscription-past-due`, `-subscription-on-hold`, `-subscription-ended`, `-trial-ending`, `-entitlements-changed`, `-usage-limit-reached`, `-stock-low`, `-payout-created`, `-provider-event-failed`. State changes and their event are written in one transaction through the outbox.
+`commerce:plan-ending`, `-plan-changed`, `commerce:order-created`, `-payment-needs-attention` (a duplicate payment, an amount or items mismatch, a late payment, a stuck or conflicting refund), `-order-paid`, `-order-canceled`, `-order-refunded`, `-payment-failed`, `-fulfilment-changed`, `-subscription-started`, `-subscription-changed`, `-subscription-past-due`, `-subscription-on-hold`, `-subscription-ended`, `-trial-ending`, `-entitlements-changed`, `-usage-limit-reached`, `-stock-low`, `-payout-created`, `-provider-event-failed`. State changes and their event are written in one transaction through the outbox.
 
 ## 11. Storage
 
