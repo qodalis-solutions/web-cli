@@ -1,6 +1,6 @@
 {
   "name": "@qodalis/cli-core",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "description": "Core interfaces, types, and utilities for the @qodalis CLI ecosystem.",
   "author": "Nicolae Lupei, Qodalis Solutions",
   "license": "MIT",

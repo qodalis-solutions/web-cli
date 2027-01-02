@@ -3,6 +3,13 @@
 This document records all notable changes to the [Qodalis CLI](https://cli.qodalis.com/docs/) ecosystem.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## v3.8.0
+
+`qd init --kind console` scaffolds a Console page built for the Console's shared runtime (Console API 2). Nothing else changed in the CLI engine or the plugins.
+
+- **`qd init --kind console`:** the generated build uses `qodalisConsoleRuntime` from `@qodalis/console-kit/vite`, so the page holds only its own code: React and the kit come from the Console. The page declares `consoleApi: 2` and needs Qodalis Console 3.8.0 or newer (`@qodalis/console-kit` `^3.8.0`).
+- **Docs:** the AI guide and the quick start describe a Console page built for the shared runtime.
+
 ## v3.7.0
 
 Qodalis CLI gets a refreshed default look. The look is resolved once per page load: a change made with `configure` applies to the next load. It is on by default; `look: 'legacy'` keeps the 3.6 look.
